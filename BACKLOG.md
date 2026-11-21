@@ -4223,24 +4223,44 @@ working straight down the tiers.
   detail authoring. When a criterion matches, show the observed count or delta
   and the affected steps, then ask whether a smaller design could meet the same
   acceptance criteria and required safety properties.
-- **Candidate criteria:** In `create`, replay counts of steps, dependency
-  edges, and preparatory refactor steps already marked in frontmatter. In
-  `detail`, replay counts of explicitly enumerated implementation and test
-  entries where the existing format gives a reliable count. With comparable
-  revisions of the same step, also replay growth in those counts. Validate
-  first-pass criteria separately from revision deltas. Skip a criterion when
-  its inputs are absent.
-- **Evidence:** The
-  [explicit checkpoint experiment](docs/evidence/overengineering-checkpoints-test.md)
-  shows the question can be surfaced in assistant review. Replay still needs
-  to establish which artifact properties justify raising it automatically.
+- **Bare-plan criterion:** Count committed steps. Replay thresholds on small
+  single-outcome plans and legitimately broad plans. Report the count and the
+  steps in scope. Deferred and declined steps do not add to the count.
+- **Other criteria to replay:**
+  - **Prerequisites for one downstream step.** Count declared refactor
+    steps whose sole declared dependent is the same committed step. Show the
+    named steps and ask whether that work needs independent delivery.
+  - **New files and scope growth.** Count distinct declared `creates` paths,
+    and show paths added between comparable plan revisions. Ask what current
+    acceptance criterion needs the additional footprint.
+  - **Verification growth.** In `detail`, count separately listed tests where
+    the existing format provides a reliable count. Compare revisions of the
+    same step, especially when the test count grows and its declared
+    acceptance bullets and file footprint stay the same. Validate initial
+    counts and revision deltas separately. Skip unavailable inputs.
+- **Manual review question:** For a new interface, configuration knob, or
+  persistent store, ask which current consumer or failure case needs it.
+  Keep that question in the review unless existing artifact data makes the
+  observation reliable.
+- **Evidence:** The 2026-11-21 snapshot at `b44f9c3a0` contains 18 tracked
+  top-level and 27 archived plan files with nonempty `steps` arrays. Median
+  committed-step counts are 5 and 6. Nearest-rank 90th percentiles are 10 and
+  12. These are stored revisions at different stages, so replay at each
+  authoring stage before setting a threshold. The
+  [`intent-required` case](CLAUDE.md#audit-the-why-not-the-what--and-a-fired-shape-is-a-scope-decision-not-a-nag)
+  shrank from 10 steps to 8 when a separate gated write path was removed. The
+  consumer case in #540 went from 91 planned tests to 43 after scope review.
+  The [explicit checkpoint experiment](docs/evidence/overengineering-checkpoints-test.md)
+  includes a case where removing authentication and an ownership check would
+  break the required protection. Bring both kinds of case into replay.
 - **Effort:** medium, covering replay, criterion selection, and two authoring
   paths.
 - **Risks / fallout:** Necessary safeguards and verification can produce the
   same counts as avoidable complexity. The operator judges proportionality
   against the stated outcome.
-- **Dependencies:** none. #540 covers audit severity and #541 covers growth
-  across audit rounds.
+- **Dependencies:** none. The existing plan-mass report (#238) provides
+  structural counts to inspect. Its audit behavior stays report-only. #540
+  covers audit severity and #541 covers growth across audit rounds.
 - **Outcome:** `create` and `detail` surface the question with reproducible
   evidence when a replay-supported criterion matches.
 - **In scope:** existing structured plan and detail data and the two
