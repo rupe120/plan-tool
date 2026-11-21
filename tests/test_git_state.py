@@ -243,11 +243,41 @@ class TestMakePartialMutationRetryGuard:
     def test_returns_none_when_spawn_cwd_is_none(self) -> None:
         assert make_partial_mutation_retry_guard(None) is None
 
-    def test_returns_none_when_baseline_is_unreadable(self, tmp_path: Path) -> None:
+    def test_returns_none_outside_a_git_worktree(self, tmp_path: Path) -> None:
         guard = make_partial_mutation_retry_guard(
             tmp_path, read_changed=lambda _root: None
         )
         assert guard is None
+
+    def test_recovers_baseline_before_backend_attempt(self, tmp_path: Path) -> None:
+        _init_git_repo(tmp_path)
+        reads = iter([None, {"existing.txt"}, {"existing.txt", "new.txt"}])
+        guard = make_partial_mutation_retry_guard(
+            tmp_path, read_changed=lambda _root: next(reads)
+        )
+        assert guard is not None
+
+        decision = guard(object())
+
+        assert decision.policy is RetryPolicy.STOP
+        assert "new.txt" in decision.hint
+        assert "existing.txt" not in decision.hint
+
+    def test_missing_baseline_blocks_retry_even_if_git_recovers(
+        self, tmp_path: Path
+    ) -> None:
+        _init_git_repo(tmp_path)
+        reads = iter([None, None, set()])
+        guard = make_partial_mutation_retry_guard(
+            tmp_path, read_changed=lambda _root: next(reads)
+        )
+        assert guard is not None
+
+        decision = guard(object())
+
+        assert decision.policy is RetryPolicy.STOP
+        assert "before the backend attempt" in decision.hint
+        assert next(reads) == set()
 
     def test_no_new_changes_since_baseline_retries(self, tmp_path: Path) -> None:
         calls = iter([{"a.txt"}, {"a.txt"}])

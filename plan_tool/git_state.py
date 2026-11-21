@@ -19,6 +19,7 @@ See docs/how-to/pipeline/run.md for the seam-by-seam recovery contract.
 from __future__ import annotations
 
 import subprocess
+import time
 from pathlib import Path
 from typing import Callable, Literal, Optional
 
@@ -229,9 +230,8 @@ def make_partial_mutation_retry_guard(
     trap). When an aborted turn leaves a newly-changed path, re-driving would
     double-apply it, so the guard STOPs the retry instead.
 
-    The baseline read also classifies the tree: ``None`` (no spawn cwd, a
-    non-git tree, or a repo unreadable at entry) returns ``None`` here, leaving
-    the caller's retry behavior exactly as it was without a guard.
+    A Git worktree with an unreadable baseline gets one brief read retry.
+    If the baseline is still unavailable, the guard stops any backend retry.
 
     ``read_changed`` is a seam so a caller can route the read through its own
     module-level name (keeping existing monkeypatch points live).
@@ -240,7 +240,10 @@ def make_partial_mutation_retry_guard(
         return None
     baseline = read_changed(spawn_cwd)
     if baseline is None:
-        return None
+        if toplevel_or_none(spawn_cwd) is None:
+            return None
+        time.sleep(0.05)
+        baseline = read_changed(spawn_cwd)
 
     def _guard(_outcome: object) -> RetryDecision:
         # Consulted by the loop before any predicted re-invoke (transient
@@ -248,6 +251,13 @@ def make_partial_mutation_retry_guard(
         # paths that became changed after the snapshot: a pre-existing dirty
         # tree stays in the baseline and never trips the guard; only new
         # mutations do. Ignored paths are excluded (porcelain omits them).
+        if baseline is None:
+            return RetryDecision(
+                RetryPolicy.STOP,
+                "could not read git state before the backend attempt; refusing "
+                "retry because its edits cannot be distinguished from prior edits. "
+                "Resolve any git lock and inspect the working tree before re-running.",
+            )
         current = read_changed(spawn_cwd)
         if current is None:
             # The repo was readable at baseline but not now (e.g. an index.lock

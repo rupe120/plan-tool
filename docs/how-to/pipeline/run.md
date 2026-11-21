@@ -493,19 +493,15 @@ in as a seam, so the leaf never touches a first-party type:
 | `can_prompt()` / `prompt_lock` | TTY check, the prompt lock                                    | same |
 | `wait()` / `sleep()`  | reset-epoch wait / transient backoff sleep, each wrapped for `backend_recovery_wait`/`run_interrupted` observability | same wrapper (`claude_errors.make_backend_recovery_wait_seam`/`make_backend_recovery_sleep_seam`); differ only in the `writer`/`backend_name` accessors each caller binds |
 | `on_nonsuccess(outcome, failure, will_retry, recovery_reinvoke_predicted)` | optional post-attempt surface: shell emits the missed-rate-limit canary + raw nonzero-exit line; both callers record a Cursor monthly-plan-quota near miss only when `will_retry` is false | `will_retry` is true only when the loop will re-invoke; the predictive fourth argument preserves shell's established raw-exit suppression when recovery later stops |
-| `retry_guard(outcome)` | consulted **whenever the loop predicts a re-invoke** (both the transient backoff and the rate-limit wait/switch arms), before that backoff or wait; returns a `RetryDecision` (a `RetryPolicy` of `RETRY`/`STOP` plus a hint) — see `rate_limit_loop.py` for the exact contract | launcher wires the git-delta guard (STOP + partial-mutation hint if a retry would re-drive a dirty tree); shell wires the always-retry constant `ALWAYS_RETRY` |
+| `retry_guard(outcome)` | consulted **whenever the loop predicts a re-invoke** (both the transient backoff and the rate-limit wait/switch arms), before that backoff or wait; returns a `RetryDecision` (a `RetryPolicy` of `RETRY`/`STOP` plus a hint) — see `rate_limit_loop.py` for the exact contract | both callers use the shared Git-delta guard |
 
-**Terminal-on-partial-mutation.** On the streaming `run` path, a transient *or*
-rate-limit failure whose aborted turn left uncommitted tracked (or untracked
-non-ignored) edits is now returned as a **terminal** failure with an actionable
-hint, instead of re-driving the same prompt over the partial tree — so a
-double-apply can't corrupt the committed diff. Gitignored writes don't
-false-trigger (git porcelain omits them). This is **response A only**: refusing
-the retry turns some previously-recovered transients into surfaced failures —
-the deliberate correctness-over-resilience trade. The resilience-restoring
-follow-up (response B, snapshot-restore-then-retry) is tracked in `BACKLOG.md`.
-Operator recovery for the terminal surface is in `RUNBOOK.md` (Recovery: common
-failures).
+**Terminal-on-partial-mutation.** The shared guard stops retries after a
+transient or rate-limit failure if the backend turn leaves newly changed
+tracked or untracked paths. Gitignored paths are excluded. In a Git worktree,
+the guard retries an unreadable baseline once before the first backend attempt.
+If the baseline is still unavailable, or a later Git state read fails, the
+guard stops the backend retry and gives an actionable hint. See
+`RUNBOOK.md` (Recovery: common failures).
 
 **Neutral vocabulary.** The loop speaks `AttemptCategory` (SUCCESS / RATE_LIMIT /
 TRANSIENT / TERMINAL) and `RecoveryAction` (WAIT / ASK / SWITCH / STOP), both

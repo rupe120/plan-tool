@@ -422,9 +422,7 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
 - **T4 — grounding/workflow refinements (P3) + blocked:** **#198** (`decision-needed`;
   plan provenance trailers on green and archive commits). Its former members #69,
   #38 and #30 are promoted (IPPT-13, IPPT-14, IPPT-15).
-- **T5 — export leg / UX / hygiene / cosmetic, and P4:** the P4 `direct`
-  entry **#120** (the partial-mutation retry guard's baseline fail-open; one
-  probe and a bounded retry) and the P4 `plan`
+- **T5 — export leg / UX / hygiene / cosmetic, and P4:** the P4 `plan`
   entry **#230** (`evidence-gated`; `--time-budget` at durable batch boundaries); the P5 `plan` entry **#149** (compact
   detail schema; its plan is on the board's Blocked lane despite the `ready` label);
   **#56**; and the Bucket D consolidation pair
@@ -1796,53 +1794,6 @@ working straight down the tiers.
 - **Status:** parked; backlog entry only.
 - **Origin:** deferred response B of the transient-retry-partial-mutation-guard
   plan (shipped response A closed the `BUG_BACKLOG.md` RISK), 2026-07-11.
-
-**#120 — Close the partial-mutation retry guard's baseline-instant fail-open**
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `survive-interruption` — a retry after a failed call must not double-apply an unseen partial mutation
-- **What:** the shipped response-A guard
-  (`plan_tool/git_state.py:make_partial_mutation_retry_guard`) detects partial
-  mutations via a git changed-**paths** delta. A baseline read that fails
-  because of a transient `index.lock` returns `None` and leaves the guard
-  inert, the same as a non-git tree, so a real repo that was momentarily
-  unreadable at baseline has no guard for that call (a narrow fail-open). Add
-  one `git rev-parse --is-inside-work-tree` probe to split "non-git tree"
-  (inert) from "real repo unreadable" (retry the baseline read on a lock with
-  a short backoff, then fail closed), which closes the fail-open and avoids a
-  false failure on a transient lock.
-- **Why:** a surfaced failure is the safe direction, but an inert guard on a
-  real repo can let a retry double-apply an unseen partial mutation. Surfaced
-  by two adversarial code-review rounds on the shipped guard.
-- **Effort:** small — the guard closure and `changed_paths_or_none` plus
-  tests; no leaf change (the `RETRY`/`STOP` contract is unaffected).
-- **Risks:** the read-retry must not stall the loop (bounded, short backoff).
-- **Dependencies:** builds on shipped response A; independent of #119
-  (response B).
-- **Scope contract:**
-  - **Outcome:** a baseline-instant git-read failure in a real work tree
-    retries briefly and then fails closed, while a non-git tree stays inert.
-  - **In scope:** the `rev-parse` probe, the bounded baseline-read retry, and
-    focused tests for lock-then-success, lock-persisting, and non-git tree.
-  - **Out of scope / Non-goals:** deliberately not content-level detection of
-    a further edit to an already-dirty baseline file (same-path masking),
-    because it only bites without `--commit`, which the standing mandate
-    already avoids; deliberately not scoping the delta to declared files or
-    ignoring a benign-artifact set (`__pycache__` false STOP), because that
-    case is hypothetical and over-scoping could weaken the guard. File each
-    separately if it is ever observed.
-  - **Allowed behavior changes:** a retry on a locked baseline read, and a
-    fail-closed stop where the guard was inert on a real repo.
-  - **Allowed reorganization:** none.
-  - **Verification:** a fake reader that fails once then succeeds yields an
-    active guard; one that keeps failing in a real work tree yields a STOP;
-    a non-git tree still returns `None`.
-  - **Stop / defer:** if the probe cannot distinguish the cases without
-    changing the leaf's contract, stop and record why.
-- **Approach:** `direct` — one probe and a bounded retry in the guard.
-- **Status:** not started — backlog entry only.
-- **Origin:** two adversarial `/code-review` rounds on the shipped
-  transient-retry-partial-mutation-guard response A, 2026-07-11. Cut to the
-  baseline-instant fix 2026-11-14.
 
 **#230 — Extend the shipped `--time-budget` stop to durable batch boundaries**
 
@@ -6613,9 +6564,7 @@ working straight down the tiers.
   every retry. The candidate flow's `shell_candidate_proposal_invoker` and
   `shell_candidate_review_invoker` pass `max_transient_retries=1` and
   `wait_on_rate_limit=False` and must not gain the longer window.
-- **Dependencies:** none. Independent of #119/#120 (snapshot-restore-then-retry
-  and retry-guard hardening), which harden *what happens when a retry is
-  allowed*; this changes *how long the loop waits before giving up*.
+- **Dependencies:** none. Independent of #119 (snapshot-restore-then-retry).
 - **Outcome:** a `TRANSIENT` backend failure retries over a bounded window of
   minutes with an interruptible wait before surfacing `TERMINAL`, instead of
   exhausting two ~2s retries.
