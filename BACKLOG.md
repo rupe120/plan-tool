@@ -4213,6 +4213,52 @@ working straight down the tiers.
 - **Quality:** convergence.
 - **Status:** not started.
 
+**#545 — Ask “Are we overengineering this?” when `create` or `detail` finds a concrete reason to review complexity**
+
+- **Labels:** Route `plan`
+  · Readiness `evidence-gated` (replay candidate criteria on real plans)
+  · Tier `experienced`
+  · Principle `converge-on-correct-plan`
+- **What:** Add a deterministic advisory at the end of bare-plan creation and
+  detail authoring. When a criterion matches, show the observed count or delta
+  and the affected steps, then ask whether a smaller design could meet the same
+  acceptance criteria and required safety properties.
+- **Candidate criteria:** In `create`, replay counts of steps, dependency
+  edges, and preparatory refactor steps already marked in frontmatter. In
+  `detail`, replay counts of explicitly enumerated implementation and test
+  entries where the existing format gives a reliable count. With comparable
+  revisions of the same step, also replay growth in those counts. Validate
+  first-pass criteria separately from revision deltas. Skip a criterion when
+  its inputs are absent.
+- **Evidence:** The
+  [explicit checkpoint experiment](docs/evidence/overengineering-checkpoints-test.md)
+  shows the question can be surfaced in assistant review. Replay still needs
+  to establish which artifact properties justify raising it automatically.
+- **Effort:** medium, covering replay, criterion selection, and two authoring
+  paths.
+- **Risks / fallout:** Necessary safeguards and verification can produce the
+  same counts as avoidable complexity. The operator judges proportionality
+  against the stated outcome.
+- **Dependencies:** none. #540 covers audit severity and #541 covers growth
+  across audit rounds.
+- **Outcome:** `create` and `detail` surface the question with reproducible
+  evidence when a replay-supported criterion matches.
+- **In scope:** existing structured plan and detail data and the two
+  commands' authoring summaries.
+- **Out of scope / Non-goals:** semantic scoring, keyword or word-count
+  matching, schema additions, automatic simplification, additional model
+  calls, and changes to audit or execution behavior.
+- **Allowed behavior changes:** one optional advisory per authoring invocation.
+  Interactive and unattended runs use the same advisory with their usual
+  artifact writes and exit codes.
+- **Allowed reorganization:** none.
+- **Verification:** Replay known overengineering and justified-complexity
+  examples. For each accepted criterion, test positive, negative, and missing
+  inputs at the relevant command boundary. Check stable output for repeated
+  identical inputs.
+- **Stop / defer:** Drop any criterion whose replay mostly flags justified
+  complexity. Leave that judgment with the existing manual checkpoint.
+
 ### D. Process / hygiene
 
 **#536 — Batch `commit_all`'s per-path git calls**
