@@ -5,6 +5,30 @@ records. `BACKLOG.md` is a forward-looking work queue; completed delivery
 history belongs in archived implementation plans and git history, while these
 short records preserve decisions that would otherwise invite re-investigation.
 
+## Repository mutation locks use manual recovery
+
+Decided 2026-11-23. [PR #306](https://bitbucket.org/protagona/plan-tool/pull-requests/306)
+keeps the existing PID marker location and format. Mutating commands acquire
+it by exclusive creation. An existing marker stops acquisition. For a
+leftover marker, stop all writers for the checkout and inspect the interrupted
+work before removing the marker.
+
+The [original reproduction](https://bitbucket.org/protagona/plan-tool/commits/ef18fc19222b9f6435a3ce9feee435acb5d165c3)
+showed two contenders reading the same dead PID. The second could delete the
+first contender's newly created marker after it started writing. The broader
+[recovery proposal](https://bitbucket.org/protagona/plan-tool/pull-requests/300)
+was withdrawn. A macOS probe also showed an older PID-marker writer acquiring
+while a proposed OS-only guard was held. Installations upgrade independently,
+so the marker remains the shared signal older releases recognize. Older
+releases retain their original automatic removal behavior.
+
+Reopen automated recovery or marker retirement only with evidence that the
+proposed protocol preserves exclusion across supported overlapping versions.
+Revisit authoring output mount checks only if a reproducible supported
+destination defeats exclusion while both writers hold to the same guard
+protocol. Checkout selection and output handoff have their own fixes in
+PRs #301–305.
+
 ## Queue cleanup, 2026-09-16
 
 The following delivered IDs remain citable after queue cleanup. Their plans
