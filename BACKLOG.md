@@ -4222,7 +4222,16 @@ working straight down the tiers.
 - **What:** Add a deterministic advisory at the end of bare-plan creation and
   detail authoring. When a criterion matches, show the observed count or delta
   and the affected steps, then ask whether a smaller design could meet the same
-  acceptance criteria and required safety properties.
+  acceptance criteria and required safety properties. Check for decision-review evidence
+  before file-backed creation.
+- **Decision-record check before file-backed creation:** Reuse the seed's
+  `## References` section. Record the area contract and history entry reviewed
+  and cite applicable settled decisions, or briefly record the sources reviewed
+  when none applies. To propose reopening a decision, name it, state its recorded
+  reopen condition, and cite the new evidence. Before authoring, surface an
+  advisory if the decision-review record is absent. Only check for the presence
+  of the record. Seed review and the bare-plan audit judge relevance and whether
+  the plan honors the decision.
 - **Bare-plan criterion:** Count committed steps. Replay thresholds on small
   single-outcome plans and legitimately broad plans. Report the count and the
   steps in scope. Deferred and declined steps do not add to the count.
@@ -4264,18 +4273,22 @@ working straight down the tiers.
 - **Outcome:** `create` and `detail` surface the question with reproducible
   evidence when a replay-supported criterion matches.
 - **In scope:** existing structured plan and detail data and the two
-  commands' authoring summaries.
+  commands' authoring summaries, plus the decision-review record in file-backed
+  seed references.
 - **Out of scope / Non-goals:** semantic scoring, keyword or word-count
   matching, schema additions, automatic simplification, additional model
-  calls, and changes to audit or execution behavior.
-- **Allowed behavior changes:** one optional advisory per authoring invocation.
+  calls, automated decision discovery, blocking on a missing reference, and changes to audit or execution behavior.
+- **Allowed behavior changes:** one optional complexity advisory per authoring invocation and an optional
+  decision-reference advisory before file-backed creation.
   Interactive and unattended runs use the same advisory with their usual
   artifact writes and exit codes.
 - **Allowed reorganization:** none.
 - **Verification:** Replay known overengineering and justified-complexity
   examples. For each accepted criterion, test positive, negative, and missing
   inputs at the relevant command boundary. Check stable output for repeated
-  identical inputs.
+  identical inputs. Test seeds with a cited decision, a recorded review with
+  no applicable decision, a proposed reopen, and no decision-review record.
+  Check that the advisory precedes authoring and that creation still proceeds.
 - **Stop / defer:** Drop any criterion whose replay mostly flags justified
   complexity. Leave that judgment with the existing manual checkpoint.
 
