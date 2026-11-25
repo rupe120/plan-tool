@@ -10264,6 +10264,8 @@ class TestAuditPlanUntilStable:
     @pytest.mark.parametrize("bullet", [
         "- LOW: Missing anchor [out-of-scope-deferred]",
         "- LOW: [adjacent] [audit-step:1] [out-of-scope-deferred]",
+        "- LOW: [adjacent] Adjacent text [out-of-scope-deferred] [audit-step:1]",
+        "- LOW: [adjacent] Example follows.\n  - Sample [out-of-scope-deferred]",
         "- INFO: [Invalid anchor] File work [out-of-scope-deferred]",
         "- LOW: [link](plan.md) File work [out-of-scope-deferred]",
         "- LOW: `[unclosed] File work [out-of-scope-deferred]",
@@ -10324,7 +10326,7 @@ class TestAuditPlanUntilStable:
                     "  - LOW: [adjacent] File elsewhere.\n"
                     "    [out-of-scope-deferred]\n"
                     "### Fix\n"
-                    "  - File in the backlog",
+                    "  - [backlog] File in the backlog",
                 ),
                 _conceptual_reply(),
             ], dry_rounds=1,
@@ -10332,6 +10334,35 @@ class TestAuditPlanUntilStable:
         rec, = recs
         assert "File in the backlog" in rec.suggested_action
         assert calls == 1
+        assert budget["confirmation_kind"] == "confirmed-dry"
+
+    @pytest.mark.parametrize("bullets", [
+        ("  - An unlabeled finding. (impact=high, complexity=low)",),
+        ("- LOW: [advisory] Advisory.", " - HIGH: [material] Fix this."),
+    ])
+    def test_indentation_variation_preserves_material_findings(
+        self, tmp_path: Path, bullets: tuple[str, ...],
+    ) -> None:
+        recs, calls, _ = self._sample_replies(
+            tmp_path, [_conceptual_reply(*bullets), _conceptual_reply()],
+            dry_rounds=1,
+        )
+        assert len(recs) == len(bullets)
+        assert any(rec.severity == "high" for rec in recs)
+        assert calls == 2
+
+    def test_partial_reply_cannot_supply_last_dry_round(self, tmp_path: Path) -> None:
+        partial = "## Correctness findings\n_(none)_\n"
+        recs, calls, budget = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply("- LOW: [adjacent] File elsewhere [out-of-scope-deferred]"),
+                partial, partial,
+                _conceptual_reply("- HIGH: [material] Fix the missing in-scope case."),
+                _conceptual_reply(), _conceptual_reply(),
+            ], dry_rounds=2,
+        )
+        assert calls == 6
+        assert len(recs) == 2
         assert budget["confirmation_kind"] == "confirmed-dry"
 
     def test_partial_reply_cannot_confirm_dry_from_deferral(

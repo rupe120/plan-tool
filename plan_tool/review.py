@@ -6884,30 +6884,29 @@ def _findings_under_heading(
         list(_AUDIT_UNLABELED_BULLET_RE.finditer(section)), spans
     )
     peer_indent = min(
-        (len(match.group()) - len(match.group().lstrip(" ")) for match in starts.values()),
+        (len(match.group()) - len(match.group().lstrip(" "))
+         for match in (starts.values() or candidates)),
         default=0,
     )
-    starts = {
-        offset: match for offset, match in starts.items()
-        if section[offset + peer_indent] in "-*"
-    }
+    boundaries_by_offset: dict[int, re.Match[str]] = {}
     annotations = iter(_outside_fences(
         list(_PLAN_AUDIT_SUBBLOCK_HEADING_RE.finditer(section)), spans
     ))
     annotation = next(annotations, None)
     last_annotation = -1
     last_finding = -1
-    for match in candidates:
-        offset = match.start()
-        if section[offset + peer_indent:offset + peer_indent + 1] not in {"-", "*"}:
+    all_starts = {match.start(): match for match in candidates} | starts
+    for offset, match in sorted(all_starts.items()):
+        indent = len(match.group()) - len(match.group().lstrip(" "))
+        if indent >= peer_indent + 2:
             continue
         while annotation is not None and annotation.start() < offset:
             last_annotation = annotation.start()
             annotation = next(annotations, None)
-        anchored = _PLAN_AUDIT_KEY_RE.match(section[match.end():])
-        if offset in starts or anchored or last_annotation <= last_finding:
-            starts.setdefault(offset, match)
+        if offset in starts or last_annotation <= last_finding:
+            boundaries_by_offset[offset] = match
             last_finding = offset
+    starts = boundaries_by_offset
 
     boundaries = sorted(starts) + [len(section)]
     for start, end in zip(boundaries, boundaries[1:]):
@@ -6915,7 +6914,8 @@ def _findings_under_heading(
         body = section[match.end():end].strip()
         if body:
             severity = match.group(1).upper() if match.lastindex else "UNSPECIFIED"
-            bullets.append((FindingBullet(severity, body), peer_indent))
+            indent = len(match.group()) - len(match.group().lstrip(" "))
+            bullets.append((FindingBullet(severity, body), indent))
     return bullets
 
 
@@ -7896,7 +7896,10 @@ def _has_trailing_audit_deferral(prose: str, bullet_indent: int) -> bool:
         return False
     unfenced_prose = _excise_fenced(prose, 0, len(prose), spans)
     paragraph = re.split(r"\r?\n[ \t]*\r?\n", unfenced_prose)[-1]
-    if any(line.lstrip().startswith(">") for line in paragraph.splitlines()):
+    if any(
+        re.match(r"[ \t]*(?:>|(?:[-+*]|[0-9]+[.)])[ \t]+)", line)
+        for line in paragraph.splitlines()
+    ):
         return False
 
     # A closing delimiter after the marker already fails the suffix check.
@@ -7935,7 +7938,11 @@ def _is_deferred_audit_occurrence(severity: str, body: str, bullet_indent: int) 
         return False
     prose = rest[len(closer):].lstrip(" \t")
     _, _, prose = _split_audit_restated_and_fix(prose)
-    prose = _AUDIT_STEP_TOKEN_RE.sub("", prose)
+    leading_tag = _AUDIT_STEP_TOKEN_RE.match(prose)
+    if leading_tag is not None:
+        if _AUDIT_STEP_VALUE_RE.fullmatch(leading_tag.group("value")) is None:
+            return False
+        prose = prose[leading_tag.end():].lstrip(" \t")
     return _has_trailing_audit_deferral(prose, bullet_indent)
 
 
@@ -9221,6 +9228,12 @@ def audit_plan_until_stable(
             if rec.id not in by_id:
                 by_id[rec.id] = rec
                 new_recs_this_pass.append(rec)
+        for rec in new_recs_this_pass:
+            materiality_by_id[rec.id] = is_blocking_impact(
+                rec,
+                demote_low_impact_medium=demote_low_impact_medium,
+                classify_domain=classify_finding_domain,
+            )
         if (
             sample_evidence
             and sample_evidence[-1].pass_outcome
@@ -9233,13 +9246,13 @@ def audit_plan_until_stable(
                 stream=out,
                 level="warning",
             )
-        elif pass_errored:
-            # An errored pass is neutral: it never advances the dry counter
+        elif pass_errored or pass_outcome == PASS_OUTCOME_FAILED_OR_MALFORMED:
+            # An unusable pass is neutral: it never advances the dry counter
             # and never triggers the dry-stop, so a flaky audit can't read as
             # convergence. It still consumed a slot against the cap, so the
             # loop falls through to the truncation log instead of "converged".
             tool(
-                f"plan-audit: pass {passes}/{cap} errored — neutral, "
+                f"plan-audit: pass {passes}/{cap} errored or malformed — neutral, "
                 f"not counted toward convergence",
                 stream=out,
                 level="warning",
@@ -9265,15 +9278,9 @@ def audit_plan_until_stable(
             counted_material_growth = False
             counted_new = 0
             for rec in new_recs_this_pass:
-                material = is_blocking_impact(
-                    rec,
-                    demote_low_impact_medium=demote_low_impact_medium,
-                    classify_domain=classify_finding_domain,
-                )
-                materiality_by_id[rec.id] = material
                 if not deferred_by_id.get(rec.id):
                     counted_new += 1
-                    counted_material_growth |= material
+                    counted_material_growth |= materiality_by_id[rec.id]
             count_ok = counted_new >= max(1, new_threshold)
             # Productive = the count threshold is cleared AND the growth is
             # material. A below-threshold pass is non-productive regardless of
