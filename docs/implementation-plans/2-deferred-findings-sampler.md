@@ -62,6 +62,7 @@ steps:
   depends_on_notes:
     1: 'The verified sampler behavior determines what the guide describes and whether
       #156 can be closed.'
+  detail: docs/implementation-plans/plan-details/deferred-findings-sampler/02-update-audit-guide-explain-which.md
   description: 'Update the audit guide to explain which findings are excluded from
     the novelty count, when the sampler reports confirmed-dry or confirmed-low-yield,
     and where deferred findings remain visible. Update the convention-only references
