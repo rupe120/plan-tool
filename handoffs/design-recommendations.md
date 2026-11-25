@@ -18,7 +18,7 @@ Review of the externally authored design recommendations for `plan-tool`, the ow
 | Inputs | Two document sets in sibling directories beside this clone: `plan-tool-design-recommendations` (seven files, `00-design-overview.md` to `06-implementation-roadmap.md`) and `agent-development-paradigm-designs` (seven files, `00-paradigm-design-overview.md` to `06-adoption-and-reference-architecture.md`). Neither is tracked here. |
 | Review | Two passes, first against the recommendations alone, then with the paradigm documents. The full 1,056-line write-up is `.tmp/design-recommendations.review.md` in this checkout: gitignored scratch, so this section carries the conclusions. |
 | Evidence status | The verdicts below are reviewer findings. They are **not** owner decisions and were not independently re-verified, except where a row says so. |
-| Disposition | Open. No recommendation is adopted. #540 is folded into the `risk-profile-3` seed (owner decision, 2026-11-25), and a #376 history record is drafted but uncommitted pending decision 10. |
+| Disposition | Open. No recommendation is adopted. #540 is folded into the `risk-profile-3` seed (owner decision, 2026-11-25), and the #376 history record is committed (`c98fb558b`) with its reopen condition marked proposed, pending decision 10. |
 
 ### What the paradigm documents contribute
 
@@ -51,7 +51,7 @@ Reasoning, not evidence. They state that they "do not claim empirical validation
 4. Does any consumer rely on this tool's records as approval evidence? That decides whether #489 unparks.
 5. Will a consuming repository pilot the paradigm's first experiment? It can start with shipped features.
 6. Do roadmap rows carry delivery status or readiness? None today, by design (#504, #385 parked).
-7. Write a `docs/history` record for #376 with its reopen condition, and remove the stale "Completeness apply" rows (see Gaps). A draft record is in the working tree, uncommitted, in `docs/history/backlog-decisions.md` § "Shipped records" with a matching row in `docs/history/README.md`; the stale rows are untouched.
+7. Write a `docs/history` record for #376 with its reopen condition, and remove the stale "Completeness apply" rows (see Gaps). The record is committed (`c98fb558b`) in `docs/history/backlog-decisions.md` § "Shipped records" with a matching row in `docs/history/README.md`; its reopen condition is marked proposed (decision 10). The stale rows are untouched.
 8. Does the paradigm land as a revision of `docs/reference/ai-assisted-development-policy.md`? They conflict on one point: the policy draft says "a named person approves every merge" (`:60`); the paradigm allows automatic acceptance for a calibrated class.
 9. File an evidence-gated entry for gap G1?
 10. Confirm or replace the proposed #376 reopen condition in the draft record: new, independently measured evidence that session-directed hand application fails in a way a tool-run apply would fix, plus an owner decision that names the record. #518's re-measurement is offered only as a candidate source. The draft states that the owner confirms it before the record merges.
