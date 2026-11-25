@@ -31,9 +31,9 @@ If satisfying the approved contract requires disproportionate machinery, surface
 the scope tradeoff instead of silently expanding or weakening the contract.
 Before you finish, ask "Are we overengineering this?": could a smaller change
 meet the approved step's outcome and required properties? Remove machinery you
-added that no current requirement needs. Record a necessary departure in the existing
-Validation/Summary output; do not create a separate proof framework or
-mandatory document.
+added that no current requirement needs; tests and docs the step requires are
+not machinery. Record a necessary departure in the existing Validation/Summary
+output; do not create a separate proof framework or mandatory document.
 
 Implement this step against the current codebase. Follow the project's
 conventions (see `README.md` and the files you touch for local
