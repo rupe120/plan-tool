@@ -1,0 +1,112 @@
+# Design recommendations
+
+Review of the externally authored design recommendations for `plan-tool`, the owner decisions they leave open, and the scope-creep governance work that came out of it. Each section below is one change or route in this workstream, ordered by the date it was opened; new work in the workstream appends a section here instead of creating a file (`README.md` § "Naming").
+
+| Section | Opened |
+| --- | --- |
+| [Design recommendations review — handoff](#design-recommendations-review--handoff) | 2026-11-25 |
+| [Overengineering question in the model-invoking prompts — review ledger](#overengineering-question-in-the-model-invoking-prompts--review-ledger) | 2026-11-25 |
+
+## Design recommendations review — handoff
+
+*Opened 2026-11-25.*
+
+| Field | Value |
+| --- | --- |
+| Outcome | Decide which of the recommendations enter the backlog, using verified code facts and the settled decisions they touch. |
+| Inputs | Two document sets in sibling directories beside this clone: `plan-tool-design-recommendations` (seven files, `00-design-overview.md` to `06-implementation-roadmap.md`) and `agent-development-paradigm-designs` (seven files, `00-paradigm-design-overview.md` to `06-adoption-and-reference-architecture.md`). Neither is tracked here. |
+| Review | Two passes, first against the recommendations alone, then with the paradigm documents. The full 1,056-line write-up is `.tmp/design-recommendations.review.md` in this checkout: gitignored scratch, so this section carries the conclusions. |
+| Evidence status | The verdicts below are reviewer findings. They are **not** owner decisions and were not independently re-verified, except where a row says so. |
+| Disposition | Open. No recommendation is adopted, and no backlog entry is filed. |
+
+### What the paradigm documents contribute
+
+Reasoning, not evidence. They state that they "do not claim empirical validation, certify any tool, or report a repository audit" and that "the paradigm is upstream of any tool". They moved one verdict (recommendation 05) and left the rest.
+
+### Reviewer verdicts (after the second pass)
+
+| Rec | Verdict | Reason |
+| --- | --- | --- |
+| 00 Overview | Adopt the principles; reject the shared record and identifier family | The principles restate shipped rules. The nine identifier namespaces have no shown consumer. |
+| 01 Audit convergence | Adopt with changes, narrowed to #490, #156 and #540 | Most of it ships. Only those entries have a backlog owner. |
+| 02 Bounded remediation | Reject | `audit-fix` re-creates `completeness-apply`, retired 2026-11-05 (`CHANGELOG.md:153`, verified). The paradigm documents' own rules (no self-certified acceptance, a second model opinion is not independent evidence, delegation after enforcement and evidence) cut against it. |
+| 03 Roadmap refinement | Reject as a new artifact and lifecycle | The premise of whole-roadmap plan generation is false: seeds materialize per row and plans are created one at a time against current code. Residuals have owners (#488, #272). |
+| 04 Application architecture | Reject as plan-tool work | The paradigm documents place capability contracts in the application's own repository, CI and runtime. |
+| 05 Authorization and evidence | Adopt with changes, narrowed to #202, #539 and #198; defer the authorization object, the evidence-bundle record and CI gating | Moved from defer: the claim-to-evidence mapping matches recorded incidents #202 and #539. |
+| 06 Implementation roadmap | Adopt the method; reject the slice order | "Narrow slice, inspect first" matches practice. Slices A to F have dependency gaps, and the paradigm adoption order contradicts them. |
+
+### Settled decisions (hand to the next reviewer)
+
+- **Prompt-level route (owner, 2026-11-25).** Scope-creep governance goes into the prompts the tool invokes, not into new tool machinery. The recording-answers-in-the-handoff option and the observe-first option were not chosen. Do not propose recommendations 01–04's record types as the vehicle.
+- **Review effort.** `high` is the default for this review work; `xhigh` only when a `high` pass looks shallow on a specific point (owner, 2026-11-25).
+- **Not reopened without new evidence:** the `completeness-apply` retirement (#376), the refusals recorded under #231 and #303, and the three-exits rule with #506.
+
+### Owner decisions still open
+
+1. Reopen the #376 retirement? A reversal would have to meet the three paradigm conditions that recommendation 02 fails. The recorded trigger is the open #518 re-measurement.
+2. Which layer holds a round counter when the driver is unattended: this tool or the orchestration layer above it (`docs/reference/contracts/aidlc-seam.md`, #489, #506)? Any answer that adds a fourth exit needs architect-tier review of `CLAUDE.md`.
+3. Is #490 the vehicle for durable dispositions? Its dependency on stable finding identity conflicts with why #303 is parked.
+4. Does any consumer rely on this tool's records as approval evidence? That decides whether #489 unparks.
+5. Will a consuming repository pilot the paradigm's first experiment? It can start with shipped features.
+6. Do roadmap rows carry delivery status or readiness? None today, by design (#504, #385 parked).
+7. Write a `docs/history` record for #376 with its reopen condition, and remove the stale "Completeness apply" rows (see Gaps).
+8. Does the paradigm land as a revision of `docs/reference/ai-assisted-development-policy.md`? They conflict on one point: the policy draft says "a named person approves every merge" (`:60`); the paradigm allows automatic acceptance for a calibrated class.
+9. File an evidence-gated entry for gap G1?
+
+### Gaps found (reported, none changed)
+
+- **G1.** A `run` step's edits outside its declared files are not reported; scope is stated in the prompt and not checked. Reviewer finding by symbol search, not a full trace. Replay green-step commits against declared files before building anything: the false-positive rate decides it.
+- `docs/reference/contracts/process.md:11-12` still describes "Completeness apply" as a live process.
+- `docs/reference/ai-assisted-development-policy.md:79` says `run` flags out-of-scope changes through the scope guard, which the code does not do for `run`.
+- The #376 retirement has no record in `docs/history/backlog-decisions.md` or the history README.
+
+### Observations on whether the checkpoints work
+
+Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, not a failure.
+
+- **Git cannot show plan shrinkage.** Across all 224 plan files (live and archived), each file has exactly one step count in its history: plans are committed once, at final shape. #545's staged replay therefore cannot be built from git history alone.
+- **Few plans have run under the checkpoints.** The checkpoints landed 2026-11-12 and "smallest proof first" 2026-11-10. Seven plans were created after that, with final step counts 4, 6, 7, 3, 4, 3 and 2. Two have retained logs, and their counts stayed at 3 and 4 through three bare audits.
+- **No recorded checkpoint answer.** In 161 retained session transcripts, no turn since 2026-11-12 gives the required answer (outcome, simpler alternative, ruling-out requirement) at a transition. The word appears only in discussion of the checkpoints. No plan body, seed, commit message or handoff for the seven plans records one. Limits: one project folder, visible text only, phrasing matched by pattern.
+- **Where proportionality is visible.** The detail files written by the model-invoking prompts carry "Smallest proof" bullets and rejected alternatives (for example `required-guardrail-headings`, 3 of 7 detail files). Keyword counts only; not reviewed for substance.
+
+### Next
+
+1. Close the review ledger below.
+2. Record the owner's answers to the open decisions above; each answer moves into `BACKLOG.md` or `docs/history/` and leaves this section.
+3. Watch the next two or three plans end to end. Check whether detail files and plan bodies show the explicit question's effect, and compare with the counts above.
+4. Not verified: consumer-repository state, the conversation both document sets summarize, executor environment scrubbing, and whether the host's pull-request pipeline tests the merge result.
+
+## Overengineering question in the model-invoking prompts — review ledger
+
+*Opened 2026-11-25.*
+
+| Field | Value |
+| --- | --- |
+| Change | The "Are we overengineering this?" question is added inside the existing smallest-proof block of the five prompts that carry that directive: the `create` step proposal (`plan_tool/create.py`), `synthesize-body.md`, `detail.md`, `plan-audit.md` and `run.md`. No response field, section or artifact is added. |
+| Branch | `prompts/overengineering-question`, from `origin/main` at `b1e79c1bd` |
+| Review range | `origin/main..HEAD` |
+| Commits | `bf640ac1d` prompts, tests and changelog fragment; `474509b75` note in `integrations/shared/DIRECTIVES.md` § "Explicit overengineering checkpoints"; `7a45618f2` pass-1 fixes |
+| Current head | `7a45618f2` |
+| Checks run | Full suite `uv run pytest tests/ -q -n auto` at `bf640ac1d` and again at `7a45618f2`: 15464 passed, 66 skipped, 0 failed each time. All five contract tests were confirmed red with their source change reverted. |
+| Reviewer | `/code-review high`, headless, report-only |
+| Disposition | Pass 1 closed: four nits, all fixed. Pass 2 pending; closes as converged only after two consecutive low-yield passes. |
+
+### Settled decisions (hand to the next reviewer)
+
+- **Five prompts, by sweep.** A search of `plan_tool/` for the smallest-proof directive finds it in exactly these five. Every one carries the question.
+- **Deliberately not changed, with the reason.** `apply-finding.md`, `detail-reconcile.md`, `run-reconcile.md` and the roadmap prompts do not carry the smallest-proof directive today. Adding the question there would add a new directive, not extend an existing one. The apply pass is the "before each correction batch" checkpoint, so it is the first candidate if the owner wants the set widened.
+- **`docs/evidence/overengineering-checkpoints-test.md` is not edited.** Its statement that these prompts lack the question is a dated 2026-11-12 record.
+- **Constraint to preserve.** The question must stay a sentence inside the smallest-proof block. A new field, section, artifact, or check would hit the "no proof ledger" line in `integrations/shared/DIRECTIVES.md` § "Smallest proof first".
+
+### Findings
+
+| Finding | Disposition |
+| --- | --- |
+| Pass 1, nit: `tests/test_renderer.py` — the new `run` test was inserted inside `test_run_prompt_requires_a_concrete_need_for_new_machinery`, stranding that test's last assertion at the end of the new test. | `fixed 7a45618f2`: the assertion returns to the original test; the original test again fails if the "separate proof framework" clause is removed. Confirmed by reading the file. |
+| Pass 1, nit: `tests/test_review.py` — the same split inside `test_plan_audit_prompt_mentions_concept_phrase_consistency`, stranding its last assertion. | `fixed 7a45618f2`: the assertion returns to the original test. Confirmed by reading the file; the `test_create.py` and `test_detail.py` insertions were checked and are intact. |
+| Pass 1, nit: `plan_tool/create.py` — "Cut or merge any step…" could merge distinct concerns, against the prompt's single-concern and consumer-work rules. | `fixed 7a45618f2`: the sentence says "Cut"; merging stays governed by the existing rules. |
+| Pass 1, nit: `plan_tool/prompts/run.md` — "Remove what no current requirement needs" could read as deleting existing code outside the step. | `fixed 7a45618f2`: now "Remove machinery you added that no current requirement needs". |
+
+### Tooling note
+
+On this machine `claude` is a wrapper that prints a usage message and exits 0; headless review uses `claude-personal`, which is an alias and so does not expand in a non-interactive shell. Put the prompt before `--allowedTools`, which otherwise consumes it as a value. A piped run reports the last stage's exit status, so read the log before trusting a clean exit.
