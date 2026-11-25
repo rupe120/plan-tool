@@ -137,6 +137,28 @@ with 0 of 2 details, then clears the
 with 2 of 2 details after tightening the retention proof. Both results are
 clean, current and coverage-confirmed. Implementation is pending.
 
+### #156 implementation review — 2026-11-25
+
+The implementation branch `fix/deferred-findings-sampler` is based on the
+merged plan at `f687bcc39`. Both steps pass their test gates. The latest full
+suite at `508dd5821` passes 15,503 tests with 66 skips. Three plan-to-code
+sweeps leave saved reports in the plan's report directory.
+
+The final report-only review of `f687bcc39..508dd5821` reproduces four open
+findings. Variations in bullet indentation can drop real findings. A nested
+example or misplaced audit-step tag can lend its marker to ordinary prose.
+An anchored list item in a Fix annotation can split off from its finding.
+A malformed pass can still supply the last dry round. The review log and
+verdict are in `/tmp/plan-tool-156-review-verdict.log` and
+`/tmp/plan-tool-156-review-verdict.txt` on the implementation machine.
+
+The boundary findings recur with different symptoms across the three
+sweeps. Stop adding bullet heuristics and settle a single boundary contract
+for conceptual audit replies before another correction round. Preserve
+findings and annotations when the layout is ambiguous and require explicit
+evidence before granting deferred stop treatment. The implementation
+branch remains local and review remains open.
+
 ## Overengineering question in the model-invoking prompts — review ledger
 
 *Opened 2026-11-25.*
