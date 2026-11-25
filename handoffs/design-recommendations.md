@@ -120,6 +120,23 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
   emits pass-count recommendations. Keep #156 focused on stop behavior and
   preserve the findings in saved reports.
 
+### #156 plan pickup — 2026-11-25
+
+The owner approves conceptual-audit-only parsing for explicit INFO bullets
+and fenced finding boundaries. The two-step
+[plan](../docs/implementation-plans/2-deferred-findings-sampler.md) keeps
+the correction with the sampler and uses the normal completeness command
+to prove saved Markdown and sidecar retention. Later reviews can use those
+records to see which adjacent concerns recur and whether they enter the
+plan or detail bundle.
+
+`completeness-audit deferred-findings-sampler --iterate --commit --audit-passes 1`
+clears the [bare plan](../docs/implementation-plans/plan-details/deferred-findings-sampler/reports/20261125-185425-completeness.md)
+with 0 of 2 details, then clears the
+[run-grade bundle](../docs/implementation-plans/plan-details/deferred-findings-sampler/reports/20261125-185945-completeness.md)
+with 2 of 2 details after tightening the retention proof. Both results are
+clean, current and coverage-confirmed. Implementation is pending.
+
 ## Overengineering question in the model-invoking prompts — review ledger
 
 *Opened 2026-11-25.*
