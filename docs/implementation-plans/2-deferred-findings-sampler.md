@@ -20,6 +20,7 @@ steps:
   - tests/test_review.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/deferred-findings-sampler/01-drive-existing-conceptual-completeness.md
   status: current
   description: Drive the existing conceptual completeness sampler with canned audit
     replies and prove that a pass with only new, properly deferred findings can reach
@@ -33,19 +34,19 @@ steps:
     inside quotes, code, or annotations qualify. The normalized Recommendation can
     default missing severity to INFO and strip text after the marker, so use the existing
     in-memory sample evidence to carry the classification from the original bullet.
-    Use the occurrence retained by ID. Apply the classification only to stop
-    accounting and require a checkpoint scored under the same counting rule.
-    In the conceptual audit route, recognize explicit INFO headers and use
-    the existing fence scanner to establish finding boundaries before
-    extracting marker evidence. Preserve parser behavior for other routes.
-    Keep the shared impact predicate, reconcile loops, stage blocking, exit codes,
-    saved finding content, and empty pass recommendation fields as they are. Preserve
-    the existing sampler checkpoint writes, terminal replacement, and deletion only
-    after the terminal transition is published. Add unit tests for both allowed severities,
-    deferred-only growth, mixed growth at the threshold, an in-scope finding resetting
-    the dry streak, and invalid marker placement, anchor, or severity. Use one integration
-    case through the existing completeness report path to confirm the deferred finding
-    is saved. No new runtime dependencies are needed.
+    Use the occurrence retained by ID. Apply the classification only to stop accounting
+    and require a checkpoint scored under the same counting rule. In the conceptual
+    audit route, recognize explicit INFO headers and use the existing fence scanner
+    to establish finding boundaries before extracting marker evidence. Preserve parser
+    behavior for other routes. Keep the shared impact predicate, reconcile loops,
+    stage blocking, exit codes, saved finding content, and empty pass recommendation
+    fields as they are. Preserve the existing sampler checkpoint writes, terminal
+    replacement, and deletion only after the terminal transition is published. Add
+    unit tests for both allowed severities, deferred-only growth, mixed growth at
+    the threshold, an in-scope finding resetting the dry streak, and invalid marker
+    placement, anchor, or severity. Use one integration case through the existing
+    completeness report path to confirm the deferred finding is saved. No new runtime
+    dependencies are needed.
 - id: 2
   intent: Operators can interpret the audit's stop verdict and see whether the sampler
     change has shipped.
