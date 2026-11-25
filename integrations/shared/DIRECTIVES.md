@@ -572,8 +572,11 @@ needed. “More flexible” or “we may need it later” is not a current requi
 Remove unnecessary machinery within the settled scope. If simplification
 would change a settled contract or scope, surface the choice to the user
 before proceeding; apply the existing audit-shape override rule when a shape
-fires. This is an explicit session judgment, not a new automated check,
-blocking predicate, or exit-code rule.
+fires. The `create` step-proposal and plan-body prompts, `detail`,
+`completeness-audit`'s plan audit, and `run` carry the same question for the
+model they invoke, inside their existing smallest-proof blocks; none adds a
+response field, section, or artifact. This is an explicit session judgment, not
+a new automated check, blocking predicate, or exit-code rule.
 
 ## Gate 2 — the detail-grounded audit (after `detail`)
 
