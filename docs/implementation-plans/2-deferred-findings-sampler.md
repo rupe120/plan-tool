@@ -33,6 +33,8 @@ steps:
     inside quotes, code, or annotations qualify. The normalized Recommendation can
     default missing severity to INFO and strip text after the marker, so use the existing
     in-memory sample evidence to carry the classification from the original bullet.
+    Use the occurrence retained by ID. Apply the classification only to stop
+    accounting and require a checkpoint scored under the same counting rule.
     Keep the shared impact predicate, reconcile loops, stage blocking, exit codes,
     saved finding content, and empty pass recommendation fields as they are. Preserve
     the existing sampler checkpoint writes, terminal replacement, and deletion only
@@ -77,6 +79,12 @@ An audit pass that adds only explicitly deferred findings can still count as gro
 ## Architecture
 
 Extend the existing sampler decision in plan_tool/review.py in place. Exclude a finding from the novelty threshold and dry-streak decisions only when it has the required leading topic anchor, the literal trailing `[out-of-scope-deferred]` marker, and LOW or INFO severity. Keep the underlying finding in the saved result and apply the existing impact and severity rules to other findings.
+
+Use the deferred evidence from the same occurrence retained by the sampler.
+The exclusion affects continuation and confirmation only. Keep the current
+materiality of retained findings for telemetry, advisories, and checkpoint
+evidence. A resumed streak can supply confirmation credit only if it was
+scored under the current counting rule.
 
 Document the stop behavior in docs/how-to/pipeline/audit.md. Mark BACKLOG.md #156 as plan-authored while execution is pending and reconcile the entry when the work ships.
 
@@ -135,6 +143,8 @@ normal treatment for other findings.
 Use synthetic sampler histories to cover deferred-only growth, mixed growth
 at the novelty threshold, and a genuine in-scope finding resetting the dry
 streak. Check that deferred findings remain in the saved result.
+Include a conflicting duplicate anchor and a checkpoint scored under the
+prior rule.
 
 ## Acceptance criteria
 
@@ -144,6 +154,8 @@ streak. Check that deferred findings remain in the saved result.
 - The exact marker and LOW or INFO severity are both required. An ordinary
   finding follows the existing impact and severity rules.
 - Saved reports retain deferred findings.
+- A later duplicate cannot alter the retained occurrence's eligibility.
+- An older checkpoint cannot supply confirmation credit under the new rule.
 
 ## Deferred
 
