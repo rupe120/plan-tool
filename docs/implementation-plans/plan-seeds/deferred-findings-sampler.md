@@ -57,3 +57,23 @@ streak. Check that deferred findings remain in the saved result.
 
 File adjacent sampler refactors separately. Keep #156 open if matching the
 existing marker cannot be done safely within the sampler boundary.
+
+## Scope guardrails
+
+Confine behavior changes to novelty accounting in conceptual completeness.
+Keep persisted findings, blocking, and exit behavior intact.
+
+## Audit guardrails
+
+Judge whether valid deferred findings are neutral to continuation and
+whether existing rules still govern other findings.
+
+## Expected placement
+
+Use the existing sampler in plan_tool/review.py and its mirrored tests.
+
+## References
+
+- BACKLOG.md #156 defines the scope.
+- docs/how-to/pipeline/audit.md defines dry and low-yield confirmation.
+- plan_tool/prompts/plan-audit.md defines the deferred marker and severities.
