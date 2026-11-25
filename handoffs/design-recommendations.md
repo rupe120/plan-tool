@@ -44,7 +44,7 @@ Reasoning, not evidence. They state that they "do not claim empirical validation
 
 ### Owner decisions still open
 
-1. Reopen the #376 retirement? A reversal would have to meet the three paradigm conditions that recommendation 02 fails. The recorded trigger is the open #518 re-measurement.
+1. Reopen the #376 retirement? A reversal would have to meet the three paradigm conditions that recommendation 02 fails. No reopen condition is recorded anywhere in the repository (decision 7). The reviewer proposed #518's open re-measurement as the natural test; that is an inference from #518's subject, not a repo record, and #518 itself never mentions #376.
 2. Which layer holds a round counter when the driver is unattended: this tool or the orchestration layer above it (`docs/reference/contracts/aidlc-seam.md`, #489, #506)? Any answer that adds a fourth exit needs architect-tier review of `CLAUDE.md`.
 3. Is #490 the vehicle for durable dispositions? Its dependency on stable finding identity conflicts with why #303 is parked.
 4. Does any consumer rely on this tool's records as approval evidence? That decides whether #489 unparks.
