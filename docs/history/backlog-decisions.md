@@ -543,6 +543,44 @@ Shipped 2026-07-17. The two-pass severity-aware low-yield rule is documented in
 `docs/how-to/pipeline/audit.md`; the former `--reuse-audit` coverage-persistence gap is
 resolved.
 
+### #376 — Conceptual findings are applied by judged edits in the driving session
+
+Shipped in 1.2.0 (2026-11-05). `completeness-apply` (its interactive walk and
+its blind `--jobs N` mode), `direct-run` and `direct-jira` are removed. A
+completeness audit reports each conceptual finding for whatever drives
+`plan-tool`, a person or an orchestrating session, to read, verify, and apply
+as a hand edit before re-auditing. Authoring, execution and Jira export run as
+their individual commands. Saved reports, annotations, sidecars and run logs
+stay readable.
+
+**Do not re-create tool-run application of conceptual findings under another
+name, flag or wrapper.** The retirement seed rules out a compatibility shim.
+The removed commands existed to chain an auto-apply into an unattended
+pipeline: a blind mode applied every finding with no judgment, and the
+non-interactive path silently skipped pending ones. A finding is where a wrong
+or oversized fix enters, so the judgment stays with the driver. A judged CLI
+route for the convergence pause was withdrawn for a related reason
+([convergence-evidence arc](../implementation-plans/backlog-arcs/backlog-arc-convergence-evidence.md)
+item 10).
+
+`apply_finding` stays for its other callers: `create --iterate`,
+`detail --iterate`, the deterministic well-formedness fix in
+`completeness-audit --iterate`, and the reconcile modes. The retirement did not
+change them. The inventory of those callers (#369) was discarded because no
+decision consumes it.
+
+**Reopen condition (proposed; the owner confirms or replaces it before this
+record merges):** new, independently measured evidence that session-directed
+hand application fails in a way a tool-run apply would fix, plus an owner
+decision that names this record. A candidate source is the re-measurement
+open in #518, if it shows the installed-router checklist does not stop a
+driving session from skipping the apply-loop rules. A design that only wraps
+the same blind apply in a new command, or that asks a model to approve its own
+edit, is the retired shape and does not meet it.
+
+Sources: the [retirement plan](../implementation-plans/archive/2-completeness-apply-retirement.md)
+and its [archived seed](../../plan-seeds/archive/completeness-apply-retirement.replaced.md).
+
 ### #249 — Distill shared-implementation criterion
 
 Shipped 2026-08-08. A split proposal accepts shared implementation only when
