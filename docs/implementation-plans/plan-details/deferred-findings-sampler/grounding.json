@@ -1,15 +1,18 @@
 {
   "plan_slug": "deferred-findings-sampler",
-  "grounded_at": "2026-11-25T18:30:21Z",
-  "plan_fingerprint": "862793ebea8715e56ebd65557c6eaef84276556098489ddeaa03666d40b8aef7",
+  "grounded_at": "2026-11-25T18:57:42Z",
+  "plan_fingerprint": "e0761a20a7ffefe0d386abb7aff0fff8b30c63e6b51a2d4efd91d7409745732c",
   "code_fingerprint": {
-    "BACKLOG.md": "77edff69f04eeac3ee81a26122a4b05035a1795c5a50509034c2618197dd8028",
+    "BACKLOG.md": "903b19d5ff05709886742597b0bf35dc54167ebc4924285f4d1c1295aa6d445a",
     "CLAUDE.md": "6207849704f3c1e2a03214fd249aab38ee7f33d40b6dc0b20679b5b3e80583cf",
     "docs/TRACKING.md": "814d4d62623c5b906c895e5d975b4a1366c45a2c144774ef0642e466e90eec7a",
     "docs/how-to/pipeline/audit.md": "984ffa4bdf2d88c4ac8d4f3e65f608e180e40f5d066affd3094ebf93c4b44735",
     "plan_tool/review.py": "20ef3d4e08bada2cb6c2baedfa1762f90be78f8609c8e2822b33b096b4696ea7",
     "tests/test_review.py": "8927a04f1f1d6e355c439760d8c8ae413a012c5034cad1eb8e287a019f230838"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "a1ecc31e54068ce37332d49571a3cb6d29fa3d6a5fd021b17c34b84c967225ef",
+    "2": "5e94ed159f2d275afebe38e861d88e85833d0167b5539aa4a594f72b50d7e30b"
+  },
   "schema_version": 1
 }
