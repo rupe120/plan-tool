@@ -95,6 +95,31 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
 4. Watch the next two or three plans end to end. Check whether detail files and plan bodies show the explicit question's effect, and compare with the counts above.
 5. Not verified: consumer-repository state, the conversation both document sets summarize, executor environment scrubbing, and whether the host's pull-request pipeline tests the merge result.
 
+### Owner direction and evidence checks — 2026-11-25
+
+- Keep `completeness-apply` retired. The process contract now directs the
+  driving session to review the saved findings, apply judged edits and
+  re-audit. The proposed reopening condition still awaits confirmation.
+- Close the shared record and identifier proposal, the separate roadmap
+  refinement lifecycle, and application capability contracts inside
+  plan-tool. Track roadmap residuals in #488 and #272. Keep #202, #539 and
+  #198 in their existing routes. A consumer's reliance on plan-tool approval
+  evidence is the prerequisite for advancing #489 or revisiting merge policy.
+- #490 is evidence-gated. Matching saved snapshots show the same conceptual
+  correctness gap under different anchors and IDs. The backlog records the
+  counterexample.
+- The Loom plan declared `standard` throughout, and its scope calibration
+  changed five detail files. The `risk-profile-3` seed records both facts.
+  Watch the next two or three plans under the overengineering prompt. If
+  material robustness findings persist after bundle calibration, test
+  audit-visible tier context with severity and blocking rules fixed.
+- #156 is the first engineering candidate. Valid tagged LOW/INFO findings
+  already count as advisory and cannot reset a low-yield streak on their
+  own. They still enter the raw novelty count, which can change the stop
+  behavior through the two-pass low-yield floor. This sampler no longer
+  emits pass-count recommendations. Keep #156 focused on stop behavior and
+  preserve the findings in saved reports.
+
 ## Overengineering question in the model-invoking prompts — review ledger
 
 *Opened 2026-11-25.*
