@@ -13,6 +13,7 @@ Review of the externally authored design recommendations for `plan-tool`, the ow
 
 | Field | Value |
 | --- | --- |
+| Opened | 2026-11-25 |
 | Outcome | Decide which of the recommendations enter the backlog, using verified code facts and the settled decisions they touch. |
 | Inputs | Two document sets in sibling directories beside this clone: `plan-tool-design-recommendations` (seven files, `00-design-overview.md` to `06-implementation-roadmap.md`) and `agent-development-paradigm-designs` (seven files, `00-paradigm-design-overview.md` to `06-adoption-and-reference-architecture.md`). Neither is tracked here. |
 | Review | Two passes, first against the recommendations alone, then with the paradigm documents. The full 1,056-line write-up is `.tmp/design-recommendations.review.md` in this checkout: gitignored scratch, so this section carries the conclusions. |
@@ -82,14 +83,15 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
 
 | Field | Value |
 | --- | --- |
+| Opened | 2026-11-25 |
 | Change | The "Are we overengineering this?" question is added inside the existing smallest-proof block of the five prompts that carry that directive: the `create` step proposal (`plan_tool/create.py`), `synthesize-body.md`, `detail.md`, `plan-audit.md` and `run.md`. No response field, section or artifact is added. |
 | Branch | `prompts/overengineering-question`, from `origin/main` at `b1e79c1bd` |
 | Review range | `origin/main..HEAD` |
-| Commits | `bf640ac1d` prompts, tests and changelog fragment; `474509b75` note in `integrations/shared/DIRECTIVES.md` § "Explicit overengineering checkpoints"; `7a45618f2` pass-1 fixes |
-| Current head | `7a45618f2` |
-| Checks run | Full suite `uv run pytest tests/ -q -n auto` at `bf640ac1d` and again at `7a45618f2`: 15464 passed, 66 skipped, 0 failed each time. All five contract tests were confirmed red with their source change reverted. |
+| Commits | `bf640ac1d` prompts, tests and changelog fragment; `474509b75` note in `integrations/shared/DIRECTIVES.md` § "Explicit overengineering checkpoints"; `7a45618f2` pass-1 fixes; `e1148a4a9` pass-2 fixes |
+| Last code commit | `e1148a4a9`; the commit that adds this file follows it |
+| Checks run | Full suite `uv run pytest tests/ -q -n auto` at `bf640ac1d`, `7a45618f2` and `e1148a4a9`: 15464 passed, 66 skipped, 0 failed each time. All five contract tests were confirmed red with their source change reverted. |
 | Reviewer | `/code-review high`, headless, report-only |
-| Disposition | Pass 1 closed: four nits, all fixed. Pass 2 pending; closes as converged only after two consecutive low-yield passes. |
+| Disposition | Closed as low-yield convergence, 2026-11-25: pass 1 had four nits and pass 2 eight, no finding above nit, so two consecutive passes added only advisory findings. The counts rose, and several pass-2 findings concern text added in the pass-1 fixes or in this file. The pass-2 fixes (`e1148a4a9`) were not re-reviewed. |
 
 ### Settled decisions (hand to the next reviewer)
 
@@ -106,6 +108,14 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
 | Pass 1, nit: `tests/test_review.py` — the same split inside `test_plan_audit_prompt_mentions_concept_phrase_consistency`, stranding its last assertion. | `fixed 7a45618f2`: the assertion returns to the original test. Confirmed by reading the file; the `test_create.py` and `test_detail.py` insertions were checked and are intact. |
 | Pass 1, nit: `plan_tool/create.py` — "Cut or merge any step…" could merge distinct concerns, against the prompt's single-concern and consumer-work rules. | `fixed 7a45618f2`: the sentence says "Cut"; merging stays governed by the existing rules. |
 | Pass 1, nit: `plan_tool/prompts/run.md` — "Remove what no current requirement needs" could read as deleting existing code outside the step. | `fixed 7a45618f2`: now "Remove machinery you added that no current requirement needs". |
+| Pass 2, nit: summary tables carry no `Opened` row, though `handoffs/README.md` § "Review ledgers" requires one. | `fixed` in the commit that adds this file: both tables carry the row. |
+| Pass 2, nit: the ledger's head row named `7a45618f2`, not the head under review. | `fixed` in the commit that adds this file: the row is "Last code commit", and states that the file's own commit follows it, since a commit cannot name its own hash. |
+| Pass 2, nit: the prompt-route decision and the verdicts have no home outside this handoff. | `declined`, not yet applicable: the handoff is not being retired, and the prompt-route decision's durable home is the shipped change (the five prompts, the `DIRECTIVES.md` paragraph, the changelog fragment). "Next" item 2 moves the verdicts before retirement. |
+| Pass 2, nit: the handoff cites repo facts by line number. | `declined`: handoffs are temporary records and existing ones cite lines (`run-and-completeness.md` has twelve). |
+| Pass 2, nit: `plan-audit.md` — the opening question reads as a mandate to report "could be smaller" without evidence. | `fixed e1148a4a9`: the question is raised as a finding only under the section's existing evidence rule. |
+| Pass 2, nit: `plan_tool/create.py` — "Cut any step no current requirement needs" could cut owner-required steps such as backlog bookkeeping. | `fixed e1148a4a9`: cuts only steps no stated outcome, acceptance property or owner choice requires. |
+| Pass 2, nit: `run.md` — an 85-column line, and unclear whether required tests and docs are machinery. | `fixed e1148a4a9`: re-wrapped, and required tests and docs are stated not to be machinery. |
+| Pass 2, nit: `DIRECTIVES.md` — "This is an explicit session judgment" read as describing the five prompts. | `fixed e1148a4a9`: the prompt-coverage text is its own paragraph after that sentence, and says a contract test pins each prompt. |
 
 ### Tooling note
 
