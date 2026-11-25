@@ -10265,6 +10265,7 @@ class TestAuditPlanUntilStable:
         "- LOW: Missing anchor [out-of-scope-deferred]",
         "- LOW: [adjacent] [audit-step:1] [out-of-scope-deferred]",
         "- LOW: [adjacent] Adjacent text [out-of-scope-deferred] [audit-step:1]",
+        "- LOW: [adjacent] Adjacent [audit-step:1] text [out-of-scope-deferred]",
         "- LOW: [adjacent] Example follows.\n  - Sample [out-of-scope-deferred]",
         "- INFO: [Invalid anchor] File work [out-of-scope-deferred]",
         "- LOW: [link](plan.md) File work [out-of-scope-deferred]",
@@ -11495,7 +11496,7 @@ class TestAuditSamplerCheckpoints:
     _write_plan = TestCheckPlanAudit._write_plan
     _sections = staticmethod(TestAuditPlanUntilStable._sections)
 
-    @pytest.mark.parametrize("rule", ["current", "missing", "different"])
+    @pytest.mark.parametrize("rule", ["current", "missing", "previous"])
     def test_sampler_resume_requires_matching_counting_rule(
         self, tmp_path: Path, rule: str,
     ) -> None:
@@ -11528,8 +11529,8 @@ class TestAuditSamplerCheckpoints:
         identity = record["sampler_state"]["identity"]
         if rule == "missing":
             del identity["counting_rule"]
-        elif rule == "different":
-            identity["counting_rule"] = "all-findings"
+        elif rule == "previous":
+            identity["counting_rule"] = "deferred-findings-neutral-v1"
         checkpoint.write_text(json.dumps(record))
 
         budget = {}

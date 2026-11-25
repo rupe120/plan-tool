@@ -7943,7 +7943,9 @@ def _is_deferred_audit_occurrence(severity: str, body: str, bullet_indent: int) 
         if _AUDIT_STEP_VALUE_RE.fullmatch(leading_tag.group("value")) is None:
             return False
         prose = prose[leading_tag.end():].lstrip(" \t")
-    return _has_trailing_audit_deferral(prose, bullet_indent)
+    return not _AUDIT_STEP_TOKEN_RE.search(prose) and _has_trailing_audit_deferral(
+        prose, bullet_indent
+    )
 
 
 @dataclass(frozen=True)
@@ -8396,7 +8398,7 @@ def _sampler_resume_identity(
         "max_passes": max_passes,
         "dry_rounds": dry_rounds,
         "new_threshold": new_threshold,
-        "counting_rule": "deferred-findings-neutral-v1",
+        "counting_rule": "deferred-findings-neutral-v2",
         "backend_name": backend_name,
         "resolved_model": resolved_model,
     }
@@ -8787,7 +8789,7 @@ def audit_plan_until_stable(
     watch the finding set converge. ``None`` keeps the legacy silent
     calls (tests, callers that own their own progress display).
 
-    An errored pass (the invoker raises or exits non-zero) is *neutral*:
+    An errored or malformed pass is *neutral*:
     it never advances the consecutive-dry counter and never triggers the
     dry-stop, so a flaky audit can't masquerade as convergence. It still
     counts against the ``max_passes`` budget so a persistently failing

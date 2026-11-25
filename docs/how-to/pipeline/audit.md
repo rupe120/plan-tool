@@ -300,7 +300,8 @@ the retained occurrence's eligibility.
 
 A pass resets the dry streak when counted novelty meets `new_threshold`
 (with a minimum of one) and at least one counted finding is material under
-`convergence.is_blocking_impact`. Other conforming passes advance the streak.
+`convergence.is_blocking_impact`. Other conforming passes advance the streak. A malformed reply can contribute
+findings to the saved report but supplies no dry-round credit.
 
 | Result | When the sampler reports it |
 | --- | --- |
