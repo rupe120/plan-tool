@@ -6917,6 +6917,42 @@ class TestCmdCompleteness:
         # Console rendering strips the inline-code backticks.
         assert "plan section ## Acceptance criteria" in out
 
+    @pytest.mark.integration
+    def test_confirmed_dry_completeness_report_saves_deferred_finding(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool import review
+        from plan_tool.cli import app
+        from plan_tool.review_persistence import load_review, plan_reports_dir
+
+        manifest = self._setup_repo(
+            tmp_path,
+            "---\ntitle: P\nstatus: in-progress\npriority: low\n"
+            "steps:\n  - id: 1\n    title: t\n    status: current\n---\n"
+            + _FULL_BODY_SECTIONS,
+        )
+        body = "File adjacent work in BACKLOG.md [out-of-scope-deferred]"
+        monkeypatch.setattr(
+            review, "shell_review_invoker",
+            lambda _: (0, _conceptual_reply(f"- INFO: [adjacent-work] {body}")),
+        )
+        monkeypatch.chdir(tmp_path)
+
+        assert app.main([
+            "--manifest", str(manifest), "completeness-audit", "plan",
+            "--audit-passes", "3",
+        ]) == 0
+
+        reports = plan_reports_dir(tmp_path / "plan.md")
+        report, = reports.glob("*-completeness.md")
+        saved = load_review(report.with_suffix(".json"))
+        finding, = [rec for rec in saved.recommendations if rec.anchor == "adjacent-work"]
+        assert finding.id == review._make_rec_id(None, "plan-completeness", "adjacent-work")
+        assert finding.body == body
+        assert body in report.read_text()
+        assert saved.audit_coverage["confirmation_kind"] == "confirmed-dry"
+        assert saved.audit_coverage["passes_used"] == 1
+
     def test_json_output_shape(
         self,
         tmp_path: Path,
@@ -8215,6 +8251,13 @@ class TestSplitAuditKey:
         assert rest.startswith("gap")
 
 
+def _conceptual_reply(*bullets: str) -> str:
+    return (
+        "## Correctness findings\n\n_(none)_\n\n"
+        "## Completeness findings\n\n" + ("\n".join(bullets) or "_(none)_") + "\n"
+    )
+
+
 class TestCheckPlanAudit:
     """Bundle-grounded semantic pass: reads the plan body + per-step
     detail files (and may Read/Grep the repo), checks correctness,
@@ -8358,6 +8401,33 @@ class TestCheckPlanAudit:
             invoker=lambda _p: (0, self._TWO_SECTION),
         )
         assert all(r.step_id is None for r in recs)
+
+    def test_conceptual_fenced_citations_keep_content_without_starting_findings(
+        self, tmp_path: Path,
+    ) -> None:
+        from plan_tool.launcher import parse_finding_bullets
+        from plan_tool.parser import parse_plan
+        from plan_tool.review import check_plan_audit
+
+        citation = (
+            "~~~~markdown\n## Correctness findings\n## Findings\n_(none)_\n"
+            "- LOW: [fake] citation only\n### Fix\n~~~~"
+        )
+        plan_path = self._write_plan(tmp_path)
+        recs = check_plan_audit(
+            parse_plan(plan_path), plan_path, repo_root=tmp_path,
+            invoker=lambda _: (0, _conceptual_reply(
+                f"- LOW: [first] Cite the plan.\n{citation}\n### Fix\nReal fix.",
+                "- INFO: [second] A separate finding.",
+            )),
+        )
+        assert [rec.anchor for rec in recs] == ["first", "second"]
+        assert recs[0].body == f"Cite the plan.\n{citation}"
+        assert recs[0].suggested_action == "Real fix."
+        assert recs[1].body == "A separate finding."
+        shared = parse_finding_bullets("## Findings\n- INFO: [second] A finding.")
+        assert shared[0].severity == "UNSPECIFIED"
+        assert shared[0].body == "INFO: [second] A finding."
 
     def test_plan_audit_accepts_only_the_literal_audit_step_tag_slot(
         self, tmp_path: Path
@@ -10092,6 +10162,161 @@ class TestAuditPlanUntilStable:
 
         return invoker, calls
 
+    def _sample_replies(
+        self, tmp_path: Path, replies: list[str], **stop_options,
+    ):
+        from plan_tool.parser import parse_plan
+        from plan_tool.review import audit_plan_until_stable
+
+        plan_path = self._write_plan(tmp_path)
+        invoker, calls = self._sampling_invoker(replies)
+        budget = {}
+        recs = audit_plan_until_stable(
+            parse_plan(plan_path), plan_path, repo_root=tmp_path, invoker=invoker,
+            max_passes=len(replies), budget_report=budget, **stop_options,
+        )
+        return recs, len(calls), budget
+
+    @pytest.mark.parametrize(("severity", "dry_rounds"), [("LOW", 1), ("INFO", 2)])
+    def test_deferred_only_growth_confirms_dry_and_retains_findings(
+        self, tmp_path: Path, severity: str, dry_rounds: int,
+    ) -> None:
+        body = "File users' `adjacent` work [out-of-scope-deferred]"
+        replies = [
+            _conceptual_reply(
+                f"- {severity}: [adjacent-{index}] [audit-step:1] {body} "
+                "(impact=high, complexity=low)\n"
+                "### Restated\nA property.\n### Fix\nFile in BACKLOG.md."
+            )
+            for index in range(dry_rounds)
+        ]
+        recs, calls, budget = self._sample_replies(
+            tmp_path, [*replies, self._sections("unexpected")], dry_rounds=dry_rounds,
+        )
+
+        assert calls == dry_rounds
+        assert budget["confirmation_kind"] == "confirmed-dry"
+        assert budget["budget_limited"] is False
+        assert all(budget[key] is None for key in (
+            "recommendation_kind", "recommended_passes", "recommendation_advice",
+        ))
+        assert [rec.anchor for rec in recs] == [
+            f"adjacent-{index}" for index in range(dry_rounds)
+        ]
+        assert all(
+            rec.body == body and rec.severity == {"LOW": "medium", "INFO": "info"}[severity]
+            and rec.suggested_action == "File in BACKLOG.md."
+            and rec.impact == "high"
+            for rec in recs
+        )
+
+    @pytest.mark.parametrize("second_counted", [False, True])
+    def test_mixed_growth_applies_novelty_threshold_to_counted_findings(
+        self, tmp_path: Path, second_counted: bool,
+    ) -> None:
+        bullets = [
+            "- MEDIUM: [material] Close an in-scope gap.",
+            "- LOW: [adjacent] File adjacent work [out-of-scope-deferred]",
+        ]
+        if second_counted:
+            bullets.append("- LOW: [ordinary] An in-scope advisory.")
+        recs, calls, budget = self._sample_replies(
+            tmp_path, [_conceptual_reply(*bullets), _conceptual_reply()],
+            new_threshold=2, dry_rounds=1,
+        )
+
+        assert len(recs) == len(bullets)
+        assert calls == (2 if second_counted else 1)
+        assert budget["confirmation_kind"] == ("confirmed-dry" if second_counted else None)
+
+    def test_deferred_materiality_cannot_make_advisory_growth_productive(
+        self, tmp_path: Path,
+    ) -> None:
+        _, calls, budget = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply(
+                    "- INFO: [ordinary] An in-scope advisory.",
+                    "- LOW: [adjacent] File adjacent work [out-of-scope-deferred]",
+                ),
+                _conceptual_reply(),
+                self._sections("unexpected"),
+            ], dry_rounds=1,
+        )
+        assert calls == 2
+        assert budget["confirmation_kind"] == "confirmed-low-yield"
+
+    def test_productive_in_scope_growth_resets_dry_streak(self, tmp_path: Path) -> None:
+        recs, calls, budget = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply("- LOW: [adjacent-one] Defer this [out-of-scope-deferred]"),
+                self._sections("in-scope"),
+                _conceptual_reply("- LOW: [adjacent-two] Defer this [out-of-scope-deferred]"),
+                _conceptual_reply("- LOW: [adjacent-three] Defer this [out-of-scope-deferred]"),
+                self._sections("unexpected"),
+            ], dry_rounds=2,
+        )
+        assert calls == 4
+        assert budget["confirmation_kind"] == "confirmed-dry"
+        assert {rec.anchor for rec in recs} == {
+            "adjacent-one", "in-scope", "adjacent-two", "adjacent-three",
+        }
+
+    @pytest.mark.parametrize("bullet", [
+        "- LOW: Missing anchor [out-of-scope-deferred]",
+        "- INFO: [Invalid anchor] File work [out-of-scope-deferred]",
+        "- LOW: [link](plan.md) File work [out-of-scope-deferred]",
+        "- LOW: `[unclosed] File work [out-of-scope-deferred]",
+        "- [adjacent] No explicit severity [out-of-scope-deferred]",
+        "- NIT: [adjacent] Wrong severity [out-of-scope-deferred]",
+        "- LOW: [adjacent] File work [out-of-scope-Deferred]",
+        "- LOW: [adjacent] File work [out-of-scope-deferred] (impact=low, complexity=low) extra prose",
+        "- LOW: [adjacent] File work [out-of-scope-deferred] extra prose (impact=low, complexity=low)",
+        '- LOW: [adjacent] Quote "[out-of-scope-deferred]"',
+        '- LOW: [adjacent] Quote "literal [out-of-scope-deferred]',
+        "- LOW: [adjacent] Quote `[out-of-scope-deferred]`",
+        "- LOW: [adjacent] Quote `literal [out-of-scope-deferred]",
+        "- LOW: [adjacent] Quote\n> literal [out-of-scope-deferred]",
+        "- LOW: [adjacent] Quote\n> literal\ncontinued [out-of-scope-deferred]",
+        "- LOW: [adjacent] Cite\n    literal [out-of-scope-deferred]",
+        "- LOW: [adjacent] Cite\n~~~\n[out-of-scope-deferred]",
+        "- LOW: [adjacent] Cite\n~~~\n[out-of-scope-deferred]\n~~~",
+        "- LOW: [adjacent] File work\n### Fix\nProposed fix [out-of-scope-deferred]",
+        "- INFO: [adjacent] File work\n### Restated\nProperty [out-of-scope-deferred]",
+    ])
+    def test_invalid_deferral_evidence_uses_ordinary_stop_accounting(
+        self, tmp_path: Path, bullet: str,
+    ) -> None:
+        recs, calls, budget = self._sample_replies(
+            tmp_path, [
+                "## Correctness findings\n- HIGH: [material] Close an in-scope gap.\n"
+                + f"## Completeness findings\n{bullet}\n",
+                _conceptual_reply(),
+            ], dry_rounds=1, new_threshold=2,
+        )
+        assert len(recs) == 2
+        assert calls == 2
+        assert budget["confirmation_kind"] == "confirmed-dry"
+
+    @pytest.mark.parametrize("deferred_first", [False, True])
+    def test_duplicate_id_uses_deferral_evidence_from_retained_occurrence(
+        self, tmp_path: Path, deferred_first: bool,
+    ) -> None:
+        ordinary = "An in-scope advisory."
+        deferred = "File adjacent work [out-of-scope-deferred]"
+        bodies = [deferred, ordinary] if deferred_first else [ordinary, deferred]
+        recs, calls, budget = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply(*(f"- INFO: [same-id] {body}" for body in bodies)),
+                _conceptual_reply(),
+            ], dry_rounds=1,
+        )
+        rec, = recs
+        assert rec.body == bodies[0]
+        assert calls == (1 if deferred_first else 2)
+        assert budget["confirmation_kind"] == (
+            "confirmed-dry" if deferred_first else "confirmed-low-yield"
+        )
+
     def test_unions_across_samples_and_stops_on_dry_round(
         self, tmp_path: Path
     ) -> None:
@@ -11135,6 +11360,56 @@ class TestAuditSamplerCheckpoints:
 
     _write_plan = TestCheckPlanAudit._write_plan
     _sections = staticmethod(TestAuditPlanUntilStable._sections)
+
+    @pytest.mark.parametrize("rule", ["current", "missing", "different"])
+    def test_sampler_resume_requires_matching_counting_rule(
+        self, tmp_path: Path, rule: str,
+    ) -> None:
+        import json
+
+        from plan_tool.parser import parse_plan
+        from plan_tool.review import audit_plan_until_stable
+        from plan_tool.review_persistence import sampler_checkpoint_path
+
+        plan_path = self._write_plan(tmp_path)
+        plan = parse_plan(plan_path)
+        replies = iter([_conceptual_reply(
+            "- LOW: [adjacent] File adjacent work [out-of-scope-deferred]",
+        )])
+
+        def interrupt_after_one_pass(_prompt: str):
+            reply = next(replies, None)
+            if reply is None:
+                raise KeyboardInterrupt
+            return (0, reply)
+
+        with pytest.raises(KeyboardInterrupt):
+            audit_plan_until_stable(
+                plan, plan_path, repo_root=tmp_path, invoker=interrupt_after_one_pass,
+                max_passes=3, dry_rounds=2,
+            )
+
+        checkpoint = sampler_checkpoint_path(plan_path)
+        record = json.loads(checkpoint.read_text())
+        identity = record["sampler_state"]["identity"]
+        if rule == "missing":
+            del identity["counting_rule"]
+        elif rule == "different":
+            identity["counting_rule"] = "all-findings"
+        checkpoint.write_text(json.dumps(record))
+
+        budget = {}
+        resumed = []
+        prompts = []
+        recs = audit_plan_until_stable(
+            plan, plan_path, repo_root=tmp_path,
+            invoker=lambda prompt: (prompts.append(prompt) or 0, _conceptual_reply()),
+            max_passes=3, dry_rounds=2, budget_report=budget, resumed_out=resumed,
+        )
+        assert resumed == [rule == "current"]
+        assert [rec.anchor for rec in recs] == (["adjacent"] if rule == "current" else [])
+        assert len(prompts) == (1 if rule == "current" else 2)
+        assert budget["confirmation_kind"] == "confirmed-dry"
 
     def test_resume_keeps_pre_crash_calibration_instead_of_rebuilding(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

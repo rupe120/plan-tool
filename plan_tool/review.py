@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Callable, Iterable, Literal, Mapping, Optional
 
 if TYPE_CHECKING:
     from plan_tool.concept_tree import ConceptNode, ConceptTree
+    from plan_tool.launcher import FindingBullet
 
 from plan_tool.audit_shapes import (
     AuditShapeAdvisory,
@@ -6841,28 +6842,54 @@ _PLAN_AUDIT_RESPONSE_CONTRACT = MarkdownSectionsContract(
 _PLAN_AUDIT_SECTION_RE = _PLAN_AUDIT_RESPONSE_CONTRACT.heading_pattern()
 
 
-def _findings_under_heading(stdout: str, heading: str) -> list:
-    """Extract severity bullets under one ``## <heading>`` H2 section.
+def _findings_under_heading(
+    clean: str, heading: str, headings: list[re.Match[str]],
+) -> list[FindingBullet]:
+    """Parse conceptual bullets without treating fenced citations as structure."""
+    from plan_tool.launcher import (
+        FindingBullet,
+        _ANY_BULLET_RE,
+        _FINDING_BULLET_RE,
+        _MISSHAPED_FINDING_BULLET_RE,
+        _NONE_MARKER_RE,
+    )
 
-    Slices the section body (from the heading to the next H2 or EOF),
-    re-labels it as a ``## Findings`` block, and reuses
-    :func:`parse_finding_bullets` so the battle-tested bullet/severity/
-    ``_(none)_`` handling stays in one place. Returns the parser's
-    ``FindingBullet`` list (empty when the section is absent or empty).
-    """
-    from plan_tool.launcher import _ANSI_RE, parse_finding_bullets
-
-    clean = _ANSI_RE.sub("", stdout)
     target = heading.lower()
-    matches = list(_PLAN_AUDIT_SECTION_RE.finditer(clean))
-    for i, m in enumerate(matches):
-        if m.group(1).lower() != target:
-            continue
-        start = m.end()
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(clean)
-        section = clean[start:end]
-        return parse_finding_bullets("## Findings\n" + section)
-    return []
+    for index, match in enumerate(headings):
+        if match.group(1).lower() == target:
+            end = (
+                headings[index + 1].start() if index + 1 < len(headings) else len(clean)
+            )
+            section = clean[match.end():end]
+            break
+    else:
+        return []
+
+    spans = fenced_spans(section)
+    if _outside_fences(list(_NONE_MARKER_RE.finditer(section)), spans):
+        return []
+
+    starts: dict[int, re.Match[str]] = {}
+    for pattern in (_FINDING_BULLET_RE, _MISSHAPED_FINDING_BULLET_RE):
+        conceptual = re.compile(
+            pattern.pattern.replace("NIT|LOW", "NIT|LOW|INFO"), pattern.flags
+        )
+        for match in _outside_fences(list(conceptual.finditer(section)), spans):
+            starts.setdefault(match.start(), match)
+
+    boundaries = sorted(starts) + [len(section)]
+    head = _excise_fenced(section, 0, boundaries[0], spans)
+    bullets = [
+        FindingBullet("UNSPECIFIED", re.sub(r"^\s*[-*]\s+", "", line).strip())
+        for line in head.splitlines()
+        if _ANY_BULLET_RE.match(line)
+    ]
+    for start, end in zip(boundaries, boundaries[1:]):
+        match = starts[start]
+        body = section[match.end():end].strip()
+        if body:
+            bullets.append(FindingBullet(match.group(1).upper(), body))
+    return bullets
 
 
 # Leading ``[anchor-slug]`` the plan-audit prompt prepends to each
@@ -7816,12 +7843,69 @@ _PLAN_AUDIT_REPROMPT_SUFFIX = (
 )
 
 
+_DEFERRED_MARKER = "[out-of-scope-deferred]"
+_TRAILING_AUDIT_TRIAGE_RE = re.compile(
+    r"\s+\(impact=(?:low|medium|high), complexity=(?:low|medium|high)\)$"
+)
+_AUDIT_INLINE_DELIMITER_RE = re.compile(
+    r"""\\.|`+|["“”‘’]|(?<!\w)'|'(?!\w)""", re.DOTALL
+)
+_AUDIT_QUOTE_CLOSERS = {'"': '"', "'": "'", "“": "”", "‘": "’"}
+
+
+def _has_trailing_audit_deferral(prose: str) -> bool:
+    prose = _TRAILING_AUDIT_TRIAGE_RE.sub("", prose).rstrip()
+    if not prose.endswith(_DEFERRED_MARKER):
+        return False
+    marker_start = len(prose) - len(_DEFERRED_MARKER)
+    if not prose[:marker_start].strip() or not prose[marker_start - 1].isspace():
+        return False
+    spans = fenced_spans(prose)
+    if any(start <= marker_start < end for start, end in spans):
+        return False
+    marker_line = prose[prose.rfind("\n", 0, marker_start) + 1:]
+    if marker_line.startswith(("    ", "\t")):
+        return False
+    paragraph = re.split(r"\r?\n[ \t]*\r?\n", prose)[-1]
+    if any(line.lstrip().startswith(">") for line in paragraph.splitlines()):
+        return False
+
+    # A closing delimiter after the marker already fails the suffix check.
+    delimiter = None
+    prefix = _excise_fenced(prose, 0, marker_start, spans)
+    for match in _AUDIT_INLINE_DELIMITER_RE.finditer(prefix):
+        token = match.group()
+        if delimiter is not None:
+            if token == delimiter:
+                delimiter = None
+        elif token == "'" and match.start() and prefix[match.start() - 1].isalnum():
+            continue
+        elif token.startswith("`") or token in _AUDIT_QUOTE_CLOSERS:
+            delimiter = _AUDIT_QUOTE_CLOSERS.get(token, token)
+    return delimiter is None
+
+
+def _is_deferred_audit_occurrence(severity: str, body: str) -> bool:
+    if severity not in {"LOW", "INFO"}:
+        return False
+    anchor = _PLAN_AUDIT_KEY_RE.match(body)
+    if anchor is None:
+        return False
+    closer = _mirror_wrapper(anchor.group("open"))
+    rest = anchor.group("rest")
+    if not rest.startswith(closer):
+        return False
+    _, _, prose = _split_audit_restated_and_fix(rest[len(closer):].lstrip(" \t"))
+    return _has_trailing_audit_deferral(prose)
+
+
 @dataclass(frozen=True)
 class _AuditTagObservation:
-    """One per-sample attribution observation keyed by stable finding ID."""
+    """Evidence for one occurrence before duplicate findings are collapsed."""
 
     finding_id: str
     target_step_id: Optional[int]
+    deferred_for_stop: bool = False
 
 
 PASS_OUTCOME_CONFORMING = "conforming"
@@ -7832,7 +7916,7 @@ PASS_OUTCOME_TERMINAL_PLAN_QUOTA = "terminal_plan_quota"
 
 @dataclass(frozen=True)
 class _AuditSampleEvidence:
-    """Ephemeral result of a plan-audit response for advisory evaluation."""
+    """Ephemeral evidence for stop accounting and advisory evaluation."""
 
     advisory_valid: bool
     pass_outcome: str = PASS_OUTCOME_SKIPPED
@@ -7859,19 +7943,21 @@ def _parse_plan_audit_findings_with_evidence(
     from plan_tool.launcher import _ANSI_RE
 
     clean = _ANSI_RE.sub("", stdout)
-    present = frozenset(
-        m.group(1).lower() for m in _PLAN_AUDIT_SECTION_RE.finditer(clean)
+    headings = _outside_fences(
+        list(_PLAN_AUDIT_SECTION_RE.finditer(clean)), fenced_spans(clean)
     )
+    present = frozenset(m.group(1).lower() for m in headings)
     recs: list[Recommendation] = []
     observations: list[_AuditTagObservation] = []
     sluggless = 0
     high_impact_coerced = 0
     for section in _PLAN_AUDIT_RESPONSE_CONTRACT.sections:
-        for bullet in _findings_under_heading(stdout, section.heading):
+        for bullet in _findings_under_heading(clean, section.heading, headings):
             raw_sev, body = _recover_severity_from_body(
                 bullet.severity, bullet.body
             )
             sev = _CLAUDE_SEVERITY_MAP.get(raw_sev, "info")
+            deferred_for_stop = _is_deferred_audit_occurrence(raw_sev, body)
             target, without_tag = _split_audit_step_evidence(
                 body, valid_target_ids=valid_audit_target_ids
             )
@@ -7955,7 +8041,7 @@ def _parse_plan_audit_findings_with_evidence(
                 restated_property=restated,
             )
             recs.append(rec)
-            observations.append(_AuditTagObservation(rec.id, target))
+            observations.append(_AuditTagObservation(rec.id, target, deferred_for_stop))
     return recs, present, sluggless, tuple(observations), high_impact_coerced
 
 
@@ -8133,7 +8219,7 @@ def check_plan_audit(
                 if headings_complete
                 else PASS_OUTCOME_FAILED_OR_MALFORMED
             ),
-            observations=observations if headings_complete else (),
+            observations=observations,
         )
     )
 
@@ -8189,6 +8275,7 @@ _SAMPLER_IDENTITY_FIELDS = (
     "max_passes",
     "dry_rounds",
     "new_threshold",
+    "counting_rule",
     "backend_name",
     "resolved_model",
 )
@@ -8262,6 +8349,7 @@ def _sampler_resume_identity(
         "max_passes": max_passes,
         "dry_rounds": dry_rounds,
         "new_threshold": new_threshold,
+        "counting_rule": "deferred-findings-neutral-v1",
         "backend_name": backend_name,
         "resolved_model": resolved_model,
     }
@@ -8314,6 +8402,7 @@ def _restore_sampler_checkpoint_state(
             or not isinstance(recorded_identity[name], int)
             for name in ("max_passes", "dry_rounds", "new_threshold")
         )
+        or not isinstance(recorded_identity["counting_rule"], str)
         or not isinstance(recorded_identity["backend_name"], str)
         or not recorded_identity["backend_name"]
         or not (
@@ -9071,19 +9160,24 @@ def audit_plan_until_stable(
                 failed_or_malformed_pass_count += 1
             elif pass_outcome == PASS_OUTCOME_CONFORMING:
                 conforming_pass_count += 1
-        if not sample_evidence or not sample_evidence[-1].advisory_valid:
+        sample = sample_evidence[-1] if sample_evidence else None
+        if sample is None or not sample.advisory_valid:
             advisory_invalid = True
-        else:
-            for observation in sample_evidence[-1].observations:
-                observations_by_id.setdefault(observation.finding_id, []).append(
-                    (passes, observation.target_step_id)
+        deferred_by_id: dict[str, bool] = {}
+        if sample is not None:
+            for observation in sample.observations:
+                if sample.advisory_valid:
+                    observations_by_id.setdefault(observation.finding_id, []).append(
+                        (passes, observation.target_step_id)
+                    )
+                # The finding union also keeps the first occurrence of each ID.
+                deferred_by_id.setdefault(
+                    observation.finding_id, observation.deferred_for_stop
                 )
-        new = 0
         new_recs_this_pass: list[Recommendation] = []
         for rec in recs:
             if rec.id not in by_id:
                 by_id[rec.id] = rec
-                new += 1
                 new_recs_this_pass.append(rec)
         if (
             sample_evidence
@@ -9121,12 +9215,13 @@ def audit_plan_until_stable(
         else:
             if reporter is not None and cap > 1:
                 tool(
-                    f"plan-audit: pass {passes}/{cap} added {new} new "
+                    f"plan-audit: pass {passes}/{cap} added {len(new_recs_this_pass)} new "
                     f"finding(s) · {len(by_id)} unique so far",
                     stream=out,
                 )
-            # Material new findings this pass (see docs/how-to/pipeline/audit.md).
-            material_new = []
+            # Preserve advisory materiality for the full union.
+            counted_material_growth = False
+            counted_new = 0
             for rec in new_recs_this_pass:
                 material = is_blocking_impact(
                     rec,
@@ -9134,21 +9229,22 @@ def audit_plan_until_stable(
                     classify_domain=classify_finding_domain,
                 )
                 materiality_by_id[rec.id] = material
-                if material:
-                    material_new.append(rec)
-            count_ok = new >= max(1, new_threshold)
+                if not deferred_by_id.get(rec.id):
+                    counted_new += 1
+                    counted_material_growth |= material
+            count_ok = counted_new >= max(1, new_threshold)
             # Productive = the count threshold is cleared AND the growth is
             # material. A below-threshold pass is non-productive regardless of
             # severity (unchanged pre-#125 behavior); a threshold-clearing pass
             # whose new findings are all advisory is *also* non-productive
             # (BACKLOG #125) no matter how many of them there are.
-            productive = count_ok and bool(material_new)
+            productive = count_ok and counted_material_growth
             # The new #125 carve-out specifically: threshold cleared, but no
             # material finding among the new ones. Distinguished from a below-
             # threshold pass (which may still contain a material finding) so the
             # two-pass floor below applies only to genuinely severity-driven
             # stops, not to the pre-existing new_threshold mechanism.
-            low_yield_reason = count_ok and not material_new
+            low_yield_reason = count_ok and not counted_material_growth
             if productive:
                 consecutive_dry = 0
                 dry_streak_grew = False
@@ -9156,12 +9252,12 @@ def audit_plan_until_stable(
                 dry_streak_low_yield = False
             else:
                 consecutive_dry += 1
-                if new > 0:
+                if counted_new > 0:
                     dry_streak_grew = True
                     # Growth NOT covered by the #125 carve-out (a below-threshold
                     # pass, material or not) stays budget-limited on confirmation —
                     # only ``low_yield_reason`` growth is eligible for a clean
-                    # low-yield stop. Gating this on ``material_new`` instead would
+                    # low-yield stop. Gating this on materiality instead would
                     # silently let a below-threshold *advisory-only* pass slip
                     # through as a 1-pass "confirmed-low-yield" (the bug this
                     # fixes).
