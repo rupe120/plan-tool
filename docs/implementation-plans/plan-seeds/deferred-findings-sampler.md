@@ -77,3 +77,9 @@ Use the existing sampler in plan_tool/review.py and its mirrored tests.
 - BACKLOG.md #156 defines the scope.
 - docs/how-to/pipeline/audit.md defines dry and low-yield confirmation.
 - plan_tool/prompts/plan-audit.md defines the deferred marker and severities.
+
+## Risks
+
+A loose marker match could exclude an ordinary finding whose prose quotes
+the marker. Match the declared marker position and severity, and retain
+normal treatment for other findings.
