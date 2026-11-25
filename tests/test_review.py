@@ -10297,6 +10297,39 @@ class TestAuditPlanUntilStable:
         assert calls == 2
         assert budget["confirmation_kind"] == "confirmed-dry"
 
+    def test_unlabeled_bullet_cannot_lend_its_marker_to_previous_finding(
+        self, tmp_path: Path,
+    ) -> None:
+        recs, calls, budget = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply(
+                    "- LOW: [ordinary] An ordinary finding.",
+                    "- [unlabeled] File elsewhere [out-of-scope-deferred]",
+                ),
+                _conceptual_reply(),
+            ], dry_rounds=1,
+        )
+        assert {rec.body for rec in recs} == {
+            "An ordinary finding.", "File elsewhere [out-of-scope-deferred]",
+        }
+        assert calls == 2
+        assert budget["confirmation_kind"] == "confirmed-dry"
+
+    @pytest.mark.parametrize("closing_length, expected_calls", [(1, 1), (2, 2)])
+    def test_inline_code_backslash_does_not_escape_backticks(
+        self, tmp_path: Path, closing_length: int, expected_calls: int,
+    ) -> None:
+        snippet = chr(96) + "path" + chr(92) + chr(96) * closing_length
+        _, calls, _ = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply(
+                    f"- LOW: [adjacent] File {snippet} [out-of-scope-deferred]",
+                ),
+                _conceptual_reply(),
+            ], dry_rounds=1,
+        )
+        assert calls == expected_calls
+
     @pytest.mark.parametrize("deferred_first", [False, True])
     def test_duplicate_id_uses_deferral_evidence_from_retained_occurrence(
         self, tmp_path: Path, deferred_first: bool,

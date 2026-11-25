@@ -6877,6 +6877,10 @@ def _findings_under_heading(
         for match in _outside_fences(list(conceptual.finditer(section)), spans):
             starts.setdefault(match.start(), match)
 
+    for match in _outside_fences(list(_AUDIT_UNLABELED_BULLET_RE.finditer(section)), spans):
+        if _PLAN_AUDIT_KEY_RE.match(section[match.end():]):
+            starts.setdefault(match.start(), match)
+
     boundaries = sorted(starts) + [len(section)]
     head = _excise_fenced(section, 0, boundaries[0], spans)
     bullets = [
@@ -6888,7 +6892,8 @@ def _findings_under_heading(
         match = starts[start]
         body = section[match.end():end].strip()
         if body:
-            bullets.append(FindingBullet(match.group(1).upper(), body))
+            severity = match.group(1).upper() if match.lastindex else "UNSPECIFIED"
+            bullets.append(FindingBullet(severity, body))
     return bullets
 
 
@@ -7843,12 +7848,13 @@ _PLAN_AUDIT_REPROMPT_SUFFIX = (
 )
 
 
+_AUDIT_UNLABELED_BULLET_RE = re.compile(r"^[-*][ \t]+", re.MULTILINE)
 _DEFERRED_MARKER = "[out-of-scope-deferred]"
 _TRAILING_AUDIT_TRIAGE_RE = re.compile(
     r"\s+\(impact=(?:low|medium|high), complexity=(?:low|medium|high)\)$"
 )
 _AUDIT_INLINE_DELIMITER_RE = re.compile(
-    r"""\\.|`+|["“”‘’]|(?<!\w)'|'(?!\w)""", re.DOTALL
+    r"""\\+|`+|["“”‘’]|(?<!\w)'|'(?!\w)""", re.DOTALL
 )
 _AUDIT_QUOTE_CLOSERS = {'"': '"', "'": "'", "“": "”", "‘": "’"}
 
@@ -7873,8 +7879,17 @@ def _has_trailing_audit_deferral(prose: str) -> bool:
     # A closing delimiter after the marker already fails the suffix check.
     delimiter = None
     prefix = _excise_fenced(prose, 0, marker_start, spans)
+    escaped_at = -1
     for match in _AUDIT_INLINE_DELIMITER_RE.finditer(prefix):
         token = match.group()
+        if token.startswith("\\"):
+            if delimiter is None or not delimiter.startswith("`"):
+                escaped_at = match.end() if len(token) % 2 else -1
+            continue
+        if match.start() == escaped_at:
+            token = token[1:]
+            if not token:
+                continue
         if delimiter is not None:
             if token == delimiter:
                 delimiter = None
