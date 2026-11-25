@@ -63,7 +63,7 @@ A conceptual completeness audit can reach `confirmed-dry` when its only new find
 
 ## Tests
 
-Use canned replies through the invoker seam in `tests/test_review.py:TestCheckPlanAudit` and `TestAuditPlanUntilStable`. Extend `TestAuditSamplerCheckpoints` for resume compatibility. Use a temporary plan and the existing report writer for the integration case.
+Use canned replies through the invoker seam in `tests/test_review.py:TestCheckPlanAudit` and `TestAuditPlanUntilStable`. Extend `TestAuditSamplerCheckpoints` for resume compatibility. Use a temporary plan and drive the normal completeness command path with canned replies for the integration case.
 
 ### Tests for this step
 
@@ -74,7 +74,7 @@ Use canned replies through the invoker seam in `tests/test_review.py:TestCheckPl
 - `test_conceptual_fenced_citations_keep_content_without_starting_findings` — Include heading- and severity-shaped lines in a fenced citation, followed by a real finding. Assert the real findings, their boundaries, and preserved citation text. Exercise the shared parser’s default behavior separately.
 - `test_duplicate_id_uses_deferral_evidence_from_retained_occurrence` — Exercise both orderings of same-ID occurrences that disagree on deferral and assert that the first retained occurrence governs the count.
 - `test_sampler_resume_requires_matching_counting_rule` — Resume a compatible checkpoint with its dry streak intact and start fresh for missing or mismatched rule evidence. Keep the existing checkpoint write, terminal replacement, and cleanup tests green.
-- `test_confirmed_dry_completeness_report_saves_deferred_finding` — Run canned replies through the conceptual sampler and existing completeness report writer. Assert the deferred finding’s ID and content in the saved report and sidecar, along with dry confirmation.
+- `test_confirmed_dry_completeness_report_saves_deferred_finding` — Run the completeness command with canned replies through its sampling and persistence phases. Assert the deferred finding’s ID and content in the saved report and sidecar, along with dry confirmation.
 
 Every case above and the affected parser, sampler, and checkpoint regressions must pass before the step is done.
 
