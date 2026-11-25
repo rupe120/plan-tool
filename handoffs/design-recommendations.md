@@ -157,7 +157,17 @@ sweeps. Stop adding bullet heuristics and settle a single boundary contract
 for conceptual audit replies before another correction round. Preserve
 findings and annotations when the layout is ambiguous and require explicit
 evidence before granting deferred stop treatment. The implementation
-branch remains local and review remains open.
+branch remains local.
+
+The owner approves the boundary rule. Commits `2c1085a02`, `26c7d10e7`, and
+`aa8688173` close the review counterexamples and the follow-up checkpoint
+and material-peer findings. Ambiguous markers use ordinary accounting,
+malformed replies supply no dry credit, and resuming requires the updated
+counting rule. This stays in the existing parser and sampler. The final
+focused re-review of `aa8688173` reports no actionable findings. The full
+suite on that commit passes 15,511 tests with 66 skips. Final review verdict
+and test output are in `/tmp/plan-tool-156-verified-review.txt` and
+`/tmp/plan-tool-156-verified-pytest.log` on the implementation machine.
 
 ## Overengineering question in the model-invoking prompts — review ledger
 
