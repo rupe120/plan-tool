@@ -173,6 +173,7 @@ class TestRenderRunPrompt:
         assert "concrete blocker before adding it" in text
         assert "explicit owner decisions" in text
         assert "instead of silently expanding or weakening the contract" in text
+        assert "do not create a separate proof framework or mandatory document" in text
 
     def test_run_prompt_asks_the_overengineering_question_inside_the_smallest_proof_block(
         self, tmp_path: Path
@@ -189,7 +190,6 @@ class TestRenderRunPrompt:
         assert text.index(question) < text.index(
             "do not create a separate proof framework or mandatory document"
         )
-        assert "do not create a separate proof framework or mandatory document" in text
 
     def test_retired_jira_detail_reader_is_not_exposed(self) -> None:
         import plan_tool.renderer as renderer

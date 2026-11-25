@@ -9110,6 +9110,7 @@ class TestCheckPlanAudit:
         # and keeps brittle mechanics demoted to an example in the detail.
         assert "audit sample reuse guard" in prompt
         assert "Mechanical specifics stay illustrative" in prompt
+        assert "e.g. callers may branch on explicit flags" in prompt
 
     def test_plan_audit_prompt_asks_the_overengineering_question_inside_the_smallest_proof_section(
         self, tmp_path: Path
@@ -9133,7 +9134,6 @@ class TestCheckPlanAudit:
         assert text.index(question) < text.index(
             "Use the existing finding contract and judgment rules"
         )
-        assert "e.g. callers may branch on explicit flags" in prompt
 
     def test_plan_audit_phrase_guidance_stays_in_stable_prefix(
         self, tmp_path: Path

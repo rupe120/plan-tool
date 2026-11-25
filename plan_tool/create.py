@@ -2984,7 +2984,7 @@ def _render_from_prompt(
         "a smaller proof, surface the scope tradeoff rather than silently "
         "dropping them. Before finalizing, ask \"Are we overengineering "
         "this?\": could a smaller step list meet the same outcome and "
-        "required properties? Cut or merge any step no current requirement "
+        "required properties? Cut any step no current requirement "
         "needs. Express the chosen proof and necessary departures "
         "through the existing step descriptions; add no new response "
         "fields or mandatory review artifact. "

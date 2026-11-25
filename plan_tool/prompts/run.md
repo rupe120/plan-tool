@@ -30,8 +30,8 @@ compatibility, authority and audit properties and explicit owner decisions.
 If satisfying the approved contract requires disproportionate machinery, surface
 the scope tradeoff instead of silently expanding or weakening the contract.
 Before you finish, ask "Are we overengineering this?": could a smaller change
-meet the approved step's outcome and required properties? Remove what no current
-requirement needs. Record a necessary departure in the existing
+meet the approved step's outcome and required properties? Remove machinery you
+added that no current requirement needs. Record a necessary departure in the existing
 Validation/Summary output; do not create a separate proof framework or
 mandatory document.
 
