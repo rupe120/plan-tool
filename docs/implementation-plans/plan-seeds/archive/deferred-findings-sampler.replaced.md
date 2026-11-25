@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-deferred-findings-sampler.md`.
+> Preserved here for history; do not edit.
+
 # Exclude deferred findings from conceptual audit continuation
 
 ## Outcome
