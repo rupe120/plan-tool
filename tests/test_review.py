@@ -10280,6 +10280,7 @@ class TestAuditPlanUntilStable:
         "- LOW: [adjacent] Quote `[out-of-scope-deferred]`",
         "- LOW: [adjacent] Quote `literal [out-of-scope-deferred]",
         "- LOW: [adjacent] Quote\n> literal [out-of-scope-deferred]",
+        "- LOW: [adjacent] Quote\n>literal [out-of-scope-deferred]",
         "- LOW: [adjacent] Quote\n> literal\ncontinued [out-of-scope-deferred]",
         "- LOW: [adjacent] Cite\n    literal [out-of-scope-deferred]",
         "- LOW: [adjacent] Cite\n~~~\n[out-of-scope-deferred]",
@@ -10336,6 +10337,24 @@ class TestAuditPlanUntilStable:
         assert "File in the backlog" in rec.suggested_action
         assert calls == 1
         assert budget["confirmation_kind"] == "confirmed-dry"
+
+    def test_material_peer_after_fix_is_retained_and_prevents_dry_stop(
+        self, tmp_path: Path,
+    ) -> None:
+        recs, calls, _ = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply(
+                    "- LOW: [adjacent] File elsewhere [out-of-scope-deferred]\n"
+                    "### Fix\n"
+                    "- [backlog] File in the backlog",
+                    "- [material] Cover the missing case. (impact=high, complexity=low)",
+                ),
+                _conceptual_reply(),
+            ], dry_rounds=1,
+        )
+        assert recs[0].suggested_action == "- [backlog] File in the backlog"
+        assert recs[1].severity == "high"
+        assert calls == 2
 
     @pytest.mark.parametrize("bullets", [
         ("  - An unlabeled finding. (impact=high, complexity=low)",),

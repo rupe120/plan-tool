@@ -6903,9 +6903,13 @@ def _findings_under_heading(
         while annotation is not None and annotation.start() < offset:
             last_annotation = annotation.start()
             annotation = next(annotations, None)
-        if offset in starts or last_annotation <= last_finding:
-            boundaries_by_offset[offset] = match
-            last_finding = offset
+        if offset not in starts and last_annotation > last_finding:
+            line = section[match.end():].split("\n", 1)[0].rstrip()
+            impact, _, _ = _split_triage_tags(line)
+            if impact != "high" or _PLAN_AUDIT_KEY_RE.match(line) is None:
+                continue
+        boundaries_by_offset[offset] = match
+        last_finding = offset
     starts = boundaries_by_offset
 
     boundaries = sorted(starts) + [len(section)]
