@@ -1,0 +1,141 @@
+{
+  "version": 4,
+  "plan_slug": "deferred-findings-sampler",
+  "plan_path": "docs/implementation-plans/2-deferred-findings-sampler.md",
+  "created_at": "2026-11-25T18:44:32Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "862793ebea8715e56ebd65557c6eaef84276556098489ddeaa03666d40b8aef7",
+  "code_fingerprint": {
+    "BACKLOG.md": "77edff69f04eeac3ee81a26122a4b05035a1795c5a50509034c2618197dd8028",
+    "CLAUDE.md": "6207849704f3c1e2a03214fd249aab38ee7f33d40b6dc0b20679b5b3e80583cf",
+    "docs/TRACKING.md": "814d4d62623c5b906c895e5d975b4a1366c45a2c144774ef0642e466e90eec7a",
+    "docs/how-to/pipeline/audit.md": "984ffa4bdf2d88c4ac8d4f3e65f608e180e40f5d066affd3094ebf93c4b44735",
+    "plan_tool/review.py": "20ef3d4e08bada2cb6c2baedfa1762f90be78f8609c8e2822b33b096b4696ea7",
+    "tests/test_review.py": "8927a04f1f1d6e355c439760d8c8ae413a012c5034cad1eb8e287a019f230838"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/deferred-findings-sampler/01-drive-existing-conceptual-completeness.md": "5b838f233ab65f530e7b41505bbbe43dabe11a9532db20113a41b25428ec0cc4",
+    "docs/implementation-plans/plan-details/deferred-findings-sampler/02-update-audit-guide-explain-which.md": "40177d6cc0c715281065019bfad028421de1a268362d8b7ccc5ab08a12258c17"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Deferred Findings Sampler\n\n`deferred-findings-sampler` \u00b7 generated 2026-11-25T18:44:31Z \u00b7 mode: iterate \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `862793ebea8715e56ebd65557c6eaef84276556098489ddeaa03666d40b8aef7`\n- **Detail bundle digest:** `5c81f5f1bacd6ba7f0e7712c32dcd7a88eaa8838dbddcfec27a8e5a61f5ee8d3`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 3\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 2 (first audit)\n- **Detail-bundle size:** 0 bytes (first audit)\n- **Keystone fan-out:** 0.00\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk deferred-findings-sampler  # optional interactive review of the saved findings\n\n- HIGH `[sampler-resume-policy]` [confidence: limited]: Step 1 (`Drive the existing conceptual completeness sampler with canned audit replies`) changes what counts toward confirmation, but `plan_tool/review.py:_sampler_resume_identity` and `_restore_sampler_checkpoint_state` can accept a checkpoint whose streak was scored under the old rule. `plan_tool/review_persistence.py:AuditInputSnapshot` fingerprints the audit inputs, and `plan_tool/fingerprint.py:compute_code_fingerprint` watches the audited plan\u2019s declared files. An upgrade to the sampler can leave both fingerprints unchanged. A deferred-only pass can therefore leave an old low-yield flag that makes the resumed audit report `confirmed-low-yield` where the same replies under the new rule produce `confirmed-dry`. The affected contract spans step 1\u2019s checkpoint lifecycle, Architecture, the deferred-only Acceptance criterion, and the recovery guide\u2019s \u201cSampler resume, decline, and discard\u201d section. The Acceptance criterion states:\n\n  ```\n  - A pass with only new, valid deferred findings qualifies as dry under the\n    existing dry-round requirements.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): An audit resumed after an upgrade can use the old counting rule for part of its final streak and publish the wrong confirmation verdict.\n  - Fix: Define resume eligibility so an audit can confirm convergence only from a streak scored under one counting rule, and verify that an old checkpoint cannot supply convergence credit under the new rule.\n- MEDIUM `[deferred-evidence-precedence]` [confidence: limited]: Step 1 (`Drive the existing conceptual completeness sampler with canned audit replies`) leaves deferred eligibility undecided when one reply repeats an anchor with conflicting evidence. `plan_tool/review.py:_parse_plan_audit_findings_with_evidence` emits an observation for each bullet, while `audit_plan_until_stable` retains the first recommendation for each ID. If an ordinary bullet comes first and a later bullet with the same anchor carries the deferred marker, an \u201cany matching bullet\u201d rule can exclude the ordinary finding that the report retains. The choice affects Architecture, Risks, Testing, and the mixed-pass and exact-marker Acceptance criteria. Architecture states:\n\n  ```\n  Exclude a finding from the novelty threshold and dry-streak decisions only when it has the required leading topic anchor, the literal trailing `[out-of-scope-deferred]` marker, and LOW or INFO severity.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A repeated anchor can let one bullet\u2019s deferred marker suppress an ordinary finding from the convergence count.\n  - Fix: Tie deferred eligibility to the same occurrence the sampler retains for that ID, and verify that a later duplicate cannot change how the retained finding counts.\n- MEDIUM `[sampler-only-materiality]` [confidence: limited]: Step 1 (`Drive the existing conceptual completeness sampler with canned audit replies`) excludes deferred findings from material growth, but `plan_tool/review.py:audit_plan_until_stable` uses the same materiality decision for pass-end telemetry, checkpoint state, and the arm-clustering advisory. `plan_tool/convergence.py:is_blocking_impact` treats `impact=high` as material even with explicit LOW or INFO severity. Filtering before that shared decision can change the advisory along with the stop verdict, and leaving the retained ID out of the checkpoint\u2019s materiality map makes `_restore_sampler_checkpoint_state` reject the checkpoint. Architecture\u2019s novelty rule and the Scope guardrails leave that boundary implicit. Scope guardrails states:\n\n  ```\n  Confine behavior changes to novelty accounting in conceptual completeness.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A finding excluded from the stop decision can also disappear from existing advisory evidence or make an interrupted audit impossible to resume.\n  - Fix: Specify that deferred status affects material growth only for continuation and confirmation, while every retained finding keeps its existing materiality treatment for advisory, telemetry, and checkpoint consumers.\n\n## Suggested next steps\n\n- Close 3 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit deferred-findings-sampler --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Deferred Findings Sampler\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `862793ebea8715e56ebd65557c6eaef84276556098489ddeaa03666d40b8aef7`\n- **Detail bundle digest:** `5c81f5f1bacd6ba7f0e7712c32dcd7a88eaa8838dbddcfec27a8e5a61f5ee8d3`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 2 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close the 3 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit deferred-findings-sampler --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-6fdcb966",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 1 (`Drive the existing conceptual completeness sampler with canned audit replies`) changes what counts toward confi",
+      "body": "Step 1 (`Drive the existing conceptual completeness sampler with canned audit replies`) changes what counts toward confirmation, but `plan_tool/review.py:_sampler_resume_identity` and `_restore_sampler_checkpoint_state` can accept a checkpoint whose streak was scored under the old rule. `plan_tool/review_persistence.py:AuditInputSnapshot` fingerprints the audit inputs, and `plan_tool/fingerprint.py:compute_code_fingerprint` watches the audited plan\u2019s declared files. An upgrade to the sampler can leave both fingerprints unchanged. A deferred-only pass can therefore leave an old low-yield flag that makes the resumed audit report `confirmed-low-yield` where the same replies under the new rule produce `confirmed-dry`. The affected contract spans step 1\u2019s checkpoint lifecycle, Architecture, the deferred-only Acceptance criterion, and the recovery guide\u2019s \u201cSampler resume, decline, and discard\u201d section. The Acceptance criterion states:\n\n  ```\n  - A pass with only new, valid deferred findings qualifies as dry under the\n    existing dry-round requirements.\n  ```",
+      "suggested_action": "Define resume eligibility so an audit can confirm convergence only from a streak scored under one counting rule, and verify that an old checkpoint cannot supply convergence credit under the new rule.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "sampler-resume-policy",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "An audit resumed after an upgrade can use the old counting rule for part of its final streak and publish the wrong confirmation verdict."
+    },
+    {
+      "id": "plan-plan-correctness-ec3adb9c",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1 (`Drive the existing conceptual completeness sampler with canned audit replies`) leaves deferred eligibility unde",
+      "body": "Step 1 (`Drive the existing conceptual completeness sampler with canned audit replies`) leaves deferred eligibility undecided when one reply repeats an anchor with conflicting evidence. `plan_tool/review.py:_parse_plan_audit_findings_with_evidence` emits an observation for each bullet, while `audit_plan_until_stable` retains the first recommendation for each ID. If an ordinary bullet comes first and a later bullet with the same anchor carries the deferred marker, an \u201cany matching bullet\u201d rule can exclude the ordinary finding that the report retains. The choice affects Architecture, Risks, Testing, and the mixed-pass and exact-marker Acceptance criteria. Architecture states:\n\n  ```\n  Exclude a finding from the novelty threshold and dry-streak decisions only when it has the required leading topic anchor, the literal trailing `[out-of-scope-deferred]` marker, and LOW or INFO severity.\n  ```",
+      "suggested_action": "Tie deferred eligibility to the same occurrence the sampler retains for that ID, and verify that a later duplicate cannot change how the retained finding counts.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "deferred-evidence-precedence",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A repeated anchor can let one bullet\u2019s deferred marker suppress an ordinary finding from the convergence count."
+    },
+    {
+      "id": "plan-plan-correctness-0b5deaca",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1 (`Drive the existing conceptual completeness sampler with canned audit replies`) excludes deferred findings from ",
+      "body": "Step 1 (`Drive the existing conceptual completeness sampler with canned audit replies`) excludes deferred findings from material growth, but `plan_tool/review.py:audit_plan_until_stable` uses the same materiality decision for pass-end telemetry, checkpoint state, and the arm-clustering advisory. `plan_tool/convergence.py:is_blocking_impact` treats `impact=high` as material even with explicit LOW or INFO severity. Filtering before that shared decision can change the advisory along with the stop verdict, and leaving the retained ID out of the checkpoint\u2019s materiality map makes `_restore_sampler_checkpoint_state` reject the checkpoint. Architecture\u2019s novelty rule and the Scope guardrails leave that boundary implicit. Scope guardrails states:\n\n  ```\n  Confine behavior changes to novelty accounting in conceptual completeness.\n  ```",
+      "suggested_action": "Specify that deferred status affects material growth only for continuation and confirmation, while every retained finding keeps its existing materiality treatment for advisory, telemetry, and checkpoint consumers.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "sampler-only-materiality",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A finding excluded from the stop decision can also disappear from existing advisory evidence or make an interrupted audit impossible to resume."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "862793ebea8715e56ebd65557c6eaef84276556098489ddeaa03666d40b8aef7",
+      "detail_bundle_digest": "5c81f5f1bacd6ba7f0e7712c32dcd7a88eaa8838dbddcfec27a8e5a61f5ee8d3",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/deferred-findings-sampler/01-drive-existing-conceptual-completeness.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/deferred-findings-sampler/02-update-audit-guide-explain-which.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "cfa8f60217bd8a5e04ffb1367447a8dd3e72edcd4c9d163fc30a285d96390550",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 2,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.0,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
