@@ -1,0 +1,91 @@
+{
+  "version": 4,
+  "plan_slug": "deferred-findings-sampler",
+  "plan_path": "docs/implementation-plans/2-deferred-findings-sampler.md",
+  "created_at": "2026-11-25T18:58:36Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "e0761a20a7ffefe0d386abb7aff0fff8b30c63e6b51a2d4efd91d7409745732c",
+  "code_fingerprint": {
+    "BACKLOG.md": "903b19d5ff05709886742597b0bf35dc54167ebc4924285f4d1c1295aa6d445a",
+    "CLAUDE.md": "6207849704f3c1e2a03214fd249aab38ee7f33d40b6dc0b20679b5b3e80583cf",
+    "docs/TRACKING.md": "814d4d62623c5b906c895e5d975b4a1366c45a2c144774ef0642e466e90eec7a",
+    "docs/how-to/pipeline/audit.md": "984ffa4bdf2d88c4ac8d4f3e65f608e180e40f5d066affd3094ebf93c4b44735",
+    "plan_tool/review.py": "20ef3d4e08bada2cb6c2baedfa1762f90be78f8609c8e2822b33b096b4696ea7",
+    "tests/test_review.py": "8927a04f1f1d6e355c439760d8c8ae413a012c5034cad1eb8e287a019f230838"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/deferred-findings-sampler/01-drive-existing-conceptual-completeness.md": "ad0e33e8e9767bc3a9a849cea14dd42a16a5cfdc3713ab42eb4a640811b58787",
+    "docs/implementation-plans/plan-details/deferred-findings-sampler/02-update-audit-guide-explain-which.md": "ff5067921d9efdba79f7f5353fd3c9bc01fa7e88557d48c0ec399746821f35bb"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Deferred Findings Sampler\n\n`deferred-findings-sampler` \u00b7 generated 2026-11-25T18:58:36Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[saved-report-route]` [confidence: limited]: The saved-report proof can pass while bypassing the command path that decides whether to save a findings sidecar. Step 1 (`Keep deferred findings visible without extending conceptual sampling`), \u201cUse the existing report route to prove visibility,\u201d names `plan_tool/cli/completeness_phases.py:_sample_conceptual_audit` and `_persist_and_present_report`, but its test specification permits calling the sampler and `write_completeness_report` directly. `_persist_and_present_report` assembles the sidecar recommendations and can withhold them. Step 2 (`Document sampler confirmation and reconcile backlog #156`) uses this same test in \u201cSaved-report retention\u201d and \u201cBacklog disposition\u201d to authorize closing #156, so a writer-only test can clear the closeout check without proving the plan\u2019s saved-report criterion on the normal route.\n  - Fix: Require the existing saved-report case to drive the normal completeness sampling and persistence path with canned replies, then use its emitted Markdown and findings sidecar as the evidence for closing #156.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit deferred-findings-sampler --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Deferred Findings Sampler\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[saved-report-route]` [confidence: limited]: The saved-report proof can pass while bypassing the command path that decides whether to save a findings sidecar. Step 1 (`Keep deferred findings visible without extending conceptual sampling`), \u201cUse the existing report route to prove visibility,\u201d names `plan_tool/cli/completeness_phases.py:_sample_conceptual_audit` and `_persist_and_present_report`, but its test specification permits calling the sampler and `write_completeness_report` directly. `_persist_and_present_report` assembles the sidecar recommendations and can withhold them. Step 2 (`Document sampler confirmation and reconcile backlog #156`) uses this same test in \u201cSaved-report retention\u201d and \u201cBacklog disposition\u201d to authorize closing #156, so a writer-only test can clear the closeout check without proving the plan\u2019s saved-report criterion on the normal route.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit deferred-findings-sampler --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-b1e7f134",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The saved-report proof can pass while bypassing the command path that decides whether to save a findings sidecar. Step 1",
+      "body": "The saved-report proof can pass while bypassing the command path that decides whether to save a findings sidecar. Step 1 (`Keep deferred findings visible without extending conceptual sampling`), \u201cUse the existing report route to prove visibility,\u201d names `plan_tool/cli/completeness_phases.py:_sample_conceptual_audit` and `_persist_and_present_report`, but its test specification permits calling the sampler and `write_completeness_report` directly. `_persist_and_present_report` assembles the sidecar recommendations and can withhold them. Step 2 (`Document sampler confirmation and reconcile backlog #156`) uses this same test in \u201cSaved-report retention\u201d and \u201cBacklog disposition\u201d to authorize closing #156, so a writer-only test can clear the closeout check without proving the plan\u2019s saved-report criterion on the normal route.",
+      "suggested_action": "Require the existing saved-report case to drive the normal completeness sampling and persistence path with canned replies, then use its emitted Markdown and findings sidecar as the evidence for closing #156.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "saved-report-route",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "9d603d239d4831cfb9f7c338b9dca5c3d9e08cf410d2cbbb585c7f0d44085252",
+    "detail_bundle_digest": "ff6433de4235820c281550ac357372f3c035ee2d0ed7ebf9e0e051750136cf0a",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/deferred-findings-sampler/01-drive-existing-conceptual-completeness.md",
+        "state": "present",
+        "digest": "ad0e33e8e9767bc3a9a849cea14dd42a16a5cfdc3713ab42eb4a640811b58787"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/deferred-findings-sampler/02-update-audit-guide-explain-which.md",
+        "state": "present",
+        "digest": "ff5067921d9efdba79f7f5353fd3c9bc01fa7e88557d48c0ec399746821f35bb"
+      }
+    ],
+    "source_seed_digest": "cfa8f60217bd8a5e04ffb1367447a8dd3e72edcd4c9d163fc30a285d96390550",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}

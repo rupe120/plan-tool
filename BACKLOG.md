@@ -1773,8 +1773,8 @@ working straight down the tiers.
 - **Quality:** `convergence` (primary) + `gate-signal` — closes the gap between
   the documented tag convention and what the sampler actually enforces.
 - **Iterate:** `plan-tool` — standard four-phase recipe once seeded.
-- **Status:** not started — surfaced 2026-07-19 reviewing the example-app
-  scope-contract reconciliation, which introduced the tag as convention-only.
+- **Status:** [plan authored](docs/implementation-plans/2-deferred-findings-sampler.md).
+  Both audit gates are clean. Implementation is pending.
 - **Origin:** 2026-07-19 — the reconciliation's own note "prompt/operator
   convention until the sampler keys on the tag" names this as unfinished; filed
   per the scope-contract rule (a described-but-unimplemented behavior becomes a
