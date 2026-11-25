@@ -6844,11 +6844,10 @@ _PLAN_AUDIT_SECTION_RE = _PLAN_AUDIT_RESPONSE_CONTRACT.heading_pattern()
 
 def _findings_under_heading(
     clean: str, heading: str, headings: list[re.Match[str]],
-) -> list[FindingBullet]:
+) -> list[tuple[FindingBullet, int]]:
     """Parse conceptual bullets without treating fenced citations as structure."""
     from plan_tool.launcher import (
         FindingBullet,
-        _ANY_BULLET_RE,
         _FINDING_BULLET_RE,
         _MISSHAPED_FINDING_BULLET_RE,
         _NONE_MARKER_RE,
@@ -6872,28 +6871,51 @@ def _findings_under_heading(
     starts: dict[int, re.Match[str]] = {}
     for pattern in (_FINDING_BULLET_RE, _MISSHAPED_FINDING_BULLET_RE):
         conceptual = re.compile(
-            pattern.pattern.replace("NIT|LOW", "NIT|LOW|INFO"), pattern.flags
+            r"^ {0,3}" + pattern.pattern.removeprefix(r"^\s*").replace(
+                "NIT|LOW", "NIT|LOW|INFO"
+            ),
+            pattern.flags,
         )
         for match in _outside_fences(list(conceptual.finditer(section)), spans):
             starts.setdefault(match.start(), match)
 
-    for match in _outside_fences(list(_AUDIT_UNLABELED_BULLET_RE.finditer(section)), spans):
-        if not any(start <= match.start() < existing.end() for start, existing in starts.items()):
-            starts[match.start()] = match
+    bullets: list[tuple[FindingBullet, int]] = []
+    candidates = _outside_fences(
+        list(_AUDIT_UNLABELED_BULLET_RE.finditer(section)), spans
+    )
+    peer_indent = min(
+        (len(match.group()) - len(match.group().lstrip(" ")) for match in starts.values()),
+        default=0,
+    )
+    starts = {
+        offset: match for offset, match in starts.items()
+        if section[offset + peer_indent] in "-*"
+    }
+    annotations = iter(_outside_fences(
+        list(_PLAN_AUDIT_SUBBLOCK_HEADING_RE.finditer(section)), spans
+    ))
+    annotation = next(annotations, None)
+    last_annotation = -1
+    last_finding = -1
+    for match in candidates:
+        offset = match.start()
+        if section[offset + peer_indent:offset + peer_indent + 1] not in {"-", "*"}:
+            continue
+        while annotation is not None and annotation.start() < offset:
+            last_annotation = annotation.start()
+            annotation = next(annotations, None)
+        anchored = _PLAN_AUDIT_KEY_RE.match(section[match.end():])
+        if offset in starts or anchored or last_annotation <= last_finding:
+            starts.setdefault(offset, match)
+            last_finding = offset
 
     boundaries = sorted(starts) + [len(section)]
-    head = _excise_fenced(section, 0, boundaries[0], spans)
-    bullets = [
-        FindingBullet("UNSPECIFIED", re.sub(r"^\s*[-*]\s+", "", line).strip())
-        for line in head.splitlines()
-        if _ANY_BULLET_RE.match(line)
-    ]
     for start, end in zip(boundaries, boundaries[1:]):
         match = starts[start]
         body = section[match.end():end].strip()
         if body:
             severity = match.group(1).upper() if match.lastindex else "UNSPECIFIED"
-            bullets.append(FindingBullet(severity, body))
+            bullets.append((FindingBullet(severity, body), peer_indent))
     return bullets
 
 
@@ -7848,7 +7870,7 @@ _PLAN_AUDIT_REPROMPT_SUFFIX = (
 )
 
 
-_AUDIT_UNLABELED_BULLET_RE = re.compile(r"^[-*][ \t]+", re.MULTILINE)
+_AUDIT_UNLABELED_BULLET_RE = re.compile(r"^ {0,3}[-*][ \t]+", re.MULTILINE)
 _DEFERRED_MARKER = "[out-of-scope-deferred]"
 _TRAILING_AUDIT_TRIAGE_RE = re.compile(
     r"\s+\(impact=(?:low|medium|high), complexity=(?:low|medium|high)\)$"
@@ -7859,7 +7881,7 @@ _AUDIT_INLINE_DELIMITER_RE = re.compile(
 _AUDIT_QUOTE_CLOSERS = {'"': '"', "'": "'", "“": "”", "‘": "’"}
 
 
-def _has_trailing_audit_deferral(prose: str) -> bool:
+def _has_trailing_audit_deferral(prose: str, bullet_indent: int) -> bool:
     prose = _TRAILING_AUDIT_TRIAGE_RE.sub("", prose).rstrip()
     if not prose.endswith(_DEFERRED_MARKER):
         return False
@@ -7870,7 +7892,7 @@ def _has_trailing_audit_deferral(prose: str) -> bool:
     if any(start <= marker_start < end for start, end in spans):
         return False
     marker_line = prose[prose.rfind("\n", 0, marker_start) + 1:]
-    if marker_line.startswith(("    ", "\t")):
+    if marker_line[bullet_indent:].startswith(("    ", "\t")):
         return False
     unfenced_prose = _excise_fenced(prose, 0, len(prose), spans)
     paragraph = re.split(r"\r?\n[ \t]*\r?\n", unfenced_prose)[-1]
@@ -7901,7 +7923,7 @@ def _has_trailing_audit_deferral(prose: str) -> bool:
     return delimiter is None
 
 
-def _is_deferred_audit_occurrence(severity: str, body: str) -> bool:
+def _is_deferred_audit_occurrence(severity: str, body: str, bullet_indent: int) -> bool:
     if severity not in {"LOW", "INFO"}:
         return False
     anchor = _PLAN_AUDIT_KEY_RE.match(body)
@@ -7911,8 +7933,10 @@ def _is_deferred_audit_occurrence(severity: str, body: str) -> bool:
     rest = anchor.group("rest")
     if not rest.startswith(closer):
         return False
-    _, _, prose = _split_audit_restated_and_fix(rest[len(closer):].lstrip(" \t"))
-    return _has_trailing_audit_deferral(prose)
+    prose = rest[len(closer):].lstrip(" \t")
+    _, _, prose = _split_audit_restated_and_fix(prose)
+    prose = _AUDIT_STEP_TOKEN_RE.sub("", prose)
+    return _has_trailing_audit_deferral(prose, bullet_indent)
 
 
 @dataclass(frozen=True)
@@ -7968,12 +7992,12 @@ def _parse_plan_audit_findings_with_evidence(
     sluggless = 0
     high_impact_coerced = 0
     for section in _PLAN_AUDIT_RESPONSE_CONTRACT.sections:
-        for bullet in _findings_under_heading(clean, section.heading, headings):
+        for bullet, bullet_indent in _findings_under_heading(clean, section.heading, headings):
             raw_sev, body = _recover_severity_from_body(
                 bullet.severity, bullet.body
             )
             sev = _CLAUDE_SEVERITY_MAP.get(raw_sev, "info")
-            deferred_for_stop = _is_deferred_audit_occurrence(raw_sev, body)
+            deferred_for_stop = _is_deferred_audit_occurrence(raw_sev, body, bullet_indent)
             target, without_tag = _split_audit_step_evidence(
                 body, valid_target_ids=valid_audit_target_ids
             )
@@ -9188,7 +9212,9 @@ def audit_plan_until_stable(
                     )
                 # The finding union also keeps the first occurrence of each ID.
                 deferred_by_id.setdefault(
-                    observation.finding_id, observation.deferred_for_stop
+                    observation.finding_id,
+                    pass_outcome == PASS_OUTCOME_CONFORMING
+                    and observation.deferred_for_stop,
                 )
         new_recs_this_pass: list[Recommendation] = []
         for rec in recs:

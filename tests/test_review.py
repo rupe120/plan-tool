@@ -10263,6 +10263,7 @@ class TestAuditPlanUntilStable:
 
     @pytest.mark.parametrize("bullet", [
         "- LOW: Missing anchor [out-of-scope-deferred]",
+        "- LOW: [adjacent] [audit-step:1] [out-of-scope-deferred]",
         "- INFO: [Invalid anchor] File work [out-of-scope-deferred]",
         "- LOW: [link](plan.md) File work [out-of-scope-deferred]",
         "- LOW: `[unclosed] File work [out-of-scope-deferred]",
@@ -10297,15 +10298,68 @@ class TestAuditPlanUntilStable:
         assert calls == 2
         assert budget["confirmation_kind"] == "confirmed-dry"
 
-    @pytest.mark.parametrize("anchor", ["", "[unlabeled] "])
-    def test_unlabeled_bullet_cannot_lend_its_marker_to_previous_finding(
-        self, tmp_path: Path, anchor: str,
+    def test_indented_bullets_do_not_start_peer_findings(self, tmp_path: Path) -> None:
+        recs, calls, _ = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply(
+                    "- LOW: [ordinary] An ordinary finding.\n"
+                    "    - LOW: [sample] A code sample [out-of-scope-deferred]\n"
+                    "### Fix\n"
+                    "  - LOW: [example] An example [out-of-scope-deferred]",
+                ),
+                _conceptual_reply(),
+            ], dry_rounds=1,
+        )
+        rec, = recs
+        assert "[sample]" in rec.body
+        assert "[example]" in rec.suggested_action
+        assert calls == 2
+
+    def test_indented_peers_preserve_annotations_and_defer_wrapped_prose(
+        self, tmp_path: Path,
     ) -> None:
         recs, calls, budget = self._sample_replies(
             tmp_path, [
                 _conceptual_reply(
-                    "- LOW: [ordinary] An ordinary finding.",
-                    f"- {anchor}File elsewhere [out-of-scope-deferred]",
+                    "  - LOW: [adjacent] File elsewhere.\n"
+                    "    [out-of-scope-deferred]\n"
+                    "### Fix\n"
+                    "  - File in the backlog",
+                ),
+                _conceptual_reply(),
+            ], dry_rounds=1,
+        )
+        rec, = recs
+        assert "File in the backlog" in rec.suggested_action
+        assert calls == 1
+        assert budget["confirmation_kind"] == "confirmed-dry"
+
+    def test_partial_reply_cannot_confirm_dry_from_deferral(
+        self, tmp_path: Path,
+    ) -> None:
+        partial = (
+            "## Correctness findings\n"
+            "- LOW: [adjacent] File elsewhere [out-of-scope-deferred]\n"
+        )
+        recs, calls, budget = self._sample_replies(
+            tmp_path, [partial, partial, _conceptual_reply(
+                "- HIGH: [material] Fix the missing in-scope case.",
+            ), _conceptual_reply()], dry_rounds=1,
+        )
+        assert calls == 4
+        assert len(recs) == 2
+        assert budget["conforming_pass_count"] == 2
+
+    @pytest.mark.parametrize("anchor", ["", "[unlabeled] "])
+    @pytest.mark.parametrize("indent", ["", "  "])
+    def test_unlabeled_bullet_cannot_lend_its_marker_to_previous_finding(
+        self, tmp_path: Path, anchor: str, indent: str,
+    ) -> None:
+        recs, calls, budget = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply(
+                    f"{indent}- LOW: [ordinary] An ordinary finding.",
+                    f"{indent}- {anchor}File elsewhere [out-of-scope-deferred]",
                 ),
                 _conceptual_reply(),
             ], dry_rounds=1,
