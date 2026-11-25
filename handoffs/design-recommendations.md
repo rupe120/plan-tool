@@ -183,7 +183,7 @@ and test output are in `/tmp/plan-tool-156-verified-review.txt` and
 | Last code commit | `e1148a4a9`; the commit that adds this file follows it |
 | Checks run | Full suite `uv run pytest tests/ -q -n auto` at `bf640ac1d`, `7a45618f2` and `e1148a4a9`: 15464 passed, 66 skipped, 0 failed each time. All five contract tests were confirmed red with their source change reverted. |
 | Reviewer | `/code-review high`, headless, report-only |
-| Disposition | Closed as low-yield convergence, 2026-11-25: pass 1 had four nits and pass 2 eight, no finding above nit, so two consecutive passes added only advisory findings. The counts rose, and several pass-2 findings concern text added in the pass-1 fixes or in this file. The pass-2 fixes (`e1148a4a9`) were not re-reviewed. |
+| Disposition | Closed as low-yield convergence, 2026-11-25: pass 1 had four nits and pass 2 eight, no finding above nit, so two consecutive passes added only advisory findings. The counts rose, and several pass-2 findings concern text added in the pass-1 fixes or in this file. The pass-2 fixes (`e1148a4a9`) were not re-reviewed. Reopened 2026-11-25 for pass 3 (below): the pass-2 fixes had not been re-reviewed, and pass 3 returns two `important` findings, so the low-yield streak is reset and the ledger is open until every pass-3 finding has a disposition. |
 
 ### Settled decisions (hand to the next reviewer)
 
@@ -208,6 +208,24 @@ and test output are in `/tmp/plan-tool-156-verified-review.txt` and
 | Pass 2, nit: `plan_tool/create.py` — "Cut any step no current requirement needs" could cut owner-required steps such as backlog bookkeeping. | `fixed e1148a4a9`: cuts only steps no stated outcome, acceptance property or owner choice requires. |
 | Pass 2, nit: `run.md` — an 85-column line, and unclear whether required tests and docs are machinery. | `fixed e1148a4a9`: re-wrapped, and required tests and docs are stated not to be machinery. |
 | Pass 2, nit: `DIRECTIVES.md` — "This is an explicit session judgment" read as describing the five prompts. | `fixed e1148a4a9`: the prompt-coverage text is its own paragraph after that sentence, and says a contract test pins each prompt. |
+
+### Pass 3 — `/code-review high` findings (2026-11-25)
+
+Scope `origin/main..HEAD` (35 commits; code and tests change only for the overengineering question) at head `49e996cd5`. Method: headless, report-only, run by `claude -p` invoking `/code-review high`; no permission denial. Full report: `.tmp/overengineering-question.code-review-3.md`, stream log beside it. The tool gave no CONFIRMED/PLAUSIBLE verdicts and the findings were not independently re-verified, so each is PLAUSIBLE. The docs half of the focus (the #156 plan and details, BACKLOG.md, this handoff) produced no finding; that is a low-yield result, not proof of absence.
+
+| Finding | Disposition |
+| --- | --- |
+| 1, important, `plan_tool/create.py:2987`: "Cut any step no stated outcome, acceptance property or owner choice requires" can delete steps the same prompt requires (test-coverage step per item 4, assigned production and consumer-integration steps). Fix: add the carve-out `run.md` has and name those step kinds as staying. PLAUSIBLE. | `pending` |
+| 2, important, `plan_tool/create.py:2988`: the "Cut" imperative drops steps silently, while `synthesize-body.md` and the preceding `create.py` sentence surface an owner-fixed or oversized step list for review. Fix: "flag, or propose cutting"; keep seed-supplied step lists on the surface route. PLAUSIBLE. | `pending` |
+| 3, nit, `plan_tool/prompts/detail.md:308`: "Simplify what no current requirement needs" has no carve-out for required sections, tests and plan guardrails. PLAUSIBLE. | `pending` |
+| 4, nit, `plan_tool/prompts/roadmap-seed.md`, `roadmap-smallest-proof-boundary-header.md`: both carry a smallest-proof block; the changelog and `DIRECTIVES.md` do not say the roadmap prompts were deliberately left out. PLAUSIBLE. | `pending` |
+| 5, nit, `plan_tool/create.py:2989`: over-long prompt string literal. PLAUSIBLE. | `pending` |
+| 6, nit, `docs/reference/contracts/process.md:11`: the retired "Completeness apply" row change rides this branch but is not in the changelog fragment or a commit of its own. PLAUSIBLE. | `pending` |
+| 7, nit, `docs/history/backlog-decisions.md:570`: record #376 holds a "proposed" reopen condition the owner has not confirmed, inside a settled record. PLAUSIBLE. | `pending` |
+
+Settled-decision note for the next reviewer: findings 1 and 2 touch the "Cut" sentence added in `7a45618f2` and reworded in `e1148a4a9`, so they may be self-seeded by pass 1 and 2 fixes. That is a hypothesis; trace it with `git log -S` before choosing between "continue" and "non-converging".
+
+Loop state: pass 4 does not launch until all seven rows above carry a disposition from the closed set.
 
 ### Tooling note
 
