@@ -54,9 +54,9 @@ code requires the plan to be re-grounded; post-execution reconciliation uses
   evidence the plan has no fence. A valid adjacent concern is not a
   completeness gap — tag it `[out-of-scope-deferred]` and route it to
   `BACKLOG.md` / `BUG_BACKLOG.md` rather than strengthening the plan into
-  sibling work. Findings tagged `[out-of-scope-deferred]` must not be treated
-  as productive for dry-streak / low-yield convergence and must not justify
-  count-series guidance. Prefer `--audit-passes 1` for scope-contract-bound
+  sibling work. The [conceptual sampler](#severity-aware-low-yield-convergence-backlog-125)
+  excludes eligible deferred findings from novelty and retains them in the
+  report. Prefer `--audit-passes 1` for scope-contract-bound
   audits (CLI default remains `3`). Label stops using emitted coverage facts:
   `confirmation_kind=confirmed-dry` / `confirmed-low-yield`,
   `budget_limited=true`, or `early_stop_reason="plan-quota"`.
@@ -285,34 +285,36 @@ human may continue with the arm; that explicitly overrides the non-blocking
 signal. The advisory never enters source filters, annotations, workers, or the
 apply queue.
 
-**Severity-aware low-yield convergence (BACKLOG #125).** A pass is only
-*productive* (resets the dry streak) if it clears `new_threshold` **and** at
-least one new finding is material under the calibrated
-`convergence.is_blocking_impact` predicate. A material finding does not bypass `new_threshold`; it
-only narrows what counts toward it — a below-threshold pass stays
-non-productive even if what little it found was material (unchanged
-pre-#125 behavior). A threshold-clearing pass whose new findings are *all*
-advisory is the new carve-out: non-productive no matter how many of them
-there are, so a tail like `…→1→1` of singleton advisory findings no longer
-burns passes to the cap. That carve-out alone additionally requires **two**
-consecutive non-productive passes before it can stop the loop, even when
-`--audit-dry-rounds` is 1 — a single advisory-only pass is suggestive, not
-confirmed (the operator's "two repeated low-yield passes" proposal); the
-pre-existing below-threshold dry mechanism keeps honoring `dry_rounds` as
-configured, with no floor.
+### Severity-aware low-yield convergence (BACKLOG #125)
 
-The clean-stop verdict distinguishes **`confirmed-dry`** (a literal zero-new
-streak) from **`confirmed-low-yield`** (the streak kept discovering findings,
-but every one was advisory) via `coverage.confirmation_kind` in the JSON
-payload and a "Converged (low-yield)" callout in the markdown report. Both
-read `None`/absent on a budget-limited stop, **and** on the `--audit-passes 1`
-single-pass fallback when that one pass was productive — `budget_limited` is
-unconditionally False in single-pass mode (it always was, pre-#125), so
-`confirmation_kind` is gated on the loop actually having gone non-productive
-to completion, not merely on `not budget_limited`, so a productive single
-pass is never mislabeled `confirmed-dry`. A low-yield stop is still clean
-convergence (not budget-limited), but is flagged distinctly so it never reads
-as an exhaustively clean audit.
+The conceptual sampler counts each newly encountered finding once. It excludes
+a finding from novelty when its first occurrence has an explicit `LOW` or
+`INFO` severity, a valid leading `[topic-anchor]`, and the exact
+`[out-of-scope-deferred]` marker as a standalone suffix in the original finding
+prose. Place the marker before any trailing `(impact=…, complexity=…)` tag
+and any `### Restated` or `### Fix` blocks. The sampler checks the prose
+without that trailing metadata. A marker in a quotation, code span, citation,
+or annotation does not qualify. Ordinary findings and findings with ineligible
+markers count as usual. Later occurrences of the same finding ID cannot change
+the retained occurrence's eligibility.
+
+A pass resets the dry streak when counted novelty meets `new_threshold`
+(with a minimum of one) and at least one counted finding is material under
+`convergence.is_blocking_impact`. Other conforming passes advance the streak.
+
+| Result | When the sampler reports it |
+| --- | --- |
+| `confirmed-dry` | The configured `--audit-dry-rounds` streak completes with zero counted novelty. A deferred-only pass advances this streak without triggering the two-pass advisory minimum. |
+| `confirmed-low-yield` | The streak completes with counted growth, and every pass with counted growth meets the threshold and adds only findings classified as advisory. This takes at least two consecutive non-productive passes, or more if `--audit-dry-rounds` requires it. A zero-count pass can complete this streak. |
+| Unconfirmed | Counted growth below the threshold advances the streak but prevents confirmation within that streak. In multi-pass mode, a stop with that growth or at the pass cap before the streak completes is budget-limited. A single-pass run can be unconfirmed with `budget_limited=false`, such as after a productive pass or one advisory-growth pass. |
+
+Read `coverage.confirmation_kind` in the command's JSON output for the exact
+verdict. An unconfirmed result has a null confirmation kind. The Markdown
+coverage summary uses **Converged (low-yield)** and **Coverage unconfirmed**
+callouts where applicable. Deferred findings remain visible in
+the saved Markdown report's conceptual finding groups and in the structured
+recommendations in its `-completeness.json` sidecar. A `confirmed-dry` audit
+can therefore save newly discovered deferred findings.
 
 ## Post-run reconcile-tail stopping
 
