@@ -18,7 +18,7 @@ Review of the externally authored design recommendations for `plan-tool`, the ow
 | Inputs | Two document sets in sibling directories beside this clone: `plan-tool-design-recommendations` (seven files, `00-design-overview.md` to `06-implementation-roadmap.md`) and `agent-development-paradigm-designs` (seven files, `00-paradigm-design-overview.md` to `06-adoption-and-reference-architecture.md`). Neither is tracked here. |
 | Review | Two passes, first against the recommendations alone, then with the paradigm documents. The full 1,056-line write-up is `.tmp/design-recommendations.review.md` in this checkout: gitignored scratch, so this section carries the conclusions. |
 | Evidence status | The verdicts below are reviewer findings. They are **not** owner decisions and were not independently re-verified, except where a row says so. |
-| Disposition | Open. No recommendation is adopted, and no backlog entry is filed. |
+| Disposition | Open. No recommendation is adopted. #540 is folded into the `risk-profile-3` seed (owner decision, 2026-11-25), and a #376 history record is drafted but uncommitted pending decision 10. |
 
 ### What the paradigm documents contribute
 
@@ -40,19 +40,36 @@ Reasoning, not evidence. They state that they "do not claim empirical validation
 
 - **Prompt-level route (owner, 2026-11-25).** Scope-creep governance goes into the prompts the tool invokes, not into new tool machinery. The recording-answers-in-the-handoff option and the observe-first option were not chosen. Do not propose recommendations 01–04's record types as the vehicle.
 - **Review effort.** `high` is the default for this review work; `xhigh` only when a `high` pass looks shallow on a specific point (owner, 2026-11-25).
+- **#540 is folded into the `risk-profile-3` decision (owner, 2026-11-25).** The seed `plan-seeds/risk-profile-3-advisory-effectiveness.md` now carries "does the completeness audit need to see the declared tier?" as its question 3, and its isolation guardrails yield to an outcome that selects audit-visible tier context. #540 is marked folded in `BACKLOG.md`. Do not reopen the seed's isolation fence separately.
 - **Not reopened without new evidence:** the `completeness-apply` retirement (#376), the refusals recorded under #231 and #303, and the three-exits rule with #506.
 
 ### Owner decisions still open
 
 1. Reopen the #376 retirement? A reversal would have to meet the three paradigm conditions that recommendation 02 fails. No reopen condition is recorded anywhere in the repository (decision 7). The reviewer proposed #518's open re-measurement as the natural test; that is an inference from #518's subject, not a repo record, and #518 itself never mentions #376.
 2. Which layer holds a round counter when the driver is unattended: this tool or the orchestration layer above it (`docs/reference/contracts/aidlc-seam.md`, #489, #506)? Any answer that adds a fourth exit needs architect-tier review of `CLAUDE.md`.
-3. Is #490 the vehicle for durable dispositions? Its dependency on stable finding identity conflicts with why #303 is parked.
+3. Is #490 the vehicle for durable dispositions? Its dependency on stable finding identity may conflict with why #303 is parked. #490 keys staleness on the cited text staying unchanged, which may avoid that; whether identity carries across separate audit invocations is untraced. The pre-check is under "Recommended order".
 4. Does any consumer rely on this tool's records as approval evidence? That decides whether #489 unparks.
 5. Will a consuming repository pilot the paradigm's first experiment? It can start with shipped features.
 6. Do roadmap rows carry delivery status or readiness? None today, by design (#504, #385 parked).
-7. Write a `docs/history` record for #376 with its reopen condition, and remove the stale "Completeness apply" rows (see Gaps).
+7. Write a `docs/history` record for #376 with its reopen condition, and remove the stale "Completeness apply" rows (see Gaps). A draft record is in the working tree, uncommitted, in `docs/history/backlog-decisions.md` § "Shipped records" with a matching row in `docs/history/README.md`; the stale rows are untouched.
 8. Does the paradigm land as a revision of `docs/reference/ai-assisted-development-policy.md`? They conflict on one point: the policy draft says "a named person approves every merge" (`:60`); the paradigm allows automatic acceptance for a calibrated class.
 9. File an evidence-gated entry for gap G1?
+10. Confirm or replace the proposed #376 reopen condition in the draft record: new, independently measured evidence that session-directed hand application fails in a way a tool-run apply would fix, plus an owner decision that names the record. #518's re-measurement is offered only as a candidate source. The draft states that the owner confirms it before the record merges.
+11. Supply the two consumer facts the #540 fold needs, from the integration consumer's `local-execution-mode` plan (2026-11-17): whether its scope calibration also removed planned tests from the detail bundle or only added prose to the plan body, and which `risk_profile` and rationale the plan declared while the rounds ran, or that it declared none. Neither is recorded in this repository.
+
+### Recommended order for convergence work (a recommendation, not an owner decision)
+
+Ranked against the goal of limiting scope creep and over-engineering, which reorders the reviewer's list.
+
+1. **#540's decision, now inside `risk-profile-3` question 3.** Closest match to the goal: an integration consumer's plan took thirteen detail-grounded audit rounds and reached 91 planned tests before the owner asked whether it was over-engineered; a hand-written scope calibration cut the tests to 43 and the rounds converged. The audit never reads `risk_profile` (`plan_tool/` references it only in `cli/authoring.py`, `create.py`, `detail.py`, `fingerprint.py`, `schema.py`; `2-risk-profile-2` fenced the audit out on purpose).
+2. **#156.** `ready`; makes the audit sampler honor the `[out-of-scope-deferred]` tag so out-of-scope findings cannot extend the loop. Only the entry's opening was read; its claim that the sampler ignores the tag is unverified.
+3. **#490, after a pre-check with no model calls:** compare finding identities across repeated saved audits of the same unchanged plan (archived plans keep saved reports under `plan-details/*/reports/`). If identity holds, author #490 as a plan shipping `declined`, `accepted-risk` and `reopened` without `departure`; if not, file that and stop, per the entry's own stop rule. #490 reduces re-argument; it does not address findings raised fresh, which is what #540 describes.
+4. **Gap G1**, only after replaying past green-step commits against declared files.
+5. **#202, #539, #198** stay where they are: they address verification gaps, exit checks and git provenance, not creep.
+
+### The #540 options (scratch memo conclusions)
+
+The memo is `.tmp/backlog-540.decision-memo.md`, gitignored scratch; its conclusions are here. Three options were weighed: **A**, close #540 with the evidence; **B**, demote robustness findings above the declared tier to advisory (the entry's proposal), which rests on a model-judged finding class and changes what blocks convergence, against the repo's rule on semantic properties; **C**, show the audit the tier and rationale as context only, with severity logic unchanged. The recommendation is not to build B yet. After the two consumer facts (decision 11), C is the likely smallest experiment: if the consumer's calibration cut the bundle, the lever is the bundle and not the audit. Not checked: whether the audit's input snapshot or reuse cache would need the tier in its key if the conceptual audit started reading it.
 
 ### Gaps found (reported, none changed)
 
@@ -72,10 +89,11 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
 
 ### Next
 
-1. Close the review ledger below.
+1. The review ledger below is closed (low-yield convergence); reopen it only for a new pass over the branch.
 2. Record the owner's answers to the open decisions above; each answer moves into `BACKLOG.md` or `docs/history/` and leaves this section.
-3. Watch the next two or three plans end to end. Check whether detail files and plan bodies show the explicit question's effect, and compare with the counts above.
-4. Not verified: consumer-repository state, the conversation both document sets summarize, executor environment scrubbing, and whether the host's pull-request pipeline tests the merge result.
+3. Run the #490 identity pre-check, and obtain the two #540 consumer facts (decision 11), before choosing between options A, B and C.
+4. Watch the next two or three plans end to end. Check whether detail files and plan bodies show the explicit question's effect, and compare with the counts above.
+5. Not verified: consumer-repository state, the conversation both document sets summarize, executor environment scrubbing, and whether the host's pull-request pipeline tests the merge result.
 
 ## Overengineering question in the model-invoking prompts — review ledger
 
