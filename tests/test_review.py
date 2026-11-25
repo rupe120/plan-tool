@@ -10297,14 +10297,15 @@ class TestAuditPlanUntilStable:
         assert calls == 2
         assert budget["confirmation_kind"] == "confirmed-dry"
 
+    @pytest.mark.parametrize("anchor", ["", "[unlabeled] "])
     def test_unlabeled_bullet_cannot_lend_its_marker_to_previous_finding(
-        self, tmp_path: Path,
+        self, tmp_path: Path, anchor: str,
     ) -> None:
         recs, calls, budget = self._sample_replies(
             tmp_path, [
                 _conceptual_reply(
                     "- LOW: [ordinary] An ordinary finding.",
-                    "- [unlabeled] File elsewhere [out-of-scope-deferred]",
+                    f"- {anchor}File elsewhere [out-of-scope-deferred]",
                 ),
                 _conceptual_reply(),
             ], dry_rounds=1,
@@ -10313,6 +10314,21 @@ class TestAuditPlanUntilStable:
             "An ordinary finding.", "File elsewhere [out-of-scope-deferred]",
         }
         assert calls == 2
+        assert budget["confirmation_kind"] == "confirmed-dry"
+
+    def test_fenced_blockquote_does_not_disqualify_marker_in_prose(
+        self, tmp_path: Path,
+    ) -> None:
+        _, calls, budget = self._sample_replies(
+            tmp_path, [
+                _conceptual_reply(
+                    "- LOW: [adjacent] Evidence follows.\n~~~\n"
+                    "> Quoted evidence\n~~~\nFile elsewhere [out-of-scope-deferred]",
+                ),
+                _conceptual_reply(),
+            ], dry_rounds=1,
+        )
+        assert calls == 1
         assert budget["confirmation_kind"] == "confirmed-dry"
 
     @pytest.mark.parametrize("closing_length, expected_calls", [(1, 1), (2, 2)])

@@ -6878,8 +6878,8 @@ def _findings_under_heading(
             starts.setdefault(match.start(), match)
 
     for match in _outside_fences(list(_AUDIT_UNLABELED_BULLET_RE.finditer(section)), spans):
-        if _PLAN_AUDIT_KEY_RE.match(section[match.end():]):
-            starts.setdefault(match.start(), match)
+        if not any(start <= match.start() < existing.end() for start, existing in starts.items()):
+            starts[match.start()] = match
 
     boundaries = sorted(starts) + [len(section)]
     head = _excise_fenced(section, 0, boundaries[0], spans)
@@ -7872,7 +7872,8 @@ def _has_trailing_audit_deferral(prose: str) -> bool:
     marker_line = prose[prose.rfind("\n", 0, marker_start) + 1:]
     if marker_line.startswith(("    ", "\t")):
         return False
-    paragraph = re.split(r"\r?\n[ \t]*\r?\n", prose)[-1]
+    unfenced_prose = _excise_fenced(prose, 0, len(prose), spans)
+    paragraph = re.split(r"\r?\n[ \t]*\r?\n", unfenced_prose)[-1]
     if any(line.lstrip().startswith(">") for line in paragraph.splitlines()):
         return False
 
