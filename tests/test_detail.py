@@ -8186,6 +8186,28 @@ class TestExtractPlanGuardrails:
         assert "not permission to build both possible designs" in prompt
         assert "do not silently weaken it" in prompt
 
+    def test_detail_prompt_asks_the_overengineering_question_inside_the_smallest_proof_block(
+        self, tmp_path: Path
+    ) -> None:
+        # Once, under "**Smallest proof first.**", before the clause that routes
+        # the answer into the existing Implementation section, so the question
+        # cannot become a new required artifact or section.
+        plan_path = _write_plan_with_references(tmp_path, "- [A](https://a.com)")
+        plan = parse_plan(plan_path)
+        prompt = render_detail_prompt(
+            plan,
+            plan.step_by_id(1),
+            repo_root=tmp_path,
+            scope_fence_block=extract_plan_guardrails(plan_path),
+        )
+        text = " ".join(prompt.split())
+        question = 'Are we overengineering this?'
+        assert text.count(question) == 1
+        assert text.index("**Smallest proof first.**") < text.index(question)
+        assert text.index(question) < text.index(
+            "do not add a required artifact or section"
+        )
+
 
 # A plan carrying intent at both altitudes, with per-step intents that differ
 # so a hoisted fence render shows up as the wrong step's intent.

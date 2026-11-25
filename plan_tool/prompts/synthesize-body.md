@@ -37,8 +37,10 @@ unchanged reuse or a direct call cannot meet that requirement. Future reuse,
 symmetry and generic robustness do not establish necessity. Keep required
 safety, compatibility, authority and audit properties intact. Preserve explicit
 owner choices; surface an oversized fixed step-list for owner review rather
-than inventing justification or silently changing it. Use existing sections and
-response keys, not a new proof document or framework.
+than inventing justification or silently changing it. Before finalizing, ask
+"Are we overengineering this?": could a smaller design meet the same outcome and
+required properties? Simplify what no current requirement needs. Use existing
+sections and response keys, not a new proof document or framework.
 
 ## Dependency cohesion
 

@@ -22827,6 +22827,22 @@ class TestRenderFromPromptABMode:
             assert "explicit owner choices" in prompt
             assert "add no new response fields or mandatory review artifact" in prompt
 
+    def test_step_proposal_asks_the_overengineering_question_inside_the_smallest_proof_block(
+        self,
+    ) -> None:
+        # The question reaches the subprocess that proposes the step list, once,
+        # inside the smallest-proof block, and the no-new-artifact clause that
+        # keeps it from becoming a response field must still follow it.
+        question = 'Are we overengineering this?'
+        for arm in ({}, {"omit_foundational_item": True}):
+            prompt = _render_from_prompt("Build a thing", **arm)
+            assert prompt.count(question) == 1
+            assert prompt.index("Smallest proof first") < prompt.index(question)
+            assert prompt.index(question) < prompt.index("1. Use Glob/Read")
+            assert prompt.index(question) < prompt.index(
+                "add no new response fields or mandatory review artifact"
+            )
+
     def test_create_prompt_states_all_three_mechanism_reach_routes(self) -> None:
         for arm in ({}, {"omit_foundational_item": True}):
             prompt = _render_from_prompt("Add the focused property", **arm)
@@ -22848,6 +22864,18 @@ class TestRenderFromPromptABMode:
         assert "rather than inventing justification or silently changing it" in " ".join(prompt.split())
         assert "## Mechanism reach" not in prompt
         assert '"route"' not in prompt
+
+    def test_synthesis_prompt_asks_the_overengineering_question_inside_the_smallest_proof_block(
+        self,
+    ) -> None:
+        # Once, under "## Smallest proof first", before the clause that forbids
+        # a new proof document, so the question cannot become a new section.
+        prompt = _render_synthesis_prompt("Add the focused property")
+        text = " ".join(prompt.split())
+        question = 'Are we overengineering this?'
+        assert text.count(question) == 1
+        assert text.index("## Smallest proof first") < text.index(question)
+        assert text.index(question) < text.index("not a new proof document or framework")
 
     def test_single_concern_stage3_present(self) -> None:
         # The proposal prompt enforces single-concern decomposition beyond

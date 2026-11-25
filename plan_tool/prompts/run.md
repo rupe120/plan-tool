@@ -29,8 +29,11 @@ symmetry and generic robustness are not sufficient. Keep required safety,
 compatibility, authority and audit properties and explicit owner decisions.
 If satisfying the approved contract requires disproportionate machinery, surface
 the scope tradeoff instead of silently expanding or weakening the contract.
-Record a necessary departure in the existing Validation/Summary output; do not
-create a separate proof framework or mandatory document.
+Before you finish, ask "Are we overengineering this?": could a smaller change
+meet the approved step's outcome and required properties? Remove what no current
+requirement needs. Record a necessary departure in the existing
+Validation/Summary output; do not create a separate proof framework or
+mandatory document.
 
 Implement this step against the current codebase. Follow the project's
 conventions (see `README.md` and the files you touch for local
