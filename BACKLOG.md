@@ -6156,7 +6156,11 @@ working straight down the tiers.
   `propose_references` call binds a sink at HEAD (`create.py`, both send paths)
   and is in `LOGGED_SITES`. Known unpinned site the check should also cover:
   `create.py:propose_distilled_seed_from_claude` binds a sink but is in no
-  coverage list.
+  coverage list. Four further sites have no tracker mention and were not traced
+  against this entry:
+  `review.review_plan_full`, `review.extract_and_append_review_lessons`,
+  `launcher._run_deep_for_step` and `launcher.run_all_done_steps`. The check
+  should cover each or record why it stays.
 - **Scope contract:**
   - **Outcome:** a test fails when a function that opens a `RunLogWriter`
     reaches a model call with no sink bound.
