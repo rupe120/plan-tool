@@ -22,6 +22,12 @@ both questions separately:
    failure in observed detail runs?
 2. May an automated detail rewrite change `risk_profile` or its rationale, or
    must it leave an anchored explanation for a human decision?
+3. Does the completeness audit need to see the declared tier (BACKLOG #540,
+   folded in 2026-11-25 by owner decision)? An integration consumer's audit
+   raised a narrower robustness gap each round for thirteen rounds; a
+   hand-written scope calibration cut planned tests from 91 to 43, after which
+   the rounds converged. If the audit should see the tier, decide whether as
+   context only or as a severity demotion.
 
 ## Required evidence
 
@@ -41,6 +47,16 @@ output and purity-cache reuse remain uninfluenced by authoring-only context.
 Absence of an observed failure is a valid result and closes the item without a
 new policy.
 
+Question 3 also needs two facts from the integration consumer's
+`local-execution-mode` plan (2026-11-17), neither recorded in this repository:
+whether its scope calibration also removed planned tests from the detail
+bundle or only added prose to the plan body, and which `risk_profile` and
+rationale the plan declared while the rounds ran, or that it declared none. A
+proportionality paragraph pasted into a plan body after `detail` moved a
+standalone audit only from 18 to 17 findings and raised HIGH from 3 to 5
+(`docs/implementation-plans/archive/2-risk-profile-1.md`); the facts decide
+whether the consumer's fix differs by changing the bundle.
+
 ## Constraints
 
 - Keep named files, symbols, tests, compatibility work, and concrete safety
@@ -51,7 +67,7 @@ new policy.
 - Do not let a model silently change the declaration merely because it can
   explain a mismatch; authority and explanation are separate decisions.
 - Keep authoring context isolated from completeness-audit behavior and cache
-  reuse.
+  reuse, unless question 3's outcome selects audit-visible tier context.
 - Preserve byte-identical behavior for plans without an explicit declaration
   and for non-detail `apply_finding` callers.
 
@@ -62,6 +78,9 @@ new policy.
   declaration mutation.
 - Create one narrowly scoped plan for an anchored escalation question backed
   by concrete contradictory evidence.
+- Create one narrowly scoped plan that shows the audit the declared tier and
+  rationale as context only, leaving severity logic unchanged. Demoting
+  findings by tier needs separate evidence that context alone fails.
 
 Any implementation plan must state the failed property, select one outcome,
 and include a common-route test that proves the selected mechanic preserves
@@ -80,7 +99,7 @@ that property. It must not revive the reference document wholesale.
 ## Audit guardrails
 
 - Authoring context stays isolated from completeness-audit behavior and cache
-  reuse.
+  reuse, unless question 3's outcome selects audit-visible tier context.
 - Behavior stays byte-identical for plans without an explicit declaration and
   for non-detail `apply_finding` callers.
 - Concerns outside declaration authority, targeted escalation or
@@ -105,3 +124,4 @@ backlog item.
   design reference that supplies candidate properties without committing one.
 - `plan_tool/detail.py` — run-grade detail authoring surface that receives the
   advisory risk context under review.
+- BACKLOG #540 — the audit-side question folded in as question 3.

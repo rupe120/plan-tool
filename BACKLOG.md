@@ -3190,7 +3190,7 @@ working straight down the tiers.
 - **Verification:** one fixture plan audited at two tiers the decision treats differently yields identical correctness findings and differs only in the severity of robustness findings.
 - **Stop / defer:** tier-aware detail generation beyond #182's advisory context is a separate entry.
 - **Quality:** convergence — rounds stop when the remaining findings exceed the declared tier.
-- **Status:** not started.
+- **Status:** folded 2026-11-25 (owner decision) into the decision in `plan-seeds/risk-profile-3-advisory-effectiveness.md` as its question 3, so one decision owns the tier. That seed lists the two consumer facts the decision needs. Not started.
 
 ### B. Significant UX changes
 
