@@ -35,6 +35,9 @@ steps:
     in-memory sample evidence to carry the classification from the original bullet.
     Use the occurrence retained by ID. Apply the classification only to stop
     accounting and require a checkpoint scored under the same counting rule.
+    In the conceptual audit route, recognize explicit INFO headers and use
+    the existing fence scanner to establish finding boundaries before
+    extracting marker evidence. Preserve parser behavior for other routes.
     Keep the shared impact predicate, reconcile loops, stage blocking, exit codes,
     saved finding content, and empty pass recommendation fields as they are. Preserve
     the existing sampler checkpoint writes, terminal replacement, and deletion only
@@ -90,15 +93,17 @@ Document the stop behavior in docs/how-to/pipeline/audit.md. Mark BACKLOG.md #15
 
 ## Input
 
+The conceptual audit reply carries findings under its section headings.
 The prompt requires a leading topic anchor and a literal trailing
-`[out-of-scope-deferred]` marker on LOW or INFO findings. Those findings
-
-- plan_tool/prompts/plan-audit.md defines the deferred marker and severities.
+`[out-of-scope-deferred]` marker on LOW or INFO findings.
 
 ## Scope guardrails
 
-Confine behavior changes to novelty accounting in conceptual completeness.
-Keep persisted findings, blocking, and exit behavior intact.
+Confine behavior changes to conceptual completeness novelty accounting and
+the finding boundaries it relies on. Recognize explicit INFO bullets and
+exclude fenced citation lines from finding starts. Preserve real findings,
+their citations, and existing blocking and exit policies. Preserve parsing
+behavior for other routes.
 
 ## Audit guardrails
 
@@ -107,7 +112,8 @@ whether existing rules still govern other findings.
 
 ## Expected placement
 
-Use the existing sampler in plan_tool/review.py and its mirrored tests.
+Use the conceptual audit parser and sampler in plan_tool/review.py and
+their mirrored tests. Reuse existing bullet parsing and fence recognition.
 
 ## References
 
@@ -144,7 +150,8 @@ Use synthetic sampler histories to cover deferred-only growth, mixed growth
 at the novelty threshold, and a genuine in-scope finding resetting the dry
 streak. Check that deferred findings remain in the saved result.
 Include a conflicting duplicate anchor and a checkpoint scored under the
-prior rule.
+prior rule. Exercise LOW and INFO in both orders and a fenced citation
+containing a marker-bearing finding-shaped line.
 
 ## Acceptance criteria
 
@@ -156,6 +163,8 @@ prior rule.
 - Saved reports retain deferred findings.
 - A later duplicate cannot alter the retained occurrence's eligibility.
 - An older checkpoint cannot supply confirmation credit under the new rule.
+- Explicit INFO and LOW bullets retain separate identities in either order.
+- Fenced citation lines supply no finding boundaries or deferred eligibility.
 
 ## Deferred
 
