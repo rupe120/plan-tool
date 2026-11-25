@@ -47,15 +47,16 @@ output and purity-cache reuse remain uninfluenced by authoring-only context.
 Absence of an observed failure is a valid result and closes the item without a
 new policy.
 
-Question 3 also needs two facts from the integration consumer's
-`local-execution-mode` plan (2026-11-17), neither recorded in this repository:
-whether its scope calibration also removed planned tests from the detail
-bundle or only added prose to the plan body, and which `risk_profile` and
-rationale the plan declared while the rounds ran, or that it declared none. A
-proportionality paragraph pasted into a plan body after `detail` moved a
-standalone audit only from 18 to 17 findings and raised HIGH from 3 to 5
-(`docs/implementation-plans/archive/2-risk-profile-1.md`); the facts decide
-whether the consumer's fix differs by changing the bundle.
+The integration consumer's `local-execution-mode` plan declares `standard`
+throughout the rounds. Its rationale says that `--yes` does not accept model
+risk proposals (Loom commit `c0ae1f5d`). The 2026-11-17 scope calibration
+changes the plan body and five detail files, removing or combining planned
+tests (Loom commit `633cd88f`, which records 91 → 43). The case therefore
+shows calibration of the detail bundle under an unchanged tier. In the
+plan-body-only comparison, adding a proportionality paragraph after `detail`
+moved findings from 18 to 17 and raised HIGH from 3 to 5
+(`docs/implementation-plans/archive/2-risk-profile-1.md`). Neither case
+measures an audit that receives the declared tier.
 
 ## Constraints
 
