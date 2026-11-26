@@ -99,7 +99,15 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
 
 - Keep `completeness-apply` retired. The process contract now directs the
   driving session to review the saved findings, apply judged edits and
-  re-audit. The proposed reopening condition still awaits confirmation.
+  re-audit. The proposed reopening condition still awaits confirmation, and
+  the #376 record carries none until the owner confirms one. Proposal: new,
+  independently measured evidence that session-directed hand application fails
+  in a way a tool-run apply would fix, plus an owner decision that names the
+  record. A candidate source is the re-measurement open in #518, if it shows the
+  installed-router checklist does not stop a driving session from skipping the
+  apply-loop rules. A design that only wraps the same blind apply in a new
+  command, or asks a model to approve its own edit, is the retired shape and
+  does not meet it.
 - Close the shared record and identifier proposal, the separate roadmap
   refinement lifecycle, and application capability contracts inside
   plan-tool. Track roadmap residuals in #488 and #272. Keep #202, #539 and
@@ -215,17 +223,17 @@ Scope `origin/main..HEAD` (35 commits; code and tests change only for the overen
 
 | Finding | Disposition |
 | --- | --- |
-| 1, important, `plan_tool/create.py:2987`: "Cut any step no stated outcome, acceptance property or owner choice requires" can delete steps the same prompt requires (test-coverage step per item 4, assigned production and consumer-integration steps). Fix: add the carve-out `run.md` has and name those step kinds as staying. PLAUSIBLE. | `pending` |
-| 2, important, `plan_tool/create.py:2988`: the "Cut" imperative drops steps silently, while `synthesize-body.md` and the preceding `create.py` sentence surface an owner-fixed or oversized step list for review. Fix: "flag, or propose cutting"; keep seed-supplied step lists on the surface route. PLAUSIBLE. | `pending` |
-| 3, nit, `plan_tool/prompts/detail.md:308`: "Simplify what no current requirement needs" has no carve-out for required sections, tests and plan guardrails. PLAUSIBLE. | `pending` |
-| 4, nit, `plan_tool/prompts/roadmap-seed.md`, `roadmap-smallest-proof-boundary-header.md`: both carry a smallest-proof block; the changelog and `DIRECTIVES.md` do not say the roadmap prompts were deliberately left out. PLAUSIBLE. | `pending` |
-| 5, nit, `plan_tool/create.py:2989`: over-long prompt string literal. PLAUSIBLE. | `pending` |
-| 6, nit, `docs/reference/contracts/process.md:11`: the retired "Completeness apply" row change rides this branch but is not in the changelog fragment or a commit of its own. PLAUSIBLE. | `pending` |
-| 7, nit, `docs/history/backlog-decisions.md:570`: record #376 holds a "proposed" reopen condition the owner has not confirmed, inside a settled record. PLAUSIBLE. | `pending` |
+| 1, important, `plan_tool/create.py:2987`: "Cut any step no stated outcome, acceptance property or owner choice requires" can delete steps the same prompt requires (test-coverage step per item 4, assigned production and consumer-integration steps). Fix: add the carve-out `run.md` has and name those step kinds as staying. PLAUSIBLE. | `fixed 53c08a048`: the sentence now carves out test-coverage and assigned production, update and consumer-integration steps. A new test pins the carve-out and is red with the source reverted. |
+| 2, important, `plan_tool/create.py:2988`: the "Cut" imperative drops steps silently, while `synthesize-body.md` and the preceding `create.py` sentence surface an owner-fixed or oversized step list for review. Fix: "flag, or propose cutting"; keep seed-supplied step lists on the surface route. PLAUSIBLE. | `fixed 53c08a048`: "Flag, or propose cutting"; seed-supplied and owner-fixed step lists are surfaced for review, never silently cut. Same test. |
+| 3, nit, `plan_tool/prompts/detail.md:308`: "Simplify what no current requirement needs" has no carve-out for required sections, tests and plan guardrails. PLAUSIBLE. | `fixed 53c08a048`: "required sections, tests and plan guardrails are not machinery"; the detail contract test asserts it and is red with the source reverted. |
+| 4, nit, `plan_tool/prompts/roadmap-seed.md`, `roadmap-smallest-proof-boundary-header.md`: both carry a smallest-proof block; the changelog and `DIRECTIVES.md` do not say the roadmap prompts were deliberately left out. PLAUSIBLE. | `fixed 53c08a048`: `DIRECTIVES.md` and the changelog fragment name the roadmap, apply-finding and reconcile prompts as deliberately excluded, with the reason. |
+| 5, nit, `plan_tool/create.py:2989`: over-long prompt string literal. PLAUSIBLE. | `fixed 53c08a048`: the literal is re-wrapped as part of the finding 1–2 rewrite. |
+| 6, nit, `docs/reference/contracts/process.md:11`: the retired "Completeness apply" row change rides this branch but is not in the changelog fragment or a commit of its own. PLAUSIBLE. | `refuted`: the `process.md` change is already its own commit, `411cc105e` "Remove retired completeness apply from process contracts", and edits a contract doc, not `plan_tool/` behavior, so no changelog fragment applies. Confirmed with `git log -- docs/reference/contracts/process.md`. |
+| 7, nit, `docs/history/backlog-decisions.md:570`: record #376 holds a "proposed" reopen condition the owner has not confirmed, inside a settled record. PLAUSIBLE. | `fixed c2907caf5`: the #376 record now states that no reopen condition is recorded; the proposal moves to the "Owner direction and evidence checks" section of this file until the owner confirms or replaces it. The owner still has to decide it. |
 
 Settled-decision note for the next reviewer: findings 1 and 2 touch the "Cut" sentence added in `7a45618f2` and reworded in `e1148a4a9`, so they may be self-seeded by pass 1 and 2 fixes. That is a hypothesis; trace it with `git log -S` before choosing between "continue" and "non-converging".
 
-Loop state: pass 4 does not launch until all seven rows above carry a disposition from the closed set.
+Loop state: all seven rows carry a disposition. Full suite at `53c08a048`: 15465 passed, 66 skipped. Findings 1 and 2 touched the "Cut" sentence from the pass-1 and pass-2 fixes, so they were self-seeded by those edits; both are closed in one rewrite. Pass 4 is next, scoped to `49e996cd5..HEAD`, and must be clean or low-yield.
 
 ### Tooling note
 
