@@ -191,7 +191,7 @@ and test output are in `/tmp/plan-tool-156-verified-review.txt` and
 | Last code commit | `e1148a4a9`; the commit that adds this file follows it |
 | Checks run | Full suite `uv run pytest tests/ -q -n auto` at `bf640ac1d`, `7a45618f2` and `e1148a4a9`: 15464 passed, 66 skipped, 0 failed each time. All five contract tests were confirmed red with their source change reverted. |
 | Reviewer | `/code-review high`, headless, report-only |
-| Disposition | Closed as low-yield convergence, 2026-11-25: pass 1 had four nits and pass 2 eight, no finding above nit, so two consecutive passes added only advisory findings. The counts rose, and several pass-2 findings concern text added in the pass-1 fixes or in this file. The pass-2 fixes (`e1148a4a9`) were not re-reviewed. Reopened 2026-11-25 for pass 3 (below): the pass-2 fixes had not been re-reviewed, and pass 3 returns two `important` findings, so the low-yield streak is reset and the ledger is open until every pass-3 finding has a disposition. |
+| Disposition | Closed as low-yield convergence, 2026-11-25: pass 1 had four nits and pass 2 eight, no finding above nit, so two consecutive passes added only advisory findings. The counts rose, and several pass-2 findings concern text added in the pass-1 fixes or in this file. The pass-2 fixes (`e1148a4a9`) had not been re-reviewed. Reopened 2026-11-25 for pass 3, which returned two `important` findings. Closed again 2026-11-26 as converged (low-yield): passes 4 and 5 added only nits. See § "Closure — 2026-11-26". |
 
 ### Settled decisions (hand to the next reviewer)
 
@@ -247,6 +247,21 @@ Scope `origin/main..HEAD`, weighted to `49e996cd5..HEAD`; headless and report-on
 | 4, nit, branch scope: the branch carries the whole #156 sampler plan, its reports, and backlog and history edits beyond its one-concern changelog fragment. CONFIRMED as a fact; the split is an owner decision. | `declined` split, 2026-11-26: the owner asked for one PR from this branch. The PR description names the extra scope (the #156 sampler plan and its reports, backlog and history edits, the `risk-profile-3` seed change, and the `process.md` retirement edit). |
 
 Full suite at `1a6a3d348`: no failures (`.tmp/overengineering-question.pass4-fixes.pytest.log`). Three of four pass-4 nits were seeded by the pass-3 fixes, which is the exit-2 pattern in small; the count is falling and no `important` finding recurs.
+
+### Pass 5 — `/code-review high` findings (2026-11-26)
+
+Scope `origin/main..HEAD`, weighted to `208c0a274..HEAD`; headless and report-only. Report: `.tmp/overengineering-question.code-review-5.md`. No permission denial. Result: four nits, no correctness bug, no `important` finding. The report does not say how far the docs sweep got, so its silence there is not evidence of a clean sweep. Findings were not independently re-verified (PLAUSIBLE).
+
+| Finding | Disposition |
+| --- | --- |
+| 1, nit, `plan_tool/create.py:2985`: the cut flag is unmarked prose in the step description and ships downstream. Fix proposed: a fixed `Scope question:` phrase. | `declined`: the settled constraint is a sentence inside the existing block with no new convention, and a fixed marker would be a new one that every consumer must then learn. Self-seeded by the pass-4 wording. |
+| 2, nit, `plan_tool/prompts/run.md:32`: the "remove machinery" carve-out omits mechanisms the approved detail specifies. | `refuted`: the sentence removes only "machinery you added that no current requirement needs", and a mechanism the approved detail specifies is a current requirement. Confirmed by reading `run.md`. |
+| 3, nit, `plan_tool/prompts/plan-audit.md:23`: "the next paragraph" is a positional reference. | `declined`: the reference is correct at this head and a contract test pins the paragraph order; the reorder risk is hypothetical. Self-seeded by the pass-4 wording. |
+| 4, nit, `tests/test_create.py:22858`: the `"Cut any step" not in text` assertion cannot fail, and the flag-not-delete property is not pinned. | `refuted` in part: the phrase was the pass-2 wording, so the assertion guards against its return; the property is pinned by the "Flag, or propose cutting", "Test-coverage steps and assigned production" and "never silently cut" assertions, which the mutation check turned red. Left as is. |
+
+### Closure — 2026-11-26
+
+Closed as **converged (low-yield)**: pass 4 and pass 5 each added only nits and no correctness finding, after pass 3's two `important` findings. Two of pass 5's four nits were seeded by the pass-4 wording, so the loop was auditing its own edits. No code changed in response to pass 5, so the head that shipped is the head that was reviewed. Open owner item: confirm or replace the #376 reopen condition (proposal in "Owner direction and evidence checks").
 
 ### Tooling note
 
