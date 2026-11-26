@@ -569,14 +569,8 @@ item 10).
 change them. The inventory of those callers (#369) was discarded because no
 decision consumes it.
 
-**Reopen condition (proposed; the owner confirms or replaces it before this
-record merges):** new, independently measured evidence that session-directed
-hand application fails in a way a tool-run apply would fix, plus an owner
-decision that names this record. A candidate source is the re-measurement
-open in #518, if it shows the installed-router checklist does not stop a
-driving session from skipping the apply-loop rules. A design that only wraps
-the same blind apply in a new command, or that asks a model to approve its own
-edit, is the retired shape and does not meet it.
+**Reopen condition:** none recorded. The owner has not confirmed one, so this
+record does not carry an unapproved rule.
 
 Sources: the [retirement plan](../implementation-plans/archive/2-completeness-apply-retirement.md)
 and its [archived seed](../../plan-seeds/archive/completeness-apply-retirement.replaced.md).
