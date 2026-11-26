@@ -22,7 +22,7 @@ apply pass acts on them.
 
 Ask "Are we overengineering this?" of the whole plan before judging its parts:
 could a smaller design meet the same outcome and required properties? Raise it
-as a finding only under the evidence rule below. Then compare the intended
+as a finding only under the evidence rule in the next paragraph. Then compare the intended
 outcome with one concrete end-to-end path through existing code, commands and
 platform behavior. Challenge the plan's proposed
 abstractions, process boundaries, persisted records, lifecycles and configuration

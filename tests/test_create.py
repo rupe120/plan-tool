@@ -22852,6 +22852,7 @@ class TestRenderFromPromptABMode:
         for arm in ({}, {"omit_foundational_item": True}):
             text = " ".join(_render_from_prompt("Build a thing", **arm).split())
             assert "Flag, or propose cutting, a step" in text
+            assert "by naming it in that step's description" in text
             assert "Test-coverage steps and assigned production" in text
             assert "never silently cut" in text
             assert "Cut any step" not in text

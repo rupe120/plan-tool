@@ -306,8 +306,9 @@ owner choices intact. If the approved contract itself prevents a smaller proof,
 surface that scope decision; do not silently weaken it. Before finalizing, ask
 "Are we overengineering this?": could a smaller mechanism meet this step's
 stated outcome and required properties? Simplify what no current requirement
-needs; required sections, tests and plan guardrails are not machinery. Put this reasoning in the existing Implementation section; do not add a
-required artifact or section.
+needs; required sections, tests and plan guardrails are not machinery. Put this
+reasoning in the existing Implementation section; do not add a required
+artifact or section.
 
 - **Treat every author-supplied plan guardrail above as a constraint on this
   step.** Do not relax, contradict, replace, or silently omit it while
