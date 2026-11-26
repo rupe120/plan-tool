@@ -22843,6 +22843,19 @@ class TestRenderFromPromptABMode:
                 "add no new response fields or mandatory review artifact"
             )
 
+    def test_step_proposal_cut_is_a_flag_that_spares_required_step_kinds(
+        self,
+    ) -> None:
+        # The question must not authorize silently deleting a step the same
+        # prompt requires (test coverage, assigned production work) or an
+        # owner-fixed step list; synthesize-body surfaces those for review.
+        for arm in ({}, {"omit_foundational_item": True}):
+            text = " ".join(_render_from_prompt("Build a thing", **arm).split())
+            assert "Flag, or propose cutting, a step" in text
+            assert "Test-coverage steps and assigned production" in text
+            assert "never silently cut" in text
+            assert "Cut any step" not in text
+
     def test_create_prompt_states_all_three_mechanism_reach_routes(self) -> None:
         for arm in ({}, {"omit_foundational_item": True}):
             prompt = _render_from_prompt("Add the focused property", **arm)

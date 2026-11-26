@@ -579,6 +579,11 @@ The prompts that invoke a model carry the same question: the `create`
 step-proposal and plan-body prompts, `detail`, `completeness-audit`'s plan
 audit, and `run`, each inside its existing smallest-proof block. None adds a
 response field, section, or artifact, and a prompt contract test pins each.
+The roadmap prompts (`roadmap-seed.md`, `roadmap-smallest-proof-boundary-header.md`),
+`apply-finding.md`, and the reconcile prompts deliberately do not carry it:
+the roadmap blocks keep the brief's stated requirements, a different directive,
+and adding the question to the others would add a directive rather than extend
+one. The apply pass is the first candidate if the set is widened.
 
 ## Gate 2 — the detail-grounded audit (after `detail`)
 

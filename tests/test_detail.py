@@ -8207,6 +8207,8 @@ class TestExtractPlanGuardrails:
         assert text.index(question) < text.index(
             "do not add a required artifact or section"
         )
+        # Carve-out: simplifying must not trim what the format requires.
+        assert "required sections, tests and plan guardrails are not machinery" in text
 
 
 # A plan carrying intent at both altitudes, with per-step intents that differ
