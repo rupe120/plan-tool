@@ -244,7 +244,7 @@ Scope `origin/main..HEAD`, weighted to `49e996cd5..HEAD`; headless and report-on
 | 1, nit, `plan_tool/create.py:2987`: "Flag, or propose cutting" names no place for the flag. CONFIRMED. | `fixed 1a6a3d348`: the sentence says to name the step in that step's description, which is the existing channel; the test asserts it. Self-seeded by the pass-3 fix. |
 | 2, nit, `plan_tool/prompts/detail.md:309`: the pass-3 edit left an unwrapped long line. CONFIRMED. | `fixed 1a6a3d348`: re-wrapped. Self-seeded by the pass-3 fix. |
 | 3, nit, `plan_tool/prompts/plan-audit.md:23`: "the evidence rule below" has no stated location. PLAUSIBLE. | `fixed 1a6a3d348`: "in the next paragraph". |
-| 4, nit, branch scope: the branch carries the whole #156 sampler plan, its reports, and backlog and history edits beyond its one-concern changelog fragment. CONFIRMED as a fact; the split is an owner decision. | `pending` owner decision: split into its own branch or PR, or name the extra scope in the PR description. |
+| 4, nit, branch scope: the branch carries the whole #156 sampler plan, its reports, and backlog and history edits beyond its one-concern changelog fragment. CONFIRMED as a fact; the split is an owner decision. | `declined` split, 2026-11-26: the owner asked for one PR from this branch. The PR description names the extra scope (the #156 sampler plan and its reports, backlog and history edits, the `risk-profile-3` seed change, and the `process.md` retirement edit). |
 
 Full suite at `1a6a3d348`: no failures (`.tmp/overengineering-question.pass4-fixes.pytest.log`). Three of four pass-4 nits were seeded by the pass-3 fixes, which is the exit-2 pattern in small; the count is falling and no `important` finding recurs.
 
