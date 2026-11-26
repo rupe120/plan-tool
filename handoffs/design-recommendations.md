@@ -235,6 +235,19 @@ Settled-decision note for the next reviewer: findings 1 and 2 touch the "Cut" se
 
 Loop state: all seven rows carry a disposition. Full suite at `53c08a048`: 15465 passed, 66 skipped. Findings 1 and 2 touched the "Cut" sentence from the pass-1 and pass-2 fixes, so they were self-seeded by those edits; both are closed in one rewrite. Pass 4 is next, scoped to `49e996cd5..HEAD`, and must be clean or low-yield.
 
+### Pass 4 — `/code-review high` findings (2026-11-25)
+
+Scope `origin/main..HEAD`, weighted to `49e996cd5..HEAD`; headless and report-only, as in pass 3. Report: `.tmp/overengineering-question.code-review-4.md`. The sandbox denied pytest, so the review ran no tests and did not mutation-check the prompt tests. Result: no correctness bugs, no `important` finding, four nits. This is the first low-yield pass after pass 3's two `important` findings, so one more clean or nit-only pass closes the loop.
+
+| Finding | Disposition |
+| --- | --- |
+| 1, nit, `plan_tool/create.py:2987`: "Flag, or propose cutting" names no place for the flag. CONFIRMED. | `fixed 1a6a3d348`: the sentence says to name the step in that step's description, which is the existing channel; the test asserts it. Self-seeded by the pass-3 fix. |
+| 2, nit, `plan_tool/prompts/detail.md:309`: the pass-3 edit left an unwrapped long line. CONFIRMED. | `fixed 1a6a3d348`: re-wrapped. Self-seeded by the pass-3 fix. |
+| 3, nit, `plan_tool/prompts/plan-audit.md:23`: "the evidence rule below" has no stated location. PLAUSIBLE. | `fixed 1a6a3d348`: "in the next paragraph". |
+| 4, nit, branch scope: the branch carries the whole #156 sampler plan, its reports, and backlog and history edits beyond its one-concern changelog fragment. CONFIRMED as a fact; the split is an owner decision. | `pending` owner decision: split into its own branch or PR, or name the extra scope in the PR description. |
+
+Full suite at `1a6a3d348`: no failures (`.tmp/overengineering-question.pass4-fixes.pytest.log`). Three of four pass-4 nits were seeded by the pass-3 fixes, which is the exit-2 pattern in small; the count is falling and no `important` finding recurs.
+
 ### Tooling note
 
 On this machine `claude` is a wrapper that prints a usage message and exits 0; headless review uses `claude-personal`, which is an alias and so does not expand in a non-interactive shell. Put the prompt before `--allowedTools`, which otherwise consumes it as a value. A piped run reports the last stage's exit status, so read the log before trusting a clean exit.
