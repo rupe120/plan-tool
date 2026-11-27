@@ -998,9 +998,10 @@ prevents the stated Outcome.
    does not cover. A note in `.tmp/` does not count as filed — that tree is
    transient.
 4. Completeness audits must remain inside the declared contract; tag
-   out-of-scope findings `[out-of-scope-deferred]` (kebab-case anchor, INFO
-   or LOW) and do not auto-apply them. This is a prompt/operator convention
-   until the sampler keys on it.
+   out-of-scope findings `[out-of-scope-deferred]` and route them to
+   `BACKLOG.md`, `BUG_BACKLOG.md`, or the Deferred section without auto-applying
+   them. The conceptual sampler excludes eligible findings from novelty and
+   retains them in the report. See the [audit guide's counting rules](how-to/pipeline/audit.md#severity-aware-low-yield-convergence-backlog-125).
 5. Prefer `--audit-passes 1` (CLI default remains `3`) plus one verification
    pass; extend only for unresolved **in-scope HIGH/CRITICAL** findings and
    record why. Out-of-scope or advisory findings never justify raising

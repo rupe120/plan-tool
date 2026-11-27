@@ -305,10 +305,7 @@ lens exists to produce; keep it in sync as entries land or are added):
   from a genuinely dropped one, so the shipped preservation warning does not
   train operators off the channel — evidence-gated, see the entry),
   **#102** (widen deterministic seed-extraction so fewer body sections strand
-  as `_(TODO)_` awaiting the stochastic loop), **#156**
-  (make the sampler key on the `[out-of-scope-deferred]` tag so a
-  scope-bound audit converges instead of grinding on correctly-deferred
-  adjacent findings), **#181** (proportionality detection at create time; also
+  as `_(TODO)_` awaiting the stochastic loop), **#181** (proportionality detection at create time; also
   `heuristic-tuning`),
   **#262** (one static bare-stage report line saying detail-owned remedies are
   expected and `detail` is the next step, so a user advances to the artifact
@@ -412,10 +409,9 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
   **#540** (`decision-needed` — the completeness audit honoring the plan's
   `risk_profile`; resolve its conflict with the `risk-profile-3` seed's
   audit fence first). **#488** is P1 and `ready` but routed by
-  `backlog-arc-roadmap.md`. **#71** is parked. Also `plan`, `ready`:
-  **#156** (the audit sampler keys on `[out-of-scope-deferred]` so a
-  scope-bound audit reaches its dry tail) · **#180** (`split` / `merge` /
-  `scope-out` repair detail H1s and report surviving step references).
+  `backlog-arc-roadmap.md`. **#71** is parked. **#180** is also `plan`, `ready`
+  (`split` / `merge` / `scope-out` repair detail H1s and report surviving step
+  references).
 - **T3 — deterministic verifiability & grounding (P2), larger:** **#66**
   (contract-trace audit mode) · **#539** (`decision-needed` — exit checks
   reported as unverified; setting `test_command` is the interim workaround) ·
@@ -1723,62 +1719,6 @@ working straight down the tiers.
 **#38 — Reconcile recommendation: detail-write annotation + `review` pre-filter** → promoted to IPPT-14 (2026-09-27)
 
 **#102 — Deterministic seed-extraction pre-fill for body sections (widen rung 2 before the stochastic loop)** → promoted to IPPT-11 (2026-09-27)
-
-**#156 — Make the conceptual-audit sampler key on the `[out-of-scope-deferred]` tag (currently prompt/operator convention only)**
-
-- **Labels:** Route `plan` · Readiness `ready` · Tier `architect` · Principle `converge-on-correct-plan`
-- **What:** The scope-contract reconciliation (see [Scope contract and
-  anti-creep](docs/TRACKING.md#scope-contract-and-anti-creep) and `prompts/plan-audit.md`) has
-  the audit emit valid-but-adjacent findings tagged `[out-of-scope-deferred]`
-  (INFO/LOW) and routes them to the backlog rather than expanding the plan. The
-  docs state such findings "must not be treated as productive for dry-streak /
-  low-yield convergence and must not justify raising `--audit-passes`" — but
-  **the sampler doesn't key on the tag**; today it is purely a prompt/operator
-  convention (`audit_plan_until_stable` / the low-yield productivity logic in
-  `plan_tool/review.py` keys on severity via `convergence.is_blocking`, not on
-  this tag). Wire the tag in: an `[out-of-scope-deferred]` finding must count as
-  **non-productive** for the dry-streak / low-yield stop and must never keep the
-  loop running or bump the pass recommendation.
-- **Why it matters:** without this, a scope-contract-bound audit that keeps
-  surfacing (correctly deferred) adjacent findings never reaches a clean dry
-  tail — the exact non-draining oscillation the impact-convergence arc
-  diagnoses. An `[out-of-scope-deferred]` finding is the purest "zero downstream
-  impact" signal, so this is a direct sibling of the impact-keyed gate: the same
-  productivity/stop logic that the shipped impact-aware policy uses should also drop
-  out-of-scope-tagged findings from the count.
-- **Effort:** small–medium (the sampler productivity predicate + the pass
-  recommender + tests; no prompt change — the tag is already emitted).
-- **Risks:** low — an additive exclusion in the productivity count; the main
-  risk is a mis-parsed tag silently dropping a real finding, mitigated by keying
-  only on the exact kebab anchor + INFO/LOW severity the prompt mandates.
-- **Dependencies:** none to start; **coordinate with the shipped calibrated
-  demotion and severity-aware low-yield rule** so the tag exclusion and the impact-keyed / severity-aware stop live in one predicate
-  rather than three.
-- **Outcome:** the low-yield / dry-streak stop and `--audit-passes` recommender
-  treat `[out-of-scope-deferred]` findings as non-productive.
-- **In scope:** `plan_tool/review.py` (`audit_plan_until_stable`, the
-  low-yield productivity predicate; `recommend_audit_passes` no longer exists,
-  so relocate the pass recommender, `review.py:audit_plan_until_stable`, before editing) + tests.
-- **Out of scope / Non-goals:** the shipped impact-aware convergence policy, the
-  closed impact-recurrence advisory (and its withdrawn hard loop stop), the scope-contract
-  authoring prose itself (already landed), and any new plan-body schema section.
-- **Allowed behavior changes:** only the documented stop/recommendation change
-  above — a scope-bound audit converges instead of grinding on deferred findings.
-- **Allowed reorganization:** none — extend the existing predicate in place.
-- **Verification:** a synthetic audit history whose only new findings are
-  `[out-of-scope-deferred]` reaches `confirmed-dry`/`confirmed-low-yield` and
-  does not bump the pass recommendation; a real in-scope finding still resets.
-- **Stop / defer:** any adjacent sampler refactor → separate entry.
-- **Approach:** `plan-tool` — `plan_tool/review.py` + `tests/test_review.py`.
-- **Quality:** `convergence` (primary) + `gate-signal` — closes the gap between
-  the documented tag convention and what the sampler actually enforces.
-- **Iterate:** `plan-tool` — standard four-phase recipe once seeded.
-- **Status:** [plan authored](docs/implementation-plans/2-deferred-findings-sampler.md).
-  Both audit gates are clean. Implementation is pending.
-- **Origin:** 2026-07-19 — the reconciliation's own note "prompt/operator
-  convention until the sampler keys on the tag" names this as unfinished; filed
-  per the scope-contract rule (a described-but-unimplemented behavior becomes a
-  tracked entry).
 
 **#105 — Stable per-step identity to close the directive-signature same-`(title, change_type)` collision**
 

@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "plan_slug": "deferred-findings-sampler",
+  "plan_path": "docs/implementation-plans/2-deferred-findings-sampler.md",
+  "created_at": "2026-11-25T20:47:08Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "7ccb508f3b31abece35aa20753da89a111a4954735324e603b956f97c00153f1",
+  "code_fingerprint": {
+    "BACKLOG.md": "97b31669bfe7999622f8d3006a966f88dd235f17568b1198e0af58abfc1276e2",
+    "CLAUDE.md": "dc3c16c403c1622bc2154407a4c8942a0f5672809934433f8d519abf69fb4cd3",
+    "docs/TRACKING.md": "10cd7c72a1f716810bd3dbcaa5984ffa5acfa123e8270d12f8dec698c017412e",
+    "docs/how-to/pipeline/audit.md": "e068458d0654177bac43542cac62177a1ab0088ab202f5319446111282a4fa4b",
+    "plan_tool/review.py": "d8a4cb3ae94449249d98f8d0047a5a7ff52d980ba9edcef7cda7c69aafcb8787",
+    "tests/test_review.py": "e012c9e43f7a7684302d4d36dabde72ad1396cc8ad7ad53e95d01614f2d14f2c"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 1 high / 1 medium / 0 nits\n\nCompleted-sibling context informed this classification: 1 of 1 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: selected-step drift was reported in 2 finding(s).",
+  "recommendations": [
+    {
+      "id": "step1-run-reconcile-0df0dcf1",
+      "source": "run-reconcile",
+      "severity": "high",
+      "step_id": 1,
+      "title": "`plan_tool/review.py:_findings_under_heading` (step 1, \u201cKeep deferred findings visible without extending conceptual samp",
+      "body": "`plan_tool/review.py:_findings_under_heading` (step 1, \u201cKeep deferred findings visible without extending conceptual sampling\u201d) absorbs an unlabelled top-level `- [second] \u2026 [out-of-scope-deferred]` bullet into the preceding `LOW` finding. The marker then borrows the preceding finding\u2019s severity and anchor, so the sampler can confirm dry while losing the second finding as a distinct recommendation.",
+      "suggested_action": "recognize top-level anchored bullets with missing severity as separate occurrences in `plan_tool/review.py:_findings_under_heading` and add a mixed-header regression in `tests/test_review.py:TestAuditPlanUntilStable`",
+      "impact": "high",
+      "complexity": "medium",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": null,
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step1-run-reconcile-71c0923d",
+      "source": "run-reconcile",
+      "severity": "medium",
+      "step_id": 1,
+      "title": "`plan_tool/review.py:_has_trailing_audit_deferral` (step 1, \u201cKeep deferred findings visible without extending conceptual",
+      "body": "`plan_tool/review.py:_has_trailing_audit_deferral` (step 1, \u201cKeep deferred findings visible without extending conceptual sampling\u201d) treats a backslash as an escape inside inline code. A backslash immediately before a closing backtick causes a valid trailing marker to count as growth, while a backslash before a two-backtick run can make an unclosed inline-code span appear closed.",
+      "suggested_action": "match whole backtick runs and apply escape handling only outside inline code in `plan_tool/review.py:_has_trailing_audit_deferral`, with both cases covered in `tests/test_review.py:TestAuditPlanUntilStable`",
+      "impact": "medium",
+      "complexity": "medium",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": null,
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {}
+}

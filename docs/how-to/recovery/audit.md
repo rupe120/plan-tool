@@ -152,8 +152,8 @@ complete `in-progress` artifact. Its captured audit-input fingerprint binds the
 plan and the selected-grade detail inputs, including the declared detail grade
 and the bare/detail audit stage those inputs determine. Its declared code input
 must match the current code fingerprint. Its sampler identity must also match
-the pass cap, dry-round count, new-finding threshold, selected backend, and
-resolved model. A missing code fingerprint, a changed input, a missing or
+the pass cap, dry-round count, new-finding threshold, selected backend,
+resolved model, and sampler counting rule. A missing code fingerprint, a changed input, a missing or
 terminal lifecycle, malformed state, or any mismatch fails closed. No new CLI
 choice exists: the fresh sampler starts at pass 1 with an empty union and cannot
 mix the declined findings into it.

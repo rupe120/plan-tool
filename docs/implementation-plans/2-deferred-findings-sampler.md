@@ -3,7 +3,7 @@ format_version: 1
 title: Deferred Findings Sampler
 intent: Keep explicitly deferred conceptual findings visible in saved reports while
   excluding them from the novelty count that controls audit continuation.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -21,7 +21,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/deferred-findings-sampler/01-drive-existing-conceptual-completeness.md
-  status: current
+  status: done
   description: Drive the existing conceptual completeness sampler with canned audit
     replies and prove that a pass with only new, properly deferred findings can reach
     confirmed-dry under the configured dry-round rules while those findings still
@@ -63,6 +63,7 @@ steps:
     1: 'The verified sampler behavior determines what the guide describes and whether
       #156 can be closed.'
   detail: docs/implementation-plans/plan-details/deferred-findings-sampler/02-update-audit-guide-explain-which.md
+  status: done
   description: 'Update the audit guide to explain which findings are excluded from
     the novelty count, when the sampler reports confirmed-dry or confirmed-low-yield,
     and where deferred findings remain visible. Update the convention-only references
