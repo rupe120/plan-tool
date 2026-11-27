@@ -404,8 +404,8 @@ not ranked here. Entries with Principle `untriaged` are placed once touched and
 triaged (`docs/TRACKING.md` § "Labels every entry carries").
 
 - **T2 — convergence & structural-remedy machinery (P1/P3):** **#490**
-  (`plan`, `ready` — record an operator decision on an audit finding so the
-  next audit does not re-raise it; consumer evidence added 2026-11-17) ·
+  (`plan`, `evidence-gated` — the saved-audit pre-check found conceptual
+  finding ID drift across invocations) ·
   **#540** (`decision-needed` — the completeness audit honoring the plan's
   `risk_profile`; resolve its conflict with the `risk-profile-3` seed's
   audit fence first). **#488** is P1 and `ready` but routed by
@@ -3130,7 +3130,7 @@ working straight down the tiers.
 - **Verification:** one fixture plan audited at two tiers the decision treats differently yields identical correctness findings and differs only in the severity of robustness findings.
 - **Stop / defer:** tier-aware detail generation beyond #182's advisory context is a separate entry.
 - **Quality:** convergence — rounds stop when the remaining findings exceed the declared tier.
-- **Status:** not started.
+- **Status:** folded 2026-11-25 (owner decision) into the decision in `plan-seeds/risk-profile-3-advisory-effectiveness.md` as its question 3, so one decision owns the tier. That seed lists the two consumer facts the decision needs. Not started.
 
 ### B. Significant UX changes
 
@@ -6096,7 +6096,11 @@ working straight down the tiers.
   `propose_references` call binds a sink at HEAD (`create.py`, both send paths)
   and is in `LOGGED_SITES`. Known unpinned site the check should also cover:
   `create.py:propose_distilled_seed_from_claude` binds a sink but is in no
-  coverage list.
+  coverage list. Four further sites have no tracker mention and were not traced
+  against this entry:
+  `review.review_plan_full`, `review.extract_and_append_review_lessons`,
+  `launcher._run_deep_for_step` and `launcher.run_all_done_steps`. The check
+  should cover each or record why it stays.
 - **Scope contract:**
   - **Outcome:** a test fails when a function that opens a `RunLogWriter`
     reaches a model call with no sink bound.
@@ -8093,7 +8097,7 @@ working straight down the tiers.
 **#490 — Let an operator record a decision on an audit finding, and show it to the next audit so it is not re-raised**
 
 - **Labels:** Route `plan`
-  · Readiness `ready`
+  · Readiness `evidence-gated`
   · Tier `experienced`
   · Principle `converge-on-correct-plan`
 - **Departure kind (absorbed from #485):** Readiness `decision-needed`, Tier
@@ -8152,6 +8156,16 @@ working straight down the tiers.
   the finding classes in scope, file that and stop. If the departure authority
   question cannot be settled, ship the other dispositions and keep `departure`
   out.
+- **Identity pre-check (2026-11-25):** the stop condition holds for conceptual
+  correctness. The archived `jira-developer-handoff-companion` completeness
+  reports `20260822-012256` and `20260822-013835` have matching plan, detail
+  bundle, and captured code fingerprints. Both report the same step 5 gap:
+  ownership can change after the pre-staging check and before final publication.
+  The anchor changes from `generated-target-ownership` to
+  `publish-time-ownership`, and the persisted ID changes from
+  `plan-plan-correctness-6366f38a` to `plan-plan-correctness-50a4c851`.
+  Defer plan authoring until identity is demonstrated for the finding classes
+  in scope.
 - **Arc assignment:** `backlog-arc-convergence-evidence`.
 - **Origin:** comparison with `aidlc-workflows`' feedback model, 2026-10-13.
 

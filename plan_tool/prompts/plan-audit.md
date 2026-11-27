@@ -20,8 +20,11 @@ apply pass acts on them.
 
 ## Smallest proof first — challenge necessity before elaborating machinery
 
-First compare the intended outcome with one concrete end-to-end path through
-existing code, commands and platform behavior. Challenge the plan's proposed
+Ask "Are we overengineering this?" of the whole plan before judging its parts:
+could a smaller design meet the same outcome and required properties? Raise it
+as a finding only under the evidence rule in the next paragraph. Then compare the intended
+outcome with one concrete end-to-end path through existing code, commands and
+platform behavior. Challenge the plan's proposed
 abstractions, process boundaries, persisted records, lifecycles and configuration
 surfaces: which current requirement fails without each one, and what concrete
 code or platform evidence rules out unchanged reuse or a direct call? A mechanism

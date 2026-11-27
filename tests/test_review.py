@@ -9182,6 +9182,29 @@ class TestCheckPlanAudit:
         assert "Mechanical specifics stay illustrative" in prompt
         assert "e.g. callers may branch on explicit flags" in prompt
 
+    def test_plan_audit_prompt_asks_the_overengineering_question_inside_the_smallest_proof_section(
+        self, tmp_path: Path
+    ) -> None:
+        # Once, as the first move of the smallest-proof section, before the
+        # clause that keeps the finding contract unchanged, so the question
+        # does not add a finding type or an audit output field.
+        from plan_tool.review import render_plan_audit_prompt
+        from plan_tool.parser import parse_plan
+
+        plan_path = self._write_phrase_consistency_plan(tmp_path)
+        plan = parse_plan(plan_path)
+        prompt = render_plan_audit_prompt(plan, plan_path, repo_root=tmp_path)
+
+        assert prompt is not None
+        text = " ".join(prompt.split())
+        question = 'Are we overengineering this?'
+        heading = "## Smallest proof first"
+        assert text.count(question) == 1
+        assert text.index(heading) < text.index(question)
+        assert text.index(question) < text.index(
+            "Use the existing finding contract and judgment rules"
+        )
+
     def test_plan_audit_phrase_guidance_stays_in_stable_prefix(
         self, tmp_path: Path
     ) -> None:
