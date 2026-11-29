@@ -8152,55 +8152,6 @@ working straight down the tiers.
 These candidates retain clone plus editable `uv` installation. Existing arcs own
 their lanes; `backlog-arc-public-release` coordinates the release sequence.
 
-**#547 — Show the audit round number in completeness-audit output**
-
-- **Labels:** Route `direct`
-  · Readiness `ready`
-  · Tier `experienced`
-  · Principle `converge-on-correct-plan`
-- **Escalate to plan if:** showing the number needs a new persisted field or a
-  change to the saved-report schema; derive it from saved reports first.
-- **What:** a session or person driving the audit → hand-edit → re-audit loop
-  cannot see which round it is on. The tool shows the round number so the
-  driver can judge it against the three exits in `CLAUDE.md`.
-- **Why:** owner decision 2026-11-28 (`handoffs/design-recommendations.md`
-  decision 2): the tool owns the counter, and the orchestration layer holds no
-  decision logic specific to a tool. Both runaway cases on record were stopped
-  by a question and not by a count (13 detail-grounded rounds on a Loom plan;
-  8 bare-plan rounds on `audit-trajectory-instrumentation`), so the counter
-  informs a judgment and is never a trigger.
-- **Round, defined:** one saved completeness audit of a distinct plan revision.
-  Count distinct plan fingerprints among the plan's saved completeness reports,
-  not saved files. Measured 2026-11-28: of 771 saved-report pairs with identical
-  plan, code and detail fingerprints, 752 had identical finding sets (the same
-  audit saved again or reused), so counting files would inflate the number.
-- **Scope contract:**
-  - **Outcome:** `completeness-audit` output (the final summary and the saved
-    report) states `round N`, where N follows the definition above.
-  - **In scope:** deriving N from the plan's saved completeness reports;
-    rendering it in the audit summary and the saved Markdown report; tests,
-    including a re-saved audit of an unchanged plan that does not raise N.
-  - **Out of scope / Non-goals:** a round limit or cap, deliberately not (owner
-    decision 2026-11-28, no round limits); a warning threshold; any gate, exit
-    code, or `should_continue` input; a fourth exit; a trajectory or
-    severity-history display (deliberately not: cross-invocation comparison was
-    tried as #303 and closed with no action); counting passes inside one audit
-    (`passes_used` already reports those); a counter in the orchestration layer.
-  - **Allowed behavior changes:** one added line in audit output.
-  - **Allowed reorganization:** none.
-  - **Verification:** a fixture plan with three saved audits of three distinct
-    revisions reports `round 3`; a fixture with the same audit saved twice
-    reports `round 1`; exit codes and the audit loop are identical with and
-    without the line.
-  - **Stop / defer:** if N cannot be derived from saved reports without a new
-    persisted field, file that and stop rather than add one inline.
-- **Look-alikes not merged:** #495 (how many passes run inside one audit),
-  #125's low-yield stopping rule (decides when a loop is done; this only
-  displays a number), `plan-tool convergence` diagnostics (read by the driver,
-  separate surface).
-- **Origin:** 2026-11-28, owner decision recorded in the design-recommendations
-  handoff.
-
 **#548 — Keep standing questions with a revisit date and a countable check, and show the due ones**
 
 - **Labels:** Route `plan`
