@@ -10,6 +10,7 @@
 
 | Field | Value |
 | --- | --- |
+| Opened | 2026-11-29 |
 | Outcome | A reader who reviews by ear can turn a seed or plan into a retelling written to be listened to, with a key back to the source and a few questions to check what came through. |
 | Backlog | #549 (Route `direct`, Readiness `evidence-gated`). |
 | State | Three versions built and listened to. The owner found Version C the most helpful (2026-11-29). Per-question results are not recorded. |
@@ -34,7 +35,7 @@ The source is the #548 standing-questions seed
 (`docs/implementation-plans/plan-seeds/standing-questions.md`, on branch
 `docs/548-shape-decision`). The retelling lives in a private doc,
 "Standing questions, told as a story"
-(https://claude.ai/artifact/KKBmv7DekkARMxV3Y2vRTL), with six parts. Version C (below) was added after the first two versions:
+(https://claude.ai/artifact/KKBmv7DekkARMxV3Y2vRTL), with five parts. Version C, a third version, is described in its own section below:
 
 1. **How the experiment works:** what a listening check can and cannot
    validate. It covers intent, boundaries and refusals. It does not cover code

@@ -8302,9 +8302,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   The owner found the restaurant story the most helpful. The beekeeper story
   kept failing in the same ways: the goal was missing, what was counted was
   unclear, and findings such as "one high problem" meant nothing to a listener.
-  Per-question results are not recorded. Whether the owner's verdict alone
-  clears this entry's gate is the owner's decision, recorded in the
-  `plan-as-narrative` handoff.
+  Per-question results are not recorded. Open for the owner: whether this
+  verdict alone clears the gate, or whether correct answers from memory and a
+  seed problem found are also required.
 - **Boundary with #188 (retired 2026-08-19, do not reopen here):** the
   decisions record (`docs/history/backlog-decisions.md` § "#188") forbids a
   narrative-audit command, prompt, sidecar kind, finding source, or gates
@@ -8336,7 +8336,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     - the how-to page names its reader, the action and how to tell it helped
       (`backlog-arc-operator-workflow.md` item 4);
     - the page states that the retelling is not an audit;
-    - the worked example's key covers every section of its source seed;
+    - the worked example's key covers every section its retelling claims to
+      carry, and lists the sections it deliberately omits, with the reason for
+      each;
     - the documentation readability tests pass.
   - **Stop / defer:** if the listening trial did not help the reader, close
     this entry with no action and record why. If a second reader or a
