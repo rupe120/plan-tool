@@ -1345,7 +1345,7 @@ working straight down the tiers.
   design that selects and proves a full-discovery cadence.
 - **What:** retain only a possible fingerprint-gated step-scan cache and an
   anchored re-check lane. No entry owns cross-invocation low-yield reporting;
-  #303 only scores finding-pair matches.
+  #303 (closed 2026-11-28, no action) did not take it.
 - **Precondition:** #299's withdrawal is recorded in
   `docs/history/backlog-decisions.md`: its evidence boundary needs a hermetic
   capture runner. Do not author or implement a cache or re-check lane. Reconsider
@@ -1359,7 +1359,7 @@ working straight down the tiers.
     identity covering the complete captured audit input, including plan body,
     detail, repository code state, audit stage/grade, and sampler/configuration
     state; truthful skipped/rechecked/full-discovery reporting.
-  - **Out of scope / Non-goals:** #303's cross-history result, any low-yield
+  - **Out of scope / Non-goals:** any cross-history result (#303, closed), any low-yield
     decider, resolution-label evidence, cache reuse across different
     captured inputs, parallel scans, and a missing `K` chosen during coding.
   - **Verification:** a labelled replay proves no discovery loss at the chosen
@@ -1376,7 +1376,7 @@ working straight down the tiers.
 - **Durable insight (from a superseded draft, cut 2026-11-14):** under
   `--audit-passes 1`, `confirmation_kind` is `null` in every saved report,
   because the in-process dry streak cannot accumulate within a single pass;
-  #303 owns cross-invocation comparison.
+  #303 was the cross-invocation comparison proposal and is closed (2026-11-28).
 
 **#175 — Jira-readiness deterministic checks: HEAD-anchor verification and footprint coherence in `jira --lint` / `validate`**
 
@@ -5767,56 +5767,6 @@ working straight down the tiers.
   finding 4; narrowed 2026-11-14 from a loop restructure to the test.
 - **Status:** parked since 2026-08-20; no live bug.
 
-**#303 — Score how well a finding in one saved audit matches a finding in another, from observable facts only**
-
-- **Labels:** Route `plan` · Readiness `evidence-gated` · Tier `architect` · Principle `untriaged`
-- **Gate:** #490's identity pre-check is the first consumer and the evidence
-  source. Start by running the scorer's facts over the saved audits that
-  pre-check already compares; if the scores do not separate the known
-  same-gap-different-anchor pair from unrelated findings, record "no action"
-  and stop.
-- **What:** a read-only report that, for two saved completeness audits, shows
-  each finding pair with how many of three machine-visible facts match. It
-  scores; it never decides.
-- **Why:** #247 made saved audits visible, but a finding's identity is not
-  stable across invocations (the 2026-11-25 pre-check found one gap under two
-  anchors and two persisted IDs). The earlier design refused to show any
-  comparison without proof of identity, which leaves the operator with nothing.
-  A score gives the operator the evidence and leaves the judgment with them.
-- **Scope contract:**
-  - **Outcome:** an operator comparing two saved audits sees, per finding pair,
-    `matched on N of 3`, and which facts matched. A pair with no shared fact
-    gets no score, and the report says so. Every other finding stays visible
-    and unscored.
-  - **In scope:** the three facts: (1) same plan, audit contract and plan
-    revision for the two audits; (2) the same cited text, compared by hash;
-    (3) the same anchor or step. Rendering the score in the saved-audit
-    ledger view; fixtures for matched, partly matched and unmatched pairs.
-  - **Out of scope / Non-goals:** any decision, verdict, trajectory or
-    convergence claim derived from a score; any effect on blocking, exit
-    codes, gates, or the audit loop; text-similarity or model-judged "same
-    finding" scoring (deliberately not: it measures vocabulary, not identity,
-    and the recorded counterexample is where it would be wrong); new Claude
-    calls; #173's caching/recheck route; low-yield reporting; automatic scope
-    or decomposition decisions.
-  - **Verification:** fixtures show a pair matching on all three facts scores
-    3 of 3, the recorded counterexample (same gap, different anchor and ID)
-    scores below 3 and is not called a match, and a pair with missing or
-    malformed evidence gets no score rather than a guessed one. Changing a
-    score changes no exit code and no audit behavior.
-  - **Stop / defer:** if the scores do not separate matched from unrelated
-    pairs on the saved audits, record that and close with no action. Do not
-    add a fourth fact or a similarity measure to rescue it.
-- **Approach:** `plan-tool` — this crosses persistence and reporting contracts
-  and requires a plan before implementation.
-- **Quality:** `convergence` — shows the operator the evidence for a match
-  without presenting uncertain history as a decision.
-- **Origin:** 2026-08-21 as a parked comparison proposal (the evidence boundary
-  was not yet adequate). Reopened 2026-11-28 by owner decision as a confidence
-  scorer, not a decider.
-- **Status:** evidence-gated (reopened 2026-11-28). #247's ledger is the
-  prerequisite for visibility.
-
 **#259 — Render a `depends_on` edge's consumption note in the detail-authoring prompt, the bridging-edge grounding block and the Jira story body**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
@@ -8181,6 +8131,13 @@ working straight down the tiers.
   `plan-plan-correctness-6366f38a` to `plan-plan-correctness-50a4c851`.
   Defer plan authoring until identity is demonstrated for the finding classes
   in scope.
+- **Scorer check (2026-11-28):** across 771 saved completeness-audit pairs with
+  identical plan, code and detail fingerprints, 752 have identical finding-ID
+  sets (re-saved or reused, not independent). In the 19 independent pairs, 73 of
+  108 findings returned word for word, 35 lost their ID, and 1 of those 35
+  returned under the same anchor. Identity therefore holds for verbatim
+  carry-over and breaks for rewording, which the anchor does not recover. This
+  confirms the stop condition above; it does not clear it.
 - **Arc assignment:** `backlog-arc-convergence-evidence`.
 - **Origin:** comparison with `aidlc-workflows`' feedback model, 2026-10-13.
 

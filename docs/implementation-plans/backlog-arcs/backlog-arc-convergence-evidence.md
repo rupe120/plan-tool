@@ -58,12 +58,10 @@ Do not push automatically; push only when the user explicitly requests it.
    saved completeness artifacts with their saved metadata or opaque state. It
    provides evidence visibility only: it does not compare entries or make a
    convergence claim.
-6. **Parked:** #303 stays parked (unpark when a convergence decision needs cross-invocation comparison) until
-   a persistence design can admit eligible history across plan identity, audit
-   revision, coverage, provenance, and finding identity. #247's delivered
-   ledger is a visibility prerequisite, not admission evidence. Incomplete,
-   malformed, stale, copied, or incompatible evidence must fail closed to the
-   #247 ledger rather than produce a comparison.
+6. **Closed 2026-11-28, no action:** #303 (cross-invocation comparison). A
+   three-fact match scorer gave no signal beyond the finding ID; see
+   `docs/history/backlog-decisions.md` § "Closed decisions". #247's delivered
+   ledger stays the only cross-invocation view, and it makes no comparison.
 7. #256 (automatic analogous-site sweeps) and #260 (stage-bar reporting
    polish) are discarded; see `docs/history/backlog-decisions.md`. Reporting
    work reopens only as a fresh entry for a preserved, concrete misleading

@@ -41,13 +41,13 @@ Reasoning, not evidence. They state that they "do not claim empirical validation
 - **Prompt-level route (owner, 2026-11-25).** Scope-creep governance goes into the prompts the tool invokes, not into new tool machinery. The recording-answers-in-the-handoff option and the observe-first option were not chosen. Do not propose recommendations 01–04's record types as the vehicle.
 - **Review effort.** `high` is the default for this review work; `xhigh` only when a `high` pass looks shallow on a specific point (owner, 2026-11-25).
 - **#540 is folded into the `risk-profile-3` decision (owner, 2026-11-25).** The seed `plan-seeds/risk-profile-3-advisory-effectiveness.md` now carries "does the completeness audit need to see the declared tier?" as its question 3, and its isolation guardrails yield to an outcome that selects audit-visible tier context. #540 is marked folded in `BACKLOG.md`. Do not reopen the seed's isolation fence separately.
-- **Not reopened without new evidence:** the `completeness-apply` retirement (#376), the refusals recorded under #231 and #303, and the three-exits rule with #506.
+- **Not reopened without new evidence:** the `completeness-apply` retirement (#376), the refusals recorded under #231 and the #303 closure (2026-11-28), and the three-exits rule with #506.
 
 ### Owner decisions still open
 
 1. *(Decided 2026-11-28.)* The #376 retirement can be reopened under the condition recorded in `docs/history/backlog-decisions.md` § "#376". The condition is the owner's best assumption from today's evidence and is revisable.
 2. *(Decided 2026-11-28, in part.)* This tool owns the round counter and any limit on rounds. The orchestration layer above it holds no decision logic specific to a tool. The counter is shown in audit output. **Still open:** whether the tool enforces a limit or only reports the round number. The owner first said "add the counter, don't cap the tool", then "the tool should own the cap"; the two are not yet reconciled. Enforcing a limit is a fourth exit and needs architect-tier review of `CLAUDE.md` (`docs/reference/contracts/aidlc-seam.md`, #489, #506). No backlog entry exists yet.
-3. Is #490 the vehicle for durable dispositions? Its dependency on stable finding identity may conflict with why #303 is parked. #490 keys staleness on the cited text staying unchanged, which may avoid that; whether identity carries across separate audit invocations is untraced. The pre-check is under "Recommended order".
+3. Is #490 the vehicle for durable dispositions? *(Pre-check run 2026-11-28.)* Identity holds for verbatim carry-over (73 of 108 findings in 19 independent same-input re-audits) and breaks for rewording (35 lost their ID; 1 kept its anchor), so #490's stop condition stands and it stays evidence-gated. Whether to author it anyway for the verbatim case is open.
 4. Does any consumer rely on this tool's records as approval evidence? That decides whether #489 unparks.
 5. Will a consuming repository pilot the paradigm's first experiment? It can start with shipped features.
 6. Do roadmap rows carry delivery status or readiness? None today, by design (#504, #385 parked).
@@ -63,7 +63,7 @@ Ranked against the goal of limiting scope creep and over-engineering, which reor
 
 1. **#540's decision, now inside `risk-profile-3` question 3.** Closest match to the goal: an integration consumer's plan took thirteen detail-grounded audit rounds and reached 91 planned tests before the owner asked whether it was over-engineered; a hand-written scope calibration cut the tests to 43 and the rounds converged. The audit never reads `risk_profile` (`plan_tool/` references it only in `cli/authoring.py`, `create.py`, `detail.py`, `fingerprint.py`, `schema.py`; `2-risk-profile-2` fenced the audit out on purpose).
 2. **#156.** *(Shipped 2026-11-26, PR #312.)* The sampler honors `[out-of-scope-deferred]`; see § "#156 — shipped".
-3. **#490, after a pre-check with no model calls:** compare finding identities across repeated saved audits of the same unchanged plan (archived plans keep saved reports under `plan-details/*/reports/`). If identity holds, author #490 as a plan shipping `declined`, `accepted-risk` and `reopened` without `departure`; if not, file that and stop, per the entry's own stop rule. #490 reduces re-argument; it does not address findings raised fresh, which is what #540 describes.
+3. **#490** *(pre-check run 2026-11-28: identity breaks on rewording, so it stays evidence-gated)*; the pre-check was: compare finding identities across repeated saved audits of the same unchanged plan (archived plans keep saved reports under `plan-details/*/reports/`). If identity holds, author #490 as a plan shipping `declined`, `accepted-risk` and `reopened` without `departure`; if not, file that and stop, per the entry's own stop rule. #490 reduces re-argument; it does not address findings raised fresh, which is what #540 describes.
 4. **Gap G1**, only after replaying past green-step commits against declared files.
 5. **#202, #539, #198** stay where they are: they address verification gaps, exit checks and git provenance, not creep.
 
@@ -89,7 +89,7 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
 
 1. The overengineering review ledger below is closed (converged, low-yield) and its change is merged; reopen it only for a new pass over new prompt changes.
 2. Record the owner's answers to the open decisions above; each answer moves into `BACKLOG.md` or `docs/history/` and leaves this section.
-3. Run the #490 identity pre-check, and obtain the two #540 consumer facts (decision 11), before choosing between options A, B and C.
+3. *(#490 pre-check done 2026-11-28.)* Obtain the two #540 consumer facts (decision 11) before choosing between options A, B and C.
 4. Watch the next two or three plans end to end. Check whether detail files and plan bodies show the explicit question's effect, and compare with the counts above.
 5. Not verified: consumer-repository state, the conversation both document sets summarize, executor environment scrubbing, and whether the host's pull-request pipeline tests the merge result.
 
@@ -108,10 +108,11 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
   plan-tool. Track roadmap residuals in #488 and #272. Keep #202, #539 and
   #198 in their existing routes. A consumer's reliance on plan-tool approval
   evidence is the prerequisite for advancing #489 or revisiting merge policy.
-- #303 was reopened 2026-11-28 as an `evidence-gated` confidence scorer, not a
-  decider: it reports how many of three observable facts match between two
-  saved findings and affects no gate, exit code or verdict. #490's identity
-  pre-check is its first consumer.
+- #303 was reopened 2026-11-28 as a confidence scorer, tested the same day and
+  closed with no action: the known reworded pair scored 1 of 3, the same as
+  99.3% of 26,180 distinct-finding pairs. Record:
+  `docs/history/backlog-decisions.md` § "#303". The #490 pre-check is done and
+  its result is in the #490 entry.
 - #490 is evidence-gated. Matching saved snapshots show the same conceptual
   correctness gap under different anchors and IDs. The backlog records the
   counterexample.
