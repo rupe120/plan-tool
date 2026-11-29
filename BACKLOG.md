@@ -374,7 +374,7 @@ competes for the next session?"
 | **Next (idle plans)** | *(none)* | The authored plans below each have a recorded disposition. |
 | **Ready seeds** *(listed seeds judged 2026-09-16; twelve on-disk seeds are not judged ready or blocked: `connectivity-pause-and-poll`, `convergence-handoff-guide`, `convergence-policy-channel-ownership`, `create-detail-phase-decomposition`, `disable-jira-grade-detail-authoring`, `immutable-lifecycle-journal-recovery`, `reconcile-plan-unattended-apply`, `reconcile-recommended-scoring`, `reseed-advisor`, `risk-profile-3-advisory-effectiveness`, `seed-extraction-alias-prefill`, `verify-plan-doc-links`)* | `premise-ledger` · `audit-shape-saturation-and-provenance` · `audit-shape-advisory-generic-walk` · `walk-advisory-chat-mode` · `completeness-output-quality` · `audit-finding-staleness-classification` · `feature-health-2-attribution-and-ledger` · `lessons-store-restructure` | Keep; `create` only when that lane is the pick. Two more seeds sit on disk but are **blocked**, not ready — `jira-sweep-verify-code-truth` and `deferred-findings-digest`, each on the plan it cites |
 | **Blocked / evidence-gated** | `detail-verbosity-compact-summary` on a run-grade re-baseline · `deferred-scan-digest` on evidence of a missed handoff · `deferred-select-promote` and `deferred-findings-digest` on `deferred-scan-digest` · `jira-sweep-verify-code-truth` on `jira-sweep-deterministic` | See the plan dispositions below. |
-| **Parked / defer** | Every entry labelled Readiness `parked` carries an `Unpark when:` line; list them with `grep -n 'Unpark when:' BACKLOG.md`. By area — roadmap: #208 (`roadmap-05`, unauthored until a named framework need), #242, #294, #329, #338, #349, #353, #362, #383, #409, #417, #437, #439, #462, #468, #489, #528 · run, audit and convergence machinery: #71, #81, #98, #105, #111, #119, #163, #173, #210, #264, #267, #268, #278, #301, #302, #303, #313, #322, #336, #355, #386, #457, #504 · lessons: #193, #194, #381 · other: #107, #114, #185, #216 (`quality-bench-01`; one disposable observation, only when a named A/B question needs it), #391, #523, #524 · Parked plans: `jira-sweep-deterministic` (#142), `lessons-reuse-instrumentation` (9 steps; see the disposition below) and `security-check-command` (10 steps, open design issues in-plan) · Deferred without the label: the Bucket D consolidation #79–#80. | A parked entry is not ready work; its `Unpark when:` line is the only thing that moves it. #353 waits for the narrow normalized-artifact collision correction to stabilize and for explicit selection; #79's claims need re-verification before any merge |
+| **Parked / defer** | Every entry labelled Readiness `parked` carries an `Unpark when:` line; list them with `grep -n 'Unpark when:' BACKLOG.md`. By area — roadmap: #208 (`roadmap-05`, unauthored until a named framework need), #242, #294, #329, #338, #349, #353, #362, #383, #409, #417, #437, #439, #462, #468, #489, #528 · run, audit and convergence machinery: #71, #81, #98, #105, #111, #119, #163, #173, #210, #264, #267, #268, #278, #301, #302, #313, #322, #336, #355, #386, #457, #504 · lessons: #193, #194, #381 · other: #107, #114, #185, #216 (`quality-bench-01`; one disposable observation, only when a named A/B question needs it), #391, #523, #524 · Parked plans: `jira-sweep-deterministic` (#142), `lessons-reuse-instrumentation` (9 steps; see the disposition below) and `security-check-command` (10 steps, open design issues in-plan) · Deferred without the label: the Bucket D consolidation #79–#80. | A parked entry is not ready work; its `Unpark when:` line is the only thing that moves it. #353 waits for the narrow normalized-artifact collision correction to stabilize and for explicit selection; #79's claims need re-verification before any merge |
 
 **Authored plans** (manifest; every plan below is `status: planning`; the manifest's two roadmap-owned planning plans, `roadmap-source-baseline-recovery` and `roadmap-candidate-vocabulary-retry`, and its three completed plans are not listed):
 
@@ -1344,8 +1344,8 @@ working straight down the tiers.
 - **Unpark when:** measured operational audit cost justifies a new, bounded
   design that selects and proves a full-discovery cadence.
 - **What:** retain only a possible fingerprint-gated step-scan cache and an
-  anchored re-check lane. Cross-invocation low-yield reporting belongs to
-  #303, not this item.
+  anchored re-check lane. No entry owns cross-invocation low-yield reporting;
+  #303 only scores finding-pair matches.
 - **Precondition:** #299's withdrawal is recorded in
   `docs/history/backlog-decisions.md`: its evidence boundary needs a hermetic
   capture runner. Do not author or implement a cache or re-check lane. Reconsider
@@ -5767,40 +5767,55 @@ working straight down the tiers.
   finding 4; narrowed 2026-11-14 from a loop restructure to the test.
 - **Status:** parked since 2026-08-20; no live bug.
 
-**#303 — Compare saved audit history only with provenance-backed admission**
+**#303 — Score how well a finding in one saved audit matches a finding in another, from observable facts only**
 
-- **Labels:** Route `plan` · Readiness `parked` · Tier `architect` · Principle `untriaged`
-- **Unpark when:** a convergence decision needs cross-invocation audit comparison; none has asked since #247.
-- **What:** add a separately scoped cross-invocation audit comparison only
-  after saved evidence can prove the history is eligible for comparison.
-- **Why parked:** #247 makes artifacts visible, but saved metadata alone
-  cannot establish that two model-generated findings refer to the same plan,
-  audit contract, or finding. The delivered ledger is a visibility prerequisite,
-  not admission evidence; a verdict built on that uncertainty would look more
-  certain than its evidence.
+- **Labels:** Route `plan` · Readiness `evidence-gated` · Tier `architect` · Principle `untriaged`
+- **Gate:** #490's identity pre-check is the first consumer and the evidence
+  source. Start by running the scorer's facts over the saved audits that
+  pre-check already compares; if the scores do not separate the known
+  same-gap-different-anchor pair from unrelated findings, record "no action"
+  and stop.
+- **What:** a read-only report that, for two saved completeness audits, shows
+  each finding pair with how many of three machine-visible facts match. It
+  scores; it never decides.
+- **Why:** #247 made saved audits visible, but a finding's identity is not
+  stable across invocations (the 2026-11-25 pre-check found one gap under two
+  anchors and two persisted IDs). The earlier design refused to show any
+  comparison without proof of identity, which leaves the operator with nothing.
+  A score gives the operator the evidence and leaves the judgment with them.
 - **Scope contract:**
-  - **Outcome:** an operator receives a pairwise comparison only when the
-    persisted evidence admits it; every other history remains visible without
-    a trajectory or convergence verdict.
-  - **In scope:** provenance and lifecycle contracts, plan identity, audit
-    revision and coverage admission, comparison semantics, renderer states,
-    and fixtures for eligible and ineligible history.
-  - **Out of scope / Non-goals:** changing the audit model, altering exit
-    codes or gates, new Claude calls, content-similarity matching, #173's
-    caching/recheck route, and automatic scope or decomposition decisions.
-  - **Verification:** tests prove unknown, copied, stale, malformed, or
-    incompatible evidence cannot produce a comparison or a convergence claim.
-  - **Stop / defer:** retain the ledger-only behavior until a single
-    persistence design can prove the required evidence at every writer and
-    reader boundary.
-- **Approach:** `plan-tool` — this crosses persistence, audit, and reporting
-  contracts and requires a plan before implementation.
-- **Quality:** `convergence` — comparisons fail closed instead of presenting
-  uncertain history as an operator decision.
-- **Origin:** 2026-08-21 — user-directed reorientation of #247 after the
-  expanded trajectory design did not yet have an adequate evidence boundary.
-- **Status:** parked (deferred 2026-08-21); #247's delivered ledger is a prerequisite
-  for visibility, not proof that comparison is safe.
+  - **Outcome:** an operator comparing two saved audits sees, per finding pair,
+    `matched on N of 3`, and which facts matched. A pair with no shared fact
+    gets no score, and the report says so. Every other finding stays visible
+    and unscored.
+  - **In scope:** the three facts: (1) same plan, audit contract and plan
+    revision for the two audits; (2) the same cited text, compared by hash;
+    (3) the same anchor or step. Rendering the score in the saved-audit
+    ledger view; fixtures for matched, partly matched and unmatched pairs.
+  - **Out of scope / Non-goals:** any decision, verdict, trajectory or
+    convergence claim derived from a score; any effect on blocking, exit
+    codes, gates, or the audit loop; text-similarity or model-judged "same
+    finding" scoring (deliberately not: it measures vocabulary, not identity,
+    and the recorded counterexample is where it would be wrong); new Claude
+    calls; #173's caching/recheck route; low-yield reporting; automatic scope
+    or decomposition decisions.
+  - **Verification:** fixtures show a pair matching on all three facts scores
+    3 of 3, the recorded counterexample (same gap, different anchor and ID)
+    scores below 3 and is not called a match, and a pair with missing or
+    malformed evidence gets no score rather than a guessed one. Changing a
+    score changes no exit code and no audit behavior.
+  - **Stop / defer:** if the scores do not separate matched from unrelated
+    pairs on the saved audits, record that and close with no action. Do not
+    add a fourth fact or a similarity measure to rescue it.
+- **Approach:** `plan-tool` — this crosses persistence and reporting contracts
+  and requires a plan before implementation.
+- **Quality:** `convergence` — shows the operator the evidence for a match
+  without presenting uncertain history as a decision.
+- **Origin:** 2026-08-21 as a parked comparison proposal (the evidence boundary
+  was not yet adequate). Reopened 2026-11-28 by owner decision as a confidence
+  scorer, not a decider.
+- **Status:** evidence-gated (reopened 2026-11-28). #247's ledger is the
+  prerequisite for visibility.
 
 **#259 — Render a `depends_on` edge's consumption note in the detail-authoring prompt, the bridging-edge grounding block and the Jira story body**
 

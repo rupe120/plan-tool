@@ -108,6 +108,10 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
   plan-tool. Track roadmap residuals in #488 and #272. Keep #202, #539 and
   #198 in their existing routes. A consumer's reliance on plan-tool approval
   evidence is the prerequisite for advancing #489 or revisiting merge policy.
+- #303 was reopened 2026-11-28 as an `evidence-gated` confidence scorer, not a
+  decider: it reports how many of three observable facts match between two
+  saved findings and affects no gate, exit code or verdict. #490's identity
+  pre-check is its first consumer.
 - #490 is evidence-gated. Matching saved snapshots show the same conceptual
   correctness gap under different anchors and IDs. The backlog records the
   counterexample.
