@@ -8362,7 +8362,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Labels:** Route `direct`
   · Readiness `ready`
   · Tier `experienced`
-  · Principle `write-for-the-human`
+  · Principle `none` — repository record-keeping; no grounding principle is
+    served directly
 - **What:** a question about something that might become a backlog item has
   no home today. It sits in a handoff, a chat or a head, and it is not seen
   again. This entry adds a tracked file, `QUESTIONS.md`, that holds one
@@ -8384,13 +8385,16 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   - The question and its notes live in exactly one place. When a question
     becomes work, its notes move into the new backlog entry as provenance. The
     inbox entry keeps its heading, `Status: promoted to #N` and a pointer, and
-    loses its notes.
+    loses its notes. Promotion is the one case where notes leave an entry.
   - An answered question stays, with `Status: answered` and a final dated
     note, until the owner removes it. Removing deletes the whole entry, and an
     answer worth keeping is moved to its durable home first. Notes inside an
-    entry are append-only; removal is the only deletion.
-  - The open questions are found with `grep -n 'Status: open' QUESTIONS.md`.
-    The file is not a place to keep finished work.
+    entry are append-only, except that promotion moves them out; removing the
+    whole entry is the only other deletion.
+  - The open questions are found with `grep -n '^Status: open$' QUESTIONS.md`.
+    A status is a line that is only `Status: <value>`, so the file's header
+    writes the shape as `Status: <status>` and never as a literal value. The
+    file is not a place to keep finished work.
   - A question number is the next integer and is never reused.
   - Notes are history, so each carries a date and is written in the past
     tense.
@@ -8402,7 +8406,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     - `QUESTIONS.md` at the repository root, with a short header stating the
       entry shape and rules above;
     - a pointer from `docs/TRACKING.md` § "Which file does my entry go in?"
-      naming it as the home for a question that is not yet an entry;
+      and a row in § "Choose a work record", each naming it as the home for a
+      question that is not yet an entry;
     - the first questions, moved in by hand from handoffs and notes. Only
       a question that has no backlog entry qualifies; one that already is an
       entry, such as #540, stays there.
@@ -8425,7 +8430,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     - the `docs/TRACKING.md` pointer names the file and what belongs in it;
     - the documentation readability and backlog tests pass.
   - **Stop / defer:** if no question or note is added within 30 days of the
-    file landing, close this entry with no action and record why. If the
+    landing commit's date, close this entry with no action and record why. The
+    questions moved in at landing do not count. If the
     owner then wants a list, filter or hand-over command, file it separately,
     designed from how the file was used, and do not widen this entry. A command
     that calls the assistant needs its own entry and a check against #188.
