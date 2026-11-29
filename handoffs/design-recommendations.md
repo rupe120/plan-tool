@@ -6,6 +6,7 @@ Review of the externally authored design recommendations for `plan-tool`, the ow
 | --- | --- |
 | [Design recommendations review — handoff](#design-recommendations-review--handoff) | 2026-11-25 |
 | [Overengineering question in the model-invoking prompts — review ledger](#overengineering-question-in-the-model-invoking-prompts--review-ledger) | 2026-11-25 |
+| [Audit round number (#547) — review ledger](#audit-round-number-547--review-ledger) | 2026-11-28 |
 
 ## Design recommendations review — handoff
 
