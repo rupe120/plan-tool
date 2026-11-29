@@ -46,14 +46,14 @@ Reasoning, not evidence. They state that they "do not claim empirical validation
 ### Owner decisions still open
 
 1. *(Decided 2026-11-28.)* The #376 retirement can be reopened under the condition recorded in `docs/history/backlog-decisions.md` § "#376". The condition is the owner's best assumption from today's evidence and is revisable.
-2. *(Decided 2026-11-28.)* This tool owns the round counter and shows the round number in audit output. **No round limit**: the tool enforces none, so no fourth exit is added and the three-exits rule in `CLAUDE.md` is unchanged. The orchestration layer above it holds no decision logic specific to a tool. No backlog entry exists yet for the counter display (`docs/reference/contracts/aidlc-seam.md`, #489, #506).
+2. *(Decided 2026-11-28.)* This tool owns the round counter and shows the round number in audit output. **No round limit**: the tool enforces none, so no fourth exit is added and the three-exits rule in `CLAUDE.md` is unchanged. The orchestration layer above it holds no decision logic specific to a tool. The counter display is #547 (`docs/reference/contracts/aidlc-seam.md`, #489, #506).
 3. Is #490 the vehicle for durable dispositions? *(Pre-check run 2026-11-28.)* Identity holds for verbatim carry-over (73 of 108 findings in 19 independent same-input re-audits) and breaks for rewording (35 lost their ID; 1 kept its anchor), so #490's stop condition stands and it stays evidence-gated. Whether to author it anyway for the verbatim case is open.
-4. Does any consumer rely on this tool's records as approval evidence? That decides whether #489 unparks.
-5. Will a consuming repository pilot the paradigm's first experiment? It can start with shipped features.
-6. Do roadmap rows carry delivery status or readiness? None today, by design (#504, #385 parked).
+4. *(Decided 2026-11-28.)* No consumer uses this tool's records as approval evidence, so #489 stays parked.
+5. *(Decided 2026-11-28, default.)* No consuming repository pilots the paradigm's first experiment now.
+6. *(Decided 2026-11-28, default.)* Roadmap rows carry no delivery status or readiness (#504, #385 stay parked).
 7. *(Done 2026-11-25.)* The #376 record is committed in `docs/history/backlog-decisions.md` § "Shipped records", and the stale "Completeness apply" row is removed from `docs/reference/contracts/process.md` (`411cc105e`). The reopen condition was added 2026-11-28 (decision 1).
-8. Does the paradigm land as a revision of `docs/reference/ai-assisted-development-policy.md`? They conflict on one point: the policy draft says "a named person approves every merge" (`:60`); the paradigm allows automatic acceptance for a calibrated class.
-9. File an evidence-gated entry for gap G1?
+8. *(Decided 2026-11-28, default.)* `docs/reference/ai-assisted-development-policy.md` is unchanged; "a named person approves every merge" stands.
+9. *(Decided 2026-11-28, default.)* No evidence-gated entry for gap G1 yet; replay past green-step commits against declared files first.
 10. *(Done 2026-11-28.)* The owner confirmed the reopen condition as a best assumption; it is recorded under #376.
 11. *(Answered 2026-11-28, from the consumer repository's git history.)* The integration consumer is the Loom repository and the plan is `2-local-execution-mode`. Its scope calibration (Loom commit `633cd88f`, 2026-11-17, "Planned tests 91 -> 43") changed the plan body and five detail files (steps 2 to 6), so it cut the detail bundle and did not only add prose. The plan declared `risk_profile: standard` from its creation commit (`c0ae1f5d`, 2026-11-16) onward. The audit never read that field. Effect on #540: the lever that worked was the bundle, which supports option A, or C as the smallest experiment. The "Owner direction" section's watch-the-next-plans rule stands.
 
