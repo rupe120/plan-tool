@@ -8275,9 +8275,12 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   survive speech. A person who wants to review a seed by listening needs a
   version written for the ear. This entry documents one optional human
   technique for producing it. Retell the seed as a story, either in a different
-  world or as a plain spoken walk-through. Pair the story with a key that maps
-  every story element to the seed section it stands for. End with a few
-  questions the listener answers from memory. The retelling serves
+  world or as a plain spoken walk-through. Open with a grounding intent: the
+  seed's purpose in one sentence and a few named tests, repeated at each
+  choice in the story, so the listener has something to weigh the choices
+  against. Pair the story with a key that maps every story element to the seed
+  section it stands for. End with a few questions the listener answers from
+  memory. The retelling serves
   accessibility only. It is not an audit, and it produces no finding or verdict.
 - **Why:** the owner reviews seeds by listening (2026-11-29). Today a seed is
   either read on a page or not reviewed by ear at all.

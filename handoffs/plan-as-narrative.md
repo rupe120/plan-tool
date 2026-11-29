@@ -65,6 +65,19 @@ The source is the #548 standing-questions seed
 - **Known weak spot:** in Version A, "the gate" and "the oracle" stand for
   "no gate" and "no model call", and they stretch the metaphor.
 
+### Revision after first listen (2026-11-29)
+
+The owner's first listen found the story readable but hard to judge: nothing
+said what the options and choices were to be measured against. The trial now
+opens with a grounding intent. It states the seed's purpose in one sentence and
+four named tests (it comes back, counts only, decides nothing, one place), and
+both versions repeat the intent at their start. At each choice the story names
+the test it serves. The after-listening questions now ask the listener to state
+the intent and to place each remembered choice under a test.
+
+Carry this into the how-to: a retelling that lacks a grounding intent and
+named tests fails the reader, however clear its prose.
+
 ### Listening result
 
 *(empty — pending the owner's listen)*
