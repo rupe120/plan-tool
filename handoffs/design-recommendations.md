@@ -233,7 +233,7 @@ On this machine `claude` is a wrapper that prints a usage message and exits 0; h
 | Commits | `3227bad83` feature, tests, changelog fragment, audit guide; `02691d446` backlog and history record; the pass-1 fixes follow in the commit that adds this section |
 | Checks run | Full suite at `3227bad83`: 15,524 passed, 66 skipped. Each rule's test was confirmed red with its code reverted, as were both call-site wiring tests and the stderr-note test. |
 | Reviewer | `/code-review high`, report-only |
-| Disposition | Open: pass 1 four nits; pass 2 one `important` and four nits; pass 3 two `important` and three nits; pass 4 one `important` and four nits, all dispositioned. Pass 5 has not run. Passes 3 and 4 were seeded by the pass-2 fix; see the note under pass 4. |
+| Disposition | Closed 2026-11-28 as converged (low-yield): pass 5 returned five nits and no `important` finding, after passes 2 to 4 each returned one or more. Pass 5 was run on the pass-4 head, and its findings are dispositioned below. See § "Closure" under pass 5. |
 
 ### Pass 1 — findings (2026-11-28)
 
@@ -279,3 +279,19 @@ Mutation record: each of the four failure shapes (counting fingerprint-only repo
 | 5, nit: the not-sampled case is routed through the `ValueError` path and prints `(ValueError)`. | `fixed`: the call site checks for a missing audited revision first and prints `audit round number unavailable (no audited revision)`; the broad catch stays for real faults. |
 
 Provenance: the snapshot fallback in finding 1 was added by the pass-2 fix, so passes 3 and 4 were largely seeded by that edit. It is the exit-2 pattern in § "Driving the convergence loops". The key and the displayed number now share one rule: a number is shown if and only if later runs will count that report.
+
+### Pass 5 — findings (2026-11-28)
+
+Five nits, no `important`. Finding 1 was reproduced before it was fixed.
+
+| Finding | Disposition |
+| --- | --- |
+| 1, nit: every pre-apply checkpoint save printed `audit round number unavailable (no audited revision)` on stderr, contradicting the final report's round. | `fixed`: reproduced first (an assertion added to `test_iterate_writes_report_and_concise_summary` failed on the note). A checkpoint is crash-recovery evidence and now carries no round and says nothing. The test is red with the guard removed. It was a regression from the pass-4 note fix. |
+| 2, nit: a checkpoint with an audited revision got a `round N` header that no later run counts, and an `OSError` on the sidecar write could leave a report claiming a round. | `fixed` in part, `refuted` in part: with finding 1's change checkpoints carry no round, so the "shown if and only if counted" rule holds, and the audit guide says so. The `OSError` half is refuted: the report text is written by that same call, so a failed write leaves no report. |
+| 3, nit: `_audited_revision` repeats the `as_dict()`-or-mapping normalisation at two other sites in the module. | `fixed` for the copy this change added: a public `audited_revision_of` in `completeness_report.py` reuses the existing `_qualified_result_payload`, and the inline copy is gone. `declined` for the two older copies (out of scope for #547; a consolidation noticed in passing). Not filed: filing needs machine-verified evidence per `CLAUDE.md`, which has not been gathered. |
+| 4, nit: every saved sidecar is parsed on each audit (raised in passes 1, 2, 3 and 5). | `declined` on a measurement: the busiest plan in this repository has 50 saved completeness sidecars and parsing all of them takes 7 ms (best of 3), against model calls that take seconds. Earlier "hundreds of reports" wording came from a figure that was across all plans. |
+| 5, nit: a module-level import sits mid-file with `# noqa: E402`. | `declined`: that is this file's convention for per-feature blocks (five existing `# noqa: E402` imports, including the plan-mass block this one is modelled on). |
+
+### Closure
+
+Closed as converged (low-yield) on pass 5: five nits and no correctness finding. Pass 5 itself was seeded in part by the pass-4 edit (finding 1 was a regression from it), which is the exit-2 pattern, so the loop stops here instead of running a sixth pass over its own edits. The head that ships is the pass-5 fix head, which has had the mutation checks and a full suite but no further review pass; that is a stated gap, not a clean bill. Totals: one design replacement at the round key (pass 3), no round limit, no gate, no exit-code change.
