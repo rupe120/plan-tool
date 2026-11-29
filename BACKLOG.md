@@ -8218,6 +8218,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   audit output; `docs/history/backlog-decisions.md`).
 - **Origin:** 2026-11-28, owner direction in the design-recommendations
   handoff session.
+- **Seed:** `docs/implementation-plans/plan-seeds/standing-questions.md`
+  (authored 2026-11-29; code claims verified against HEAD, not yet audited by
+  `create`). Ships after #547 merges.
 
 **#515 — Verify public onboarding in a fresh consuming repository**
 
