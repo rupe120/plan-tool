@@ -233,7 +233,7 @@ On this machine `claude` is a wrapper that prints a usage message and exits 0; h
 | Commits | `3227bad83` feature, tests, changelog fragment, audit guide; `02691d446` backlog and history record; the pass-1 fixes follow in the commit that adds this section |
 | Checks run | Full suite at `3227bad83`: 15,524 passed, 66 skipped. Each rule's test was confirmed red with its code reverted, as were both call-site wiring tests and the stderr-note test. |
 | Reviewer | `/code-review high`, report-only |
-| Disposition | Open: pass 1 returned four nits, all dispositioned; pass 2 has not run. |
+| Disposition | Open: pass 1 returned four nits and pass 2 one `important` finding and four nits, all dispositioned; pass 3 has not run. |
 
 ### Pass 1 — findings (2026-11-28)
 
@@ -241,5 +241,15 @@ On this machine `claude` is a wrapper that prints a usage message and exits 0; h
 | --- | --- |
 | 1, nit, `completeness_phases.py`: a reused audit prints no round line, though the docs say reuse does not raise the number. | `fixed` in part, `refuted` in part: with `--iterate` the sidecar write is never skipped, so reuse still prints the line (the end-to-end test sees `round 1` on an unchanged re-run). The real gap is an audit-only run that reuses a saved audit, which writes no report and prints no summary. The audit guide, changelog fragment and history record now say so. |
 | 2, nit, `completeness_phases.py`: a bare `except Exception` makes a failed round computation look like an absent one. | `fixed`: the failure prints `audit round number unavailable (<ErrorName>)` on stderr and the audit continues. A new test pins the note, an unchanged exit code and the absent line, and is red with the note removed. |
-| 3, nit, `completeness_report.py`: the plan fingerprint is captured at report time and the detail fingerprint at audit start, so the pair could disagree. | `declined`: the same capture procedure runs on every audit, so the same pair recurs on an unchanged re-run and stays one round; an in-loop plan edit is a different revision and a later round is correct. The disagreement the finding describes needs a run with no edits to capture two different values, which cannot happen. |
+| 3, nit, `completeness_report.py`: the plan fingerprint is captured at report time and the detail fingerprint at audit start, so the pair could disagree. | `declined`, then **reversed in pass 2**: the reasoning ("the same capture runs every time, so an unchanged re-run stays one round") only checked the inflation direction. An iterate run that applies fixes saves the post-apply plan fingerprint, so the re-audit of that edited plan matched it and stayed on round 1. Pass 2 finding 1 is this finding with its failure scenario, and it is fixed. |
 | 4, nit, `completeness_report.py`: the filename suffix check overlaps the `kind` check, and every saved report is loaded on each audit. | `declined`: the suffix check is a pre-filter that avoids loading other report kinds, and `first_saved_plan_mass` uses the same one; sharing one scan between the two would add coupling for an unmeasured cost. |
+
+### Pass 2 — findings (2026-11-28)
+
+| Finding | Disposition |
+| --- | --- |
+| 1, important, `completeness_report.py`: the round did not advance on the re-audit that follows an `--iterate` run that applied fixes, because the key used the plan fingerprint read after the apply loop. Verified against `_persist_and_present_report`, which stores that fingerprint as legacy metadata. | `fixed`: the key is the audited revision's plan and detail-bundle digests, captured once at audit start (the identity `resolve_reusable_audit` uses); a report with no audited revision falls back to its saved fingerprints. A new test reproduces the scenario and is red with the revision key disabled. This is the same finding as pass 1 finding 3 with a concrete scenario; that disposition was wrong. |
+| 2, nit: a revert to an earlier revision is undercounted by a set of distinct revisions. | `declined` as a defect, `fixed` as a statement: a round is a count of distinct revisions audited, so a revert counts once. The audit guide says so and a test named for the deliberate behavior pins it. |
+| 3, nit: every saved report is parsed on each audit. | `declined`, as pass 1 finding 4: the suffix pre-filter skips other report kinds, no cost has been measured, and one shared scan would couple this to `first_saved_plan_mass`. |
+| 4, nit: the docstring is seven lines against the one-or-two-line rule. | `fixed`: two lines, citing the audit guide section. |
+| 5, nit: audit-only and quiet runs show the round only in the saved report. | `fixed`: the audit guide lists where it shows, including "nowhere else", and the changelog fragment says audit-only and quiet runs show it only in the saved report. |
