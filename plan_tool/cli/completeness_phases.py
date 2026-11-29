@@ -3955,12 +3955,25 @@ def _persist_and_present_report(
             from plan_tool.locator import slug_from_filename as _round_slug
 
             try:
+                result_payload = (
+                    outcome.qualified_result.as_dict()
+                    if hasattr(outcome.qualified_result, "as_dict")
+                    else outcome.qualified_result
+                )
+                audited_revision = (
+                    result_payload.get("audit_revision")
+                    if isinstance(result_payload, dict)
+                    else None
+                )
+                if audited_revision is None and audit_input_snapshot is not None:
+                    audited_revision = audit_input_snapshot.revision
                 round_number = audit_round_number(
                     _round_slug(path),
                     ctx.repo_root,
                     path,
                     plan_fingerprint=plan_fp,
                     detail_bundle_fingerprint=detail_bundle_fp,
+                    audit_revision=audited_revision,
                 )
             except Exception as exc:  # display only; never fail the audit
                 round_number = None

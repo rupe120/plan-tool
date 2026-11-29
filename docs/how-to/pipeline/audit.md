@@ -556,18 +556,28 @@ the saved result nor reproduces it.
 
 ### Round number — display only
 
-The `--iterate` terminal summary (`  round     N`) and the header line of
-every saved report (`· round N`) state which audit round this is. An
-audit-only run that reuses a saved audit writes no report and prints no summary,
-so it shows no round. If the number cannot be computed, a one-line stderr note
-says so and the audit continues. A round is one audit of a
-distinct plan and detail revision: the count is the distinct (plan fingerprint,
-detail-bundle fingerprint) pairs among the plan's saved final completeness
-reports plus this run. Saving or reusing an audit of unchanged input does not
-raise it, and a detail-only edit does. Checkpoints, unreadable reports and
-reports saved before fingerprints existed are skipped. The number informs the
-driver's judgment against the three exits and nothing else: it adds no round
-limit, no warning, no gate and no exit-code change.
+A round is one audit of a distinct plan and detail revision. The count is the
+distinct (audited plan digest, detail-bundle digest) pairs among the plan's
+saved final completeness reports plus this run. The digests come from the
+revision captured when the audit started, so an audit that applied fixes and a
+later re-audit of the edited plan are two rounds. Saving or reusing an audit of
+unchanged input does not raise the count, and a detail-only edit does. A plan
+that returns to an earlier revision counts that revision once, so a revert does
+not raise it. Checkpoints, unreadable reports and reports with neither an
+audited revision nor a fingerprint are skipped; a report saved before audited
+revisions existed is keyed by its saved plan and detail fingerprints.
+
+Where it shows:
+
+- The `--iterate` terminal summary: `  round     N`.
+- The header line of every saved report: `· round N`.
+- Nowhere else. An audit-only or quiet run prints no round on screen, and an
+  audit-only run that reuses a saved audit writes no report, so it shows none.
+- If the number cannot be computed, a one-line stderr note says so and the
+  audit continues.
+
+The number informs the driver's judgment against the three exits and nothing
+else: it adds no round limit, no warning, no gate and no exit-code change.
 
 ### Saved audit evidence ledger — visible artifacts, not a decision
 

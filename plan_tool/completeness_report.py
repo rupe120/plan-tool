@@ -1854,9 +1854,22 @@ def first_saved_plan_mass(
 
 
 def _audit_round_key(
-    plan_fingerprint: str, detail_bundle_fingerprint: Optional[dict]
-) -> tuple[str, str]:
+    audit_revision: Optional[dict],
+    plan_fingerprint: str,
+    detail_bundle_fingerprint: Optional[dict],
+) -> tuple[str, ...]:
+    # The audited revision comes from one capture at audit start; the saved
+    # plan fingerprint is read after the apply loop and can differ from it.
+    if isinstance(audit_revision, dict) and {
+        "plan_digest", "detail_bundle_digest"
+    } <= set(audit_revision):
+        return (
+            "revision",
+            str(audit_revision["plan_digest"]),
+            str(audit_revision["detail_bundle_digest"]),
+        )
     return (
+        "fingerprint",
         plan_fingerprint,
         json.dumps(detail_bundle_fingerprint or {}, sort_keys=True),
     )
@@ -1869,16 +1882,14 @@ def audit_round_number(
     *,
     plan_fingerprint: str,
     detail_bundle_fingerprint: Optional[dict],
+    audit_revision: Optional[dict] = None,
 ) -> int:
-    """Which audit round this run is: the number of distinct plan/detail
-    revisions audited so far, counting this one.
-
-    Counts distinct (plan fingerprint, detail-bundle fingerprint) pairs among
-    the plan's saved final completeness sidecars plus the current run, not
-    saved files: re-saving or reusing an audit of unchanged input is the same
-    round. Unreadable, checkpoint and pre-fingerprint (legacy) sidecars are
-    skipped. Display only — no caller gates on it. Read-only; no Claude call."""
-    seen = {_audit_round_key(plan_fingerprint, detail_bundle_fingerprint)}
+    """This run's audit round: distinct audited plan/detail revisions among
+    saved final sidecars plus this run. Display only; see
+    docs/how-to/pipeline/audit.md § "Round number — display only"."""
+    seen = {
+        _audit_round_key(audit_revision, plan_fingerprint, detail_bundle_fingerprint)
+    }
     for candidate in list_saved_reviews(plan_slug, repo_root, plan_path=plan_path):
         if not candidate.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
             continue
@@ -1886,10 +1897,13 @@ def audit_round_number(
             saved = load_review(candidate)
         except ReviewLoadError:
             continue
-        if not is_reusable_audit_sidecar(saved) or not saved.plan_fingerprint:
+        if not is_reusable_audit_sidecar(saved):
+            continue
+        if not (saved.audit_revision or saved.plan_fingerprint):
             continue
         seen.add(
             _audit_round_key(
+                saved.audit_revision,
                 saved.plan_fingerprint,
                 saved.detail_bundle_fingerprint
                 if saved.detail_bundle_fingerprint_present
