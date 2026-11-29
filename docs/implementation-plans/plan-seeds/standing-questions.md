@@ -1,6 +1,6 @@
 # Plan seed: Standing questions
 
-Source: `BACKLOG.md` #548 (owner decisions 2026-11-28 and 2026-11-29). Ships after #547 merges.
+Source: `BACKLOG.md` #548 (owner decisions 2026-11-28 and 2026-11-29). Reuses the round count #547 shipped.
 
 ## Outcome
 
@@ -36,11 +36,12 @@ judgment, not an observable. The reader is keyed on the bullets, never on an
 entry's Readiness label.
 
 **The reader finds bullets structurally.** It recognizes only a line that
-starts a bullet with the exact `Check:` or `Revisit:` label inside an entry,
+starts a bullet whose bold label is exactly `Check:` or `Revisit:` inside an
+entry,
 and ignores any such line inside a fenced code block, using the repository's one
 fence scanner (`review.py:fenced_spans`); it does not write a second recognizer.
-A bullet it cannot parse is reported as malformed with the entry id and is never
-guessed at.
+A bullet it cannot parse, or an entry that carries only one of the two bullets,
+is reported as malformed with the entry id and is never guessed at.
 
 **Checks come from a closed set the tool ships.** A check name outside the set
 is reported as malformed and is never run, so an entry cannot name a command.
@@ -49,9 +50,15 @@ whose earliest saved report is dated on or after the `since` date:
 
 | Check | Counts | Source | Shown as |
 | --- | --- | --- | --- |
-| `audit-rounds` | distinct audited plan and detail revisions per plan | #547's round count | one number per plan |
+| `audit-rounds` | distinct audited plan and detail revisions per plan | a count-only helper factored out of #547's `audit_round_number` | one number per plan |
 | `findings-by-severity` | findings per severity in each plan's saved final reports | saved recommendations | a count per severity, per plan |
 | `step-count` | committed step count in each plan's saved final reports | saved `plan_mass` | first and latest count per plan |
+
+`audit_round_number` cannot be called read-only: it requires the current run's
+audited revision and adds it to the count. The check therefore needs the
+counting loop factored into a count-only helper that both callers share, not a
+second copy of the loop. How a check aggregates across a plan's rounds, and
+which plans qualify at the edges, are left to `detail`.
 
 Every value is counted from saved artifacts only, has one producer (the check
 function), and is consumed only by the command's output. A plan with no saved
@@ -66,12 +73,12 @@ due question or a malformed bullet, per the repository's exit-code convention.
 
 - The `Revisit:` / `Check:` bullet convention and its reader.
 - The read-only `plan-tool questions` command and its output.
-- The three checks in the table, reusing the saved-report readers and #547's
-  round count.
+- The three checks in the table, reusing the saved-report readers and the
+  shared count-only round helper.
 - Migrating #540 (`findings-by-severity`) and #545 (`step-count`) as the first
   two questions, with the revisit date set when the plan is authored.
-- The format documentation for the bullets, the command's reference entry, and
-  tests.
+- The format documentation for the bullets, placed beside the backlog entry
+  format in `docs/TRACKING.md`, the command's reference entry, and tests.
 
 ## Out of scope
 
@@ -116,8 +123,8 @@ due question or a malformed bullet, per the repository's exit-code convention.
   by exact-label line starts and fence exclusion with the existing scanner.
 - **Report variety:** older saved reports lack fields. A plan whose reports
   cannot supply a check's input is omitted and counted, never estimated.
-- **Dependency on #547:** `audit-rounds` reuses its count, so this ships after
-  #547 merges.
+- **Round-count reuse:** `audit-rounds` needs a count-only helper shared with
+  #547's `audit_round_number`. A copied loop fails `tests/test_duplication.py`.
 
 ## Testing
 

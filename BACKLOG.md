@@ -8169,23 +8169,23 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Why:** the handoff's own "watch the next two or three plans" items (#540,
   the overengineering checkpoints) have no owner and no reminder. Both gaps
   matter: nothing tracks the list, and nothing runs the counts.
-- **Evidence:** the 2026-11-25 observations in
-  `handoffs/design-recommendations.md` § "Observations on whether the
-  checkpoints work" had to be measured by hand from git and transcripts, and
+- **Evidence:** the 2026-11-25 observations in the design-recommendations
+  handoff (indexed in `handoffs/README.md`), § "Observations on whether the
+  checkpoints work", had to be measured by hand from git and transcripts, and
   the 2026-11-28 #303 and #490 checks were each a one-off script.
 - **Shape (owner decision, 2026-11-29): A, no new store.** A question is a
-  heading-anchored `Check:` bullet on an `evidence-gated` backlog entry, next to
-  its existing `Gate:` line; the questions stay in `BACKLOG.md`.
+  backlog entry with a `Revisit:` bullet and a `Check:` bullet; the questions
+  stay in `BACKLOG.md`. The reader ignores an entry's Readiness, so an entry
+  such as #540 can carry the bullets.
   - **Premise corrected 2026-11-29:** no existing command reads backlog
     entries (`BACKLOG.md` appears in `plan_tool/` only in prompt text and the
     roadmap modules; no subcommand parses entries). Shape A therefore still
     needs one new read-only reader. What it avoids is a second store.
-  - **Constraint for the seed:** the check names a query from a closed set the
-    tool ships (for example rounds per plan, findings by severity, planned-test
-    counts), never an arbitrary command. Settle that set in the seed; do not
-    add a check kind without a named question that needs it.
-  - Still to settle in the seed: the exact `Check:` and revisit-trigger syntax,
-    and whether the reader is a new verb or a section of an existing one.
+  - **Constraint:** the check names a query from a closed set the tool ships,
+    never an arbitrary command; no check kind is added without a named
+    question that needs it. The seed
+    (`docs/implementation-plans/plan-seeds/standing-questions.md`) fixes the
+    set, the bullet syntax and the new `questions` verb.
 - **Scope contract:**
   - **Outcome:** an operator runs one command and sees which standing questions
     are due, each with the saved-artifact count its check produced, or the
@@ -8219,8 +8219,7 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Origin:** 2026-11-28, owner direction in the design-recommendations
   handoff session.
 - **Seed:** `docs/implementation-plans/plan-seeds/standing-questions.md`
-  (authored 2026-11-29; code claims verified against HEAD, not yet audited by
-  `create`). Ships after #547 merges.
+  (authored 2026-11-29; not yet audited by `create`).
 
 **#515 — Verify public onboarding in a fresh consuming repository**
 
