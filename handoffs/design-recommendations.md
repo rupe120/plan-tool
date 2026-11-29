@@ -233,7 +233,7 @@ On this machine `claude` is a wrapper that prints a usage message and exits 0; h
 | Commits | `3227bad83` feature, tests, changelog fragment, audit guide; `02691d446` backlog and history record; the pass-1 fixes follow in the commit that adds this section |
 | Checks run | Full suite at `3227bad83`: 15,524 passed, 66 skipped. Each rule's test was confirmed red with its code reverted, as were both call-site wiring tests and the stderr-note test. |
 | Reviewer | `/code-review high`, report-only |
-| Disposition | Open: pass 1 returned four nits and pass 2 one `important` finding and four nits, all dispositioned; pass 3 has not run. |
+| Disposition | Open: pass 1 four nits; pass 2 one `important` and four nits; pass 3 two `important` and three nits, all dispositioned. Pass 4 has not run. Not converging by the same-site rule, see the note under pass 3. |
 
 ### Pass 1 — findings (2026-11-28)
 
@@ -253,3 +253,17 @@ On this machine `claude` is a wrapper that prints a usage message and exits 0; h
 | 3, nit: every saved report is parsed on each audit. | `declined`, as pass 1 finding 4: the suffix pre-filter skips other report kinds, no cost has been measured, and one shared scan would couple this to `first_saved_plan_mass`. |
 | 4, nit: the docstring is seven lines against the one-or-two-line rule. | `fixed`: two lines, citing the audit guide section. |
 | 5, nit: audit-only and quiet runs show the round only in the saved report. | `fixed`: the audit guide lists where it shows, including "nowhere else", and the changelog fragment says audit-only and quiet runs show it only in the saved report. |
+
+### Pass 3 — findings (2026-11-28)
+
+The same site (the round key) drew a different symptom in passes 1, 2 and 3: a pair read at two times, the post-apply fingerprint, then two key kinds that never compare equal. Per `CLAUDE.md`, a finding recurring at one site with a new symptom each round means the previous fix had the wrong shape. Pass 2 patched the newest cell. Pass 3 enumerated the case matrix (the current run has or lacks an audited revision, crossed with a saved report that has or lacks one) and replaced the key with a single key space.
+
+| Finding | Disposition |
+| --- | --- |
+| 1, important: a saved report with no audited revision (a not-sampled run) is keyed by fingerprint and the current run by revision, so an unchanged re-run is counted twice. | `fixed`: one key space. Every report is keyed only on the audited revision's plan and detail-bundle digests, and a report without one is not counted. The plan and detail fingerprints no longer take part in the key. A test pins the mixed case and is red when such reports are counted. |
+| 2, important: legacy fingerprint-keyed history inflates the count by one against revision-keyed runs. | `fixed`: same change. Legacy reports are skipped, a deliberate undercount stated in the audit guide ("Deliberately not counted"). |
+| 3, nit: the number is derived from surviving final sidecars, so a terminal-quota run's report can repeat a number and archiving can lower it. | `fixed` as a statement: the audit guide says the number is not a monotonic counter and says why. |
+| 4, nit: a second function-local alias import of `slug_from_filename`. | `fixed`: one import before the plan-mass block serves both uses. |
+| 5, nit: every saved sidecar is parsed on each audit. | `declined`, third time (pass 1 finding 4, pass 2 finding 3): no cost has been measured. The owner can ask for a measurement; no code change without one. |
+
+Mutation record: each of the four failure shapes (counting fingerprint-only reports, keying on the post-apply fingerprint, no guard for a missing revision, dropping the detail digest) is red in its own test.
