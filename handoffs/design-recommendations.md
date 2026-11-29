@@ -18,7 +18,7 @@ Review of the externally authored design recommendations for `plan-tool`, the ow
 | Inputs | Two document sets in sibling directories beside this clone: `plan-tool-design-recommendations` (seven files, `00-design-overview.md` to `06-implementation-roadmap.md`) and `agent-development-paradigm-designs` (seven files, `00-paradigm-design-overview.md` to `06-adoption-and-reference-architecture.md`). Neither is tracked here. |
 | Review | Two passes, first against the recommendations alone, then with the paradigm documents. The full 1,056-line write-up is `.tmp/design-recommendations.review.md` in this checkout: gitignored scratch, so this section carries the conclusions. |
 | Evidence status | The verdicts below are reviewer findings. They are **not** owner decisions and were not independently re-verified, except where a row says so. |
-| Disposition | Open. No recommendation is adopted. #540 is folded into the `risk-profile-3` seed (owner decision, 2026-11-25). The #376 history record is committed with no reopen condition recorded; the proposal waits in decision 10. #156 shipped 2026-11-26 (PR #312) and the overengineering prompts shipped 2026-11-27 (PR #311); see their sections below. |
+| Disposition | Open. No recommendation is adopted. #540 is folded into the `risk-profile-3` seed (owner decision, 2026-11-25). The #376 history record carries the owner's reopen condition (2026-11-28). #156 shipped 2026-11-26 (PR #312) and the overengineering prompts shipped 2026-11-27 (PR #311); see their sections below. |
 
 ### What the paradigm documents contribute
 
@@ -45,16 +45,16 @@ Reasoning, not evidence. They state that they "do not claim empirical validation
 
 ### Owner decisions still open
 
-1. Reopen the #376 retirement? A reversal would have to meet the three paradigm conditions that recommendation 02 fails. No reopen condition is recorded anywhere in the repository (decision 7). The reviewer proposed #518's open re-measurement as the natural test; that is an inference from #518's subject, not a repo record, and #518 itself never mentions #376.
-2. Which layer holds a round counter when the driver is unattended: this tool or the orchestration layer above it (`docs/reference/contracts/aidlc-seam.md`, #489, #506)? Any answer that adds a fourth exit needs architect-tier review of `CLAUDE.md`.
+1. *(Decided 2026-11-28.)* The #376 retirement can be reopened under the condition recorded in `docs/history/backlog-decisions.md` § "#376". The condition is the owner's best assumption from today's evidence and is revisable.
+2. *(Decided 2026-11-28, in part.)* This tool owns the round counter and any limit on rounds. The orchestration layer above it holds no decision logic specific to a tool. The counter is shown in audit output. **Still open:** whether the tool enforces a limit or only reports the round number. The owner first said "add the counter, don't cap the tool", then "the tool should own the cap"; the two are not yet reconciled. Enforcing a limit is a fourth exit and needs architect-tier review of `CLAUDE.md` (`docs/reference/contracts/aidlc-seam.md`, #489, #506). No backlog entry exists yet.
 3. Is #490 the vehicle for durable dispositions? Its dependency on stable finding identity may conflict with why #303 is parked. #490 keys staleness on the cited text staying unchanged, which may avoid that; whether identity carries across separate audit invocations is untraced. The pre-check is under "Recommended order".
 4. Does any consumer rely on this tool's records as approval evidence? That decides whether #489 unparks.
 5. Will a consuming repository pilot the paradigm's first experiment? It can start with shipped features.
 6. Do roadmap rows carry delivery status or readiness? None today, by design (#504, #385 parked).
-7. *(Done 2026-11-25.)* The #376 record is committed in `docs/history/backlog-decisions.md` § "Shipped records", and the stale "Completeness apply" row is removed from `docs/reference/contracts/process.md` (`411cc105e`). The record carries no reopen condition; decision 10 holds the proposal.
+7. *(Done 2026-11-25.)* The #376 record is committed in `docs/history/backlog-decisions.md` § "Shipped records", and the stale "Completeness apply" row is removed from `docs/reference/contracts/process.md` (`411cc105e`). The reopen condition was added 2026-11-28 (decision 1).
 8. Does the paradigm land as a revision of `docs/reference/ai-assisted-development-policy.md`? They conflict on one point: the policy draft says "a named person approves every merge" (`:60`); the paradigm allows automatic acceptance for a calibrated class.
 9. File an evidence-gated entry for gap G1?
-10. Confirm or replace the proposed #376 reopen condition in the draft record: new, independently measured evidence that session-directed hand application fails in a way a tool-run apply would fix, plus an owner decision that names the record. #518's re-measurement is offered only as a candidate source. The draft states that the owner confirms it before the record merges.
+10. *(Done 2026-11-28.)* The owner confirmed the reopen condition as a best assumption; it is recorded under #376.
 11. Supply the two consumer facts the #540 fold needs, from the integration consumer's `local-execution-mode` plan (2026-11-17): whether its scope calibration also removed planned tests from the detail bundle or only added prose to the plan body, and which `risk_profile` and rationale the plan declared while the rounds ran, or that it declared none. Neither is recorded in this repository.
 
 ### Recommended order for convergence work (a recommendation, not an owner decision)
@@ -97,15 +97,12 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
 
 - Keep `completeness-apply` retired. The process contract now directs the
   driving session to review the saved findings, apply judged edits and
-  re-audit. The proposed reopening condition still awaits confirmation, and
-  the #376 record carries none until the owner confirms one. Proposal: new,
-  independently measured evidence that session-directed hand application fails
-  in a way a tool-run apply would fix, plus an owner decision that names the
-  record. A candidate source is the re-measurement open in #518, if it shows the
-  installed-router checklist does not stop a driving session from skipping the
-  apply-loop rules. A design that only wraps the same blind apply in a new
-  command, or asks a model to approve its own edit, is the retired shape and
-  does not meet it.
+  re-audit. The owner confirmed the reopening condition on 2026-11-28 and it
+  is recorded under #376: independently measured evidence that hand application
+  fails in a way a tool-run apply would fix, after the installed-router
+  checklist (#518's re-measurement) is in place. A design that only wraps the
+  same blind apply in a new command, or asks a model to approve its own edit,
+  is the retired shape and does not meet it.
 - Close the shared record and identifier proposal, the separate roadmap
   refinement lifecycle, and application capability contracts inside
   plan-tool. Track roadmap residuals in #488 and #272. Keep #202, #539 and
@@ -212,7 +209,7 @@ Headless, report-only. Four nits, no `important`; the report does not say how fa
 
 ### Closure — 2026-11-26
 
-Closed as **converged (low-yield)**: pass 4 and pass 5 each added only nits and no correctness finding, after pass 3's two `important` findings. Two of pass 5's four nits were seeded by the pass-4 wording, so the loop was auditing its own edits. No code changed in response to pass 5, so the head that shipped is the head that was reviewed. Open owner item: confirm or replace the #376 reopen condition (proposal in "Owner direction and evidence checks").
+Closed as **converged (low-yield)**: pass 4 and pass 5 each added only nits and no correctness finding, after pass 3's two `important` findings. Two of pass 5's four nits were seeded by the pass-4 wording, so the loop was auditing its own edits. No code changed in response to pass 5, so the head that shipped is the head that was reviewed. The #376 reopen condition was confirmed 2026-11-28.
 
 ### Tooling note
 

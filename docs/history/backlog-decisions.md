@@ -569,8 +569,22 @@ item 10).
 change them. The inventory of those callers (#369) was discarded because no
 decision consumes it.
 
-**Reopen condition:** none recorded. The owner has not confirmed one, so this
-record does not carry an unapproved rule.
+**Reopen condition (owner decision, 2026-11-28; the owner's best assumption
+from the evidence available that day, revisable when better evidence exists):**
+the retirement can be reopened. A proposal qualifies only with both of these:
+
+1. **Independently measured evidence** that a driving session's hand
+   application of conceptual findings fails in a way a tool-run apply would
+   fix. The failure counts only if it persists after the installed-router
+   checklist is in place (#518's open re-measurement is the candidate source);
+   a failure that the checklist stops does not qualify.
+2. **A design that keeps the judgment with the driver.** It does not apply
+   findings blindly, does not ask a model to approve its own edit, and does not
+   self-certify acceptance. It also has to be a different shape from the
+   retired one: a new command or flag that wraps the same blind apply is
+   refused.
+
+Reopening also needs an owner decision that names this record.
 
 Sources: the [retirement plan](../implementation-plans/archive/2-completeness-apply-retirement.md)
 and its [archived seed](../../plan-seeds/archive/completeness-apply-retirement.replaced.md).
