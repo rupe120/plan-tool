@@ -8336,6 +8336,82 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Origin:** 2026-11-29, owner request after the listening experiment on the
   #548 seed.
 
+**#550 — Keep an inbox of open questions with dated running notes, for ideas that are not yet backlog items**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `experienced`
+  · Principle `write-for-the-human`
+- **What:** a question about something that might become a backlog item has
+  no home today. It sits in a handoff, a chat or a head, and it is not seen
+  again. This entry adds a tracked file, `QUESTIONS.md`, that holds one
+  question per entry, each with a running dated record of what has been
+  learned. The owner reviews the file at any time and, for each question,
+  edits it, hands it to a coding session to answer, or removes it. Handing
+  over means asking a session to read that question's entry, notes included, and
+  answer. Nothing in `plan-tool` does the handing over.
+- **Why:** the owner wants to ask questions before they are work (2026-11-29)
+  and to see a question's history build up as it is reviewed. The question
+  needs that history in front of whoever answers it.
+- **Entry shape:**
+  - heading `## Q<number>: <the question>`;
+  - `Added:` the date, `Why ask:` one line, `Status:` one of `open`,
+    `answered` or `promoted to #N`;
+  - a `### Notes` list of dated, append-only lines. A note is never
+    rewritten. Free text, never parsed.
+- **Rules:**
+  - A question lives in exactly one place. When it becomes work, the notes are
+    copied into the new backlog entry as provenance, and the question's last
+    line points to that entry.
+  - An answered question stays where it is, with `Status: answered` and a
+    final dated note, so its answer is kept.
+  - Notes are history, so each carries a date and is written in the past
+    tense.
+- **Scope contract:**
+  - **Outcome:** an owner can open one file, see every open question with its
+    running notes, and edit, hand over or remove any of them, without a
+    second list.
+  - **In scope:**
+    - `QUESTIONS.md` at the repository root, with a short header stating the
+      entry shape and rules above;
+    - a pointer from `docs/TRACKING.md` § "Which file does my entry go in?"
+      naming it as the home for a question that is not yet an entry;
+    - the first questions moved in by hand.
+  - **Out of scope / Non-goals:**
+    - any `plan-tool` command, flag, prompt, sidecar or exit-code change
+      (deliberately not: the first version is a file and a habit);
+    - a model call in the tool to answer a question (a product surface,
+      refused by #188's retirement without new evidence);
+    - parsing, validating or scoring notes or answers;
+    - revisit dates, counts or checks (that is #548, over existing backlog
+      entries);
+    - a second list of questions that also exist as backlog entries;
+    - reminders, scheduling or notification.
+  - **Allowed behavior changes:** none. This is a file and a documentation
+    pointer.
+  - **Allowed reorganization:** none.
+  - **Verification:**
+    - the file's header states the entry shape, the three statuses and the
+      one-place rule;
+    - the `docs/TRACKING.md` pointer names the file and what belongs in it;
+    - the documentation readability and backlog tests pass.
+  - **Stop / defer:** if the file is not opened again within the owner's next
+    few weeks of work, close this entry with no action and record why. If the
+    owner then wants a list, filter or hand-over command, file it separately,
+    designed from how the file was used, and do not widen this entry. A command
+    that calls the assistant needs its own entry and a check against #188.
+- **Look-alikes not merged:**
+  - #548 (questions about existing entries, with a revisit date and a count;
+    this inbox holds questions before any entry exists, and they never share a
+    store);
+  - #549 (a listenable retelling, unrelated in purpose);
+  - #188 (retired: a narrative audit, which is the boundary a hand-over
+    command would meet);
+  - the backlog `Gate:` and `Unpark when:` lines (the record of a question on an
+    existing entry).
+- **Origin:** 2026-11-29, owner direction after the listening trials on the
+  #548 seed.
+
 **#515 — Verify public onboarding in a fresh consuming repository**
 
 - **Labels:** Route `direct`
