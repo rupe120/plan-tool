@@ -55,7 +55,7 @@ Reasoning, not evidence. They state that they "do not claim empirical validation
 8. Does the paradigm land as a revision of `docs/reference/ai-assisted-development-policy.md`? They conflict on one point: the policy draft says "a named person approves every merge" (`:60`); the paradigm allows automatic acceptance for a calibrated class.
 9. File an evidence-gated entry for gap G1?
 10. *(Done 2026-11-28.)* The owner confirmed the reopen condition as a best assumption; it is recorded under #376.
-11. Supply the two consumer facts the #540 fold needs, from the integration consumer's `local-execution-mode` plan (2026-11-17): whether its scope calibration also removed planned tests from the detail bundle or only added prose to the plan body, and which `risk_profile` and rationale the plan declared while the rounds ran, or that it declared none. Neither is recorded in this repository.
+11. *(Answered 2026-11-28, from the consumer repository's git history.)* The integration consumer is the Loom repository and the plan is `2-local-execution-mode`. Its scope calibration (Loom commit `633cd88f`, 2026-11-17, "Planned tests 91 -> 43") changed the plan body and five detail files (steps 2 to 6), so it cut the detail bundle and did not only add prose. The plan declared `risk_profile: standard` from its creation commit (`c0ae1f5d`, 2026-11-16) onward. The audit never read that field. Effect on #540: the lever that worked was the bundle, which supports option A, or C as the smallest experiment. The "Owner direction" section's watch-the-next-plans rule stands.
 
 ### Recommended order for convergence work (a recommendation, not an owner decision)
 
@@ -89,7 +89,7 @@ Measured 2026-11-25 on this checkout. Each is a limit on what can be concluded, 
 
 1. The overengineering review ledger below is closed (converged, low-yield) and its change is merged; reopen it only for a new pass over new prompt changes.
 2. Record the owner's answers to the open decisions above; each answer moves into `BACKLOG.md` or `docs/history/` and leaves this section.
-3. *(#490 pre-check done 2026-11-28.)* Obtain the two #540 consumer facts (decision 11) before choosing between options A, B and C.
+3. *(#490 pre-check and decision 11 done 2026-11-28.)* Choose between #540 options A, B and C using the consumer facts above, or defer to the watch-the-next-plans rule.
 4. Watch the next two or three plans end to end. Check whether detail files and plan bodies show the explicit question's effect, and compare with the counts above.
 5. Not verified: consumer-repository state, the conversation both document sets summarize, executor environment scrubbing, and whether the host's pull-request pipeline tests the merge result.
 
