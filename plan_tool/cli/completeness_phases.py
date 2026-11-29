@@ -3962,8 +3962,9 @@ def _persist_and_present_report(
                     plan_fingerprint=plan_fp,
                     detail_bundle_fingerprint=detail_bundle_fp,
                 )
-            except Exception:
+            except Exception as exc:  # display only; never fail the audit
                 round_number = None
+                info(f"audit round number unavailable ({type(exc).__name__})")
             report_md = build_report_md(
                 plan_title=plan.title,
                 plan_name=args.name,

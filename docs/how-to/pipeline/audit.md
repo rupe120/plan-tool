@@ -556,8 +556,11 @@ the saved result nor reproduces it.
 
 ### Round number — display only
 
-The terminal summary (`  round     N`) and the saved report's header line
-(`· round N`) state which audit round this is. A round is one audit of a
+The `--iterate` terminal summary (`  round     N`) and the header line of
+every saved report (`· round N`) state which audit round this is. An
+audit-only run that reuses a saved audit writes no report and prints no summary,
+so it shows no round. If the number cannot be computed, a one-line stderr note
+says so and the audit continues. A round is one audit of a
 distinct plan and detail revision: the count is the distinct (plan fingerprint,
 detail-bundle fingerprint) pairs among the plan's saved final completeness
 reports plus this run. Saving or reusing an audit of unchanged input does not

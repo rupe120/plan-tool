@@ -7481,6 +7481,45 @@ class TestCmdCompletenessConceptWiring:
         assert " · round 2" in max(reports).read_text(encoding="utf-8")
         assert len(set(rcs)) == 1, "the round number must not change the exit code"
 
+    def test_unavailable_round_number_is_announced_and_changes_nothing_else(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """#547: a failure computing the round is stated on stderr instead of
+        the line silently vanishing, and the audit still completes."""
+        from plan_tool import completeness_report as cr
+        from plan_tool import review as review_module
+
+        plans_dir = self._seed_plan(tmp_path)
+        monkeypatch.setattr(
+            review_module, "shell_review_invoker",
+            lambda _p: (0, "## Correctness findings\n\n_(none)_\n\n"
+                           "## Completeness findings\n\n_(none)_\n"),
+        )
+        monkeypatch.setattr(
+            review_module, "collect_deterministic_findings", lambda *a, **kw: [],
+        )
+        argv = [
+            "--repo-root", str(tmp_path), "--plans-dir", str(plans_dir),
+            "completeness-audit", "concept-test",
+            "--iterate", "--yes", "--max-iterations", "1",
+        ]
+        baseline_rc = main(argv)
+        capsys.readouterr()
+
+        def _boom(*a, **kw):
+            raise OSError("reports dir unreadable")
+
+        monkeypatch.setattr(cr, "audit_round_number", _boom)
+        rc = main(argv)
+        captured = capsys.readouterr()
+        assert rc == baseline_rc
+        assert "audit round number unavailable (OSError)" in captured.err
+        assert "  round     " not in captured.out
+        assert "completeness done" in captured.out
+
     def test_audit_only_keeps_grouped_report_and_writes_file(
         self,
         tmp_path: Path,
