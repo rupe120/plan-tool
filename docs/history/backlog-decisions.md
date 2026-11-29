@@ -46,7 +46,7 @@ authored-artifact version work were renumbered: former roadmap #362 → #383
 | --- | --- |
 | #164 | The side-by-side Jira-grade detail route shipped 2026-07-30, stopped new authoring 2026-08-24, and is selected for full retirement by live #308. |
 | #181, #182 | [Risk-profile declaration](../implementation-plans/archive/2-risk-profile-1.md) and [advisory detail context](../implementation-plans/archive/2-risk-profile-2.md). #314 was a separate evidence-gated follow-up and is since discarded. |
-| #247 | The read-only saved-audit ledger in `plan_tool/review_persistence.py` and `plan_tool/completeness_report.py`; #303 remains the separate comparison proposal. |
+| #247 | The read-only saved-audit ledger in `plan_tool/review_persistence.py` and `plan_tool/completeness_report.py`; #303, the separate comparison proposal, is closed with no action (see § "Closed decisions"). |
 | #293 | [Jira developer handoff plan](../implementation-plans/archive/2-jira-developer-handoff-companion.md); the current paired export contract is `JIRA_FORMAT.md`. |
 | #295 | [Recommendation confidence plan](../implementation-plans/archive/2-recommendation-confidence.md); #316 and #382 were independent follow-ups and are since discarded. |
 | #305 | `plan_tool.response_contract.coerce_response_id`, the shared cycle-free grammar for `gates`, `foundational_logic`, `create`'s dependency/note-key parsers, `intent_proposal`, and `concept_sync`; each caller keeps its own `None` disposition. |
@@ -569,8 +569,22 @@ item 10).
 change them. The inventory of those callers (#369) was discarded because no
 decision consumes it.
 
-**Reopen condition:** none recorded. The owner has not confirmed one, so this
-record does not carry an unapproved rule.
+**Reopen condition (owner decision, 2026-11-28; the owner's best assumption
+from the evidence available that day, revisable when better evidence exists):**
+the retirement can be reopened. A proposal qualifies only with both of these:
+
+1. **Independently measured evidence** that a driving session's hand
+   application of conceptual findings fails in a way a tool-run apply would
+   fix. The failure counts only if it persists after the installed-router
+   checklist is in place (#518's open re-measurement is the candidate source);
+   a failure that the checklist stops does not qualify.
+2. **A design that keeps the judgment with the driver.** It does not apply
+   findings blindly, does not ask a model to approve its own edit, and does not
+   self-certify acceptance. It also has to be a different shape from the
+   retired one: a new command or flag that wraps the same blind apply is
+   refused.
+
+Reopening also needs an owner decision that names this record.
 
 Sources: the [retirement plan](../implementation-plans/archive/2-completeness-apply-retirement.md)
 and its [archived seed](../../plan-seeds/archive/completeness-apply-retirement.replaced.md).
@@ -846,6 +860,12 @@ Loom's stage 1 cutting the brief-required repository browser
 owns the separate question of stage-authored `settled` decisions.
 
 ## Closed decisions
+
+### #303 — Cross-invocation comparison of saved audit findings
+
+Closed 2026-11-28, no action. Parked 2026-08-21 because saved metadata could not show that two model-generated findings were the same finding. Reopened 2026-11-28 as a read-only scorer (how many of three observable facts match, never a decision) and tested the same day on the saved completeness audits. Across 771 pairs with identical plan, code and detail fingerprints, 752 had identical finding-ID sets (re-saved or reused, not independent). In the 19 independent pairs, 73 of 108 findings returned word for word, 35 lost their ID, and 1 of those 35 returned under the same anchor.
+
+The known same-gap, different-anchor pair from #490's identity pre-check scored 1 of 3, the same as 99.3% of 26,180 distinct-finding pairs. The fact the entry named, cited text, is not a persisted field; the stand-in used (double-quoted spans in the body) matched 194 of those distinct pairs. The scorer gives no signal beyond the finding ID, so it is not built. **Do not add a fourth fact or a similarity measure to rescue it:** a similarity score measures wording, not identity. Re-file only with a persisted cited-text field and a sample of independent re-audits larger than 19 pairs, as a fresh entry with its own scope contract. Method: group saved `*-completeness.json` reports by identical fingerprints; score pairs on same anchor and same hashed quoted span; compare against pairs of distinct findings inside one report.
 
 ### #363 (authored-artifact upgrade route) — a release rule, not the roadmap #363 renumbered to #384
 

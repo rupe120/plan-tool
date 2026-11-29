@@ -374,7 +374,7 @@ competes for the next session?"
 | **Next (idle plans)** | *(none)* | The authored plans below each have a recorded disposition. |
 | **Ready seeds** *(listed seeds judged 2026-09-16; twelve on-disk seeds are not judged ready or blocked: `connectivity-pause-and-poll`, `convergence-handoff-guide`, `convergence-policy-channel-ownership`, `create-detail-phase-decomposition`, `disable-jira-grade-detail-authoring`, `immutable-lifecycle-journal-recovery`, `reconcile-plan-unattended-apply`, `reconcile-recommended-scoring`, `reseed-advisor`, `risk-profile-3-advisory-effectiveness`, `seed-extraction-alias-prefill`, `verify-plan-doc-links`)* | `premise-ledger` · `audit-shape-saturation-and-provenance` · `audit-shape-advisory-generic-walk` · `walk-advisory-chat-mode` · `completeness-output-quality` · `audit-finding-staleness-classification` · `feature-health-2-attribution-and-ledger` · `lessons-store-restructure` | Keep; `create` only when that lane is the pick. Two more seeds sit on disk but are **blocked**, not ready — `jira-sweep-verify-code-truth` and `deferred-findings-digest`, each on the plan it cites |
 | **Blocked / evidence-gated** | `detail-verbosity-compact-summary` on a run-grade re-baseline · `deferred-scan-digest` on evidence of a missed handoff · `deferred-select-promote` and `deferred-findings-digest` on `deferred-scan-digest` · `jira-sweep-verify-code-truth` on `jira-sweep-deterministic` | See the plan dispositions below. |
-| **Parked / defer** | Every entry labelled Readiness `parked` carries an `Unpark when:` line; list them with `grep -n 'Unpark when:' BACKLOG.md`. By area — roadmap: #208 (`roadmap-05`, unauthored until a named framework need), #242, #294, #329, #338, #349, #353, #362, #383, #409, #417, #437, #439, #462, #468, #489, #528 · run, audit and convergence machinery: #71, #81, #98, #105, #111, #119, #163, #173, #210, #264, #267, #268, #278, #301, #302, #303, #313, #322, #336, #355, #386, #457, #504 · lessons: #193, #194, #381 · other: #107, #114, #185, #216 (`quality-bench-01`; one disposable observation, only when a named A/B question needs it), #391, #523, #524 · Parked plans: `jira-sweep-deterministic` (#142), `lessons-reuse-instrumentation` (9 steps; see the disposition below) and `security-check-command` (10 steps, open design issues in-plan) · Deferred without the label: the Bucket D consolidation #79–#80. | A parked entry is not ready work; its `Unpark when:` line is the only thing that moves it. #353 waits for the narrow normalized-artifact collision correction to stabilize and for explicit selection; #79's claims need re-verification before any merge |
+| **Parked / defer** | Every entry labelled Readiness `parked` carries an `Unpark when:` line; list them with `grep -n 'Unpark when:' BACKLOG.md`. By area — roadmap: #208 (`roadmap-05`, unauthored until a named framework need), #242, #294, #329, #338, #349, #353, #362, #383, #409, #417, #437, #439, #462, #468, #489, #528 · run, audit and convergence machinery: #71, #81, #98, #105, #111, #119, #163, #173, #210, #264, #267, #268, #278, #301, #302, #313, #322, #336, #355, #386, #457, #504 · lessons: #193, #194, #381 · other: #107, #114, #185, #216 (`quality-bench-01`; one disposable observation, only when a named A/B question needs it), #391, #523, #524 · Parked plans: `jira-sweep-deterministic` (#142), `lessons-reuse-instrumentation` (9 steps; see the disposition below) and `security-check-command` (10 steps, open design issues in-plan) · Deferred without the label: the Bucket D consolidation #79–#80. | A parked entry is not ready work; its `Unpark when:` line is the only thing that moves it. #353 waits for the narrow normalized-artifact collision correction to stabilize and for explicit selection; #79's claims need re-verification before any merge |
 
 **Authored plans** (manifest; every plan below is `status: planning`; the manifest's two roadmap-owned planning plans, `roadmap-source-baseline-recovery` and `roadmap-candidate-vocabulary-retry`, and its three completed plans are not listed):
 
@@ -1344,8 +1344,8 @@ working straight down the tiers.
 - **Unpark when:** measured operational audit cost justifies a new, bounded
   design that selects and proves a full-discovery cadence.
 - **What:** retain only a possible fingerprint-gated step-scan cache and an
-  anchored re-check lane. Cross-invocation low-yield reporting belongs to
-  #303, not this item.
+  anchored re-check lane. No entry owns cross-invocation low-yield reporting;
+  #303 (closed 2026-11-28, no action) did not take it.
 - **Precondition:** #299's withdrawal is recorded in
   `docs/history/backlog-decisions.md`: its evidence boundary needs a hermetic
   capture runner. Do not author or implement a cache or re-check lane. Reconsider
@@ -1359,7 +1359,7 @@ working straight down the tiers.
     identity covering the complete captured audit input, including plan body,
     detail, repository code state, audit stage/grade, and sampler/configuration
     state; truthful skipped/rechecked/full-discovery reporting.
-  - **Out of scope / Non-goals:** #303's cross-history result, any low-yield
+  - **Out of scope / Non-goals:** any cross-history result (#303, closed), any low-yield
     decider, resolution-label evidence, cache reuse across different
     captured inputs, parallel scans, and a missing `K` chosen during coding.
   - **Verification:** a labelled replay proves no discovery loss at the chosen
@@ -1376,7 +1376,7 @@ working straight down the tiers.
 - **Durable insight (from a superseded draft, cut 2026-11-14):** under
   `--audit-passes 1`, `confirmation_kind` is `null` in every saved report,
   because the in-process dry streak cannot accumulate within a single pass;
-  #303 owns cross-invocation comparison.
+  #303 was the cross-invocation comparison proposal and is closed (2026-11-28).
 
 **#175 — Jira-readiness deterministic checks: HEAD-anchor verification and footprint coherence in `jira --lint` / `validate`**
 
@@ -5767,41 +5767,6 @@ working straight down the tiers.
   finding 4; narrowed 2026-11-14 from a loop restructure to the test.
 - **Status:** parked since 2026-08-20; no live bug.
 
-**#303 — Compare saved audit history only with provenance-backed admission**
-
-- **Labels:** Route `plan` · Readiness `parked` · Tier `architect` · Principle `untriaged`
-- **Unpark when:** a convergence decision needs cross-invocation audit comparison; none has asked since #247.
-- **What:** add a separately scoped cross-invocation audit comparison only
-  after saved evidence can prove the history is eligible for comparison.
-- **Why parked:** #247 makes artifacts visible, but saved metadata alone
-  cannot establish that two model-generated findings refer to the same plan,
-  audit contract, or finding. The delivered ledger is a visibility prerequisite,
-  not admission evidence; a verdict built on that uncertainty would look more
-  certain than its evidence.
-- **Scope contract:**
-  - **Outcome:** an operator receives a pairwise comparison only when the
-    persisted evidence admits it; every other history remains visible without
-    a trajectory or convergence verdict.
-  - **In scope:** provenance and lifecycle contracts, plan identity, audit
-    revision and coverage admission, comparison semantics, renderer states,
-    and fixtures for eligible and ineligible history.
-  - **Out of scope / Non-goals:** changing the audit model, altering exit
-    codes or gates, new Claude calls, content-similarity matching, #173's
-    caching/recheck route, and automatic scope or decomposition decisions.
-  - **Verification:** tests prove unknown, copied, stale, malformed, or
-    incompatible evidence cannot produce a comparison or a convergence claim.
-  - **Stop / defer:** retain the ledger-only behavior until a single
-    persistence design can prove the required evidence at every writer and
-    reader boundary.
-- **Approach:** `plan-tool` — this crosses persistence, audit, and reporting
-  contracts and requires a plan before implementation.
-- **Quality:** `convergence` — comparisons fail closed instead of presenting
-  uncertain history as an operator decision.
-- **Origin:** 2026-08-21 — user-directed reorientation of #247 after the
-  expanded trajectory design did not yet have an adequate evidence boundary.
-- **Status:** parked (deferred 2026-08-21); #247's delivered ledger is a prerequisite
-  for visibility, not proof that comparison is safe.
-
 **#259 — Render a `depends_on` edge's consumption note in the detail-authoring prompt, the bridging-edge grounding block and the Jira story body**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
@@ -8166,6 +8131,13 @@ working straight down the tiers.
   `plan-plan-correctness-6366f38a` to `plan-plan-correctness-50a4c851`.
   Defer plan authoring until identity is demonstrated for the finding classes
   in scope.
+- **Scorer check (2026-11-28):** across 771 saved completeness-audit pairs with
+  identical plan, code and detail fingerprints, 752 have identical finding-ID
+  sets (re-saved or reused, not independent). In the 19 independent pairs, 73 of
+  108 findings returned word for word, 35 lost their ID, and 1 of those 35
+  returned under the same anchor. Identity therefore holds for verbatim
+  carry-over and breaks for rewording, which the anchor does not recover. This
+  confirms the stop condition above; it does not clear it.
 - **Arc assignment:** `backlog-arc-convergence-evidence`.
 - **Origin:** comparison with `aidlc-workflows`' feedback model, 2026-10-13.
 
@@ -8179,6 +8151,117 @@ working straight down the tiers.
 
 These candidates retain clone plus editable `uv` installation. Existing arcs own
 their lanes; `backlog-arc-public-release` coordinates the release sequence.
+
+**#547 — Show the audit round number in completeness-audit output**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `experienced`
+  · Principle `converge-on-correct-plan`
+- **Escalate to plan if:** showing the number needs a new persisted field or a
+  change to the saved-report schema; derive it from saved reports first.
+- **What:** a session or person driving the audit → hand-edit → re-audit loop
+  cannot see which round it is on. The tool shows the round number so the
+  driver can judge it against the three exits in `CLAUDE.md`.
+- **Why:** owner decision 2026-11-28 (`handoffs/design-recommendations.md`
+  decision 2): the tool owns the counter, and the orchestration layer holds no
+  decision logic specific to a tool. Both runaway cases on record were stopped
+  by a question and not by a count (13 detail-grounded rounds on a Loom plan;
+  8 bare-plan rounds on `audit-trajectory-instrumentation`), so the counter
+  informs a judgment and is never a trigger.
+- **Round, defined:** one saved completeness audit of a distinct plan revision.
+  Count distinct plan fingerprints among the plan's saved completeness reports,
+  not saved files. Measured 2026-11-28: of 771 saved-report pairs with identical
+  plan, code and detail fingerprints, 752 had identical finding sets (the same
+  audit saved again or reused), so counting files would inflate the number.
+- **Scope contract:**
+  - **Outcome:** `completeness-audit` output (the final summary and the saved
+    report) states `round N`, where N follows the definition above.
+  - **In scope:** deriving N from the plan's saved completeness reports;
+    rendering it in the audit summary and the saved Markdown report; tests,
+    including a re-saved audit of an unchanged plan that does not raise N.
+  - **Out of scope / Non-goals:** a round limit or cap, deliberately not (owner
+    decision 2026-11-28, no round limits); a warning threshold; any gate, exit
+    code, or `should_continue` input; a fourth exit; a trajectory or
+    severity-history display (deliberately not: cross-invocation comparison was
+    tried as #303 and closed with no action); counting passes inside one audit
+    (`passes_used` already reports those); a counter in the orchestration layer.
+  - **Allowed behavior changes:** one added line in audit output.
+  - **Allowed reorganization:** none.
+  - **Verification:** a fixture plan with three saved audits of three distinct
+    revisions reports `round 3`; a fixture with the same audit saved twice
+    reports `round 1`; exit codes and the audit loop are identical with and
+    without the line.
+  - **Stop / defer:** if N cannot be derived from saved reports without a new
+    persisted field, file that and stop rather than add one inline.
+- **Look-alikes not merged:** #495 (how many passes run inside one audit),
+  #125's low-yield stopping rule (decides when a loop is done; this only
+  displays a number), `plan-tool convergence` diagnostics (read by the driver,
+  separate surface).
+- **Origin:** 2026-11-28, owner decision recorded in the design-recommendations
+  handoff.
+
+**#548 — Keep standing questions with a revisit date and a countable check, and show the due ones**
+
+- **Labels:** Route `plan`
+  · Readiness `decision-needed`
+  · Tier `architect`
+  · Principle `converge-on-correct-plan`
+- **What:** a question the project is waiting on evidence for (for example #540:
+  does audit-visible tier context change anything, or was the bundle the
+  lever?) is recorded today as prose in a handoff or a backlog `Gate:` line,
+  and nothing brings it back. The owner's observation (2026-11-28): such
+  questions are rarely revisited, and nothing performs the tests. A standing
+  question carries an id, the date asked, a revisit trigger, and, where one
+  exists, a countable check over saved artifacts. A read-only command lists the
+  questions that are due and prints each check's result.
+- **Why:** the handoff's own "watch the next two or three plans" items (#540,
+  the overengineering checkpoints) have no owner and no reminder. Both gaps
+  matter: nothing tracks the list, and nothing runs the counts.
+- **Evidence:** the 2026-11-25 observations in
+  `handoffs/design-recommendations.md` § "Observations on whether the
+  checkpoints work" had to be measured by hand from git and transcripts, and
+  the 2026-11-28 #303 and #490 checks were each a one-off script.
+- **Decision needed first (candidate shapes, none chosen):**
+  - **A. No new store.** Give an `evidence-gated` backlog entry an optional
+    `Check:` line naming a countable query, and surface due entries from an
+    existing listing command. The questions already live in `BACKLOG.md`.
+  - **B. A new standing-questions file** and a new read-only verb.
+  - Decide whether this is a read-only verb or part of an existing listing
+    surface; decide where the revisit trigger is evaluated (when the command
+    runs, never on a schedule). Prefer A unless it cannot carry the fields.
+- **Scope contract:**
+  - **Outcome:** an operator runs one command and sees which standing questions
+    are due, each with the saved-artifact count its check produced, or the
+    statement that the question has no countable check and needs a person.
+  - **In scope:** the question record fields (id, asked date, revisit trigger,
+    optional check); the read-only listing; countable checks over saved
+    artifacts only, such as rounds per plan, finding counts by severity,
+    planned-test counts; migrating #540 as the first question; tests.
+  - **Out of scope / Non-goals:** a check of any semantic property (whether a
+    question "changed the design", whether a plan is over-engineered); model
+    calls; any gate, exit code or `should_continue` input; closing a question
+    or filing a backlog entry automatically; a scheduler, cron or notification
+    (due is computed when the command runs); making the question list a
+    pipeline stage that blocks `create`, `detail` or `run` (deliberately not:
+    a questions list is advisory, and a blocking stage would be the refused
+    gate on a semantic property); a fourth exit.
+  - **Allowed behavior changes:** one new read-only command or listing section.
+  - **Allowed reorganization:** none.
+  - **Verification:** a fixture question past its revisit date is listed as
+    due with its check result; one before it is not; a question with no check
+    says so and reports no number; running the command changes no file and no
+    exit code beyond failure to run.
+  - **Stop / defer:** if the first two questions cannot be given a countable
+    check, file that and stop. A list with no checks is already the handoff
+    prose it is meant to replace.
+- **Look-alikes not merged:** #490 and #303 (decisions and comparisons on audit
+  findings, not project questions); `list --status` (rolls up annotate
+  reports); the backlog `Unpark when:` and `Gate:` lines (the existing record of
+  a question, which this reads and does not replace); #547 (a round number in
+  audit output).
+- **Origin:** 2026-11-28, owner direction in the design-recommendations
+  handoff session.
 
 **#515 — Verify public onboarding in a fresh consuming repository**
 
