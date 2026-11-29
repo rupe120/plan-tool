@@ -8360,11 +8360,17 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   - a `### Notes` list of dated, append-only lines. A note is never
     rewritten. Free text, never parsed.
 - **Rules:**
-  - A question lives in exactly one place. When it becomes work, the notes are
-    copied into the new backlog entry as provenance, and the question's last
-    line points to that entry.
-  - An answered question stays where it is, with `Status: answered` and a
-    final dated note, so its answer is kept.
+  - The question and its notes live in exactly one place. When a question
+    becomes work, its notes move into the new backlog entry as provenance. The
+    inbox entry keeps its heading, `Status: promoted to #N` and a pointer, and
+    loses its notes.
+  - An answered question stays, with `Status: answered` and a final dated
+    note, until the owner removes it. Removing deletes the whole entry, and an
+    answer worth keeping is moved to its durable home first. Notes inside an
+    entry are append-only; removal is the only deletion.
+  - The open questions are found with `grep -n 'Status: open' QUESTIONS.md`.
+    The file is not a place to keep finished work.
+  - A question number is the next integer and is never reused.
   - Notes are history, so each carries a date and is written in the past
     tense.
 - **Scope contract:**
@@ -8376,7 +8382,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
       entry shape and rules above;
     - a pointer from `docs/TRACKING.md` § "Which file does my entry go in?"
       naming it as the home for a question that is not yet an entry;
-    - the first questions moved in by hand.
+    - the first questions, moved in by hand from handoffs and notes. Only
+      a question that has no backlog entry qualifies; one that already is an
+      entry, such as #540, stays there.
   - **Out of scope / Non-goals:**
     - any `plan-tool` command, flag, prompt, sidecar or exit-code change
       (deliberately not: the first version is a file and a habit);
@@ -8395,8 +8403,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
       one-place rule;
     - the `docs/TRACKING.md` pointer names the file and what belongs in it;
     - the documentation readability and backlog tests pass.
-  - **Stop / defer:** if the file is not opened again within the owner's next
-    few weeks of work, close this entry with no action and record why. If the
+  - **Stop / defer:** if no question or note is added within 30 days of the
+    file landing, close this entry with no action and record why. If the
     owner then wants a list, filter or hand-over command, file it separately,
     designed from how the file was used, and do not widen this entry. A command
     that calls the assistant needs its own entry and a check against #188.
