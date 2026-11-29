@@ -5204,3 +5204,34 @@ def test_console_summary_states_the_round_and_omits_it_when_unknown() -> None:
     )
     assert "  round     4" in console_summary(**kwargs, round_number=4).splitlines()
     assert "round" not in console_summary(**kwargs)
+
+
+# ---------- Audited revision for the round number (#547) ----------
+
+
+def test_audited_revision_is_none_for_a_not_sampled_result() -> None:
+    """A not-sampled result has no audited revision, so no round is shown: the
+    snapshot revision is deliberately not a fallback, because a later run would
+    not count this report and the next revision would repeat the number."""
+    from plan_tool.completeness_report import audited_revision_of as _audited_revision
+
+    not_sampled = {
+        "headline": "no-qualified-current-evidence", "stage": "not-sampled",
+        "coverage": "not-sampled", "revision_status": "not-sampled",
+        "audit_revision": None,
+    }
+    assert _audited_revision(not_sampled) is None
+    assert _audited_revision(None) is None
+
+
+def test_audited_revision_reads_a_result_object_and_a_plain_mapping() -> None:
+    from plan_tool.completeness_report import audited_revision_of as _audited_revision
+
+    class _Result:
+        def as_dict(self) -> dict:
+            return {"audit_revision": {"plan_digest": "p"}}
+
+    assert _audited_revision(_Result()) == {"plan_digest": "p"}
+    assert _audited_revision({"audit_revision": {"plan_digest": "q"}}) == {
+        "plan_digest": "q"
+    }

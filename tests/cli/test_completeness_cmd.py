@@ -12133,33 +12133,3 @@ class TestConceptualAuditReportPersistence:
         assert sources.get("comp-x") == "plan-completeness"
         assert next(r for r in saved.recommendations if r.id == "comp-x").impact == "high"
 
-
-# ---------- Audited revision for the round number (#547) ----------
-
-
-def test_audited_revision_is_none_for_a_not_sampled_result() -> None:
-    """A not-sampled result has no audited revision, so no round is shown: the
-    snapshot revision is deliberately not a fallback, because a later run would
-    not count this report and the next revision would repeat the number."""
-    from plan_tool.cli.completeness_phases import _audited_revision
-
-    not_sampled = {
-        "headline": "no-qualified-current-evidence", "stage": "not-sampled",
-        "coverage": "not-sampled", "revision_status": "not-sampled",
-        "audit_revision": None,
-    }
-    assert _audited_revision(not_sampled) is None
-    assert _audited_revision(None) is None
-
-
-def test_audited_revision_reads_a_result_object_and_a_plain_mapping() -> None:
-    from plan_tool.cli.completeness_phases import _audited_revision
-
-    class _Result:
-        def as_dict(self) -> dict:
-            return {"audit_revision": {"plan_digest": "p"}}
-
-    assert _audited_revision(_Result()) == {"plan_digest": "p"}
-    assert _audited_revision({"audit_revision": {"plan_digest": "q"}}) == {
-        "plan_digest": "q"
-    }

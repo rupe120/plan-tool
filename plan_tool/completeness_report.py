@@ -304,6 +304,12 @@ def _qualified_result_payload(qualified_result) -> Optional[dict[str, object]]:
     return qualified_result if isinstance(qualified_result, dict) else None
 
 
+def audited_revision_of(qualified_result) -> Optional[dict]:
+    """The revision a final result audited; ``None`` for a not-sampled run."""
+    result = _qualified_result_payload(qualified_result)
+    return result.get("audit_revision") if result is not None else None
+
+
 def render_qualified_result_markdown(
     qualified_result,
     *,

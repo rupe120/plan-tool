@@ -586,7 +586,8 @@ pruning reports can lower it.
 Where it shows:
 
 - The `--iterate` terminal summary: `  round     N`.
-- The header line of every saved report: `· round N`.
+- The header line of a saved final report: `· round N`. A pre-apply checkpoint is
+  crash-recovery evidence, is never counted, and carries no round.
 - Nowhere else. An audit-only or quiet run prints no round on screen, and an
   audit-only run that reuses a saved audit writes no report, so it shows none.
 - If the number cannot be computed, a one-line stderr note says so and the

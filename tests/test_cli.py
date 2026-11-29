@@ -7409,7 +7409,11 @@ class TestCmdCompletenessConceptWiring:
             "--iterate", "--yes", "--max-iterations", "1",
         ])
         assert rc in (0, 1)
-        out = capsys.readouterr().out
+        captured = capsys.readouterr()
+        out = captured.out
+        # #547: the pre-apply checkpoint carries no round and says nothing about
+        # it; only a final report without an audited revision announces that.
+        assert "audit round number unavailable" not in captured.err
         # Concise summary on stdout — not the verbose grouped report.
         assert "completeness done" in out
         # This fixture deliberately has no detail bundle. Under #85,
