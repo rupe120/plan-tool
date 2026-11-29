@@ -75,7 +75,17 @@ both versions repeat the intent at their start. At each choice the story names
 the test it serves. The after-listening questions now ask the listener to state
 the intent and to place each remembered choice under a test.
 
-Carry this into the how-to: a retelling that lacks a grounding intent and
+A second listen found the story still incomplete: the intent sat in a section
+beside the story, not inside it. Version A now opens with a scene that shows
+the problem (a question written down and never seen again, and what that cost)
+and states what the character wants and refuses. It closes with a scene where
+the aim is met. Version B ends with the same payoff in plain words. The scenes
+add no rule; the key says so.
+
+Carry this into the how-to: the grounding belongs inside the story, as an
+opening problem and a closing payoff, not only as a preface.
+
+Carry this into the how-to also: a retelling that lacks a grounding intent and
 named tests fails the reader, however clear its prose.
 
 ### Listening result
