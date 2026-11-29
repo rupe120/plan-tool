@@ -1,0 +1,157 @@
+# Plan seed: Standing questions
+
+Source: `BACKLOG.md` #548 (owner decisions 2026-11-28 and 2026-11-29). Ships after #547 merges.
+
+## Outcome
+
+An operator runs `plan-tool questions` and sees which standing questions are due
+for a look, each with the count its check produced from saved artifacts, or the
+statement that the question has no check and needs a person. The questions stay
+in `BACKLOG.md`; no second store exists.
+
+## Overview
+
+A question the project is waiting on evidence for lives today as prose in a
+backlog entry or a handoff, and nothing brings it back. A question becomes two
+optional bullets on its backlog entry, a revisit date and a named check. One new
+read-only command finds the bullets, compares the date with today, and prints
+the due ones with the check's numbers. It decides nothing.
+
+## Problem statement
+
+A question such as #540's (whether the audit should see the declared risk tier,
+or whether calibrating the detail bundle is the lever) waits on evidence from
+plans that have not been written yet. The measurements that answer them have each been a one-off script.
+No command reads backlog entries today, so there is nothing to build on except
+the saved audit reports that checks would count.
+
+## Architecture
+
+**A question is an existing backlog entry plus two bullets.** `- **Revisit:**
+<YYYY-MM-DD>` and `- **Check:** <name> since <YYYY-MM-DD>` (or `- **Check:**
+none`). The entry's `#N` is the question's id and its heading is the question.
+A question is due when its revisit date is today or earlier. The date is the
+only trigger: an event trigger ("after three plans") is refused because it is a
+judgment, not an observable. The reader is keyed on the bullets, never on an
+entry's Readiness label.
+
+**The reader finds bullets structurally.** It recognizes only a line that
+starts a bullet with the exact `Check:` or `Revisit:` label inside an entry,
+and ignores any such line inside a fenced code block, using the repository's one
+fence scanner (`review.py:fenced_spans`); it does not write a second recognizer.
+A bullet it cannot parse is reported as malformed with the entry id and is never
+guessed at.
+
+**Checks come from a closed set the tool ships.** A check name outside the set
+is reported as malformed and is never run, so an entry cannot name a command.
+Each value is defined over the saved final completeness reports of the plans
+whose earliest saved report is dated on or after the `since` date:
+
+| Check | Counts | Source | Shown as |
+| --- | --- | --- | --- |
+| `audit-rounds` | distinct audited plan and detail revisions per plan | #547's round count | one number per plan |
+| `findings-by-severity` | findings per severity in each plan's saved final reports | saved recommendations | a count per severity, per plan |
+| `step-count` | committed step count in each plan's saved final reports | saved `plan_mass` | first and latest count per plan |
+
+Every value is counted from saved artifacts only, has one producer (the check
+function), and is consumed only by the command's output. A plan with no saved
+report is omitted and the output says how many plans matched.
+
+**The command is read-only by mechanism.** It opens `BACKLOG.md` and the saved
+reports for reading, takes no model invoker, and writes no file, so it cannot
+make a Claude call. It exits non-zero only on failure to complete, never on a
+due question or a malformed bullet, per the repository's exit-code convention.
+
+## In scope
+
+- The `Revisit:` / `Check:` bullet convention and its reader.
+- The read-only `plan-tool questions` command and its output.
+- The three checks in the table, reusing the saved-report readers and #547's
+  round count.
+- Migrating #540 (`findings-by-severity`) and #545 (`step-count`) as the first
+  two questions, with the revisit date set when the plan is authored.
+- The format documentation for the bullets, the command's reference entry, and
+  tests.
+
+## Out of scope
+
+- Any check of a semantic property, such as whether a question "changed the
+  design" or whether a plan is over-engineered; an event trigger; an arbitrary
+  command as a check.
+- Model calls, a gate, an exit-code change, a `should_continue` input, or a
+  fourth exit.
+- Closing a question, filing or editing a backlog entry, a scheduler, cron or
+  notification; due is computed when the command runs.
+- A second store, a questions file, or a pipeline stage that blocks `create`,
+  `detail` or `run`.
+- Checks beyond the three named; a new check needs a named question that
+  requires it and its own entry.
+
+## Scope guardrails
+
+- The command writes nothing and makes no model call; a check is a name from the
+  shipped table, never a command.
+- The revisit trigger is a date and nothing else.
+- Exit codes follow the existing convention; a due or malformed question never
+  changes one.
+
+## Audit guardrails
+
+- A finding proposing a semantic check, an event trigger, a gate, or a new store
+  is invalid, not deferrable.
+- Stop if the first two questions (#540, #545) cannot be given a countable check
+  from the table: file that and stop, because a list with no checks is the
+  handoff prose this replaces.
+
+## Expected placement
+
+- A new read-only module for the reader and the three checks, a thin CLI handler
+  for `questions`, and the format documentation beside the other format docs.
+- Tests mirror the new module; `BACKLOG.md` carries the two bullets on #540 and
+  #545.
+
+## Risks
+
+- **Bullet collisions:** prose inside an entry could look like a label. Mitigated
+  by exact-label line starts and fence exclusion with the existing scanner.
+- **Report variety:** older saved reports lack fields. A plan whose reports
+  cannot supply a check's input is omitted and counted, never estimated.
+- **Dependency on #547:** `audit-rounds` reuses its count, so this ships after
+  #547 merges.
+
+## Testing
+
+What proves the Outcome: a question past its date is listed as due with its
+check numbers; one before it is not; a question with `Check: none` says so and
+prints no number; a malformed bullet or an unknown check name is reported and
+not run; a bullet inside a fenced block is ignored; running the command changes
+no file and no exit code beyond failure to run. The tests name the carve-outs:
+the reader ignores Readiness, and an event trigger is refused.
+
+## Acceptance criteria
+
+- `plan-tool questions` lists due questions with check results and states the
+  number not yet due.
+- The three checks and the bullet convention are documented where the other
+  formats are.
+- #540 and #545 carry the bullets and produce a result or an explicit "no
+  plans yet".
+- The resulting plan's final step removes #548 from `BACKLOG.md` once shipped.
+
+## Deferred
+
+- Further checks, such as planned-test counts per plan, wait for a named
+  question that needs one.
+- Event-based triggers stay refused unless an owner decision reopens them with
+  an observable.
+
+## References
+
+- `BACKLOG.md` #548 (scope contract), #540, #545.
+- `docs/TRACKING.md` § "Scope contract and anti-creep".
+- `CLAUDE.md` § "Validating a semantic property you cannot observe".
+- `plan_tool/review.py:fenced_spans`, `plan_tool/review_persistence.py`
+  (`plan_reports_dir`, `list_saved_reviews`, `load_review`).
+- `plan_tool/completeness_report.py` (`audit_round_number`, from #547; the
+  saved `plan_mass` snapshot).
+- `docs/how-to/pipeline/audit.md` § "Round number — display only".
