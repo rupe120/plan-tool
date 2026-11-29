@@ -554,6 +554,48 @@ the saved result nor reproduces it.
    bar-aware arm; JSON keys `stage`, `conceptual_bar_blocking_ids`,
    `audit_incomplete`, bar-aware `has_blocking_findings`.
 
+### Round number — display only
+
+A round is one audit of a distinct plan and detail revision. The count is the
+distinct (audited plan digest, detail-bundle digest) pairs among the plan's
+saved final completeness reports plus this run. The digests come from the
+revision captured when the audit started, so an audit that applied fixes and a
+later re-audit of the edited plan are two rounds. Saving or reusing an audit of
+unchanged input does not raise the count, and a detail-only edit does. A plan
+that returns to an earlier revision counts that revision once, so a revert does
+not raise it.
+
+**Deliberately not counted:** checkpoints, unreadable reports, and any report
+with no audited revision (a not-sampled audit, or one saved before audited
+revisions existed). Such a report carries only fingerprints, which are a
+different identity from the audited revision; counting it would raise the
+number for an unchanged re-run. A run with no audited revision of its own
+shows the unavailable note instead of a guess, so a displayed number is always one
+that later runs count.
+
+**Deliberately not in the key:** the source seed, the project context and the
+sibling plan paths. Editing one makes a saved audit stale for reuse, but it
+is not a revision of the plan or its detail, so a re-audit after only such an
+edit stays on the same round.
+
+**Not a monotonic counter.** The number is derived from the final reports that
+survive on disk. A terminal plan-quota run writes a report headed `round N`
+with no final sidecar, so the next run can print the same `N`; archiving or
+pruning reports can lower it.
+
+Where it shows:
+
+- The `--iterate` terminal summary: `  round     N`.
+- The header line of a saved final report: `· round N`. A pre-apply checkpoint is
+  crash-recovery evidence, is never counted, and carries no round.
+- Nowhere else. An audit-only or quiet run prints no round on screen, and an
+  audit-only run that reuses a saved audit writes no report, so it shows none.
+- If the number cannot be computed, a one-line stderr note says so and the
+  audit continues.
+
+The number informs the driver's judgment against the three exits and nothing
+else: it adds no round limit, no warning, no gate and no exit-code change.
+
 ### Saved audit evidence ledger — visible artifacts, not a decision
 
 `plan-tool convergence <name>` renders its convergence diagnosis first, then a

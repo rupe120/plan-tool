@@ -304,6 +304,12 @@ def _qualified_result_payload(qualified_result) -> Optional[dict[str, object]]:
     return qualified_result if isinstance(qualified_result, dict) else None
 
 
+def audited_revision_of(qualified_result) -> Optional[dict]:
+    """The revision a final result audited; ``None`` for a not-sampled run."""
+    result = _qualified_result_payload(qualified_result)
+    return result.get("audit_revision") if result is not None else None
+
+
 def render_qualified_result_markdown(
     qualified_result,
     *,
@@ -1853,6 +1859,34 @@ def first_saved_plan_mass(
     return None
 
 
+def _audit_round_key(audit_revision: dict) -> tuple[str, str]:
+    return (
+        str(audit_revision["plan_digest"]),
+        str(audit_revision["detail_bundle_digest"]),
+    )
+
+
+def audit_round_number(
+    plan_slug: str, repo_root: Path, plan_path: Path, *, audit_revision: dict
+) -> int:
+    """This run's audit round: distinct audited plan/detail revisions among
+    saved final sidecars plus this run. Display only; see
+    docs/how-to/pipeline/audit.md § "Round number — display only"."""
+    if not audit_revision:
+        raise ValueError("no audited revision to count")
+    seen = {_audit_round_key(audit_revision)}
+    for candidate in list_saved_reviews(plan_slug, repo_root, plan_path=plan_path):
+        if not candidate.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
+            continue
+        try:
+            saved = load_review(candidate)
+        except ReviewLoadError:
+            continue
+        if is_reusable_audit_sidecar(saved) and saved.audit_revision:
+            seen.add(_audit_round_key(saved.audit_revision))
+    return len(seen)
+
+
 def plan_mass_to_json(mass: PlanMass) -> dict:
     """JSON-serializable projection of :class:`PlanMass`.
 
@@ -1950,6 +1984,7 @@ def build_report_md(
     qualified_result=_QUALIFIED_RESULT_UNSET,
     is_pre_apply_checkpoint: bool = False,
     verdict=ABSENT_BLOCKING_VERDICT,
+    round_number: Optional[int] = None,
 ) -> str:
     """Assemble the full markdown completeness report.
 
@@ -1990,6 +2025,8 @@ def build_report_md(
     lines.append("")
     mode = "iterate" if iterate_enabled else "audit-only"
     meta = f"`{plan_name}` · generated {ts} · mode: {mode}"
+    if round_number is not None:
+        meta += f" · round {round_number}"
     if iterate_enabled:
         meta += f" · loop stopped: {stop_reason} after {iterations} iteration(s)"
     lines.append(meta)
@@ -2279,6 +2316,7 @@ def console_summary(
     resumed_from_sampler_checkpoint: bool = False,
     qualified_result=_QUALIFIED_RESULT_UNSET,
     verdict=ABSENT_BLOCKING_VERDICT,
+    round_number: Optional[int] = None,
 ) -> str:
     """Concise multi-line terminal summary — counts + the headline
     'why' for conceptual gaps + the report path. The full detail lives
@@ -2324,6 +2362,8 @@ def console_summary(
             )
     else:
         lines.append("plan-tool: completeness audit done")
+    if round_number is not None:
+        lines.append(f"  round     {round_number}")
     if qualified_result is not _QUALIFIED_RESULT_UNSET:
         result = _qualified_result_payload(qualified_result)
         if result is None:

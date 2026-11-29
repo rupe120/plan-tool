@@ -5026,3 +5026,212 @@ def test_authoring_tail_does_not_report_a_saved_v3_no_sibling_report_as_moved(
     }
 
     assert _tail_result_freshness(result, path=plan_path, repo_root=tmp_path) != _FRESHNESS_MOVED
+
+
+# ---------- Audit round number (#547) ----------
+
+from plan_tool.completeness_report import audit_round_number  # noqa: E402
+
+_ROUND_PLAN_TEXT = (
+    "---\ntitle: Demo\nstatus: planning\npriority: medium\n"
+    "steps:\n  - id: 1\n    title: Step one\n---\n\n# Plan\n"
+)
+
+
+def _round_plan(tmp_path: Path) -> Path:
+    plan_path = tmp_path / "1-demo.md"
+    plan_path.write_text(_ROUND_PLAN_TEXT, encoding="utf-8")
+    return plan_path
+
+
+def _rev(plan: str, detail: str = "d0") -> dict:
+    """A valid audited revision whose plan and detail digests are the arguments."""
+    from plan_tool.fingerprint import _audit_input_digest
+
+    details = [
+        {"step_id": 1, "resolution": "canonical", "path": "d.md",
+         "state": "present", "digest": detail}
+    ]
+    encoded = json.dumps(details, sort_keys=True, separators=(",", ":")).encode()
+    return {
+        "version": 4, "detail_grade": "run", "plan_digest": plan,
+        "detail_bundle_digest": _audit_input_digest(encoded), "details": details,
+        "source_seed_digest": None, "project_context_digest": None,
+        "sibling_paths_digest": None,
+    }
+
+
+def _save_round(
+    tmp_path: Path, day: int, revision, *, plan_fp: str = "", checkpoint=False
+) -> None:
+    kwargs = dict(
+        plan_slug="demo", plan_path="1-demo.md", repo_root=tmp_path,
+        report_md=f"r{day}", recommendations=[], kind="completeness",
+        now=datetime(2026, 1, day, tzinfo=timezone.utc),
+        plan_fingerprint=plan_fp, is_pre_apply_checkpoint=checkpoint,
+    )
+    if checkpoint:
+        kwargs["qualified_result"] = None
+        kwargs["checkpoint_audit_revision"] = revision
+    else:
+        kwargs["audit_revision"] = revision
+    save_review(**kwargs)
+
+
+def _round(tmp_path: Path, revision) -> int:
+    return audit_round_number(
+        "demo", tmp_path, tmp_path / "1-demo.md", audit_revision=revision
+    )
+
+
+def test_round_number_is_one_when_no_audit_was_saved(tmp_path: Path) -> None:
+    _round_plan(tmp_path)
+    assert _round(tmp_path, _rev("a")) == 1
+
+
+def test_round_number_counts_distinct_revisions_including_the_current_one(
+    tmp_path: Path,
+) -> None:
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"))
+    _save_round(tmp_path, 2, _rev("b"))
+    assert _round(tmp_path, _rev("c")) == 3
+
+
+def test_round_number_does_not_count_a_resaved_audit_of_unchanged_input(
+    tmp_path: Path,
+) -> None:
+    """752 of 771 measured same-input pairs were the same audit saved again, so
+    counting files would inflate the number; counting revisions does not."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a", "d1"))
+    _save_round(tmp_path, 2, _rev("a", "d1"))
+    assert _round(tmp_path, _rev("a", "d1")) == 1
+
+
+def test_round_number_counts_a_detail_only_edit_as_a_new_round(
+    tmp_path: Path,
+) -> None:
+    """A session-directed correction often edits detail prose and leaves the
+    plan body alone; that re-audit is still another round."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a", "d1"))
+    assert _round(tmp_path, _rev("a", "d2")) == 2
+
+
+def test_round_number_skips_checkpoints(tmp_path: Path) -> None:
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"), checkpoint=True)
+    assert _round(tmp_path, _rev("b")) == 1
+
+
+def test_round_number_ignores_a_saved_report_that_has_no_audited_revision(
+    tmp_path: Path,
+) -> None:
+    """A not-sampled or pre-revision report carries only fingerprints, a different
+    identity space from the audited revision. Counting it under its own key
+    would make an unchanged re-run read one round higher, so it is skipped;
+    this is a deliberate undercount, stated in the audit guide."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, None, plan_fp="fingerprint-only")
+    assert _round(tmp_path, _rev("a")) == 1
+
+
+def test_round_number_advances_after_an_audit_that_applied_fixes(
+    tmp_path: Path,
+) -> None:
+    """The saved plan fingerprint is read after the apply loop, so it equals the
+    next audit's plan; the audited revision is the identity that advances, and
+    the re-audit of the edited plan is round 2 even though the saved sidecar's
+    fingerprint matches it."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("before-apply"), plan_fp="after-apply")
+    assert _round(tmp_path, _rev("after-apply")) == 2
+
+
+def test_round_number_counts_a_reverted_revision_once(tmp_path: Path) -> None:
+    """Deliberate: the round is a count of distinct revisions audited, so
+    returning to an earlier revision does not raise it."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"))
+    _save_round(tmp_path, 2, _rev("b"))
+    assert _round(tmp_path, _rev("a")) == 2
+
+
+def test_round_number_ignores_seed_context_and_sibling_digests(
+    tmp_path: Path,
+) -> None:
+    """Deliberate: those inputs make a saved audit stale for reuse but are not a
+    revision of the plan or its detail, so they are not in the round key."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"))
+    edited_inputs = {
+        **_rev("a"), "source_seed_digest": "s2",
+        "project_context_digest": "c2", "sibling_paths_digest": "p2",
+    }
+    assert _round(tmp_path, edited_inputs) == 1
+
+
+def test_round_number_requires_an_audited_revision(tmp_path: Path) -> None:
+    """With no revision to key on, the number is unavailable, never guessed."""
+    _round_plan(tmp_path)
+    with pytest.raises(ValueError):
+        _round(tmp_path, None)
+
+
+def test_build_report_md_states_the_round_and_omits_it_when_unknown() -> None:
+    kwargs = dict(
+        plan_title="T", plan_name="p", iterate_enabled=False,
+        stop_reason=None, iterations=0, applied=[], deferred=[],
+        advisory_conceptual=[], open_findings=[], grouped_report_md="G",
+    )
+    with_round = build_report_md(**kwargs, round_number=3)
+    without = build_report_md(**kwargs)
+    assert " · round 3" in with_round.splitlines()[2]
+    assert "round" not in without.splitlines()[2]
+    # Display only: the round number changes no other line of the report.
+    stripped = [
+        line.replace(" · round 3", "") for line in with_round.splitlines()
+    ]
+    assert stripped[:2] + stripped[3:] == without.splitlines()[:2] + without.splitlines()[3:]
+
+
+def test_console_summary_states_the_round_and_omits_it_when_unknown() -> None:
+    kwargs = dict(
+        plan_name="p", iterate_enabled=False, stop_reason=None, iterations=0,
+        applied=[], deferred=[], advisory_conceptual=[], open_findings=[],
+        report_path=Path("r.md"),
+    )
+    assert "  round     4" in console_summary(**kwargs, round_number=4).splitlines()
+    assert "round" not in console_summary(**kwargs)
+
+
+# ---------- Audited revision for the round number (#547) ----------
+
+
+def test_audited_revision_is_none_for_a_not_sampled_result() -> None:
+    """A not-sampled result has no audited revision, so no round is shown: the
+    snapshot revision is deliberately not a fallback, because a later run would
+    not count this report and the next revision would repeat the number."""
+    from plan_tool.completeness_report import audited_revision_of as _audited_revision
+
+    not_sampled = {
+        "headline": "no-qualified-current-evidence", "stage": "not-sampled",
+        "coverage": "not-sampled", "revision_status": "not-sampled",
+        "audit_revision": None,
+    }
+    assert _audited_revision(not_sampled) is None
+    assert _audited_revision(None) is None
+
+
+def test_audited_revision_reads_a_result_object_and_a_plain_mapping() -> None:
+    from plan_tool.completeness_report import audited_revision_of as _audited_revision
+
+    class _Result:
+        def as_dict(self) -> dict:
+            return {"audit_revision": {"plan_digest": "p"}}
+
+    assert _audited_revision(_Result()) == {"plan_digest": "p"}
+    assert _audited_revision({"audit_revision": {"plan_digest": "q"}}) == {
+        "plan_digest": "q"
+    }

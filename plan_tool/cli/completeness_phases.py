@@ -3885,6 +3885,7 @@ def _persist_and_present_report(
     open_findings: list = []
 
     report_path = None
+    round_number = None
     if not skip_sidecar_write:
         try:
             # Preserve both conceptual axes and the replayable purity-split
@@ -3922,6 +3923,8 @@ def _persist_and_present_report(
                 ).as_posix()
             except ValueError:
                 plan_rel = str(path)
+            from plan_tool.locator import slug_from_filename
+
             plan_mass_snapshot = None
             plan_mass_first_step_count = None
             plan_mass_first_detail_bytes = None
@@ -3930,7 +3933,6 @@ def _persist_and_present_report(
                     compute_plan_mass_best_effort,
                     first_saved_plan_mass,
                 )
-                from plan_tool.locator import slug_from_filename
 
                 plan_mass_snapshot = compute_plan_mass_best_effort(
                     plan, path, ctx.repo_root
@@ -3950,6 +3952,30 @@ def _persist_and_present_report(
                         plan_mass_first_detail_bytes = first_mass.get(
                             "detail_bundle_bytes"
                         )
+            from plan_tool.completeness_report import (
+                audit_round_number,
+                audited_revision_of,
+            )
+
+            # A checkpoint is crash-recovery evidence and carries no round. For
+            # a final report there is no snapshot fallback: a later run counts
+            # a report only if it saved an audited revision, so a number shown
+            # without one would repeat for the next revision.
+            if not is_pre_apply_checkpoint:
+                try:
+                    audited_revision = audited_revision_of(outcome.qualified_result)
+                    if audited_revision is None:
+                        info("audit round number unavailable (no audited revision)")
+                    else:
+                        round_number = audit_round_number(
+                            slug_from_filename(path),
+                            ctx.repo_root,
+                            path,
+                            audit_revision=audited_revision,
+                        )
+                except Exception as exc:  # display only; never fail the audit
+                    round_number = None
+                    info(f"audit round number unavailable ({type(exc).__name__})")
             report_md = build_report_md(
                 plan_title=plan.title,
                 plan_name=args.name,
@@ -3976,6 +4002,7 @@ def _persist_and_present_report(
                 qualified_result=outcome.qualified_result,
                 is_pre_apply_checkpoint=is_pre_apply_checkpoint,
                 verdict=verdict,
+                round_number=round_number,
             )
             plan_mass_payload = None
             if plan_mass_snapshot is not None:
@@ -4051,6 +4078,7 @@ def _persist_and_present_report(
                 ),
                 qualified_result=outcome.qualified_result,
                 verdict=verdict,
+                round_number=round_number,
             )
         )
         # The disposition next-steps (apply / split / re-audit) as clean

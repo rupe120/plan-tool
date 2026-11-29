@@ -6,6 +6,7 @@ Review of the externally authored design recommendations for `plan-tool`, the ow
 | --- | --- |
 | [Design recommendations review — handoff](#design-recommendations-review--handoff) | 2026-11-25 |
 | [Overengineering question in the model-invoking prompts — review ledger](#overengineering-question-in-the-model-invoking-prompts--review-ledger) | 2026-11-25 |
+| [Audit round number (#547) — review ledger](#audit-round-number-547--review-ledger) | 2026-11-28 |
 
 ## Design recommendations review — handoff
 
@@ -46,7 +47,7 @@ Reasoning, not evidence. They state that they "do not claim empirical validation
 ### Owner decisions still open
 
 1. *(Decided 2026-11-28.)* The #376 retirement can be reopened under the condition recorded in `docs/history/backlog-decisions.md` § "#376". The condition is the owner's best assumption from today's evidence and is revisable.
-2. *(Decided 2026-11-28.)* This tool owns the round counter and shows the round number in audit output. **No round limit**: the tool enforces none, so no fourth exit is added and the three-exits rule in `CLAUDE.md` is unchanged. The orchestration layer above it holds no decision logic specific to a tool. The counter display is #547 (`docs/reference/contracts/aidlc-seam.md`, #489, #506).
+2. *(Decided 2026-11-28.)* This tool owns the round counter and shows the round number in audit output. **No round limit**: the tool enforces none, so no fourth exit is added and the three-exits rule in `CLAUDE.md` is unchanged. The orchestration layer above it holds no decision logic specific to a tool. The counter display shipped as #547 (`docs/reference/contracts/aidlc-seam.md`, #489, #506).
 3. Is #490 the vehicle for durable dispositions? *(Pre-check run 2026-11-28.)* Identity holds for verbatim carry-over (73 of 108 findings in 19 independent same-input re-audits) and breaks for rewording (35 lost their ID; 1 kept its anchor), so #490's stop condition stands and it stays evidence-gated. Whether to author it anyway for the verbatim case is open.
 4. *(Decided 2026-11-28.)* No consumer uses this tool's records as approval evidence, so #489 stays parked.
 5. *(Decided 2026-11-28, default.)* No consuming repository pilots the paradigm's first experiment now.
@@ -219,3 +220,78 @@ Closed as **converged (low-yield)**: pass 4 and pass 5 each added only nits and 
 ### Tooling note
 
 On this machine `claude` is a wrapper that prints a usage message and exits 0; headless review uses `claude-personal`, which is an alias and so does not expand in a non-interactive shell. Put the prompt before `--allowedTools`, which otherwise consumes it as a value. A piped run reports the last stage's exit status, so read the log before trusting a clean exit.
+
+## Audit round number (#547) — review ledger
+
+*Opened 2026-11-28.*
+
+| Field | Value |
+| --- | --- |
+| Opened | 2026-11-28 |
+| Change | `completeness-audit` states `round N` in its `--iterate` summary and saved report header; a round is one audit of a distinct plan and detail revision. Display only. |
+| Branch | `direct/audit-round-number`, from `main` at `ba8b4027d` |
+| Commits | `3227bad83` feature, tests, changelog fragment, audit guide; `02691d446` backlog and history record; the pass-1 fixes follow in the commit that adds this section |
+| Checks run | Full suite at `3227bad83`: 15,524 passed, 66 skipped. Each rule's test was confirmed red with its code reverted, as were both call-site wiring tests and the stderr-note test. |
+| Reviewer | `/code-review high`, report-only |
+| Disposition | Closed 2026-11-28 as converged (low-yield): pass 5 returned five nits and no `important` finding, after passes 2 to 4 each returned one or more. Pass 5 was run on the pass-4 head, and its findings are dispositioned below. See § "Closure" under pass 5. |
+
+### Pass 1 — findings (2026-11-28)
+
+| Finding | Disposition |
+| --- | --- |
+| 1, nit, `completeness_phases.py`: a reused audit prints no round line, though the docs say reuse does not raise the number. | `fixed` in part, `refuted` in part: with `--iterate` the sidecar write is never skipped, so reuse still prints the line (the end-to-end test sees `round 1` on an unchanged re-run). The real gap is an audit-only run that reuses a saved audit, which writes no report and prints no summary. The audit guide, changelog fragment and history record now say so. |
+| 2, nit, `completeness_phases.py`: a bare `except Exception` makes a failed round computation look like an absent one. | `fixed`: the failure prints `audit round number unavailable (<ErrorName>)` on stderr and the audit continues. A new test pins the note, an unchanged exit code and the absent line, and is red with the note removed. |
+| 3, nit, `completeness_report.py`: the plan fingerprint is captured at report time and the detail fingerprint at audit start, so the pair could disagree. | `declined`, then **reversed in pass 2**: the reasoning ("the same capture runs every time, so an unchanged re-run stays one round") only checked the inflation direction. An iterate run that applies fixes saves the post-apply plan fingerprint, so the re-audit of that edited plan matched it and stayed on round 1. Pass 2 finding 1 is this finding with its failure scenario, and it is fixed. |
+| 4, nit, `completeness_report.py`: the filename suffix check overlaps the `kind` check, and every saved report is loaded on each audit. | `declined`: the suffix check is a pre-filter that avoids loading other report kinds, and `first_saved_plan_mass` uses the same one; sharing one scan between the two would add coupling for an unmeasured cost. |
+
+### Pass 2 — findings (2026-11-28)
+
+| Finding | Disposition |
+| --- | --- |
+| 1, important, `completeness_report.py`: the round did not advance on the re-audit that follows an `--iterate` run that applied fixes, because the key used the plan fingerprint read after the apply loop. Verified against `_persist_and_present_report`, which stores that fingerprint as legacy metadata. | `fixed`: the key is the audited revision's plan and detail-bundle digests, captured once at audit start (the identity `resolve_reusable_audit` uses); a report with no audited revision falls back to its saved fingerprints. A new test reproduces the scenario and is red with the revision key disabled. This is the same finding as pass 1 finding 3 with a concrete scenario; that disposition was wrong. |
+| 2, nit: a revert to an earlier revision is undercounted by a set of distinct revisions. | `declined` as a defect, `fixed` as a statement: a round is a count of distinct revisions audited, so a revert counts once. The audit guide says so and a test named for the deliberate behavior pins it. |
+| 3, nit: every saved report is parsed on each audit. | `declined`, as pass 1 finding 4: the suffix pre-filter skips other report kinds, no cost has been measured, and one shared scan would couple this to `first_saved_plan_mass`. |
+| 4, nit: the docstring is seven lines against the one-or-two-line rule. | `fixed`: two lines, citing the audit guide section. |
+| 5, nit: audit-only and quiet runs show the round only in the saved report. | `fixed`: the audit guide lists where it shows, including "nowhere else", and the changelog fragment says audit-only and quiet runs show it only in the saved report. |
+
+### Pass 3 — findings (2026-11-28)
+
+The same site (the round key) drew a different symptom in passes 1, 2 and 3: a pair read at two times, the post-apply fingerprint, then two key kinds that never compare equal. Per `CLAUDE.md`, a finding recurring at one site with a new symptom each round means the previous fix had the wrong shape. Pass 2 patched the newest cell. Pass 3 enumerated the case matrix (the current run has or lacks an audited revision, crossed with a saved report that has or lacks one) and replaced the key with a single key space.
+
+| Finding | Disposition |
+| --- | --- |
+| 1, important: a saved report with no audited revision (a not-sampled run) is keyed by fingerprint and the current run by revision, so an unchanged re-run is counted twice. | `fixed`: one key space. Every report is keyed only on the audited revision's plan and detail-bundle digests, and a report without one is not counted. The plan and detail fingerprints no longer take part in the key. A test pins the mixed case and is red when such reports are counted. |
+| 2, important: legacy fingerprint-keyed history inflates the count by one against revision-keyed runs. | `fixed`: same change. Legacy reports are skipped, a deliberate undercount stated in the audit guide ("Deliberately not counted"). |
+| 3, nit: the number is derived from surviving final sidecars, so a terminal-quota run's report can repeat a number and archiving can lower it. | `fixed` as a statement: the audit guide says the number is not a monotonic counter and says why. |
+| 4, nit: a second function-local alias import of `slug_from_filename`. | `fixed`: one import before the plan-mass block serves both uses. |
+| 5, nit: every saved sidecar is parsed on each audit. | `declined`, third time (pass 1 finding 4, pass 2 finding 3): no cost has been measured. The owner can ask for a measurement; no code change without one. |
+
+Mutation record: each of the four failure shapes (counting fingerprint-only reports, keying on the post-apply fingerprint, no guard for a missing revision, dropping the detail digest) is red in its own test.
+
+### Pass 4 — findings (2026-11-28)
+
+| Finding | Disposition |
+| --- | --- |
+| 1, important: a not-sampled run falls back to the snapshot revision and prints a round, though the guide says it shows the unavailable note and a later run does not count its report; two revisions can show the same number. Verified against `_persist_and_present_report`. | `fixed`: no snapshot fallback. A round is shown only when the run saved an audited revision, so a displayed number is always one that later runs count. The lookup is a small function, `_audited_revision`, tested on a not-sampled result; the test is red when the function invents a revision. An end-to-end not-sampled run was tried and abandoned: the failing-backend trigger still yields a result with an audited revision, and a real not-sampled run needs a halted iterate loop. |
+| 2, nit: the key leaves out the seed, project-context and sibling-path digests, which make a saved audit stale for reuse. | `declined` as a defect, `fixed` as a statement: those inputs are not a revision of the plan or its detail. The audit guide says they are deliberately not in the key, and a test names the carve-out and is red when the seed digest joins the key. |
+| 3, nit: the #548 entry cites #547, whose backlog entry this change deleted. | `fixed`: it now says "shipped" and points at the history record. |
+| 4, nit: the changelog says the header carries the round on every saved report. | `fixed`: "whenever the round can be computed". |
+| 5, nit: the not-sampled case is routed through the `ValueError` path and prints `(ValueError)`. | `fixed`: the call site checks for a missing audited revision first and prints `audit round number unavailable (no audited revision)`; the broad catch stays for real faults. |
+
+Provenance: the snapshot fallback in finding 1 was added by the pass-2 fix, so passes 3 and 4 were largely seeded by that edit. It is the exit-2 pattern in § "Driving the convergence loops". The key and the displayed number now share one rule: a number is shown if and only if later runs will count that report.
+
+### Pass 5 — findings (2026-11-28)
+
+Five nits, no `important`. Finding 1 was reproduced before it was fixed.
+
+| Finding | Disposition |
+| --- | --- |
+| 1, nit: every pre-apply checkpoint save printed `audit round number unavailable (no audited revision)` on stderr, contradicting the final report's round. | `fixed`: reproduced first (an assertion added to `test_iterate_writes_report_and_concise_summary` failed on the note). A checkpoint is crash-recovery evidence and now carries no round and says nothing. The test is red with the guard removed. It was a regression from the pass-4 note fix. |
+| 2, nit: a checkpoint with an audited revision got a `round N` header that no later run counts, and an `OSError` on the sidecar write could leave a report claiming a round. | `fixed` in part, `refuted` in part: with finding 1's change checkpoints carry no round, so the "shown if and only if counted" rule holds, and the audit guide says so. The `OSError` half is refuted: the report text is written by that same call, so a failed write leaves no report. |
+| 3, nit: `_audited_revision` repeats the `as_dict()`-or-mapping normalisation at two other sites in the module. | `fixed` for the copy this change added: a public `audited_revision_of` in `completeness_report.py` reuses the existing `_qualified_result_payload`, and the inline copy is gone. `declined` for the two older copies (out of scope for #547; a consolidation noticed in passing). Not filed: filing needs machine-verified evidence per `CLAUDE.md`, which has not been gathered. |
+| 4, nit: every saved sidecar is parsed on each audit (raised in passes 1, 2, 3 and 5). | `declined` on a measurement: the busiest plan in this repository has 50 saved completeness sidecars and parsing all of them takes 7 ms (best of 3), against model calls that take seconds. Earlier "hundreds of reports" wording came from a figure that was across all plans. |
+| 5, nit: a module-level import sits mid-file with `# noqa: E402`. | `declined`: that is this file's convention for per-feature blocks (five existing `# noqa: E402` imports, including the plan-mass block this one is modelled on). |
+
+### Closure
+
+Closed as converged (low-yield) on pass 5: five nits and no correctness finding. Pass 5 itself was seeded in part by the pass-4 edit (finding 1 was a regression from it), which is the exit-2 pattern, so the loop stops here instead of running a sixth pass over its own edits. The head that ships is the pass-5 fix head, which has had the mutation checks and a full suite but no further review pass; that is a stated gap, not a clean bill. Totals: one design replacement at the round key (pass 3), no round limit, no gate, no exit-code change.
