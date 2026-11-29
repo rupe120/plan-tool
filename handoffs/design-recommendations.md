@@ -233,7 +233,7 @@ On this machine `claude` is a wrapper that prints a usage message and exits 0; h
 | Commits | `3227bad83` feature, tests, changelog fragment, audit guide; `02691d446` backlog and history record; the pass-1 fixes follow in the commit that adds this section |
 | Checks run | Full suite at `3227bad83`: 15,524 passed, 66 skipped. Each rule's test was confirmed red with its code reverted, as were both call-site wiring tests and the stderr-note test. |
 | Reviewer | `/code-review high`, report-only |
-| Disposition | Open: pass 1 four nits; pass 2 one `important` and four nits; pass 3 two `important` and three nits, all dispositioned. Pass 4 has not run. Not converging by the same-site rule, see the note under pass 3. |
+| Disposition | Open: pass 1 four nits; pass 2 one `important` and four nits; pass 3 two `important` and three nits; pass 4 one `important` and four nits, all dispositioned. Pass 5 has not run. Passes 3 and 4 were seeded by the pass-2 fix; see the note under pass 4. |
 
 ### Pass 1 — findings (2026-11-28)
 
@@ -267,3 +267,15 @@ The same site (the round key) drew a different symptom in passes 1, 2 and 3: a p
 | 5, nit: every saved sidecar is parsed on each audit. | `declined`, third time (pass 1 finding 4, pass 2 finding 3): no cost has been measured. The owner can ask for a measurement; no code change without one. |
 
 Mutation record: each of the four failure shapes (counting fingerprint-only reports, keying on the post-apply fingerprint, no guard for a missing revision, dropping the detail digest) is red in its own test.
+
+### Pass 4 — findings (2026-11-28)
+
+| Finding | Disposition |
+| --- | --- |
+| 1, important: a not-sampled run falls back to the snapshot revision and prints a round, though the guide says it shows the unavailable note and a later run does not count its report; two revisions can show the same number. Verified against `_persist_and_present_report`. | `fixed`: no snapshot fallback. A round is shown only when the run saved an audited revision, so a displayed number is always one that later runs count. The lookup is a small function, `_audited_revision`, tested on a not-sampled result; the test is red when the function invents a revision. An end-to-end not-sampled run was tried and abandoned: the failing-backend trigger still yields a result with an audited revision, and a real not-sampled run needs a halted iterate loop. |
+| 2, nit: the key leaves out the seed, project-context and sibling-path digests, which make a saved audit stale for reuse. | `declined` as a defect, `fixed` as a statement: those inputs are not a revision of the plan or its detail. The audit guide says they are deliberately not in the key, and a test names the carve-out and is red when the seed digest joins the key. |
+| 3, nit: the #548 entry cites #547, whose backlog entry this change deleted. | `fixed`: it now says "shipped" and points at the history record. |
+| 4, nit: the changelog says the header carries the round on every saved report. | `fixed`: "whenever the round can be computed". |
+| 5, nit: the not-sampled case is routed through the `ValueError` path and prints `(ValueError)`. | `fixed`: the call site checks for a missing audited revision first and prints `audit round number unavailable (no audited revision)`; the broad catch stays for real faults. |
+
+Provenance: the snapshot fallback in finding 1 was added by the pass-2 fix, so passes 3 and 4 were largely seeded by that edit. It is the exit-2 pattern in § "Driving the convergence loops". The key and the displayed number now share one rule: a number is shown if and only if later runs will count that report.
