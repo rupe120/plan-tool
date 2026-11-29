@@ -8201,6 +8201,68 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Origin:** 2026-11-28, owner decision recorded in the design-recommendations
   handoff.
 
+**#548 — Keep standing questions with a revisit date and a countable check, and show the due ones**
+
+- **Labels:** Route `plan`
+  · Readiness `decision-needed`
+  · Tier `architect`
+  · Principle `converge-on-correct-plan`
+- **What:** a question the project is waiting on evidence for (for example #540:
+  does audit-visible tier context change anything, or was the bundle the
+  lever?) is recorded today as prose in a handoff or a backlog `Gate:` line,
+  and nothing brings it back. The owner's observation (2026-11-28): such
+  questions are rarely revisited, and nothing performs the tests. A standing
+  question carries an id, the date asked, a revisit trigger, and, where one
+  exists, a countable check over saved artifacts. A read-only command lists the
+  questions that are due and prints each check's result.
+- **Why:** the handoff's own "watch the next two or three plans" items (#540,
+  the overengineering checkpoints) have no owner and no reminder. Both gaps
+  matter: nothing tracks the list, and nothing runs the counts.
+- **Evidence:** the 2026-11-25 observations in
+  `handoffs/design-recommendations.md` § "Observations on whether the
+  checkpoints work" had to be measured by hand from git and transcripts, and
+  the 2026-11-28 #303 and #490 checks were each a one-off script.
+- **Decision needed first (candidate shapes, none chosen):**
+  - **A. No new store.** Give an `evidence-gated` backlog entry an optional
+    `Check:` line naming a countable query, and surface due entries from an
+    existing listing command. The questions already live in `BACKLOG.md`.
+  - **B. A new standing-questions file** and a new read-only verb.
+  - Decide whether this is a read-only verb or part of an existing listing
+    surface; decide where the revisit trigger is evaluated (when the command
+    runs, never on a schedule). Prefer A unless it cannot carry the fields.
+- **Scope contract:**
+  - **Outcome:** an operator runs one command and sees which standing questions
+    are due, each with the saved-artifact count its check produced, or the
+    statement that the question has no countable check and needs a person.
+  - **In scope:** the question record fields (id, asked date, revisit trigger,
+    optional check); the read-only listing; countable checks over saved
+    artifacts only, such as rounds per plan, finding counts by severity,
+    planned-test counts; migrating #540 as the first question; tests.
+  - **Out of scope / Non-goals:** a check of any semantic property (whether a
+    question "changed the design", whether a plan is over-engineered); model
+    calls; any gate, exit code or `should_continue` input; closing a question
+    or filing a backlog entry automatically; a scheduler, cron or notification
+    (due is computed when the command runs); making the question list a
+    pipeline stage that blocks `create`, `detail` or `run` (deliberately not:
+    a questions list is advisory, and a blocking stage would be the refused
+    gate on a semantic property); a fourth exit.
+  - **Allowed behavior changes:** one new read-only command or listing section.
+  - **Allowed reorganization:** none.
+  - **Verification:** a fixture question past its revisit date is listed as
+    due with its check result; one before it is not; a question with no check
+    says so and reports no number; running the command changes no file and no
+    exit code beyond failure to run.
+  - **Stop / defer:** if the first two questions cannot be given a countable
+    check, file that and stop. A list with no checks is already the handoff
+    prose it is meant to replace.
+- **Look-alikes not merged:** #490 and #303 (decisions and comparisons on audit
+  findings, not project questions); `list --status` (rolls up annotate
+  reports); the backlog `Unpark when:` and `Gate:` lines (the existing record of
+  a question, which this reads and does not replace); #547 (a round number in
+  audit output).
+- **Origin:** 2026-11-28, owner direction in the design-recommendations
+  handoff session.
+
 **#515 — Verify public onboarding in a fresh consuming repository**
 
 - **Labels:** Route `direct`
