@@ -8321,8 +8321,11 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   - **In scope:**
     - a how-to page for the technique, under `docs/how-to/`;
     - one committed worked example;
-    - a pointer from `SEED_FORMAT.md` § seed review naming the technique as
-      optional.
+    - a pointer from `SEED_FORMAT.md` § "Core directives", beside "Review at
+      seed altitude", naming the technique as optional;
+    - the page's rules for the grounding: the retelling states the seed's
+      purpose and a few named tests, and carries them inside the story as an
+      opening problem and a closing payoff, not only as a preface.
   - **Out of scope / Non-goals:**
     - any `plan-tool` command, prompt file, flag, sidecar, finding source,
       gate or exit-code change (deliberately not, per #188);
@@ -8336,6 +8339,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     - the how-to page names its reader, the action and how to tell it helped
       (`backlog-arc-operator-workflow.md` item 4);
     - the page states that the retelling is not an audit;
+    - the worked example opens with the problem and closes with the payoff,
+      and names the tests it is weighed against;
     - the worked example's key covers every section its retelling claims to
       carry, and lists the sections it deliberately omits, with the reason for
       each;
