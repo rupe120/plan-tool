@@ -8155,7 +8155,7 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 **#548 — Keep standing questions with a revisit date and a countable check, and show the due ones**
 
 - **Labels:** Route `plan`
-  · Readiness `decision-needed`
+  · Readiness `ready`
   · Tier `architect`
   · Principle `converge-on-correct-plan`
 - **What:** a question the project is waiting on evidence for (for example #540:
@@ -8173,14 +8173,19 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   `handoffs/design-recommendations.md` § "Observations on whether the
   checkpoints work" had to be measured by hand from git and transcripts, and
   the 2026-11-28 #303 and #490 checks were each a one-off script.
-- **Decision needed first (candidate shapes, none chosen):**
-  - **A. No new store.** Give an `evidence-gated` backlog entry an optional
-    `Check:` line naming a countable query, and surface due entries from an
-    existing listing command. The questions already live in `BACKLOG.md`.
-  - **B. A new standing-questions file** and a new read-only verb.
-  - Decide whether this is a read-only verb or part of an existing listing
-    surface; decide where the revisit trigger is evaluated (when the command
-    runs, never on a schedule). Prefer A unless it cannot carry the fields.
+- **Shape (owner decision, 2026-11-29): A, no new store.** A question is a
+  heading-anchored `Check:` bullet on an `evidence-gated` backlog entry, next to
+  its existing `Gate:` line; the questions stay in `BACKLOG.md`.
+  - **Premise corrected 2026-11-29:** no existing command reads backlog
+    entries (`BACKLOG.md` appears in `plan_tool/` only in prompt text and the
+    roadmap modules; no subcommand parses entries). Shape A therefore still
+    needs one new read-only reader. What it avoids is a second store.
+  - **Constraint for the seed:** the check names a query from a closed set the
+    tool ships (for example rounds per plan, findings by severity, planned-test
+    counts), never an arbitrary command. Settle that set in the seed; do not
+    add a check kind without a named question that needs it.
+  - Still to settle in the seed: the exact `Check:` and revisit-trigger syntax,
+    and whether the reader is a new verb or a section of an existing one.
 - **Scope contract:**
   - **Outcome:** an operator runs one command and sees which standing questions
     are due, each with the saved-artifact count its check produced, or the
