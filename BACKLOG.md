@@ -8222,6 +8222,101 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   (authored 2026-11-29; code claims verified against HEAD, not yet audited by
   `create`). Ships after #547 merges.
 
+**#549 — Document a listenable retelling of a seed or plan, for a reader who reviews by ear**
+
+- **Labels:** Route `direct`
+  · Readiness `decision-needed` (whether the owner's verdict that the trial
+  helped clears the gate, or whether correct answers from memory and a seed
+  problem found are also required)
+  · Tier `experienced`
+  · Principle `write-for-the-human`
+- **What:** seeds and plans are written to be read on a page. Read aloud, they
+  are hard to follow: bullet syntax, file names and dense scope fences do not
+  survive speech. A person who wants to review a seed by listening needs a
+  version written for the ear. This entry documents one optional human
+  technique for producing it. The recommended style is a human story that
+  borrows only the seed's skeleton: its goal, the problems that shaped it, and
+  the questions it must answer. Set it in an everyday world with a person who
+  has a concrete aim, and have it count things a listener can picture, such
+  as kilos in a waste bin or dishes on a menu. Open with the question. State
+  the aim in the story, and attach each rule to the earlier failure that
+  caused it. Keep it short. Take no label, finding or record format from the
+  seed. Pair the story with a key that maps its elements to the seed's
+  sections and to a few named tests. End with questions the listener answers
+  from memory, each asking why a rule exists or what a count cannot say. A
+  different-world story that tracks the seed's mechanics, or a plain spoken
+  walk-through, are the alternatives the trial found less helpful. The
+  retelling serves accessibility only. It is not an audit, and it produces no
+  finding or verdict.
+- **Why:** the owner reviews seeds by listening (2026-11-29). Today a seed is
+  either read on a page or not reviewed by ear at all.
+- **Evidence:** one trial, 2026-11-29, on the #548 standing-questions seed:
+  - a different-world story close to the seed's mechanics (a beekeeper's
+    ledger);
+  - a plain spoken walk-through;
+  - a human story that takes only the seed's goal, problems and questions (a
+    restaurant owner);
+  - a key from story elements to seed sections, and after-listening
+    questions for each.
+
+  The owner found the restaurant story the most helpful. The beekeeper story
+  kept failing in the same ways: the goal was missing, what was counted was
+  unclear, and findings such as "one high problem" meant nothing to a listener.
+  Per-question results are not recorded. Open for the owner: whether this
+  verdict alone clears the gate, or whether correct answers from memory and a
+  seed problem found are also required.
+- **Boundary with #188 (retired 2026-08-19, do not reopen here):** the
+  decisions record (`docs/history/backlog-decisions.md` § "#188") forbids a
+  narrative-audit command, prompt, sidecar kind, finding source, or gates
+  around a model retelling. The same record keeps narrative review as an
+  optional human technique. This entry stays inside that allowance. It differs
+  from #188 in purpose (a reader's access to the text, not a judgment of the
+  plan's coherence) and in having no product surface. A command that generates
+  retellings would be a product surface. It needs new evidence that reopens
+  #188's record first, and its own entry.
+- **Scope contract:**
+  - **Outcome:** a reader can follow a documented procedure to turn a seed or
+    plan into a listenable retelling with a key and after-listening questions,
+    and can see one worked example.
+  - **In scope:**
+    - a how-to page for the technique, under `docs/how-to/`;
+    - one committed worked example;
+    - a pointer from `SEED_FORMAT.md` § "Core directives", beside "Review at
+      seed altitude", naming the technique as optional;
+    - the page's rules for the grounding: the retelling states the seed's
+      purpose and a few named tests, and carries them inside the story as an
+      opening problem and a closing payoff, not only as a preface.
+  - **Out of scope / Non-goals:**
+    - any `plan-tool` command, prompt file, flag, sidecar, finding source,
+      gate or exit-code change (deliberately not, per #188);
+    - making the retelling a required step before `create`;
+    - judging a plan's coherence from the story;
+    - text-to-speech or audio generation;
+    - a template that every seed must carry.
+  - **Allowed behavior changes:** none. This is documentation only.
+  - **Allowed reorganization:** none.
+  - **Verification:**
+    - the how-to page names its reader, the action and how to tell it helped
+      (`backlog-arc-operator-workflow.md` item 4);
+    - the page states that the retelling is not an audit;
+    - the worked example opens with the problem and closes with the payoff,
+      and names the tests it is weighed against;
+    - the worked example's key covers every section its retelling claims to
+      carry, and lists the sections it deliberately omits, with the reason for
+      each;
+    - the documentation readability tests pass.
+  - **Stop / defer:** if the listening trial did not help the reader, close
+    this entry with no action and record why. If a second reader or a
+    generating command is wanted, file it separately and do not widen this
+    entry.
+- **Look-alikes not merged:**
+  - #188 (retired: a narrative audit with gates and findings);
+  - #548 (the seed used in the trial, unrelated in purpose);
+  - `docs/reference/documentation-style.md` (page readability rules, not a
+    spoken form).
+- **Origin:** 2026-11-29, owner request after the listening experiment on the
+  #548 seed.
+
 **#515 — Verify public onboarding in a fresh consuming repository**
 
 - **Labels:** Route `direct`
