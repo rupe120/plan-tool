@@ -1853,43 +1853,22 @@ def first_saved_plan_mass(
     return None
 
 
-def _audit_round_key(
-    audit_revision: Optional[dict],
-    plan_fingerprint: str,
-    detail_bundle_fingerprint: Optional[dict],
-) -> tuple[str, ...]:
-    # The audited revision comes from one capture at audit start; the saved
-    # plan fingerprint is read after the apply loop and can differ from it.
-    if isinstance(audit_revision, dict) and {
-        "plan_digest", "detail_bundle_digest"
-    } <= set(audit_revision):
-        return (
-            "revision",
-            str(audit_revision["plan_digest"]),
-            str(audit_revision["detail_bundle_digest"]),
-        )
+def _audit_round_key(audit_revision: dict) -> tuple[str, str]:
     return (
-        "fingerprint",
-        plan_fingerprint,
-        json.dumps(detail_bundle_fingerprint or {}, sort_keys=True),
+        str(audit_revision["plan_digest"]),
+        str(audit_revision["detail_bundle_digest"]),
     )
 
 
 def audit_round_number(
-    plan_slug: str,
-    repo_root: Path,
-    plan_path: Path,
-    *,
-    plan_fingerprint: str,
-    detail_bundle_fingerprint: Optional[dict],
-    audit_revision: Optional[dict] = None,
+    plan_slug: str, repo_root: Path, plan_path: Path, *, audit_revision: dict
 ) -> int:
     """This run's audit round: distinct audited plan/detail revisions among
     saved final sidecars plus this run. Display only; see
     docs/how-to/pipeline/audit.md § "Round number — display only"."""
-    seen = {
-        _audit_round_key(audit_revision, plan_fingerprint, detail_bundle_fingerprint)
-    }
+    if not audit_revision:
+        raise ValueError("no audited revision to count")
+    seen = {_audit_round_key(audit_revision)}
     for candidate in list_saved_reviews(plan_slug, repo_root, plan_path=plan_path):
         if not candidate.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
             continue
@@ -1897,19 +1876,8 @@ def audit_round_number(
             saved = load_review(candidate)
         except ReviewLoadError:
             continue
-        if not is_reusable_audit_sidecar(saved):
-            continue
-        if not (saved.audit_revision or saved.plan_fingerprint):
-            continue
-        seen.add(
-            _audit_round_key(
-                saved.audit_revision,
-                saved.plan_fingerprint,
-                saved.detail_bundle_fingerprint
-                if saved.detail_bundle_fingerprint_present
-                else None,
-            )
-        )
+        if is_reusable_audit_sidecar(saved) and saved.audit_revision:
+            seen.add(_audit_round_key(saved.audit_revision))
     return len(seen)
 
 

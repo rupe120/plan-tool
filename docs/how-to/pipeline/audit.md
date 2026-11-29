@@ -563,9 +563,19 @@ revision captured when the audit started, so an audit that applied fixes and a
 later re-audit of the edited plan are two rounds. Saving or reusing an audit of
 unchanged input does not raise the count, and a detail-only edit does. A plan
 that returns to an earlier revision counts that revision once, so a revert does
-not raise it. Checkpoints, unreadable reports and reports with neither an
-audited revision nor a fingerprint are skipped; a report saved before audited
-revisions existed is keyed by its saved plan and detail fingerprints.
+not raise it.
+
+**Deliberately not counted:** checkpoints, unreadable reports, and any report
+with no audited revision (a not-sampled audit, or one saved before audited
+revisions existed). Such a report carries only fingerprints, which are a
+different identity from the audited revision; counting it would raise the
+number for an unchanged re-run. A run with no audited revision of its own
+shows the unavailable note instead of a guess.
+
+**Not a monotonic counter.** The number is derived from the final reports that
+survive on disk. A terminal plan-quota run writes a report headed `round N`
+with no final sidecar, so the next run can print the same `N`; archiving or
+pruning reports can lower it.
 
 Where it shows:
 

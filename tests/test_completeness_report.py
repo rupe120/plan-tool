@@ -5044,37 +5044,58 @@ def _round_plan(tmp_path: Path) -> Path:
     return plan_path
 
 
+def _rev(plan: str, detail: str = "d0") -> dict:
+    """A valid audited revision whose plan and detail digests are the arguments."""
+    from plan_tool.fingerprint import _audit_input_digest
+
+    details = [
+        {"step_id": 1, "resolution": "canonical", "path": "d.md",
+         "state": "present", "digest": detail}
+    ]
+    encoded = json.dumps(details, sort_keys=True, separators=(",", ":")).encode()
+    return {
+        "version": 4, "detail_grade": "run", "plan_digest": plan,
+        "detail_bundle_digest": _audit_input_digest(encoded), "details": details,
+        "source_seed_digest": None, "project_context_digest": None,
+        "sibling_paths_digest": None,
+    }
+
+
 def _save_round(
-    tmp_path: Path, day: int, *, plan_fp: str, detail_fp=None, checkpoint=False
+    tmp_path: Path, day: int, revision, *, plan_fp: str = "", checkpoint=False
 ) -> None:
-    save_review(
+    kwargs = dict(
         plan_slug="demo", plan_path="1-demo.md", repo_root=tmp_path,
         report_md=f"r{day}", recommendations=[], kind="completeness",
         now=datetime(2026, 1, day, tzinfo=timezone.utc),
-        plan_fingerprint=plan_fp, detail_bundle_fingerprint=detail_fp,
-        is_pre_apply_checkpoint=checkpoint,
+        plan_fingerprint=plan_fp, is_pre_apply_checkpoint=checkpoint,
     )
+    if checkpoint:
+        kwargs["qualified_result"] = None
+        kwargs["checkpoint_audit_revision"] = revision
+    else:
+        kwargs["audit_revision"] = revision
+    save_review(**kwargs)
 
 
-def _round(tmp_path: Path, plan_fp: str, detail_fp=None) -> int:
+def _round(tmp_path: Path, revision) -> int:
     return audit_round_number(
-        "demo", tmp_path, tmp_path / "1-demo.md",
-        plan_fingerprint=plan_fp, detail_bundle_fingerprint=detail_fp,
+        "demo", tmp_path, tmp_path / "1-demo.md", audit_revision=revision
     )
 
 
 def test_round_number_is_one_when_no_audit_was_saved(tmp_path: Path) -> None:
     _round_plan(tmp_path)
-    assert _round(tmp_path, "fp-a") == 1
+    assert _round(tmp_path, _rev("a")) == 1
 
 
 def test_round_number_counts_distinct_revisions_including_the_current_one(
     tmp_path: Path,
 ) -> None:
     _round_plan(tmp_path)
-    _save_round(tmp_path, 1, plan_fp="fp-a")
-    _save_round(tmp_path, 2, plan_fp="fp-b")
-    assert _round(tmp_path, "fp-c") == 3
+    _save_round(tmp_path, 1, _rev("a"))
+    _save_round(tmp_path, 2, _rev("b"))
+    assert _round(tmp_path, _rev("c")) == 3
 
 
 def test_round_number_does_not_count_a_resaved_audit_of_unchanged_input(
@@ -5083,9 +5104,9 @@ def test_round_number_does_not_count_a_resaved_audit_of_unchanged_input(
     """752 of 771 measured same-input pairs were the same audit saved again, so
     counting files would inflate the number; counting revisions does not."""
     _round_plan(tmp_path)
-    _save_round(tmp_path, 1, plan_fp="fp-a", detail_fp={"01.md": "h1"})
-    _save_round(tmp_path, 2, plan_fp="fp-a", detail_fp={"01.md": "h1"})
-    assert _round(tmp_path, "fp-a", {"01.md": "h1"}) == 1
+    _save_round(tmp_path, 1, _rev("a", "d1"))
+    _save_round(tmp_path, 2, _rev("a", "d1"))
+    assert _round(tmp_path, _rev("a", "d1")) == 1
 
 
 def test_round_number_counts_a_detail_only_edit_as_a_new_round(
@@ -5094,15 +5115,54 @@ def test_round_number_counts_a_detail_only_edit_as_a_new_round(
     """A session-directed correction often edits detail prose and leaves the
     plan body alone; that re-audit is still another round."""
     _round_plan(tmp_path)
-    _save_round(tmp_path, 1, plan_fp="fp-a", detail_fp={"01.md": "h1"})
-    assert _round(tmp_path, "fp-a", {"01.md": "h2"}) == 2
+    _save_round(tmp_path, 1, _rev("a", "d1"))
+    assert _round(tmp_path, _rev("a", "d2")) == 2
 
 
-def test_round_number_skips_checkpoints_and_legacy_sidecars(tmp_path: Path) -> None:
+def test_round_number_skips_checkpoints(tmp_path: Path) -> None:
     _round_plan(tmp_path)
-    _save_round(tmp_path, 1, plan_fp="fp-a", checkpoint=True)
-    _save_round(tmp_path, 2, plan_fp="")  # pre-fingerprint legacy save
-    assert _round(tmp_path, "fp-b") == 1
+    _save_round(tmp_path, 1, _rev("a"), checkpoint=True)
+    assert _round(tmp_path, _rev("b")) == 1
+
+
+def test_round_number_ignores_a_saved_report_that_has_no_audited_revision(
+    tmp_path: Path,
+) -> None:
+    """A not-sampled or pre-revision report carries only fingerprints, a different
+    identity space from the audited revision. Counting it under its own key
+    would make an unchanged re-run read one round higher, so it is skipped;
+    this is a deliberate undercount, stated in the audit guide."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, None, plan_fp="fingerprint-only")
+    assert _round(tmp_path, _rev("a")) == 1
+
+
+def test_round_number_advances_after_an_audit_that_applied_fixes(
+    tmp_path: Path,
+) -> None:
+    """The saved plan fingerprint is read after the apply loop, so it equals the
+    next audit's plan; the audited revision is the identity that advances, and
+    the re-audit of the edited plan is round 2 even though the saved sidecar's
+    fingerprint matches it."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("before-apply"), plan_fp="after-apply")
+    assert _round(tmp_path, _rev("after-apply")) == 2
+
+
+def test_round_number_counts_a_reverted_revision_once(tmp_path: Path) -> None:
+    """Deliberate: the round is a count of distinct revisions audited, so
+    returning to an earlier revision does not raise it."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"))
+    _save_round(tmp_path, 2, _rev("b"))
+    assert _round(tmp_path, _rev("a")) == 2
+
+
+def test_round_number_requires_an_audited_revision(tmp_path: Path) -> None:
+    """With no revision to key on, the number is unavailable, never guessed."""
+    _round_plan(tmp_path)
+    with pytest.raises(ValueError):
+        _round(tmp_path, None)
 
 
 def test_build_report_md_states_the_round_and_omits_it_when_unknown() -> None:
@@ -5130,58 +5190,3 @@ def test_console_summary_states_the_round_and_omits_it_when_unknown() -> None:
     )
     assert "  round     4" in console_summary(**kwargs, round_number=4).splitlines()
     assert "round" not in console_summary(**kwargs)
-
-
-def test_round_number_advances_after_an_audit_that_applied_fixes(
-    tmp_path: Path,
-) -> None:
-    """The saved plan fingerprint is read after the apply loop, so it equals the
-    next audit's plan. Keying on it alone left the re-audit of an edited plan on
-    round 1; the audited revision is the identity that advances."""
-    from plan_tool.review_persistence import AuditInputSnapshot
-
-    plan_path = _write_reusable_plan(tmp_path)
-    sidecar = _save_completeness_sidecar(
-        tmp_path, plan_path, recs=[], now=datetime(2026, 1, 1, tzinfo=timezone.utc)
-    )
-    plan_path.write_text(
-        plan_path.read_text(encoding="utf-8") + "\nEdited by the apply loop.\n",
-        encoding="utf-8",
-    )
-    after = AuditInputSnapshot.capture(plan_path, tmp_path)
-    # The run-1 sidecar recorded the plan as it stood after its apply loop.
-    _rewrite_sidecar_payload(sidecar, plan_fingerprint=after.revision["plan_digest"])
-    from plan_tool.fingerprint import audit_input_detail_fingerprint
-
-    round_two = audit_round_number(
-        "demo", tmp_path, plan_path,
-        plan_fingerprint=after.revision["plan_digest"],
-        detail_bundle_fingerprint=audit_input_detail_fingerprint(after),
-        audit_revision=after.revision,
-    )
-    assert round_two == 2
-
-
-def test_round_number_counts_a_reverted_revision_once(tmp_path: Path) -> None:
-    """Deliberate: the round is a count of distinct revisions audited, so
-    returning to an earlier revision does not raise it."""
-    from plan_tool.fingerprint import audit_input_detail_fingerprint
-    from plan_tool.review_persistence import AuditInputSnapshot
-
-    plan_path = _write_reusable_plan(tmp_path)
-    original = plan_path.read_text(encoding="utf-8")
-    _save_completeness_sidecar(
-        tmp_path, plan_path, recs=[], now=datetime(2026, 1, 1, tzinfo=timezone.utc)
-    )
-    plan_path.write_text(original + "\nEdit.\n", encoding="utf-8")
-    _save_completeness_sidecar(
-        tmp_path, plan_path, recs=[], now=datetime(2026, 1, 2, tzinfo=timezone.utc)
-    )
-    plan_path.write_text(original, encoding="utf-8")  # revert to revision A
-    back = AuditInputSnapshot.capture(plan_path, tmp_path)
-    assert audit_round_number(
-        "demo", tmp_path, plan_path,
-        plan_fingerprint=back.revision["plan_digest"],
-        detail_bundle_fingerprint=audit_input_detail_fingerprint(back),
-        audit_revision=back.revision,
-    ) == 2

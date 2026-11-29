@@ -3923,6 +3923,8 @@ def _persist_and_present_report(
                 ).as_posix()
             except ValueError:
                 plan_rel = str(path)
+            from plan_tool.locator import slug_from_filename
+
             plan_mass_snapshot = None
             plan_mass_first_step_count = None
             plan_mass_first_detail_bytes = None
@@ -3931,7 +3933,6 @@ def _persist_and_present_report(
                     compute_plan_mass_best_effort,
                     first_saved_plan_mass,
                 )
-                from plan_tool.locator import slug_from_filename
 
                 plan_mass_snapshot = compute_plan_mass_best_effort(
                     plan, path, ctx.repo_root
@@ -3952,7 +3953,6 @@ def _persist_and_present_report(
                             "detail_bundle_bytes"
                         )
             from plan_tool.completeness_report import audit_round_number
-            from plan_tool.locator import slug_from_filename as _round_slug
 
             try:
                 result_payload = (
@@ -3968,11 +3968,9 @@ def _persist_and_present_report(
                 if audited_revision is None and audit_input_snapshot is not None:
                     audited_revision = audit_input_snapshot.revision
                 round_number = audit_round_number(
-                    _round_slug(path),
+                    slug_from_filename(path),
                     ctx.repo_root,
                     path,
-                    plan_fingerprint=plan_fp,
-                    detail_bundle_fingerprint=detail_bundle_fp,
                     audit_revision=audited_revision,
                 )
             except Exception as exc:  # display only; never fail the audit
