@@ -570,7 +570,13 @@ with no audited revision (a not-sampled audit, or one saved before audited
 revisions existed). Such a report carries only fingerprints, which are a
 different identity from the audited revision; counting it would raise the
 number for an unchanged re-run. A run with no audited revision of its own
-shows the unavailable note instead of a guess.
+shows the unavailable note instead of a guess, so a displayed number is always one
+that later runs count.
+
+**Deliberately not in the key:** the source seed, the project context and the
+sibling plan paths. Editing one makes a saved audit stale for reuse, but it
+is not a revision of the plan or its detail, so a re-audit after only such an
+edit stays on the same round.
 
 **Not a monotonic counter.** The number is derived from the final reports that
 survive on disk. A terminal plan-quota run writes a report headed `round N`

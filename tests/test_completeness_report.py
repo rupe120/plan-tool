@@ -5158,6 +5158,20 @@ def test_round_number_counts_a_reverted_revision_once(tmp_path: Path) -> None:
     assert _round(tmp_path, _rev("a")) == 2
 
 
+def test_round_number_ignores_seed_context_and_sibling_digests(
+    tmp_path: Path,
+) -> None:
+    """Deliberate: those inputs make a saved audit stale for reuse but are not a
+    revision of the plan or its detail, so they are not in the round key."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"))
+    edited_inputs = {
+        **_rev("a"), "source_seed_digest": "s2",
+        "project_context_digest": "c2", "sibling_paths_digest": "p2",
+    }
+    assert _round(tmp_path, edited_inputs) == 1
+
+
 def test_round_number_requires_an_audited_revision(tmp_path: Path) -> None:
     """With no revision to key on, the number is unavailable, never guessed."""
     _round_plan(tmp_path)

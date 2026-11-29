@@ -3761,6 +3761,16 @@ def _render_grouped_report(
     return "\n".join(_g)
 
 
+def _audited_revision(qualified_result) -> Optional[dict]:
+    """The revision a final result audited; ``None`` for a not-sampled run."""
+    payload = (
+        qualified_result.as_dict()
+        if hasattr(qualified_result, "as_dict")
+        else qualified_result
+    )
+    return payload.get("audit_revision") if isinstance(payload, dict) else None
+
+
 def _persist_and_present_report(
     plan,
     path: Path,
@@ -3955,24 +3965,19 @@ def _persist_and_present_report(
             from plan_tool.completeness_report import audit_round_number
 
             try:
-                result_payload = (
-                    outcome.qualified_result.as_dict()
-                    if hasattr(outcome.qualified_result, "as_dict")
-                    else outcome.qualified_result
-                )
-                audited_revision = (
-                    result_payload.get("audit_revision")
-                    if isinstance(result_payload, dict)
-                    else None
-                )
-                if audited_revision is None and audit_input_snapshot is not None:
-                    audited_revision = audit_input_snapshot.revision
-                round_number = audit_round_number(
-                    slug_from_filename(path),
-                    ctx.repo_root,
-                    path,
-                    audit_revision=audited_revision,
-                )
+                # No snapshot fallback: a later run counts this report only if
+                # it saved an audited revision, so showing a number without
+                # one would repeat it for the next revision.
+                audited_revision = _audited_revision(outcome.qualified_result)
+                if audited_revision is None:
+                    info("audit round number unavailable (no audited revision)")
+                else:
+                    round_number = audit_round_number(
+                        slug_from_filename(path),
+                        ctx.repo_root,
+                        path,
+                        audit_revision=audited_revision,
+                    )
             except Exception as exc:  # display only; never fail the audit
                 round_number = None
                 info(f"audit round number unavailable ({type(exc).__name__})")

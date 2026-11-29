@@ -8209,8 +8209,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Look-alikes not merged:** #490 and #303 (decisions and comparisons on audit
   findings, not project questions); `list --status` (rolls up annotate
   reports); the backlog `Unpark when:` and `Gate:` lines (the existing record of
-  a question, which this reads and does not replace); #547 (a round number in
-  audit output).
+  a question, which this reads and does not replace); #547 (shipped: a round number in
+  audit output; `docs/history/backlog-decisions.md`).
 - **Origin:** 2026-11-28, owner direction in the design-recommendations
   handoff session.
 
