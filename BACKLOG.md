@@ -8274,23 +8274,37 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   are hard to follow: bullet syntax, file names and dense scope fences do not
   survive speech. A person who wants to review a seed by listening needs a
   version written for the ear. This entry documents one optional human
-  technique for producing it. Retell the seed as a story, either in a different
-  world or as a plain spoken walk-through. Open with a grounding intent: the
-  seed's purpose in one sentence and a few named tests, repeated at each
-  choice in the story, so the listener has something to weigh the choices
-  against. Pair the story with a key that maps every story element to the seed
-  section it stands for. End with a few questions the listener answers from
-  memory. The retelling serves
-  accessibility only. It is not an audit, and it produces no finding or verdict.
+  technique for producing it. The recommended style is a human story that
+  borrows only the seed's skeleton: its goal, the problems that shaped it, and
+  the questions it must answer. Set it in an everyday world with a person who
+  has a concrete aim, and have it count things a listener can picture, such
+  as kilos in a waste bin or dishes on a menu. Open with the question. State
+  the aim in the story, and attach each rule to the earlier failure that
+  caused it. Keep it short. Take no label, finding or record format from the
+  seed. Pair the story with a key that maps its elements to the seed's
+  sections and to a few named tests. End with questions the listener answers
+  from memory, each asking why a rule exists or what a count cannot say. A
+  different-world story that tracks the seed's mechanics, or a plain spoken
+  walk-through, are the alternatives the trial found less helpful. The
+  retelling serves accessibility only. It is not an audit, and it produces no
+  finding or verdict.
 - **Why:** the owner reviews seeds by listening (2026-11-29). Today a seed is
   either read on a page or not reviewed by ear at all.
 - **Evidence:** one trial, 2026-11-29, on the #548 standing-questions seed:
-  - a different-world story (a beekeeper's ledger);
+  - a different-world story close to the seed's mechanics (a beekeeper's
+    ledger);
   - a plain spoken walk-through;
-  - a two-way key from story elements to seed sections;
-  - nine after-listening questions.
+  - a human story that takes only the seed's goal, problems and questions (a
+    restaurant owner);
+  - a key from story elements to seed sections, and after-listening
+    questions for each.
 
-  The listening result is not yet recorded. That result is the gate.
+  The owner found the restaurant story the most helpful. The beekeeper story
+  kept failing in the same ways: the goal was missing, what was counted was
+  unclear, and findings such as "one high problem" meant nothing to a listener.
+  Per-question results are not recorded. Whether the owner's verdict alone
+  clears this entry's gate is the owner's decision, recorded in the
+  `plan-as-narrative` handoff.
 - **Boundary with #188 (retired 2026-08-19, do not reopen here):** the
   decisions record (`docs/history/backlog-decisions.md` § "#188") forbids a
   narrative-audit command, prompt, sidecar kind, finding source, or gates
