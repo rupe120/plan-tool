@@ -3885,6 +3885,7 @@ def _persist_and_present_report(
     open_findings: list = []
 
     report_path = None
+    round_number = None
     if not skip_sidecar_write:
         try:
             # Preserve both conceptual axes and the replayable purity-split
@@ -3950,6 +3951,19 @@ def _persist_and_present_report(
                         plan_mass_first_detail_bytes = first_mass.get(
                             "detail_bundle_bytes"
                         )
+            from plan_tool.completeness_report import audit_round_number
+            from plan_tool.locator import slug_from_filename as _round_slug
+
+            try:
+                round_number = audit_round_number(
+                    _round_slug(path),
+                    ctx.repo_root,
+                    path,
+                    plan_fingerprint=plan_fp,
+                    detail_bundle_fingerprint=detail_bundle_fp,
+                )
+            except Exception:
+                round_number = None
             report_md = build_report_md(
                 plan_title=plan.title,
                 plan_name=args.name,
@@ -3976,6 +3990,7 @@ def _persist_and_present_report(
                 qualified_result=outcome.qualified_result,
                 is_pre_apply_checkpoint=is_pre_apply_checkpoint,
                 verdict=verdict,
+                round_number=round_number,
             )
             plan_mass_payload = None
             if plan_mass_snapshot is not None:
@@ -4051,6 +4066,7 @@ def _persist_and_present_report(
                 ),
                 qualified_result=outcome.qualified_result,
                 verdict=verdict,
+                round_number=round_number,
             )
         )
         # The disposition next-steps (apply / split / re-audit) as clean

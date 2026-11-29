@@ -5026,3 +5026,107 @@ def test_authoring_tail_does_not_report_a_saved_v3_no_sibling_report_as_moved(
     }
 
     assert _tail_result_freshness(result, path=plan_path, repo_root=tmp_path) != _FRESHNESS_MOVED
+
+
+# ---------- Audit round number (#547) ----------
+
+from plan_tool.completeness_report import audit_round_number  # noqa: E402
+
+_ROUND_PLAN_TEXT = (
+    "---\ntitle: Demo\nstatus: planning\npriority: medium\n"
+    "steps:\n  - id: 1\n    title: Step one\n---\n\n# Plan\n"
+)
+
+
+def _round_plan(tmp_path: Path) -> Path:
+    plan_path = tmp_path / "1-demo.md"
+    plan_path.write_text(_ROUND_PLAN_TEXT, encoding="utf-8")
+    return plan_path
+
+
+def _save_round(
+    tmp_path: Path, day: int, *, plan_fp: str, detail_fp=None, checkpoint=False
+) -> None:
+    save_review(
+        plan_slug="demo", plan_path="1-demo.md", repo_root=tmp_path,
+        report_md=f"r{day}", recommendations=[], kind="completeness",
+        now=datetime(2026, 1, day, tzinfo=timezone.utc),
+        plan_fingerprint=plan_fp, detail_bundle_fingerprint=detail_fp,
+        is_pre_apply_checkpoint=checkpoint,
+    )
+
+
+def _round(tmp_path: Path, plan_fp: str, detail_fp=None) -> int:
+    return audit_round_number(
+        "demo", tmp_path, tmp_path / "1-demo.md",
+        plan_fingerprint=plan_fp, detail_bundle_fingerprint=detail_fp,
+    )
+
+
+def test_round_number_is_one_when_no_audit_was_saved(tmp_path: Path) -> None:
+    _round_plan(tmp_path)
+    assert _round(tmp_path, "fp-a") == 1
+
+
+def test_round_number_counts_distinct_revisions_including_the_current_one(
+    tmp_path: Path,
+) -> None:
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, plan_fp="fp-a")
+    _save_round(tmp_path, 2, plan_fp="fp-b")
+    assert _round(tmp_path, "fp-c") == 3
+
+
+def test_round_number_does_not_count_a_resaved_audit_of_unchanged_input(
+    tmp_path: Path,
+) -> None:
+    """752 of 771 measured same-input pairs were the same audit saved again, so
+    counting files would inflate the number; counting revisions does not."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, plan_fp="fp-a", detail_fp={"01.md": "h1"})
+    _save_round(tmp_path, 2, plan_fp="fp-a", detail_fp={"01.md": "h1"})
+    assert _round(tmp_path, "fp-a", {"01.md": "h1"}) == 1
+
+
+def test_round_number_counts_a_detail_only_edit_as_a_new_round(
+    tmp_path: Path,
+) -> None:
+    """A session-directed correction often edits detail prose and leaves the
+    plan body alone; that re-audit is still another round."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, plan_fp="fp-a", detail_fp={"01.md": "h1"})
+    assert _round(tmp_path, "fp-a", {"01.md": "h2"}) == 2
+
+
+def test_round_number_skips_checkpoints_and_legacy_sidecars(tmp_path: Path) -> None:
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, plan_fp="fp-a", checkpoint=True)
+    _save_round(tmp_path, 2, plan_fp="")  # pre-fingerprint legacy save
+    assert _round(tmp_path, "fp-b") == 1
+
+
+def test_build_report_md_states_the_round_and_omits_it_when_unknown() -> None:
+    kwargs = dict(
+        plan_title="T", plan_name="p", iterate_enabled=False,
+        stop_reason=None, iterations=0, applied=[], deferred=[],
+        advisory_conceptual=[], open_findings=[], grouped_report_md="G",
+    )
+    with_round = build_report_md(**kwargs, round_number=3)
+    without = build_report_md(**kwargs)
+    assert " · round 3" in with_round.splitlines()[2]
+    assert "round" not in without.splitlines()[2]
+    # Display only: the round number changes no other line of the report.
+    stripped = [
+        line.replace(" · round 3", "") for line in with_round.splitlines()
+    ]
+    assert stripped[:2] + stripped[3:] == without.splitlines()[:2] + without.splitlines()[3:]
+
+
+def test_console_summary_states_the_round_and_omits_it_when_unknown() -> None:
+    kwargs = dict(
+        plan_name="p", iterate_enabled=False, stop_reason=None, iterations=0,
+        applied=[], deferred=[], advisory_conceptual=[], open_findings=[],
+        report_path=Path("r.md"),
+    )
+    assert "  round     4" in console_summary(**kwargs, round_number=4).splitlines()
+    assert "round" not in console_summary(**kwargs)

@@ -1853,6 +1853,52 @@ def first_saved_plan_mass(
     return None
 
 
+def _audit_round_key(
+    plan_fingerprint: str, detail_bundle_fingerprint: Optional[dict]
+) -> tuple[str, str]:
+    return (
+        plan_fingerprint,
+        json.dumps(detail_bundle_fingerprint or {}, sort_keys=True),
+    )
+
+
+def audit_round_number(
+    plan_slug: str,
+    repo_root: Path,
+    plan_path: Path,
+    *,
+    plan_fingerprint: str,
+    detail_bundle_fingerprint: Optional[dict],
+) -> int:
+    """Which audit round this run is: the number of distinct plan/detail
+    revisions audited so far, counting this one.
+
+    Counts distinct (plan fingerprint, detail-bundle fingerprint) pairs among
+    the plan's saved final completeness sidecars plus the current run, not
+    saved files: re-saving or reusing an audit of unchanged input is the same
+    round. Unreadable, checkpoint and pre-fingerprint (legacy) sidecars are
+    skipped. Display only — no caller gates on it. Read-only; no Claude call."""
+    seen = {_audit_round_key(plan_fingerprint, detail_bundle_fingerprint)}
+    for candidate in list_saved_reviews(plan_slug, repo_root, plan_path=plan_path):
+        if not candidate.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
+            continue
+        try:
+            saved = load_review(candidate)
+        except ReviewLoadError:
+            continue
+        if not is_reusable_audit_sidecar(saved) or not saved.plan_fingerprint:
+            continue
+        seen.add(
+            _audit_round_key(
+                saved.plan_fingerprint,
+                saved.detail_bundle_fingerprint
+                if saved.detail_bundle_fingerprint_present
+                else None,
+            )
+        )
+    return len(seen)
+
+
 def plan_mass_to_json(mass: PlanMass) -> dict:
     """JSON-serializable projection of :class:`PlanMass`.
 
@@ -1950,6 +1996,7 @@ def build_report_md(
     qualified_result=_QUALIFIED_RESULT_UNSET,
     is_pre_apply_checkpoint: bool = False,
     verdict=ABSENT_BLOCKING_VERDICT,
+    round_number: Optional[int] = None,
 ) -> str:
     """Assemble the full markdown completeness report.
 
@@ -1990,6 +2037,8 @@ def build_report_md(
     lines.append("")
     mode = "iterate" if iterate_enabled else "audit-only"
     meta = f"`{plan_name}` · generated {ts} · mode: {mode}"
+    if round_number is not None:
+        meta += f" · round {round_number}"
     if iterate_enabled:
         meta += f" · loop stopped: {stop_reason} after {iterations} iteration(s)"
     lines.append(meta)
@@ -2279,6 +2328,7 @@ def console_summary(
     resumed_from_sampler_checkpoint: bool = False,
     qualified_result=_QUALIFIED_RESULT_UNSET,
     verdict=ABSENT_BLOCKING_VERDICT,
+    round_number: Optional[int] = None,
 ) -> str:
     """Concise multi-line terminal summary — counts + the headline
     'why' for conceptual gaps + the report path. The full detail lives
@@ -2324,6 +2374,8 @@ def console_summary(
             )
     else:
         lines.append("plan-tool: completeness audit done")
+    if round_number is not None:
+        lines.append(f"  round     {round_number}")
     if qualified_result is not _QUALIFIED_RESULT_UNSET:
         result = _qualified_result_payload(qualified_result)
         if result is None:

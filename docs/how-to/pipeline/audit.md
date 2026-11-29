@@ -554,6 +554,18 @@ the saved result nor reproduces it.
    bar-aware arm; JSON keys `stage`, `conceptual_bar_blocking_ids`,
    `audit_incomplete`, bar-aware `has_blocking_findings`.
 
+### Round number — display only
+
+The terminal summary (`  round     N`) and the saved report's header line
+(`· round N`) state which audit round this is. A round is one audit of a
+distinct plan and detail revision: the count is the distinct (plan fingerprint,
+detail-bundle fingerprint) pairs among the plan's saved final completeness
+reports plus this run. Saving or reusing an audit of unchanged input does not
+raise it, and a detail-only edit does. Checkpoints, unreadable reports and
+reports saved before fingerprints existed are skipped. The number informs the
+driver's judgment against the three exits and nothing else: it adds no round
+limit, no warning, no gate and no exit-code change.
+
 ### Saved audit evidence ledger — visible artifacts, not a decision
 
 `plan-tool convergence <name>` renders its convergence diagnosis first, then a
