@@ -219,3 +219,26 @@ Closed as **converged (low-yield)**: pass 4 and pass 5 each added only nits and 
 ### Tooling note
 
 On this machine `claude` is a wrapper that prints a usage message and exits 0; headless review uses `claude-personal`, which is an alias and so does not expand in a non-interactive shell. Put the prompt before `--allowedTools`, which otherwise consumes it as a value. A piped run reports the last stage's exit status, so read the log before trusting a clean exit.
+
+## Audit round number (#547) — review ledger
+
+*Opened 2026-11-28.*
+
+| Field | Value |
+| --- | --- |
+| Opened | 2026-11-28 |
+| Change | `completeness-audit` states `round N` in its `--iterate` summary and saved report header; a round is one audit of a distinct plan and detail revision. Display only. |
+| Branch | `direct/audit-round-number`, from `main` at `ba8b4027d` |
+| Commits | `3227bad83` feature, tests, changelog fragment, audit guide; `02691d446` backlog and history record; the pass-1 fixes follow in the commit that adds this section |
+| Checks run | Full suite at `3227bad83`: 15,524 passed, 66 skipped. Each rule's test was confirmed red with its code reverted, as were both call-site wiring tests and the stderr-note test. |
+| Reviewer | `/code-review high`, report-only |
+| Disposition | Open: pass 1 returned four nits, all dispositioned; pass 2 has not run. |
+
+### Pass 1 — findings (2026-11-28)
+
+| Finding | Disposition |
+| --- | --- |
+| 1, nit, `completeness_phases.py`: a reused audit prints no round line, though the docs say reuse does not raise the number. | `fixed` in part, `refuted` in part: with `--iterate` the sidecar write is never skipped, so reuse still prints the line (the end-to-end test sees `round 1` on an unchanged re-run). The real gap is an audit-only run that reuses a saved audit, which writes no report and prints no summary. The audit guide, changelog fragment and history record now say so. |
+| 2, nit, `completeness_phases.py`: a bare `except Exception` makes a failed round computation look like an absent one. | `fixed`: the failure prints `audit round number unavailable (<ErrorName>)` on stderr and the audit continues. A new test pins the note, an unchanged exit code and the absent line, and is red with the note removed. |
+| 3, nit, `completeness_report.py`: the plan fingerprint is captured at report time and the detail fingerprint at audit start, so the pair could disagree. | `declined`: the same capture procedure runs on every audit, so the same pair recurs on an unchanged re-run and stays one round; an in-loop plan edit is a different revision and a later round is correct. The disagreement the finding describes needs a run with no edits to capture two different values, which cannot happen. |
+| 4, nit, `completeness_report.py`: the filename suffix check overlaps the `kind` check, and every saved report is loaded on each audit. | `declined`: the suffix check is a pre-filter that avoids loading other report kinds, and `first_saved_plan_mass` uses the same one; sharing one scan between the two would add coupling for an unmeasured cost. |

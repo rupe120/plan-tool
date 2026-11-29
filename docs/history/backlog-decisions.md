@@ -522,7 +522,7 @@ bad-fix-provenance proposal is retired.
 
 ### #547 — Audit round number
 
-Shipped 2026-11-28. `completeness-audit` states `round N` in its summary and saved report; a round is one audit of a distinct plan and detail revision, not a saved file (752 of 771 measured same-input report pairs were the same audit saved again). Display only, by owner decision: **no round limit, no warning threshold, no gate, no exit-code change, and no fourth exit.** Do not add a cap to this counter; the three exits in `CLAUDE.md` remain the stopping rules. Contract: `docs/how-to/pipeline/audit.md` § "Round number — display only".
+Shipped 2026-11-28. `completeness-audit` states `round N` in its `--iterate` summary and saved report header; a round is one audit of a distinct plan and detail revision, not a saved file (752 of 771 measured same-input report pairs were the same audit saved again). Display only, by owner decision: **no round limit, no warning threshold, no gate, no exit-code change, and no fourth exit.** Do not add a cap to this counter; the three exits in `CLAUDE.md` remain the stopping rules. Contract: `docs/how-to/pipeline/audit.md` § "Round number — display only".
 
 ### #121 — Deferred-concept sign-off
 
