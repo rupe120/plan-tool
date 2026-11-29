@@ -8263,6 +8263,76 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Origin:** 2026-11-28, owner direction in the design-recommendations
   handoff session.
 
+**#549 — Document a listenable retelling of a seed or plan, for a reader who reviews by ear**
+
+- **Labels:** Route `direct`
+  · Readiness `evidence-gated` (the first listening trial must show the
+  retelling helped the reader)
+  · Tier `experienced`
+  · Principle `write-for-the-human`
+- **What:** seeds and plans are written to be read on a page. Read aloud, they
+  are hard to follow: bullet syntax, file names and dense scope fences do not
+  survive speech. A person who wants to review a seed by listening needs a
+  version written for the ear. This entry documents one optional human
+  technique for producing it. Retell the seed as a story, either in a different
+  world or as a plain spoken walk-through. Pair the story with a key that maps
+  every story element to the seed section it stands for. End with a few
+  questions the listener answers from memory. The retelling serves
+  accessibility only. It is not an audit, and it produces no finding or verdict.
+- **Why:** the owner reviews seeds by listening (2026-11-29). Today a seed is
+  either read on a page or not reviewed by ear at all.
+- **Evidence:** one trial, 2026-11-29, on the #548 standing-questions seed:
+  - a different-world story (a beekeeper's ledger);
+  - a plain spoken walk-through;
+  - a two-way key from story elements to seed sections;
+  - nine after-listening questions.
+
+  The listening result is not yet recorded. That result is the gate.
+- **Boundary with #188 (retired 2026-08-19, do not reopen here):** the
+  decisions record (`docs/history/backlog-decisions.md` § "#188") forbids a
+  narrative-audit command, prompt, sidecar kind, finding source, or gates
+  around a model retelling. The same record keeps narrative review as an
+  optional human technique. This entry stays inside that allowance. It differs
+  from #188 in purpose (a reader's access to the text, not a judgment of the
+  plan's coherence) and in having no product surface. A command that generates
+  retellings would be a product surface. It needs new evidence that reopens
+  #188's record first, and its own entry.
+- **Scope contract:**
+  - **Outcome:** a reader can follow a documented procedure to turn a seed or
+    plan into a listenable retelling with a key and after-listening questions,
+    and can see one worked example.
+  - **In scope:**
+    - a how-to page for the technique, under `docs/how-to/`;
+    - one committed worked example;
+    - a pointer from `SEED_FORMAT.md` § seed review naming the technique as
+      optional.
+  - **Out of scope / Non-goals:**
+    - any `plan-tool` command, prompt file, flag, sidecar, finding source,
+      gate or exit-code change (deliberately not, per #188);
+    - making the retelling a required step before `create`;
+    - judging a plan's coherence from the story;
+    - text-to-speech or audio generation;
+    - a template that every seed must carry.
+  - **Allowed behavior changes:** none. This is documentation only.
+  - **Allowed reorganization:** none.
+  - **Verification:**
+    - the how-to page names its reader, the action and how to tell it helped
+      (`backlog-arc-operator-workflow.md` item 4);
+    - the page states that the retelling is not an audit;
+    - the worked example's key covers every section of its source seed;
+    - the documentation readability tests pass.
+  - **Stop / defer:** if the listening trial did not help the reader, close
+    this entry with no action and record why. If a second reader or a
+    generating command is wanted, file it separately and do not widen this
+    entry.
+- **Look-alikes not merged:**
+  - #188 (retired: a narrative audit with gates and findings);
+  - #548 (the seed used in the trial, unrelated in purpose);
+  - `docs/reference/documentation-style.md` (page readability rules, not a
+    spoken form).
+- **Origin:** 2026-11-29, owner request after the listening experiment on the
+  #548 seed.
+
 **#515 — Verify public onboarding in a fresh consuming repository**
 
 - **Labels:** Route `direct`
