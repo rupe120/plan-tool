@@ -29,16 +29,17 @@ the saved audit reports that checks would count.
 
 **A question is an existing backlog entry plus two bullets.** `- **Revisit:**
 <YYYY-MM-DD>` and `- **Check:** <name> since <YYYY-MM-DD>` (or `- **Check:**
-none`). The entry's `#N` is the question's id and its heading is the question.
+none`). An entry starts at its bold `**#N — title**` line and runs to the next such
+line or heading; its `#N` is the question's id and its title is the question.
 A question is due when its revisit date is today or earlier. The date is the
 only trigger: an event trigger ("after three plans") is refused because it is a
 judgment, not an observable. The reader is keyed on the bullets, never on an
 entry's Readiness label.
 
 **The reader finds bullets structurally.** It recognizes only a line that
-starts a bullet whose bold label is exactly `Check:` or `Revisit:` inside an
-entry,
-and ignores any such line inside a fenced code block, using the repository's one
+starts a top-level bullet of an entry whose bold label is exactly `Check:` or
+`Revisit:`. It ignores nested bullets, and it ignores any such line inside a
+fenced code block, using the repository's one
 fence scanner (`review.py:fenced_spans`); it does not write a second recognizer.
 A bullet it cannot parse, or an entry that carries only one of the two bullets,
 is reported as malformed with the entry id and is never guessed at.
@@ -76,7 +77,10 @@ due question or a malformed bullet, per the repository's exit-code convention.
 - The three checks in the table, reusing the saved-report readers and the
   shared count-only round helper.
 - Migrating #540 (`findings-by-severity`) and #545 (`step-count`) as the first
-  two questions, with the revisit date set when the plan is authored.
+  two questions, with the revisit date set when the plan is authored. #540's
+  decision is folded into `risk-profile-3-advisory-effectiveness.md`, but the
+  entry stands and carries the bullets while it does. If it is removed, the
+  question moves to the entry that owns the decision.
 - The format documentation for the bullets, placed beside the backlog entry
   format in `docs/TRACKING.md`, the command's reference entry, and tests.
 

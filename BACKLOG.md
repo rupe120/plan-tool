@@ -8163,8 +8163,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   lever?) is recorded today as prose in a handoff or a backlog `Gate:` line,
   and nothing brings it back. The owner's observation (2026-11-28): such
   questions are rarely revisited, and nothing performs the tests. A standing
-  question carries an id, the date asked, a revisit trigger, and, where one
-  exists, a countable check over saved artifacts. A read-only command lists the
+  question carries an id, a revisit date, and a countable check over saved
+  artifacts, or the statement that no check exists. A read-only command lists the
   questions that are due and prints each check's result.
 - **Why:** the handoff's own "watch the next two or three plans" items (#540,
   the overengineering checkpoints) have no owner and no reminder. Both gaps
@@ -8190,10 +8190,10 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   - **Outcome:** an operator runs one command and sees which standing questions
     are due, each with the saved-artifact count its check produced, or the
     statement that the question has no countable check and needs a person.
-  - **In scope:** the question record fields (id, asked date, revisit trigger,
-    optional check); the read-only listing; countable checks over saved
-    artifacts only, such as rounds per plan, finding counts by severity,
-    planned-test counts; migrating #540 as the first question; tests.
+  - **In scope:** the `Revisit:` and `Check:` bullets and their reader; the
+    read-only `questions` listing; the three checks over saved artifacts only
+    (audit rounds, findings by severity, step count); migrating #540 and #545
+    as the first two questions; tests.
   - **Out of scope / Non-goals:** a check of any semantic property (whether a
     question "changed the design", whether a plan is over-engineered); model
     calls; any gate, exit code or `should_continue` input; closing a question
@@ -8213,13 +8213,13 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     prose it is meant to replace.
 - **Look-alikes not merged:** #490 and #303 (decisions and comparisons on audit
   findings, not project questions); `list --status` (rolls up annotate
-  reports); the backlog `Unpark when:` and `Gate:` lines (the existing record of
-  a question, which this reads and does not replace); #547 (shipped: a round number in
+  reports); the backlog `Unpark when:` and `Gate:` lines (the existing prose
+  record of a question, which the reader does not read or replace); #547 (shipped: a round number in
   audit output; `docs/history/backlog-decisions.md`).
 - **Origin:** 2026-11-28, owner direction in the design-recommendations
   handoff session.
 - **Seed:** `docs/implementation-plans/plan-seeds/standing-questions.md`
-  (authored 2026-11-29; not yet audited by `create`).
+  (authored 2026-11-29).
 
 **#515 — Verify public onboarding in a fresh consuming repository**
 
