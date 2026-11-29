@@ -8266,8 +8266,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 **#549 — Document a listenable retelling of a seed or plan, for a reader who reviews by ear**
 
 - **Labels:** Route `direct`
-  · Readiness `evidence-gated` (the first listening trial must show the
-  retelling helped the reader)
+  · Readiness `decision-needed` (whether the owner's verdict that the trial
+  helped clears the gate, or whether correct answers from memory and a seed
+  problem found are also required)
   · Tier `experienced`
   · Principle `write-for-the-human`
 - **What:** seeds and plans are written to be read on a page. Read aloud, they
