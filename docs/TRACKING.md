@@ -22,7 +22,7 @@ closed id stays citable.
 | --- | --- | --- |
 | Record future work | Add an entry to `BACKLOG.md` | [Which file does my entry go in?](#which-file-does-my-entry-go-in) |
 | Record behavior that is wrong today | Add an entry to `BUG_BACKLOG.md` | [Which file does my entry go in?](#which-file-does-my-entry-go-in) |
-| Keep a question that is not yet work, with dated notes | Add a section to `QUESTIONS.md` | [Which file does my entry go in?](#which-file-does-my-entry-go-in) |
+| Keep a design or architecture question that is not yet work, with dated notes | Add a section to `QUESTIONS.md` | [Which file does my entry go in?](#which-file-does-my-entry-go-in) |
 | Preserve a settled decision | Record it in the historical decision record | [The life of an item](#the-life-of-an-item) |
 | Choose direct delivery or a plan | Classify its route before authoring | [Direct implementation vs. plan-tool plan](#direct-implementation-vs-plan-tool-plan) |
 | Turn a backlog item into a plan | Write its seed and retain the scope contract | [How to author a new plan](#how-to-author-a-new-plan) |
@@ -553,7 +553,11 @@ a clearly-broken behavior, that's a signal the entry belongs in
 ### A question that is not yet work
 
 [`QUESTIONS.md`](../QUESTIONS.md) is not a third list of work. It holds a
-question about something that might become a backlog item, before it is one:
+design or architecture question that is worth pondering or needs evidence
+before it can be decided, about something that might become a backlog item.
+It is deliberately not for operational-flow questions ("should we run another
+code review", "is this ready to merge"); the file's "What belongs here" section
+is the one authority for admission, and nothing in `plan-tool` checks it:
 
 - One section per question, with a running dated record of what was
   learned. The file's header states the shape and the rules.
