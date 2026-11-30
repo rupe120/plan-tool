@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-11-30 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 5 — Add Q1 and Q2 to `QUESTIONS.md` and document the convention
 
 <!-- plan-tool:detail-format-version: 1 -->
