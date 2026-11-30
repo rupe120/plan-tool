@@ -481,9 +481,8 @@ def _strip_frontmatter(text: str) -> str:
     against LLM-authored seed/draft/annotation text that never passes through
     the strict parser at all, and a model's own trailing whitespace on a
     closing ``---`` must not make its real sections invisible. A caller whose
-    *same* text is also strictly re-parsed moments later (e.g. ``reprocess``)
-    is responsible for keeping the two checks in agreement itself, since only
-    that caller knows the two will run back-to-back on the same file.
+    *same* text is also strictly re-parsed moments later must judge the strict
+    body instead: ``parser.plan_has_unmatched_opening_fence`` for a plan.
     """
     lines = text.splitlines(keepends=True)
     if not lines or lines[0].strip() != "---":

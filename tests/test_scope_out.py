@@ -14,6 +14,7 @@ import yaml
 from tests.seed_fixtures import NONE_GUARDRAILS
 
 import plan_tool.scope_out as scope_out
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES
 from plan_tool.create import CreateError, validate_from_existing_seed
 from plan_tool.detail_artifacts import DetailFormatError
 from plan_tool.parser import _coerce_enums, parse_plan
@@ -2587,6 +2588,18 @@ def test_scope_out_step_still_accepts_carved_id_keyword(tmp_path):
     assert len(_seed_files(tmp_path)) == 1
     # Single-step seed filename shape is unchanged by the set widening.
     assert result.seed_path.name == "spin-carved-second.md"
+
+
+def test_scope_out_judges_the_strict_body_when_the_lenient_split_hides_a_fence(tmp_path):
+    # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
+    # no unclosed fence; the strict body parse_plan reads ends in one (see tests/test_parser.py).
+    path = _write_plan_file(tmp_path, _safe_four_step_plan())
+    path.write_text(LENIENT_MISSES_STRICT_CATCHES, encoding="utf-8")
+
+    with pytest.raises(NarrowError, match="unmatched opening code fence"):
+        scope_out_step(
+            path, carved_id=2, repo_root=tmp_path, allow_scope_out=True, yes=True
+        )
 
 
 def test_scope_out_rejects_unmatched_fence_before_seed_or_narrow(tmp_path):

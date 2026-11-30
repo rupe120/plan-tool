@@ -104,7 +104,6 @@ from plan_tool.scope_fence import (
     _FENCE_OPEN_RE,
     _SECTION_PLACEHOLDER_RE,
     _is_placeholder_section,
-    _strip_frontmatter,
     collapse_intent_to_one_line,
     extract_h2_sections,
     extract_plan_guardrails,
@@ -146,6 +145,7 @@ from plan_tool.parser import (
     _split_frontmatter,
     parse_body_sections,
     parse_plan,
+    reject_unmatched_plan_fence,
     split_plan_document,
     write_plan,
 )
@@ -446,14 +446,11 @@ class DetailError(Exception):
 def _reject_unmatched_plan_fence(plan_path: Path) -> None:
     """Stop detail publication before an unclosed plan fence truncates scope."""
     try:
-        text = plan_path.read_text(encoding="utf-8")
+        reject_unmatched_plan_fence(
+            plan_path, error=DetailError, action="authoring detail"
+        )
     except OSError:
         return
-    if _fenced_code_spans(_strip_frontmatter(text)).unmatched_opening is not None:
-        raise DetailError(
-            f"{plan_path}: unmatched opening code fence; add a matching closing fence "
-            "before authoring detail."
-        )
 
 
 # --- A/B prompt-mode text (combined = legacy default, split = lifted-out) ---

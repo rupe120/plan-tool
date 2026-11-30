@@ -45,7 +45,6 @@ from plan_tool.claude_errors import (
     reset_rate_limit_resume_command_provider,
     set_rate_limit_resume_command_provider,
 )
-from plan_tool.scope_fence import _fenced_code_spans, _strip_frontmatter
 from plan_tool.pathutil import literal_path
 from plan_tool.locator import (
     PlanToolContext,
@@ -59,6 +58,7 @@ from plan_tool.parser import (
     UnsupportedPlanFormatVersionError,
     ValidationError,
     parse_plan,
+    plan_has_unmatched_opening_fence,
 )
 from plan_tool.plan_merge_guard import NO_REMOTE, check_plan_merged, default_branch_name
 from plan_tool.project_config import branch_awareness_enabled, branch_prefixes, require_merged_plan
@@ -1048,7 +1048,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     except OSError as exc:
         error(f"{path}: could not read plan file: {exc}")
         return 2
-    if _fenced_code_spans(_strip_frontmatter(plan_text)).unmatched_opening is not None:
+    if plan_has_unmatched_opening_fence(plan_text):
         error(
             f"{path}: unmatched opening code fence; add a matching closing fence "
             "before running this plan."
@@ -1642,7 +1642,7 @@ def _cmd_run_sweep(
         # for the sweep.
         try:
             text = plan_path.read_text(encoding="utf-8")
-            if _fenced_code_spans(_strip_frontmatter(text)).unmatched_opening is not None:
+            if plan_has_unmatched_opening_fence(text):
                 error(
                     f"{plan_path}: unmatched opening code fence; add a matching "
                     "closing fence before running this plan."
