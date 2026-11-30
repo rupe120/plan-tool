@@ -8163,47 +8163,54 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   lever?) is recorded today as prose in a handoff or a backlog `Gate:` line,
   and nothing brings it back. The owner's observation (2026-11-28): such
   questions are rarely revisited, and nothing performs the tests. A standing
-  question carries an id, the date asked, a revisit trigger, and, where one
-  exists, a countable check over saved artifacts. A read-only command lists the
+  question carries an id, a revisit date, and a countable check over saved
+  artifacts, or the statement that no check exists. A read-only command lists the
   questions that are due and prints each check's result.
 - **Why:** the handoff's own "watch the next two or three plans" items (#540,
   the overengineering checkpoints) have no owner and no reminder. Both gaps
   matter: nothing tracks the list, and nothing runs the counts.
-- **Evidence:** the 2026-11-25 observations in
-  `handoffs/design-recommendations.md` § "Observations on whether the
-  checkpoints work" had to be measured by hand from git and transcripts, and
+- **Evidence:** the 2026-11-25 observations in the design-recommendations
+  handoff (indexed in `handoffs/README.md`), § "Observations on whether the
+  checkpoints work", had to be measured by hand from git and transcripts, and
   the 2026-11-28 #303 and #490 checks were each a one-off script.
-- **Shape (owner decision, 2026-11-29): A, no new store.** A question is a
-  heading-anchored `Check:` bullet on an `evidence-gated` backlog entry, next to
-  its existing `Gate:` line; the questions stay in `BACKLOG.md`.
-  - **Premise corrected 2026-11-29:** no existing command reads backlog
-    entries (`BACKLOG.md` appears in `plan_tool/` only in prompt text and the
-    roadmap modules; no subcommand parses entries). Shape A therefore still
-    needs one new read-only reader. What it avoids is a second store.
-  - **Constraint for the seed:** the check names a query from a closed set the
-    tool ships (for example rounds per plan, findings by severity, planned-test
-    counts), never an arbitrary command. Settle that set in the seed; do not
-    add a check kind without a named question that needs it.
-  - Still to settle in the seed: the exact `Check:` and revisit-trigger syntax,
-    and whether the reader is a new verb or a section of an existing one.
+- **Shape (owner decisions, 2026-11-30): the shared `QUESTIONS.md`.** A
+  question is one `## Q<N> — <question>` section of `QUESTIONS.md` at the
+  repository root, the file #550 defines. A section carries #550's `Added:`,
+  `Why ask:` and `Status:` lines, and this entry adds three optional plain
+  lines: `Revisit:`, `Check:` and `Backlog:`. The command lists a section only
+  when it is `Status: open` and has a `Revisit:` date; it reads no note.
+  `BACKLOG.md` is never read. Reverses the 2026-11-29 decision (shape A, bullets on backlog
+  entries), which is not built and is not a fallback.
+  - **Constraint:** the check names a query from a closed set the tool ships,
+    never an arbitrary command; no check kind is added without a named
+    question that needs it. The seed
+    (`docs/implementation-plans/plan-seeds/standing-questions.md`) fixes the
+    set, the `QUESTIONS.md` section syntax and the new `questions` verb.
 - **Scope contract:**
   - **Outcome:** an operator runs one command and sees which standing questions
     are due, each with the saved-artifact count its check produced, or the
     statement that the question has no countable check and needs a person.
-  - **In scope:** the question record fields (id, asked date, revisit trigger,
-    optional check); the read-only listing; countable checks over saved
-    artifacts only, such as rounds per plan, finding counts by severity,
-    planned-test counts; migrating #540 as the first question; tests.
+  - **In scope:** the optional `Revisit:`, `Check:` and `Backlog:` lines of
+    #550's `QUESTIONS.md` sections and the reader of them; the
+    read-only `questions` listing; the three checks over saved artifacts only
+    (audit rounds, findings by severity, step count) and the count-only
+    round helper factored out of `audit_round_number` that the first check
+    needs; migrating #540 and #545 as Q1 and Q2; tests.
   - **Out of scope / Non-goals:** a check of any semantic property (whether a
     question "changed the design", whether a plan is over-engineered); model
     calls; any gate, exit code or `should_continue` input; closing a question
-    or filing a backlog entry automatically; a scheduler, cron or notification
+    or filing a backlog entry automatically; any second store beside
+    `QUESTIONS.md`, any read of `BACKLOG.md`, and any change to #550's
+    `Added:`, `Why ask:`, `Status:` or `### Notes` rules, which this entry only
+    reads; a scheduler, cron or notification
     (due is computed when the command runs); making the question list a
     pipeline stage that blocks `create`, `detail` or `run` (deliberately not:
     a questions list is advisory, and a blocking stage would be the refused
     gate on a semantic property); a fourth exit.
   - **Allowed behavior changes:** one new read-only command or listing section.
-  - **Allowed reorganization:** none.
+  - **Allowed reorganization:** only factoring the round-counting loop in
+    `audit_round_number` into a count-only helper that both it and the
+    `audit-rounds` check call; no other change to #547's code.
   - **Verification:** a fixture question past its revisit date is listed as
     due with its check result; one before it is not; a question with no check
     says so and reports no number; running the command changes no file and no
@@ -8213,14 +8220,15 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     prose it is meant to replace.
 - **Look-alikes not merged:** #490 and #303 (decisions and comparisons on audit
   findings, not project questions); `list --status` (rolls up annotate
-  reports); the backlog `Unpark when:` and `Gate:` lines (the existing record of
-  a question, which this reads and does not replace); #547 (shipped: a round number in
+  reports); the backlog `Unpark when:` and `Gate:` lines (the existing prose
+  record of a question, which the reader does not read or replace; a question
+  that has a `Gate:` keeps it and gains a `QUESTIONS.md` section); #547 (shipped: a round number in
   audit output; `docs/history/backlog-decisions.md`).
 - **Origin:** 2026-11-28, owner direction in the design-recommendations
   handoff session.
 - **Seed:** `docs/implementation-plans/plan-seeds/standing-questions.md`
-  (authored 2026-11-29; code claims verified against HEAD, not yet audited by
-  `create`). Ships after #547 merges.
+  (authored 2026-11-29, revised 2026-11-30 for the shared `QUESTIONS.md`; its
+  code claims were last checked against HEAD on 2026-11-30).
 
 **#549 — Document a listenable retelling of a seed or plan, for a reader who reviews by ear**
 
@@ -8336,13 +8344,16 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   and to see a question's history build up as it is reviewed. The question
   needs that history in front of whoever answers it.
 - **Entry shape:**
-  - heading `## Q<number>: <the question>`;
+  - heading `## Q<number> — <the question>` (an em dash, the form #548's
+    reader matches);
   - `Added:` the date, `Why ask:` one line, `Status:` one of `open`,
     `answered` or `promoted to #N`;
   - a `### Notes` list of dated, append-only lines. A note is never
     rewritten. Free text, never parsed.
 - **Rules:**
-  - The question and its notes live in exactly one place. When a question
+  - The question and its notes live in exactly one place. A section whose
+    `Backlog:` line names an entry is an index and revisit record for that
+    entry's decision, not a copy of it. When a question
     becomes work, its notes move into the new backlog entry as provenance. The
     inbox entry keeps its heading, `Status: promoted to #N` and a pointer, and
     loses its notes. Promotion is the one case where notes leave an entry.
@@ -8369,17 +8380,19 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
       and a row in § "Choose a work record", each naming it as the home for a
       question that is not yet an entry;
     - the first questions, moved in by hand from handoffs and notes. Only
-      a question that has no backlog entry qualifies; one that already is an
-      entry, such as #540, stays there.
+      a question that has no backlog entry qualifies. #540 and #545 enter
+      through #548 as sections whose `Backlog:` line names their entry, and
+      that entry keeps the decision.
   - **Out of scope / Non-goals:**
     - any `plan-tool` command, flag, prompt, sidecar or exit-code change
       (deliberately not: the first version is a file and a habit);
     - a model call in the tool to answer a question (a product surface,
       refused by #188's retirement without new evidence);
     - parsing, validating or scoring notes or answers;
-    - revisit dates, counts or checks (that is #548, over existing backlog
-      entries);
-    - a second list of questions that also exist as backlog entries;
+    - revisit dates, counts or checks and any reader of them (that is #548,
+      which adds optional lines to these sections and reads them);
+    - a second list of questions that also exist as backlog entries (a section
+      with a `Backlog:` line points at its entry and does not restate it);
     - reminders, scheduling or notification.
   - **Allowed behavior changes:** none. This is a file and a documentation
     pointer.
@@ -8396,9 +8409,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     designed from how the file was used, and do not widen this entry. A command
     that calls the assistant needs its own entry and a check against #188.
 - **Look-alikes not merged:**
-  - #548 (questions about existing entries, with a revisit date and a count;
-    this inbox holds questions before any entry exists, and they never share a
-    store);
+  - #548 (the optional `Revisit:`, `Check:` and `Backlog:` lines and the
+    read-only `questions` command over this same file; this entry defines the
+    file and adds no reader);
   - #549 (a listenable retelling, unrelated in purpose);
   - #188 (retired: a narrative audit, which is the boundary a hand-over
     command would meet);
