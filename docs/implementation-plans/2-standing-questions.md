@@ -95,6 +95,7 @@ steps:
   depends_on_notes:
     1: Supplies the count-only round helper behind `audit-rounds`.
     2: 'Supplies the parsed `Check: <name> since <date>` value each check receives.'
+  detail: docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md
   description: 'Add the three closed-set checks to `plan_tool/questions.py`: `audit-rounds`,
     `findings-by-severity` and `step-count`. Each is defined over the saved final
     completeness reports of the plans whose earliest saved report is dated on or after
