@@ -787,6 +787,10 @@ def load_manifest_plan_paths(
         data = json.loads(mf.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ManifestError(f"invalid JSON in {mf}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ManifestError(
+            f"{mf} top-level must be a JSON object, got {type(data).__name__}"
+        )
     raw = data.get("plans", [])
     if not isinstance(raw, list):
         raise ManifestError(
