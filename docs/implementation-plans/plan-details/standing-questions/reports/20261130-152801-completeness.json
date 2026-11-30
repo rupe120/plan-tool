@@ -1,0 +1,201 @@
+{
+  "version": 4,
+  "plan_slug": "standing-questions",
+  "plan_path": "docs/implementation-plans/2-standing-questions.md",
+  "created_at": "2026-11-30T15:28:01Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "df42f4f98ab062453e5adc7807c580da5348a7125753cae217887950a311e22f",
+  "code_fingerprint": {
+    "BACKLOG.md": "05c9e2f85a0e18acf531ca0186ec94f3e70ab0afe97095000699f26543a46d11",
+    "CAPABILITIES.md": "4b95fd93ab660304f7cf50b1d155c92bb3aca47ed8f2252ac7e96196e2a44933",
+    "QUESTIONS.md": "a465d57a2b1092d78559749c49b7434073fd79779005a21ac9777e2322d41bb7",
+    "docs/TRACKING.md": "6db346445b8476697b01c93f7e48cc41ea1db40d0462c83da0bc7ecbbac37282",
+    "docs/reference/commands.md": "d731845f455189dcbba60fb426884c4991e7e8070cd0abba52b9ffffa548c3c1",
+    "plan_tool/cli/app.py": "9c4c1aae80dedb869768f78b8ab29e0b9e3ffe98887fb0fdc4e18f79e126dc77",
+    "plan_tool/cli/parser.py": "b925f6fb15af4b387c31d0178952d0322b49cff49b10cef34ac2f1432d082d45",
+    "plan_tool/completeness_report.py": "66722af6818a6bbab648e6a31a8efb10e786db5b757d5687b3866e3dc1e8defc",
+    "tests/test_completeness_report.py": "96b7c9c682780ec5964da9c870d30cca44efcec3fdcf3fa9a2ddad9033f551f8"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/standing-questions/01-split-counting-loop-out-audit-round.md": "8586aa98903c19b54b98a5863ba9a30ec9e5dca789df069c4c802c4fe5355c13",
+    "docs/implementation-plans/plan-details/standing-questions/02-create-plan-tool-questions-py-questions.md": "1a96a4a04f11fb4b7bebcaeb461b0a47f0e502dba31b0233e8b95945d8b2bc85",
+    "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md": "8a85335419cf371b1e417c5cbf34abe5b6125e071cde333f0e1b41dc9987fe37",
+    "docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md": "b47a3fc0177e214e75b255520b4066b8befee963c4fd0c5324edcfb813a0de3d",
+    "docs/implementation-plans/plan-details/standing-questions/05-first-two-questions-questions-md.md": "13c7a5335f8c189b4b85c9f034a5e489f0111f754447d68342d4ca0750865811",
+    "docs/implementation-plans/plan-details/standing-questions/06-update-backlog-md-that-work-has-shipped.md": "e0c61112e73312e89c14ebc4621d727daaa98ef7f583b232bd0c45f0d490de06"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Standing Questions\n\n`standing-questions` \u00b7 generated 2026-11-30T15:28:01Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[owner-supplied-dates]` [confidence: limited]: Step 5 (`Add the first two questions to QUESTIONS.md and document the convention`) needs a revisit date and `since` dates from the owner, and tells the executor to stop and ask if they are missing. The plan has no earlier point where those dates are collected, so a `run` that reaches step 5 halts every time. The seed says the opposite: \"The revisit date is set when the plan is authored.\" Step 5 says: \"a revisit date and `since` dates that the owner supplies before this step runs (the executor must not choose them; if they are missing it stops and asks the owner, and says so)\". Neither the plan body nor the Acceptance criteria say where the three dates live (Q1 revisit, Q1 `since`, Q2 `since`). The Q2 revisit date is not named at all, though Q2 needs one to be tracked. The result is a mid-run stall or an executor-chosen date. Step 5's detail does say \"If any are missing\u2026 edit nothing\", so the stop is safe. The gap is that the dates have no recorded home.\n  - Fix: Record the Q1 and Q2 revisit and `since` dates in the plan body or step 5's detail before `run` starts. Name Q2's revisit date explicitly. Keep step 5's stop-and-ask rule only as the fallback for dates that are still missing.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-31ba3b96]` [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-e182bb40]` [confidence: limited]: The plan's `## Acceptance criteria` names `plan_mass`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step2-granularity-merge-03c4c638]` [confidence: limited]: Steps 2 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/questions.py', 'tests/test_questions.py']).\n\n## Suggested next steps\n\n- `plan-tool completeness-audit standing-questions --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Standing Questions\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Files coherence\n\n- INFO: step 5 detail cites `docs/cli/questions.md` resembling declared `QUESTIONS.md` (typo/stale path?)\n\n### Data contract\n\n_Persisted data shapes in code and `DATA_CONTRACT.md` have drifted. Update the named contract section before treating the plan as complete._\n\n- MEDIUM `[data-contract-input-savedreview-created-at]` [confidence: limited]: docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md:## Input cites `SavedReview.created_at`, but `SavedReview.created_at` lacks a matching HEAD code-location anchor.\n- MEDIUM `[data-contract-input-savedreview-recommendations]` [confidence: limited]: docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md:## Input cites `SavedReview.recommendations`, but `SavedReview.recommendations` lacks a matching HEAD code-location anchor.\n- MEDIUM `[data-contract-input-savedreview-plan-mass]` [confidence: limited]: docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md:## Input cites `SavedReview.plan_mass`, but `SavedReview.plan_mass` lacks a matching HEAD code-location anchor.\n- MEDIUM `[data-contract-input-telemetry-cmd-py]` [confidence: limited]: docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md:## Input cites `telemetry_cmd.py`, but code anchor path `telemetry_cmd.py` does not exist.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[owner-supplied-dates]` [confidence: limited]: Step 5 (`Add the first two questions to QUESTIONS.md and document the convention`) needs a revisit date and `since` dates from the owner, and tells the executor to stop and ask if they are missing. The plan has no earlier point where those dates are collected, so a `run` that reaches step 5 halts every time. The seed says the opposite: \"The revisit date is set when the plan is authored.\" Step 5 says: \"a revisit date and `since` dates that the owner supplies before this step runs (the executor must not choose them; if they are missing it stops and asks the owner, and says so)\". Neither the plan body nor the Acceptance criteria say where the three dates live (Q1 revisit, Q1 `since`, Q2 `since`). The Q2 revisit date is not named at all, though Q2 needs one to be tracked. The result is a mid-run stall or an executor-chosen date. Step 5's detail does say \"If any are missing\u2026 edit nothing\", so the stop is safe. The gap is that the dates have no recorded home.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `plan_mass`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Steps 2 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/questions.py', 'tests/test_questions.py']).\n\n### Suggested next steps\n\n- `plan-tool reconcile-plan-walk standing-questions` \u2014 interactively review the finding(s) the iterate loop left open.\n- `plan-tool completeness-audit standing-questions --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-1e58297e",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 5 (`Add the first two questions to QUESTIONS.md and document the convention`) needs a revisit date and `since` date",
+      "body": "Step 5 (`Add the first two questions to QUESTIONS.md and document the convention`) needs a revisit date and `since` dates from the owner, and tells the executor to stop and ask if they are missing. The plan has no earlier point where those dates are collected, so a `run` that reaches step 5 halts every time. The seed says the opposite: \"The revisit date is set when the plan is authored.\" Step 5 says: \"a revisit date and `since` dates that the owner supplies before this step runs (the executor must not choose them; if they are missing it stops and asks the owner, and says so)\". Neither the plan body nor the Acceptance criteria say where the three dates live (Q1 revisit, Q1 `since`, Q2 `since`). The Q2 revisit date is not named at all, though Q2 needs one to be tracked. The result is a mid-run stall or an executor-chosen date. Step 5's detail does say \"If any are missing\u2026 edit nothing\", so the stop is safe. The gap is that the dates have no recorded home.",
+      "suggested_action": "Record the Q1 and Q2 revisit and `since` dates in the plan body or step 5's detail before `run` starts. Name Q2's revisit date explicitly. Keep step 5's stop-and-ask rule only as the fallback for dates that are still missing.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "owner-supplied-dates",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step3-data-contract-cea406f4",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 3,
+      "title": "Stale Input contract reference `SavedReview.created_at`",
+      "body": "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md:## Input cites `SavedReview.created_at`, but `SavedReview.created_at` lacks a matching HEAD code-location anchor.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-savedreview-created-at",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step3-data-contract-c6d7b611",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 3,
+      "title": "Stale Input contract reference `SavedReview.recommendations`",
+      "body": "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md:## Input cites `SavedReview.recommendations`, but `SavedReview.recommendations` lacks a matching HEAD code-location anchor.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-savedreview-recommendations",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step3-data-contract-6b3009d7",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 3,
+      "title": "Stale Input contract reference `SavedReview.plan_mass`",
+      "body": "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md:## Input cites `SavedReview.plan_mass`, but `SavedReview.plan_mass` lacks a matching HEAD code-location anchor.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-savedreview-plan-mass",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step4-data-contract-2dbd8766",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 4,
+      "title": "Stale Input contract reference `telemetry_cmd.py`",
+      "body": "docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md:## Input cites `telemetry_cmd.py`, but code anchor path `telemetry_cmd.py` does not exist.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-telemetry-cmd-py",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 2,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 2,
+    "failed_or_malformed_pass_count": 0
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "f2ac67ba99c96c054174190d2e471adfcd82487d222302491c4985092f61196a",
+    "detail_bundle_digest": "15b5f97f41aa69766578ac02a103c5851b5c1ed0ee0882d60d3c83229605bd61",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/01-split-counting-loop-out-audit-round.md",
+        "state": "present",
+        "digest": "8586aa98903c19b54b98a5863ba9a30ec9e5dca789df069c4c802c4fe5355c13"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/02-create-plan-tool-questions-py-questions.md",
+        "state": "present",
+        "digest": "1a96a4a04f11fb4b7bebcaeb461b0a47f0e502dba31b0233e8b95945d8b2bc85"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md",
+        "state": "present",
+        "digest": "8a85335419cf371b1e417c5cbf34abe5b6125e071cde333f0e1b41dc9987fe37"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md",
+        "state": "present",
+        "digest": "b47a3fc0177e214e75b255520b4066b8befee963c4fd0c5324edcfb813a0de3d"
+      },
+      {
+        "step_id": 5,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/05-first-two-questions-questions-md.md",
+        "state": "present",
+        "digest": "13c7a5335f8c189b4b85c9f034a5e489f0111f754447d68342d4ca0750865811"
+      },
+      {
+        "step_id": 6,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/06-update-backlog-md-that-work-has-shipped.md",
+        "state": "present",
+        "digest": "e0c61112e73312e89c14ebc4621d727daaa98ef7f583b232bd0c45f0d490de06"
+      }
+    ],
+    "source_seed_digest": "66ac1319bcf5c6eb9146244f282c7bd4a0db85100517217875cd0264de83050e",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}
