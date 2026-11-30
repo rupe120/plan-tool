@@ -111,7 +111,7 @@ steps:
     `list_saved_reviews`, `load_review`) and the same eligibility filter the round
     count uses, so a pre-apply checkpoint is never counted. `audit-rounds` returns
     one number per plan from the count-only helper in step 1. `findings-by-severity`
-    returns a count per severity per plan from saved recommendations. `step-count`
+    returns the first and latest count per severity per plan from saved recommendations. `step-count`
     returns the first and latest committed step count per plan from the saved `plan_mass`
     snapshot, read for reporting only. A plan in the cohort whose reports cannot supply
     a check''s input is omitted and counted, never estimated; a plan with no eligible
@@ -306,7 +306,7 @@ whose earliest saved report is dated on or after the `since` date. The plans are
 | Check | Counts | Source | Shown as |
 | --- | --- | --- | --- |
 | `audit-rounds` | distinct audited plan and detail revisions per plan | a count-only helper factored out of #547's `audit_round_number`; it inherits that number's display-only limits (not monotonic, reports with no audited revision skipped) | one number per plan |
-| `findings-by-severity` | findings per severity in each plan's saved final reports | saved recommendations | a count per severity, per plan |
+| `findings-by-severity` | findings per severity in each plan's first and latest saved final reports | saved recommendations | first and latest count per severity, per plan |
 | `step-count` | committed step count in each plan's saved final reports | saved `plan_mass`, read for reporting only, inside #238's fence | first and latest count per plan |
 
 `audit_round_number` cannot be called read-only: it requires the current run's

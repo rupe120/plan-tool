@@ -216,7 +216,8 @@ class AuditRoundsRow:
 @dataclass(frozen=True)
 class FindingsBySeverityRow:
     slug: str
-    by_severity: dict[str, int]
+    first: dict[str, int]
+    latest: dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -283,9 +284,12 @@ def _audit_rounds_row(
 def _findings_row(
     slug: str, reviews: list[SavedReview], repo_root: Path, plan_path: Path
 ) -> Optional[FindingsBySeverityRow]:
-    # Newest report only: summing rounds would count a persisting finding once per round.
-    counts = Counter(rec.severity for rec in reviews[-1].recommendations)
-    return FindingsBySeverityRow(slug, dict(sorted(counts.items())))
+    # First and latest report, never a sum: summing rounds would count a persisting
+    # finding once per round, and the pair shows the trajectory.
+    def counts(review: SavedReview) -> dict[str, int]:
+        return dict(sorted(Counter(rec.severity for rec in review.recommendations).items()))
+
+    return FindingsBySeverityRow(slug, counts(reviews[0]), counts(reviews[-1]))
 
 
 def _mass_step_count(saved: SavedReview) -> Optional[int]:

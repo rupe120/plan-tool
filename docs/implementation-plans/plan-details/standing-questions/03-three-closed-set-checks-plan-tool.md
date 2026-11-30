@@ -56,7 +56,7 @@ The owner reads standing questions to decide whether a design is working. Today 
 **Per-check aggregation (detail owns these choices):**
 
 - **`audit-rounds`:** one `int` per plan from `saved_audit_revision_count`. A count of `0` (eligible sidecars exist but none carries an audited revision) means the plan cannot supply the input, so it is omitted.
-- **`findings-by-severity`:** read the newest eligible sidecar only, the plan's final state, not a sum across rounds (summing would count the same unresolved finding once per round). Return a count per severity string present. An empty recommendation list is a measured zero, not an omission. Because every eligible sidecar has a recommendation list, this check omits no plan in practice. Keep the omission path anyway, since the result shape is shared.
+- **`findings-by-severity`:** read the earliest and the newest eligible sidecar, never a sum across rounds (summing would count the same unresolved finding once per round). Return `first` and `latest`, each a count per severity string present, so the trajectory is visible. An empty recommendation list is a measured zero, not an omission. Because every eligible sidecar has a recommendation list, this check omits no plan in practice. Keep the omission path anyway, since the result shape is shared.
 - **`step-count`:** `first` is `step_count` from the earliest eligible sidecar whose `plan_mass` is a dict with an `int` `step_count`. `latest` is the same from the newest. A plan with no such sidecar (all legacy) is omitted. The two values may be equal. Read for reporting only, with no threshold.
 
 **Suggested shape (one way):**
@@ -88,7 +88,7 @@ All in `tests/test_questions.py`. Build sidecars in `tmp_path` by mirroring the 
 - `test_all_plans_omitted_is_not_no_plans_yet` — every matched plan lacks the input: the result keeps `matched == N`, lists N omitted, and `no_plans_yet` is false.
 - `test_audit_rounds_returns_one_count_per_plan` — two plans with distinct revision counts return those numbers, matching `saved_audit_revision_count`.
 - `test_audit_rounds_omits_plan_with_no_audited_revision` — the zero-count plan is in `omitted_slugs`.
-- `test_findings_by_severity_counts_final_report_only` — an older report with extra findings does not change the counts. This pins the not-summed-across-rounds choice.
+- `test_findings_by_severity_reports_first_and_latest_report_not_a_sum` — the first report's counts and the latest report's counts are returned separately, and nothing is summed.
 - `test_findings_by_severity_empty_recommendations_is_a_zero_row_not_an_omission` — a final report with no findings is a counted row.
 - `test_step_count_reports_first_and_latest_committed_count` — a plan whose count changes across reports returns both numbers.
 - `test_legacy_sidecar_without_plan_mass_is_omitted_and_counted_for_step_count` — an all-legacy plan is omitted for `step-count` and still counted in `matched`, while `audit-rounds` still counts it.
@@ -103,7 +103,7 @@ Green-before-done gate: every case above must be green before the step finishes.
 ## Acceptance criteria
 
 - `run_check("audit-rounds", since, repo_root)` returns per-plan counts equal to `saved_audit_revision_count` for each matched plan.
-- `run_check("findings-by-severity", ...)` returns severity counts from each plan's newest eligible sidecar.
+- `run_check("findings-by-severity", ...)` returns first and latest severity counts from each plan's earliest and newest eligible sidecars.
 - `run_check("step-count", ...)` returns `first` and `latest` committed step counts, and omits a legacy-only plan while counting it in `matched`.
 - A plan before `since`, and a plan not in the manifest, appear in no result.
 - With no qualifying plan, `no_plans_yet` is true; with all matched plans omitted, it is false and the omitted slugs are listed.

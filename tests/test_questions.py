@@ -361,7 +361,8 @@ def test_pre_apply_checkpoint_is_never_counted_or_dated(tmp_path):
     _save(tmp_path, "p", BEFORE, revision="cp", checkpoint=True, mass=_mass(9))
     _save(tmp_path, "p", AFTER, revision="a", recs=[_rec(1, "high")], mass=_mass(3))
     assert _run("audit-rounds", tmp_path).rows[0].rounds == 1
-    assert _run("findings-by-severity", tmp_path).rows[0].by_severity == {"high": 1}
+    row = _run("findings-by-severity", tmp_path).rows[0]
+    assert (row.first, row.latest) == ({"high": 1}, {"high": 1})
     step = _run("step-count", tmp_path).rows[0]
     assert (step.first, step.latest) == (3, 3)  # the checkpoint's date and mass are ignored
 
@@ -423,19 +424,21 @@ def test_audit_rounds_omits_plan_with_no_audited_revision(tmp_path):
     assert (r.matched, r.omitted_slugs) == (2, ("b",))
 
 
-def test_findings_by_severity_counts_final_report_only(tmp_path):
-    """Summing rounds would count a persisting finding once per round."""
+def test_findings_by_severity_reports_first_and_latest_report_not_a_sum(tmp_path):
+    """Summing rounds would count a persisting finding once per round; first and
+    latest shows the trajectory without that double count."""
     _manifest(tmp_path, "p")
     _save(tmp_path, "p", AFTER, revision="a", recs=[_rec(1, "high"), _rec(2, "high"), _rec(3, "low")])
     _save(tmp_path, "p", (2026, 3, 6), revision="b", recs=[_rec(1, "high")])
-    assert _run("findings-by-severity", tmp_path).rows[0].by_severity == {"high": 1}
+    row = _run("findings-by-severity", tmp_path).rows[0]
+    assert row.first == {"high": 2, "low": 1} and row.latest == {"high": 1}
 
 
 def test_findings_by_severity_empty_recommendations_is_a_zero_row_not_an_omission(tmp_path):
     _manifest(tmp_path, "p")
     _save(tmp_path, "p", AFTER)
     r = _run("findings-by-severity", tmp_path)
-    assert r.omitted_slugs == () and r.rows[0].by_severity == {}
+    assert r.omitted_slugs == () and (r.rows[0].first, r.rows[0].latest) == ({}, {})
 
 
 def test_step_count_reports_first_and_latest_committed_count(tmp_path):
