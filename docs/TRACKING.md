@@ -21,6 +21,7 @@ closed id stays citable.
 | --- | --- | --- |
 | Record future work | Add an entry to `BACKLOG.md` | [Which file does my entry go in?](#which-file-does-my-entry-go-in) |
 | Record behavior that is wrong today | Add an entry to `BUG_BACKLOG.md` | [Which file does my entry go in?](#which-file-does-my-entry-go-in) |
+| Keep a question that is not yet work, with dated notes | Add a section to `QUESTIONS.md` | [Which file does my entry go in?](#which-file-does-my-entry-go-in) |
 | Preserve a settled decision | Record it in the historical decision record | [The life of an item](#the-life-of-an-item) |
 | Choose direct delivery or a plan | Classify its route before authoring | [Direct implementation vs. plan-tool plan](#direct-implementation-vs-plan-tool-plan) |
 | Turn a backlog item into a plan | Write its seed and retain the scope contract | [How to author a new plan](#how-to-author-a-new-plan) |
@@ -524,6 +525,15 @@ current code is wrong but unresolved:
   fire today but will under a foreseeable change).
 - Race conditions, leaked resources, non-atomic writes,
   mis-reported run-log fields, silent fallbacks that mask errors.
+
+**[`QUESTIONS.md`](../QUESTIONS.md)** holds a question about something
+that might become a backlog item, before it is one:
+
+- One section per question, with a running dated record of what was
+  learned. The file's header states the shape and the rules.
+- A question that is already work is an entry in one of the two lists
+  above, not a section here. When a question becomes work, its notes
+  move into the new entry.
 
 **Decision rule when unsure:**
 
