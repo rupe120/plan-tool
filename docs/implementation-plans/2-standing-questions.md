@@ -182,8 +182,7 @@ steps:
     Before writing Q1 and Q2, confirm that `BACKLOG.md` still has #540 and #545; if
     one was removed or renumbered, name the entry that now owns its decision in the
     `Backlog:` line. Add `## Q1 — <question>` for #540, with `Check: findings-by-severity
-    since <date>`, `Backlog: #540` and a `Revisit:` date and a `since` date for each of Q1 and Q2 (four values) that the owner supplies before this step runs (the executor must not choose them; if they are
-    missing it stops and asks the owner, and says so); a date in the future is acceptable,
+    since <date>`, `Backlog: #540` and a `Revisit:` date and a `since` date for each of Q1 and Q2, supplied by the owner on 2026-11-30: `since` 2026-12-01 and `Revisit:` 2027-01-15 for both questions (the executor must not change them; if they are ever missing it stops and asks the owner, and says so); a date in the future is acceptable,
     so a question that is not yet due at landing is fine. Add `## Q2 — <question>`
     for #545, with `Check: step-count since <date>` and `Backlog: #545`. Use the entry
     shape the file''s header defines, with dated notes in the past tense. Run `plan-tool

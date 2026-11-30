@@ -24,7 +24,7 @@ Steps 2 to 4 ship the reader, the three checks and the command, but the real `QU
 
 ## Input
 
-- **Owner-supplied values (required before any edit):** a `Revisit:` date and a `since` date for each of Q1 and Q2 (four values). If any are missing, the executor must stop, say it is waiting on the owner for them, and edit nothing. A future date is fine, so a question that is not yet due at landing is acceptable.
+- **Owner-supplied values (required before any edit):** a `Revisit:` date and a `since` date for each of Q1 and Q2 (four values). The owner supplied them on 2026-11-30: `since` 2026-12-01 and `Revisit:` 2027-01-15 for both Q1 and Q2. If any are missing, the executor must stop, say it is waiting on the owner for them, and edit nothing. A future date is fine, so a question that is not yet due at landing is acceptable.
 - **Step 2 output:** `plan_tool/questions.py` parses sections and reports each near-miss as malformed. Read the landed label spellings and date formats from the module and the file header. The landed names win over any name in this detail.
 - **Step 3 output:** the `CHECKS` table in `plan_tool/questions.py`. The valid names are `audit-rounds`, `findings-by-severity` and `step-count`.
 - **Step 4 output:** the `plan-tool questions` command and its generated `docs/cli/questions.md`. The command's flags and output wording come from `plan_tool/cli/questions_cmd.py`, not from this detail.
