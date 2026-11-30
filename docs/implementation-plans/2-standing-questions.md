@@ -98,7 +98,7 @@ steps:
     input is omitted and counted, never estimated. The result states how many plans
     matched, and with none it says there are no plans yet. Detail owns how a plan''s
     date comes from its saved reports, how each check aggregates across rounds, and
-    which plans qualify at the edges. The checks write nothing and print no verdict.
+    which plans qualify at the edges. The checks write nothing and print no verdict. A due date is a checkpoint, not a deadline: nothing closes, promotes or changes when it passes.
     Tests build saved sidecars in `tmp_path` and cover: a plan before `since` excluded,
     a legacy sidecar with no `plan_mass` omitted and counted for `step-count`, no
     matching plans giving the explicit "no plans yet" result, and each check returning
@@ -174,9 +174,10 @@ steps:
     optional lines, the closed check table and the date-only trigger beside the `QUESTIONS.md`
     pointer in `docs/TRACKING.md`, which is where the file is already described. Add
     the command''s entry to `docs/reference/commands.md`. Add a `changelog.d` fragment
-    for the new command. Nothing is deleted: the header''s `Review on 2026-12-30`
-    rule stays and is now satisfied by the added questions. Detail owns whether that
-    line is removed once they are added, and `BACKLOG.md` is untouched. Verification,
+    for the new command. Nothing is deleted: the header''s `Checkpoint on 2026-12-30`
+    paragraph stays as a prompt to look, not a verdict, and the questions added here
+    do not count toward it, because they are moved in at landing. `BACKLOG.md` is
+    untouched. Verification,
     since this step has no production code and the test-authoring gate keys on `change_type`:
     run `plan-tool questions` and confirm the two questions parse with no malformed
     report; run `plan-tool validate`; run `uv run pytest tests/cli/test_cli_reference.py
