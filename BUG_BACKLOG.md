@@ -665,7 +665,7 @@ Durable re-open conditions for retired items are recorded in
 
 ## MINOR
 
-### Candidate consolidation: ~12 independent copies of the same "reject unmatched opening code fence" check (unverified — needs identity check before any merge)
+### Candidate consolidation: 11 dedicated "reject unmatched opening code fence" guards, two groups of three identical shapes (identity checked 2026-11-30)
 
 - **Files:** `plan_tool/launcher.py`, `detail.py`, `review.py`, `renderer.py`,
   `scope_out.py`, `reprocess.py`, `create.py`, `annotate_render.py`,
@@ -728,10 +728,46 @@ Durable re-open conditions for retired items are recorded in
   (3) note any site that is deliberately scoped to a subset of modes/callers
   (e.g. `launcher.py`'s guard fires only for `mode in MUTATING_MODES`) as a
   do-not-merge look-alike, not an oversight to fix by merging.
-- **Approach:** direct, once the identity check above is done and produces a
-  real mergeable set — do not merge on resemblance alone.
-- **Route:** plan · **Readiness:** evidence-gated · **Tier:** experienced.
-  **Reopen condition:** the AST-normalized identity check this repo's consolidation rule requires has run and its count and the do-not-merge look-alikes are recorded here. Triaged 2026-11-30: 10 private `_reject_unmatched_*` functions are still present (`detail`, `jira`, `launcher`, `renderer`, `reprocess` x2, `review_persistence`, `review`, `roadmap`, `scope_out`); no identity check has run.
+- **Approach:** direct. The identity check is done: only the two groups of three are
+  identical, so merge no further than that without the strict-boundary decision below.
+- **Identity check (2026-11-30):** an AST pass over `plan_tool/` found 29 functions
+  that reference `.unmatched_opening`; 11 are dedicated guards, and the other
+  18 consume the scan for other purposes (section extraction, `parse_questions`,
+  the `cli/` commands and similar) and are not guards. The 11 guards were
+  normalized by erasing docstrings, function and parameter names, annotations,
+  and the raised exception class and message. They fall into 7 shapes:
+  - **Group A, 3 identical** (text argument, lenient `scope_fence._strip_frontmatter`):
+    `annotate_render.reject_unmatched_annotation_fence`,
+    `reprocess._reject_unmatched_fence`,
+    `review_persistence._reject_unmatched_audit_fence`.
+  - **Group B, 3 identical** (path argument, reads the file, lenient strip):
+    `launcher._reject_unmatched_plan_fence`, `renderer._reject_unmatched_plan_fence`,
+    `scope_out._reject_unmatched_plan_fence`.
+  - **Do-not-merge look-alikes, each its own shape:** `detail._reject_unmatched_plan_fence`
+    (swallows `OSError` and returns), `create.reject_unmatched_create_fence`
+    (accepts a precomputed `fence_scan`), `jira._reject_unmatched_handoff_fence`
+    (keyword-only, no frontmatter strip because the caller passes the body),
+    `review._reject_unmatched_plan_fence` and `reprocess._reject_unmatched_plan_fence`
+    (the *strict* `parser._split_frontmatter` boundary; the reprocess one also
+    converts `ParseError`).
+  - **The strict-versus-lenient disagreement reproduces:** for a plan whose closing
+    `---` line has a trailing space, the lenient splitter yields a body and reports an
+    unmatched fence, and the strict splitter raises `ParseError` ("no closing
+    fence"). Group A and Group B are lenient, so each can pass its guard and then
+    fail a strict reparse with the wrong message.
+  - **Inner filter** (`any(start <= x.start() < end for ...)` over fenced spans): found
+    in `parser._is_outside_spans` (a function, used twice), `detail._matches_outside_fences`,
+    and inline in `reprocess.py` (~214), `jira.py` (~2093) and `create.py` (~8343).
+    `create.py` (~8394) is the inverse (inside, not outside) and stays separate.
+    These bodies were not AST-compared; the shape is a one-line idiom.
+  - **Not compared:** the checks embedded inline in `cmd_run`, `_cmd_run_sweep`,
+    `cmd_detail` and `cmd_scope_review`, which sit inside functions of 50 to 212 lines.
+  - Correction to the Files list: `roadmap.py` has no dedicated guard, and the earlier
+    "~12" count is 11.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+  Decision first: the home and contract of one shared strict guard (which
+  module, how the exception type is supplied, and how the seven lenient sites
+  take on the strict boundary's `ParseError` wording).
 - **Origin:** 2026-09-02/03, `/code-review high` rounds 2, 4, and 5 on the
   fence-guard-class fix (`be28de96` onward). Round 5 independently
   reconfirmed the same `launcher.py`/`detail.py`/`scope_out.py` disagreement
