@@ -665,7 +665,7 @@ Durable re-open conditions for retired items are recorded in
 
 ## MINOR
 
-### Candidate consolidation: 11 dedicated "reject unmatched opening code fence" guards, two groups of three identical shapes (identity checked 2026-11-30)
+### Candidate consolidation: the lenient text-guard group and the inner "outside fenced spans" idiom (strict plan-body boundary shipped 2026-11-30)
 
 - **Files:** `plan_tool/launcher.py`, `detail.py`, `review.py`, `renderer.py`,
   `scope_out.py`, `reprocess.py`, `create.py`, `annotate_render.py`,
@@ -728,8 +728,7 @@ Durable re-open conditions for retired items are recorded in
   (3) note any site that is deliberately scoped to a subset of modes/callers
   (e.g. `launcher.py`'s guard fires only for `mode in MUTATING_MODES`) as a
   do-not-merge look-alike, not an oversight to fix by merging.
-- **Approach:** direct. The identity check is done: only the two groups of three are
-  identical, so merge no further than that without the strict-boundary decision below.
+- **Approach:** direct, if ever unparked.
 - **Identity check (2026-11-30):** an AST pass over `plan_tool/` found 29 functions
   that reference `.unmatched_opening`; 11 are dedicated guards, and the other
   18 consume the scan for other purposes (section extraction, `parse_questions`,
@@ -764,10 +763,20 @@ Durable re-open conditions for retired items are recorded in
     `cmd_detail` and `cmd_scope_review`, which sit inside functions of 50 to 212 lines.
   - Correction to the Files list: `roadmap.py` has no dedicated guard, and the earlier
     "~12" count is 11.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-  Decision first: the home and contract of one shared strict guard (which
-  module, how the exception type is supplied, and how the seven lenient sites
-  take on the strict boundary's `ParseError` wording).
+- **Shipped 2026-11-30:** the strict-boundary half. `parser.plan_has_unmatched_opening_fence`
+  and `parser.reject_unmatched_plan_fence` replace the private plan guards in `launcher`,
+  `renderer`, `scope_out` and `detail` (which keeps its `OSError` pass-through), the inline
+  checks in `cli/run_cmd.py` (both) and `cli/authoring.py`, and the audit plan site in
+  `review_persistence`. `review.py` and the `reprocess` plan-text guard were already strict
+  and are unchanged; `cli/scope_review_cmd.py` already split strictly.
+- **Remaining, deliberately not merged:** Group A (`annotate_render`, `reprocess._reject_unmatched_fence`,
+  `review_persistence._reject_unmatched_audit_fence`) judges seed and annotation text that
+  never passes the strict parser, so it stays lenient on purpose; a shared helper would take
+  the exception type and the full message, which is the same two lines. The inner idiom
+  stays a one-line expression at its five sites.
+- **Route:** direct · **Readiness:** parked · **Tier:** experienced.
+  **Unpark when:** a fourth caller of the lenient text guard appears, or one of the inner
+  idiom's copies diverges and causes a defect.
 - **Origin:** 2026-09-02/03, `/code-review high` rounds 2, 4, and 5 on the
   fence-guard-class fix (`be28de96` onward). Round 5 independently
   reconfirmed the same `launcher.py`/`detail.py`/`scope_out.py` disagreement
