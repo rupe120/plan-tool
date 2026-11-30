@@ -869,14 +869,14 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** 2026-11-30, `/code-review high` on the #548 branch, whose diff against a stale local `main` included #547's shipped code; filed here because the code is outside #548's scope.
 
-### A `.plan-tool/plans.json` whose top level is not an object raises `AttributeError` instead of `ManifestError`
+### A malformed `plans.json` in any ancestor directory stops every command, even when the project's own manifest is valid
 
-- **Files:** `plan_tool/locator.py:load_manifest_plan_paths` (its callers include `list_plans_from_manifest` and the `questions` command); tests in `tests/test_locator.py`.
-- **Symptom:** a manifest containing `[]` (or any non-object JSON value) passes `json.loads` and then fails at `data.get("plans", [])` with `AttributeError: 'list' object has no attribute 'get'`. Reproduced 2026-11-30 with `{repo}/.plan-tool/plans.json` set to `[]`. Every other malformed manifest raises `ManifestError`, which callers catch and print as one `error:` line. This one escapes as a traceback.
-- **Fix:** after `json.loads`, raise `ManifestError` when `data` is not a `dict`, naming the file and the type found, as the existing `"plans"` list check does. Add a test for a top-level list and a top-level string. Check the other `plans.json` readers for the same `.get` pattern before closing.
-- **Approach:** direct.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** 2026-11-30, `/code-review high` on the `questions` command branch; outside that change, so filed here.
+- **Files:** `plan_tool/locator.py:_score_candidate` (calls `load_manifest_plan_paths` for each walk-up `.git` candidate) and `build_plan_tool_context`; tests in `tests/test_locator.py`.
+- **Symptom:** with `/anc/.git` and a `/anc/.plan-tool/plans.json` that is malformed (for example `[]`), and `/anc/proj/.git` with a valid manifest, `plan-tool list` run in `/anc/proj` fails with `error: /anc/.plan-tool/plans.json top-level must be a JSON object, got list`. Reproduced 2026-11-30. The failure is a clean error since the non-object fix; before it, the same input was an `AttributeError`. Either way the project's own valid manifest is never used.
+- **Fix:** decide whether candidate scoring treats a malformed manifest as a score of zero (so another candidate can win and the error surfaces only for the selected root), or skips that candidate and says so. Pin the chosen behavior with the ancestor case above, and with a malformed manifest in the selected root, which must still be an error.
+- **Approach:** direct, once the scoring behavior is chosen.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+- **Origin:** 2026-11-30, `/code-review high` on the non-object manifest fix.
 
 ## ROADMAP
 

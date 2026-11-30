@@ -91,6 +91,16 @@ class TestQuestionsEndToEnd:
         assert rc == 1
         assert "error: plan manifest rejected" in out.err
 
+    @pytest.mark.parametrize("body", ["[]", '"oops"'])
+    def test_non_object_manifest_is_one_error_line_not_a_traceback(self, tmp_path, capsys, body):
+        root = _repo(tmp_path, DUE_WITH_CHECK)
+        (root / ".plan-tool").mkdir()
+        (root / ".plan-tool" / "plans.json").write_text(body, encoding="utf-8")
+        rc, out = _run(root, capsys)
+        assert rc == 1
+        assert "top-level must be a JSON object" in out.err or "top-level must be a JSON object" in out.out
+        assert "Traceback" not in out.err
+
     def test_manifest_failure_still_prints_the_other_questions_and_the_malformed_list(
         self, tmp_path, capsys
     ):

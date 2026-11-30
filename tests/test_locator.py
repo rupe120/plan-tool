@@ -440,6 +440,17 @@ class TestManifestErrors:
         with pytest.raises(ManifestError, match="invalid JSON"):
             load_manifest_plan_paths(tmp_path, manifest_path=mf)
 
+    @pytest.mark.parametrize("value", [[], "oops", 3, None])
+    def test_non_object_top_level_raises_manifest_error_not_attribute_error(
+        self, tmp_path: Path, value: object
+    ) -> None:
+        """A manifest that is valid JSON but not an object is a ManifestError, so
+        callers print one error line instead of a traceback."""
+        mf = tmp_path / "m.json"
+        mf.write_text(json.dumps(value), encoding="utf-8")
+        with pytest.raises(ManifestError, match="top-level must be a JSON object"):
+            load_manifest_plan_paths(tmp_path, manifest_path=mf)
+
     def test_non_list_plans_raises(self, tmp_path: Path) -> None:
         mf = tmp_path / "m.json"
         mf.write_text(json.dumps({"plans": "oops"}), encoding="utf-8")
