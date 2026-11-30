@@ -4,7 +4,8 @@
 
 This page holds the rules for tracking work: how an idea or a bug gets
 written down, how it's labeled, how someone picks it up, and how it gets
-closed. The work itself lives in two lists:
+closed. The work itself lives in two lists (a question that is not yet work lives in
+[`QUESTIONS.md`](../QUESTIONS.md)):
 
 - **[`BACKLOG.md`](../BACKLOG.md)**: forward-looking work, plus the board,
   the priority bands, and the routing arcs that say what to pick next.
@@ -499,8 +500,9 @@ each place work is tracked:
 
 ## Which file does my entry go in?
 
-Plan-tool tracks two separate lists. Pick the right one before
-writing the entry — moving entries between files later is cheap
+Plan-tool tracks two separate lists of work. Pick the right one before
+writing the entry (a question that is not yet work goes in
+[`QUESTIONS.md`](#a-question-that-is-not-yet-work)) — moving entries between files later is cheap
 but introduces churn.
 
 **`BACKLOG.md`** holds entries where shipping nothing
@@ -526,15 +528,6 @@ current code is wrong but unresolved:
 - Race conditions, leaked resources, non-atomic writes,
   mis-reported run-log fields, silent fallbacks that mask errors.
 
-**[`QUESTIONS.md`](../QUESTIONS.md)** holds a question about something
-that might become a backlog item, before it is one:
-
-- One section per question, with a running dated record of what was
-  learned. The file's header states the shape and the rules.
-- A question that is already work is an entry in one of the two lists
-  above, not a section here. When a question becomes work, its notes
-  move into the new entry.
-
 **Decision rule when unsure:**
 
 - "If I shipped the code as-is and a user filed an issue against
@@ -556,6 +549,17 @@ The two files differ in metadata shape too:
 If you find yourself writing Effort + Risks + Approach prose for
 a clearly-broken behavior, that's a signal the entry belongs in
 `BUG_BACKLOG.md` and the prose is over-shaped for what's needed.
+
+### A question that is not yet work
+
+[`QUESTIONS.md`](../QUESTIONS.md) is not a third list of work. It holds a
+question about something that might become a backlog item, before it is one:
+
+- One section per question, with a running dated record of what was
+  learned. The file's header states the shape and the rules.
+- A question that is already work is an entry in `BACKLOG.md` or
+  `BUG_BACKLOG.md`, not a section here. When a question becomes work, its
+  notes move into the new entry.
 
 ## Direct implementation vs. plan-tool plan
 

@@ -19,9 +19,9 @@ Status: <status>
 - <YYYY-MM-DD>: <what was learned, in the past tense>
 ````
 
-`<status>` is one of `open`, `answered` or `promoted to #<N>`. The three
-optional lines `Revisit:`, `Check:` and `Backlog:` are read by the `questions`
-listing once #548 ships; this file does not need them.
+`<status>` is one of `open`, `answered` or `promoted to #<N>`. Three
+optional plain lines, `Revisit:`, `Check:` and `Backlog:`, are reserved. Nothing
+parses them yet, and a section does not need them.
 
 ## Rules
 
@@ -31,20 +31,27 @@ listing once #548 ships; this file does not need them.
 - When a question becomes work, its notes move into the new backlog entry as
   provenance. The section here keeps its heading, `Status: promoted to #<N>`
   and a pointer, and loses its notes. Promotion is the one case where notes
-  leave a section.
+  leave a section that stays.
 - Notes are dated, append-only and written in the past tense. A note is never
-  rewritten, and it is free text that no tool parses.
+  rewritten, and it is free text that no tool parses. The only deletions are
+  promotion, which moves a section's notes out, and removing the whole section.
 - An answered question stays, with `Status: answered` and a final dated note,
   until the owner removes it. Removing deletes the whole section. Move an
   answer worth keeping to its durable home first.
-- A question number is the next integer and is never reused.
+- A question number is one more than the number on the `Last number issued:`
+  line below, and that line is updated when a question is added. A number is
+  never reused, even after its section is removed.
 - Find the open questions with `grep -n '^Status: open$' QUESTIONS.md`. A
   status is a line that is only `Status: <value>`, which is why the shape above
   never writes a literal status.
 - To have a question answered, ask a coding session to read that section,
   notes included. Nothing in `plan-tool` does this.
+- Remove the `_(no questions yet)_` line when the first section is added, and
+  restore it when the last section is removed.
 - This file is not a place to keep finished work.
 
 ## Questions
+
+Last number issued: 0
 
 _(no questions yet)_
