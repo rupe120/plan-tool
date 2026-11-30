@@ -773,6 +773,10 @@ Durable re-open conditions for retired items are recorded in
   the two policies differ and are left as they are); `cli/scope_review_cmd.py` already split strictly.
   The lenient plan readers (`extract_plan_guardrails`, `reground.py`, `create.py`) still read
   the lenient body, which is why the guard refuses a plan unclosed in either body.
+  Plan-level fence guards that still judge one split, left as they were (each was already
+  one-split before this change): strict only in `review.py` (reconcile), `cli/scope_review_cmd.py`,
+  `grounding.py`, `reprocess.py` and `create.py` (~8331); lenient only in `roadmap_gates.py`
+  and `annotate_render.py`. A plan unclosed in only the other split passes those guards.
 - **Remaining, deliberately not merged:** Group A (`annotate_render`, `reprocess._reject_unmatched_fence`,
   `review_persistence._reject_unmatched_audit_fence`) judges seed and annotation text that
   never passes the strict parser, so it stays lenient on purpose; a shared helper would take
