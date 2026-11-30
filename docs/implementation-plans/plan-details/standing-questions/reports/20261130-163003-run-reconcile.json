@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "plan_slug": "standing-questions",
+  "plan_path": "docs/implementation-plans/2-standing-questions.md",
+  "created_at": "2026-11-30T16:30:03Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "91e36d2fdcb0240a48c28c388627ad6bea3c468d605cdabc45865b4f4bed9f9c",
+  "code_fingerprint": {
+    "BACKLOG.md": "d2d69e9ac157f47950319a3c1b3c71570689c8f562d4a6a715fa6c6bc650894d",
+    "CAPABILITIES.md": "a6cd8204bb73c4012d594758a77448e81d66e32caad839e9fa42882061d9dd34",
+    "QUESTIONS.md": "524e0b0177038163eabe7339be634b03c79df470556ffdafdc822f17c2c9e541",
+    "docs/TRACKING.md": "b66dc884fe124940bf56a4bcbb34fd294698b474cdfb16de066c69878c4b38e9",
+    "docs/cli/questions.md": "5cefe4f29f1e097fba7dc0b532c936555e230c570931b90a7ea2aa308bc18a21",
+    "docs/reference/commands.md": "b6553dbf608aca5e9288ff2813bcecc035afd7833c2d7ed6d08e3f282ae25fd6",
+    "plan_tool/cli/app.py": "b7f4728974c7d1286395868af23624db27980573650d7b800ef39c269dd29b2b",
+    "plan_tool/cli/parser.py": "3060a44615b1503b3c2a09ba833d814903b5722248c2021ab81ab8aa36ec1b8a",
+    "plan_tool/cli/questions_cmd.py": "632c1119ee84f7c6500cb2e656de337cd8671f4d55693bfffc28748bf88da59b",
+    "plan_tool/completeness_report.py": "a42d5b1c4ebed0f5e0d8fa6076ae7a930b864d6b85c7f590bbd97adb090e4e47",
+    "plan_tool/questions.py": "4757dec957e9169a0a1efc32cea741e42aee1370f9133b993ad0c6fcd307b72e",
+    "tests/cli/test_questions_cmd.py": "5fe6eda0950823a9e3aeba599b79d56509aa284b15ea982f8e99d345574093de",
+    "tests/test_completeness_report.py": "fa0e0206fe66ccfbfa94e2753592299730c49f8e0ace7a712edbf4b3ad436a2d",
+    "tests/test_questions.py": "2b04c947fcd4590e819033be789e7e881c8472b48d5260702648f73c940d87f9"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 5 of 5 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}

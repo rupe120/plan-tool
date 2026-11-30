@@ -51,7 +51,7 @@ Today nothing parses `QUESTIONS.md`; its header says the `Revisit:`, `Check:` an
 - **Value grammar (a fixed set; the reader never guesses):**
   - `Status:` is `open`, `answered`, or `promoted to #<N>`.
   - `Revisit:` is a `YYYY-MM-DD` date.
-  - `Check:` is `none`, or one of `audit-rounds`, `findings-by-severity`, `step-count`, optionally followed by `since <YYYY-MM-DD>`. `none` takes no `since`.
+  - `Check:` is `none`, or one of `audit-rounds`, `findings-by-severity`, `step-count` followed by `since <YYYY-MM-DD>`. A named check without `since` is malformed. `none` takes no `since`.
   - `Backlog:` is `#<N>` or `none`.
   - Confirm this grammar against the plan body before coding. If the plan's step 3 format text differs, the plan wins, and the difference goes back to the plan instead of being patched silently here.
 - **Malformed (reported by id, never guessed at).** A section is malformed when any of these holds:

@@ -44,10 +44,10 @@ The owner reads standing questions to decide whether a design is working. Today 
 
 **Required (not free to vary):**
 
-- **One date rule.** A plan's date is the `created_at` of its earliest eligible sidecar, converted to a UTC `datetime.date`. All three checks use it. A plan qualifies when that date is `>= since` (inclusive).
+- **One date rule.** A plan's date is the `created_at` of its earliest eligible sidecar that parses, converted to a UTC `datetime.date`. All three checks use it. A plan qualifies when that date is `>= since` (inclusive).
 - **Plans come from the manifest only.** Use `load_manifest_plan_paths`. Do not glob the plans directory, and do not require the plan file to exist on disk. A path not in the manifest is never counted, which is how archived or removed plans stay out.
 - **Shared eligibility.** One private loader returns a plan's eligible `SavedReview` objects oldest-first. Date, `audit-rounds` input, severity counts, and step counts all derive from it or from step 1's helper. A pre-apply checkpoint or other ineligible sidecar must never reach a check.
-- **Undated plans are skipped, not omitted.** A plan with no eligible sidecar, or whose earliest eligible `created_at` does not parse, has no date. It is neither matched nor omitted. Failing the filter is not a missing input.
+- **Undated plans are skipped, not omitted.** A plan with no eligible sidecar, or none whose `created_at` parses, has no date. An unparseable earliest `created_at` falls back to the next parseable one. It is neither matched nor omitted. Failing the filter is not a missing input.
 - **Matched counts before omission.** `matched` is the number of plans that qualify by manifest and date. `omitted` is how many of those lack the check's input. Report both. `0 matched` yields the explicit "no plans yet" state, and `0 matched, N omitted` is impossible by definition, so name the reading as `matched == N omitted == N`, which means all matched plans were omitted. Do not merge the two states.
 - **Omit, never estimate.** A plan that cannot supply the input is listed in `omitted_slugs`. No default or fallback value stands in for it.
 - **Read-only.** No write, no `mkdir`, no backend call. Do not import `plan_tool.shell`, `plan_tool.launcher`, `plan_tool.backend` or `plan_tool.cli`.
@@ -83,7 +83,7 @@ All in `tests/test_questions.py`. Build sidecars in `tmp_path` by mirroring the 
 - `test_plan_not_in_manifest_is_never_counted` — an archived or removed plan with reports on disk is absent from every result.
 - `test_pre_apply_checkpoint_is_never_counted_or_dated` — a checkpoint sidecar neither supplies the date nor adds a round, a severity count, or a step count.
 - `test_ineligible_sidecar_is_skipped_not_omitted` — a plan with only ineligible sidecars is undated: `matched` excludes it and `omitted_slugs` does not list it.
-- `test_unparseable_created_at_leaves_plan_undated` — the earliest sidecar's bad date skips the plan rather than raising.
+- `test_unparseable_first_created_at_falls_back_to_the_next_parseable` — a bad earliest date falls back to the next parseable one, and a plan where none parse is undated rather than raising.
 - `test_no_matching_plans_gives_no_plans_yet` — an empty manifest and an all-too-early manifest both give `matched == 0` and `no_plans_yet` true, for each check.
 - `test_all_plans_omitted_is_not_no_plans_yet` — every matched plan lacks the input: the result keeps `matched == N`, lists N omitted, and `no_plans_yet` is false.
 - `test_audit_rounds_returns_one_count_per_plan` — two plans with distinct revision counts return those numbers, matching `saved_audit_revision_count`.
