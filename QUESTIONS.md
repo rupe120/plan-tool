@@ -25,8 +25,8 @@ Status: <status>
 ````
 
 `<status>` is one of `open`, `answered` or `promoted to #<N>`. Three
-optional plain lines, `Revisit:`, `Check:` and `Backlog:`, are reserved. Nothing
-parses them yet, and a section does not need them.
+optional plain lines, `Revisit:`, `Check:` and `Backlog:`, are read by
+`plan-tool questions`, and a section does not need them.
 
 ## Rules
 
@@ -62,6 +62,30 @@ parses them yet, and a section does not need them.
 
 ## Questions
 
-Last number issued: 0
+Last number issued: 2
 
-_(no questions yet)_
+## Q1 — Does audit-visible tier context change anything, or was the bundle the lever?
+
+Added: 2026-11-30
+Why ask: BACKLOG #540 waits on evidence for whether the plan's declared tier moves the audit.
+Status: open
+Revisit: 2027-01-15
+Check: findings-by-severity since 2026-12-01
+Backlog: #540
+
+### Notes
+
+- 2026-11-30: Moved in from the #540 decision record.
+
+## Q2 — Does a concrete count on a plan show a reason to ask whether it is overengineered?
+
+Added: 2026-11-30
+Why ask: BACKLOG #545 waits on replay evidence for its complexity-review criteria.
+Status: open
+Revisit: 2027-01-15
+Check: step-count since 2026-12-01
+Backlog: #545
+
+### Notes
+
+- 2026-11-30: Moved in from the #545 decision record.

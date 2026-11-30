@@ -560,6 +560,16 @@ question about something that might become a backlog item, before it is one:
 - A question that is already work is an entry in `BACKLOG.md` or
   `BUG_BACKLOG.md`, not a section here. When a question becomes work, its
   notes move into the new entry.
+- Three optional plain lines are read by `plan-tool questions`, each on its
+  own line: `Revisit: <YYYY-MM-DD>`, `Check: <name> since <YYYY-MM-DD>` (or
+  `Check: none`, meaning a person decides) and `Backlog: #<N>`. `Revisit:` and
+  `Check:` appear together.
+- The check is a name from a closed table, never a command: `audit-rounds`,
+  `findings-by-severity` and `step-count`. Each counts saved completeness
+  reports of manifest-listed plans from the `since` date.
+- The trigger is a date and nothing else, computed when the command runs. A
+  due question is a prompt to look: it never closes, promotes or removes a
+  question, and a due or malformed section never changes an exit code.
 
 ## Direct implementation vs. plan-tool plan
 
