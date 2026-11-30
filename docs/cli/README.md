@@ -29,6 +29,7 @@ walkthroughs see the user guides in `docs/` (e.g. `RUNBOOK.md`).
 | [`gate-status`](gate-status.md) | report saved audit gate verdicts as versioned JSON |
 | [`convergence`](convergence.md) | diagnose whether a plan's audit/apply loop is converging |
 | [`telemetry`](telemetry.md) | analyze recorded heuristic decisions and their outcomes |
+| [`questions`](questions.md) | list standing questions in QUESTIONS.md that are due for a look |
 | [`decide`](decide.md) | record an explicit plan decomposition decision |
 | [`jira`](jira.md) | emit copy-paste-ready JIRA story titles and descriptions; `jira config` opens the configuration wizard |
 | [`detail`](detail.md) | draft developer-actionable per-step detail markdown files |
