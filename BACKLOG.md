@@ -8233,9 +8233,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 **#549 — Document a listenable retelling of a seed or plan, for a reader who reviews by ear**
 
 - **Labels:** Route `direct`
-  · Readiness `decision-needed` (whether the owner's verdict that the trial
-  helped clears the gate, or whether correct answers from memory and a seed
-  problem found are also required)
+  · Readiness `ready` (owner decision, 2026-11-30: the listening verdict alone
+  clears the gate)
   · Tier `experienced`
   · Principle `write-for-the-human`
 - **What:** seeds and plans are written to be read on a page. Read aloud, they
@@ -8270,9 +8269,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   The owner found the restaurant story the most helpful. The beekeeper story
   kept failing in the same ways: the goal was missing, what was counted was
   unclear, and findings such as "one high problem" meant nothing to a listener.
-  Per-question results are not recorded. Open for the owner: whether this
-  verdict alone clears the gate, or whether correct answers from memory and a
-  seed problem found are also required.
+  Per-question results are not recorded. The owner decided on 2026-11-30 that
+  this verdict alone clears the gate, with no memory answers or seed problem
+  required.
 - **Boundary with #188 (retired 2026-08-19, do not reopen here):** the
   decisions record (`docs/history/backlog-decisions.md` § "#188") forbids a
   narrative-audit command, prompt, sidecar kind, finding source, or gates

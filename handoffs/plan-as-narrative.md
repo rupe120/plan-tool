@@ -12,9 +12,9 @@
 | --- | --- |
 | Opened | 2026-11-29 |
 | Outcome | A reader who reviews by ear can turn a seed or plan into a retelling written to be listened to, with a key back to the source and a few questions to check what came through. |
-| Backlog | #549 (Route `direct`, Readiness `evidence-gated`). |
+| Backlog | #549 (Route `direct`, Readiness `ready`). |
 | State | Three versions built and listened to. The owner found Version C the most helpful (2026-11-29). Per-question results are not recorded. |
-| Next | Decide whether the owner's verdict satisfies #549's gate (see Open questions). Then write the how-to page around the Version C style, or close #549 with no action. |
+| Next | Write the how-to page around the Version C style (#549 is ready; the owner decided on 2026-11-30 that the listening verdict alone clears the gate). |
 
 ### Settled boundary — do not reopen here
 
@@ -129,7 +129,3 @@ Keep it short, and make the key do the mapping to the seed, not the story.
   beekeeper form (a different world close to the mechanics) and the plain form
   as alternatives, or drop them? The listening result favours C and does not
   evaluate the others.
-- What counts as "helped" for #549's gate: the owner's verdict alone, or also
-  correct answers from memory and a seed problem found? The owner's verdict
-  is recorded above. The gate was meant to be settled before the result, and it
-  was not, so the owner decides whether the verdict is enough.

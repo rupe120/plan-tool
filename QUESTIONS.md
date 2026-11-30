@@ -5,8 +5,10 @@ running dated record of what has been learned. A question that is already work
 belongs in [`BACKLOG.md`](BACKLOG.md) or [`BUG_BACKLOG.md`](BUG_BACKLOG.md), not
 here. See [`docs/TRACKING.md`](docs/TRACKING.md) § "Which file does my entry go in?".
 
-Review on 2026-12-30: if no question or note has been added since 2026-11-30,
-remove this file and its pointers in `docs/TRACKING.md`.
+Checkpoint on 2026-12-30: look at whether this file is being used. No question
+or note added since 2026-11-30 is a reason to look, not a verdict. Keep the
+file, change it or remove it (with its pointers in `docs/TRACKING.md`) as the
+owner decides then.
 
 ## Entry shape
 
@@ -54,6 +56,8 @@ parses them yet, and a section does not need them.
   retired.
 - Remove the `_(no questions yet)_` line when the first section is added, and
   restore it when the last section is removed.
+- A review date or a `Revisit:` date is a checkpoint, a prompt to look and
+  decide. It never closes, removes or promotes a question by itself.
 - This file is not a place to keep finished work.
 
 ## Questions
