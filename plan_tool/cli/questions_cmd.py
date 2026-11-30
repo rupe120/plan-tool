@@ -56,17 +56,19 @@ def _question_lines(question: Question, repo_root: Path) -> list[str]:
     if question.check_name == "none" or question.check_name is None:
         lines.append("  no check; needs a person to look")
         return lines
-    since = question.check_since or datetime.date.min
-    lines.extend(_check_lines(run_check(question.check_name, since, repo_root)))
+    if question.check_since is None:  # unreachable: the reader requires `since` for a named check
+        lines.append("  no check; needs a person to look")
+        return lines
+    lines.extend(_check_lines(run_check(question.check_name, question.check_since, repo_root)))
     return lines
 
 
 def cmd_questions(args: argparse.Namespace) -> int:
     """Print due standing questions, the not-yet-due count, and malformed reports."""
     repo_root = _resolve_cmd_repo_root(args)
-    today = getattr(args, "today", None) or datetime.date.today()
+    today = getattr(args, "today", None) or datetime.datetime.now(datetime.timezone.utc).date()
     path = repo_root / QUESTIONS_FILENAME
-    if not path.is_file():
+    if not path.exists():
         print(f"{QUESTIONS_FILENAME} is absent at {path}; no standing questions to show.")
         return 0
     try:
@@ -108,6 +110,6 @@ def register(subparsers) -> dict[str, Handler]:
         type=_iso_date,
         default=None,
         metavar="YYYY-MM-DD",
-        help="date to compare Revisit: dates with (default: today)",
+        help="date to compare Revisit: dates with (default: today, UTC; since: dates are UTC too)",
     )
     return {"questions": cmd_questions}

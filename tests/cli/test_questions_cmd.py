@@ -134,3 +134,13 @@ def test_handler_runs_on_a_namespace_missing_the_new_flags(tmp_path, monkeypatch
     monkeypatch.chdir(root)
     assert cmd_questions(argparse.Namespace()) == 0
     assert "1 not yet due" in capsys.readouterr().out
+
+
+@pytest.mark.integration
+def test_questions_md_that_is_a_directory_is_a_failure_to_run_not_absent(tmp_path, capsys):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "QUESTIONS.md").mkdir()
+    rc, out = _run(tmp_path, capsys)
+    assert rc == 1
+    assert "cannot read" in out.err
+    assert "absent" not in out.out

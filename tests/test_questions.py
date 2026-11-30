@@ -526,3 +526,31 @@ def test_result_carries_no_verdict_field():
              questions.StepCountRow)
     names = {f.name for t in types for f in dataclasses.fields(t)} | {"no_plans_yet"}
     assert not [n for n in names if re.search(r"verdict|status|due|pass|ok|warn", n)]
+
+
+def test_named_check_without_since_is_malformed():
+    p = parse_questions(
+        section("Q1", "Status: open", "Revisit: 2026-12-30", "Check: audit-rounds")
+    )
+    assert p.questions == () and p.malformed
+
+
+def test_bom_before_the_first_heading_is_read_not_dropped(tmp_path):
+    path = tmp_path / "QUESTIONS.md"
+    path.write_bytes(
+        b"\xef\xbb\xbf"
+        + section("Q1", "Status: open", "Revisit: 2026-12-30", "Check: none").encode("utf-8")
+    )
+    assert [q.id for q in read_questions(path).questions] == ["Q1"]
+
+
+def test_unparseable_first_created_at_falls_back_to_the_next_parseable(tmp_path):
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", AFTER, revision="a", recs=[_rec(1, "high")])
+    _save(tmp_path, "p", (2026, 3, 9), revision="b", recs=[_rec(1, "high")])
+    from plan_tool.questions import _eligible_reviews_oldest_first, _plan_date
+
+    reviews = _eligible_reviews_oldest_first("p", tmp_path, tmp_path / "1-p.md")
+    broken = [dataclasses.replace(reviews[0], created_at="garbage"), *reviews[1:]]
+    assert _plan_date(broken) == datetime.date(2026, 3, 9)
+    assert _plan_date([dataclasses.replace(r, created_at="garbage") for r in reviews]) is None

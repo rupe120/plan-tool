@@ -134,8 +134,8 @@ def _build_section(
                 check_since = _parse_date(parts[2])
                 if check_since is None:
                     bad(check_line, f"Check: since is not a YYYY-MM-DD date: {parts[2]!r}")
-            elif len(parts) != 1:
-                bad(check_line, f"unparseable Check: {values['Check:']!r}")
+            else:
+                bad(check_line, f"Check: {parts[0]} needs 'since <YYYY-MM-DD>': {values['Check:']!r}")
         else:
             bad(check_line, f"unknown Check: {values['Check:']!r}")
 
@@ -190,7 +190,7 @@ def parse_questions(text: str) -> ParsedQuestions:
 
 def read_questions(path: Path) -> ParsedQuestions:
     """Read and parse only the given path."""
-    return parse_questions(path.read_text(encoding="utf-8"))
+    return parse_questions(path.read_text(encoding="utf-8-sig"))
 
 
 def due_questions(parsed: ParsedQuestions, today: datetime.date) -> list[Question]:
@@ -243,7 +243,9 @@ class CheckResult:
 def _eligible_reviews_oldest_first(
     slug: str, repo_root: Path, plan_path: Path
 ) -> list[SavedReview]:
-    """The one eligibility filter: final completeness sidecars that load."""
+    """Eligible sidecars for the date and severity/step checks. `audit-rounds` counts
+    through `saved_audit_revision_count`, which applies the same suffix and
+    `is_reusable_audit_sidecar` predicate."""
     reviews: list[SavedReview] = []
     for candidate in reversed(list_saved_reviews(slug, repo_root, plan_path=plan_path)):
         if not candidate.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
@@ -258,16 +260,17 @@ def _eligible_reviews_oldest_first(
 
 
 def _plan_date(reviews: list[SavedReview]) -> Optional[datetime.date]:
-    """UTC date of the earliest eligible report; ``None`` when absent or unparseable."""
-    if not reviews:
-        return None
-    try:
-        stamp = datetime.datetime.fromisoformat(reviews[0].created_at.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=datetime.timezone.utc)
-    return stamp.astimezone(datetime.timezone.utc).date()
+    """UTC date of the earliest eligible report with a parseable ``created_at``;
+    ``None`` when no eligible report has one."""
+    for review in reviews:
+        try:
+            stamp = datetime.datetime.fromisoformat(review.created_at.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=datetime.timezone.utc)
+        return stamp.astimezone(datetime.timezone.utc).date()
+    return None
 
 
 def _audit_rounds_row(
