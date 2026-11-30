@@ -1,9 +1,38 @@
 # Open questions
 
-A question about something that might become a backlog item, kept with a
-running dated record of what has been learned. A question that is already work
-belongs in [`BACKLOG.md`](BACKLOG.md) or [`BUG_BACKLOG.md`](BUG_BACKLOG.md), not
-here. See [`docs/TRACKING.md`](docs/TRACKING.md) § "Which file does my entry go in?".
+A design or architecture question worth pondering, or one that needs more
+evidence before it can be decided, kept with a running dated record of what has
+been learned. A question that is already work belongs in
+[`BACKLOG.md`](BACKLOG.md) or [`BUG_BACKLOG.md`](BUG_BACKLOG.md), not here. See
+[`docs/TRACKING.md`](docs/TRACKING.md) § "Which file does my entry go in?".
+
+## What belongs here
+
+A question is admitted only if all three hold:
+
+- It is about **design or architecture**: what the tool should be, how a
+  contract should be shaped, whether a mechanism earns its place.
+- Its answer could **change what is built or decided**, so it is worth
+  pondering across sessions, or it needs **evidence that does not exist yet**.
+- A session **cannot settle it now** by reading the repository, running a test
+  or deciding it with the owner in the conversation.
+
+Not admitted, each with where it goes instead:
+
+- An **operational-flow question**, such as "should we run another code
+  review", "is this ready to merge", "which entry is next" or "push now?". Decide
+  it or ask it in the session, and record nothing here.
+- A question a **single command or file read answers**. Run it.
+- A **bug** or a **piece of work**. It is an entry in
+  [`BUG_BACKLOG.md`](BUG_BACKLOG.md) or [`BACKLOG.md`](BACKLOG.md).
+- A **decision already made**. It belongs in
+  [`docs/history/backlog-decisions.md`](docs/history/backlog-decisions.md).
+
+When unsure, do not add the question. A missing question costs less than a file
+that has to be culled. Nothing in `plan-tool` checks admission, deliberately:
+whether a question is about design is a judgment no tool can observe, so the
+rule is written for the person or session adding the section. `Why ask:` names
+the decision the answer would change.
 
 Checkpoint on 2026-12-30: look at whether this file is being used. No question
 or note added since 2026-11-30 is a reason to look, not a verdict. Keep the
