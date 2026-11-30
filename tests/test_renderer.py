@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES
 from plan_tool import parse_plan_text
 from plan_tool.detail_artifacts import (
     render_detail_format_version_marker,
@@ -67,7 +68,7 @@ steps:
         # no unclosed fence; the strict body parse_plan reads ends in one (see tests/test_parser.py).
         plan = _plan()
         plan_path = _plan_file(tmp_path)
-        plan_path.write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+        plan_path.write_text(LENIENT_MISSES_STRICT_CATCHES, encoding="utf-8")
 
         with pytest.raises(DetailGradeError, match="unmatched opening code fence"):
             render_prompt(

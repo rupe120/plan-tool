@@ -37,6 +37,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES
 from plan_tool import launcher
 from plan_tool.backend import CODEX_BACKEND, set_active_backend
 from plan_tool.claude_errors import get_rate_limit_resume_command
@@ -148,7 +149,7 @@ class TestSweepFenceGuard:
         # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines
         # and sees no unclosed fence; the strict body parse_plan reads ends in one.
         plan_path = _open_plan_file(tmp_path, "1-alpha.md", ["pending"])
-        plan_path.write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+        plan_path.write_text(LENIENT_MISSES_STRICT_CATCHES, encoding="utf-8")
 
         rc = _cmd_run_sweep(_sweep_args(), ctx=_ctx(tmp_path), plan_path=plan_path)
 
@@ -1130,7 +1131,7 @@ class TestCmdRunPicker:
         # and sees no unclosed fence; the strict body parse_plan reads ends in one.
         plan_path = _open_plan_file(tmp_path, "1-alpha.md", ["pending"])
         plan_path.write_text(
-            "---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8"
+            LENIENT_MISSES_STRICT_CATCHES, encoding="utf-8"
         )
 
         assert run_cmd.cmd_run(self._args(tmp_path, name="alpha")) == 2

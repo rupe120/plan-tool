@@ -32,6 +32,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES
 from plan_tool.cli import (
     _confirm_repo_root,
     _emit_split_proposal,
@@ -1687,10 +1688,8 @@ class TestDetailJobsFlag:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
-        # no unclosed fence; the strict body parse_plan reads ends in one.
         calls = self._patch_capture(monkeypatch)
-        (registered_plan.plans_dir / "1-demo.md").write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+        (registered_plan.plans_dir / "1-demo.md").write_text(LENIENT_MISSES_STRICT_CATCHES, encoding="utf-8")
 
         rc = main(registered_plan.argv("detail", "demo", "--no-iterate"))
 

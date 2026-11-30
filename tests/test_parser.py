@@ -10,6 +10,7 @@ import pytest
 import yaml
 from pydantic import ValidationError as ModelValidationError
 
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES, STRICT_MISSES_LENIENT_CATCHES
 from plan_tool import (
     ChangeType,
     Plan,
@@ -2349,17 +2350,15 @@ def test_replacement_fence_boundary_safety_remains_explicit_opt_in(ignore_fenced
     assert updated == "## Deferred\n\nnew\n" + suffix
 
 
-# A closing ``---`` with a trailing space ends the frontmatter for the lenient
-# scope_fence splitter but not for the strict one parse_plan uses. The lenient
-# body here pairs the two backtick lines and reports no unclosed fence, while
-# the strict body (everything after the real ``---``) ends in an unclosed one.
-LENIENT_MISSES_STRICT_CATCHES = "---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n"
-
-
 class TestPlanFenceGuardAgreesWithStrictReparse:
     def test_unclosed_fence_in_the_strict_body_is_found_when_the_lenient_body_hides_it(self) -> None:
         """The guard judges the body parse_plan reads, not the lenient splitter's."""
         assert plan_has_unmatched_opening_fence(LENIENT_MISSES_STRICT_CATCHES) is True
+
+    def test_unclosed_fence_in_the_lenient_body_is_still_found_when_the_strict_body_is_balanced(self) -> None:
+        """The lenient body is what the scope-fence readers see; a plan that only they
+        read as unclosed must keep being refused, not silently lose its sections."""
+        assert plan_has_unmatched_opening_fence(STRICT_MISSES_LENIENT_CATCHES) is True
 
     def test_balanced_plan_passes(self) -> None:
         assert plan_has_unmatched_opening_fence("---\nname: x\n---\n\n## A\n```\nx\n```\n") is False

@@ -192,18 +192,21 @@ def _split_frontmatter(text: str) -> _Split:
 
 
 def plan_has_unmatched_opening_fence(plan_text: str) -> bool:
-    """Whether the plan body ``parse_plan`` will read has an unclosed code fence.
+    """Whether the plan has an unclosed code fence in either body readers use.
 
-    Judges the body the strict splitter returns, so the guard agrees with the
-    reparse that follows it. When the frontmatter is itself invalid the lenient
-    splitter's body is judged instead: the guard never passes what it rejected
-    before, and ``parse_plan`` reports the frontmatter fault.
+    ``parse_plan`` reads the strict splitter's body, and the scope-fence readers
+    (``extract_plan_guardrails`` and friends) read the lenient one. The two differ
+    when a line only the lenient splitter accepts as ``---`` sits inside the
+    frontmatter, so a fence is unclosed when it is unclosed in either: judging one
+    body alone lets the other reader swallow later sections. When the frontmatter is
+    invalid only the lenient body exists, and ``parse_plan`` reports the fault.
     """
+    bodies = [_strip_frontmatter(plan_text)]
     try:
-        body = _split_frontmatter(plan_text).body
+        bodies.append(_split_frontmatter(plan_text).body)
     except ParseError:
-        body = _strip_frontmatter(plan_text)
-    return _fenced_code_spans(body).unmatched_opening is not None
+        pass
+    return any(_fenced_code_spans(body).unmatched_opening is not None for body in bodies)
 
 
 def reject_unmatched_plan_fence(

@@ -764,11 +764,15 @@ Durable re-open conditions for retired items are recorded in
   - Correction to the Files list: `roadmap.py` has no dedicated guard, and the earlier
     "~12" count is 11.
 - **Shipped 2026-11-30:** the strict-boundary half. `parser.plan_has_unmatched_opening_fence`
-  and `parser.reject_unmatched_plan_fence` replace the private plan guards in `launcher`,
+  (unclosed in either the strict or the lenient body) and `parser.reject_unmatched_plan_fence` replace the private plan guards in `launcher`,
   `renderer`, `scope_out` and `detail` (which keeps its `OSError` pass-through), the inline
   checks in `cli/run_cmd.py` (both) and `cli/authoring.py`, and the audit plan site in
   `review_persistence`. `review.py` and the `reprocess` plan-text guard were already strict
-  and are unchanged; `cli/scope_review_cmd.py` already split strictly.
+  and are unchanged (`review.py` raises `ParseError` on invalid frontmatter and `reprocess`
+  converts it to `ReprocessError`, where the shared helper falls back to the lenient body;
+  the two policies differ and are left as they are); `cli/scope_review_cmd.py` already split strictly.
+  The lenient plan readers (`extract_plan_guardrails`, `reground.py`, `create.py`) still read
+  the lenient body, which is why the guard refuses a plan unclosed in either body.
 - **Remaining, deliberately not merged:** Group A (`annotate_render`, `reprocess._reject_unmatched_fence`,
   `review_persistence._reject_unmatched_audit_fence`) judges seed and annotation text that
   never passes the strict parser, so it stays lenient on purpose; a shared helper would take

@@ -11,6 +11,7 @@ import pytest
 
 from datetime import datetime, timezone
 
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES, STRICT_MISSES_LENIENT_CATCHES
 from plan_tool import claude_errors, parse_plan
 from plan_tool.parser import parse_plan_text
 from plan_tool import launcher as _launcher
@@ -871,13 +872,18 @@ class TestRunReconcileCompletedSiblingContext:
 class TestRunStepScopeFence:
     """The run lane delivers both fence halves to the executing agent."""
 
-    def test_run_step_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
-        self, tmp_path: Path
+    @pytest.mark.parametrize(
+        "plan_text",
+        (LENIENT_MISSES_STRICT_CATCHES, STRICT_MISSES_LENIENT_CATCHES),
+        ids=("lenient-body-balanced", "strict-body-balanced"),
+    )
+    def test_run_step_refuses_a_fence_unclosed_in_either_frontmatter_split(
+        self, tmp_path: Path, plan_text: str
     ) -> None:
         # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
         # no unclosed fence; the strict body parse_plan reads ends in one (see tests/test_parser.py).
         plan_path = _write_fenced_plan(tmp_path)
-        plan_path.write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+        plan_path.write_text(plan_text, encoding="utf-8")
 
         with pytest.raises(LauncherError, match="unmatched opening code fence"):
             run_step(
