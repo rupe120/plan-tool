@@ -24,7 +24,7 @@ Steps 2 to 4 ship the reader, the three checks and the command, but the real `QU
 
 ## Input
 
-- **Owner-supplied values (required before any edit):** a `Revisit:` date and a `since` date for Q1, and a `since` date for Q2. If any are missing, the executor must stop, say it is waiting on the owner for them, and edit nothing. A future date is fine, so a question that is not yet due at landing is acceptable.
+- **Owner-supplied values (required before any edit):** a `Revisit:` date and a `since` date for each of Q1 and Q2 (four values). If any are missing, the executor must stop, say it is waiting on the owner for them, and edit nothing. A future date is fine, so a question that is not yet due at landing is acceptable.
 - **Step 2 output:** `plan_tool/questions.py` parses sections and reports each near-miss as malformed. Read the landed label spellings and date formats from the module and the file header. The landed names win over any name in this detail.
 - **Step 3 output:** the `CHECKS` table in `plan_tool/questions.py`. The valid names are `audit-rounds`, `findings-by-severity` and `step-count`.
 - **Step 4 output:** the `plan-tool questions` command and its generated `docs/cli/questions.md`. The command's flags and output wording come from `plan_tool/cli/questions_cmd.py`, not from this detail.
@@ -48,7 +48,7 @@ Steps 2 to 4 ship the reader, the three checks and the command, but the real `QU
 - **Confirm the backlog entries first.** Grep `BACKLOG.md` for `#540` and `#545`. If either was removed or renumbered, put the number of the entry that now owns that decision on the `Backlog:` line, and say so in the handoff.
 - **Stop on missing dates.** The executor must not choose a date. This includes the revisit date, which is a prompt to look and not a deadline.
 - **Q1 section.** Heading `## Q1 — <question>` for #540. Use the entry shape the file's header defines: `Added:`, `Why ask:`, `Status: open`, then the optional lines `Revisit: <owner date>`, `Check: findings-by-severity since <owner date>` and `Backlog: #540`, then `### Notes`. Take the question wording from the #540 entry, not from memory.
-- **Q2 section.** Same shape for #545, with `Check: step-count since <owner date>` and `Backlog: #545`. The `Revisit:` line is optional here, so add it only if the owner supplied one.
+- **Q2 section.** Same shape for #545, with `Revisit: <owner date>`, `Check: step-count since <owner date>` and `Backlog: #545`. The `Revisit:` line is required here too: without it Q2 is untracked and never due.
 - **Notes are dated and past tense.** One way: a single note per section recording that the question was moved in from the backlog entry's decision on the landing date, for example "2026-11-30: moved in from the #540 decision record." Do not invent findings.
 - **Both questions must have a countable check from the closed table.** If either cannot be given one, stop and file that. A list with no checks is the handoff prose this replaces.
 - **Header edits in `QUESTIONS.md`.**

@@ -111,9 +111,7 @@ steps:
     one number per plan from the count-only helper in step 1. `findings-by-severity`
     returns a count per severity per plan from saved recommendations. `step-count`
     returns the first and latest committed step count per plan from the saved `plan_mass`
-    snapshot, read for reporting only. A plan whose reports cannot supply a check''s
-    input is omitted and counted, never estimated. The result states how many plans
-    matched (counted before omission) and how many were omitted for a missing input,
+    snapshot, read for reporting only. A plan in the cohort whose reports cannot supply a check''s input is omitted and counted, never estimated; a plan with no eligible report has no date and is outside the cohort, neither matched nor omitted. The result states how many plans matched (those that qualify by manifest and date) and how many of those were omitted for a missing input,
     and when no plan qualifies by manifest and date it says there are no plans yet;
     all plans omitted reads as `0 matched, N omitted`, which is a different statement.
     Detail owns how a plan''s date comes from its saved reports, how each check aggregates
@@ -184,8 +182,7 @@ steps:
     Before writing Q1 and Q2, confirm that `BACKLOG.md` still has #540 and #545; if
     one was removed or renumbered, name the entry that now owns its decision in the
     `Backlog:` line. Add `## Q1 — <question>` for #540, with `Check: findings-by-severity
-    since <date>`, `Backlog: #540` and a revisit date and `since` dates that the owner
-    supplies before this step runs (the executor must not choose them; if they are
+    since <date>`, `Backlog: #540` and a `Revisit:` date and a `since` date for each of Q1 and Q2 (four values) that the owner supplies before this step runs (the executor must not choose them; if they are
     missing it stops and asks the owner, and says so); a date in the future is acceptable,
     so a question that is not yet due at landing is fine. Add `## Q2 — <question>`
     for #545, with `Check: step-count since <date>` and `Backlog: #545`. Use the entry
@@ -303,7 +300,7 @@ saved reports, and the output when `QUESTIONS.md` is absent, are left to
 
 Every value is counted from saved artifacts only, has one producer (the check
 function), and is consumed only by the command's output. A plan with no saved
-report is omitted, and the output says how many plans matched (before omission) and how many were omitted.
+report has no date and is outside the cohort: it is neither matched nor omitted. The output says how many plans matched and how many of those were omitted for a missing input.
 
 **The command is read-only by mechanism.** It opens `QUESTIONS.md` and the saved
 reports for reading, takes no model invoker, and writes no file, so it cannot
@@ -371,8 +368,7 @@ See the `steps:` block in the frontmatter.
   lines, and fence exclusion with the existing scanner. A note that begins a
   line with a label such as `Status:` is the residual case; notes start with a
   date, so they do not.
-- **Report variety:** older saved reports lack fields. A plan whose reports
-  cannot supply a check's input is omitted and counted, never estimated.
+- **Report variety:** older saved reports lack fields. A plan in the cohort whose reports cannot supply a check's input is omitted and counted, never estimated; a plan with no eligible report is outside the cohort and is not counted.
 - **Round-count reuse:** `audit-rounds` needs a count-only helper shared with
   #547's `audit_round_number`. A copied loop fails `tests/test_duplication.py`.
 
