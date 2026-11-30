@@ -1,8 +1,8 @@
 # Plan seed: Standing questions
 
-Source: `BACKLOG.md` #548 (owner decisions 2026-11-28, 2026-11-29 and 2026-11-30). Counts audit rounds through a count-only helper factored out of #547's `audit_round_number`. Depends on #550 landing first: #550 creates `QUESTIONS.md` and its header, and this seed adds the reader and the first two sections.
+Source: `BACKLOG.md` #548 (owner decisions 2026-11-28, 2026-11-29 and 2026-11-30). Counts audit rounds through a count-only helper factored out of #547's `audit_round_number`.
 
-Storage decision, dated: on 2026-11-29 the owner chose to keep questions as bullets on backlog entries; on 2026-11-30 the owner reversed that and chose a dedicated file, then chose the `QUESTIONS.md` that #550 defines, so there is one question file. The bullet-on-entry shape is not built and is not a fallback.
+Storage decision, dated: on 2026-11-29 the owner chose to keep questions as bullets on backlog entries; on 2026-11-30 the owner reversed that and chose a dedicated file, then chose the shared `QUESTIONS.md` (created 2026-11-30), so there is one question file. The bullet-on-entry shape is not built and is not a fallback.
 
 ## Outcome
 
@@ -29,10 +29,10 @@ the saved audit reports that checks would count.
 
 ## Architecture
 
-**A question is one section of `QUESTIONS.md`, the file #550 defines.** A
+**A question is one section of `QUESTIONS.md`.** A
 question starts at a line that is exactly `## Q<N> — <question>`; its `Q<N>`
 is the id and the rest of the heading is the question. The section runs to the
-next `## ` heading or the end of the file. It carries #550's lines, each a plain
+next `## ` heading or the end of the file. It carries these lines, each a plain
 line starting at column zero: `Added: <YYYY-MM-DD>`, `Why ask: <one line>` and
 `Status: open`, `answered` or `promoted to #<N>`, then a `### Notes` list. This
 seed adds three optional plain lines: `Revisit: <YYYY-MM-DD>`,
@@ -93,19 +93,19 @@ due question or a malformed line, per the repository's exit-code convention.
 ## In scope
 
 - The optional `Revisit:`, `Check:` and `Backlog:` lines of `QUESTIONS.md`
-  sections, and a reader of them and of `Status:`. #550 owns the rest of the
-  section shape and the file.
+  sections, and a reader of them and of `Status:`. The file's header owns the rest of the
+  section shape.
 - The read-only `plan-tool questions` command and its output.
 - The three checks in the table, reusing the saved-report readers and the
   shared count-only round helper.
-- Adding sections to the `QUESTIONS.md` that #550 creates, migrating #540 (`findings-by-severity`, as Q1) and
+- Adding sections to the existing `QUESTIONS.md`, migrating #540 (`findings-by-severity`, as Q1) and
   #545 (`step-count`, as Q2) as the first two questions. The counts are context for the owner's reading, not an answer
   to #540's question, and the command prints no verdict beside them. The revisit date is set when
   the plan is authored. #540's
   decision is folded into `risk-profile-3-advisory-effectiveness.md`; Q1's
   `Backlog:` line names the entry that owns the decision and is updated if
   that entry is removed.
-- The documentation of the three optional lines, placed with #550's pointer in
+- The documentation of the three optional lines, placed beside the `QUESTIONS.md` pointer in
   `docs/TRACKING.md`, the command's reference entry, and tests.
 
 ## Out of scope
@@ -192,8 +192,7 @@ refused.
 
 ## References
 
-- `BACKLOG.md` #548 (scope contract), #540, #545; `BACKLOG.md` #550 (creates
-  `QUESTIONS.md` and defines the section shape).
+- `BACKLOG.md` #548 (scope contract), #540, #545; `QUESTIONS.md` (its header defines the section shape).
 - `docs/TRACKING.md` § "Scope contract and anti-creep".
 - `CLAUDE.md` § "Validating a semantic property you cannot observe".
 - `plan_tool/review.py:fenced_spans`, `plan_tool/review_persistence.py`

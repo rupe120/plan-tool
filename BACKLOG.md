@@ -8175,8 +8175,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   the 2026-11-28 #303 and #490 checks were each a one-off script.
 - **Shape (owner decisions, 2026-11-30): the shared `QUESTIONS.md`.** A
   question is one `## Q<N> — <question>` section of `QUESTIONS.md` at the
-  repository root, the file #550 defines. A section carries #550's `Added:`,
-  `Why ask:` and `Status:` lines, and this entry adds three optional plain
+  repository root, whose header defines the section shape. A section carries
+  `Added:`, `Why ask:` and `Status:` lines and a `### Notes` list, and this entry adds three optional plain
   lines: `Revisit:`, `Check:` and `Backlog:`. The command lists a section only
   when it is `Status: open` and has a `Revisit:` date; it reads no note.
   `BACKLOG.md` is never read. Reverses the 2026-11-29 decision (shape A, bullets on backlog
@@ -8191,7 +8191,7 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     are due, each with the saved-artifact count its check produced, or the
     statement that the question has no countable check and needs a person.
   - **In scope:** the optional `Revisit:`, `Check:` and `Backlog:` lines of
-    #550's `QUESTIONS.md` sections and the reader of them; the
+    `QUESTIONS.md` sections and the reader of them; the
     read-only `questions` listing; the three checks over saved artifacts only
     (audit rounds, findings by severity, step count) and the count-only
     round helper factored out of `audit_round_number` that the first check
@@ -8200,9 +8200,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     question "changed the design", whether a plan is over-engineered); model
     calls; any gate, exit code or `should_continue` input; closing a question
     or filing a backlog entry automatically; any second store beside
-    `QUESTIONS.md`, any read of `BACKLOG.md`, and any change to #550's
-    `Added:`, `Why ask:`, `Status:` or `### Notes` rules, which this entry only
-    reads; a scheduler, cron or notification
+    `QUESTIONS.md`, any read of `BACKLOG.md`, and any change to the
+    `Added:`, `Why ask:`, `Status:` or `### Notes` rules in the file's header,
+    which this entry only reads; a scheduler, cron or notification
     (due is computed when the command runs); making the question list a
     pipeline stage that blocks `create`, `detail` or `run` (deliberately not:
     a questions list is advisory, and a blocking stage would be the refused
@@ -8323,101 +8323,6 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   - `docs/reference/documentation-style.md` (page readability rules, not a
     spoken form).
 - **Origin:** 2026-11-29, owner request after the listening experiment on the
-  #548 seed.
-
-**#550 — Keep an inbox of open questions with dated running notes, for ideas that are not yet backlog items**
-
-- **Labels:** Route `direct`
-  · Readiness `ready`
-  · Tier `experienced`
-  · Principle `none` — repository record-keeping; no grounding principle is
-    served directly
-- **What:** a question about something that might become a backlog item has
-  no home today. It sits in a handoff, a chat or a head, and it is not seen
-  again. This entry adds a tracked file, `QUESTIONS.md`, that holds one
-  question per entry, each with a running dated record of what has been
-  learned. The owner reviews the file at any time and, for each question,
-  edits it, hands it to a coding session to answer, or removes it. Handing
-  over means asking a session to read that question's entry, notes included, and
-  answer. Nothing in `plan-tool` does the handing over.
-- **Why:** the owner wants to ask questions before they are work (2026-11-29)
-  and to see a question's history build up as it is reviewed. The question
-  needs that history in front of whoever answers it.
-- **Entry shape:**
-  - heading `## Q<number> — <the question>` (an em dash, the form #548's
-    reader matches);
-  - `Added:` the date, `Why ask:` one line, `Status:` one of `open`,
-    `answered` or `promoted to #N`;
-  - a `### Notes` list of dated, append-only lines. A note is never
-    rewritten. Free text, never parsed.
-- **Rules:**
-  - The question and its notes live in exactly one place. A section whose
-    `Backlog:` line names an entry is an index and revisit record for that
-    entry's decision, not a copy of it. When a question
-    becomes work, its notes move into the new backlog entry as provenance. The
-    inbox entry keeps its heading, `Status: promoted to #N` and a pointer, and
-    loses its notes. Promotion is the one case where notes leave an entry.
-  - An answered question stays, with `Status: answered` and a final dated
-    note, until the owner removes it. Removing deletes the whole entry, and an
-    answer worth keeping is moved to its durable home first. Notes inside an
-    entry are append-only, except that promotion moves them out; removing the
-    whole entry is the only other deletion.
-  - The open questions are found with `grep -n '^Status: open$' QUESTIONS.md`.
-    A status is a line that is only `Status: <value>`, so the file's header
-    writes the shape as `Status: <status>` and never as a literal value. The
-    file is not a place to keep finished work.
-  - A question number is the next integer and is never reused.
-  - Notes are history, so each carries a date and is written in the past
-    tense.
-- **Scope contract:**
-  - **Outcome:** an owner can open one file, see every open question with its
-    running notes, and edit, hand over or remove any of them, without a
-    second list.
-  - **In scope:**
-    - `QUESTIONS.md` at the repository root, with a short header stating the
-      entry shape and rules above;
-    - a pointer from `docs/TRACKING.md` § "Which file does my entry go in?"
-      and a row in § "Choose a work record", each naming it as the home for a
-      question that is not yet an entry;
-    - the first questions, moved in by hand from handoffs and notes. Only
-      a question that has no backlog entry qualifies. #540 and #545 enter
-      through #548 as sections whose `Backlog:` line names their entry, and
-      that entry keeps the decision.
-  - **Out of scope / Non-goals:**
-    - any `plan-tool` command, flag, prompt, sidecar or exit-code change
-      (deliberately not: the first version is a file and a habit);
-    - a model call in the tool to answer a question (a product surface,
-      refused by #188's retirement without new evidence);
-    - parsing, validating or scoring notes or answers;
-    - revisit dates, counts or checks and any reader of them (that is #548,
-      which adds optional lines to these sections and reads them);
-    - a second list of questions that also exist as backlog entries (a section
-      with a `Backlog:` line points at its entry and does not restate it);
-    - reminders, scheduling or notification.
-  - **Allowed behavior changes:** none. This is a file and a documentation
-    pointer.
-  - **Allowed reorganization:** none.
-  - **Verification:**
-    - the file's header states the entry shape, the three statuses and the
-      one-place rule;
-    - the `docs/TRACKING.md` pointer names the file and what belongs in it;
-    - the documentation readability and backlog tests pass.
-  - **Stop / defer:** if no question or note is added within 30 days of the
-    landing commit's date, close this entry with no action and record why. The
-    questions moved in at landing do not count. If the
-    owner then wants a list, filter or hand-over command, file it separately,
-    designed from how the file was used, and do not widen this entry. A command
-    that calls the assistant needs its own entry and a check against #188.
-- **Look-alikes not merged:**
-  - #548 (the optional `Revisit:`, `Check:` and `Backlog:` lines and the
-    read-only `questions` command over this same file; this entry defines the
-    file and adds no reader);
-  - #549 (a listenable retelling, unrelated in purpose);
-  - #188 (retired: a narrative audit, which is the boundary a hand-over
-    command would meet);
-  - the backlog `Gate:` and `Unpark when:` lines (the record of a question on an
-    existing entry).
-- **Origin:** 2026-11-29, owner direction after the listening trials on the
   #548 seed.
 
 **#515 — Verify public onboarding in a fresh consuming repository**
