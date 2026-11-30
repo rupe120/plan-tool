@@ -8372,9 +8372,8 @@ _REFERENCES_FOLLOWING_SECTIONS = frozenset(
 def _references_present(body: str, text: str) -> bool:
     """True when ``body`` appears verbatim in ``text`` as contiguous whole lines.
 
-    Not a substring test (a fragment of unrelated prose must not count) and not
-    a per-line merge (a block must never be split): protected References are
-    present as a block or restored as a block.
+    Not a substring test: a fragment of unrelated prose must not count. Used for
+    a whole block and, by :func:`_missing_reference_items`, for one item of it.
     """
     want = [line.rstrip() for line in body.strip().splitlines()]
     have = [line.rstrip() for line in text.splitlines()]
@@ -8387,27 +8386,32 @@ def _references_present(body: str, text: str) -> bool:
 def _missing_reference_items(body: str, text: str) -> list[str]:
     """The items of protected References ``body`` that ``text`` does not contain.
 
-    An item is one top-level line with the indented lines and fenced blocks that
-    follow it, so an item is restored whole and never split. Items present as
-    contiguous whole lines in ``text`` are left alone: a block with one edited
-    line gains only the item that was edited away, not a second copy of the rest.
+    An item is one top-level line with the indented lines, fenced blocks and
+    blank lines inside them that follow it, and it is restored whole and never
+    split. A wrapped bullet continued at column 0 is a separate item, and an item
+    whose nested line was edited is restored whole beside the edited form. Items
+    present as contiguous whole lines in ``text`` are left alone: a block with one
+    edited line gains only the item that was edited away, not a second copy of the
+    rest.
     """
     block = body.strip()
     scan = _fenced_code_spans(block)
     items: list[list[str]] = []
+    pending_blanks = 0  # blank lines kept only when an indented or fenced line follows
     offset = 0
     for line in block.splitlines(keepends=True):
         in_fence = any(start <= offset < end for start, end in scan.spans)
         offset += len(line)
         stripped = line.rstrip()
         if not stripped:
-            if in_fence and items:
-                items[-1].append("")
+            pending_blanks += 1
             continue
         if items and (in_fence or line[0] in " \t"):
+            items[-1].extend([""] * pending_blanks)
             items[-1].append(stripped)
         else:
             items.append([stripped])
+        pending_blanks = 0
     texts = ["\n".join(item).rstrip() for item in items]
     return [item for item in texts if not _references_present(item, text)]
 
@@ -9127,14 +9131,12 @@ def _render_plan_body(
             else:
                 lines.append("_(TODO)_")
             local_references = seed_sections.get("references")
-            if (
-                preserve_source_sections
-                and local_references
-                and not _references_present(
+            if preserve_source_sections and local_references:
+                missing_references = _missing_reference_items(
                     local_references, "\n".join(lines[lines.index("## References") + 1:])
                 )
-            ):
-                lines.extend(["", local_references])
+                if missing_references:
+                    lines.extend(["", "\n".join(missing_references)])
         else:
             resolved_body = _resolved_body(section)
             if section == "Testing" and not preserve_source_sections:
