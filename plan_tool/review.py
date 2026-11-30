@@ -2300,20 +2300,13 @@ def _eligible_planned_paths(
     plan: Plan, plan_path: Path, repo_root: Path
 ) -> frozenset[str]:
     """Combine own creates with repository-contained, eligible registered promises."""
-    from plan_tool.locator import (
-        ManifestError, default_manifest_path, load_manifest_plan_paths,
-    )
+    from plan_tool.locator import ManifestError, load_manifest_plan_paths
     from plan_tool.parser import ValidationError
     from plan_tool.pathutil import is_within
 
     own = _planned_paths(plan)
     try:
         identity = _sibling_roadmap_identity(plan, plan_path, repo_root)
-        manifest = default_manifest_path(repo_root)
-        if manifest.is_file() and not isinstance(
-            json.loads(manifest.read_text(encoding="utf-8")), dict
-        ):
-            return own
         candidates = load_manifest_plan_paths(repo_root)
     except (OSError, UnicodeError, ValueError, ManifestError):
         return own
