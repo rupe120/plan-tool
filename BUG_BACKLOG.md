@@ -507,29 +507,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-11-15, round 4 of the `/code-review` of
   `commit-scoped-to-verb-footprint`; narrowed the same day by the drain.
 
-### `extract_h2_sections`'s `ignore_fenced_code`/`strip_fenced_code` default to off even though every current production caller opts in
-
-- **Files:** `plan_tool/scope_fence.py:extract_h2_sections`.
-- **Symptom:** every one of the 18 current production call sites (verified
-  by grep) now passes `ignore_fenced_code=True` or `strip_fenced_code=True`
-  explicitly; none relies on the default. A future consumer of a seed/plan
-  `## References`/`## Overview`/etc. section that calls
-  `extract_h2_sections(text)` with neither keyword silently reintroduces the
-  fenced-pseudo-heading bug class the `seed-source-references-fallback`
-  sweep paid to fix at every existing site.
-- **Fix:** the parser-fence prerequisite has shipped: parser-driven readers
-  and writes now use fence-safe parsing, and unmatched openings refuse before
-  parser-driven writes. The `extract_h2_sections` defaults remain off.
-  Consider flipping them only after a separate compatibility review audits
-  callers and tests that deliberately exercise the plain, non-fence-aware
-  path.
-- **Approach:** direct, but deferred until that compatibility review makes a
-  standalone default-change decision.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-  Triaged 2026-11-30: an AST scan finds 18 production call sites and all 18 pass `ignore_fenced_code=True` or `strip_fenced_code=True`, so the claim holds. The decision is whether the prophylactic default flip is worth the compatibility review at all; nothing is broken today.
-- **Origin:** 2026-09-02, `/code-review high HEAD~2..HEAD` on the
-  `seed-source-references-fallback` sweep.
-
 ### `install-skill`'s Phase 1 destination classification is not re-verified before Phase 2 writes (TOCTOU)
 
 - **Files:** `plan_tool/cli/skill_cmd.py:cmd_install_skill`, `_classify_dest`.
