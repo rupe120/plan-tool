@@ -557,3 +557,20 @@ def test_unparseable_first_created_at_falls_back_to_the_next_parseable(tmp_path)
     broken = [dataclasses.replace(reviews[0], created_at="garbage"), *reviews[1:]]
     assert _plan_date(broken) == datetime.date(2026, 3, 9)
     assert _plan_date([dataclasses.replace(r, created_at="garbage") for r in reviews]) is None
+
+
+import pytest as _pytest  # noqa: E402
+
+
+@_pytest.mark.parametrize(
+    "heading",
+    ["## q3 — Is it used?", "##  Q3 — Is it used?", "## Q 3 — Is it used?", "### Q3 — Is it used?"],
+)
+def test_near_miss_heading_variants_are_reported_not_dropped(heading):
+    p = parse_questions(heading + "\n\nStatus: open\n")
+    assert p.questions == () and [m.id for m in p.malformed] == [None]
+
+
+def test_notes_heading_and_questions_heading_are_not_near_misses():
+    p = parse_questions("## Questions\n\n### Notes\n\n- x\n")
+    assert p.questions == () and p.malformed == ()

@@ -31,7 +31,8 @@ from plan_tool.review_persistence import (
 CHECK_NAMES = ("audit-rounds", "findings-by-severity", "step-count")
 
 _HEADING_RE = re.compile(r"^## Q(\d+) — (\S.*)$")
-_NEAR_MISS_RE = re.compile(r"^## Q\d")
+# Near-miss: wrong case, spacing or level (`## q3`, `##  Q3`, `## Q 3`, `### Q3`).
+_NEAR_MISS_RE = re.compile(r"^#{2,3}\s*[Qq]\s*\d")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _STATUS_PROMOTED_RE = re.compile(r"^promoted to #\d+$")
 _BACKLOG_RE = re.compile(r"^(#\d+|none)$")
@@ -161,12 +162,12 @@ def parse_questions(text: str) -> ParsedQuestions:
         nonlocal current, body
         if current is None:
             return
-        qid, heading_line, text = current
+        qid, heading_line, heading_text = current
         if qid in seen_ids:
             malformed.append(Malformed(qid, heading_line, "repeated question id"))
         else:
             seen_ids.add(qid)
-            question, problems = _build_section(qid, heading_line, body, text)
+            question, problems = _build_section(qid, heading_line, body, heading_text)
             if question is not None:
                 questions.append(question)
             malformed.extend(problems)
@@ -182,6 +183,11 @@ def parse_questions(text: str) -> ParsedQuestions:
                 malformed.append(
                     Malformed(None, number, f"heading is not exactly '## Q<N> — <question>': {line!r}")
                 )
+        elif line.startswith("##") and _NEAR_MISS_RE.match(line):
+            # A `### Q3` or `##Q3` line is a near-miss but not a section boundary.
+            malformed.append(
+                Malformed(None, number, f"heading is not exactly '## Q<N> — <question>': {line!r}")
+            )
         elif current is not None:
             body.append((number, line))
     close()

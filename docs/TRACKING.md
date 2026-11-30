@@ -565,8 +565,8 @@ question about something that might become a backlog item, before it is one:
   `Check: none`, meaning a person decides) and `Backlog: #<N>`. `Revisit:` and
   `Check:` appear together.
 - The check is a name from a closed table, never a command: `audit-rounds`,
-  `findings-by-severity` and `step-count`. Each counts saved completeness
-  reports of manifest-listed plans from the `since` date. `audit-rounds` shows
+  `findings-by-severity` and `step-count`. Each reads the saved completeness
+  reports of manifest-listed plans first audited on or after the `since` date. `audit-rounds` shows
   one number per plan, and `findings-by-severity` and `step-count` each show
   the first and the latest report's values, never a sum.
 - The trigger is a date and nothing else, computed when the command runs. A

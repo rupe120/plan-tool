@@ -144,3 +144,20 @@ def test_questions_md_that_is_a_directory_is_a_failure_to_run_not_absent(tmp_pat
     assert rc == 1
     assert "cannot read" in out.err
     assert "absent" not in out.out
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("value", ["20261130", "2026-W49-1"])
+def test_today_flag_accepts_only_yyyy_mm_dd(tmp_path, value):
+    (tmp_path / ".git").mkdir()
+    with pytest.raises(SystemExit) as exc:
+        main(["--repo-root", str(tmp_path), "questions", "--today", value])
+    assert exc.value.code == 2
+
+
+@pytest.mark.integration
+def test_open_question_without_revisit_is_counted_explicitly(tmp_path, capsys):
+    root = _repo(tmp_path, UNTRACKED)
+    rc, out = _run(root, capsys)
+    assert rc == 0
+    assert "1 open without a revisit date" in out.out

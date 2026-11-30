@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import re
 import sys
 from pathlib import Path
 
@@ -27,6 +28,8 @@ QUESTIONS_FILENAME = "QUESTIONS.md"
 
 def _iso_date(value: str) -> datetime.date:
     try:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError(value)
         return datetime.date.fromisoformat(value)
     except ValueError:
         raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {value!r}") from None
@@ -38,7 +41,7 @@ def _row_line(row: object) -> str:
 
 
 def _check_lines(result: CheckResult) -> list[str]:
-    head = f"  check {result.check} since {result.since.isoformat()}"
+    head = f"  check {result.check}, plans first audited on or after {result.since.isoformat()}"
     if result.no_plans_yet:
         return [f"{head}: no plans yet"]
     lines = [f"{head}: {result.matched} plan(s) matched"]
@@ -56,9 +59,7 @@ def _question_lines(question: Question, repo_root: Path) -> list[str]:
     if question.check_name == "none" or question.check_name is None:
         lines.append("  no check; needs a person to look")
         return lines
-    if question.check_since is None:  # unreachable: the reader requires `since` for a named check
-        lines.append("  no check; needs a person to look")
-        return lines
+    assert question.check_since is not None, "the reader requires `since` for a named check"
     lines.extend(_check_lines(run_check(question.check_name, question.check_since, repo_root)))
     return lines
 
@@ -90,6 +91,8 @@ def cmd_questions(args: argparse.Namespace) -> int:
         if q.status == "open" and q.revisit is not None and q.revisit > today
     )
     lines.append(f"{not_yet_due} not yet due")
+    untracked = sum(1 for q in parsed.questions if q.status == "open" and q.revisit is None)
+    lines.append(f"{untracked} open without a revisit date")
     if parsed.malformed:
         lines.append(f"Malformed ({len(parsed.malformed)}):")
         for item in parsed.malformed:
