@@ -6512,21 +6512,6 @@ def collect_deterministic_findings(
     return recs
 
 
-# --- Criteria fulfillment (Fulfillment axis: code ⊇ plan) -----------------
-
-# Layered ON TOP of ``collect_deterministic_findings``: the deterministic
-# primitives confirm the plan ARTIFACT is in good shape (sections filled,
-# files exist, deps coherent); this function asks whether the actual code
-# delivers on the plan's stated ACCEPTANCE CRITERIA. Procedural
-# completeness ≠ criteria fulfillment — a plan can ship every checklist
-# item without solving the problem it was authored to solve (Lesson 1).
-#
-# This is the *Fulfillment* axis (does the code fulfill the plan), distinct
-# from the *conceptual* audit in :func:`check_plan_audit` below (are the
-# plan's own concepts correct, complete, and unambiguous, grounded in the
-# per-step detail bundle and the code at HEAD).
-
-
 # --- Conceptual audit (Conceptual axis: plan ⊨ its own problem) -----------
 #
 # Plan-only semantic pass: reads the plan body with NO code in context and

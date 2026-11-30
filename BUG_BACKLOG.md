@@ -912,6 +912,15 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** 2026-11-30, `/code-review high` on the #548 branch, whose diff against a stale local `main` included #547's shipped code; filed here because the code is outside #548's scope.
 
+### `create`'s `concept_invoker` seam makes no model call and survives only as an interactivity flag
+
+- **Files:** `plan_tool/create.py` (`create_plan`'s `concept_invoker` parameter and the `concept_invoker is not shell_concept_invoker` test near the concept-review prompt, plus the parameter threaded through the prepared-plan helper); `plan_tool/shell.py:shell_concept_invoker`; tests that pass `concept_invoker`.
+- **Symptom:** `emit_concept_tree` was the only function that called `concept_invoker`, and it was deleted on 2026-11-30 as having no production caller. A grep at that date finds no call of `concept_invoker` in `plan_tool/`; the parameter is compared against the default to decide whether the concept review is interactive, so a test passes a non-default value to force it. `shell_concept_invoker` (`phase="concept_emit"`) has no test and no `TESTING.md` neutralization row since that deletion.
+- **Fix:** replace the comparison with an explicit interactivity input, then delete the parameter and `shell_concept_invoker`; or keep the seam and restore its test and `TESTING.md` row. Decide which before editing.
+- **Approach:** direct.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+- **Origin:** 2026-11-30, `/code-review high` on the removal of the callerless model-call sites.
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the

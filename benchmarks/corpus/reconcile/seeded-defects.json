@@ -36,7 +36,7 @@
           "kind": "unimplemented_criterion",
           "file": "exporter.py",
           "symbol": "export",
-          "note": "Plan step 1 and its acceptance criteria require export() to retry up to 3 times on transient IO errors; the implementation has no retry loop and raises on the first failure. This is the LLM-backed criteria-fulfillment defect (plan_tool/review.py:check_criteria_fulfillment), scored by manifest overlap like the deterministic drift defects."
+          "note": "Plan step 1 and its acceptance criteria require export() to retry up to 3 times on transient IO errors; the implementation has no retry loop and raises on the first failure. No dedicated check targets this defect; it is scored by manifest overlap like the deterministic drift defects."
         }
       ]
     }
