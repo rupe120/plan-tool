@@ -2589,6 +2589,18 @@ def test_scope_out_step_still_accepts_carved_id_keyword(tmp_path):
     assert result.seed_path.name == "spin-carved-second.md"
 
 
+def test_scope_out_judges_the_strict_body_when_the_lenient_split_hides_a_fence(tmp_path):
+    # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
+    # no unclosed fence; the strict body parse_plan reads ends in one (see tests/test_parser.py).
+    path = _write_plan_file(tmp_path, _safe_four_step_plan())
+    path.write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+
+    with pytest.raises(NarrowError, match="unmatched opening code fence"):
+        scope_out_step(
+            path, carved_id=2, repo_root=tmp_path, allow_scope_out=True, yes=True
+        )
+
+
 def test_scope_out_rejects_unmatched_fence_before_seed_or_narrow(tmp_path):
     path = _write_plan_file(tmp_path, _safe_four_step_plan())
     original = path.read_text(encoding="utf-8") + "\n```\n"

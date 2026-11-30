@@ -139,7 +139,6 @@ from plan_tool.detail import (
     split_step,
 )
 from plan_tool.detail_artifacts import DetailFormatError
-from plan_tool.scope_fence import _fenced_code_spans, _strip_frontmatter
 from plan_tool.fingerprint import compute_code_fingerprint
 from plan_tool.grounding import write_grounding
 from plan_tool.locator import (
@@ -179,7 +178,11 @@ from plan_tool.roadmap_seed_state import (
     load_seed_state,
     locate_tracked_seed,
 )
-from plan_tool.parser import UnsupportedPlanFormatVersionError, parse_plan
+from plan_tool.parser import (
+    UnsupportedPlanFormatVersionError,
+    parse_plan,
+    plan_has_unmatched_opening_fence,
+)
 from plan_tool.reprocess import (
     ReprocessError,
     find_archive_for_slug,
@@ -1735,7 +1738,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
     except OSError as exc:
         error(f"{path}: could not read plan file: {exc}")
         return 2
-    if _fenced_code_spans(_strip_frontmatter(plan_text)).unmatched_opening is not None:
+    if plan_has_unmatched_opening_fence(plan_text):
         error(
             f"{path}: unmatched opening code fence; add a matching closing fence "
             "before authoring detail."

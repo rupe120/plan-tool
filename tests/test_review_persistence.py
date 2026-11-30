@@ -2538,6 +2538,26 @@ def test_audit_snapshot_rejects_unmatched_archived_source_seed(tmp_path: Path) -
         AuditInputSnapshot.capture(plan_path, tmp_path)
 
 
+def test_audit_snapshot_judges_the_strict_plan_body_when_the_lenient_split_hides_a_fence(
+    tmp_path: Path,
+) -> None:
+    """An indented ``---`` inside a block scalar ends the frontmatter for the lenient
+    splitter only; its body then pairs the scalar's backtick line with the plan body's
+    unclosed fence. The strict body parse_plan reads still has the unclosed fence."""
+    from plan_tool.review_persistence import AuditInputError, AuditInputSnapshot
+
+    plan_path = tmp_path / "plans" / "1-demo.md"
+    plan_path.parent.mkdir(parents=True)
+    plan_path.write_text(
+        "---\ntitle: |\n  Demo\n  ---\n  ```\nstatus: planning\npriority: medium\n"
+        "steps:\n  - id: 1\n    title: First\n---\n\n## A\n```\nunclosed\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(AuditInputError, match="unmatched opening code fence"):
+        AuditInputSnapshot.capture(plan_path, tmp_path)
+
+
 def test_completeness_sidecar_round_trips_audit_stage(tmp_path: Path) -> None:
     path = save_review(
         plan_slug="x", plan_path=_PLAN_REL, repo_root=tmp_path,

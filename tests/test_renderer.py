@@ -60,6 +60,20 @@ steps:
 # Canon
 """
 
+    def test_run_render_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
+        self, tmp_path: Path
+    ) -> None:
+        # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
+        # no unclosed fence; the strict body parse_plan reads ends in one (see tests/test_parser.py).
+        plan = _plan()
+        plan_path = _plan_file(tmp_path)
+        plan_path.write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+
+        with pytest.raises(DetailGradeError, match="unmatched opening code fence"):
+            render_prompt(
+                plan, plan.step_by_id(2), repo_root=tmp_path, mode="run", plan_path=plan_path
+            )
+
     def test_run_render_rejects_unmatched_plan_body_fence(self, tmp_path: Path) -> None:
         plan = _plan()
         plan_path = _plan_file(tmp_path)

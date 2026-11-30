@@ -871,6 +871,21 @@ class TestRunReconcileCompletedSiblingContext:
 class TestRunStepScopeFence:
     """The run lane delivers both fence halves to the executing agent."""
 
+    def test_run_step_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
+        self, tmp_path: Path
+    ) -> None:
+        # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
+        # no unclosed fence; the strict body parse_plan reads ends in one (see tests/test_parser.py).
+        plan_path = _write_fenced_plan(tmp_path)
+        plan_path.write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+
+        with pytest.raises(LauncherError, match="unmatched opening code fence"):
+            run_step(
+                plan_path,
+                repo_root=tmp_path,
+                invoker=lambda _prompt: pytest.fail("backend must not run"),
+            )
+
     @pytest.mark.parametrize("dry_run", (False, True))
     def test_run_step_rejects_unmatched_fence_before_backend_or_status_write(
         self, tmp_path: Path, dry_run: bool

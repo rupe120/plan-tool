@@ -2407,6 +2407,21 @@ class TestAuthorStepWorker:
 
 @pytest.mark.integration
 class TestGenerateDetailHappyPath:
+    def test_generate_detail_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
+        self, tmp_path: Path
+    ) -> None:
+        # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
+        # no unclosed fence; the strict body parse_plan reads ends in one (see tests/test_parser.py).
+        plan_path = _write_orchestrator_plan(tmp_path)
+        plan_path.write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+
+        with pytest.raises(DetailError, match="unmatched opening code fence"):
+            generate_detail(
+                plan_path,
+                repo_root=tmp_path,
+                invoker=lambda _prompt: pytest.fail("backend must not run"),
+            )
+
     def test_generate_detail_rejects_unmatched_plan_before_detail_write_or_pointer_update(
         self, tmp_path: Path
     ) -> None:

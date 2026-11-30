@@ -30,7 +30,7 @@ from plan_tool.schema import (
     Step,
     SUPPORTED_PLAN_FORMAT_VERSIONS,
 )
-from plan_tool.scope_fence import _excise_fenced_code, _fenced_code_spans
+from plan_tool.scope_fence import _excise_fenced_code, _fenced_code_spans, _strip_frontmatter
 
 
 class ParseError(Exception):
@@ -189,6 +189,32 @@ def _split_frontmatter(text: str) -> _Split:
             return _Split(frontmatter_yaml=fm, body=body)
 
     raise ParseError("plan file opens with '---' but has no closing fence")
+
+
+def plan_has_unmatched_opening_fence(plan_text: str) -> bool:
+    """Whether the plan body ``parse_plan`` will read has an unclosed code fence.
+
+    Judges the body the strict splitter returns, so the guard agrees with the
+    reparse that follows it. When the frontmatter is itself invalid the lenient
+    splitter's body is judged instead: the guard never passes what it rejected
+    before, and ``parse_plan`` reports the frontmatter fault.
+    """
+    try:
+        body = _split_frontmatter(plan_text).body
+    except ParseError:
+        body = _strip_frontmatter(plan_text)
+    return _fenced_code_spans(body).unmatched_opening is not None
+
+
+def reject_unmatched_plan_fence(
+    plan_path: Path, *, error: type[Exception], action: str
+) -> None:
+    """Raise ``error`` when ``plan_path`` has an unclosed code fence in its body."""
+    if plan_has_unmatched_opening_fence(plan_path.read_text(encoding="utf-8")):
+        raise error(
+            f"{plan_path}: unmatched opening code fence; add a matching closing "
+            f"fence before {action}."
+        )
 
 
 def _is_outside_spans(

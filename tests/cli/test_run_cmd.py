@@ -141,6 +141,21 @@ def _all_done_plan(repo_root: Path) -> Path:
     return path
 
 
+class TestSweepFenceGuard:
+    def test_sweep_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines
+        # and sees no unclosed fence; the strict body parse_plan reads ends in one.
+        plan_path = _open_plan_file(tmp_path, "1-alpha.md", ["pending"])
+        plan_path.write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+
+        rc = _cmd_run_sweep(_sweep_args(), ctx=_ctx(tmp_path), plan_path=plan_path)
+
+        assert rc == 2
+        assert "unmatched opening code fence" in capsys.readouterr().err
+
+
 class TestSweepFlagGates:
     """Flag combinations the sweep rejects with rc=2 before opening a log."""
 
@@ -1103,6 +1118,19 @@ class TestCmdRunPicker:
         plan_path.write_text(
             plan_path.read_text(encoding="utf-8") + "\n```\n",
             encoding="utf-8",
+        )
+
+        assert run_cmd.cmd_run(self._args(tmp_path, name="alpha")) == 2
+        assert not (tmp_path / ".plan-tool").exists()
+
+    def test_run_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
+        self, tmp_path: Path
+    ) -> None:
+        # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines
+        # and sees no unclosed fence; the strict body parse_plan reads ends in one.
+        plan_path = _open_plan_file(tmp_path, "1-alpha.md", ["pending"])
+        plan_path.write_text(
+            "---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8"
         )
 
         assert run_cmd.cmd_run(self._args(tmp_path, name="alpha")) == 2

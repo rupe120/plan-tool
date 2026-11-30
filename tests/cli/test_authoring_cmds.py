@@ -1681,6 +1681,23 @@ class TestDetailJobsFlag:
         assert calls["yes"] is True
         assert callable(calls["prompt_fn"])
 
+    def test_detail_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
+        # no unclosed fence; the strict body parse_plan reads ends in one.
+        calls = self._patch_capture(monkeypatch)
+        (registered_plan.plans_dir / "1-demo.md").write_text("---\nname: x\n--- \n```\n---\n\n## A\n```\nunclosed\n", encoding="utf-8")
+
+        rc = main(registered_plan.argv("detail", "demo", "--no-iterate"))
+
+        assert rc == 2
+        assert "unmatched opening code fence" in capsys.readouterr().err
+        assert "called" not in calls
+
     def test_jobs_zero_rejected(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
