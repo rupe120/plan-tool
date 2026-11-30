@@ -778,9 +778,8 @@ evidence, or carries retired detail-grade evidence, authoring leads with a fresh
 `completeness-audit` instead. This transport selects existing guidance; it does
 not rebuild the audit policy or promote a saved finding into current evidence.
 
-> The code-aware fulfillment check (`check_criteria_fulfillment`) belongs to
-> `verify`. `completeness-audit` reads code to ground design findings, not to
-> judge whether shipped code delivers the criteria.
+> `completeness-audit` reads code to ground design findings, not to judge whether
+> shipped code delivers the criteria.
 
 ## `reconcile` — plan-vs-code fit (one claude call)
 

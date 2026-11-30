@@ -903,27 +903,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** PR #107 branch-wide `/code-review`, 2026-10-16; accepted then as a known limit, filed 2026-10-19 after reproducing the whole-block duplication. Closed with BACKLOG #496.
 
-### `check_criteria_fulfillment` and `emit_concept_tree` make a model call but have no production caller
-
-- **Files:** `plan_tool/review.py:check_criteria_fulfillment`,
-  `plan_tool/concept_tree.py:emit_concept_tree`; tests in `tests/test_review.py`,
-  `tests/test_concept_emit.py`.
-- **Symptom:** neither function is called anywhere in `plan_tool/` (grep,
-  2026-11-16); only tests and one comment (`review.py`'s conceptual-audit
-  header) reach them. Each still carries an invoker seam and sits in
-  `DEFERRED_SITES` in `tests/test_run_log_call_coverage.py` as unlogged, which
-  is harmless while nothing calls it and a gap the moment something does.
-- **Fix:** decide per function: delete it with its tests, or wire a production
-  caller and bind a call-end sink there. No run-log change is needed while it
-  stays callerless.
-- **Approach:** direct, once wire-or-delete is decided.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-- **Origin:** 2026-11-16, split from the ten-site run-log entry. Of the other
-  eight sites, `render_jira_export` and `classify_plan_implementation` are
-  BACKLOG #176, `suggest_slug` is #177, and the five whose caller binds the sink
-  are pinned by `CALLER_BOUND_SITES`; `lessons consolidate` and the bench
-  reconcile trial now bind one.
-
 ### The displayed audit round number can disagree with what later runs count, in three narrow cases
 
 - **Files:** `plan_tool/cli/completeness_phases.py` (the round-number block that calls `audit_round_number`), `plan_tool/completeness_report.py:audit_round_number` and the sidecar filename stamp (`%Y%m%d-%H%M%S`), `docs/how-to/pipeline/audit.md` § "Round number — display only"; tests in `tests/test_completeness_report.py` and `tests/test_cli.py`.

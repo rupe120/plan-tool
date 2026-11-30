@@ -1776,7 +1776,7 @@ def score_reconcile(
     A defect is *recalled* when >= 1 finding matches it; a finding is a *true
     positive* when it matches >= 1 defect. ``value`` is the F1 of recall and
     precision. Matching is agnostic to which review check surfaced the finding
-    (deterministic drift or LLM-backed criteria-fulfillment).
+    (for example deterministic drift).
     """
     defects = answer.defects
     findings = artifact.findings
