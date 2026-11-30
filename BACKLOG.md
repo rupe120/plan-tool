@@ -8227,7 +8227,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Origin:** 2026-11-28, owner direction in the design-recommendations
   handoff session.
 - **Seed:** `docs/implementation-plans/plan-seeds/standing-questions.md`
-  (authored 2026-11-29).
+  (authored 2026-11-29, revised 2026-11-30 for the shared `QUESTIONS.md`; its
+  code claims were last checked against HEAD on 2026-11-30).
 
 **#549 — Document a listenable retelling of a seed or plan, for a reader who reviews by ear**
 
@@ -8343,13 +8344,16 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   and to see a question's history build up as it is reviewed. The question
   needs that history in front of whoever answers it.
 - **Entry shape:**
-  - heading `## Q<number>: <the question>`;
+  - heading `## Q<number> — <the question>` (an em dash, the form #548's
+    reader matches);
   - `Added:` the date, `Why ask:` one line, `Status:` one of `open`,
     `answered` or `promoted to #N`;
   - a `### Notes` list of dated, append-only lines. A note is never
     rewritten. Free text, never parsed.
 - **Rules:**
-  - The question and its notes live in exactly one place. When a question
+  - The question and its notes live in exactly one place. A section whose
+    `Backlog:` line names an entry is an index and revisit record for that
+    entry's decision, not a copy of it. When a question
     becomes work, its notes move into the new backlog entry as provenance. The
     inbox entry keeps its heading, `Status: promoted to #N` and a pointer, and
     loses its notes. Promotion is the one case where notes leave an entry.
@@ -8387,7 +8391,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     - parsing, validating or scoring notes or answers;
     - revisit dates, counts or checks and any reader of them (that is #548,
       which adds optional lines to these sections and reads them);
-    - a second list of questions that also exist as backlog entries;
+    - a second list of questions that also exist as backlog entries (a section
+      with a `Backlog:` line points at its entry and does not restate it);
     - reminders, scheduling or notification.
   - **Allowed behavior changes:** none. This is a file and a documentation
     pointer.

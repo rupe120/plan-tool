@@ -1,6 +1,6 @@
 # Plan seed: Standing questions
 
-Source: `BACKLOG.md` #548 (owner decisions 2026-11-28, 2026-11-29 and 2026-11-30). Counts audit rounds through a count-only helper factored out of #547's `audit_round_number`.
+Source: `BACKLOG.md` #548 (owner decisions 2026-11-28, 2026-11-29 and 2026-11-30). Counts audit rounds through a count-only helper factored out of #547's `audit_round_number`. Depends on #550 landing first: #550 creates `QUESTIONS.md` and its header, and this seed adds the reader and the first two sections.
 
 Storage decision, dated: on 2026-11-29 the owner chose to keep questions as bullets on backlog entries; on 2026-11-30 the owner reversed that and chose a dedicated file, then chose the `QUESTIONS.md` that #550 defines, so there is one question file. The bullet-on-entry shape is not built and is not a fallback.
 
@@ -50,13 +50,17 @@ starts a `## Q<N> — ` heading and, inside that section, a line that is
 exactly one of `Status:`, `Revisit:`, `Check:` or `Backlog:` followed by its
 value. It reads no note, and it ignores any heading or line inside a fenced
 code block, which is where the file's header writes the entry shape, using the repository's one fence scanner (`review.py:fenced_spans`); it
-does not write a second recognizer. A section with no `Status:` line, with `Revisit:` but no `Check:` (or the
-reverse), a line it cannot parse (including a `Backlog:` value that is neither
+does not write a second recognizer. Trailing whitespace and a CR are trimmed,
+and an indented line is not a label. A section with no `Status:` line, with
+`Revisit:` but no `Check:` (or the reverse), a repeated label within one
+section, a line it cannot parse (including a `Backlog:` value that is neither
 `#<N>` nor `none`), or a duplicate id is reported as malformed with the id and is
-never guessed at. A `## ` heading outside a fence that is not exactly
-`## Q<N> — <question>` (for example `## Q3 - question` with a hyphen) is
-reported as malformed with its line number, so a near-miss never drops a
-question silently.
+never guessed at. A `## Q` heading outside a fence that is not exactly
+`## Q<N> — <question>` (for example `## Q3 - question` with a hyphen, or
+`## Q3: question` with a colon) is reported as malformed with its line number,
+so a near-miss never drops a question silently. Any other `## ` heading, such
+as one in the file's header, ends the section above it and is otherwise
+ignored.
 
 **Checks come from a closed set the tool ships.** A check name outside the set
 is reported as malformed and is never run, so an entry cannot name a command.
@@ -161,7 +165,7 @@ What proves the Outcome: a question past its date is listed as due with its
 check numbers; one before it is not; a question with `Check: none` says so and
 prints no number; a malformed line or an unknown check name is reported and
 not run; a section with no `Status:`, with only one of `Revisit:` and `Check:`, repeating
-an id, or headed by a near-miss `## ` line is reported malformed; a section with
+or labelling twice within a section, repeating an id, or headed by a near-miss `## Q` line is reported malformed; a section with
 no `Revisit:` is not tracked; an answered question with a past date is not listed; a heading or line inside a fenced block is ignored; running the
 command changes no file and no exit code beyond failure to run. The tests name
 the carve-outs: the reader never opens `BACKLOG.md`, and an event trigger is
@@ -174,7 +178,9 @@ refused.
 - The three checks and the `QUESTIONS.md` convention are documented where the
   other formats are.
 - `QUESTIONS.md` carries Q1 (#540) and Q2 (#545), and each produces a result or
-  an explicit "no plans yet".
+  an explicit "no plans yet". A "no plans yet" result, including when no saved
+  report carries `plan_mass`, meets this criterion and does not trigger the stop
+  rule.
 - The resulting plan's final step removes #548 from `BACKLOG.md` once shipped.
 
 ## Deferred
@@ -186,8 +192,8 @@ refused.
 
 ## References
 
-- `BACKLOG.md` #548 (scope contract), #540, #545; `QUESTIONS.md` (created by the
-  resulting plan).
+- `BACKLOG.md` #548 (scope contract), #540, #545; `BACKLOG.md` #550 (creates
+  `QUESTIONS.md` and defines the section shape).
 - `docs/TRACKING.md` § "Scope contract and anti-creep".
 - `CLAUDE.md` § "Validating a semantic property you cannot observe".
 - `plan_tool/review.py:fenced_spans`, `plan_tool/review_persistence.py`
