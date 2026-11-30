@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Mapping, Optional, Sequence
@@ -544,6 +545,11 @@ def _score_candidate(
     return len(resolved), resolved, missing
 
 
+def _warn_skipped_candidate(candidate: Path, exc: ManifestError) -> None:
+    """Say on stderr that an outer candidate root was skipped for a bad manifest."""
+    print(f"warning: skipping candidate repo root {candidate}: {exc}", file=sys.stderr)
+
+
 def build_plan_tool_context(
     plans_dir_override: Optional[Path] = None,
     *,
@@ -619,7 +625,13 @@ def build_plan_tool_context(
     best_declared: list[Path] = []
     best_missing: list[Path] = []
     for c in candidates:
-        score, resolved, missing = _score_candidate(c, manifest_path)
+        try:
+            score, resolved, missing = _score_candidate(c, manifest_path)
+        except ManifestError as exc:
+            if c == candidates[0]:
+                raise  # the innermost project's own manifest must never be skipped
+            _warn_skipped_candidate(c, exc)
+            continue
         declared = resolved + missing
         if score > best_score or (
             score == best_score
@@ -690,7 +702,11 @@ def _collect_duplicate_plan_paths(
     for candidate in all_candidates:
         if candidate == selected_root:
             continue
-        for p in load_manifest_plan_paths(candidate, manifest_path=_mf(candidate)):
+        try:
+            others = load_manifest_plan_paths(candidate, manifest_path=_mf(candidate))
+        except ManifestError:
+            continue  # already reported when scoring skipped this candidate
+        for p in others:
             if not p.is_file():
                 continue
             resolved = p.resolve()
