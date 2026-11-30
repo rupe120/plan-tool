@@ -5,6 +5,9 @@ running dated record of what has been learned. A question that is already work
 belongs in [`BACKLOG.md`](BACKLOG.md) or [`BUG_BACKLOG.md`](BUG_BACKLOG.md), not
 here. See [`docs/TRACKING.md`](docs/TRACKING.md) § "Which file does my entry go in?".
 
+Review on 2026-12-30: if no question or note has been added since 2026-11-30,
+remove this file and its pointers in `docs/TRACKING.md`.
+
 ## Entry shape
 
 ````text
@@ -45,7 +48,10 @@ parses them yet, and a section does not need them.
   status is a line that is only `Status: <value>`, which is why the shape above
   never writes a literal status.
 - To have a question answered, ask a coding session to read that section,
-  notes included. Nothing in `plan-tool` does this.
+  notes included. Nothing in `plan-tool` does this, deliberately: a command
+  that calls the assistant is a product surface that
+  [`docs/history/backlog-decisions.md`](docs/history/backlog-decisions.md) § "#188"
+  retired.
 - Remove the `_(no questions yet)_` line when the first section is added, and
   restore it when the last section is removed.
 - This file is not a place to keep finished work.
