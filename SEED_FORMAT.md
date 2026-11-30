@@ -247,6 +247,10 @@ does. See CLAUDE.md § "Validating a semantic property you cannot observe" for
 why this class inflates without bound and the two instances that paid for the
 rule.
 
+**To review a seed by ear, optionally ask for a listenable retelling.** The
+procedure is [Listen to a seed or plan](docs/how-to/listenable-retelling.md). It
+is an access aid, not an audit, and no step requires it.
+
 **Review at seed altitude before handing the seed to `create`.** Verify the
 seed's claims against live code and its source backlog, resolve material
 correctness problems, and re-review until correctness converges or only an

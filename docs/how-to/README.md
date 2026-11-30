@@ -17,6 +17,9 @@ For source installation, version selection and dependency/skill refresh, use
 For optional skills to support the work itself, use
 [Choose companion skills](companion-skills.md).
 
+To review a seed or plan by ear, use
+[Listen to a seed or plan](listenable-retelling.md).
+
 ## Author and run a plan
 
 For a single obvious edit, skip plan-tool: edit, test and review directly.
