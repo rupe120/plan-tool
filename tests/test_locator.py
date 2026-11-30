@@ -1527,3 +1527,81 @@ class TestBuildContextAutoRecovery:
             manifest_path=manifest,
         )
         assert ctx.repo_root == inner.resolve()
+
+
+class TestMalformedCandidateManifest:
+    """A malformed manifest in an outer walk-up candidate is skipped with a
+    warning; the innermost project's own manifest is never skipped."""
+
+    @staticmethod
+    def _layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+        anc = tmp_path / "anc"
+        proj = anc / "proj"
+        for root in (anc, proj):
+            (root / ".git").mkdir(parents=True)
+            (root / ".plan-tool").mkdir()
+        _make_plan_file(proj, "1-alpha.md")
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        monkeypatch.chdir(proj)
+        return anc, proj
+
+    def test_malformed_ancestor_manifest_is_skipped_and_reported(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        anc, proj = self._layout(tmp_path, monkeypatch)
+        (anc / ".plan-tool" / "plans.json").write_text("[]", encoding="utf-8")
+        (proj / ".plan-tool" / "plans.json").write_text(
+            json.dumps({"plans": ["1-alpha.md"]}), encoding="utf-8"
+        )
+        ctx = build_plan_tool_context(None, environ={})
+        assert ctx.repo_root == proj.resolve()
+        assert len(ctx.entries) == 1
+        err = capsys.readouterr().err
+        assert "skipping candidate repo root" in err
+        assert str(anc.resolve()) in err
+
+    def test_malformed_innermost_manifest_still_raises_even_with_valid_ancestor(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Skipping the project's own broken manifest would silently serve the
+        ancestor's plans instead."""
+        anc, proj = self._layout(tmp_path, monkeypatch)
+        _make_plan_file(anc, "2-beta.md")
+        (anc / ".plan-tool" / "plans.json").write_text(
+            json.dumps({"plans": ["2-beta.md"]}), encoding="utf-8"
+        )
+        (proj / ".plan-tool" / "plans.json").write_text("[]", encoding="utf-8")
+        with pytest.raises(ManifestError, match="top-level must be a JSON object"):
+            build_plan_tool_context(None, environ={})
+
+    @pytest.mark.parametrize(
+        "bad", ["[]", "{ not json", json.dumps({"plans": "oops"}), json.dumps({"plans": ["/abs.md"]})]
+    )
+    def test_every_malformed_form_in_an_ancestor_is_skipped(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad: str
+    ) -> None:
+        anc, proj = self._layout(tmp_path, monkeypatch)
+        (anc / ".plan-tool" / "plans.json").write_text(bad, encoding="utf-8")
+        (proj / ".plan-tool" / "plans.json").write_text(
+            json.dumps({"plans": ["1-alpha.md"]}), encoding="utf-8"
+        )
+        assert build_plan_tool_context(None, environ={}).repo_root == proj.resolve()
+
+    def test_nested_git_without_manifest_does_not_hide_the_projects_malformed_manifest(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The project root owns the manifest even when cwd sits in a nested
+        sub-repo that has none; its malformed manifest must still be an error."""
+        proj = tmp_path / "proj"
+        sub = proj / "vendor" / "sub"
+        (proj / ".git").mkdir(parents=True)
+        (sub / ".git").mkdir(parents=True)
+        (proj / ".plan-tool").mkdir()
+        (proj / ".plan-tool" / "plans.json").write_text("[]", encoding="utf-8")
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        monkeypatch.chdir(sub)
+        with pytest.raises(ManifestError, match="top-level must be a JSON object"):
+            build_plan_tool_context(None, environ={})

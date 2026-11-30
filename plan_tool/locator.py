@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Mapping, Optional, Sequence
@@ -544,6 +545,11 @@ def _score_candidate(
     return len(resolved), resolved, missing
 
 
+def _warn_skipped_candidate(candidate: Path, exc: ManifestError) -> None:
+    """Say on stderr that an outer candidate root was skipped for a bad manifest."""
+    print(f"warning: skipping candidate repo root {candidate}: {exc}", file=sys.stderr)
+
+
 def build_plan_tool_context(
     plans_dir_override: Optional[Path] = None,
     *,
@@ -581,6 +587,10 @@ def build_plan_tool_context(
     path. Callers who explicitly pin ``--repo-root`` /
     ``PLAN_TOOL_REPO_ROOT`` opt out of this guard: they own the root and
     the report is their tool for debugging it.
+
+    A malformed manifest raises :class:`ManifestError` when it belongs to the
+    nearest candidate that has a manifest file (the project's own); in any
+    candidate further out it is skipped with a ``warning:`` line on stderr.
     """
     explicit_root = resolve_repo_root(repo_root_override, environ=environ)
     explicit = resolve_explicit_plans_dir(plans_dir_override, environ=environ)
@@ -618,8 +628,17 @@ def build_plan_tool_context(
     best_score = -1
     best_declared: list[Path] = []
     best_missing: list[Path] = []
+    seen_manifest = False  # candidates are innermost-first
     for c in candidates:
-        score, resolved, missing = _score_candidate(c, manifest_path)
+        mf = manifest_path if manifest_path is not None else default_manifest_path(c)
+        try:
+            score, resolved, missing = _score_candidate(c, manifest_path)
+        except ManifestError as exc:
+            if not seen_manifest:
+                raise  # the nearest manifest-bearing root owns the project; never skip it
+            _warn_skipped_candidate(c, exc)
+            continue
+        seen_manifest = seen_manifest or mf.is_file()
         declared = resolved + missing
         if score > best_score or (
             score == best_score
@@ -690,7 +709,11 @@ def _collect_duplicate_plan_paths(
     for candidate in all_candidates:
         if candidate == selected_root:
             continue
-        for p in load_manifest_plan_paths(candidate, manifest_path=_mf(candidate)):
+        try:
+            others = load_manifest_plan_paths(candidate, manifest_path=_mf(candidate))
+        except ManifestError:
+            continue  # an outer candidate with a bad manifest; scoring warned about it
+        for p in others:
             if not p.is_file():
                 continue
             resolved = p.resolve()
