@@ -22,6 +22,7 @@ steps:
   - tests/test_completeness_report.py
   complexity: low
   change_type: refactor
+  detail: docs/implementation-plans/plan-details/standing-questions/01-split-counting-loop-out-audit-round.md
   status: current
   description: 'Split the counting loop out of `audit_round_number` in `plan_tool/completeness_report.py`
     into a count-only helper that takes no current-run revision. `audit_round_number`
@@ -32,7 +33,10 @@ steps:
     as the loop does today. Behavior is preserved: `audit_round_number` returns the
     same number for every input as before. No file is deleted, overwritten or truncated,
     so there is nothing destructive to dispose of. The existing tests in `tests/test_completeness_report.py`
-    stay as they are and pin the display-only behavior. Add a case that the helper counts without a current revision, and that `audit_round_number` equals the helper''s count when the current revision is already among the saved revisions and the helper''s count plus one when it is not. This gives `audit-rounds` a read-only count without
+    stay as they are and pin the display-only behavior. Add a case that the helper
+    counts without a current revision, and that `audit_round_number` equals the helper''s
+    count when the current revision is already among the saved revisions and the helper''s
+    count plus one when it is not. This gives `audit-rounds` a read-only count without
     a second copy of the loop, which `tests/test_duplication.py` would reject.'
 - id: 2
   intent: Let the tool find due questions in `QUESTIONS.md` by exact structure so
@@ -52,18 +56,28 @@ steps:
     fenced block, using `plan_tool/review.py:fenced_spans`; it does not write a second
     fence recognizer. A section is malformed, reported by id and never guessed at,
     if it has no `Status:`, has `Revisit:` without `Check:` or the reverse, repeats
-    a label, has a column-zero line that starts with one of those four labels but whose value cannot be parsed (including a `Backlog:` value that is neither `#<N>` nor `none`; `Added:`, `Why ask:`, `### Notes` and note lines are deliberately ignored, never malformed), or repeats an id. An unfenced heading that starts `## Q` followed by a digit and is not exactly `## Q<N> — <question>` (hyphen or colon variants) is malformed and reported with its line number. `## Questions` and any other heading that does not start `## Q<digit>` is not a question. A `Check:` name outside the shipped closed
-    set (`audit-rounds`, `findings-by-severity`, `step-count`) or `none`, or a non-date
-    `since`, is malformed and never run. Any other `## ` heading ends the section
-    above it and is otherwise ignored. A question is due when `Status` is `open`,
-    a `Revisit:` date exists and it is today or earlier; a section with no `Revisit:`
-    is not tracked, and an answered or promoted section is never due. The module takes
-    today''s date as a parameter. The function never opens `BACKLOG.md`. Tests in
-    `tests/test_questions.py` build sections as strings and pin both the rejections
-    and the carve-outs: an untracked section with no `Revisit:`, an answered question
-    with a past date, `Check: none` accepted without a number, an event-style trigger
-    refused, a fenced entry-shape example ignored, and the reader never touching `BACKLOG.md`.
-    Add a unit test that reads the real `QUESTIONS.md`, including its unfenced `## Questions` and `## Rules` headings and its fenced entry shape, and asserts no malformed report and no section other than Q-numbered ones; it holds both before and after step 5 adds Q1 and Q2. Add a test that a well-formed section carrying `Added:`, `Why ask:`, `### Notes` and note lines is not reported.
+    a label, has a column-zero line that starts with one of those four labels but
+    whose value cannot be parsed (including a `Backlog:` value that is neither `#<N>`
+    nor `none`; `Added:`, `Why ask:`, `### Notes` and note lines are deliberately
+    ignored, never malformed), or repeats an id. An unfenced heading that starts `##
+    Q` followed by a digit and is not exactly `## Q<N> — <question>` (hyphen or colon
+    variants) is malformed and reported with its line number. `## Questions` and any
+    other heading that does not start `## Q<digit>` is not a question. A `Check:`
+    name outside the shipped closed set (`audit-rounds`, `findings-by-severity`, `step-count`)
+    or `none`, or a non-date `since`, is malformed and never run. Any other `## `
+    heading ends the section above it and is otherwise ignored. A question is due
+    when `Status` is `open`, a `Revisit:` date exists and it is today or earlier;
+    a section with no `Revisit:` is not tracked, and an answered or promoted section
+    is never due. The module takes today''s date as a parameter. The function never
+    opens `BACKLOG.md`. Tests in `tests/test_questions.py` build sections as strings
+    and pin both the rejections and the carve-outs: an untracked section with no `Revisit:`,
+    an answered question with a past date, `Check: none` accepted without a number,
+    an event-style trigger refused, a fenced entry-shape example ignored, and the
+    reader never touching `BACKLOG.md`. Add a unit test that reads the real `QUESTIONS.md`,
+    including its unfenced `## Questions` and `## Rules` headings and its fenced entry
+    shape, and asserts no malformed report and no section other than Q-numbered ones;
+    it holds both before and after step 5 adds Q1 and Q2. Add a test that a well-formed
+    section carrying `Added:`, `Why ask:`, `### Notes` and note lines is not reported.
     This module carries no model invoker and no write path, so it has no destructive
     operations to dispose of.'
 - id: 3
@@ -82,21 +96,33 @@ steps:
     2: 'Supplies the parsed `Check: <name> since <date>` value each check receives.'
   description: 'Add the three closed-set checks to `plan_tool/questions.py`: `audit-rounds`,
     `findings-by-severity` and `step-count`. Each is defined over the saved final
-    completeness reports of the plans whose earliest saved report is dated on or after the check''s `since` date. The plans are those listed in the repo''s manifest (`.plan-tool/plans.json`, read through `locator.py`); an archived or removed plan is deliberately not counted, because the owner is waiting on current plans. A plan''s date is the `created_at` of its earliest saved report, and all three checks use that one rule. All three checks and that date rule read only sidecars that pass the shared eligibility filter; a sidecar that fails it is skipped and is not counted as an omitted plan. They read through `review_persistence` (`plan_reports_dir`,
+    completeness reports of the plans whose earliest saved report is dated on or after
+    the check''s `since` date. The plans are those listed in the repo''s manifest
+    (`.plan-tool/plans.json`, read through `locator.py`); an archived or removed plan
+    is deliberately not counted, because the owner is waiting on current plans. A
+    plan''s date is the `created_at` of its earliest saved report, and all three checks
+    use that one rule. All three checks and that date rule read only sidecars that
+    pass the shared eligibility filter; a sidecar that fails it is skipped and is
+    not counted as an omitted plan. They read through `review_persistence` (`plan_reports_dir`,
     `list_saved_reviews`, `load_review`) and the same eligibility filter the round
     count uses, so a pre-apply checkpoint is never counted. `audit-rounds` returns
     one number per plan from the count-only helper in step 1. `findings-by-severity`
     returns a count per severity per plan from saved recommendations. `step-count`
     returns the first and latest committed step count per plan from the saved `plan_mass`
     snapshot, read for reporting only. A plan whose reports cannot supply a check''s
-    input is omitted and counted, never estimated. The result states how many plans matched (counted before omission) and how many were omitted for a missing input, and when no plan qualifies by manifest and date it says there are no plans yet; all plans omitted reads as `0 matched, N omitted`, which is a different statement. Detail owns how a plan''s
-    date comes from its saved reports, how each check aggregates across rounds, and
-    which plans qualify at the edges. The checks write nothing and print no verdict. A due date is a checkpoint, not a deadline: nothing closes, promotes or changes when it passes.
-    Tests build saved sidecars in `tmp_path` and cover: a plan before `since` excluded,
-    a legacy sidecar with no `plan_mass` omitted and counted for `step-count`, no
-    matching plans giving the explicit "no plans yet" result, and each check returning
-    the documented shape. They also assert that no file under the reports directory
-    changes during a check, and that the module issues no backend call.'
+    input is omitted and counted, never estimated. The result states how many plans
+    matched (counted before omission) and how many were omitted for a missing input,
+    and when no plan qualifies by manifest and date it says there are no plans yet;
+    all plans omitted reads as `0 matched, N omitted`, which is a different statement.
+    Detail owns how a plan''s date comes from its saved reports, how each check aggregates
+    across rounds, and which plans qualify at the edges. The checks write nothing
+    and print no verdict. A due date is a checkpoint, not a deadline: nothing closes,
+    promotes or changes when it passes. Tests build saved sidecars in `tmp_path` and
+    cover: a plan before `since` excluded, a legacy sidecar with no `plan_mass` omitted
+    and counted for `step-count`, no matching plans giving the explicit "no plans
+    yet" result, and each check returning the documented shape. They also assert that
+    no file under the reports directory changes during a check, and that the module
+    issues no backend call.'
 - id: 4
   intent: Let an operator run one command and see which standing questions are due,
     with the check numbers beside them.
@@ -152,22 +178,37 @@ steps:
   depends_on_notes:
     4: The command must exist to confirm Q1 and Q2 each produce a result.
   description: 'Add the first two questions to `QUESTIONS.md` and document the convention.
-    Before writing Q1 and Q2, confirm that `BACKLOG.md` still has #540 and #545; if one was removed or renumbered, name the entry that now owns its decision in the `Backlog:` line. Add `## Q1 — <question>` for #540, with `Check: findings-by-severity since <date>`,
-    `Backlog: #540` and a revisit date and `since` dates that the owner supplies before this step runs (the executor must not choose them; if they are missing it stops and asks the owner, and says so); a date in the future is acceptable, so a question that is not yet due at landing is fine. Add `## Q2 —
-    <question>` for #545, with `Check: step-count since <date>` and `Backlog: #545`.
-    Use the entry shape the file''s header defines, with dated notes in the past tense.
-    Run `plan-tool questions` against both. Each must produce a result, an explicit "no plans yet", or a `0 matched, N omitted` statement, and either a "no plans yet" result or a `0 matched, N omitted` result (for example when no saved report carries `plan_mass`) meets the criterion and does not trigger the stop rule. If either
-    question cannot be given a countable check from the table, stop and file that,
-    because a list with no checks is the handoff prose this replaces. The counts are
-    context for the owner''s reading and carry no verdict. In `QUESTIONS.md`, replace
-    the header sentence that says nothing parses `Revisit:`, `Check:` and `Backlog:`
-    yet with a statement that `plan-tool questions` reads them. Document the three
-    optional lines, the closed check table and the date-only trigger beside the `QUESTIONS.md`
+    Before writing Q1 and Q2, confirm that `BACKLOG.md` still has #540 and #545; if
+    one was removed or renumbered, name the entry that now owns its decision in the
+    `Backlog:` line. Add `## Q1 — <question>` for #540, with `Check: findings-by-severity
+    since <date>`, `Backlog: #540` and a revisit date and `since` dates that the owner
+    supplies before this step runs (the executor must not choose them; if they are
+    missing it stops and asks the owner, and says so); a date in the future is acceptable,
+    so a question that is not yet due at landing is fine. Add `## Q2 — <question>`
+    for #545, with `Check: step-count since <date>` and `Backlog: #545`. Use the entry
+    shape the file''s header defines, with dated notes in the past tense. Run `plan-tool
+    questions` against both. Each must produce a result, an explicit "no plans yet",
+    or a `0 matched, N omitted` statement, and either a "no plans yet" result or a
+    `0 matched, N omitted` result (for example when no saved report carries `plan_mass`)
+    meets the criterion and does not trigger the stop rule. If either question cannot
+    be given a countable check from the table, stop and file that, because a list
+    with no checks is the handoff prose this replaces. The counts are context for
+    the owner''s reading and carry no verdict. In `QUESTIONS.md`, replace the header
+    sentence that says nothing parses `Revisit:`, `Check:` and `Backlog:` yet with
+    a statement that `plan-tool questions` reads them. Document the three optional
+    lines, the closed check table and the date-only trigger beside the `QUESTIONS.md`
     pointer in `docs/TRACKING.md`, which is where the file is already described. Add
     the command''s entry to `docs/reference/commands.md`. Add a `changelog.d` fragment
-    for the new command. Add Q1 and Q2 under `## Questions`, remove the `_(no questions yet)_` line and set `Last number issued:` to 2, as the file''s rules require. Nothing else is deleted: the header''s `Checkpoint on 2026-12-30` paragraph stays as a prompt to look, not a verdict, and the questions added here do not count toward it, because they are moved in at landing. `BACKLOG.md` is
-    untouched. The real file must then yield exactly Q1 and Q2 and no malformed report. Verification, since this step has no production code and the test-authoring gate keys on `change_type`:
-    run `plan-tool questions` and confirm there is no malformed report and that each of the two questions appears either as due, with a result, or in the not-yet-due count; run `plan-tool validate`; run `uv run pytest tests/cli/test_cli_reference.py
+    for the new command. Add Q1 and Q2 under `## Questions`, remove the `_(no questions
+    yet)_` line and set `Last number issued:` to 2, as the file''s rules require.
+    Nothing else is deleted: the header''s `Checkpoint on 2026-12-30` paragraph stays
+    as a prompt to look, not a verdict, and the questions added here do not count
+    toward it, because they are moved in at landing. `BACKLOG.md` is untouched. The
+    real file must then yield exactly Q1 and Q2 and no malformed report. Verification,
+    since this step has no production code and the test-authoring gate keys on `change_type`:
+    run `plan-tool questions` and confirm there is no malformed report and that each
+    of the two questions appears either as due, with a result, or in the not-yet-due
+    count; run `plan-tool validate`; run `uv run pytest tests/cli/test_cli_reference.py
     -q`.'
 - id: 6
   intent: Close out the backlog entry this plan came from so it does not read as pending
