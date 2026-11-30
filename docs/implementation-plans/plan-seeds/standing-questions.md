@@ -2,7 +2,7 @@
 
 Source: `BACKLOG.md` #548 (owner decisions 2026-11-28, 2026-11-29 and 2026-11-30). Counts audit rounds through a count-only helper factored out of #547's `audit_round_number`.
 
-Storage decision, dated: on 2026-11-29 the owner chose to keep questions as bullets on backlog entries; on 2026-11-30 the owner reversed that and chose a dedicated `QUESTIONS.md`. The bullet-on-entry shape is not built and is not a fallback.
+Storage decision, dated: on 2026-11-29 the owner chose to keep questions as bullets on backlog entries; on 2026-11-30 the owner reversed that and chose a dedicated file, then chose the `QUESTIONS.md` that #550 defines, so there is one question file. The bullet-on-entry shape is not built and is not a fallback.
 
 ## Outcome
 
@@ -29,29 +29,30 @@ the saved audit reports that checks would count.
 
 ## Architecture
 
-**A question is one section of `QUESTIONS.md`.** The file starts with a title
-line and an explicit empty-state line (`_(no questions yet)_` until one is
-added). A question starts at a line that is exactly `## Q<N> — <question>`;
-its `Q<N>` is the id and the rest of the heading is the question. The section
-runs to the next `## ` heading or the end of the file and carries these
-top-level bullets, each with an exact bold label: `- **Revisit:** <YYYY-MM-DD>`
-and `- **Check:** <name> since <YYYY-MM-DD>` (or `- **Check:** none`) and
-`- **Backlog:** #<N>` (or `none`) naming the backlog entry that owns the
-decision, all three required, with free prose beneath under `###` or lower
-headings. A question is due when its revisit
-date is today or earlier. The date is the only trigger: an event trigger
-("after three plans") is refused because it is a judgment, not an observable.
-Both `Revisit:` and `Check:` are required so that a question without a check
-says so (`Check: none`) instead of omitting the field.
+**A question is one section of `QUESTIONS.md`, the file #550 defines.** A
+question starts at a line that is exactly `## Q<N> — <question>`; its `Q<N>`
+is the id and the rest of the heading is the question. The section runs to the
+next `## ` heading or the end of the file. It carries #550's lines, each a plain
+line starting at column zero: `Added: <YYYY-MM-DD>`, `Why ask: <one line>` and
+`Status: open`, `answered` or `promoted to #<N>`, then a `### Notes` list. This
+seed adds three optional plain lines: `Revisit: <YYYY-MM-DD>`,
+`Check: <name> since <YYYY-MM-DD>` (or `Check: none`) and `Backlog: #<N>` (or
+`none`) naming the backlog entry that owns the decision. `Revisit:` and
+`Check:` come together, so that a question without a check says so
+(`Check: none`) instead of omitting the field. A question is due when its
+`Status` is `open`, it has a `Revisit:` date, and that date is today or
+earlier. A question with no `Revisit:` line is not tracked by the command. The
+date is the only trigger: an event trigger ("after three plans") is refused
+because it is a judgment, not an observable.
 
 **The reader finds sections structurally.** It recognizes only a line that
-starts a `## Q<N> — ` heading and, inside that section, a top-level bullet
-whose bold label is exactly `Revisit:`, `Check:` or `Backlog:`. It ignores
-nested bullets, and it ignores any heading or bullet inside a fenced code
-block, using the repository's one fence scanner (`review.py:fenced_spans`); it
-does not write a second recognizer. A section missing a required bullet, a
-bullet it cannot parse (including a `Backlog:` value that is neither `#<N>`
-nor `none`), or a duplicate id is reported as malformed with the id and is
+starts a `## Q<N> — ` heading and, inside that section, a line that is
+exactly one of `Status:`, `Revisit:`, `Check:` or `Backlog:` followed by its
+value. It reads no note, and it ignores any heading or line inside a fenced
+code block, which is where the file's header writes the entry shape, using the repository's one fence scanner (`review.py:fenced_spans`); it
+does not write a second recognizer. A section with no `Status:` line, with `Revisit:` but no `Check:` (or the
+reverse), a line it cannot parse (including a `Backlog:` value that is neither
+`#<N>` nor `none`), or a duplicate id is reported as malformed with the id and is
 never guessed at. A `## ` heading outside a fence that is not exactly
 `## Q<N> — <question>` (for example `## Q3 - question` with a hyphen) is
 reported as malformed with its line number, so a near-miss never drops a
@@ -83,23 +84,25 @@ report is omitted and the output says how many plans matched.
 **The command is read-only by mechanism.** It opens `QUESTIONS.md` and the saved
 reports for reading, takes no model invoker, and writes no file, so it cannot
 make a Claude call. It exits non-zero only on failure to complete, never on a
-due question or a malformed bullet, per the repository's exit-code convention.
+due question or a malformed line, per the repository's exit-code convention.
 
 ## In scope
 
-- The `QUESTIONS.md` section convention (`## Q<N> — `, `Revisit:`, `Check:`, `Backlog:`) and its reader.
+- The optional `Revisit:`, `Check:` and `Backlog:` lines of `QUESTIONS.md`
+  sections, and a reader of them and of `Status:`. #550 owns the rest of the
+  section shape and the file.
 - The read-only `plan-tool questions` command and its output.
 - The three checks in the table, reusing the saved-report readers and the
   shared count-only round helper.
-- Creating `QUESTIONS.md` and migrating #540 (`findings-by-severity`, as Q1) and
+- Adding sections to the `QUESTIONS.md` that #550 creates, migrating #540 (`findings-by-severity`, as Q1) and
   #545 (`step-count`, as Q2) as the first two questions. The counts are context for the owner's reading, not an answer
   to #540's question, and the command prints no verdict beside them. The revisit date is set when
   the plan is authored. #540's
   decision is folded into `risk-profile-3-advisory-effectiveness.md`; Q1's
-  `Backlog:` bullet names the entry that owns the decision and is updated if
+  `Backlog:` line names the entry that owns the decision and is updated if
   that entry is removed.
-- The format documentation for `QUESTIONS.md`, placed beside the backlog entry
-  format in `docs/TRACKING.md`, the command's reference entry, and tests.
+- The documentation of the three optional lines, placed with #550's pointer in
+  `docs/TRACKING.md`, the command's reference entry, and tests.
 
 ## Out of scope
 
@@ -142,9 +145,11 @@ due question or a malformed bullet, per the repository's exit-code convention.
 
 ## Risks
 
-- **Heading and bullet collisions:** prose inside a section could look like a
+- **Heading and line collisions:** prose inside a section could look like a
   heading or a label. Mitigated by exact `## Q<N> — ` line starts, exact-label
-  bullets, and fence exclusion with the existing scanner.
+  lines, and fence exclusion with the existing scanner. A note that begins a
+  line with a label such as `Status:` is the residual case; notes start with a
+  date, so they do not.
 - **Report variety:** older saved reports lack fields. A plan whose reports
   cannot supply a check's input is omitted and counted, never estimated.
 - **Round-count reuse:** `audit-rounds` needs a count-only helper shared with
@@ -154,9 +159,10 @@ due question or a malformed bullet, per the repository's exit-code convention.
 
 What proves the Outcome: a question past its date is listed as due with its
 check numbers; one before it is not; a question with `Check: none` says so and
-prints no number; a malformed bullet or an unknown check name is reported and
-not run; a section missing `Revisit:`, `Check:` or `Backlog:`, repeating an id, or
-headed by a near-miss `## ` line is reported malformed; a heading or bullet inside a fenced block is ignored; running the
+prints no number; a malformed line or an unknown check name is reported and
+not run; a section with no `Status:`, with only one of `Revisit:` and `Check:`, repeating
+an id, or headed by a near-miss `## ` line is reported malformed; a section with
+no `Revisit:` is not tracked; an answered question with a past date is not listed; a heading or line inside a fenced block is ignored; running the
 command changes no file and no exit code beyond failure to run. The tests name
 the carve-outs: the reader never opens `BACKLOG.md`, and an event trigger is
 refused.

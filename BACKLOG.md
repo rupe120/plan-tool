@@ -8173,10 +8173,13 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   handoff (indexed in `handoffs/README.md`), § "Observations on whether the
   checkpoints work", had to be measured by hand from git and transcripts, and
   the 2026-11-28 #303 and #490 checks were each a one-off script.
-- **Shape (owner decision, 2026-11-30): a dedicated `QUESTIONS.md`.** A
+- **Shape (owner decisions, 2026-11-30): the shared `QUESTIONS.md`.** A
   question is one `## Q<N> — <question>` section of `QUESTIONS.md` at the
-  repository root, with `Revisit:`, `Check:` and `Backlog:` bullets. `BACKLOG.md`
-  is never read. Reverses the 2026-11-29 decision (shape A, bullets on backlog
+  repository root, the file #550 defines. A section carries #550's `Added:`,
+  `Why ask:` and `Status:` lines, and this entry adds three optional plain
+  lines: `Revisit:`, `Check:` and `Backlog:`. The command lists a section only
+  when it is `Status: open` and has a `Revisit:` date; it reads no note.
+  `BACKLOG.md` is never read. Reverses the 2026-11-29 decision (shape A, bullets on backlog
   entries), which is not built and is not a fallback.
   - **Constraint:** the check names a query from a closed set the tool ships,
     never an arbitrary command; no check kind is added without a named
@@ -8187,7 +8190,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   - **Outcome:** an operator runs one command and sees which standing questions
     are due, each with the saved-artifact count its check produced, or the
     statement that the question has no countable check and needs a person.
-  - **In scope:** `QUESTIONS.md`, its section syntax and reader; the
+  - **In scope:** the optional `Revisit:`, `Check:` and `Backlog:` lines of
+    #550's `QUESTIONS.md` sections and the reader of them; the
     read-only `questions` listing; the three checks over saved artifacts only
     (audit rounds, findings by severity, step count) and the count-only
     round helper factored out of `audit_round_number` that the first check
@@ -8196,7 +8200,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     question "changed the design", whether a plan is over-engineered); model
     calls; any gate, exit code or `should_continue` input; closing a question
     or filing a backlog entry automatically; any second store beside
-    `QUESTIONS.md`, and any read of `BACKLOG.md`; a scheduler, cron or notification
+    `QUESTIONS.md`, any read of `BACKLOG.md`, and any change to #550's
+    `Added:`, `Why ask:`, `Status:` or `### Notes` rules, which this entry only
+    reads; a scheduler, cron or notification
     (due is computed when the command runs); making the question list a
     pipeline stage that blocks `create`, `detail` or `run` (deliberately not:
     a questions list is advisory, and a blocking stage would be the refused
@@ -8370,16 +8376,17 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
       and a row in § "Choose a work record", each naming it as the home for a
       question that is not yet an entry;
     - the first questions, moved in by hand from handoffs and notes. Only
-      a question that has no backlog entry qualifies; one that already is an
-      entry, such as #540, stays there.
+      a question that has no backlog entry qualifies. #540 and #545 enter
+      through #548 as sections whose `Backlog:` line names their entry, and
+      that entry keeps the decision.
   - **Out of scope / Non-goals:**
     - any `plan-tool` command, flag, prompt, sidecar or exit-code change
       (deliberately not: the first version is a file and a habit);
     - a model call in the tool to answer a question (a product surface,
       refused by #188's retirement without new evidence);
     - parsing, validating or scoring notes or answers;
-    - revisit dates, counts or checks (that is #548, over existing backlog
-      entries);
+    - revisit dates, counts or checks and any reader of them (that is #548,
+      which adds optional lines to these sections and reads them);
     - a second list of questions that also exist as backlog entries;
     - reminders, scheduling or notification.
   - **Allowed behavior changes:** none. This is a file and a documentation
@@ -8397,9 +8404,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     designed from how the file was used, and do not widen this entry. A command
     that calls the assistant needs its own entry and a check against #188.
 - **Look-alikes not merged:**
-  - #548 (questions about existing entries, with a revisit date and a count;
-    this inbox holds questions before any entry exists, and they never share a
-    store);
+  - #548 (the optional `Revisit:`, `Check:` and `Backlog:` lines and the
+    read-only `questions` command over this same file; this entry defines the
+    file and adds no reader);
   - #549 (a listenable retelling, unrelated in purpose);
   - #188 (retired: a narrative audit, which is the boundary a hand-over
     command would meet);
