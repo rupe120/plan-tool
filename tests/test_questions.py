@@ -244,9 +244,9 @@ def test_real_questions_md_has_no_malformed_report_and_only_q_numbered_sections(
     assert mutated.malformed != () or mutated.questions != ()
 
 
-def test_module_uses_fenced_spans_and_does_not_import_cli():
+def test_module_uses_one_fence_scanner_and_does_not_import_cli():
     source = Path(questions.__file__).read_text(encoding="utf-8")
-    assert "fenced_spans" in source
+    assert "_fenced_code_spans" in source
     assert "plan_tool.cli" not in source
 
 
@@ -600,3 +600,29 @@ def test_level_three_note_heading_starting_with_q_is_not_a_near_miss():
     text = section("Q1", "Status: open", "", "### Q1 follow-up", "", "- 2026-12-01: x")
     p = parse_questions(text)
     assert p.malformed == () and [q.id for q in p.questions] == ["Q1"]
+
+
+def test_inline_triple_backtick_line_does_not_mask_later_sections():
+    text = (
+        section("Q1", "Status: open", "Revisit: 2026-12-30", "Check: none")
+        + "\n```inline``` is not a fence\n\n"
+        + section("Q2", "Status: open", "Revisit: 2026-12-30", "Check: none")
+    )
+    assert [q.id for q in parse_questions(text).questions] == ["Q1", "Q2"]
+
+
+def test_nested_info_string_fence_does_not_close_an_open_fence_early():
+    text = (
+        "````text\n```python\n"
+        + section("Q9", "Status: open", "Revisit: 2026-12-30", "Check: none")
+        + "````\n"
+        + section("Q2", "Status: open", "Revisit: 2026-12-30", "Check: none")
+    )
+    assert [q.id for q in parse_questions(text).questions] == ["Q2"]
+
+
+def test_leading_zero_id_collides_with_the_plain_id():
+    text = section("Q1", "Status: open") + section("Q01", "Status: open")
+    p = parse_questions(text)
+    assert [q.id for q in p.questions] == ["Q1"]
+    assert any("repeated question id" in m.reason for m in p.malformed)

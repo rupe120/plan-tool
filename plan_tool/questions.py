@@ -20,7 +20,6 @@ from plan_tool.completeness_report import (
     saved_audit_revision_count,
 )
 from plan_tool.locator import load_manifest_plan_paths, slug_from_filename
-from plan_tool.review import fenced_spans
 from plan_tool.scope_fence import _fenced_code_spans
 from plan_tool.review_persistence import (
     ReviewLoadError,
@@ -75,9 +74,8 @@ def parse_date(value: str) -> Optional[datetime.date]:
         return None
 
 
-def _unfenced_lines(text: str) -> list[tuple[int, str]]:
-    """Return ``(line_number, trimmed_line)`` for every line outside a fence."""
-    spans = fenced_spans(text)
+def _unfenced_lines(text: str, spans: tuple[tuple[int, int], ...]) -> list[tuple[int, str]]:
+    """Return ``(line_number, trimmed_line)`` for every line outside a fence span."""
     lines: list[tuple[int, str]] = []
     offset = 0
     for number, raw in enumerate(text.splitlines(keepends=True), start=1):
@@ -177,18 +175,19 @@ def parse_questions(text: str) -> ParsedQuestions:
             malformed.extend(problems)
         current, body = None, []
 
+    # One scanner decides both the mask and the unclosed-opener report.
     scan = _fenced_code_spans(text)
     if scan.unmatched_opening is not None:
         opener_line = text.count("\n", 0, scan.unmatched_opening) + 1
         malformed.append(
             Malformed(None, opener_line, "unclosed code fence: every later section is masked and not read")
         )
-    for number, line in _unfenced_lines(text):
+    for number, line in _unfenced_lines(text, scan.spans):
         if line.startswith("## "):
             close()
             match = _HEADING_RE.match(line)
             if match:
-                current = (f"Q{match.group(1)}", number, match.group(2).strip())
+                current = (f"Q{int(match.group(1))}", number, match.group(2).strip())
             elif _NEAR_MISS_RE.match(line):
                 malformed.append(
                     Malformed(None, number, f"heading is not exactly '## Q<N> — <question>': {line!r}")
@@ -248,6 +247,7 @@ class CheckResult:
     check: str
     since: datetime.date
     matched: int  # plans qualifying by manifest and date
+    manifest_plans: int  # plans the manifest lists, before date and report filters
     omitted_slugs: tuple[str, ...]  # matched plans lacking this check's input
     rows: tuple  # one row per counted plan, sorted by slug
 
@@ -336,7 +336,8 @@ def run_check(name: str, since: datetime.date, repo_root: Path) -> CheckResult:
     matched = 0
     omitted: list[str] = []
     rows: list = []
-    for plan_path in load_manifest_plan_paths(repo_root):
+    plan_paths = load_manifest_plan_paths(repo_root)
+    for plan_path in plan_paths:
         slug = slug_from_filename(plan_path)
         reviews = _eligible_reviews_oldest_first(slug, repo_root, plan_path)
         date = _plan_date(reviews)
@@ -349,4 +350,4 @@ def run_check(name: str, since: datetime.date, repo_root: Path) -> CheckResult:
         else:
             rows.append(row)
     rows.sort(key=lambda r: r.slug)
-    return CheckResult(name, since, matched, tuple(sorted(omitted)), tuple(rows))
+    return CheckResult(name, since, matched, len(plan_paths), tuple(sorted(omitted)), tuple(rows))

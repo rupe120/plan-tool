@@ -172,3 +172,22 @@ def test_open_question_without_revisit_is_counted_explicitly(tmp_path, capsys):
     rc, out = _run(root, capsys)
     assert rc == 0
     assert "1 open without a revisit date" in out.out
+
+
+@pytest.mark.integration
+def test_no_plans_yet_states_how_many_plans_the_manifest_lists(tmp_path, capsys):
+    root = _repo(tmp_path, DUE_WITH_CHECK)
+    rc, out = _run(root, capsys)
+    assert rc == 0
+    assert "no plans yet (the manifest lists 0 plan(s))" in out.out
+
+
+@pytest.mark.integration
+def test_severity_counts_render_as_words_and_an_empty_report_says_zero_findings(tmp_path, capsys):
+    sev = DUE_WITH_CHECK.replace("step-count", "findings-by-severity")
+    root = _repo(tmp_path, sev)
+    _manifest(root, "demo")
+    _save(root, "demo", (2026, 3, 5))
+    rc, out = _run(root, capsys)
+    assert rc == 0
+    assert "first=0 findings, latest=0 findings" in out.out

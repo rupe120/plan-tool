@@ -34,15 +34,21 @@ def _iso_date(value: str) -> datetime.date:
     return parsed
 
 
+def _fmt_field(value: object) -> str:
+    if isinstance(value, dict):  # severity counts: `high=1 medium=2`, or an explicit zero
+        return " ".join(f"{k}={v}" for k, v in value.items()) or "0 findings"
+    return str(value)
+
+
 def _row_line(row: object) -> str:
-    fields = ", ".join(f"{k}={v}" for k, v in vars(row).items() if k != "slug")
+    fields = ", ".join(f"{k}={_fmt_field(v)}" for k, v in vars(row).items() if k != "slug")
     return f"    {getattr(row, 'slug')}: {fields}"
 
 
 def _check_lines(result: CheckResult) -> list[str]:
     head = f"  check {result.check}, plans first reported on or after {result.since.isoformat()}"
     if result.no_plans_yet:
-        return [f"{head}: no plans yet"]
+        return [f"{head}: no plans yet (the manifest lists {result.manifest_plans} plan(s))"]
     lines = [f"{head}: {result.matched} plan(s) matched"]
     lines.extend(_row_line(row) for row in result.rows)
     if result.omitted_slugs:
@@ -55,8 +61,8 @@ def _check_lines(result: CheckResult) -> list[str]:
 class _CheckUnavailable(Exception):
     """A due question's check could not run; carries the lines printed so far."""
 
-    def __init__(self, lines: list[str], error: ManifestError) -> None:
-        super().__init__(str(error))
+    def __init__(self, lines: list[str], error: str) -> None:
+        super().__init__(error)
         self.lines = lines
         self.error = error
 
@@ -71,9 +77,10 @@ def _question_lines(question: Question, repo_root: Path) -> list[str]:
         raise ValueError(f"{question.id}: named check without since; the reader should have rejected it")
     try:
         lines.extend(_check_lines(run_check(question.check_name, question.check_since, repo_root)))
-    except ManifestError as exc:
-        lines.append(f"  check unavailable: plan manifest rejected: {exc}")
-        raise _CheckUnavailable(lines, exc) from exc
+    except (ManifestError, OSError) as exc:
+        reason = f"plan manifest rejected: {exc}" if isinstance(exc, ManifestError) else str(exc)
+        lines.append(f"  check unavailable: {reason}")
+        raise _CheckUnavailable(lines, reason) from exc
     return lines
 
 
@@ -92,13 +99,13 @@ def cmd_questions(args: argparse.Namespace) -> int:
         return 1
     due = due_questions(parsed, today)
     lines: list[str] = [f"Standing questions due on {today.isoformat()}: {len(due)}"]
-    manifest_error: Optional[ManifestError] = None
+    check_error: Optional[str] = None
     for question in due:
         try:
             lines.extend(_question_lines(question, repo_root))
         except _CheckUnavailable as unavailable:
             lines.extend(unavailable.lines)
-            manifest_error = unavailable.error
+            check_error = unavailable.error
     not_yet_due = sum(
         1
         for q in parsed.questions
@@ -110,11 +117,11 @@ def cmd_questions(args: argparse.Namespace) -> int:
     if parsed.malformed:
         lines.append(f"Malformed ({len(parsed.malformed)}):")
         for item in parsed.malformed:
-            where = item.id or "heading"
+            where = item.id or "file"
             lines.append(f"  {where} (line {item.line}): {item.reason}")
     print("\n".join(lines))
-    if manifest_error is not None:
-        print(f"error: plan manifest rejected: {manifest_error}", file=sys.stderr)
+    if check_error is not None:
+        print(f"error: {check_error}", file=sys.stderr)
         return 1
     return 0
 
