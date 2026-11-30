@@ -147,7 +147,7 @@ steps:
   depends_on_notes:
     3: Supplies the reader, due computation and the three checks the handler prints.
   detail: docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md
-  status: current
+  status: done
   description: 'Add the read-only `plan-tool questions` command. Add a thin handler
     in `plan_tool/cli/questions_cmd.py`, register it in `plan_tool/cli/parser.py`
     (the subcommand list) and `plan_tool/cli/app.py` (the handler import and dispatch).
@@ -189,6 +189,7 @@ steps:
   depends_on_notes:
     4: The command must exist to confirm Q1 and Q2 each produce a result.
   detail: docs/implementation-plans/plan-details/standing-questions/05-first-two-questions-questions-md.md
+  status: current
   description: 'Add the first two questions to `QUESTIONS.md` and document the convention.
     Before writing Q1 and Q2, confirm that `BACKLOG.md` still has #540 and #545; if
     one was removed or renumbered, name the entry that now owns its decision in the
