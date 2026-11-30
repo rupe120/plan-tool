@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-standing-questions.md`.
+> Preserved here for history; do not edit.
+
 # Plan seed: Standing questions
 
 Source: `BACKLOG.md` #548 (owner decisions 2026-11-28, 2026-11-29 and 2026-11-30). Counts audit rounds through a count-only helper factored out of #547's `audit_round_number`.

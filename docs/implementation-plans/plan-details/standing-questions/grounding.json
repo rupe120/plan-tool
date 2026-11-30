@@ -1,0 +1,18 @@
+{
+  "plan_slug": "standing-questions",
+  "grounded_at": "2026-11-30T14:46:53Z",
+  "plan_fingerprint": "321af3c452dc6940e5c6aa50df6cb131996d35457c259145738633adba17274b",
+  "code_fingerprint": {
+    "BACKLOG.md": "fa8189a2c3582e8b71db9f7981354270fb173eea513617704ccef8bb7029d4b8",
+    "CAPABILITIES.md": "4b95fd93ab660304f7cf50b1d155c92bb3aca47ed8f2252ac7e96196e2a44933",
+    "QUESTIONS.md": "fa88987431876927b96df3393affcfbf6785138e6f7c49b1fa8ecc3fa599bab4",
+    "docs/TRACKING.md": "6db346445b8476697b01c93f7e48cc41ea1db40d0462c83da0bc7ecbbac37282",
+    "docs/reference/commands.md": "d731845f455189dcbba60fb426884c4991e7e8070cd0abba52b9ffffa548c3c1",
+    "plan_tool/cli/app.py": "9c4c1aae80dedb869768f78b8ab29e0b9e3ffe98887fb0fdc4e18f79e126dc77",
+    "plan_tool/cli/parser.py": "b925f6fb15af4b387c31d0178952d0322b49cff49b10cef34ac2f1432d082d45",
+    "plan_tool/completeness_report.py": "66722af6818a6bbab648e6a31a8efb10e786db5b757d5687b3866e3dc1e8defc",
+    "tests/test_completeness_report.py": "96b7c9c682780ec5964da9c870d30cca44efcec3fdcf3fa9a2ddad9033f551f8"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}
