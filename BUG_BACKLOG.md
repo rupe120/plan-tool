@@ -730,6 +730,8 @@ Durable re-open conditions for retired items are recorded in
   do-not-merge look-alike, not an oversight to fix by merging.
 - **Approach:** direct, once the identity check above is done and produces a
   real mergeable set — do not merge on resemblance alone.
+- **Route:** plan · **Readiness:** evidence-gated · **Tier:** experienced.
+  **Reopen condition:** the AST-normalized identity check this repo's consolidation rule requires has run and its count and the do-not-merge look-alikes are recorded here. Triaged 2026-11-30: 10 private `_reject_unmatched_*` functions are still present (`detail`, `jira`, `launcher`, `renderer`, `reprocess` x2, `review_persistence`, `review`, `roadmap`, `scope_out`); no identity check has run.
 - **Origin:** 2026-09-02/03, `/code-review high` rounds 2, 4, and 5 on the
   fence-guard-class fix (`be28de96` onward). Round 5 independently
   reconfirmed the same `launcher.py`/`detail.py`/`scope_out.py` disagreement
@@ -758,6 +760,8 @@ Durable re-open conditions for retired items are recorded in
   land safely.
 - **Approach:** direct, but gated on the import-cycle fix above — not a
   drop-in one-liner despite looking like one.
+- **Route:** direct · **Readiness:** parked · **Tier:** experienced.
+  **Unpark when:** a second mode is added to `launcher.MUTATING_MODES`, or `MUTATING_MODES` moves to a leaf module for another reason. Triaged 2026-11-30: `MUTATING_MODES` is still `frozenset({"run"})` and `launcher.py` still imports `render_prompt` from `renderer.py`, so the cycle and the agreement both hold.
 - **Origin:** 2026-09-02, `/code-review high` round 4 on the fence-guard-class
   fix.
 
@@ -822,6 +826,8 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** `plan-tool` — open design choice (which of (a)/(b), and
   whether the residual risk is worth either given it requires a
   deliberately-crafted `register`-adopted filename).
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+  Triaged 2026-11-30: `SLUG_RE` is still enforced only in `create.py` and `cmd_register` does not validate the derived slug, so a registered `_roadmap` plan can still share a namespace with the roadmap receipts. Decision first: (a) or (b) above, or accept the residual risk.
 - **Origin:** 2026-09-22, `/code-review high` round 3 of the
   `code-review-loop` pass on the roadmap model-failure receipts, after rounds 1 and 2 each narrowed but did not
   close the same collision.
@@ -847,6 +853,8 @@ Durable re-open conditions for retired items are recorded in
   authority (an ordering decision affecting every other refusal in between) or duplicating id-collision detection
   locally, and the current fail-safe (wrong label, correct refusal) doesn't warrant either yet.
 - **Approach:** `plan-tool` — needs a decision on gate ordering, not a local patch.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+  Triaged 2026-11-30: `_same_batch_added_endpoint_identity` and `_validate_relation_authority` are still ahead of the duplicate-id gate in `materialize_candidate`'s ordering, so the wrong reason label can still appear. The refusal itself is correct.
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
 
