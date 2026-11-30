@@ -12132,4 +12132,3 @@ class TestConceptualAuditReportPersistence:
         assert sources.get("corr-beta") == "plan-correctness"
         assert sources.get("comp-x") == "plan-completeness"
         assert next(r for r in saved.recommendations if r.id == "comp-x").impact == "high"
-

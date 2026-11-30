@@ -924,15 +924,6 @@ Durable re-open conditions for retired items are recorded in
   are pinned by `CALLER_BOUND_SITES`; `lessons consolidate` and the bench
   reconcile trial now bind one.
 
-### The displayed audit round number can disagree with what later runs count, in three narrow cases
-
-- **Files:** `plan_tool/cli/completeness_phases.py` (the round-number block that calls `audit_round_number`), `plan_tool/completeness_report.py:audit_round_number` and the sidecar filename stamp (`%Y%m%d-%H%M%S`), `docs/how-to/pipeline/audit.md` § "Round number — display only"; tests in `tests/test_completeness_report.py` and `tests/test_cli.py`.
-- **Symptom:** a branch-wide review on 2026-11-30 reported three cases where the number shown can differ from the count a later run derives. None was reproduced. (1) The round is computed from the run's audited revision before the report is saved, while the save normalizes the revision with `normalize_audit_revision`; if normalization drops the revision, the screen shows a round that no later run counts. (2) Sidecar filenames carry one-second precision and no revision identity, so two final audits saved within the same second overwrite one sidecar and undercount the round. (3) `tests/cli/test_completeness_cmd.py` ends with an added blank line that belongs to no change.
-- **Fix:** reproduce (1) and (2) with a test first. For (1), compute the number from the value that is persisted, or state the residual case in `audit.md` § "Round number — display only". For (2), accept it and state the limit in that section, or pin distinct timestamps in the test that relies on same-second overwrites. Drop the blank line in (3).
-- **Approach:** direct, after (1) and (2) are reproduced or ruled out.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-- **Origin:** 2026-11-30, `/code-review high` on the #548 branch, whose diff against a stale local `main` included #547's shipped code; filed here because the code is outside #548's scope.
-
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the
