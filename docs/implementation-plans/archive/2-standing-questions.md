@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-11-30 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 ---
 format_version: 1
 title: Standing Questions

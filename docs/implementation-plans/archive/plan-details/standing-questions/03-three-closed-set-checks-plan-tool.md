@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-11-30 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 3 — Add the three closed-set checks to `plan_tool/questions.py`
 
 <!-- plan-tool:detail-format-version: 1 -->

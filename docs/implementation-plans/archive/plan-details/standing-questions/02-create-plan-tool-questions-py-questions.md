@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-11-30 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 2 — Add the read-only `QUESTIONS.md` reader in `plan_tool/questions.py`
 
 <!-- plan-tool:detail-format-version: 1 -->
