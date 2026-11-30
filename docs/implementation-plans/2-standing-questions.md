@@ -32,9 +32,7 @@ steps:
     as the loop does today. Behavior is preserved: `audit_round_number` returns the
     same number for every input as before. No file is deleted, overwritten or truncated,
     so there is nothing destructive to dispose of. The existing tests in `tests/test_completeness_report.py`
-    stay as they are and pin the display-only behavior. Add a case that the helper
-    counts without a current revision and agrees with `audit_round_number` minus the
-    current-run contribution. This gives `audit-rounds` a read-only count without
+    stay as they are and pin the display-only behavior. Add a case that the helper counts without a current revision, and that `audit_round_number` equals the helper''s count when the current revision is already among the saved revisions and the helper''s count plus one when it is not. This gives `audit-rounds` a read-only count without
     a second copy of the loop, which `tests/test_duplication.py` would reject.'
 - id: 2
   intent: Let the tool find due questions in `QUESTIONS.md` by exact structure so
@@ -54,10 +52,7 @@ steps:
     fenced block, using `plan_tool/review.py:fenced_spans`; it does not write a second
     fence recognizer. A section is malformed, reported by id and never guessed at,
     if it has no `Status:`, has `Revisit:` without `Check:` or the reverse, repeats
-    a label, has a line that cannot be parsed (including a `Backlog:` value that is
-    neither `#<N>` nor `none`), or repeats an id. An unfenced `## Q` heading that
-    is not exactly `## Q<N> — <question>` (hyphen or colon variants) is malformed
-    and reported with its line number. A `Check:` name outside the shipped closed
+    a label, has a column-zero line that starts with one of those four labels but whose value cannot be parsed (including a `Backlog:` value that is neither `#<N>` nor `none`; `Added:`, `Why ask:`, `### Notes` and note lines are deliberately ignored, never malformed), or repeats an id. An unfenced heading that starts `## Q` followed by a digit and is not exactly `## Q<N> — <question>` (hyphen or colon variants) is malformed and reported with its line number. `## Questions` and any other heading that does not start `## Q<digit>` is not a question. A `Check:` name outside the shipped closed
     set (`audit-rounds`, `findings-by-severity`, `step-count`) or `none`, or a non-date
     `since`, is malformed and never run. Any other `## ` heading ends the section
     above it and is otherwise ignored. A question is due when `Status` is `open`,
@@ -68,7 +63,7 @@ steps:
     and the carve-outs: an untracked section with no `Revisit:`, an answered question
     with a past date, `Check: none` accepted without a number, an event-style trigger
     refused, a fenced entry-shape example ignored, and the reader never touching `BACKLOG.md`.
-    Add a unit test that reads the real `QUESTIONS.md` header and finds no section.
+    Add a unit test that reads the real `QUESTIONS.md` header, including its unfenced `## Questions` heading, and finds no section and no malformed report. Add a test that a well-formed section carrying `Added:`, `Why ask:`, `### Notes` and note lines is not reported.
     This module carries no model invoker and no write path, so it has no destructive
     operations to dispose of.'
 - id: 3
@@ -87,8 +82,7 @@ steps:
     2: 'Supplies the parsed `Check: <name> since <date>` value each check receives.'
   description: 'Add the three closed-set checks to `plan_tool/questions.py`: `audit-rounds`,
     `findings-by-severity` and `step-count`. Each is defined over the saved final
-    completeness reports of the plans whose earliest saved report is dated on or after
-    the check''s `since` date. They read through `review_persistence` (`plan_reports_dir`,
+    completeness reports of the plans whose earliest saved report is dated on or after the check''s `since` date. A plan''s date is the `created_at` of its earliest saved report, and all three checks use that one rule. All three checks and that date rule read only sidecars that pass the shared eligibility filter; a sidecar that fails it is skipped and is not counted as an omitted plan. They read through `review_persistence` (`plan_reports_dir`,
     `list_saved_reviews`, `load_review`) and the same eligibility filter the round
     count uses, so a pre-apply checkpoint is never counted. `audit-rounds` returns
     one number per plan from the count-only helper in step 1. `findings-by-severity`
@@ -159,8 +153,8 @@ steps:
   depends_on_notes:
     4: The command must exist to confirm Q1 and Q2 each produce a result.
   description: 'Add the first two questions to `QUESTIONS.md` and document the convention.
-    Add `## Q1 — <question>` for #540, with `Check: findings-by-severity since <date>`,
-    `Backlog: #540` and a revisit date set when the plan is authored. Add `## Q2 —
+    Before writing Q1 and Q2, confirm that `BACKLOG.md` still has #540 and #545; if one was removed or renumbered, name the entry that now owns its decision in the `Backlog:` line. Add `## Q1 — <question>` for #540, with `Check: findings-by-severity since <date>`,
+    `Backlog: #540` and a revisit date the owner chooses when the plan is authored; a date in the future is acceptable, so a question that is not yet due at landing is fine. Add `## Q2 —
     <question>` for #545, with `Check: step-count since <date>` and `Backlog: #545`.
     Use the entry shape the file''s header defines, with dated notes in the past tense.
     Run `plan-tool questions` against both. Each must produce a result or an explicit
@@ -174,13 +168,10 @@ steps:
     optional lines, the closed check table and the date-only trigger beside the `QUESTIONS.md`
     pointer in `docs/TRACKING.md`, which is where the file is already described. Add
     the command''s entry to `docs/reference/commands.md`. Add a `changelog.d` fragment
-    for the new command. Nothing is deleted: the header''s `Checkpoint on 2026-12-30`
-    paragraph stays as a prompt to look, not a verdict, and the questions added here
-    do not count toward it, because they are moved in at landing. `BACKLOG.md` is
+    for the new command. Add Q1 and Q2 under `## Questions`, remove the `_(no questions yet)_` line and set `Last number issued:` to 2, as the file''s rules require. Nothing else is deleted: the header''s `Checkpoint on 2026-12-30` paragraph stays as a prompt to look, not a verdict, and the questions added here do not count toward it, because they are moved in at landing. `BACKLOG.md` is
     untouched. Verification,
     since this step has no production code and the test-authoring gate keys on `change_type`:
-    run `plan-tool questions` and confirm the two questions parse with no malformed
-    report; run `plan-tool validate`; run `uv run pytest tests/cli/test_cli_reference.py
+    run `plan-tool questions` and confirm there is no malformed report and that each of the two questions appears either as due, with a result, or in the not-yet-due count; run `plan-tool validate`; run `uv run pytest tests/cli/test_cli_reference.py
     -q`.'
 - id: 6
   intent: Close out the backlog entry this plan came from so it does not read as pending
@@ -247,19 +238,15 @@ code block, which is where the file's header writes the entry shape, using the r
 does not write a second recognizer. Trailing whitespace and a CR are trimmed,
 and an indented line is not a label. A section with no `Status:` line, with
 `Revisit:` but no `Check:` (or the reverse), a repeated label within one
-section, a line it cannot parse (including a `Backlog:` value that is neither
-`#<N>` nor `none`), or a duplicate id is reported as malformed with the id and is
-never guessed at. A `## Q` heading outside a fence that is not exactly
-`## Q<N> — <question>` (for example `## Q3 - question` with a hyphen, or
-`## Q3: question` with a colon) is reported as malformed with its line number,
-so a near-miss never drops a question silently. Any other `## ` heading, such
+section, a column-zero label line whose value it cannot parse (including a `Backlog:` value that is neither `#<N>` nor `none`; `Added:`, `Why ask:`, `### Notes` and note lines are deliberately ignored, never malformed), or a duplicate id is reported as malformed with the id and is
+never guessed at. A heading outside a fence that starts `## Q` followed by a digit and is not exactly `## Q<N> — <question>` (for example `## Q3 - question` with a hyphen, or `## Q3: question` with a colon) is reported as malformed with its line number, so a near-miss never drops a question silently. `## Questions` is not a near-miss. Any other `## ` heading, such
 as one in the file's header, ends the section above it and is otherwise
 ignored.
 
 **Checks come from a closed set the tool ships.** A check name outside the set
 is reported as malformed and is never run, so an entry cannot name a command.
 Each value is defined over the saved final completeness reports of the plans
-whose earliest saved report is dated on or after the `since` date:
+whose earliest saved report is dated on or after the `since` date. A plan's date is the `created_at` of its earliest saved report, all three checks use that one rule, and a sidecar that fails the shared eligibility filter is skipped, not counted as an omitted plan:
 
 | Check | Counts | Source | Shown as |
 | --- | --- | --- | --- |
@@ -356,7 +343,7 @@ What proves the Outcome: a question past its date is listed as due with its
 check numbers; one before it is not; a question with `Check: none` says so and
 prints no number; a malformed line or an unknown check name is reported and
 not run; a section with no `Status:`, with only one of `Revisit:` and `Check:`, repeating
-or labelling twice within a section, repeating an id, or headed by a near-miss `## Q` line is reported malformed; a section with
+or labelling twice within a section, repeating an id, or headed by a near-miss `## Q<digit>` line is reported malformed (`## Questions` is not); a section with
 no `Revisit:` is not tracked; an answered question with a past date is not listed; a heading or line inside a fenced block is ignored; running the
 command changes no file and no exit code beyond failure to run. The tests name
 the carve-outs: the reader never opens `BACKLOG.md`, and an event trigger is
