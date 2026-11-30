@@ -15,8 +15,6 @@ from pathlib import Path
 import pytest
 
 from plan_tool.convergence import (
-    loop_resume_command,
-    larger_max_iterations,
     DEFAULT_ITERATION_BUDGET_SECONDS,
     DEFAULT_MAX_ITERATIONS,
     MARGINAL_OVERLAP_THRESHOLD,
@@ -30,6 +28,8 @@ from plan_tool.convergence import (
     is_blocking_impact,
     is_marginal,
     larger_iteration_budget_seconds,
+    larger_max_iterations,
+    loop_resume_command,
     record_iteration,
     should_continue,
     touch,
@@ -1229,10 +1229,17 @@ class TestLoopResumeCommand:
         ],
         ids=["detail", "completeness-audit", "create"],
     )
-    @pytest.mark.parametrize("reason", ["deadline_exceeded", "max_iterations", "no_progress", "time_budget_exceeded"])
-    def test_the_printed_command_enables_the_loop(self, base: str, loop_flags: str, reason: str) -> None:
+    @pytest.mark.parametrize(
+        "reason",
+        ["deadline_exceeded", "max_iterations", "no_progress", "time_budget_exceeded"],
+    )
+    def test_the_printed_command_enables_the_loop(
+        self, base: str, loop_flags: str, reason: str
+    ) -> None:
         budget = IterativeBudget(enabled=True, max_iterations=7, budget_seconds=3000)
-        built = self._budget_of(loop_resume_command(base, reason, budget, loop_flags=loop_flags))
+        built = self._budget_of(
+            loop_resume_command(base, reason, budget, loop_flags=loop_flags)
+        )
         assert built.enabled is True
         if reason == "deadline_exceeded":
             assert built.budget_seconds > budget.budget_seconds
@@ -1244,4 +1251,23 @@ class TestLoopResumeCommand:
     def test_max_iterations_hint_exceeds_a_cap_already_at_or_above_the_old_literal(self) -> None:
         """A run that used 5 or more rounds was told ``--max-iterations 5``, which is no larger."""
         assert larger_max_iterations(5) > 5
-        assert larger_max_iterations(1) >= DEFAULT_MAX_ITERATIONS
+
+    @pytest.mark.parametrize("complexity", ["low", "medium", "high"])
+    @pytest.mark.parametrize("cap", [1, 2, 3, 7])
+    def test_the_hinted_cap_survives_detail_complexity_scaling(self, cap: int, complexity: str) -> None:
+        """``detail`` scales a cap equal to the default down by step complexity (low=1,
+        medium=2), so a hint equal to the default would stop at the same cap again. The
+        cap a hint prints must exceed the cap that ran out and be left untouched by the scaling."""
+        from plan_tool.detail import _scaled_detail_budget_for_step
+        from plan_tool.schema import Complexity, Step
+
+        budget = IterativeBudget(enabled=True, max_iterations=cap)
+        built = self._budget_of(
+            loop_resume_command(
+                "plan-tool detail demo --step 1", "max_iterations", budget,
+                loop_flags="--iterate --force",
+            )
+        )
+        step = Step(id=1, title="t", complexity=Complexity(complexity))
+        assert built.max_iterations > cap
+        assert _scaled_detail_budget_for_step(step, built).max_iterations == built.max_iterations

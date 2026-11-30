@@ -3477,8 +3477,10 @@ Fix in this order:
    audit to see what's still flagged: `plan-tool reconcile-plan <name>`,
    `plan-tool completeness <name>`, or `plan-tool verify-all --rollup <name>
    --step N` depending on which subcommand owned the loop.
-2. **Bump the cap** if the loop was nearly converging:
-   `--max-iterations 5` (raise `--iteration-budget` above its 1800-second
+2. **Bump the cap** if the loop was nearly converging: re-run the command
+   the stop line prints, whose `--max-iterations` exceeds the cap the run used
+   (`detail` and `completeness-audit` also need `--iterate`, and `detail` needs
+   `--force` to re-author a written body; raise `--iteration-budget` above its 1800-second
    default only when the stop was `deadline_exceeded`, or `--time-budget`
    when it was `time_budget_exceeded`). Each iteration is
    one or more claude calls; expect proportional cost.

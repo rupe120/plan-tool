@@ -4025,10 +4025,10 @@ def _converge_run_grade_step_detail(
                             hints.append(
                                 f"  {loop_resume_command(resume_base, reason, state.budget, loop_flags=resume_flags)}   "
                                 f"# time budget reached — stopped cleanly "
-                                f"at a round boundary and this step's authored "
-                                f"detail is durable. This re-authors the step "
-                                f"with the quality loop; raise --time-budget "
-                                f"to let it finish."
+                                f"at a round boundary. --force replaces this "
+                                f"step's current body and re-authors it with "
+                                f"the quality loop; raise --time-budget to let "
+                                f"it finish."
                             )
                         hint_block = (
                             "\n  What to do:\n" + "\n".join(hints)

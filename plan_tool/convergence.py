@@ -53,9 +53,11 @@ def larger_iteration_budget_seconds(budget_seconds: int) -> int:
 def larger_max_iterations(max_iterations: int) -> int:
     """A ``--max-iterations`` value above ``max_iterations`` for resume hints.
 
-    Doubles the effective cap; the default is the floor.
+    Doubles the effective cap, and never returns the default itself: ``detail``
+    treats a cap equal to the default as unset and scales it back down by step
+    complexity, so a hint of exactly the default would not change the run.
     """
-    return max(2 * max_iterations, DEFAULT_MAX_ITERATIONS)
+    return max(2 * max_iterations, DEFAULT_MAX_ITERATIONS + 1)
 
 
 def loop_resume_command(
