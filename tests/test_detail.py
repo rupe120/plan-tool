@@ -12417,6 +12417,7 @@ class TestGenerateDetailIterationLoop:
         """The resume hint is computed from the step loop's own deadline, never
         a fixed number that may equal the value that just expired, and it does
         not call the no-progress deadline a wall-clock budget."""
+        from plan_tool import convergence as convergence_module
         from plan_tool import detail as detail_module
         from plan_tool.review import _claude_recommendations
 
@@ -12436,7 +12437,7 @@ class TestGenerateDetailIterationLoop:
             lambda *a, **kw: _claude_recommendations(_FINDINGS_BLOCK_TWO_OPEN),
         )
         monkeypatch.setattr(
-            detail_module, "larger_iteration_budget_seconds", fake_larger
+            convergence_module, "larger_iteration_budget_seconds", fake_larger
         )
 
         generate_detail(
@@ -12450,7 +12451,7 @@ class TestGenerateDetailIterationLoop:
             ),
         )
         err = capsys.readouterr().err
-        assert "--step 1 --iteration-budget 4242" in err
+        assert "--step 1 --iterate --force --iteration-budget 4242" in err
         assert seen == [0]
         assert "wall-clock" not in err
 

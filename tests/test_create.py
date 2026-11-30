@@ -14596,6 +14596,7 @@ class TestCreatePlanIterationLoop:
         """The resume hint is computed from the loop's own deadline, never a
         fixed number that may equal the value that just expired, and it does
         not call the no-progress deadline a wall-clock budget."""
+        from plan_tool import convergence as convergence_module
         from plan_tool import create as create_module
 
         (tmp_path / ".git").mkdir()
@@ -14616,7 +14617,7 @@ class TestCreatePlanIterationLoop:
             create_module, "apply_finding", lambda *a, **kw: _stub_apply_result()
         )
         monkeypatch.setattr(
-            create_module, "larger_iteration_budget_seconds", fake_larger
+            convergence_module, "larger_iteration_budget_seconds", fake_larger
         )
 
         create_plan(

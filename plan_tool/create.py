@@ -116,7 +116,7 @@ from plan_tool.convergence import (
     ConvergenceState,
     IterativeBudget,
     finding_set_delta,
-    larger_iteration_budget_seconds,
+    loop_resume_command,
     record_iteration,
     should_continue,
     touch,
@@ -10896,18 +10896,17 @@ def _converge_create_plan(
                         )
                         if reason == "deadline_exceeded":
                             hints.append(
-                                f"  plan-tool create {slug} --iteration-budget "
-                                f"{larger_iteration_budget_seconds(state.budget.budget_seconds)}   "
+                                f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
                                 f"# resume with a longer no-progress deadline"
                             )
                         elif reason == "max_iterations":
                             hints.append(
-                                f"  plan-tool create {slug} --max-iterations 5   "
+                                f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
                                 f"# resume with a larger iteration cap"
                             )
                         elif reason == "time_budget_exceeded":
                             hints.append(
-                                f"  plan-tool create {slug}   "
+                                f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
                                 f"# time budget reached — stopped cleanly at a "
                                 f"round boundary (authored steps are durable). "
                                 f"Re-run to continue, or raise --time-budget."

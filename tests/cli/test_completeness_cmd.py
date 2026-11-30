@@ -8470,6 +8470,7 @@ class TestDeadlineHint:
         not call the no-progress deadline a wall-clock budget."""
         from plan_tool import review as review_module
         import plan_tool.cli.completeness_phases as completeness_phases
+        from plan_tool import convergence as convergence_module
         from plan_tool.cli.app import build_parser
         from plan_tool.cli.context import _load_context
 
@@ -8488,7 +8489,7 @@ class TestDeadlineHint:
             review_module, "collect_self_consistency_findings", lambda *_a, **_kw: []
         )
         monkeypatch.setattr(
-            completeness_phases, "larger_iteration_budget_seconds", fake_larger
+            convergence_module, "larger_iteration_budget_seconds", fake_larger
         )
         args = build_parser().parse_args(
             tmp_repo.argv("completeness-audit", "demo", "--iterate", "--yes")
@@ -8513,7 +8514,7 @@ class TestDeadlineHint:
             ),
         )
         err = capsys.readouterr().err
-        assert "completeness-audit demo --iteration-budget 4242" in err
+        assert "completeness-audit demo --iterate --iteration-budget 4242" in err
         assert seen == [0]
         assert "wall-clock" not in err
 

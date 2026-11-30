@@ -15,6 +15,8 @@ from pathlib import Path
 import pytest
 
 from plan_tool.convergence import (
+    loop_resume_command,
+    larger_max_iterations,
     DEFAULT_ITERATION_BUDGET_SECONDS,
     DEFAULT_MAX_ITERATIONS,
     MARGINAL_OVERLAP_THRESHOLD,
@@ -1201,3 +1203,45 @@ def test_audit_coverage_qualifies_sample_rejects_plan_quota_stop() -> None:
     }
 
     assert audit_coverage_qualifies_sample(coverage) is False
+
+
+class TestLoopResumeCommand:
+    """A printed resume command must change the run: parse it with the real parser."""
+
+    @staticmethod
+    def _budget_of(command: str):
+        import shlex
+
+        from plan_tool.cli.app import build_parser
+        from plan_tool.cli.context import _resolve_iterative_budget
+
+        argv = shlex.split(command)[1:]
+        return _resolve_iterative_budget(build_parser().parse_args(argv))
+
+    # Commands whose --iterate defaults off need it printed; ``detail`` also needs --force
+    # because a written step body is skipped without it. ``create`` defaults --iterate on.
+    @pytest.mark.parametrize(
+        ("base", "loop_flags"),
+        [
+            ("plan-tool detail demo --step 1", "--iterate --force"),
+            ("plan-tool completeness-audit demo", "--iterate"),
+            ("plan-tool create demo", ""),
+        ],
+        ids=["detail", "completeness-audit", "create"],
+    )
+    @pytest.mark.parametrize("reason", ["deadline_exceeded", "max_iterations", "no_progress", "time_budget_exceeded"])
+    def test_the_printed_command_enables_the_loop(self, base: str, loop_flags: str, reason: str) -> None:
+        budget = IterativeBudget(enabled=True, max_iterations=7, budget_seconds=3000)
+        built = self._budget_of(loop_resume_command(base, reason, budget, loop_flags=loop_flags))
+        assert built.enabled is True
+        if reason == "deadline_exceeded":
+            assert built.budget_seconds > budget.budget_seconds
+        if reason == "max_iterations":
+            assert built.max_iterations > budget.max_iterations
+        if reason == "no_progress":
+            assert built.max_stall_rounds == 0
+
+    def test_max_iterations_hint_exceeds_a_cap_already_at_or_above_the_old_literal(self) -> None:
+        """A run that used 5 or more rounds was told ``--max-iterations 5``, which is no larger."""
+        assert larger_max_iterations(5) > 5
+        assert larger_max_iterations(1) >= DEFAULT_MAX_ITERATIONS
