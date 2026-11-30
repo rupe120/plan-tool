@@ -290,6 +290,7 @@ from plan_tool.cli import gate_status_cmd as _gate_status_commands
 from plan_tool.cli.gate_status_cmd import cmd_gate_status
 from plan_tool.cli import telemetry_cmd as _telemetry_commands
 from plan_tool.cli.telemetry_cmd import cmd_telemetry
+from plan_tool.cli import questions_cmd as _questions_commands
 from plan_tool.cli import init_cmd as _init_commands
 from plan_tool.cli.init_cmd import cmd_init
 from plan_tool.cli import decision_cmd as _decision_commands
@@ -414,6 +415,7 @@ COMMAND_MODULES = (
     _gate_status_commands,
     _convergence_commands,
     _telemetry_commands,
+    _questions_commands,
     _init_commands,
     _decision_commands,
     _gates_commands,

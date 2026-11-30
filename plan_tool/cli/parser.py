@@ -63,6 +63,7 @@ CANONICAL_COMMAND_ORDER = (
     "gate-status",
     "convergence",
     "telemetry",
+    "questions",
     "decide",
     "jira",
     "detail",

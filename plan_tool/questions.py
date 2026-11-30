@@ -47,6 +47,7 @@ class Question:
     check_name: Optional[str]
     check_since: Optional[datetime.date]
     backlog: Optional[str]
+    text: str = ""
 
 
 @dataclass(frozen=True)
@@ -86,7 +87,7 @@ def _unfenced_lines(text: str) -> list[tuple[int, str]]:
 
 
 def _build_section(
-    qid: str, heading_line: int, body: list[tuple[int, str]]
+    qid: str, heading_line: int, body: list[tuple[int, str]], text: str = ""
 ) -> tuple[Optional[Question], list[Malformed]]:
     problems: list[Malformed] = []
     values: dict[str, str] = {}
@@ -144,7 +145,7 @@ def _build_section(
 
     if problems or status is None:
         return None, problems
-    return Question(qid, heading_line, status, revisit, check_name, check_since, backlog), []
+    return Question(qid, heading_line, status, revisit, check_name, check_since, backlog, text), []
 
 
 def parse_questions(text: str) -> ParsedQuestions:
@@ -153,19 +154,19 @@ def parse_questions(text: str) -> ParsedQuestions:
     malformed: list[Malformed] = []
     seen_ids: set[str] = set()
 
-    current: Optional[tuple[str, int]] = None
+    current: Optional[tuple[str, int, str]] = None
     body: list[tuple[int, str]] = []
 
     def close() -> None:
         nonlocal current, body
         if current is None:
             return
-        qid, heading_line = current
+        qid, heading_line, text = current
         if qid in seen_ids:
             malformed.append(Malformed(qid, heading_line, "repeated question id"))
         else:
             seen_ids.add(qid)
-            question, problems = _build_section(qid, heading_line, body)
+            question, problems = _build_section(qid, heading_line, body, text)
             if question is not None:
                 questions.append(question)
             malformed.extend(problems)
@@ -176,7 +177,7 @@ def parse_questions(text: str) -> ParsedQuestions:
             close()
             match = _HEADING_RE.match(line)
             if match:
-                current = (f"Q{match.group(1)}", number)
+                current = (f"Q{match.group(1)}", number, match.group(2).strip())
             elif _NEAR_MISS_RE.match(line):
                 malformed.append(
                     Malformed(None, number, f"heading is not exactly '## Q<N> — <question>': {line!r}")
