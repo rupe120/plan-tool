@@ -8178,8 +8178,6 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   repository root, with `Revisit:`, `Check:` and `Backlog:` bullets. `BACKLOG.md`
   is never read. Reverses the 2026-11-29 decision (shape A, bullets on backlog
   entries), which is not built and is not a fallback.
-  - **Premise, 2026-11-29:** no existing command reads backlog entries or a
-    questions file, so either shape needs one new read-only reader.
   - **Constraint:** the check names a query from a closed set the tool ships,
     never an arbitrary command; no check kind is added without a named
     question that needs it. The seed
@@ -8191,8 +8189,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     statement that the question has no countable check and needs a person.
   - **In scope:** `questions.md`, its section syntax and reader; the
     read-only `questions` listing; the three checks over saved artifacts only
-    (audit rounds, findings by severity, step count); migrating #540 and #545
-    as Q1 and Q2; tests.
+    (audit rounds, findings by severity, step count) and the count-only
+    round helper factored out of `audit_round_number` that the first check
+    needs; migrating #540 and #545 as Q1 and Q2; tests.
   - **Out of scope / Non-goals:** a check of any semantic property (whether a
     question "changed the design", whether a plan is over-engineered); model
     calls; any gate, exit code or `should_continue` input; closing a question
@@ -8203,7 +8202,9 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
     a questions list is advisory, and a blocking stage would be the refused
     gate on a semantic property); a fourth exit.
   - **Allowed behavior changes:** one new read-only command or listing section.
-  - **Allowed reorganization:** none.
+  - **Allowed reorganization:** only factoring the round-counting loop in
+    `audit_round_number` into a count-only helper that both it and the
+    `audit-rounds` check call; no other change to #547's code.
   - **Verification:** a fixture question past its revisit date is listed as
     due with its check result; one before it is not; a question with no check
     says so and reports no number; running the command changes no file and no

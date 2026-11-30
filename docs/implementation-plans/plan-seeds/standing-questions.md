@@ -1,6 +1,6 @@
 # Plan seed: Standing questions
 
-Source: `BACKLOG.md` #548 (owner decisions 2026-11-28, 2026-11-29 and 2026-11-30). Reuses the round count #547 shipped.
+Source: `BACKLOG.md` #548 (owner decisions 2026-11-28, 2026-11-29 and 2026-11-30). Counts audit rounds through a count-only helper factored out of #547's `audit_round_number`.
 
 Storage decision, dated: on 2026-11-29 the owner chose to keep questions as bullets on backlog entries; on 2026-11-30 the owner reversed that and chose a dedicated `questions.md`. The bullet-on-entry shape is not built and is not a fallback.
 
@@ -35,9 +35,10 @@ added). A question starts at a line that is exactly `## Q<N> — <question>`;
 its `Q<N>` is the id and the rest of the heading is the question. The section
 runs to the next `## ` heading or the end of the file and carries these
 top-level bullets, each with an exact bold label: `- **Revisit:** <YYYY-MM-DD>`
-and `- **Check:** <name> since <YYYY-MM-DD>` (or `- **Check:** none`), both
-required, plus `- **Backlog:** #<N>` (or `none`) naming the backlog entry that
-owns the decision, and free prose beneath. A question is due when its revisit
+and `- **Check:** <name> since <YYYY-MM-DD>` (or `- **Check:** none`) and
+`- **Backlog:** #<N>` (or `none`) naming the backlog entry that owns the
+decision, all three required, with free prose beneath under `###` or lower
+headings. A question is due when its revisit
 date is today or earlier. The date is the only trigger: an event trigger
 ("after three plans") is refused because it is a judgment, not an observable.
 Both `Revisit:` and `Check:` are required so that a question without a check
@@ -49,8 +50,12 @@ whose bold label is exactly `Revisit:`, `Check:` or `Backlog:`. It ignores
 nested bullets, and it ignores any heading or bullet inside a fenced code
 block, using the repository's one fence scanner (`review.py:fenced_spans`); it
 does not write a second recognizer. A section missing a required bullet, a
-bullet it cannot parse, or a duplicate id is reported as malformed with the
-id and is never guessed at.
+bullet it cannot parse (including a `Backlog:` value that is neither `#<N>`
+nor `none`), or a duplicate id is reported as malformed with the id and is
+never guessed at. A `## ` heading outside a fence that is not exactly
+`## Q<N> — <question>` (for example `## Q3 - question` with a hyphen) is
+reported as malformed with its line number, so a near-miss never drops a
+question silently.
 
 **Checks come from a closed set the tool ships.** A check name outside the set
 is reported as malformed and is never run, so an entry cannot name a command.
@@ -67,7 +72,9 @@ whose earliest saved report is dated on or after the `since` date:
 audited revision and adds it to the count. The check therefore needs the
 counting loop factored into a count-only helper that both callers share, not a
 second copy of the loop. How a check aggregates across a plan's rounds, and
-which plans qualify at the edges, are left to `detail`.
+which plans qualify at the edges, how a plan's date is established from its
+saved reports, and the output when `questions.md` is absent, are left to
+`detail`.
 
 Every value is counted from saved artifacts only, has one producer (the check
 function), and is consumed only by the command's output. A plan with no saved
@@ -148,8 +155,8 @@ due question or a malformed bullet, per the repository's exit-code convention.
 What proves the Outcome: a question past its date is listed as due with its
 check numbers; one before it is not; a question with `Check: none` says so and
 prints no number; a malformed bullet or an unknown check name is reported and
-not run; a section missing `Revisit:` or `Check:` or repeating an id is reported
-malformed; a heading or bullet inside a fenced block is ignored; running the
+not run; a section missing `Revisit:`, `Check:` or `Backlog:`, repeating an id, or
+headed by a near-miss `## ` line is reported malformed; a heading or bullet inside a fenced block is ignored; running the
 command changes no file and no exit code beyond failure to run. The tests name
 the carve-outs: the reader never opens `BACKLOG.md`, and an event trigger is
 refused.
