@@ -78,6 +78,11 @@ Durable re-open conditions for retired items are recorded in
   detail format recognizes — rather than sentence-level negation detection.
 - **Approach:** `plan-tool` — needs a design decision (see Fix); no longer a
   bounded existing-function edit.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+  Triaged 2026-11-30: `tests/test_data_contract.py::test_code_anchor_bare_filename_is_never_fallback_resolved`
+  pins the bare-filename behavior as deliberate, and both remedies add
+  a new concept (a citing-step scope, or a decided-absence marker in the detail
+  format), so neither is a bounded edit.
 - **Origin:** 2026-09-01, authoring `login-with-quickbooks` in a sibling repo.
   Of that round's 7 false positives, `check_files_coherence`'s near-miss
   heuristic (3 of 7, an absolute-basename-character-gap fix replacing a
