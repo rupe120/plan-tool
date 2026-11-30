@@ -8222,6 +8222,191 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Seed:** `docs/implementation-plans/plan-seeds/standing-questions.md`
   (authored 2026-11-29).
 
+**#549 — Document a listenable retelling of a seed or plan, for a reader who reviews by ear**
+
+- **Labels:** Route `direct`
+  · Readiness `decision-needed` (whether the owner's verdict that the trial
+  helped clears the gate, or whether correct answers from memory and a seed
+  problem found are also required)
+  · Tier `experienced`
+  · Principle `write-for-the-human`
+- **What:** seeds and plans are written to be read on a page. Read aloud, they
+  are hard to follow: bullet syntax, file names and dense scope fences do not
+  survive speech. A person who wants to review a seed by listening needs a
+  version written for the ear. This entry documents one optional human
+  technique for producing it. The recommended style is a human story that
+  borrows only the seed's skeleton: its goal, the problems that shaped it, and
+  the questions it must answer. Set it in an everyday world with a person who
+  has a concrete aim, and have it count things a listener can picture, such
+  as kilos in a waste bin or dishes on a menu. Open with the question. State
+  the aim in the story, and attach each rule to the earlier failure that
+  caused it. Keep it short. Take no label, finding or record format from the
+  seed. Pair the story with a key that maps its elements to the seed's
+  sections and to a few named tests. End with questions the listener answers
+  from memory, each asking why a rule exists or what a count cannot say. A
+  different-world story that tracks the seed's mechanics, or a plain spoken
+  walk-through, are the alternatives the trial found less helpful. The
+  retelling serves accessibility only. It is not an audit, and it produces no
+  finding or verdict.
+- **Why:** the owner reviews seeds by listening (2026-11-29). Today a seed is
+  either read on a page or not reviewed by ear at all.
+- **Evidence:** one trial, 2026-11-29, on the #548 standing-questions seed:
+  - a different-world story close to the seed's mechanics (a beekeeper's
+    ledger);
+  - a plain spoken walk-through;
+  - a human story that takes only the seed's goal, problems and questions (a
+    restaurant owner);
+  - a key from story elements to seed sections, and after-listening
+    questions for each.
+
+  The owner found the restaurant story the most helpful. The beekeeper story
+  kept failing in the same ways: the goal was missing, what was counted was
+  unclear, and findings such as "one high problem" meant nothing to a listener.
+  Per-question results are not recorded. Open for the owner: whether this
+  verdict alone clears the gate, or whether correct answers from memory and a
+  seed problem found are also required.
+- **Boundary with #188 (retired 2026-08-19, do not reopen here):** the
+  decisions record (`docs/history/backlog-decisions.md` § "#188") forbids a
+  narrative-audit command, prompt, sidecar kind, finding source, or gates
+  around a model retelling. The same record keeps narrative review as an
+  optional human technique. This entry stays inside that allowance. It differs
+  from #188 in purpose (a reader's access to the text, not a judgment of the
+  plan's coherence) and in having no product surface. A command that generates
+  retellings would be a product surface. It needs new evidence that reopens
+  #188's record first, and its own entry.
+- **Scope contract:**
+  - **Outcome:** a reader can follow a documented procedure to turn a seed or
+    plan into a listenable retelling with a key and after-listening questions,
+    and can see one worked example.
+  - **In scope:**
+    - a how-to page for the technique, under `docs/how-to/`;
+    - one committed worked example;
+    - a pointer from `SEED_FORMAT.md` § "Core directives", beside "Review at
+      seed altitude", naming the technique as optional;
+    - the page's rules for the grounding: the retelling states the seed's
+      purpose and a few named tests, and carries them inside the story as an
+      opening problem and a closing payoff, not only as a preface.
+  - **Out of scope / Non-goals:**
+    - any `plan-tool` command, prompt file, flag, sidecar, finding source,
+      gate or exit-code change (deliberately not, per #188);
+    - making the retelling a required step before `create`;
+    - judging a plan's coherence from the story;
+    - text-to-speech or audio generation;
+    - a template that every seed must carry.
+  - **Allowed behavior changes:** none. This is documentation only.
+  - **Allowed reorganization:** none.
+  - **Verification:**
+    - the how-to page names its reader, the action and how to tell it helped
+      (`backlog-arc-operator-workflow.md` item 4);
+    - the page states that the retelling is not an audit;
+    - the worked example opens with the problem and closes with the payoff,
+      and names the tests it is weighed against;
+    - the worked example's key covers every section its retelling claims to
+      carry, and lists the sections it deliberately omits, with the reason for
+      each;
+    - the documentation readability tests pass.
+  - **Stop / defer:** if the listening trial did not help the reader, close
+    this entry with no action and record why. If a second reader or a
+    generating command is wanted, file it separately and do not widen this
+    entry.
+- **Look-alikes not merged:**
+  - #188 (retired: a narrative audit with gates and findings);
+  - #548 (the seed used in the trial, unrelated in purpose);
+  - `docs/reference/documentation-style.md` (page readability rules, not a
+    spoken form).
+- **Origin:** 2026-11-29, owner request after the listening experiment on the
+  #548 seed.
+
+**#550 — Keep an inbox of open questions with dated running notes, for ideas that are not yet backlog items**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `experienced`
+  · Principle `none` — repository record-keeping; no grounding principle is
+    served directly
+- **What:** a question about something that might become a backlog item has
+  no home today. It sits in a handoff, a chat or a head, and it is not seen
+  again. This entry adds a tracked file, `QUESTIONS.md`, that holds one
+  question per entry, each with a running dated record of what has been
+  learned. The owner reviews the file at any time and, for each question,
+  edits it, hands it to a coding session to answer, or removes it. Handing
+  over means asking a session to read that question's entry, notes included, and
+  answer. Nothing in `plan-tool` does the handing over.
+- **Why:** the owner wants to ask questions before they are work (2026-11-29)
+  and to see a question's history build up as it is reviewed. The question
+  needs that history in front of whoever answers it.
+- **Entry shape:**
+  - heading `## Q<number>: <the question>`;
+  - `Added:` the date, `Why ask:` one line, `Status:` one of `open`,
+    `answered` or `promoted to #N`;
+  - a `### Notes` list of dated, append-only lines. A note is never
+    rewritten. Free text, never parsed.
+- **Rules:**
+  - The question and its notes live in exactly one place. When a question
+    becomes work, its notes move into the new backlog entry as provenance. The
+    inbox entry keeps its heading, `Status: promoted to #N` and a pointer, and
+    loses its notes. Promotion is the one case where notes leave an entry.
+  - An answered question stays, with `Status: answered` and a final dated
+    note, until the owner removes it. Removing deletes the whole entry, and an
+    answer worth keeping is moved to its durable home first. Notes inside an
+    entry are append-only, except that promotion moves them out; removing the
+    whole entry is the only other deletion.
+  - The open questions are found with `grep -n '^Status: open$' QUESTIONS.md`.
+    A status is a line that is only `Status: <value>`, so the file's header
+    writes the shape as `Status: <status>` and never as a literal value. The
+    file is not a place to keep finished work.
+  - A question number is the next integer and is never reused.
+  - Notes are history, so each carries a date and is written in the past
+    tense.
+- **Scope contract:**
+  - **Outcome:** an owner can open one file, see every open question with its
+    running notes, and edit, hand over or remove any of them, without a
+    second list.
+  - **In scope:**
+    - `QUESTIONS.md` at the repository root, with a short header stating the
+      entry shape and rules above;
+    - a pointer from `docs/TRACKING.md` § "Which file does my entry go in?"
+      and a row in § "Choose a work record", each naming it as the home for a
+      question that is not yet an entry;
+    - the first questions, moved in by hand from handoffs and notes. Only
+      a question that has no backlog entry qualifies; one that already is an
+      entry, such as #540, stays there.
+  - **Out of scope / Non-goals:**
+    - any `plan-tool` command, flag, prompt, sidecar or exit-code change
+      (deliberately not: the first version is a file and a habit);
+    - a model call in the tool to answer a question (a product surface,
+      refused by #188's retirement without new evidence);
+    - parsing, validating or scoring notes or answers;
+    - revisit dates, counts or checks (that is #548, over existing backlog
+      entries);
+    - a second list of questions that also exist as backlog entries;
+    - reminders, scheduling or notification.
+  - **Allowed behavior changes:** none. This is a file and a documentation
+    pointer.
+  - **Allowed reorganization:** none.
+  - **Verification:**
+    - the file's header states the entry shape, the three statuses and the
+      one-place rule;
+    - the `docs/TRACKING.md` pointer names the file and what belongs in it;
+    - the documentation readability and backlog tests pass.
+  - **Stop / defer:** if no question or note is added within 30 days of the
+    landing commit's date, close this entry with no action and record why. The
+    questions moved in at landing do not count. If the
+    owner then wants a list, filter or hand-over command, file it separately,
+    designed from how the file was used, and do not widen this entry. A command
+    that calls the assistant needs its own entry and a check against #188.
+- **Look-alikes not merged:**
+  - #548 (questions about existing entries, with a revisit date and a count;
+    this inbox holds questions before any entry exists, and they never share a
+    store);
+  - #549 (a listenable retelling, unrelated in purpose);
+  - #188 (retired: a narrative audit, which is the boundary a hand-over
+    command would meet);
+  - the backlog `Gate:` and `Unpark when:` lines (the record of a question on an
+    existing entry).
+- **Origin:** 2026-11-29, owner direction after the listening trials on the
+  #548 seed.
+
 **#515 — Verify public onboarding in a fresh consuming repository**
 
 - **Labels:** Route `direct`
