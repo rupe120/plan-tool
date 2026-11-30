@@ -587,6 +587,10 @@ def build_plan_tool_context(
     path. Callers who explicitly pin ``--repo-root`` /
     ``PLAN_TOOL_REPO_ROOT`` opt out of this guard: they own the root and
     the report is their tool for debugging it.
+
+    A malformed manifest raises :class:`ManifestError` when it belongs to the
+    nearest candidate that has a manifest file (the project's own); in any
+    candidate further out it is skipped with a ``warning:`` line on stderr.
     """
     explicit_root = resolve_repo_root(repo_root_override, environ=environ)
     explicit = resolve_explicit_plans_dir(plans_dir_override, environ=environ)
@@ -624,14 +628,17 @@ def build_plan_tool_context(
     best_score = -1
     best_declared: list[Path] = []
     best_missing: list[Path] = []
+    seen_manifest = False  # candidates are innermost-first
     for c in candidates:
+        mf = manifest_path if manifest_path is not None else default_manifest_path(c)
         try:
             score, resolved, missing = _score_candidate(c, manifest_path)
         except ManifestError as exc:
-            if c == candidates[0]:
-                raise  # the innermost project's own manifest must never be skipped
+            if not seen_manifest:
+                raise  # the nearest manifest-bearing root owns the project; never skip it
             _warn_skipped_candidate(c, exc)
             continue
+        seen_manifest = seen_manifest or mf.is_file()
         declared = resolved + missing
         if score > best_score or (
             score == best_score
@@ -705,7 +712,7 @@ def _collect_duplicate_plan_paths(
         try:
             others = load_manifest_plan_paths(candidate, manifest_path=_mf(candidate))
         except ManifestError:
-            continue  # already reported when scoring skipped this candidate
+            continue  # an outer candidate with a bad manifest; scoring warned about it
         for p in others:
             if not p.is_file():
                 continue

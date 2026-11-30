@@ -1576,3 +1576,32 @@ class TestMalformedCandidateManifest:
         (proj / ".plan-tool" / "plans.json").write_text("[]", encoding="utf-8")
         with pytest.raises(ManifestError, match="top-level must be a JSON object"):
             build_plan_tool_context(None, environ={})
+
+    @pytest.mark.parametrize(
+        "bad", ["[]", "{ not json", json.dumps({"plans": "oops"}), json.dumps({"plans": ["/abs.md"]})]
+    )
+    def test_every_malformed_form_in_an_ancestor_is_skipped(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad: str
+    ) -> None:
+        anc, proj = self._layout(tmp_path, monkeypatch)
+        (anc / ".plan-tool" / "plans.json").write_text(bad, encoding="utf-8")
+        (proj / ".plan-tool" / "plans.json").write_text(
+            json.dumps({"plans": ["1-alpha.md"]}), encoding="utf-8"
+        )
+        assert build_plan_tool_context(None, environ={}).repo_root == proj.resolve()
+
+    def test_nested_git_without_manifest_does_not_hide_the_projects_malformed_manifest(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The project root owns the manifest even when cwd sits in a nested
+        sub-repo that has none; its malformed manifest must still be an error."""
+        proj = tmp_path / "proj"
+        sub = proj / "vendor" / "sub"
+        (proj / ".git").mkdir(parents=True)
+        (sub / ".git").mkdir(parents=True)
+        (proj / ".plan-tool").mkdir()
+        (proj / ".plan-tool" / "plans.json").write_text("[]", encoding="utf-8")
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        monkeypatch.chdir(sub)
+        with pytest.raises(ManifestError, match="top-level must be a JSON object"):
+            build_plan_tool_context(None, environ={})

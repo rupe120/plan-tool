@@ -563,7 +563,7 @@ Per-project plan registry (the package ships none). Shape:
 { "plans": ["docs/implementation-plans/2-foo.md", "..."] }
 ```
 
-The top level must be a JSON object, or the reader raises `ManifestError`. A `plans` array of repo-relative path strings naming posix `.md` paths.
+The top level must be a JSON object, or the reader raises `ManifestError`. During root discovery a malformed manifest raises that error when it belongs to the nearest candidate root that has a manifest file, and is skipped with a `warning:` line on stderr in any candidate further out. A `plans` array of repo-relative path strings naming posix `.md` paths.
 `locator.py` scopes resolution to the cwd's git tree (no cross-project
 leakage); override with `--plans-dir` / `PLAN_TOOL_PLANS_DIR`.
 
