@@ -1866,15 +1866,11 @@ def _audit_round_key(audit_revision: dict) -> tuple[str, str]:
     )
 
 
-def audit_round_number(
-    plan_slug: str, repo_root: Path, plan_path: Path, *, audit_revision: dict
-) -> int:
-    """This run's audit round: distinct audited plan/detail revisions among
-    saved final sidecars plus this run. Display only; see
-    docs/how-to/pipeline/audit.md § "Round number — display only"."""
-    if not audit_revision:
-        raise ValueError("no audited revision to count")
-    seen = {_audit_round_key(audit_revision)}
+def _saved_audit_round_keys(
+    plan_slug: str, repo_root: Path, plan_path: Path
+) -> set[tuple[str, str]]:
+    """Revision keys of saved final sidecars; the one loop both counts share."""
+    seen: set[tuple[str, str]] = set()
     for candidate in list_saved_reviews(plan_slug, repo_root, plan_path=plan_path):
         if not candidate.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
             continue
@@ -1884,7 +1880,28 @@ def audit_round_number(
             continue
         if is_reusable_audit_sidecar(saved) and saved.audit_revision:
             seen.add(_audit_round_key(saved.audit_revision))
-    return len(seen)
+    return seen
+
+
+def saved_audit_revision_count(
+    plan_slug: str, repo_root: Path, plan_path: Path
+) -> int:
+    """Distinct audited plan/detail revisions among saved final sidecars, with
+    no current run added. Read-only; see docs/how-to/pipeline/audit.md
+    § "Round number — display only"."""
+    return len(_saved_audit_round_keys(plan_slug, repo_root, plan_path))
+
+
+def audit_round_number(
+    plan_slug: str, repo_root: Path, plan_path: Path, *, audit_revision: dict
+) -> int:
+    """This run's audit round: distinct audited plan/detail revisions among
+    saved final sidecars plus this run. Display only; see
+    docs/how-to/pipeline/audit.md § "Round number — display only"."""
+    if not audit_revision:
+        raise ValueError("no audited revision to count")
+    saved = _saved_audit_round_keys(plan_slug, repo_root, plan_path)
+    return len(saved | {_audit_round_key(audit_revision)})
 
 
 def plan_mass_to_json(mass: PlanMass) -> dict:
