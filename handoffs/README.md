@@ -99,7 +99,6 @@ compressing or retiring a handoff.
 | [docs-and-onboarding.md](docs-and-onboarding.md) | Example-first documentation, first-task onboarding, and fresh-reader verification. |
 | [tracking-and-jira.md](tracking-and-jira.md) | Work tracking, the Jira board and tickets, backlog guards, branch hygiene and settled tracking decisions. |
 | [design-recommendations.md](design-recommendations.md) | Review of externally authored design recommendations, the owner decisions they leave open, and the scope-creep governance work that followed (prompt-level checkpoints, review ledger). |
-| [plan-as-narrative.md](plan-as-narrative.md) | Retelling seeds and plans in a form a reader can follow by ear, inside the human-technique allowance #188's retirement keeps. |
 | [handoff-directory.md](handoff-directory.md) | This directory's own upkeep: scope fence, owner decisions, open items. |
 | [bug-backlog-drain.md](bug-backlog-drain.md) | Standing procedure, queue order, stop conditions and session log for draining `BUG_BACKLOG.md`. Kept as its own file because sessions append to its log; not a merge candidate. |
 | [backlog-drain.md](backlog-drain.md) | Standing procedure, queue order, stop conditions and session log for taking `BACKLOG.md` entries; defers ranking to the Now board and `docs/TRACKING.md`. Kept as its own file for the same reason as the bug drain. |
