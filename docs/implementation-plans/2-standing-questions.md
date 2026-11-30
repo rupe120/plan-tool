@@ -46,6 +46,7 @@ steps:
   - tests/test_questions.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/standing-questions/02-create-plan-tool-questions-py-questions.md
   description: 'Create `plan_tool/questions.py` with the `QUESTIONS.md` reader and
     nothing else yet. It reads the file for reading only and finds sections structurally.
     A section starts at a line that is exactly `## Q<N> — <question>` and runs to
