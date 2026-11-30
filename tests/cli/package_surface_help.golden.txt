@@ -5,7 +5,7 @@ usage: plan-tool [-h] [--version] [--plans-dir PLANS_DIR]
                  [--fallback-backend BACKEND] [--backend BACKEND]
                  [--model MODEL] [--prompt-mode {combined,split}]
                  [--experiment-arm NAME=ARM] [-v | --debug]
-                 {list,status,init,validate,register,deregister,sweep,withdraw,checkpoint,runs,lessons,roadmap,create,reconcile-plan,reconcile-code,reconcile-plan-walk,verify-all,completeness-audit,data-contract-apply,gate-status,convergence,telemetry,decide,jira,detail,run,suggest-gates,bench,annotate,attach-branch,detach-branch,scope-out,scope-review,split-criteria,worktree,root,split,merge,reconcile,review,reconcile-all,review-all,verify,reconcile-walk,review-walk,install-skill} ...
+                 {list,status,init,validate,register,deregister,sweep,withdraw,checkpoint,runs,lessons,roadmap,create,reconcile-plan,reconcile-code,reconcile-plan-walk,verify-all,completeness-audit,data-contract-apply,gate-status,convergence,telemetry,decide,questions,jira,detail,run,suggest-gates,bench,annotate,attach-branch,detach-branch,scope-out,scope-review,split-criteria,worktree,root,split,merge,reconcile,review,reconcile-all,review-all,verify,reconcile-walk,review-walk,install-skill} ...
 
 plan-tool command-line entry point.
 
@@ -89,7 +89,7 @@ Setup — opt-in integration wiring (the CLI is standalone; never required).
   plan-tool install-skill [--user|--copy]  Install the bundled Claude Code / Codex / Cursor skill so an agent can drive plan-tool; symlinks into <root>/skills/plan-tool/ by default (--root .claude|.agents, --user for ~/, --copy to commit); --integration codex defaults to .agents and copies. No claude call.
 
 positional arguments:
-  {list,status,init,validate,register,deregister,sweep,withdraw,checkpoint,runs,lessons,roadmap,create,reconcile-plan,reconcile-code,reconcile-plan-walk,verify-all,completeness-audit,data-contract-apply,gate-status,convergence,telemetry,decide,jira,detail,run,suggest-gates,bench,annotate,attach-branch,detach-branch,scope-out,scope-review,split-criteria,worktree,root,split,merge,reconcile,review,reconcile-all,review-all,verify,reconcile-walk,review-walk,install-skill}
+  {list,status,init,validate,register,deregister,sweep,withdraw,checkpoint,runs,lessons,roadmap,create,reconcile-plan,reconcile-code,reconcile-plan-walk,verify-all,completeness-audit,data-contract-apply,gate-status,convergence,telemetry,decide,questions,jira,detail,run,suggest-gates,bench,annotate,attach-branch,detach-branch,scope-out,scope-review,split-criteria,worktree,root,split,merge,reconcile,review,reconcile-all,review-all,verify,reconcile-walk,review-walk,install-skill}
     list                list plan-tool-compatible plans
     status              show step-by-step status for a plan
     init                capture one confirmed project intent in a tracked
@@ -169,6 +169,8 @@ positional arguments:
     telemetry           analyze recorded heuristic decisions and their
                         outcomes
     decide              record an explicit plan decomposition decision
+    questions           list standing questions in QUESTIONS.md that are due
+                        for a look
     jira                emit copy-paste-ready JIRA story titles and
                         descriptions; `jira config` opens the configuration
                         wizard

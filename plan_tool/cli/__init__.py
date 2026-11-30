@@ -142,6 +142,7 @@ __all__ = [
     "cmd_gate_status",
     "cmd_init",
     "cmd_decide",
+    "cmd_questions",
     "cmd_scope_out",
     "cmd_scope_review",
     "cmd_split_criteria",
