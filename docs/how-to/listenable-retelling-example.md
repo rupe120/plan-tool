@@ -44,14 +44,14 @@ food tasted better. He said he cannot weigh that, and she agreed it was not his
 job. The deciding is hers, because only she knows what the kitchen is for.
 
 What would count as evidence either way? If kilos fall on busy nights as well
-as quiet ones after 1 December, the list is doing something. If they fall only
-in the quiet weeks, it was the season. Neither tells her why a plate was binned.
+as quiet ones after 1 December, the list is doing something. If they fall
+only on quiet nights, it was the season. Neither tells her why a plate was binned.
 It tells her where to look.
 
 She starts with two questions: the Tuesday list, and her worry that the menu
 grows every season until the kitchen cannot keep up, counted as dishes on the
 menu in December and again in March. If she cannot find something to count for
-those two, she will stop and say so, because a book of questions with nothing to
+either of those two, she will stop and say so, because a book of questions with nothing to
 count is the pile of sticky notes she began with.
 
 On 1 March, Teo reads the page. The numbers here are invented. Quiet nights went
@@ -65,7 +65,8 @@ with real numbers, from one book, and nobody decided for her. That was the aim.
 
 ## The key
 
-The story keeps only the seed's skeleton: its aim, the problems that shaped
+This key is a snapshot of the seed as of 2026-11-30, and its section names
+may change after the work ships. The story keeps only the seed's skeleton: its aim, the problems that shaped
 it, and the questions to answer. Everything in it is invented, and it uses no
 number from the project.
 
@@ -73,7 +74,7 @@ number from the project.
 | --- | --- | --- |
 | The forgotten sticky note | A question left in prose that nothing brings back | Problem statement, Overview |
 | "Find her again on a date, with a real number" | The command lists due questions with a check's count | Outcome |
-| The mood rating that read three every night | A count that reads the same either way says nothing; the project's likeness gauge (#303) is the real case | Problem statement |
+| The mood rating that read three every night | A count that reads the same either way says nothing; the #303 finding-comparison scorer is the real case (it scored a known same-gap pair the same as 99.3% of distinct pairs) | Problem statement |
 | The one order book | One question file, `QUESTIONS.md`, and no second store | Architecture, Out of scope |
 | The whiteboard that disagreed | The refused second list | Out of scope, Audit guardrails |
 | The date and what to count | A `Revisit:` date and a `Check:` name with a start date | Architecture |
@@ -83,24 +84,24 @@ number from the project.
 | "He cannot weigh the taste" | No check of a semantic property | Out of scope, Audit guardrails |
 | Kilos binned, dishes on the menu | The closed set of checks over saved reports | Architecture |
 | Evidence either way, and what counts cannot say | The counts are context and carry no verdict | In scope |
-| The first two questions, and the promise to stop | #540 and #545 first; stop if neither gets a countable check | In scope, Audit guardrails |
+| The first two questions, and the promise to stop | #540 and #545 first; stop if either lacks a countable check | In scope, Audit guardrails |
 | The extra dishes taken to the chef | The owner decides from the numbers | Outcome |
 
 **Tests the story is weighed against:** it comes back (the date and the number),
 counts only (kilos, dishes), decides nothing (Teo), one place (the book).
 
-**Invented:** every person, number and place. The mood rating stands for #303's
-likeness gauge, a real case closed with no action.
+**Invented:** every person, number and place. The mood rating stands for the #303
+finding-comparison scorer, a real case closed with no action.
 
 **Deliberately omitted, with the reason:**
 
 | Seed section | Reason |
 | --- | --- |
-| Scope guardrails, Out of scope (in part) | Restated in the story as refusals; the exact list is better checked by reading |
+| Out of scope (in part) | The refusals the story shows are carried; the full list is better checked by reading |
 | In scope (file names, section syntax) | Syntax and file names do not survive speech |
 | Expected placement, References | File and module paths, checked by reading |
 | Risks | Heading and fence collisions are about text formats |
-| Testing, Acceptance criteria | The case list is better checked by reading |
+| Testing, Acceptance criteria | The case list is better checked by reading. This includes one carve-out: a "no plans yet" result meets the criterion and does not trigger the stop rule |
 | Deferred | Further checks and event triggers wait for a named question |
 
 ## After you listen
@@ -125,14 +126,14 @@ place.
 5. **What does Teo do, and what does he not do?** He reads the page and the scale
    log and reports the numbers. He does not reorder stock, cross out the
    question, or say what it means. Dana decides.
-6. **Kilos fall only in the quiet weeks. What does that suggest, and what can it
+6. **Kilos fall only on quiet nights. What does that suggest, and what can it
    not say?** It suggests the season, not the list. It cannot say why a plate was
    binned.
 7. **The menu grew from thirty-one dishes to forty-four. What does the count
    show, and what can it not say?** That it grew. It cannot say the menu is too
    big; Dana asks the chef what the extra dishes are for.
 8. **What would make her stop early?** If she cannot find something to count for
-   her first two questions.
+   either of her first two questions.
 9. **Which of the four tests does each of these serve: the date, the kilos, Teo,
    the one book?** It comes back, counts only, decides nothing, one place.
 
