@@ -146,6 +146,9 @@ Durable re-open conditions for retired items are recorded in
 - **Seed:** `plan-seeds/roadmap-model-failure-receipts.md` defines the first
   roadmap producer slice. Later producer migrations remain here rather than
   expanding that seed.
+- **Route:** plan · **Readiness:** ready · **Tier:** architect.
+  Triaged 2026-11-30: the start condition above has cleared (Seed Ingestion Routing is archived), and
+  `plan_tool/model_response_sidecar.py` now exists as the shared leaf. `launcher.py`, `roadmap.py` and `detail.py` import it; `create.py` and the candidate flows do not. Which of those producers emit the shared receipt, beyond the roadmap slice recorded above, is not yet checked.
 - **Origin:** observed 2026-09-03 while a candidate proposal completed its
   backend call but ended as `response-rejected`; its run log retained the
   outcome but not the parser reason or response evidence. The narrow candidate
@@ -218,6 +221,8 @@ Durable re-open conditions for retired items are recorded in
   backward-compatible reload) against a multi-module persistence contract
   (`roadmap_candidate.py` wire shape + `roadmap_candidate_run.py` schema
   version + `DATA_CONTRACT.md` policy).
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+  Triaged 2026-11-30: `_SCHEMA_VERSION` is still `1` and `ADD_ROW_REQUIRED_KEYS` still requires `prose_amendment` for prose-allowed row types (`roadmap_candidate.py:_add_row_key_contract`), so the claim holds. The decision is retire-with-doc versus a reload path that tolerates the absent key.
 - **Origin:** 2026-09-28, `/code-review high` on the
   `roadmap-candidate-row-prose-amendments` run branch (commit `1af9d8c5`).
 
@@ -520,6 +525,8 @@ Durable re-open conditions for retired items are recorded in
   path.
 - **Approach:** direct, but deferred until that compatibility review makes a
   standalone default-change decision.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+  Triaged 2026-11-30: an AST scan finds 18 production call sites and all 18 pass `ignore_fenced_code=True` or `strip_fenced_code=True`, so the claim holds. The decision is whether the prophylactic default flip is worth the compatibility review at all; nothing is broken today.
 - **Origin:** 2026-09-02, `/code-review high HEAD~2..HEAD` on the
   `seed-source-references-fallback` sweep.
 
@@ -545,6 +552,8 @@ Durable re-open conditions for retired items are recorded in
   provisioning script running `install-skill` from multiple processes)
   actually surfaces it.
 - **Approach:** direct, if ever revisited.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  **Reopen condition:** a concurrent-install use case surfaces (above). Triaged 2026-11-30: `skill_cmd.py:_classify_dest` is still a single Phase 1 snapshot with no lock or exclusive create.
 - **Origin:** 2026-09-17, `/code-review high` on the
   `skill-router-and-shared-reference` plan (install-skill's two-phase
   install set, added by that plan's step 2).
@@ -588,6 +597,8 @@ Durable re-open conditions for retired items are recorded in
   configurability across the two prose-amendment paths, or keep them
   deliberately separate) against a parser used identically by two different
   call contexts.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+  Triaged 2026-11-30: `roadmap_candidate.py` still imports `HARD_MAX_PROSE_AMENDMENT_BYTES` directly (line 85, used at 645), so the claim holds. Decision first: share the configurable limit across both prose paths, or keep them deliberately separate.
 - **Origin:** 2026-09-28, `/code-review high` on
   `run/roadmap-candidate-row-prose-amendments` (commit range through
   `efb78f0a`).
