@@ -51,9 +51,9 @@ whose earliest saved report is dated on or after the `since` date:
 
 | Check | Counts | Source | Shown as |
 | --- | --- | --- | --- |
-| `audit-rounds` | distinct audited plan and detail revisions per plan | a count-only helper factored out of #547's `audit_round_number` | one number per plan |
+| `audit-rounds` | distinct audited plan and detail revisions per plan | a count-only helper factored out of #547's `audit_round_number`; it inherits that number's display-only limits (not monotonic, reports with no audited revision skipped) | one number per plan |
 | `findings-by-severity` | findings per severity in each plan's saved final reports | saved recommendations | a count per severity, per plan |
-| `step-count` | committed step count in each plan's saved final reports | saved `plan_mass` | first and latest count per plan |
+| `step-count` | committed step count in each plan's saved final reports | saved `plan_mass`, read for reporting only, inside #238's fence | first and latest count per plan |
 
 `audit_round_number` cannot be called read-only: it requires the current run's
 audited revision and adds it to the count. The check therefore needs the
@@ -77,7 +77,9 @@ due question or a malformed bullet, per the repository's exit-code convention.
 - The three checks in the table, reusing the saved-report readers and the
   shared count-only round helper.
 - Migrating #540 (`findings-by-severity`) and #545 (`step-count`) as the first
-  two questions, with the revisit date set when the plan is authored. #540's
+  two questions. The counts are context for the owner's reading, not an answer
+  to #540's question, and the command prints no verdict beside them. The revisit date is set when
+  the plan is authored. #540's
   decision is folded into `risk-profile-3-advisory-effectiveness.md`, but the
   entry stands and carries the bullets while it does. If it is removed, the
   question moves to the entry that owns the decision.
