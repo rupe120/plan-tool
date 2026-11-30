@@ -89,8 +89,7 @@ steps:
     returns a count per severity per plan from saved recommendations. `step-count`
     returns the first and latest committed step count per plan from the saved `plan_mass`
     snapshot, read for reporting only. A plan whose reports cannot supply a check''s
-    input is omitted and counted, never estimated. The result states how many plans
-    matched, and with none it says there are no plans yet. Detail owns how a plan''s
+    input is omitted and counted, never estimated. The result states how many plans matched (counted before omission) and how many were omitted for a missing input, and when no plan qualifies by manifest and date it says there are no plans yet; all plans omitted reads as `0 matched, N omitted`, which is a different statement. Detail owns how a plan''s
     date comes from its saved reports, how each check aggregates across rounds, and
     which plans qualify at the edges. The checks write nothing and print no verdict. A due date is a checkpoint, not a deadline: nothing closes, promotes or changes when it passes.
     Tests build saved sidecars in `tmp_path` and cover: a plan before `since` excluded,
@@ -154,12 +153,10 @@ steps:
     4: The command must exist to confirm Q1 and Q2 each produce a result.
   description: 'Add the first two questions to `QUESTIONS.md` and document the convention.
     Before writing Q1 and Q2, confirm that `BACKLOG.md` still has #540 and #545; if one was removed or renumbered, name the entry that now owns its decision in the `Backlog:` line. Add `## Q1 — <question>` for #540, with `Check: findings-by-severity since <date>`,
-    `Backlog: #540` and a revisit date and `since` dates that the owner supplies before this step runs (the executor must not choose them); a date in the future is acceptable, so a question that is not yet due at landing is fine. Add `## Q2 —
+    `Backlog: #540` and a revisit date and `since` dates that the owner supplies before this step runs (the executor must not choose them; if they are missing it stops and asks the owner, and says so); a date in the future is acceptable, so a question that is not yet due at landing is fine. Add `## Q2 —
     <question>` for #545, with `Check: step-count since <date>` and `Backlog: #545`.
     Use the entry shape the file''s header defines, with dated notes in the past tense.
-    Run `plan-tool questions` against both. Each must produce a result or an explicit
-    "no plans yet", and a "no plans yet" result, including when no saved report carries
-    `plan_mass`, meets the criterion and does not trigger the stop rule. If either
+    Run `plan-tool questions` against both. Each must produce a result, an explicit "no plans yet", or a `0 matched, N omitted` statement, and either a "no plans yet" result or a `0 matched, N omitted` result (for example when no saved report carries `plan_mass`) meets the criterion and does not trigger the stop rule. If either
     question cannot be given a countable check from the table, stop and file that,
     because a list with no checks is the handoff prose this replaces. The counts are
     context for the owner''s reading and carry no verdict. In `QUESTIONS.md`, replace
@@ -263,7 +260,7 @@ saved reports, and the output when `QUESTIONS.md` is absent, are left to
 
 Every value is counted from saved artifacts only, has one producer (the check
 function), and is consumed only by the command's output. A plan with no saved
-report is omitted and the output says how many plans matched.
+report is omitted, and the output says how many plans matched (before omission) and how many were omitted.
 
 **The command is read-only by mechanism.** It opens `QUESTIONS.md` and the saved
 reports for reading, takes no model invoker, and writes no file, so it cannot
@@ -355,9 +352,7 @@ refused.
 - The three checks and the `QUESTIONS.md` convention are documented where the
   other formats are.
 - `QUESTIONS.md` carries Q1 (#540) and Q2 (#545), and each produces a result or
-  an explicit "no plans yet". A "no plans yet" result, including when no saved
-  report carries `plan_mass`, meets this criterion and does not trigger the stop
-  rule.
+  an explicit "no plans yet" or `0 matched, N omitted` result. Either meets this criterion, including when no saved report carries `plan_mass`, and neither triggers the stop rule.
 - The resulting plan's final step removes #548 from `BACKLOG.md` once shipped.
 
 ## Deferred
