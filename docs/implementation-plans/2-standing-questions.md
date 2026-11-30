@@ -63,7 +63,7 @@ steps:
     and the carve-outs: an untracked section with no `Revisit:`, an answered question
     with a past date, `Check: none` accepted without a number, an event-style trigger
     refused, a fenced entry-shape example ignored, and the reader never touching `BACKLOG.md`.
-    Add a unit test that reads the real `QUESTIONS.md` header, including its unfenced `## Questions` heading, and finds no section and no malformed report. Add a test that a well-formed section carrying `Added:`, `Why ask:`, `### Notes` and note lines is not reported.
+    Add a unit test that reads the real `QUESTIONS.md`, including its unfenced `## Questions` and `## Rules` headings and its fenced entry shape, and asserts no malformed report and no section other than Q-numbered ones; it holds both before and after step 5 adds Q1 and Q2. Add a test that a well-formed section carrying `Added:`, `Why ask:`, `### Notes` and note lines is not reported.
     This module carries no model invoker and no write path, so it has no destructive
     operations to dispose of.'
 - id: 3
@@ -82,7 +82,7 @@ steps:
     2: 'Supplies the parsed `Check: <name> since <date>` value each check receives.'
   description: 'Add the three closed-set checks to `plan_tool/questions.py`: `audit-rounds`,
     `findings-by-severity` and `step-count`. Each is defined over the saved final
-    completeness reports of the plans whose earliest saved report is dated on or after the check''s `since` date. A plan''s date is the `created_at` of its earliest saved report, and all three checks use that one rule. All three checks and that date rule read only sidecars that pass the shared eligibility filter; a sidecar that fails it is skipped and is not counted as an omitted plan. They read through `review_persistence` (`plan_reports_dir`,
+    completeness reports of the plans whose earliest saved report is dated on or after the check''s `since` date. The plans are those listed in the repo''s manifest (`.plan-tool/plans.json`, read through `locator.py`); an archived or removed plan is deliberately not counted, because the owner is waiting on current plans. A plan''s date is the `created_at` of its earliest saved report, and all three checks use that one rule. All three checks and that date rule read only sidecars that pass the shared eligibility filter; a sidecar that fails it is skipped and is not counted as an omitted plan. They read through `review_persistence` (`plan_reports_dir`,
     `list_saved_reviews`, `load_review`) and the same eligibility filter the round
     count uses, so a pre-apply checkpoint is never counted. `audit-rounds` returns
     one number per plan from the count-only helper in step 1. `findings-by-severity`
@@ -154,7 +154,7 @@ steps:
     4: The command must exist to confirm Q1 and Q2 each produce a result.
   description: 'Add the first two questions to `QUESTIONS.md` and document the convention.
     Before writing Q1 and Q2, confirm that `BACKLOG.md` still has #540 and #545; if one was removed or renumbered, name the entry that now owns its decision in the `Backlog:` line. Add `## Q1 — <question>` for #540, with `Check: findings-by-severity since <date>`,
-    `Backlog: #540` and a revisit date the owner chooses when the plan is authored; a date in the future is acceptable, so a question that is not yet due at landing is fine. Add `## Q2 —
+    `Backlog: #540` and a revisit date and `since` dates that the owner supplies before this step runs (the executor must not choose them); a date in the future is acceptable, so a question that is not yet due at landing is fine. Add `## Q2 —
     <question>` for #545, with `Check: step-count since <date>` and `Backlog: #545`.
     Use the entry shape the file''s header defines, with dated notes in the past tense.
     Run `plan-tool questions` against both. Each must produce a result or an explicit
@@ -169,8 +169,7 @@ steps:
     pointer in `docs/TRACKING.md`, which is where the file is already described. Add
     the command''s entry to `docs/reference/commands.md`. Add a `changelog.d` fragment
     for the new command. Add Q1 and Q2 under `## Questions`, remove the `_(no questions yet)_` line and set `Last number issued:` to 2, as the file''s rules require. Nothing else is deleted: the header''s `Checkpoint on 2026-12-30` paragraph stays as a prompt to look, not a verdict, and the questions added here do not count toward it, because they are moved in at landing. `BACKLOG.md` is
-    untouched. Verification,
-    since this step has no production code and the test-authoring gate keys on `change_type`:
+    untouched. The real file must then yield exactly Q1 and Q2 and no malformed report. Verification, since this step has no production code and the test-authoring gate keys on `change_type`:
     run `plan-tool questions` and confirm there is no malformed report and that each of the two questions appears either as due, with a result, or in the not-yet-due count; run `plan-tool validate`; run `uv run pytest tests/cli/test_cli_reference.py
     -q`.'
 - id: 6
@@ -246,7 +245,7 @@ ignored.
 **Checks come from a closed set the tool ships.** A check name outside the set
 is reported as malformed and is never run, so an entry cannot name a command.
 Each value is defined over the saved final completeness reports of the plans
-whose earliest saved report is dated on or after the `since` date. A plan's date is the `created_at` of its earliest saved report, all three checks use that one rule, and a sidecar that fails the shared eligibility filter is skipped, not counted as an omitted plan:
+whose earliest saved report is dated on or after the `since` date. The plans are those listed in the repo's manifest (`.plan-tool/plans.json`, read through `locator.py`); an archived or removed plan is deliberately not counted, because the owner is waiting on current plans. A plan's date is the `created_at` of its earliest saved report, all three checks use that one rule, and a sidecar that fails the shared eligibility filter is skipped, not counted as an omitted plan:
 
 | Check | Counts | Source | Shown as |
 | --- | --- | --- | --- |
