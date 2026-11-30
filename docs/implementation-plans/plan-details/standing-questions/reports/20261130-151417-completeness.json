@@ -1,0 +1,162 @@
+{
+  "version": 4,
+  "plan_slug": "standing-questions",
+  "plan_path": "docs/implementation-plans/2-standing-questions.md",
+  "created_at": "2026-11-30T15:14:17Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "a33e1afe0bb9137c415ccc6cea8235952b9432163903721b6dc2171076962398",
+  "code_fingerprint": {
+    "BACKLOG.md": "05c9e2f85a0e18acf531ca0186ec94f3e70ab0afe97095000699f26543a46d11",
+    "CAPABILITIES.md": "4b95fd93ab660304f7cf50b1d155c92bb3aca47ed8f2252ac7e96196e2a44933",
+    "QUESTIONS.md": "a465d57a2b1092d78559749c49b7434073fd79779005a21ac9777e2322d41bb7",
+    "docs/TRACKING.md": "6db346445b8476697b01c93f7e48cc41ea1db40d0462c83da0bc7ecbbac37282",
+    "docs/reference/commands.md": "d731845f455189dcbba60fb426884c4991e7e8070cd0abba52b9ffffa548c3c1",
+    "plan_tool/cli/app.py": "9c4c1aae80dedb869768f78b8ab29e0b9e3ffe98887fb0fdc4e18f79e126dc77",
+    "plan_tool/cli/parser.py": "b925f6fb15af4b387c31d0178952d0322b49cff49b10cef34ac2f1432d082d45",
+    "plan_tool/completeness_report.py": "66722af6818a6bbab648e6a31a8efb10e786db5b757d5687b3866e3dc1e8defc",
+    "tests/test_completeness_report.py": "96b7c9c682780ec5964da9c870d30cca44efcec3fdcf3fa9a2ddad9033f551f8"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/standing-questions/01-split-counting-loop-out-audit-round.md": "565ada55cc11fefd4c0494f8e4801d8f0578cf6f5c143b0d57dd43c2a5771974",
+    "docs/implementation-plans/plan-details/standing-questions/02-create-plan-tool-questions-py-questions.md": "c5177c177c993c2c696fb142b732982231c0deaefd0c2a59df7e5ff321e3b4c7",
+    "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md": "5086259b220684249a691fa6ee5fbb160986e6d61f9307e6a8f02da4f6503267",
+    "docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md": "d124826e6b76f919cb8533a958346c7d20fb13cb638a3db4512fe902833ea41e",
+    "docs/implementation-plans/plan-details/standing-questions/05-first-two-questions-questions-md.md": "08da4d60758273c92c76dc46e43cbe0f50ced09244e8c5b183d18f10b3f089c2",
+    "docs/implementation-plans/plan-details/standing-questions/06-update-backlog-md-that-work-has-shipped.md": "a01ffe2d53a29e6b3bec5fcbf92c81137728e7127ca20ea3dffdac42bca5e35c"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Standing Questions\n\n`standing-questions` \u00b7 generated 2026-11-30T15:14:16Z \u00b7 mode: iterate \u00b7 loop stopped: converged after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `a33e1afe0bb9137c415ccc6cea8235952b9432163903721b6dc2171076962398`\n- **Detail bundle digest:** `a5b9592a55387b39d7e320896d7483f3c9fe4040c8de7f4bed5b8349822e4c90`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 2\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 6 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.40\n- **Satellite ratio:** 0.33\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[q1-q2-owner-dates]` [confidence: limited]: Step 5 (Add the first two questions to `QUESTIONS.md` and document the convention) needs a `Revisit:` date and `since` dates \"that the owner supplies before this step runs (the executor must not choose them)\". No step, acceptance criterion or risk says where those dates are recorded or what the executor does when they are missing. A headless `run` reaches step 5 with no dates, so it either invents them, which the step forbids, or stalls without saying why.\n  - Fix: Add one sentence to step 5 or its detail naming where the owner records the three dates before `run` (for example the seed or the step's detail file). State that step 5 stops and reports when they are absent, so the executor never fills them in.\n- MEDIUM `[no-plans-yet-result]` [confidence: limited]: Step 3 (Add the three closed-set checks) says \"A plan whose reports cannot supply a check's input is omitted and counted\" and \"with none it says there are no plans yet\". The acceptance criteria say a \"no plans yet\" result \"including when no saved report carries `plan_mass`\" meets the criterion. Plans may exist whose reports all lack `plan_mass`. In that case the output could read either \"no plans yet\" or \"0 matched, N omitted\", and the two read very differently to the owner. \"Matched\" is not defined as before or after omission, so `step-count` output can differ between implementers.\n  - Fix: Define \"plans matched\" as plans that supplied the check's input. State that when it is zero the output says \"no plans yet\" and also reports the omitted count, so the owner can tell no plans from no usable reports.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-31ba3b96]` [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-e182bb40]` [confidence: limited]: The plan's `## Acceptance criteria` names `plan_mass`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step2-granularity-merge-03c4c638]` [confidence: limited]: Steps 2 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/questions.py', 'tests/test_questions.py']).\n\n## Suggested next steps\n\n- 2 conceptual gap(s) are listed in the report as advisory (outside the blocking set); completeness gaps stay informational until a complete detail bundle exists.\n- The gaps above are advisory and hold back no stage \u2014 `plan-tool detail standing-questions` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Standing Questions\n\n### Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `a33e1afe0bb9137c415ccc6cea8235952b9432163903721b6dc2171076962398`\n- **Detail bundle digest:** `a5b9592a55387b39d7e320896d7483f3c9fe4040c8de7f4bed5b8349822e4c90`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 6 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[q1-q2-owner-dates]` [confidence: limited]: Step 5 (Add the first two questions to `QUESTIONS.md` and document the convention) needs a `Revisit:` date and `since` dates \"that the owner supplies before this step runs (the executor must not choose them)\". No step, acceptance criterion or risk says where those dates are recorded or what the executor does when they are missing. A headless `run` reaches step 5 with no dates, so it either invents them, which the step forbids, or stalls without saying why.\n- MEDIUM `[no-plans-yet-result]` [confidence: limited]: Step 3 (Add the three closed-set checks) says \"A plan whose reports cannot supply a check's input is omitted and counted\" and \"with none it says there are no plans yet\". The acceptance criteria say a \"no plans yet\" result \"including when no saved report carries `plan_mass`\" meets the criterion. Plans may exist whose reports all lack `plan_mass`. In that case the output could read either \"no plans yet\" or \"0 matched, N omitted\", and the two read very differently to the owner. \"Matched\" is not defined as before or after omission, so `step-count` output can differ between implementers.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `plan_mass`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Steps 2 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/questions.py', 'tests/test_questions.py']).\n\n### Suggested next steps\n\n- Detail-level and conceptual-completeness findings are reported in this bare-plan audit. Review plan-level gaps now; leave detail-only remedies for detail authoring. `plan-tool detail standing-questions` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-025b3bd1",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 5 (Add the first two questions to `QUESTIONS.md` and document the convention) needs a `Revisit:` date and `since` d",
+      "body": "Step 5 (Add the first two questions to `QUESTIONS.md` and document the convention) needs a `Revisit:` date and `since` dates \"that the owner supplies before this step runs (the executor must not choose them)\". No step, acceptance criterion or risk says where those dates are recorded or what the executor does when they are missing. A headless `run` reaches step 5 with no dates, so it either invents them, which the step forbids, or stalls without saying why.",
+      "suggested_action": "Add one sentence to step 5 or its detail naming where the owner records the three dates before `run` (for example the seed or the step's detail file). State that step 5 stops and reports when they are absent, so the executor never fills them in.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "q1-q2-owner-dates",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-d5692482",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 3 (Add the three closed-set checks) says \"A plan whose reports cannot supply a check's input is omitted and counted",
+      "body": "Step 3 (Add the three closed-set checks) says \"A plan whose reports cannot supply a check's input is omitted and counted\" and \"with none it says there are no plans yet\". The acceptance criteria say a \"no plans yet\" result \"including when no saved report carries `plan_mass`\" meets the criterion. Plans may exist whose reports all lack `plan_mass`. In that case the output could read either \"no plans yet\" or \"0 matched, N omitted\", and the two read very differently to the owner. \"Matched\" is not defined as before or after omission, so `step-count` output can differ between implementers.",
+      "suggested_action": "Define \"plans matched\" as plans that supplied the check's input. State that when it is zero the output says \"no plans yet\" and also reports the omitted count, so the owner can tell no plans from no usable reports.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "no-plans-yet-result",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 3,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 3,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "advisory-only",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "a33e1afe0bb9137c415ccc6cea8235952b9432163903721b6dc2171076962398",
+      "detail_bundle_digest": "a5b9592a55387b39d7e320896d7483f3c9fe4040c8de7f4bed5b8349822e4c90",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/01-split-counting-loop-out-audit-round.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/02-create-plan-tool-questions-py-questions.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 5,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/05-first-two-questions-questions-md.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 6,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/standing-questions/06-update-backlog-md-that-work-has-shipped.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "66ac1319bcf5c6eb9146244f282c7bd4a0db85100517217875cd0264de83050e",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 6,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.4,
+    "satellite_ratio": 0.3333333333333333,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}

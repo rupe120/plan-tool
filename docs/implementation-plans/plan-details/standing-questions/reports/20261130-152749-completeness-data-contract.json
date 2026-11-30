@@ -1,0 +1,50 @@
+{
+  "kind": "data-contract",
+  "payloads": {
+    "step3-data-contract-6b3009d7": {
+      "code_anchor": null,
+      "field_or_key": "plan_mass",
+      "location": "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": "SavedReview",
+      "path": "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md",
+      "reason": "`SavedReview.plan_mass` lacks a matching HEAD code-location anchor",
+      "step_id": 3,
+      "target": "plan-detail"
+    },
+    "step3-data-contract-c6d7b611": {
+      "code_anchor": null,
+      "field_or_key": "recommendations",
+      "location": "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": "SavedReview",
+      "path": "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md",
+      "reason": "`SavedReview.recommendations` lacks a matching HEAD code-location anchor",
+      "step_id": 3,
+      "target": "plan-detail"
+    },
+    "step3-data-contract-cea406f4": {
+      "code_anchor": null,
+      "field_or_key": "created_at",
+      "location": "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": "SavedReview",
+      "path": "docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md",
+      "reason": "`SavedReview.created_at` lacks a matching HEAD code-location anchor",
+      "step_id": 3,
+      "target": "plan-detail"
+    },
+    "step4-data-contract-2dbd8766": {
+      "code_anchor": "telemetry_cmd.py",
+      "field_or_key": null,
+      "location": "docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": null,
+      "path": "docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md",
+      "reason": "code anchor path `telemetry_cmd.py` does not exist",
+      "step_id": 4,
+      "target": "plan-detail"
+    }
+  },
+  "review_id": "20261130-152749-completeness"
+}

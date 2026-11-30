@@ -1,0 +1,25 @@
+{
+  "plan_slug": "standing-questions",
+  "grounded_at": "2026-11-30T15:27:49Z",
+  "plan_fingerprint": "df42f4f98ab062453e5adc7807c580da5348a7125753cae217887950a311e22f",
+  "code_fingerprint": {
+    "BACKLOG.md": "05c9e2f85a0e18acf531ca0186ec94f3e70ab0afe97095000699f26543a46d11",
+    "CAPABILITIES.md": "4b95fd93ab660304f7cf50b1d155c92bb3aca47ed8f2252ac7e96196e2a44933",
+    "QUESTIONS.md": "a465d57a2b1092d78559749c49b7434073fd79779005a21ac9777e2322d41bb7",
+    "docs/TRACKING.md": "6db346445b8476697b01c93f7e48cc41ea1db40d0462c83da0bc7ecbbac37282",
+    "docs/reference/commands.md": "d731845f455189dcbba60fb426884c4991e7e8070cd0abba52b9ffffa548c3c1",
+    "plan_tool/cli/app.py": "9c4c1aae80dedb869768f78b8ab29e0b9e3ffe98887fb0fdc4e18f79e126dc77",
+    "plan_tool/cli/parser.py": "b925f6fb15af4b387c31d0178952d0322b49cff49b10cef34ac2f1432d082d45",
+    "plan_tool/completeness_report.py": "66722af6818a6bbab648e6a31a8efb10e786db5b757d5687b3866e3dc1e8defc",
+    "tests/test_completeness_report.py": "96b7c9c682780ec5964da9c870d30cca44efcec3fdcf3fa9a2ddad9033f551f8"
+  },
+  "step_authoring_fingerprints": {
+    "1": "f2518b9ad23b2062bf5046936c8f1659d44b66d2e226cce97319278ec6312a5a",
+    "2": "d977f99a9566ec1cbcebe69a1b4a6a55f01ea8ed255bba236b3bc2e76971812d",
+    "3": "3e4bed7bc1a31791a2c52c7e004436f7a124803e444837aa935ba6a4de1eb9b9",
+    "4": "a67e059a276e68a90e919f4fcc1e4325d12868f168fa79a67b6e4e41eed3abc2",
+    "5": "ec09d013ae1e878f5bda755a9bfa69a084627804b614bd07dfe2d424f1e59a29",
+    "6": "6839109addcb4082564a9b826923143cd677b6da7e997ac142d39a88baf57c1b"
+  },
+  "schema_version": 1
+}
