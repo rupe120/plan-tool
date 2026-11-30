@@ -150,11 +150,10 @@ steps:
     `QUESTIONS.md` at the repository root, compares each `Revisit:` date with today,
     and prints each due question with its id, text, the owning `Backlog:` entry and
     its check''s numbers. A `Check: none` question is printed as having no check and
-    needing a person, with no number. It prints how many questions are not yet due,
+    needing a person, with no number. It prints how many questions are not yet due (open questions with a `Revisit:` date after today; untracked, answered, promoted and malformed sections are not in that count),
     and lists malformed sections and lines with their id or line number. When `QUESTIONS.md`
     is absent it prints a statement that it is absent (wording owned by detail). It
-    takes no invoker, writes no file and makes no model call. It exits non-zero only
-    on failure to run, never on a due or malformed question. In the same step, add
+    takes no invoker, writes no file and makes no model call. It exits non-zero only on failure to run (an unreadable `QUESTIONS.md`, a manifest rejected with `ManifestError`, or a bad `--today`), never on a due or malformed question. In the same step, add
     the `CAPABILITIES.md` entry citing the `questions` subcommand, its module paths
     and at least one valid MISSION principle id, so `plan-tool validate` reports neither
     an absent surface nor an orphan subcommand. Also add the `TESTING.md` check: the
@@ -197,9 +196,7 @@ steps:
     meets the criterion and does not trigger the stop rule. If either question cannot
     be given a countable check from the table, stop and file that, because a list
     with no checks is the handoff prose this replaces. The counts are context for
-    the owner''s reading and carry no verdict. In `QUESTIONS.md`, replace the header
-    sentence that says nothing parses `Revisit:`, `Check:` and `Backlog:` yet with
-    a statement that `plan-tool questions` reads them. Document the three optional
+    the owner''s reading and carry no verdict. In `QUESTIONS.md`, replace the header sentence "Nothing parses them yet, and a section does not need them." (the second half of the sentence that begins "Three optional plain lines"; it wraps across two lines in the file) with a statement that `plan-tool questions` reads `Revisit:`, `Check:` and `Backlog:`, and that a section does not need them. Document the three optional
     lines, the closed check table and the date-only trigger beside the `QUESTIONS.md`
     pointer in `docs/TRACKING.md`, which is where the file is already described. Add
     the command''s entry to `docs/reference/commands.md`. Add a `changelog.d` fragment
@@ -310,7 +307,7 @@ report is omitted, and the output says how many plans matched (before omission) 
 
 **The command is read-only by mechanism.** It opens `QUESTIONS.md` and the saved
 reports for reading, takes no model invoker, and writes no file, so it cannot
-make a Claude call. It exits non-zero only on failure to complete, never on a
+make a Claude call. It exits non-zero only on failure to complete (an unreadable `QUESTIONS.md`, a rejected plan manifest or a bad `--today`), never on a
 due question or a malformed line, per the repository's exit-code convention.
 
 ## Scope guardrails
