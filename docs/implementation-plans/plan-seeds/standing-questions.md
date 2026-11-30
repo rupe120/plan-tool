@@ -1,20 +1,22 @@
 # Plan seed: Standing questions
 
-Source: `BACKLOG.md` #548 (owner decisions 2026-11-28 and 2026-11-29). Reuses the round count #547 shipped.
+Source: `BACKLOG.md` #548 (owner decisions 2026-11-28, 2026-11-29 and 2026-11-30). Reuses the round count #547 shipped.
+
+Storage decision, dated: on 2026-11-29 the owner chose to keep questions as bullets on backlog entries; on 2026-11-30 the owner reversed that and chose a dedicated `questions.md`. The bullet-on-entry shape is not built and is not a fallback.
 
 ## Outcome
 
 An operator runs `plan-tool questions` and sees which standing questions are due
 for a look, each with the count its check produced from saved artifacts, or the
-statement that the question has no check and needs a person. The questions stay
-in `BACKLOG.md`; no second store exists.
+statement that the question has no check and needs a person. The questions live in
+one file, `questions.md` at the repository root; `BACKLOG.md` is never read.
 
 ## Overview
 
 A question the project is waiting on evidence for lives today as prose in a
-backlog entry or a handoff, and nothing brings it back. A question becomes two
-optional bullets on its backlog entry, a revisit date and a named check. One new
-read-only command finds the bullets, compares the date with today, and prints
+backlog entry or a handoff, and nothing brings it back. A question becomes one
+section of `questions.md` with a revisit date and a named check. One new
+read-only command reads that file, compares each date with today, and prints
 the due ones with the check's numbers. It decides nothing.
 
 ## Problem statement
@@ -27,22 +29,28 @@ the saved audit reports that checks would count.
 
 ## Architecture
 
-**A question is an existing backlog entry plus two bullets.** `- **Revisit:**
-<YYYY-MM-DD>` and `- **Check:** <name> since <YYYY-MM-DD>` (or `- **Check:**
-none`). An entry starts at its bold `**#N — title**` line and runs to the next such
-line or heading; its `#N` is the question's id and its title is the question.
-A question is due when its revisit date is today or earlier. The date is the
-only trigger: an event trigger ("after three plans") is refused because it is a
-judgment, not an observable. The reader is keyed on the bullets, never on an
-entry's Readiness label.
+**A question is one section of `questions.md`.** The file starts with a title
+line and an explicit empty-state line (`_(no questions yet)_` until one is
+added). A question starts at a line that is exactly `## Q<N> — <question>`;
+its `Q<N>` is the id and the rest of the heading is the question. The section
+runs to the next `## ` heading or the end of the file and carries these
+top-level bullets, each with an exact bold label: `- **Revisit:** <YYYY-MM-DD>`
+and `- **Check:** <name> since <YYYY-MM-DD>` (or `- **Check:** none`), both
+required, plus `- **Backlog:** #<N>` (or `none`) naming the backlog entry that
+owns the decision, and free prose beneath. A question is due when its revisit
+date is today or earlier. The date is the only trigger: an event trigger
+("after three plans") is refused because it is a judgment, not an observable.
+Both `Revisit:` and `Check:` are required so that a question without a check
+says so (`Check: none`) instead of omitting the field.
 
-**The reader finds bullets structurally.** It recognizes only a line that
-starts a top-level bullet of an entry whose bold label is exactly `Check:` or
-`Revisit:`. It ignores nested bullets, and it ignores any such line inside a
-fenced code block, using the repository's one
-fence scanner (`review.py:fenced_spans`); it does not write a second recognizer.
-A bullet it cannot parse, or an entry that carries only one of the two bullets,
-is reported as malformed with the entry id and is never guessed at.
+**The reader finds sections structurally.** It recognizes only a line that
+starts a `## Q<N> — ` heading and, inside that section, a top-level bullet
+whose bold label is exactly `Revisit:`, `Check:` or `Backlog:`. It ignores
+nested bullets, and it ignores any heading or bullet inside a fenced code
+block, using the repository's one fence scanner (`review.py:fenced_spans`); it
+does not write a second recognizer. A section missing a required bullet, a
+bullet it cannot parse, or a duplicate id is reported as malformed with the
+id and is never guessed at.
 
 **Checks come from a closed set the tool ships.** A check name outside the set
 is reported as malformed and is never run, so an entry cannot name a command.
@@ -65,25 +73,25 @@ Every value is counted from saved artifacts only, has one producer (the check
 function), and is consumed only by the command's output. A plan with no saved
 report is omitted and the output says how many plans matched.
 
-**The command is read-only by mechanism.** It opens `BACKLOG.md` and the saved
+**The command is read-only by mechanism.** It opens `questions.md` and the saved
 reports for reading, takes no model invoker, and writes no file, so it cannot
 make a Claude call. It exits non-zero only on failure to complete, never on a
 due question or a malformed bullet, per the repository's exit-code convention.
 
 ## In scope
 
-- The `Revisit:` / `Check:` bullet convention and its reader.
+- The `questions.md` section convention (`## Q<N> — `, `Revisit:`, `Check:`, `Backlog:`) and its reader.
 - The read-only `plan-tool questions` command and its output.
 - The three checks in the table, reusing the saved-report readers and the
   shared count-only round helper.
-- Migrating #540 (`findings-by-severity`) and #545 (`step-count`) as the first
-  two questions. The counts are context for the owner's reading, not an answer
+- Creating `questions.md` and migrating #540 (`findings-by-severity`, as Q1) and
+  #545 (`step-count`, as Q2) as the first two questions. The counts are context for the owner's reading, not an answer
   to #540's question, and the command prints no verdict beside them. The revisit date is set when
   the plan is authored. #540's
-  decision is folded into `risk-profile-3-advisory-effectiveness.md`, but the
-  entry stands and carries the bullets while it does. If it is removed, the
-  question moves to the entry that owns the decision.
-- The format documentation for the bullets, placed beside the backlog entry
+  decision is folded into `risk-profile-3-advisory-effectiveness.md`; Q1's
+  `Backlog:` bullet names the entry that owns the decision and is updated if
+  that entry is removed.
+- The format documentation for `questions.md`, placed beside the backlog entry
   format in `docs/TRACKING.md`, the command's reference entry, and tests.
 
 ## Out of scope
@@ -95,8 +103,9 @@ due question or a malformed bullet, per the repository's exit-code convention.
   fourth exit.
 - Closing a question, filing or editing a backlog entry, a scheduler, cron or
   notification; due is computed when the command runs.
-- A second store, a questions file, or a pipeline stage that blocks `create`,
-  `detail` or `run`.
+- Any second store beside `questions.md` (deliberately not: bullets on backlog
+  entries, rejected 2026-11-30), reading `BACKLOG.md`, or a pipeline stage that
+  blocks `create`, `detail` or `run`.
 - Checks beyond the three named; a new check needs a named question that
   requires it and its own entry.
 
@@ -110,8 +119,9 @@ due question or a malformed bullet, per the repository's exit-code convention.
 
 ## Audit guardrails
 
-- A finding proposing a semantic check, an event trigger, a gate, or a new store
-  is invalid, not deferrable.
+- A finding proposing a semantic check, an event trigger, a gate, or a second
+  store beside `questions.md` (including bullets on backlog entries) is
+  invalid, not deferrable.
 - Stop if the first two questions (#540, #545) cannot be given a countable check
   from the table: file that and stop, because a list with no checks is the
   handoff prose this replaces.
@@ -120,13 +130,14 @@ due question or a malformed bullet, per the repository's exit-code convention.
 
 - A new read-only module for the reader and the three checks, a thin CLI handler
   for `questions`, and the format documentation beside the other format docs.
-- Tests mirror the new module; `BACKLOG.md` carries the two bullets on #540 and
-  #545.
+- Tests mirror the new module; `questions.md` at the repository root carries Q1
+  (#540) and Q2 (#545).
 
 ## Risks
 
-- **Bullet collisions:** prose inside an entry could look like a label. Mitigated
-  by exact-label line starts and fence exclusion with the existing scanner.
+- **Heading and bullet collisions:** prose inside a section could look like a
+  heading or a label. Mitigated by exact `## Q<N> — ` line starts, exact-label
+  bullets, and fence exclusion with the existing scanner.
 - **Report variety:** older saved reports lack fields. A plan whose reports
   cannot supply a check's input is omitted and counted, never estimated.
 - **Round-count reuse:** `audit-rounds` needs a count-only helper shared with
@@ -137,18 +148,20 @@ due question or a malformed bullet, per the repository's exit-code convention.
 What proves the Outcome: a question past its date is listed as due with its
 check numbers; one before it is not; a question with `Check: none` says so and
 prints no number; a malformed bullet or an unknown check name is reported and
-not run; a bullet inside a fenced block is ignored; running the command changes
-no file and no exit code beyond failure to run. The tests name the carve-outs:
-the reader ignores Readiness, and an event trigger is refused.
+not run; a section missing `Revisit:` or `Check:` or repeating an id is reported
+malformed; a heading or bullet inside a fenced block is ignored; running the
+command changes no file and no exit code beyond failure to run. The tests name
+the carve-outs: the reader never opens `BACKLOG.md`, and an event trigger is
+refused.
 
 ## Acceptance criteria
 
 - `plan-tool questions` lists due questions with check results and states the
   number not yet due.
-- The three checks and the bullet convention are documented where the other
-  formats are.
-- #540 and #545 carry the bullets and produce a result or an explicit "no
-  plans yet".
+- The three checks and the `questions.md` convention are documented where the
+  other formats are.
+- `questions.md` carries Q1 (#540) and Q2 (#545), and each produces a result or
+  an explicit "no plans yet".
 - The resulting plan's final step removes #548 from `BACKLOG.md` once shipped.
 
 ## Deferred
@@ -160,7 +173,8 @@ the reader ignores Readiness, and an event trigger is refused.
 
 ## References
 
-- `BACKLOG.md` #548 (scope contract), #540, #545.
+- `BACKLOG.md` #548 (scope contract), #540, #545; `questions.md` (created by the
+  resulting plan).
 - `docs/TRACKING.md` § "Scope contract and anti-creep".
 - `CLAUDE.md` § "Validating a semantic property you cannot observe".
 - `plan_tool/review.py:fenced_spans`, `plan_tool/review_persistence.py`

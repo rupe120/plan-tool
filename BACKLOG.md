@@ -8173,31 +8173,31 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   handoff (indexed in `handoffs/README.md`), § "Observations on whether the
   checkpoints work", had to be measured by hand from git and transcripts, and
   the 2026-11-28 #303 and #490 checks were each a one-off script.
-- **Shape (owner decision, 2026-11-29): A, no new store.** A question is a
-  backlog entry with a `Revisit:` bullet and a `Check:` bullet; the questions
-  stay in `BACKLOG.md`. The reader ignores an entry's Readiness, so an entry
-  such as #540 can carry the bullets.
-  - **Premise corrected 2026-11-29:** no existing command reads backlog
-    entries (`BACKLOG.md` appears in `plan_tool/` only in prompt text and the
-    roadmap modules; no subcommand parses entries). Shape A therefore still
-    needs one new read-only reader. What it avoids is a second store.
+- **Shape (owner decision, 2026-11-30): a dedicated `questions.md`.** A
+  question is one `## Q<N> — <question>` section of `questions.md` at the
+  repository root, with `Revisit:`, `Check:` and `Backlog:` bullets. `BACKLOG.md`
+  is never read. Reverses the 2026-11-29 decision (shape A, bullets on backlog
+  entries), which is not built and is not a fallback.
+  - **Premise, 2026-11-29:** no existing command reads backlog entries or a
+    questions file, so either shape needs one new read-only reader.
   - **Constraint:** the check names a query from a closed set the tool ships,
     never an arbitrary command; no check kind is added without a named
     question that needs it. The seed
     (`docs/implementation-plans/plan-seeds/standing-questions.md`) fixes the
-    set, the bullet syntax and the new `questions` verb.
+    set, the `questions.md` section syntax and the new `questions` verb.
 - **Scope contract:**
   - **Outcome:** an operator runs one command and sees which standing questions
     are due, each with the saved-artifact count its check produced, or the
     statement that the question has no countable check and needs a person.
-  - **In scope:** the `Revisit:` and `Check:` bullets and their reader; the
+  - **In scope:** `questions.md`, its section syntax and reader; the
     read-only `questions` listing; the three checks over saved artifacts only
     (audit rounds, findings by severity, step count); migrating #540 and #545
-    as the first two questions; tests.
+    as Q1 and Q2; tests.
   - **Out of scope / Non-goals:** a check of any semantic property (whether a
     question "changed the design", whether a plan is over-engineered); model
     calls; any gate, exit code or `should_continue` input; closing a question
-    or filing a backlog entry automatically; a scheduler, cron or notification
+    or filing a backlog entry automatically; any second store beside
+    `questions.md`, and any read of `BACKLOG.md`; a scheduler, cron or notification
     (due is computed when the command runs); making the question list a
     pipeline stage that blocks `create`, `detail` or `run` (deliberately not:
     a questions list is advisory, and a blocking stage would be the refused
@@ -8214,7 +8214,8 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Look-alikes not merged:** #490 and #303 (decisions and comparisons on audit
   findings, not project questions); `list --status` (rolls up annotate
   reports); the backlog `Unpark when:` and `Gate:` lines (the existing prose
-  record of a question, which the reader does not read or replace); #547 (shipped: a round number in
+  record of a question, which the reader does not read or replace; a question
+  that has a `Gate:` keeps it and gains a `questions.md` section); #547 (shipped: a round number in
   audit output; `docs/history/backlog-decisions.md`).
 - **Origin:** 2026-11-28, owner direction in the design-recommendations
   handoff session.
