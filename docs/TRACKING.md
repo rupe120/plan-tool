@@ -566,7 +566,7 @@ question about something that might become a backlog item, before it is one:
   `Check:` appear together.
 - The check is a name from a closed table, never a command: `audit-rounds`,
   `findings-by-severity` and `step-count`. Each reads the saved completeness
-  reports of manifest-listed plans first audited on or after the `since` date. `audit-rounds` shows
+  reports of manifest-listed plans whose first saved final report is on or after the `since` date. `audit-rounds` shows
   one number per plan, and `findings-by-severity` and `step-count` each show
   the first and the latest report's values, never a sum.
 - The trigger is a date and nothing else, computed when the command runs. A

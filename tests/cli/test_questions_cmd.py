@@ -91,6 +91,17 @@ class TestQuestionsEndToEnd:
         assert rc == 1
         assert "error: plan manifest rejected" in out.err
 
+    def test_manifest_failure_still_prints_the_other_questions_and_the_malformed_list(
+        self, tmp_path, capsys
+    ):
+        root = _repo(tmp_path, DUE_WITH_CHECK, DUE_NO_CHECK, MALFORMED)
+        (root / ".plan-tool").mkdir()
+        (root / ".plan-tool" / "plans.json").write_text("{not json", encoding="utf-8")
+        rc, out = _run(root, capsys)
+        assert rc == 1 and "error: plan manifest rejected" in out.err
+        assert "check unavailable" in out.out
+        assert "Q2:" in out.out and "Malformed (" in out.out and "not yet due" in out.out
+
     def test_bad_today_value_is_a_usage_error(self, tmp_path, capsys):
         root = _repo(tmp_path, DUE_NO_CHECK)
         with pytest.raises(SystemExit) as exc:

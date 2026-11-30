@@ -21,6 +21,7 @@ from plan_tool.completeness_report import (
 )
 from plan_tool.locator import load_manifest_plan_paths, slug_from_filename
 from plan_tool.review import fenced_spans
+from plan_tool.scope_fence import _fenced_code_spans
 from plan_tool.review_persistence import (
     ReviewLoadError,
     SavedReview,
@@ -31,8 +32,9 @@ from plan_tool.review_persistence import (
 CHECK_NAMES = ("audit-rounds", "findings-by-severity", "step-count")
 
 _HEADING_RE = re.compile(r"^## Q(\d+) — (\S.*)$")
-# Near-miss: wrong case, spacing or level (`## q3`, `##  Q3`, `## Q 3`, `### Q3`).
-_NEAR_MISS_RE = re.compile(r"^#{2,3}\s*[Qq]\s*\d")
+# Near-miss: wrong case or spacing at level 2 (`## q3`, `##  Q3`, `## Q 3`), or a level-3
+# line in the exact question shape (`### Q3 — ...`). `### Q1 follow-up` is a note heading.
+_NEAR_MISS_RE = re.compile(r"^(##\s*[Qq]\s*\d|###\s*[Qq]\d+\s*[—-])")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _STATUS_PROMOTED_RE = re.compile(r"^promoted to #\d+$")
 _BACKLOG_RE = re.compile(r"^(#\d+|none)$")
@@ -64,7 +66,7 @@ class ParsedQuestions:
     malformed: tuple[Malformed, ...]
 
 
-def _parse_date(value: str) -> Optional[datetime.date]:
+def parse_date(value: str) -> Optional[datetime.date]:
     if not _DATE_RE.match(value):
         return None
     try:
@@ -98,6 +100,8 @@ def _build_section(
         problems.append(Malformed(qid, line, reason))
 
     for number, line in body:
+        if line.startswith("###"):
+            break  # labels live above the first sub-heading; notes are never read
         for label in _LABELS:
             if not line.startswith(label):
                 continue
@@ -116,7 +120,7 @@ def _build_section(
 
     revisit: Optional[datetime.date] = None
     if "Revisit:" in values:
-        revisit = _parse_date(values["Revisit:"])
+        revisit = parse_date(values["Revisit:"])
         if revisit is None:
             bad(line_of["Revisit:"], f"Revisit: is not a YYYY-MM-DD date: {values['Revisit:']!r}")
     if ("Revisit:" in values) != ("Check:" in values):
@@ -132,7 +136,7 @@ def _build_section(
         elif parts and parts[0] in CHECK_NAMES:
             check_name = parts[0]
             if len(parts) == 3 and parts[1] == "since":
-                check_since = _parse_date(parts[2])
+                check_since = parse_date(parts[2])
                 if check_since is None:
                     bad(check_line, f"Check: since is not a YYYY-MM-DD date: {parts[2]!r}")
             else:
@@ -173,6 +177,12 @@ def parse_questions(text: str) -> ParsedQuestions:
             malformed.extend(problems)
         current, body = None, []
 
+    scan = _fenced_code_spans(text)
+    if scan.unmatched_opening is not None:
+        opener_line = text.count("\n", 0, scan.unmatched_opening) + 1
+        malformed.append(
+            Malformed(None, opener_line, "unclosed code fence: every later section is masked and not read")
+        )
     for number, line in _unfenced_lines(text):
         if line.startswith("## "):
             close()

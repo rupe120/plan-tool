@@ -574,3 +574,29 @@ def test_near_miss_heading_variants_are_reported_not_dropped(heading):
 def test_notes_heading_and_questions_heading_are_not_near_misses():
     p = parse_questions("## Questions\n\n### Notes\n\n- x\n")
     assert p.questions == () and p.malformed == ()
+
+
+def test_unclosed_fence_is_reported_not_silently_masking_later_sections():
+    text = (
+        section("Q1", "Status: open", "Revisit: 2026-12-30", "Check: none")
+        + "\n````text\nstray fence\n"
+        + section("Q2", "Status: open", "Revisit: 2026-12-30", "Check: none")
+    )
+    p = parse_questions(text)
+    assert [q.id for q in p.questions] == ["Q1"]
+    assert any("unclosed code fence" in m.reason for m in p.malformed)
+
+
+def test_note_lines_below_a_subheading_are_never_read_as_labels():
+    text = section(
+        "Q1", "Status: open", "Revisit: 2026-12-30", "Check: none", "Backlog: #540",
+        "", "### Notes", "", "Backlog: #540 now covers this", "Status: answered",
+    )
+    p = parse_questions(text)
+    assert p.malformed == () and [(q.id, q.status, q.backlog) for q in p.questions] == [("Q1", "open", "#540")]
+
+
+def test_level_three_note_heading_starting_with_q_is_not_a_near_miss():
+    text = section("Q1", "Status: open", "", "### Q1 follow-up", "", "- 2026-12-01: x")
+    p = parse_questions(text)
+    assert p.malformed == () and [q.id for q in p.questions] == ["Q1"]

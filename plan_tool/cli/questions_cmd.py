@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import re
 import sys
 from pathlib import Path
+from typing import Optional
 
 from plan_tool.cli.context import _resolve_cmd_repo_root
 from plan_tool.cli.parser import Handler
@@ -19,6 +19,7 @@ from plan_tool.questions import (
     CheckResult,
     Question,
     due_questions,
+    parse_date,
     read_questions,
     run_check,
 )
@@ -27,12 +28,10 @@ QUESTIONS_FILENAME = "QUESTIONS.md"
 
 
 def _iso_date(value: str) -> datetime.date:
-    try:
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-            raise ValueError(value)
-        return datetime.date.fromisoformat(value)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {value!r}") from None
+    parsed = parse_date(value)
+    if parsed is None:
+        raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {value!r}")
+    return parsed
 
 
 def _row_line(row: object) -> str:
@@ -41,7 +40,7 @@ def _row_line(row: object) -> str:
 
 
 def _check_lines(result: CheckResult) -> list[str]:
-    head = f"  check {result.check}, plans first audited on or after {result.since.isoformat()}"
+    head = f"  check {result.check}, plans first reported on or after {result.since.isoformat()}"
     if result.no_plans_yet:
         return [f"{head}: no plans yet"]
     lines = [f"{head}: {result.matched} plan(s) matched"]
@@ -53,14 +52,28 @@ def _check_lines(result: CheckResult) -> list[str]:
     return lines
 
 
+class _CheckUnavailable(Exception):
+    """A due question's check could not run; carries the lines printed so far."""
+
+    def __init__(self, lines: list[str], error: ManifestError) -> None:
+        super().__init__(str(error))
+        self.lines = lines
+        self.error = error
+
+
 def _question_lines(question: Question, repo_root: Path) -> list[str]:
     backlog = question.backlog or "none"
     lines = [f"{question.id}: {question.text} (Backlog: {backlog})"]
     if question.check_name == "none" or question.check_name is None:
         lines.append("  no check; needs a person to look")
         return lines
-    assert question.check_since is not None, "the reader requires `since` for a named check"
-    lines.extend(_check_lines(run_check(question.check_name, question.check_since, repo_root)))
+    if question.check_since is None:
+        raise ValueError(f"{question.id}: named check without since; the reader should have rejected it")
+    try:
+        lines.extend(_check_lines(run_check(question.check_name, question.check_since, repo_root)))
+    except ManifestError as exc:
+        lines.append(f"  check unavailable: plan manifest rejected: {exc}")
+        raise _CheckUnavailable(lines, exc) from exc
     return lines
 
 
@@ -79,12 +92,13 @@ def cmd_questions(args: argparse.Namespace) -> int:
         return 1
     due = due_questions(parsed, today)
     lines: list[str] = [f"Standing questions due on {today.isoformat()}: {len(due)}"]
-    try:
-        for question in due:
+    manifest_error: Optional[ManifestError] = None
+    for question in due:
+        try:
             lines.extend(_question_lines(question, repo_root))
-    except ManifestError as exc:
-        print(f"error: plan manifest rejected: {exc}", file=sys.stderr)
-        return 1
+        except _CheckUnavailable as unavailable:
+            lines.extend(unavailable.lines)
+            manifest_error = unavailable.error
     not_yet_due = sum(
         1
         for q in parsed.questions
@@ -99,6 +113,9 @@ def cmd_questions(args: argparse.Namespace) -> int:
             where = item.id or "heading"
             lines.append(f"  {where} (line {item.line}): {item.reason}")
     print("\n".join(lines))
+    if manifest_error is not None:
+        print(f"error: plan manifest rejected: {manifest_error}", file=sys.stderr)
+        return 1
     return 0
 
 
