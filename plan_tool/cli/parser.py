@@ -64,6 +64,7 @@ CANONICAL_COMMAND_ORDER = (
     "convergence",
     "telemetry",
     "decide",
+    "questions",
     "jira",
     "detail",
     "run",

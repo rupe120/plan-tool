@@ -5179,6 +5179,96 @@ def test_round_number_requires_an_audited_revision(tmp_path: Path) -> None:
         _round(tmp_path, None)
 
 
+def _saved_count(tmp_path: Path) -> int:
+    from plan_tool.completeness_report import saved_audit_revision_count
+
+    return saved_audit_revision_count("demo", tmp_path, tmp_path / "1-demo.md")
+
+
+def test_saved_revision_count_is_zero_when_no_audit_was_saved(
+    tmp_path: Path,
+) -> None:
+    _round_plan(tmp_path)
+    assert _saved_count(tmp_path) == 0
+
+
+def test_saved_revision_count_needs_no_current_revision(tmp_path: Path) -> None:
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"))
+    _save_round(tmp_path, 2, _rev("b"))
+    assert _saved_count(tmp_path) == 2
+
+
+def test_round_number_equals_saved_count_when_current_revision_is_already_saved(
+    tmp_path: Path,
+) -> None:
+    """Why the helper cannot be 'count plus one': a re-audit of an already
+    saved revision must not advance the displayed round."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"))
+    _save_round(tmp_path, 2, _rev("b"))
+    assert _round(tmp_path, _rev("a")) == _saved_count(tmp_path) == 2
+
+
+def test_round_number_is_saved_count_plus_one_when_current_revision_is_not_saved(
+    tmp_path: Path,
+) -> None:
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"))
+    assert _round(tmp_path, _rev("new")) == _saved_count(tmp_path) + 1
+
+
+def test_saved_revision_count_skips_checkpoints_unreadable_and_unrevised_sidecars(
+    tmp_path: Path,
+) -> None:
+    """Deliberately not counted: checkpoints, unreadable sidecars, and reports
+    with no audited revision (a stated undercount in the audit guide)."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("counted"))
+    _save_round(tmp_path, 2, _rev("checkpoint"), checkpoint=True)
+    _save_round(tmp_path, 3, None, plan_fp="fingerprint-only")
+    _save_round(tmp_path, 4, _rev("unreadable"))
+    from plan_tool.review_persistence import (
+        COMPLETENESS_SIDECAR_SUFFIX,
+        ReviewLoadError,
+        list_saved_reviews,
+        load_review,
+    )
+
+    corrupted = None
+    for path in list_saved_reviews("demo", tmp_path, plan_path=tmp_path / "1-demo.md"):
+        if not path.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
+            continue
+        try:
+            saved = load_review(path)
+        except ReviewLoadError:
+            continue
+        if saved.audit_revision and saved.audit_revision["plan_digest"] == "unreadable":
+            corrupted = path
+    assert corrupted is not None
+    corrupted.write_text("{not json", encoding="utf-8")
+    assert _saved_count(tmp_path) == 1
+
+
+def test_saved_revision_count_counts_a_resaved_unchanged_revision_once(
+    tmp_path: Path,
+) -> None:
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a", "d1"))
+    _save_round(tmp_path, 2, _rev("a", "d1"))
+    assert _saved_count(tmp_path) == 1
+
+
+def test_saved_revision_count_writes_nothing(tmp_path: Path) -> None:
+    """Read-only: the count must not create, delete, or alter any file."""
+    _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("a"))
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    _saved_count(tmp_path)
+    after = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    assert before == after
+
+
 def test_build_report_md_states_the_round_and_omits_it_when_unknown() -> None:
     kwargs = dict(
         plan_title="T", plan_name="p", iterate_enabled=False,

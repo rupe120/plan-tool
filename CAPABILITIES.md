@@ -124,6 +124,12 @@ serves, or a malformed entry. The catalog is authored and maintained by hand.
 - **surfaces:** `telemetry`, `decide`, `plan_tool/telemetry.py`, `plan_tool/telemetry_analysis.py`, `plan_tool/cli/telemetry_cmd.py`, `plan_tool/cli/decision_cmd.py`
 - **principles:** `converge-on-correct-plan`, `deterministic-non-determinism`
 
+## Standing questions
+
+- **id:** `standing-questions`
+- **surfaces:** `questions`, `plan_tool/questions.py`, `plan_tool/cli/questions_cmd.py`
+- **principles:** `deterministic-non-determinism`, `write-for-the-human`
+
 ## Project context
 
 - **id:** `project-context`

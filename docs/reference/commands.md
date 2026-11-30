@@ -69,6 +69,7 @@ plan-tool jira --lint --input <path>                           # lint an existin
 plan-tool list
 plan-tool list --status [--report-dir DIR] [--format text|md]  # roll up cached annotate reports for active plans
 plan-tool status <name>
+plan-tool questions [--today YYYY-MM-DD]   # standing questions from QUESTIONS.md that are due, with their check numbers
 plan-tool validate <name>   # frontmatter-schema check only
 plan-tool root              # report the resolved repo root
 plan-tool register <path-or-slug>
@@ -76,6 +77,15 @@ plan-tool deregister <path-or-slug>
 plan-tool checkpoint {list | show <slug>/<checkpoint> | clear [<slug> | --all]}
 plan-tool lessons consolidate [--apply] [--dry-run] [--plan SLUG] [--min-confidence FLOAT] [--no-resume] [--ignore-recurrence] [-y]
 ```
+
+### `plan-tool questions`
+
+Read-only and makes no model call. It reads `QUESTIONS.md`, prints each
+question whose `Revisit:` date has arrived with its check numbers (or a note
+that a person decides), prints the count not yet due, and lists malformed
+sections. It exits non-zero only on failure to run; a due or malformed
+question never changes the exit code. Flags: see the generated
+[`questions` reference](../cli/questions.md).
 
 ### Flag notes
 
