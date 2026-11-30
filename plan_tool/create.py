@@ -8384,6 +8384,34 @@ def _references_present(body: str, text: str) -> bool:
     )
 
 
+def _missing_reference_items(body: str, text: str) -> list[str]:
+    """The items of protected References ``body`` that ``text`` does not contain.
+
+    An item is one top-level line with the indented lines and fenced blocks that
+    follow it, so an item is restored whole and never split. Items present as
+    contiguous whole lines in ``text`` are left alone: a block with one edited
+    line gains only the item that was edited away, not a second copy of the rest.
+    """
+    block = body.strip()
+    scan = _fenced_code_spans(block)
+    items: list[list[str]] = []
+    offset = 0
+    for line in block.splitlines(keepends=True):
+        in_fence = any(start <= offset < end for start, end in scan.spans)
+        offset += len(line)
+        stripped = line.rstrip()
+        if not stripped:
+            if in_fence and items:
+                items[-1].append("")
+            continue
+        if items and (in_fence or line[0] in " \t"):
+            items[-1].append(stripped)
+        else:
+            items.append([stripped])
+    texts = ["\n".join(item).rstrip() for item in items]
+    return [item for item in texts if not _references_present(item, text)]
+
+
 def _insert_references_section(plan_path: Path, body: str) -> None:
     """Add a missing ``## References`` section in canonical body order."""
     text = plan_path.read_text(encoding="utf-8")
@@ -8430,7 +8458,10 @@ def _restore_materialized_evidence_sections(
         if section_name == "References" and current and current != "_(TODO)_":
             if _references_present(body, current):
                 continue
-            body = current + "\n\n" + body
+            missing = _missing_reference_items(body, current)
+            if not missing:
+                continue
+            body = current + "\n\n" + "\n".join(missing)
         if current == body:
             continue
         if section_name == "References" and current is None:
