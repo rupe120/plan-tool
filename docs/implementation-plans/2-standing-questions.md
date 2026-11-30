@@ -225,6 +225,7 @@ steps:
   - 5
   depends_on_notes:
     5: Q1 and Q2 and the documentation must have shipped before the entry is removed.
+  detail: docs/implementation-plans/plan-details/standing-questions/06-update-backlog-md-that-work-has-shipped.md
   description: 'Update `BACKLOG.md` now that the work has shipped. Remove the #548
     entry and its promotion stub if one exists (see `docs/TRACKING.md` § "Promotion
     stubs"). Leave #540 and #545 in place, since they own their own decisions and
