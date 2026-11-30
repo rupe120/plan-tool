@@ -142,6 +142,7 @@ steps:
   - 3
   depends_on_notes:
     3: Supplies the reader, due computation and the three checks the handler prints.
+  detail: docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md
   description: 'Add the read-only `plan-tool questions` command. Add a thin handler
     in `plan_tool/cli/questions_cmd.py`, register it in `plan_tool/cli/parser.py`
     (the subcommand list) and `plan_tool/cli/app.py` (the handler import and dispatch).
