@@ -248,3 +248,281 @@ def test_module_uses_fenced_spans_and_does_not_import_cli():
     source = Path(questions.__file__).read_text(encoding="utf-8")
     assert "fenced_spans" in source
     assert "plan_tool.cli" not in source
+
+
+# --- Closed-set checks ---------------------------------------------------------
+
+import ast  # noqa: E402
+import dataclasses  # noqa: E402
+import json  # noqa: E402
+import subprocess  # noqa: E402
+from datetime import datetime as _dt, timezone  # noqa: E402
+
+import pytest  # noqa: E402
+
+from plan_tool.completeness_report import saved_audit_revision_count  # noqa: E402
+from plan_tool.fingerprint import _audit_input_digest  # noqa: E402
+from plan_tool.questions import CHECKS, CheckResult, run_check  # noqa: E402
+from plan_tool.review import Recommendation  # noqa: E402
+from plan_tool.review_persistence import plan_reports_dir, save_review  # noqa: E402
+
+SINCE = datetime.date(2026, 3, 1)
+BEFORE = (2026, 2, 20)
+AFTER = (2026, 3, 5)
+PLAN_TEXT = (
+    "---\ntitle: Demo\nstatus: planning\npriority: medium\n"
+    "steps:\n  - id: 1\n    title: Step one\n---\n\n# Plan\n"
+)
+
+
+def _rev(plan: str) -> dict:
+    details = [
+        {"step_id": 1, "resolution": "canonical", "path": "d.md", "state": "present", "digest": "d0"}
+    ]
+    encoded = json.dumps(details, sort_keys=True, separators=(",", ":")).encode()
+    return {
+        "version": 4, "detail_grade": "run", "plan_digest": plan,
+        "detail_bundle_digest": _audit_input_digest(encoded), "details": details,
+        "source_seed_digest": None, "project_context_digest": None,
+        "sibling_paths_digest": None,
+    }
+
+
+def _rec(i: int, severity: str) -> Recommendation:
+    return Recommendation(
+        id="r" + str(i), source="claude", severity=severity, step_id=None, title="t", body="b" + str(i)
+    )
+
+
+def _manifest(root: Path, *slugs: str) -> None:
+    (root / ".plan-tool").mkdir(exist_ok=True)
+    (root / ".plan-tool" / "plans.json").write_text(
+        json.dumps({"plans": ["1-" + s + ".md" for s in slugs]}), encoding="utf-8"
+    )
+
+
+def _save(root, slug, ymd, *, revision="a", recs=(), mass=None, checkpoint=False, with_revision=True):
+    (root / ("1-" + slug + ".md")).write_text(PLAN_TEXT, encoding="utf-8")
+    kwargs = dict(
+        plan_slug=slug, plan_path="1-" + slug + ".md", repo_root=root, report_md="r",
+        recommendations=list(recs), kind="completeness",
+        now=_dt(*ymd, tzinfo=timezone.utc), is_pre_apply_checkpoint=checkpoint,
+        plan_mass=mass,
+    )
+    if checkpoint:
+        kwargs["qualified_result"] = None
+        kwargs["checkpoint_audit_revision"] = _rev(revision)
+    elif with_revision:
+        kwargs["audit_revision"] = _rev(revision)
+    save_review(**kwargs)
+
+
+def _mass(n: int) -> dict:
+    return {"step_count": n}
+
+
+def _run(name, root, since=SINCE) -> CheckResult:
+    return run_check(name, since, root)
+
+
+@pytest.mark.parametrize("name", list(CHECKS))
+def test_plan_dated_before_since_is_excluded(tmp_path, name):
+    _manifest(tmp_path, "old")
+    _save(tmp_path, "old", BEFORE, mass=_mass(2))
+    r = _run(name, tmp_path)
+    assert (r.matched, r.omitted_slugs, r.rows) == (0, (), ())
+
+
+def test_since_boundary_date_is_inclusive(tmp_path):
+    _manifest(tmp_path, "edge")
+    _save(tmp_path, "edge", (2026, 3, 1))
+    assert _run("audit-rounds", tmp_path).matched == 1
+
+
+def test_plan_date_is_earliest_eligible_report_not_latest(tmp_path):
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", BEFORE, revision="a")
+    _save(tmp_path, "p", AFTER, revision="b")
+    assert _run("audit-rounds", tmp_path).matched == 0
+
+
+def test_plan_not_in_manifest_is_never_counted(tmp_path):
+    _manifest(tmp_path, "listed")
+    _save(tmp_path, "listed", AFTER, mass=_mass(1))
+    _save(tmp_path, "archived", AFTER, mass=_mass(1))
+    for name in CHECKS:
+        r = _run(name, tmp_path)
+        assert r.matched == 1 and r.omitted_slugs == ()
+        assert [row.slug for row in r.rows] == ["listed"]
+
+
+def test_pre_apply_checkpoint_is_never_counted_or_dated(tmp_path):
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", BEFORE, revision="cp", checkpoint=True, mass=_mass(9))
+    _save(tmp_path, "p", AFTER, revision="a", recs=[_rec(1, "high")], mass=_mass(3))
+    assert _run("audit-rounds", tmp_path).rows[0].rounds == 1
+    assert _run("findings-by-severity", tmp_path).rows[0].by_severity == {"high": 1}
+    step = _run("step-count", tmp_path).rows[0]
+    assert (step.first, step.latest) == (3, 3)  # the checkpoint's date and mass are ignored
+
+
+def test_ineligible_sidecar_is_skipped_not_omitted(tmp_path):
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", AFTER, checkpoint=True)
+    for name in CHECKS:
+        r = _run(name, tmp_path)
+        assert (r.matched, r.omitted_slugs) == (0, ())
+
+
+def test_unparseable_created_at_leaves_plan_undated(tmp_path):
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", AFTER)
+    (sidecar,) = plan_reports_dir(tmp_path / "1-p.md").glob("*.json")
+    data = json.loads(sidecar.read_text(encoding="utf-8"))
+    data["created_at"] = "not-a-date"
+    sidecar.write_text(json.dumps(data), encoding="utf-8")
+    r = _run("audit-rounds", tmp_path)
+    assert (r.matched, r.omitted_slugs) == (0, ())
+
+
+@pytest.mark.parametrize("name", list(CHECKS))
+def test_no_matching_plans_gives_no_plans_yet(tmp_path, name):
+    assert _run(name, tmp_path).no_plans_yet  # no manifest at all
+    _manifest(tmp_path)
+    assert _run(name, tmp_path).no_plans_yet  # empty manifest
+    _manifest(tmp_path, "old")
+    _save(tmp_path, "old", BEFORE)
+    r = _run(name, tmp_path)
+    assert r.matched == 0 and r.no_plans_yet
+
+
+def test_all_plans_omitted_is_not_no_plans_yet(tmp_path):
+    _manifest(tmp_path, "a", "b")
+    _save(tmp_path, "a", AFTER)
+    _save(tmp_path, "b", AFTER)
+    r = _run("step-count", tmp_path)
+    assert (r.matched, r.omitted_slugs, r.rows) == (2, ("a", "b"), ())
+    assert not r.no_plans_yet
+
+
+def test_audit_rounds_returns_one_count_per_plan(tmp_path):
+    _manifest(tmp_path, "one", "two")
+    _save(tmp_path, "one", AFTER, revision="a")
+    _save(tmp_path, "two", AFTER, revision="a")
+    _save(tmp_path, "two", (2026, 3, 6), revision="b")
+    rows = _run("audit-rounds", tmp_path).rows
+    assert [(r.slug, r.rounds) for r in rows] == [("one", 1), ("two", 2)]
+    assert rows[1].rounds == saved_audit_revision_count("two", tmp_path, tmp_path / "1-two.md")
+
+
+def test_audit_rounds_omits_plan_with_no_audited_revision(tmp_path):
+    _manifest(tmp_path, "a", "b")
+    _save(tmp_path, "a", AFTER)
+    _save(tmp_path, "b", AFTER, with_revision=False)
+    r = _run("audit-rounds", tmp_path)
+    assert (r.matched, r.omitted_slugs) == (2, ("b",))
+
+
+def test_findings_by_severity_counts_final_report_only(tmp_path):
+    """Summing rounds would count a persisting finding once per round."""
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", AFTER, revision="a", recs=[_rec(1, "high"), _rec(2, "high"), _rec(3, "low")])
+    _save(tmp_path, "p", (2026, 3, 6), revision="b", recs=[_rec(1, "high")])
+    assert _run("findings-by-severity", tmp_path).rows[0].by_severity == {"high": 1}
+
+
+def test_findings_by_severity_empty_recommendations_is_a_zero_row_not_an_omission(tmp_path):
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", AFTER)
+    r = _run("findings-by-severity", tmp_path)
+    assert r.omitted_slugs == () and r.rows[0].by_severity == {}
+
+
+def test_step_count_reports_first_and_latest_committed_count(tmp_path):
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", AFTER, revision="a", mass=_mass(4))
+    _save(tmp_path, "p", (2026, 3, 6), revision="b", mass=_mass(7))
+    row = _run("step-count", tmp_path).rows[0]
+    assert (row.first, row.latest) == (4, 7)
+
+
+def test_legacy_sidecar_without_plan_mass_is_omitted_and_counted_for_step_count(tmp_path):
+    _manifest(tmp_path, "legacy")
+    _save(tmp_path, "legacy", AFTER)
+    r = _run("step-count", tmp_path)
+    assert (r.matched, r.omitted_slugs, r.rows) == (1, ("legacy",), ())
+    assert _run("audit-rounds", tmp_path).rows[0].rounds == 1  # other checks still count it
+
+
+def test_step_count_first_skips_legacy_sidecar_to_earliest_with_mass(tmp_path):
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", AFTER, revision="a")
+    _save(tmp_path, "p", (2026, 3, 6), revision="b", mass=_mass(5))
+    _save(tmp_path, "p", (2026, 3, 7), revision="c", mass=_mass(6))
+    row = _run("step-count", tmp_path).rows[0]
+    assert (row.first, row.latest) == (5, 6)
+
+
+@pytest.mark.parametrize("name", list(CHECKS))
+def test_each_check_returns_the_documented_shape(tmp_path, name):
+    _manifest(tmp_path, "zeta", "alpha")
+    for slug in ("zeta", "alpha"):
+        _save(tmp_path, slug, AFTER, recs=[_rec(1, "low")], mass=_mass(2))
+    r = _run(name, tmp_path)
+    assert isinstance(r, CheckResult)
+    assert (r.check, r.since, r.matched, r.omitted_slugs) == (name, SINCE, 2, ())
+    assert [row.slug for row in r.rows] == ["alpha", "zeta"]
+    assert r.no_plans_yet is False
+
+
+def test_unknown_check_name_raises_value_error(tmp_path):
+    with pytest.raises(ValueError):
+        run_check("semantic-quality", SINCE, tmp_path)
+
+
+def _snapshot(root: Path) -> dict:
+    return {
+        str(p): (p.read_bytes(), p.stat().st_mtime_ns)
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+def test_checks_write_nothing_under_reports_dir(tmp_path):
+    _manifest(tmp_path, "p", "empty")
+    _save(tmp_path, "p", AFTER, mass=_mass(2))
+    before = _snapshot(tmp_path)
+    dirs_before = sorted(p for p in tmp_path.rglob("*") if p.is_dir())
+    for name in CHECKS:
+        _run(name, tmp_path)
+    assert _snapshot(tmp_path) == before
+    assert sorted(p for p in tmp_path.rglob("*") if p.is_dir()) == dirs_before
+    assert not plan_reports_dir(tmp_path / "1-empty.md").exists()
+
+
+def test_checks_issue_no_backend_call(tmp_path, monkeypatch):
+    def refuse(*a, **k):
+        raise AssertionError("backend spawned")
+
+    monkeypatch.setattr(subprocess, "Popen", refuse)
+    monkeypatch.setattr(subprocess, "run", refuse)
+    _manifest(tmp_path, "p")
+    _save(tmp_path, "p", AFTER, mass=_mass(2))
+    for name in CHECKS:
+        _run(name, tmp_path)
+    tree = ast.parse(Path(questions.__file__).read_text(encoding="utf-8"))
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module)
+        elif isinstance(node, ast.Import):
+            imported.update(a.name for a in node.names)
+    banned = {"shell", "launcher", "backend", "cli", "subprocess"}
+    assert not [m for m in imported if banned & set(m.split("."))]
+
+
+def test_result_carries_no_verdict_field():
+    types = (CheckResult, questions.AuditRoundsRow, questions.FindingsBySeverityRow,
+             questions.StepCountRow)
+    names = {f.name for t in types for f in dataclasses.fields(t)} | {"no_plans_yet"}
+    assert not [n for n in names if re.search(r"verdict|status|due|pass|ok|warn", n)]

@@ -9,11 +9,24 @@ from __future__ import annotations
 
 import datetime
 import re
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
+from plan_tool.completeness_report import (
+    COMPLETENESS_SIDECAR_SUFFIX,
+    is_reusable_audit_sidecar,
+    saved_audit_revision_count,
+)
+from plan_tool.locator import load_manifest_plan_paths, slug_from_filename
 from plan_tool.review import fenced_spans
+from plan_tool.review_persistence import (
+    ReviewLoadError,
+    SavedReview,
+    list_saved_reviews,
+    load_review,
+)
 
 CHECK_NAMES = ("audit-rounds", "findings-by-severity", "step-count")
 
@@ -186,3 +199,130 @@ def due_questions(parsed: ParsedQuestions, today: datetime.date) -> list[Questio
         for q in parsed.questions
         if q.status == "open" and q.revisit is not None and q.revisit <= today
     ]
+
+
+# --- Closed-set checks -------------------------------------------------------
+# Read-only counts over saved final completeness sidecars of manifest-listed
+# plans. No write, no backend call, no verdict.
+
+
+@dataclass(frozen=True)
+class AuditRoundsRow:
+    slug: str
+    rounds: int
+
+
+@dataclass(frozen=True)
+class FindingsBySeverityRow:
+    slug: str
+    by_severity: dict[str, int]
+
+
+@dataclass(frozen=True)
+class StepCountRow:
+    slug: str
+    first: int
+    latest: int
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    check: str
+    since: datetime.date
+    matched: int  # plans qualifying by manifest and date
+    omitted_slugs: tuple[str, ...]  # matched plans lacking this check's input
+    rows: tuple  # one row per counted plan, sorted by slug
+
+    @property
+    def no_plans_yet(self) -> bool:
+        """True only when no plan qualifies; all-omitted is a different state."""
+        return self.matched == 0
+
+
+def _eligible_reviews_oldest_first(
+    slug: str, repo_root: Path, plan_path: Path
+) -> list[SavedReview]:
+    """The one eligibility filter: final completeness sidecars that load."""
+    reviews: list[SavedReview] = []
+    for candidate in reversed(list_saved_reviews(slug, repo_root, plan_path=plan_path)):
+        if not candidate.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
+            continue
+        try:
+            saved = load_review(candidate)
+        except ReviewLoadError:
+            continue
+        if is_reusable_audit_sidecar(saved):
+            reviews.append(saved)
+    return reviews
+
+
+def _plan_date(reviews: list[SavedReview]) -> Optional[datetime.date]:
+    """UTC date of the earliest eligible report; ``None`` when absent or unparseable."""
+    if not reviews:
+        return None
+    try:
+        stamp = datetime.datetime.fromisoformat(reviews[0].created_at.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=datetime.timezone.utc)
+    return stamp.astimezone(datetime.timezone.utc).date()
+
+
+def _audit_rounds_row(
+    slug: str, reviews: list[SavedReview], repo_root: Path, plan_path: Path
+) -> Optional[AuditRoundsRow]:
+    rounds = saved_audit_revision_count(slug, repo_root, plan_path)
+    return AuditRoundsRow(slug, rounds) if rounds > 0 else None
+
+
+def _findings_row(
+    slug: str, reviews: list[SavedReview], repo_root: Path, plan_path: Path
+) -> Optional[FindingsBySeverityRow]:
+    # Newest report only: summing rounds would count a persisting finding once per round.
+    counts = Counter(rec.severity for rec in reviews[-1].recommendations)
+    return FindingsBySeverityRow(slug, dict(sorted(counts.items())))
+
+
+def _mass_step_count(saved: SavedReview) -> Optional[int]:
+    mass = saved.plan_mass
+    count = mass.get("step_count") if isinstance(mass, dict) else None
+    return count if isinstance(count, int) and not isinstance(count, bool) else None
+
+
+def _step_count_row(
+    slug: str, reviews: list[SavedReview], repo_root: Path, plan_path: Path
+) -> Optional[StepCountRow]:
+    counts = [c for c in map(_mass_step_count, reviews) if c is not None]
+    return StepCountRow(slug, counts[0], counts[-1]) if counts else None
+
+
+CHECKS: dict[str, Callable[..., Optional[object]]] = {
+    "audit-rounds": _audit_rounds_row,
+    "findings-by-severity": _findings_row,
+    "step-count": _step_count_row,
+}
+
+
+def run_check(name: str, since: datetime.date, repo_root: Path) -> CheckResult:
+    """Run a named check over manifest plans first reported on or after ``since``."""
+    if name not in CHECKS:
+        raise ValueError(f"unknown check {name!r}; known: {', '.join(CHECKS)}")
+    check = CHECKS[name]
+    matched = 0
+    omitted: list[str] = []
+    rows: list = []
+    for plan_path in load_manifest_plan_paths(repo_root):
+        slug = slug_from_filename(plan_path)
+        reviews = _eligible_reviews_oldest_first(slug, repo_root, plan_path)
+        date = _plan_date(reviews)
+        if date is None or date < since:
+            continue
+        matched += 1
+        row = check(slug, reviews, repo_root, plan_path)
+        if row is None:
+            omitted.append(slug)
+        else:
+            rows.append(row)
+    rows.sort(key=lambda r: r.slug)
+    return CheckResult(name, since, matched, tuple(sorted(omitted)), tuple(rows))

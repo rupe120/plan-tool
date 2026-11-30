@@ -97,7 +97,7 @@ steps:
     1: Supplies the count-only round helper behind `audit-rounds`.
     2: 'Supplies the parsed `Check: <name> since <date>` value each check receives.'
   detail: docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md
-  status: current
+  status: done
   description: 'Add the three closed-set checks to `plan_tool/questions.py`: `audit-rounds`,
     `findings-by-severity` and `step-count`. Each is defined over the saved final
     completeness reports of the plans whose earliest saved report is dated on or after
@@ -147,6 +147,7 @@ steps:
   depends_on_notes:
     3: Supplies the reader, due computation and the three checks the handler prints.
   detail: docs/implementation-plans/plan-details/standing-questions/04-read-only-plan-tool-questions-command.md
+  status: current
   description: 'Add the read-only `plan-tool questions` command. Add a thin handler
     in `plan_tool/cli/questions_cmd.py`, register it in `plan_tool/cli/parser.py`
     (the subcommand list) and `plan_tool/cli/app.py` (the handler import and dispatch).
