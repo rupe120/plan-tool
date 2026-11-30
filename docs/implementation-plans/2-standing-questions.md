@@ -5,7 +5,7 @@ intent: An operator runs `plan-tool questions` and sees which standing questions
   due for a look, each with the count its check produced from saved artifacts, or
   the statement that the question has no check and needs a person. The questions live
   in one file, `QUESTIONS.md` at the repository root; `BACKLOG.md` is never read.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -238,7 +238,7 @@ steps:
   depends_on_notes:
     5: Q1 and Q2 and the documentation must have shipped before the entry is removed.
   detail: docs/implementation-plans/plan-details/standing-questions/06-update-backlog-md-that-work-has-shipped.md
-  status: current
+  status: done
   description: 'Update `BACKLOG.md` now that the work has shipped. Remove the #548
     entry and its promotion stub if one exists (see `docs/TRACKING.md` § "Promotion
     stubs"). Leave #540 and #545 in place, since they own their own decisions and
