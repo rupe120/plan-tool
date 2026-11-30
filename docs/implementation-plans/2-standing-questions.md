@@ -47,7 +47,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/standing-questions/02-create-plan-tool-questions-py-questions.md
-  status: current
+  status: done
   description: 'Create `plan_tool/questions.py` with the `QUESTIONS.md` reader and
     nothing else yet. It reads the file for reading only and finds sections structurally.
     A section starts at a line that is exactly `## Q<N> — <question>` and runs to
@@ -97,6 +97,7 @@ steps:
     1: Supplies the count-only round helper behind `audit-rounds`.
     2: 'Supplies the parsed `Check: <name> since <date>` value each check receives.'
   detail: docs/implementation-plans/plan-details/standing-questions/03-three-closed-set-checks-plan-tool.md
+  status: current
   description: 'Add the three closed-set checks to `plan_tool/questions.py`: `audit-rounds`,
     `findings-by-severity` and `step-count`. Each is defined over the saved final
     completeness reports of the plans whose earliest saved report is dated on or after
