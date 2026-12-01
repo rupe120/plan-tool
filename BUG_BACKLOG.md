@@ -854,15 +854,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
 
-### A partially edited protected References block is restored as a second full copy
-
-- **Files:** `plan_tool/create.py` — `_restore_materialized_evidence_sections` (the `References` branch) and `_references_present`; the render-time check in the plan-body renderer uses the same predicate. Existing tests start at `tests/test_create.py:23762`.
-- **Symptom:** when a later writer edits one line of a protected `## References` block, `_references_present` no longer finds the seed block as contiguous verbatim lines, so the restore appends the whole seed block after the existing section. With a three-bullet seed and the third bullet edited, the plan carries all three seed bullets twice: the two unedited ones identically, the third in edited and original form. Nothing is dropped.
-- **Fix:** none applied. The block-integrity rule (a protected block is never dropped or split) stays. Decide whether the restore appends only the seed lines missing from the existing section, or leaves the edited block alone when its bullets are a superset or edit of the seed's; pin the chosen behavior with a test on the edited-line input. Review rounds 2 and 4 of PR #107 pulled toward line-level append and round 3 toward block integrity, so settle the invariant before patching.
-- **Approach:** direct, after the invariant is stated.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-- **Origin:** PR #107 branch-wide `/code-review`, 2026-10-16; accepted then as a known limit, filed 2026-10-19 after reproducing the whole-block duplication. Closed with BACKLOG #496.
-
 ### The displayed audit round number can disagree with what later runs count, in three narrow cases
 
 - **Files:** `plan_tool/cli/completeness_phases.py` (the round-number block that calls `audit_round_number`), `plan_tool/completeness_report.py:audit_round_number` and the sidecar filename stamp (`%Y%m%d-%H%M%S`), `docs/how-to/pipeline/audit.md` § "Round number — display only"; tests in `tests/test_completeness_report.py` and `tests/test_cli.py`.
