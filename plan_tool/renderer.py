@@ -21,7 +21,8 @@ from plan_tool.detail_artifacts import (
     require_supported_detail_format_version,
     resolve_detail_artifact,
 )
-from plan_tool.scope_fence import _fenced_code_spans, _strip_frontmatter, render_scope_fence
+from plan_tool.parser import reject_unmatched_plan_fence
+from plan_tool.scope_fence import render_scope_fence
 from plan_tool.schema import Plan, Step
 from plan_tool.response_contract import (
     APPLY_BASIC_VERDICT_RESPONSE_CONTRACT,
@@ -44,15 +45,6 @@ _SCOPE_FENCE_LEAD_IN = (
 
 class DetailGradeError(Exception):
     """A detail artifact or plan fence cannot be rendered safely."""
-
-
-def _reject_unmatched_plan_fence(plan_path: Path) -> None:
-    text = plan_path.read_text(encoding="utf-8")
-    if _fenced_code_spans(_strip_frontmatter(text)).unmatched_opening is not None:
-        raise DetailGradeError(
-            f"{plan_path}: unmatched opening code fence; add a matching closing fence "
-            "before rendering this run prompt."
-        )
 
 
 def prompts_dir() -> Path:
@@ -91,7 +83,9 @@ def render_prompt(
     second file read. Purely additive: ``None`` leaves behavior unchanged.
     """
     if plan_path is not None and mode == "run":
-        _reject_unmatched_plan_fence(plan_path)
+        reject_unmatched_plan_fence(
+            plan_path, error=DetailGradeError, action="rendering this run prompt"
+        )
 
     template_path = _PROMPTS_DIR / f"{mode}.md"
     if not template_path.is_file():

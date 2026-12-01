@@ -8,22 +8,15 @@ import json
 import os
 import tempfile
 import unicodedata
-import copy
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from string import Template
 from typing import Any, Callable, Iterable, Optional
 
-from plan_tool.renderer import prompts_dir
-from plan_tool.response_contract import JSON_ROOT_OBJECT, JsonResponseContract
-from plan_tool.shell import shell_concept_invoker
 
 
 CONCEPTS_FILENAME = "concepts.json"
 CONCEPTS_SCHEMA_VERSION = 1
 CONCEPT_REVIEW_STATES = frozenset({"unreviewed", "approved", "rejected"})
-CONCEPT_EMIT_MAX_DEPTH = 3
-CONCEPT_EMIT_MAX_BREADTH = 12
 
 # The two record shapes a concepts.json file may hold. The full tree is a cache
 # of plan text and is fingerprint-gated on load; the flat decision record is an
@@ -311,145 +304,5 @@ def save_concepts(
     return path
 
 
-def render_concept_emit_prompt(evidence: str, *, plan_context: str = "") -> str:
-    """Render the bounded concept-enrichment request from supplied text only."""
-    template_path = prompts_dir() / "concept-emit.md"
-    template = Template(template_path.read_text(encoding="utf-8"))
-    return template.safe_substitute(
-        evidence=evidence,
-        plan_context=plan_context or "(no plan context supplied)",
-        max_depth=str(CONCEPT_EMIT_MAX_DEPTH),
-        max_breadth=str(CONCEPT_EMIT_MAX_BREADTH),
-        response_format_block=_CONCEPT_EMIT_RESPONSE_CONTRACT.render_prompt_block(),
-    )
-
-
-def _parse_emitted_concepts(stdout: str, evidence: str) -> list[tuple[str, list[str], str]]:
-    """Return validated ``(title, parent_path, evidence_excerpt)`` entries."""
-    payload = _CONCEPT_EMIT_RESPONSE_CONTRACT.decode(
-        stdout, allow_surrounding=False, object_pairs_hook=_reject_duplicate_keys
-    )
-    if not isinstance(payload, dict):
-        return []
-    roots = payload["concepts"]
-    if not isinstance(roots, list) or len(roots) > CONCEPT_EMIT_MAX_BREADTH:
-        return []
-
-    allowed_fields = {"id", "title", "suggested_state", "evidence_rationale", "children"}
-    required_fields = {"title", "suggested_state", "evidence_rationale"}
-    parsed: list[tuple[str, list[str], str]] = []
-
-    def visit(raw_nodes: object, parent_path: list[str], depth: int) -> bool:
-        if (
-            not isinstance(raw_nodes, list)
-            or len(raw_nodes) > CONCEPT_EMIT_MAX_BREADTH
-            or depth > CONCEPT_EMIT_MAX_DEPTH
-        ):
-            return False
-        for raw in raw_nodes:
-            if (
-                not isinstance(raw, dict)
-                or not required_fields <= set(raw) <= allowed_fields
-                or not isinstance(raw["title"], str)
-                or not raw["title"].strip()
-                or not isinstance(raw["suggested_state"], str)
-                or not isinstance(raw["evidence_rationale"], str)
-                or not raw["evidence_rationale"].strip()
-            ):
-                return False
-            title = " ".join(raw["title"].split())
-            rationale = raw["evidence_rationale"].strip()
-            # Requiring a literal excerpt gives local validation real teeth:
-            # a fluent rationale unsupported by the envelope is not evidence.
-            if rationale.casefold() not in evidence.casefold():
-                return False
-            parsed.append((title, list(parent_path), rationale))
-            children = raw.get("children", [])
-            if not visit(children, [*parent_path, title], depth + 1):
-                return False
-        return True
-
-    return parsed if visit(roots, [], 1) else []
-
-
-def emit_concept_tree(
-    tree: ConceptTree,
-    evidence: str,
-    *,
-    plan_context: str = "",
-    invoker: Callable[[str], str] = shell_concept_invoker,
-) -> Optional[ConceptTree]:
-    """Propose evidence-backed concepts for a full tree without persistence.
-
-    Invalid model output and an empty candidate set are normal no-enrichment
-    outcomes. Flat decision records require bucket and decision values a
-    generic emitted node cannot supply, so they are not enriched. The caller's
-    tree is never mutated.
-    """
-    if tree.record_kind == RECORD_KIND_DECISION:
-        return None
-
-    prompt = render_concept_emit_prompt(evidence, plan_context=plan_context)
-    try:
-        emitted = _parse_emitted_concepts(invoker(prompt), evidence)
-    except Exception:  # backend/injected invoker failures are fail-soft here
-        return None
-    if not emitted:
-        return None
-
-    fresh = copy.deepcopy(tree)
-    occupied = {(tuple(node.parent_path), node.title) for node in fresh.concepts}
-    next_order = max((node.order for node in fresh.concepts), default=-1) + 1
-    added = False
-    for title, parent_path, excerpt in emitted:
-        position = (tuple(parent_path), title)
-        if position in occupied:
-            continue
-        node = ConceptNode(
-            id=concept_id(title, parent_path),
-            title=title,
-            parent_path=parent_path,
-            order=next_order,
-            source=excerpt,
-        )
-        fresh.concepts.append(node)
-        occupied.add(position)
-        next_order += 1
-        added = True
-    if not added:
-        return None
-
-    # Import lazily: concept_bootstrap owns the public three-way contract and
-    # imports these record types itself.
-    from plan_tool.concept_bootstrap import rederive_concepts
-
-    merged = rederive_concepts(tree, fresh).updated_tree
-    if merged is None:
-        return None
-    # Enrichment is additive. Even the core's harmless baseline bookkeeping
-    # would technically rewrite source metadata on a legacy/in-memory node,
-    # so retain every pre-existing record byte-for-byte and take only the
-    # contract-approved additions from the candidate.
-    existing_by_id = {node.id: node for node in tree.concepts}
-    merged.concepts = [
-        copy.deepcopy(existing_by_id.get(node.id, node))
-        for node in merged.concepts
-    ]
-    return merged
-
-
 read_concepts = load_concepts
 write_concepts = save_concepts
-_CONCEPT_EMIT_RESPONSE_CONTRACT = JsonResponseContract(
-    root=JSON_ROOT_OBJECT,
-    example={
-        "concepts": [{
-            "title": "concept title",
-            "suggested_state": "candidate",
-            "evidence_rationale": "literal evidence excerpt",
-            "children": [],
-        }]
-    },
-    required_keys=frozenset({"concepts"}),
-    exact_keys=True,
-)

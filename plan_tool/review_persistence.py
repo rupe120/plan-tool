@@ -535,7 +535,11 @@ class AuditInputSnapshot:
         from plan_tool.detail_artifacts import (
             resolve_detail_artifact,
         )
-        from plan_tool.parser import _split_frontmatter, parse_plan_text
+        from plan_tool.parser import (
+            _split_frontmatter,
+            parse_plan_text,
+            plan_has_unmatched_opening_fence,
+        )
         from plan_tool.project_profile import project_profile_context
         from plan_tool.review import _captured_sibling_paths
 
@@ -543,13 +547,11 @@ class AuditInputSnapshot:
         plan_text = plan_bytes.decode("utf-8")
         plan = parse_plan_text(plan_text)
         plan_body = _split_frontmatter(plan_text).body
-        # Pass the raw plan_text, not plan_body — _reject_unmatched_audit_fence
-        # does its own frontmatter stripping internally (needed for its other
-        # caller below, which passes raw seed text). Re-stripping the already-
-        # stripped plan_body would treat a bare "---" divider line inside the
-        # body's own prose as a second frontmatter block and excise everything
-        # up to it, hiding a genuine unmatched fence that follows.
-        _reject_unmatched_audit_fence(plan_text, plan_path)
+        if plan_has_unmatched_opening_fence(plan_text):
+            raise AuditInputError(
+                f"{plan_path}: unmatched opening code fence; add a matching closing "
+                "fence before auditing."
+            )
         details: list[AuditInputDetail] = []
         for step in plan.steps:
             resolution = resolve_detail_artifact(plan_path, plan, step, repo_root)

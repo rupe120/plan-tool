@@ -439,40 +439,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-11-13, a throwaway-repo run made to check the `source_seed`
   entry above.
 
-### The loop-stop resume hints print a command that does not change the run: `--iterate` is omitted for `detail` and `completeness-audit`, and `--max-iterations 5` is fixed
-
-- **Files:** `plan_tool/detail.py` (the `deadline_exceeded`, `max_iterations` and
-  `time_budget_exceeded` hints, and the `--force` "re-author this step's detail"
-  hint), `plan_tool/cli/completeness_phases.py` (the
-  same three plus `no_progress`) and `plan_tool/create.py` (the `max_iterations`
-  hint); authority
-  `plan_tool/cli/context.py:_resolve_iterative_budget` (`enabled` comes from
-  `--iterate`).
-- **Symptom:** `detail` and `completeness-audit` default `--iterate` to off, and
-  the hints print `plan-tool detail <name> --step N --iteration-budget <n>` and
-  `plan-tool completeness-audit <name> --iteration-budget <n>` without it.
-  Probed 2026-11-13: parsing each printed command gives `enabled=False`, so the
-  loop does not run and the larger value is ignored; adding `--iterate` gives
-  `enabled=True`. `create` defaults `--iterate` on and is unaffected. For
-  `detail` the step's written body is also skipped by a re-run without
-  `--force` (`detail.py:_converge_run_grade_step_detail`, the comment above the
-  per-step iteration loop), so the fix needs a
-  decision on the remedy, not only a flag; the `--force` re-author hint also
-  omits `--iterate`, so the re-authored body gets no quality loop. Separately, the `max_iterations` hint
-  at all three sites prints a literal `--max-iterations 5`, so a run that
-  already used 5 or more is told to re-run with a value that is no larger.
-- **Fix:** add `--iterate` to the `completeness-audit` hints; for `detail`, decide
-  between `--iterate --force` (re-authors) and a different remedy; derive the
-  `--max-iterations` value from `state.budget.max_iterations` at all three sites.
-  Deliberately not done: changing either command's `--iterate` default.
-- **Approach:** `direct` — one decision for `detail`, then a test that parses
-  every printed resume command with the real parser and asserts the budget it
-  builds is enabled.
-- **Verification:** that test passes for every hint at both sites, and the
-  printed `--max-iterations` exceeds the effective cap.
-- **Route:** direct · **Readiness:** decision-needed (the `detail` remedy) · **Tier:** beginner.
-- **Origin:** 2026-11-13, review of the `--iteration-budget` hints fix.
-
 ### `detail --split --commit` leaves an out-of-tree downstream detail file's rename uncommitted
 
 - **Files:** `plan_tool/detail.py:_migrate_downstream_details_after_split` (the
@@ -506,29 +472,6 @@ Durable re-open conditions for retired items are recorded in
   `plan-details/`, or `validate` is asked to allow one.
 - **Origin:** 2026-11-15, round 4 of the `/code-review` of
   `commit-scoped-to-verb-footprint`; narrowed the same day by the drain.
-
-### `extract_h2_sections`'s `ignore_fenced_code`/`strip_fenced_code` default to off even though every current production caller opts in
-
-- **Files:** `plan_tool/scope_fence.py:extract_h2_sections`.
-- **Symptom:** every one of the 18 current production call sites (verified
-  by grep) now passes `ignore_fenced_code=True` or `strip_fenced_code=True`
-  explicitly; none relies on the default. A future consumer of a seed/plan
-  `## References`/`## Overview`/etc. section that calls
-  `extract_h2_sections(text)` with neither keyword silently reintroduces the
-  fenced-pseudo-heading bug class the `seed-source-references-fallback`
-  sweep paid to fix at every existing site.
-- **Fix:** the parser-fence prerequisite has shipped: parser-driven readers
-  and writes now use fence-safe parsing, and unmatched openings refuse before
-  parser-driven writes. The `extract_h2_sections` defaults remain off.
-  Consider flipping them only after a separate compatibility review audits
-  callers and tests that deliberately exercise the plain, non-fence-aware
-  path.
-- **Approach:** direct, but deferred until that compatibility review makes a
-  standalone default-change decision.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-  Triaged 2026-11-30: an AST scan finds 18 production call sites and all 18 pass `ignore_fenced_code=True` or `strip_fenced_code=True`, so the claim holds. The decision is whether the prophylactic default flip is worth the compatibility review at all; nothing is broken today.
-- **Origin:** 2026-09-02, `/code-review high HEAD~2..HEAD` on the
-  `seed-source-references-fallback` sweep.
 
 ### `install-skill`'s Phase 1 destination classification is not re-verified before Phase 2 writes (TOCTOU)
 
@@ -665,7 +608,7 @@ Durable re-open conditions for retired items are recorded in
 
 ## MINOR
 
-### Candidate consolidation: 11 dedicated "reject unmatched opening code fence" guards, two groups of three identical shapes (identity checked 2026-11-30)
+### Candidate consolidation: the lenient text-guard group and the inner "outside fenced spans" idiom (strict plan-body boundary shipped 2026-11-30)
 
 - **Files:** `plan_tool/launcher.py`, `detail.py`, `review.py`, `renderer.py`,
   `scope_out.py`, `reprocess.py`, `create.py`, `annotate_render.py`,
@@ -728,8 +671,7 @@ Durable re-open conditions for retired items are recorded in
   (3) note any site that is deliberately scoped to a subset of modes/callers
   (e.g. `launcher.py`'s guard fires only for `mode in MUTATING_MODES`) as a
   do-not-merge look-alike, not an oversight to fix by merging.
-- **Approach:** direct. The identity check is done: only the two groups of three are
-  identical, so merge no further than that without the strict-boundary decision below.
+- **Approach:** direct, if ever unparked.
 - **Identity check (2026-11-30):** an AST pass over `plan_tool/` found 29 functions
   that reference `.unmatched_opening`; 11 are dedicated guards, and the other
   18 consume the scan for other purposes (section extraction, `parse_questions`,
@@ -764,10 +706,28 @@ Durable re-open conditions for retired items are recorded in
     `cmd_detail` and `cmd_scope_review`, which sit inside functions of 50 to 212 lines.
   - Correction to the Files list: `roadmap.py` has no dedicated guard, and the earlier
     "~12" count is 11.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-  Decision first: the home and contract of one shared strict guard (which
-  module, how the exception type is supplied, and how the seven lenient sites
-  take on the strict boundary's `ParseError` wording).
+- **Shipped 2026-11-30:** the strict-boundary half. `parser.plan_has_unmatched_opening_fence`
+  (unclosed in either the strict or the lenient body) and `parser.reject_unmatched_plan_fence` replace the private plan guards in `launcher`,
+  `renderer`, `scope_out` and `detail` (which keeps its `OSError` pass-through), the inline
+  checks in `cli/run_cmd.py` (both) and `cli/authoring.py`, and the audit plan site in
+  `review_persistence`. `review.py` and the `reprocess` plan-text guard were already strict
+  and are unchanged (`review.py` raises `ParseError` on invalid frontmatter and `reprocess`
+  converts it to `ReprocessError`, where the shared helper falls back to the lenient body;
+  the two policies differ and are left as they are); `cli/scope_review_cmd.py` already split strictly.
+  The lenient plan readers (`extract_plan_guardrails`, `reground.py`, `create.py`) still read
+  the lenient body, which is why the guard refuses a plan unclosed in either body.
+  Plan-level fence guards that still judge one split, left as they were (each was already
+  one-split before this change): strict only in `review.py` (reconcile), `cli/scope_review_cmd.py`,
+  `grounding.py`, `reprocess.py` and `create.py` (~8331); lenient only in `roadmap_gates.py`
+  and `annotate_render.py`. A plan unclosed in only the other split passes those guards.
+- **Remaining, deliberately not merged:** Group A (`annotate_render`, `reprocess._reject_unmatched_fence`,
+  `review_persistence._reject_unmatched_audit_fence`) judges seed and annotation text that
+  never passes the strict parser, so it stays lenient on purpose; a shared helper would take
+  the exception type and the full message, which is the same two lines. The inner idiom
+  stays a one-line expression at its five sites.
+- **Route:** direct · **Readiness:** parked · **Tier:** experienced.
+  **Unpark when:** a fourth caller of the lenient text guard appears, or one of the inner
+  idiom's copies diverges and causes a defect.
 - **Origin:** 2026-09-02/03, `/code-review high` rounds 2, 4, and 5 on the
   fence-guard-class fix (`be28de96` onward). Round 5 independently
   reconfirmed the same `launcher.py`/`detail.py`/`scope_out.py` disagreement
@@ -903,26 +863,14 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** PR #107 branch-wide `/code-review`, 2026-10-16; accepted then as a known limit, filed 2026-10-19 after reproducing the whole-block duplication. Closed with BACKLOG #496.
 
-### `check_criteria_fulfillment` and `emit_concept_tree` make a model call but have no production caller
+### `create`'s `concept_invoker` seam makes no model call and survives only as an interactivity flag
 
-- **Files:** `plan_tool/review.py:check_criteria_fulfillment`,
-  `plan_tool/concept_tree.py:emit_concept_tree`; tests in `tests/test_review.py`,
-  `tests/test_concept_emit.py`.
-- **Symptom:** neither function is called anywhere in `plan_tool/` (grep,
-  2026-11-16); only tests and one comment (`review.py`'s conceptual-audit
-  header) reach them. Each still carries an invoker seam and sits in
-  `DEFERRED_SITES` in `tests/test_run_log_call_coverage.py` as unlogged, which
-  is harmless while nothing calls it and a gap the moment something does.
-- **Fix:** decide per function: delete it with its tests, or wire a production
-  caller and bind a call-end sink there. No run-log change is needed while it
-  stays callerless.
-- **Approach:** direct, once wire-or-delete is decided.
+- **Files:** `plan_tool/create.py` (`create_plan`'s `concept_invoker` parameter and the `concept_invoker is not shell_concept_invoker` test near the concept-review prompt, plus the parameter threaded through the prepared-plan helper); `plan_tool/shell.py:shell_concept_invoker`; tests that pass `concept_invoker`.
+- **Symptom:** `emit_concept_tree` was the only function that called `concept_invoker`, and it was deleted on 2026-11-30 as having no production caller. A grep at that date finds no call of `concept_invoker` in `plan_tool/`; the parameter is compared against the default to decide whether the concept review is interactive, so a test passes a non-default value to force it. `shell_concept_invoker` (`phase="concept_emit"`) has no test and no `TESTING.md` neutralization row since that deletion.
+- **Fix:** replace the comparison with an explicit interactivity input, then delete the parameter and `shell_concept_invoker`; or keep the seam and restore its test and `TESTING.md` row. Decide which before editing.
+- **Approach:** direct.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-- **Origin:** 2026-11-16, split from the ten-site run-log entry. Of the other
-  eight sites, `render_jira_export` and `classify_plan_implementation` are
-  BACKLOG #176, `suggest_slug` is #177, and the five whose caller binds the sink
-  are pinned by `CALLER_BOUND_SITES`; `lessons consolidate` and the bench
-  reconcile trial now bind one.
+- **Origin:** 2026-11-30, `/code-review high` on the removal of the callerless model-call sites.
 
 ## ROADMAP
 
