@@ -109,6 +109,7 @@ steps:
   - tests/test_detail.py
   complexity: low
   change_type: feature
+  detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md
   description: Emit model_failure_receipt in detail.py's parse-retry loop (near line
     2910). _log_parse_failure keeps its sidecar result private today and returns only
     the written path, so it is changed to return the ModelResponseSidecarResult, and
