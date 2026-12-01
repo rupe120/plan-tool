@@ -47,6 +47,7 @@ steps:
   - tests/test_roadmap_candidate_review.py
   complexity: medium
   change_type: refactor
+  detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/02-roadmap-candidate-run-py-replace-inline.md
   description: In roadmap_candidate_run.py, replace the inline durable_write_bytes
     failure write in record_candidate_failure_diagnostics (near line 2142) with store_model_response_sidecar.
     That helper also serves candidate review, whose _finish_log calls it, so one change
