@@ -50,7 +50,7 @@ from plan_tool.convergence import (
     ConvergenceState,
     DEFAULT_MAX_ITERATIONS,
     IterativeBudget,
-    larger_iteration_budget_seconds,
+    loop_resume_command,
     record_iteration,
     should_continue,
     touch,
@@ -3988,6 +3988,12 @@ def _converge_run_grade_step_detail(
                         if reason == "converged" and open_count == 0:
                             detail_quality_clean = True
                         hints: list[str] = []
+                        resume_base = (
+                            f"plan-tool detail {plan_slug_for_iter} --step {step.id}"
+                        )
+                        # ``detail`` defaults --iterate off, and a written body is
+                        # skipped without --force.
+                        resume_flags = "--iterate --force"
                         if open_count > 0:
                             hints.append(
                                 f"  plan-tool reconcile-plan-walk "
@@ -3996,35 +4002,30 @@ def _converge_run_grade_step_detail(
                                 f"{open_count} open finding(s)"
                             )
                             hints.append(
-                                f"  plan-tool detail "
-                                f"{plan_slug_for_iter} --step {step.id} "
-                                f"--force   "
+                                f"  {resume_base} {resume_flags}   "
                                 f"# re-author this step's detail "
-                                f"from scratch"
+                                f"from scratch, with the quality loop"
                             )
                         if reason == "deadline_exceeded":
                             hints.append(
-                                f"  plan-tool detail "
-                                f"{plan_slug_for_iter} --step {step.id} "
-                                f"--iteration-budget "
-                                f"{larger_iteration_budget_seconds(state.budget.budget_seconds)}   "
-                                f"# resume with a longer no-progress deadline"
+                                f"  {loop_resume_command(resume_base, reason, state.budget, loop_flags=resume_flags)}   "
+                                f"# resume with a longer no-progress deadline "
+                                f"(re-authors the step)"
                             )
                         elif reason == "max_iterations":
                             hints.append(
-                                f"  plan-tool detail "
-                                f"{plan_slug_for_iter} --step {step.id} "
-                                f"--max-iterations 5   "
-                                f"# resume with a larger iteration cap"
+                                f"  {loop_resume_command(resume_base, reason, state.budget, loop_flags=resume_flags)}   "
+                                f"# resume with a larger iteration cap "
+                                f"(re-authors the step)"
                             )
                         elif reason == "time_budget_exceeded":
                             hints.append(
-                                f"  plan-tool detail "
-                                f"{plan_slug_for_iter} --step {step.id}   "
+                                f"  {loop_resume_command(resume_base, reason, state.budget, loop_flags=resume_flags)}   "
                                 f"# time budget reached — stopped cleanly "
-                                f"at a round boundary (this step's authored "
-                                f"detail is durable). Re-run to continue, "
-                                f"or raise --time-budget."
+                                f"at a round boundary. --force replaces this "
+                                f"step's current body and re-authors it with "
+                                f"the quality loop; raise --time-budget to let "
+                                f"it finish."
                             )
                         hint_block = (
                             "\n  What to do:\n" + "\n".join(hints)
