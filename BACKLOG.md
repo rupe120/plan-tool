@@ -8148,6 +8148,26 @@ working straight down the tiers.
   them from a generic approval or overriding a settled roadmap. This entry stays
   owned by `backlog-arc-convergence-evidence`; #492's route only consults it.
 
+**#551 — The create and detail prompts do not ask for an anchor on each claim about existing code, so a plan or detail can assert a code fact with nothing behind it**
+
+- **Labels:** Route `direct` · Readiness `evidence-gated` · Tier `experienced` · Principle `keep-the-plan-true-to-code`
+- **What:** `plan_tool/prompts/` for `create` and `detail` tell the model to read the code but not to cite what it checked, so a step can state something false about an existing function and read as settled. Add one or two sentences to each prompt: cite a `file:symbol` anchor for each checkable claim about existing code, and write "unverified" for a claim that was not read. The anchor is the observable: plan-tool already resolves cited anchors (`plan_tool/data_contract.py:_code_anchor_resolves`), which the sentence "I verified it" is not.
+- **Evidence (2026-12-01, `model-failure-receipts-producers`):** its six bare-plan and detail-grounded audit rounds produced 17 distinct findings, classified by reading the saved reports (`docs/implementation-plans/archive/plan-details/model-failure-receipts-producers/reports/`). Nine were false or unchecked claims about existing code, and they filled rounds one to three. Examples: step 1's "the old dump clobbered files" (its name carried a timestamp), and step 4's "`_log_parse_failure` already obtains the sidecar result" (it kept the result private). Three were two plan sections contradicting each other, and four were mechanics left unspecified. **Not measured:** how many of the nine the seed supplied and how many the `create` and `detail` models added; one plan is also a single sample.
+- **Reopen condition:** a later plan's audit findings, classified by who authored each claim, show model-authored false or unverified code claims are still a material share after the "Defend every artifact" directives section (`integrations/shared/DIRECTIVES.md`) has been in use. Until then the seed-side cause is the one that section addresses.
+- **Scope contract:**
+  - **Outcome:** the `create` and `detail` prompts each carry one short instruction to cite an anchor for every checkable claim about existing code and to mark an unread claim "unverified", delivered to the model and pinned by a prompt test.
+  - **In scope:** the `create` and `detail` prompt templates under `plan_tool/prompts/` and their prompt-delivery tests.
+  - **Out of scope / Non-goals:** a gate, a new model pass, an exit-code change, a verification ledger, a checker for the quality of a claim, a list of rejected alternatives in every plan, and any change to `_code_anchor_resolves` (its known false positives are a separate `BUG_BACKLOG.md` entry). Prompt delivery tests establish that the instruction reaches the model; they do not certify the semantic quality of a generated design.
+  - **Allowed behavior changes:** generated plan and detail text may carry more `file:symbol` anchors and the word "unverified".
+  - **Allowed reorganization:** none.
+  - **Verification:** a prompt-delivery test per template, in the style of the existing "Smallest proof first" tests; and, before shipping, one before-and-after replay of `create` on a seed whose code claims are known, counting false code claims in the generated steps.
+  - **Stop / defer:** if the replay shows the model writes anchors it did not read, so the text looks defended and is false, stop and file that instead of shipping the clause.
+- **Dependencies:** the "Defend every artifact" directives section (pull request #343) lands first, so its effect on seed-authored claims is visible before the prompts change.
+- **Cross-reference:** `BUG_BACKLOG.md` "`_code_anchor_resolves` still reports two real, existing files as missing" bounds how much an anchor-based instruction can rely on the checker.
+- **Approach:** `direct`, with the session-directed review loop and a prompt-delivery test per template.
+- **Quality:** `grounding`
+- **Origin:** 2026-12-01, owner question after the "Defend every artifact" directives change: is there value in updating the `create` and `detail` prompts?
+
 ## Public onboarding and release candidates
 
 These candidates retain clone plus editable `uv` installation. Existing arcs own
