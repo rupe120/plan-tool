@@ -48,7 +48,7 @@ steps:
   complexity: medium
   change_type: refactor
   detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/02-roadmap-candidate-run-py-replace-inline.md
-  status: current
+  status: done
   description: In roadmap_candidate_run.py, replace the inline durable_write_bytes
     failure write in record_candidate_failure_diagnostics (near line 2142) with store_model_response_sidecar.
     That helper also serves candidate review, whose _finish_log calls it, so one change
@@ -85,6 +85,7 @@ steps:
     1: create's dump now runs through the shared leaf and yields the sidecar result
       the receipt needs.
   detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-wherever.md
+  status: current
   description: 'Emit model_failure_receipt wherever create already captures a rejected
     reply, which is three sites: the terminal propose_steps failure, the discarded
     soft-rejection repair in _note_discarded_repair, and propose_references'' repaired

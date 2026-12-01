@@ -10,7 +10,7 @@ from dataclasses import replace
 
 import pytest
 
-from plan_tool import roadmap_candidate, roadmap_candidate_context, roadmap_candidate_review, roadmap_candidate_run, roadmap_gates, roadmap_versions
+from plan_tool import model_response_sidecar, roadmap_candidate,roadmap_candidate_context, roadmap_candidate_review, roadmap_candidate_run, roadmap_gates, roadmap_versions
 from plan_tool.roadmap import STAGES
 from plan_tool.roadmap_artifacts import (
     STACK_CONCERNS,
@@ -128,7 +128,7 @@ def test_refused_candidate_proposal_records_its_usage_exit(tmp_path) -> None:
     terminal = next(event for event in events if event["event"] == "phase_end")
     assert terminal["failure_detail"] == result.detail
     assert terminal["failure_attempt"] is None
-    assert terminal["response_capture"] == "not-applicable"
+    assert terminal["response_capture"] == "no-response"
     assert not any(event["event"] == "parse_failure" for event in events)
 
 
@@ -895,7 +895,7 @@ def test_candidate_rejection_records_its_reason_and_exact_response_receipt(
     assert failure["outcome"] == result.outcome
     assert failure["raw_bytes"] == len(response.encode("utf-8"))
     assert failure["response_digest"] == _digest(response.encode("utf-8"))
-    assert failure["response_capture"] == "stored"
+    assert failure["response_capture"] == "written"
     assert (tmp_path / failure["failure_path"]).read_text(encoding="utf-8") == response
     assert terminal["failure_detail"] == result.detail
     assert terminal["failure_response_digest"] == failure["response_digest"]
@@ -935,18 +935,10 @@ def test_candidate_rejection_marks_a_missing_response_receipt_without_masking_th
     _enroll(tmp_path)
     monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
 
-    original_write = roadmap_candidate_run.durable_write_bytes
-
     def fail_receipt_write(path, data: bytes) -> None:
-        if "parse-failures" in path.parts:
-            raise OSError("receipt disk unavailable")
-        original_write(path, data)
+        raise OSError("receipt disk unavailable")
 
-    monkeypatch.setattr(
-        roadmap_candidate_run,
-        "durable_write_bytes",
-        fail_receipt_write,
-    )
+    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", fail_receipt_write)
     response = '{"delta":{"operations":[]}} candidate response secret'
 
     result = roadmap_candidate_run.run_initial_candidate_proposal(
@@ -964,10 +956,10 @@ def test_candidate_rejection_marks_a_missing_response_receipt_without_masking_th
 
     assert result.outcome == "response-rejected"
     assert failure["failure_path"] == ""
-    assert failure["response_capture"] == "unavailable"
+    assert failure["response_capture"] == "write-failed"
     assert failure["response_digest"] == _digest(response.encode("utf-8"))
     assert terminal["failure_path"] is None
-    assert terminal["response_capture"] == "unavailable"
+    assert terminal["response_capture"] == "write-failed"
 
 
 def test_a_second_interrupt_during_receipt_capture_does_not_swallow_the_terminal_record(
@@ -976,14 +968,10 @@ def test_a_second_interrupt_during_receipt_capture_does_not_swallow_the_terminal
     _enroll(tmp_path)
     monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
 
-    original_write = roadmap_candidate_run.durable_write_bytes
-
     def interrupt_receipt_write(path, data: bytes) -> None:
-        if "parse-failures" in path.parts:
-            raise KeyboardInterrupt
-        original_write(path, data)
+        raise KeyboardInterrupt
 
-    monkeypatch.setattr(roadmap_candidate_run, "durable_write_bytes", interrupt_receipt_write)
+    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", interrupt_receipt_write)
     response = '{"delta":{"operations":[]}} candidate response secret'
 
     result = roadmap_candidate_run.run_initial_candidate_proposal(
@@ -1000,9 +988,97 @@ def test_a_second_interrupt_during_receipt_capture_does_not_swallow_the_terminal
     terminal = next(event for event in events if event["event"] == "phase_end")
 
     assert result.outcome == "response-rejected"
-    assert failure["response_capture"] == "unavailable"
-    assert terminal["response_capture"] == "unavailable"
+    assert failure["response_capture"] == "write-failed"
+    assert terminal["response_capture"] == "write-failed"
     assert [event["outcome"] for event in events if event["event"] == "run_end"] == ["response-rejected"]
+
+
+def test_candidate_failure_sidecar_lands_under_the_shared_leaf_path(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enroll(tmp_path)
+    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
+    response = '{"delta":{"operations":[]}} candidate response secret'
+
+    roadmap_candidate_run.run_initial_candidate_proposal(
+        _SLUG, _SELECTOR, repo_root=tmp_path, plans_dir=tmp_path / "plans",
+        invoker=lambda _prompt: (0, response),
+    )
+
+    events = read_run_events(next((tmp_path / ".plan-tool" / "runs" / _SLUG).glob("*.jsonl")))
+    failure = next(event for event in events if event["event"] == "parse_failure")
+    sidecars = list((tmp_path / ".plan-tool" / "parse-failures" / _SLUG).glob("*.txt"))
+
+    assert [path.relative_to(tmp_path).as_posix() for path in sidecars] == [failure["failure_path"]]
+    assert re.fullmatch(
+        rf"[^/]+-{roadmap_candidate_run.CANDIDATE_PROPOSAL_PHASE}-attempt1-{_digest(response.encode())[:16]}\.txt",
+        sidecars[0].name,
+    )
+    assert sidecars[0].read_bytes() == response.encode("utf-8")
+
+
+def test_two_candidate_failures_leave_two_sidecar_files(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Receipt identity carries run_id (across runs) and attempt (within a run), so no rejection replaces an earlier sidecar."""
+    _enroll(tmp_path)
+    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
+    response = '{"delta":{"operations":[]}} candidate response secret'
+    sidecar_dir = tmp_path / ".plan-tool" / "parse-failures" / _SLUG
+
+    paths: list[str] = []
+    for _ in range(2):
+        roadmap_candidate_run.run_initial_candidate_proposal(
+            _SLUG, _SELECTOR, repo_root=tmp_path, plans_dir=tmp_path / "plans",
+            invoker=lambda _prompt: (0, response),
+        )
+        paths = sorted(path.name for path in sidecar_dir.glob("*.txt"))
+    assert len(paths) == 2
+
+
+def test_two_rejected_attempts_inside_one_run_leave_two_sidecar_files(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Same run, phase and reply: the attempt number in the receipt identity keeps the files apart."""
+    _seed_batch_ledger(tmp_path, monkeypatch)
+    _run_batch_with_reply(tmp_path, '{"operations":[]} candidate response secret')
+
+    _, events, _ = _only_run_log(tmp_path)
+    failure_paths = [event["failure_path"] for event in events if event["event"] == "parse_failure"]
+    assert len(failure_paths) == 2 and len(set(failure_paths)) == 2
+    assert all((tmp_path / path).is_file() for path in failure_paths)
+
+
+def test_interrupt_during_sidecar_write_still_records_the_terminal_outcome(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enroll(tmp_path)
+    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
+
+    def interrupt(*_args, **_kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(roadmap_candidate_run, "store_model_response_sidecar", interrupt)
+
+    result = roadmap_candidate_run.run_initial_candidate_proposal(
+        _SLUG, _SELECTOR, repo_root=tmp_path, plans_dir=tmp_path / "plans",
+        invoker=lambda _prompt: (0, '{"delta":{"operations":[]}} trailing'),
+    )
+
+    events = read_run_events(next((tmp_path / ".plan-tool" / "runs" / _SLUG).glob("*.jsonl")))
+    assert result.outcome == "response-rejected"
+    assert next(e for e in events if e["event"] == "phase_end")["response_capture"] == "write-failed"
+    assert [e["outcome"] for e in events if e["event"] == "run_end"] == ["response-rejected"]
+
+
+def test_candidate_extras_default_never_claims_written_before_the_write_result() -> None:
+    """A present reply defaults to write-failed so a terminal row cannot read written for a write that never completed."""
+    kwargs = dict(attempt=1, call_count=1, failure_detail="bad")
+    present = roadmap_candidate_run.candidate_failure_diagnostic_extras(response_text="x", **kwargs)
+    absent = roadmap_candidate_run.candidate_failure_diagnostic_extras(response_text=None, **kwargs)
+
+    assert present["response_capture"] == "write-failed"
+    assert absent["response_capture"] == "no-response"
 
 
 def test_a_second_interrupt_during_parse_failure_phase_end_or_run_end_does_not_propagate(
@@ -1101,7 +1177,7 @@ def test_a_second_interrupt_during_failure_diagnostics_setup_still_reaches_phase
     assert terminal["failure_detail"] == result.detail
     assert terminal["failure_attempt"] == 1
     assert terminal["failure_call_count"] == result.call_count
-    assert terminal["response_capture"] == "unavailable"
+    assert terminal["response_capture"] == "write-failed"
 
 
 def test_storage_failure_after_a_valid_response_is_not_recorded_as_a_parse_failure(
@@ -1129,7 +1205,7 @@ def test_storage_failure_after_a_valid_response_is_not_recorded_as_a_parse_failu
 
     assert result.outcome == "failed"
     assert not any(event["event"] == "parse_failure" for event in events)
-    assert terminal["response_capture"] == "not-applicable"
+    assert terminal["response_capture"] == "no-response"
     assert not (tmp_path / ".plan-tool" / "parse-failures").exists()
 
 
@@ -1170,7 +1246,7 @@ def test_expansion_persist_failure_after_a_valid_response_is_not_recorded_as_a_p
     assert result.outcome == "failed"
     assert result.call_count == 1
     assert not any(event["event"] == "parse_failure" for event in events)
-    assert terminal["response_capture"] == "not-applicable"
+    assert terminal["response_capture"] == "no-response"
 
 
 def test_materialization_rejection_never_exposes_candidate_storage(
@@ -3084,7 +3160,7 @@ def test_a_rejected_batch_reply_records_its_exact_response_receipt_and_failure_a
     assert (result.outcome, result.call_count) == ("response-rejected", 2)
     assert [failure["attempt"] for failure in failures] == [1, 2]
     assert all(failure["reason"] == result.detail for failure in failures)
-    assert all(failure["response_capture"] == "stored" for failure in failures)
+    assert all(failure["response_capture"] == "written" for failure in failures)
     assert all(failure["response_digest"] == _digest(reply.encode("utf-8")) for failure in failures)
     assert all((tmp_path / failure["failure_path"]).read_text(encoding="utf-8") == reply for failure in failures)
     assert terminal["failure_attempt"] == 2
@@ -3126,7 +3202,7 @@ def test_batch_storage_failure_after_a_valid_reply_is_not_recorded_as_a_parse_fa
     _log_path, events, terminal = _only_run_log(tmp_path)
     assert result.outcome == "failed"
     assert not any(event["event"] == "parse_failure" for event in events)
-    assert terminal["response_capture"] == "not-applicable"
+    assert terminal["response_capture"] == "no-response"
     assert not (tmp_path / ".plan-tool" / "parse-failures").exists()
 
 

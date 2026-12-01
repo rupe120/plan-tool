@@ -2024,10 +2024,36 @@ def test_candidate_question_rejection_records_its_reason_and_exact_response_rece
     assert failure["reason"] == result.detail
     assert failure["raw_bytes"] == len(response.encode("utf-8"))
     assert failure["response_digest"] == _digest(response.encode("utf-8"))
-    assert failure["response_capture"] == "stored"
+    assert failure["response_capture"] == "written"
     assert (tmp_path / failure["failure_path"]).read_text(encoding="utf-8") == response
     assert terminal["failure_detail"] == result.detail
     assert "review response secret" not in log_path.read_text(encoding="utf-8")
+
+
+def test_candidate_review_finish_log_uses_the_shared_sidecar_and_vocabulary(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    initial = _initial_candidate(tmp_path, monkeypatch)
+    response = '{"anchor":{"kind":"unknown"},"question":"bad"}'
+
+    result = roadmap_candidate_review.generate_candidate_question(
+        _SLUG, initial.version_id, repo_root=tmp_path, plans_dir=tmp_path / "plans",
+        invoker=lambda _prompt: (0, response),
+    )
+
+    runs_dir = tmp_path / ".plan-tool" / "runs" / _SLUG
+    events = [event for log in runs_dir.glob("*.jsonl") for event in read_run_events(log)]
+    failure = next(event for event in events if event["event"] == "parse_failure")
+    terminal = next(
+        event for event in events if event["event"] == "phase_end" and event.get("response_capture") is not None
+    )
+    sidecar = tmp_path / failure["failure_path"]
+
+    assert result.outcome == "response-rejected"
+    assert sidecar.parent == tmp_path / ".plan-tool" / "parse-failures" / _SLUG
+    assert sidecar.read_text(encoding="utf-8") == response
+    assert sidecar.name.endswith(f"-attempt1-{_digest(response.encode())[:16]}.txt")
+    assert failure["response_capture"] == terminal["response_capture"] == "written"
 
 
 def test_question_second_interrupt_during_run_interrupted_still_records_the_interrupted_outcome(
@@ -2098,7 +2124,7 @@ def test_question_second_interrupt_during_failure_diagnostics_setup_still_reache
     assert terminal["failure_detail"] == result.detail
     assert terminal["failure_attempt"] == 1
     assert terminal["failure_call_count"] == result.call_count
-    assert terminal["response_capture"] == "unavailable"
+    assert terminal["response_capture"] == "write-failed"
 
 
 def test_question_storage_failure_after_a_valid_response_is_not_recorded_as_a_parse_failure(
@@ -2127,7 +2153,7 @@ def test_question_storage_failure_after_a_valid_response_is_not_recorded_as_a_pa
 
     assert result.outcome == "failed"
     assert not any(event["event"] == "parse_failure" for event in events)
-    assert terminal["response_capture"] == "not-applicable"
+    assert terminal["response_capture"] == "no-response"
 
 
 def test_question_inventory_is_candidate_bound_reusable_and_replacement_is_refused_before_invocation(
@@ -2366,7 +2392,7 @@ def test_replacement_storage_failure_after_a_valid_response_is_not_recorded_as_a
 
     assert result.outcome == "refused"
     assert not any(event["event"] == "parse_failure" for event in events)
-    assert terminal["response_capture"] == "not-applicable"
+    assert terminal["response_capture"] == "no-response"
 
 
 def test_review_seal_refuses_a_replacement_not_bound_to_the_initial_candidate(
