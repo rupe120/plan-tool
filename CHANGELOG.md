@@ -6,6 +6,37 @@ Release notes for plan-tool. Unreleased changes wait as fragments in
 
 <!-- scriv-insert-here -->
 
+<a id='changelog-1.10.0'></a>
+## 1.10.0 — 2026-12-01
+
+### Added
+
+- `completeness-audit` now states which audit round it is on, in the `--iterate` terminal summary (`round N`) and in the header line of a saved report whenever the round can be computed (#547). A round is one audit of a distinct plan and detail revision, so saving or reusing an audit of unchanged input does not raise the number, while a detail-only edit does. Audit-only and quiet runs show the number only in the saved report. The number is display only: it adds no limit, warning, gate or exit-code change.
+
+- A rejected `create`, `detail`, or candidate proposal/review reply now leaves a `model_failure_receipt` in the run log beside the existing `parse_failure` row, carrying phase, attempt, reason, response byte count and digest, and sidecar disposition, with a repository-relative path only when the sidecar was written. `create` and candidate-run sidecars use new file names under `.plan-tool/parse-failures/<slug>/`; candidate `parse_failure` rows report `response_capture` as `written`, `no-response`, `not-retained` or `write-failed`.
+
+- `plan-tool questions` lists the standing questions in `QUESTIONS.md` whose `Revisit:` date has arrived, each with its id, text, `Backlog:` entry and the numbers its check produced (or a note that it has no check and needs a person). A check's `since` date selects plans whose first saved final report is on or after it. The command also prints how many questions are not yet due and how many are open without a revisit date, and lists malformed sections. It is read-only, makes no model call, and exits 0 for due and malformed questions; `--today YYYY-MM-DD` fixes the date.
+
+### Changed
+
+- The installed directives gain a "Defend every artifact" section, and the claude, codex and cursor routers point to it before any artifact is created. Every seed, plan, detail file, backlog entry, audit disposition, commit, pull-request description and document will be questioned, so it records its reason, names what was searched to verify each checkable claim, lists the alternatives it rejected, keeps unknowns visible, and dates owner decisions. It is a self-check, not a gate: no new model pass, ledger or exit-code change.
+
+- The prompts that propose a plan's steps, write its body, author a step's detail, audit the plan, and implement a step now ask "Are we overengineering this?" before the model finalizes its output. The question sits inside each prompt's existing smallest-proof guidance and adds no response field, section, or document. The roadmap, apply-finding, and reconcile prompts deliberately do not carry it; `integrations/shared/DIRECTIVES.md` records why.
+
+### Fixed
+
+- The conceptual completeness audit's stop rule no longer lets adjacent findings tagged `[out-of-scope-deferred]` extend a scope-bound audit. Tagged advisory findings stay in the saved report and do not count toward novelty. A reply the parser cannot read unambiguously keeps its findings and earns no dry-pass credit, and a resumed audit recounts under the updated rule. The audit guide explains which findings are excluded.
+
+- The unclosed-code-fence check on a plan (run, detail, scope-out, the run prompt render and the audit input) now refuses a plan whose fence is unclosed in either frontmatter split: the one parsing reads or the lenient one the scope-fence readers use. The two differ when a line only the lenient splitter accepts as `---`, such as an indented `---` inside a block scalar, sits in the frontmatter, and a check that judged only one split let the other reader silently swallow later sections. A plan whose body is balanced but whose frontmatter holds such a line followed by a fence line is refused too, since the lenient readers would lose sections; remove the stray `---` or fence line from the frontmatter.
+
+- The resume commands printed when an iteration loop stops now change the run. `detail` and `completeness-audit` default `--iterate` off, so their printed commands ran no loop and ignored the larger budget; `detail` hints now carry `--iterate --force` (a written step body is skipped without `--force`, so these hints re-author the step) and `completeness-audit` hints carry `--iterate`. The `--max-iterations` hint is derived from the cap the run used instead of a fixed `5`, so a run that already used 5 or more rounds is no longer told to re-run with a value that is not larger.
+
+- A `.plan-tool/plans.json` whose top level is not a JSON object (for example `[]`) now stops with one `ManifestError` line naming the file and the type found, instead of a Python traceback.
+
+- Restoring or rendering a protected `## References` block after a later writer edited one of its lines no longer appends a second full copy. The restore now appends only the items of the original block that are missing, each whole (a top-level line with the indented lines and fenced block under it), and leaves the section alone when every item is already present.
+
+- A malformed `.plan-tool/plans.json` in a parent directory no longer stops every command run inside a project whose own manifest is valid. The parent candidate is skipped with a `warning:` line on stderr. A malformed manifest in the project's own root (the nearest root that has a manifest file) still fails with the error.
+
 <a id='changelog-1.9.0'></a>
 ## 1.9.0 — 2026-11-23
 
