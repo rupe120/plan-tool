@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-01 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 6 — Update operator docs and records for the four migrated producers
 
 <!-- plan-tool:detail-format-version: 1 -->

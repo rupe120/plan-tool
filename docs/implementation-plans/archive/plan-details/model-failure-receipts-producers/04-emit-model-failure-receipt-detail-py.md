@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-01 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 4 — Emit a model_failure_receipt in detail's parse-retry loop
 
 <!-- plan-tool:detail-format-version: 1 -->

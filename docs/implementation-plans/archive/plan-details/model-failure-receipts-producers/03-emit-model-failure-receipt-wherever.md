@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-01 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 3 — Emit model_failure_receipt at create's three captured-rejection sites
 
 <!-- plan-tool:detail-format-version: 1 -->

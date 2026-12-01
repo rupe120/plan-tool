@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-01 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 1 — Route create's rejected-response dump through the shared sidecar owner
 
 <!-- plan-tool:detail-format-version: 1 -->
