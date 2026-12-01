@@ -31,7 +31,7 @@ evidence instead.
 | `create.py` | `_dump_failed_response` writes `.plan-tool/parse-failures/<slug>/<phase>-iter<N>-<ts>.txt` with its own plain write, then logs a `parse_failure` row (phases `propose_steps` and `propose_references`). |
 | `detail.py` | `_log_parse_failure` already writes through the shared sidecar leaf, then logs a `parse_failure` row with `raw_bytes`; no receipt, no digest. |
 | `roadmap_candidate_run.py` | Writes its own file inline with `durable_write_bytes`, and logs a `parse_failure` row carrying its own `response_capture` values `stored` and `unavailable`. |
-| `roadmap_candidate_review.py` | Makes two model calls (question and replacement phases) and returns a failed result string; it emits no receipt and writes no sidecar. |
+| `roadmap_candidate_review.py` | Makes two model calls (question and replacement phases) and returns a `response-rejected` or `failed` result with a detail string; it emits no receipt, no `parse_failure` row and writes no sidecar. |
 
 ## Problem statement
 
