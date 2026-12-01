@@ -140,9 +140,8 @@ total_reported_findings.
   (`auth-service`: `--strict` is never registered).
 - `unimplemented_criterion` — an acceptance criterion the code never satisfies
   (`report-exporter`: `export()` promises retry-on-transient-failure but has no
-  retry loop). This defect exercises the LLM-backed
-  `check_criteria_fulfillment`; it is still scored by manifest overlap, not by
-  any model rating.
+  retry loop). No dedicated check targets this defect; it is scored by
+  manifest overlap against whatever the backend reports, not by any model rating.
 
 **Why judge-free:** the *scoring* is set overlap against a fixed manifest,
 independent of which checks (deterministic or semantic) the backend ran to

@@ -133,37 +133,6 @@ def test_tampering_duplicates_and_invalid_parent_are_rejected(tmp_path: Path) ->
         ct.save_concepts(plan, replace(_tree(), concepts=[_node("Child", ["Missing"])]))
 
 
-class TestParseEmittedConcepts:
-    """The model-response parse path (``emit_concept_tree``'s Claude reply)
-    shares its JSON-envelope handling with the on-disk ``load_concepts``
-    path and must reject a duplicate key the same way, not just decode
-    against the last-seen value."""
-
-    _EVIDENCE = "The system caches results in memory for fast lookup."
-
-    def test_valid_reply_parses(self) -> None:
-        reply = (
-            '{"concepts": [{"title": "Caching", "suggested_state": '
-            '"candidate", "evidence_rationale": "caches results in memory", '
-            '"children": []}]}'
-        )
-        assert ct._parse_emitted_concepts(reply, self._EVIDENCE) == [
-            ("Caching", [], "caches results in memory")
-        ]
-
-    def test_duplicate_top_level_key_is_rejected(self) -> None:
-        reply = '{"concepts": [], "concepts": []}'
-        assert ct._parse_emitted_concepts(reply, self._EVIDENCE) == []
-
-    def test_duplicate_key_in_a_nested_concept_is_rejected(self) -> None:
-        reply = (
-            '{"concepts": [{"title": "Caching", "suggested_state": '
-            '"candidate", "evidence_rationale": "caches results in memory", '
-            '"children": [], "title": "Retitled"}]}'
-        )
-        assert ct._parse_emitted_concepts(reply, self._EVIDENCE) == []
-
-
 def test_slug_schema_types_and_review_state_are_strict(tmp_path: Path) -> None:
     plan = tmp_path / "1-sample.md"
     with pytest.raises(ct.InvalidConceptTreeError):

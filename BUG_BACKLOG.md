@@ -897,27 +897,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** PR #107 branch-wide `/code-review`, 2026-10-16; accepted then as a known limit, filed 2026-10-19 after reproducing the whole-block duplication. Closed with BACKLOG #496.
 
-### `check_criteria_fulfillment` and `emit_concept_tree` make a model call but have no production caller
-
-- **Files:** `plan_tool/review.py:check_criteria_fulfillment`,
-  `plan_tool/concept_tree.py:emit_concept_tree`; tests in `tests/test_review.py`,
-  `tests/test_concept_emit.py`.
-- **Symptom:** neither function is called anywhere in `plan_tool/` (grep,
-  2026-11-16); only tests and one comment (`review.py`'s conceptual-audit
-  header) reach them. Each still carries an invoker seam and sits in
-  `DEFERRED_SITES` in `tests/test_run_log_call_coverage.py` as unlogged, which
-  is harmless while nothing calls it and a gap the moment something does.
-- **Fix:** decide per function: delete it with its tests, or wire a production
-  caller and bind a call-end sink there. No run-log change is needed while it
-  stays callerless.
-- **Approach:** direct, once wire-or-delete is decided.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-- **Origin:** 2026-11-16, split from the ten-site run-log entry. Of the other
-  eight sites, `render_jira_export` and `classify_plan_implementation` are
-  BACKLOG #176, `suggest_slug` is #177, and the five whose caller binds the sink
-  are pinned by `CALLER_BOUND_SITES`; `lessons consolidate` and the bench
-  reconcile trial now bind one.
-
 ### The displayed audit round number can disagree with what later runs count, in three narrow cases
 
 - **Files:** `plan_tool/cli/completeness_phases.py` (the round-number block that calls `audit_round_number`), `plan_tool/completeness_report.py:audit_round_number` and the sidecar filename stamp (`%Y%m%d-%H%M%S`), `docs/how-to/pipeline/audit.md` § "Round number — display only"; tests in `tests/test_completeness_report.py` and `tests/test_cli.py`.
@@ -926,6 +905,15 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** direct, after (1) and (2) are reproduced or ruled out.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** 2026-11-30, `/code-review high` on the #548 branch, whose diff against a stale local `main` included #547's shipped code; filed here because the code is outside #548's scope.
+
+### `create`'s `concept_invoker` seam makes no model call and survives only as an interactivity flag
+
+- **Files:** `plan_tool/create.py` (`create_plan`'s `concept_invoker` parameter and the `concept_invoker is not shell_concept_invoker` test near the concept-review prompt, plus the parameter threaded through the prepared-plan helper); `plan_tool/shell.py:shell_concept_invoker`; tests that pass `concept_invoker`.
+- **Symptom:** `emit_concept_tree` was the only function that called `concept_invoker`, and it was deleted on 2026-11-30 as having no production caller. A grep at that date finds no call of `concept_invoker` in `plan_tool/`; the parameter is compared against the default to decide whether the concept review is interactive, so a test passes a non-default value to force it. `shell_concept_invoker` (`phase="concept_emit"`) has no test and no `TESTING.md` neutralization row since that deletion.
+- **Fix:** replace the comparison with an explicit interactivity input, then delete the parameter and `shell_concept_invoker`; or keep the seam and restore its test and `TESTING.md` row. Decide which before editing.
+- **Approach:** direct.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+- **Origin:** 2026-11-30, `/code-review high` on the removal of the callerless model-call sites.
 
 ## ROADMAP
 
