@@ -135,6 +135,7 @@ steps:
   depends_on_notes:
     2: The sidecar result and the written/write-failed vocabulary now come from the
       shared leaf, in the one helper both candidate producers call.
+  detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/05-emit-model-failure-receipt-inside.md
   description: Emit model_failure_receipt inside record_candidate_failure_diagnostics
     in roadmap_candidate_run.py, from the same sidecar result that feeds parse_failure,
     in the same branch and before the caller retries or returns. Its callers are the
