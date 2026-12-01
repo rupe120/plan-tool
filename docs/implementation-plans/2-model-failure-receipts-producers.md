@@ -26,33 +26,46 @@ steps:
   status: current
   description: Replace create.py's private _dump_failed_response with a call to store_model_response_sidecar,
     keeping producer_slug as the plan slug, using a create-owned receipt_identity
-    (phase, iteration, attempt), and keeping the existing parse_failure row and its
-    fields unchanged. The three call sites (propose_steps, propose_references, and
+    made of phase, iteration, attempt and a microsecond UTC timestamp (the shape
+    detail's identity uses), so a later failing run for the same slug never replaces
+    the file an earlier receipt names, and keeping the existing parse_failure row
+    and its fields unchanged. The three call sites (propose_steps, propose_references, and
     the helper near line 2030) take the written path and disposition from the sidecar
     result. A sidecar write failure stays diagnostic only and never changes the command's
-    outcome. The old plain write, which clobbered and overwrote files, is retired
-    rather than wrapped. tests/test_create.py::TestDumpFailedResponse is rewritten
-    against the shared leaf, and one test asserts the file name now follows the shared
-    <receipt_identity>.txt shape.
+    outcome. The old plain write is retired rather than wrapped; its timestamped
+    name already kept runs apart, and the new identity keeps that property.
+    tests/test_create.py::TestDumpFailedResponse is rewritten against the shared leaf,
+    one test asserts the file name follows the shared <receipt_identity>.txt shape,
+    and one asserts two failing runs for the same slug leave two files.
 - id: 2
-  intent: Retire the candidate run's private raw-dump and capture vocabulary so it
-    uses the one shared sidecar contract.
+  intent: Retire the candidate helper's private raw-dump and capture vocabulary so
+    candidate proposal and candidate review use the one shared sidecar contract.
   files:
   - plan_tool/roadmap_candidate_run.py
   - tests/test_roadmap_candidate_run.py
+  - tests/test_roadmap_candidate_review.py
   complexity: medium
   change_type: refactor
   description: In roadmap_candidate_run.py, replace the inline durable_write_bytes
-    failure write (near line 2142) with store_model_response_sidecar, using a candidate-run-owned
-    receipt_identity. The parse_failure row's response_capture reports written instead
-    of stored and write-failed instead of unavailable, taken from the sidecar result.
-    This is the only place plan_tool/ reads or writes that private vocabulary. The
-    terminal row also carries response_capture (not-applicable / unavailable) and
-    is checked in detail so the two rows do not disagree. The other durable_write_bytes
-    calls in this module (admission records) are not touched; they are not raw-response
-    dumps. tests/test_roadmap_candidate_run.py assertions on stored/unavailable at
-    the parse_failure rows are updated (lines near 898, 967, 1003, 3087), and a case
-    pins that the sidecar file lands under the shared leaf's path.
+    failure write in record_candidate_failure_diagnostics (near line 2142) with
+    store_model_response_sidecar. That helper also serves candidate review, whose
+    _finish_log calls it, so one change migrates both producers. The helper owns a
+    receipt_identity that includes the logger run_id, so a later failure never
+    replaces the file an earlier receipt names. The response_capture values map onto
+    the shared four-value vocabulary, taken from the sidecar result - stored becomes
+    written, unavailable becomes write-failed, and not-applicable becomes no-response
+    - and candidate_failure_diagnostic_extras defaults a present reply to write-failed
+    until the write result is known, so the terminal row never reads written for a
+    write that did not complete. The helper keeps its interrupt-safe best-effort
+    behavior around the sidecar write and the parse_failure row, so an interrupt
+    during the write still lets the caller record the real terminal outcome. This is
+    the only place plan_tool/ reads or writes the private vocabulary. The other
+    durable_write_bytes calls in this module (admission records) are not touched.
+    Tests update the stored/unavailable assertions at the parse_failure rows (near
+    lines 898, 967, 1003, 3087), pin that the sidecar lands under the shared leaf's
+    path, assert two failures leave two files, assert an interrupt during the write
+    still records the terminal outcome, and add a candidate-review case through
+    _finish_log showing the same sidecar and vocabulary.
 - id: 3
   intent: Give create's rejected responses the same receipt roadmap stages and run
     already emit.
@@ -95,43 +108,32 @@ steps:
     mapping, no response text in the JSONL, an unchanged outcome on sidecar failure,
     and a retry that later succeeds still leaving its receipt.
 - id: 5
-  intent: Give candidate proposal the same receipt as the other producers.
+  intent: Give candidate proposal and candidate review the same receipt as the other
+    producers.
   files:
   - plan_tool/roadmap_candidate_run.py
   - tests/test_roadmap_candidate_run.py
+  - tests/test_roadmap_candidate_review.py
   complexity: low
   change_type: feature
   depends_on:
   - 2
   depends_on_notes:
     2: The sidecar result and the written/write-failed vocabulary now come from the
-      shared leaf.
-  description: Emit model_failure_receipt from the candidate proposal's rejected-response
-    path in roadmap_candidate_run.py, from the same sidecar result that now feeds
-    parse_failure, in the same branch and before retry or return. Tests cover one
-    receipt per rejection, the disposition, no response text in the JSONL, an unchanged
-    outcome on sidecar failure, a recovered retry still leaving its receipt, and an
-    agreement check between the receipt and the parse_failure row.
+      shared leaf, in the one helper both candidate producers call.
+  description: Emit model_failure_receipt inside record_candidate_failure_diagnostics
+    in roadmap_candidate_run.py, from the same sidecar result that feeds parse_failure,
+    in the same branch and before the caller retries or returns. Its callers are the
+    two candidate proposal terminal paths and roadmap_candidate_review._finish_log, so
+    this one emission serves proposal and review, in the question and replacement
+    phases alike. The emission keeps the helper's interrupt-safe best-effort guard, so
+    a failed or interrupted receipt write never prevents the terminal outcome from
+    being recorded. Tests cover, for proposal and for each review phase, one receipt
+    per rejection, the disposition, no response text in the JSONL, an unchanged
+    outcome on sidecar failure, a recovered retry still leaving its receipt, an
+    interrupt during the write or emission still recording the terminal outcome, and
+    an agreement check between the receipt and the parse_failure row.
 - id: 6
-  intent: Give candidate review's rejected replies the first retained evidence and
-    the shared receipt.
-  files:
-  - plan_tool/roadmap_candidate_review.py
-  - tests/test_roadmap_candidate_review.py
-  complexity: medium
-  change_type: feature
-  description: 'In roadmap_candidate_review.py, retain the raw reply through store_model_response_sidecar
-    for a reply-bearing rejection in both the question and replacement phases (the
-    first retention this producer has), and emit model_failure_receipt with a review-owned
-    reason and receipt_identity, using the existing logger. A transport failure with
-    no reply uses the no-response disposition. The result type (response-rejected
-    / failed), detail strings, and retry behavior stay unchanged, and no parse_failure
-    row is added because the seed does not ask for one. The structural-edit phase
-    is not touched; it is not named in the seed. Tests in tests/test_roadmap_candidate_review.py
-    cover both phases: receipt per rejection, sidecar body holds the reply while the
-    JSONL holds none of it, write failure leaves the result unchanged, and a recovered
-    retry leaves its receipt.'
-- id: 7
   intent: Make the operator docs and the source backlog entry match what now ships.
   files:
   - DATA_CONTRACT.md
@@ -147,12 +149,10 @@ steps:
   - 3
   - 4
   - 5
-  - 6
   depends_on_notes:
     3: create's receipt and file names are final.
     4: detail's receipt is final.
-    5: candidate proposal's receipt and vocabulary are final.
-    6: candidate review's retention and receipt are final.
+    5: the candidate helper's receipt and vocabulary, shared by proposal and review, are final.
   description: 'Update the operator-facing docs and records: DATA_CONTRACT.md § ModelFailureReceipt
     lists the four producers; RUNBOOK.md and docs/OPERATIONS.md describe the new create
     and candidate-run sidecar file names and the receipt alongside the unchanged parse_failure
@@ -180,15 +180,16 @@ evidence instead.
 | `create.py` | `_dump_failed_response` writes `.plan-tool/parse-failures/<slug>/<phase>-iter<N>-<ts>.txt` with its own plain write, then logs a `parse_failure` row (phases `propose_steps` and `propose_references`). |
 | `detail.py` | `_log_parse_failure` already writes through the shared sidecar leaf, then logs a `parse_failure` row with `raw_bytes`; no receipt, no digest. |
 | `roadmap_candidate_run.py` | Writes its own file inline with `durable_write_bytes`, and logs a `parse_failure` row carrying its own `response_capture` values `stored` and `unavailable`. |
-| `roadmap_candidate_review.py` | Makes two model calls (question and replacement phases) and returns a `response-rejected` or `failed` result with a detail string; it emits no receipt, no `parse_failure` row and writes no sidecar. |
+| `roadmap_candidate_review.py` | Makes two model calls (question and replacement phases); its terminal `_finish_log` calls the candidate run's `record_candidate_failure_diagnostics`, so it shares that helper's sidecar write and `parse_failure` row, and emits no receipt. |
 
 ## Problem statement
 
-Four producers, three raw-dump implementations, one shared owner that three of them
-bypass. An operator diagnosing a failed `create` or candidate run cannot rely on the
-response identity (byte count, digest) or on whether the raw reply was captured, and
-the same failure class carries a different vocabulary per command. Candidate
-review keeps no reply evidence at all.
+Four producers keep raw-reply evidence in three implementations: `create`'s plain
+dump, the candidate helper that candidate proposal and candidate review share, and
+`detail`'s write through the shared leaf. None emits a receipt. An operator diagnosing
+a failed `create` or candidate run cannot rely on the response identity (byte count,
+digest) or on whether the raw reply was captured, and the same failure class carries
+a different vocabulary per command.
 
 ## Architecture
 
@@ -211,17 +212,29 @@ Decisions a later reader must not re-litigate:
   `written`, `no-response`, `not-retained` and `write-failed` keep their definitions,
   precedence and consumers from `DATA_CONTRACT.md` § `ModelFailureReceipt`; this
   effort adds no value. The candidate run's `response_capture` maps onto it:
-  `stored` becomes `written` and `unavailable` becomes `write-failed`. In
-  `plan_tool/` only `roadmap_candidate_run.py` reads or writes that field, so the
-  mapping retires the private vocabulary without a compatibility shim.
+  `stored` becomes `written`, `unavailable` becomes `write-failed`, and
+  `not-applicable` (no reply) becomes `no-response`; a present reply defaults to
+  `write-failed` until the write result is known. In `plan_tool/` only
+  `roadmap_candidate_run.py` reads or writes that field, so the mapping retires the
+  private vocabulary without a compatibility shim.
+- **One identity per failure.** Each producer's `receipt_identity` includes a
+  component unique to the failure (a microsecond timestamp or the run id), so a later
+  failure for the same slug never replaces the file an earlier receipt names; the
+  shared leaf overwrites a file with the same identity.
+- **Candidate proposal and candidate review share one helper.**
+  `record_candidate_failure_diagnostics` is called by both, so migrating it migrates
+  both. It keeps its interrupt-safe best-effort guard around the sidecar write and the
+  receipt emission: a failed or interrupted capture never prevents the real terminal
+  outcome from being recorded.
 - **Emission order.** A producer classifies the failure, attempts the sidecar write,
   then emits `parse_failure` (where it does today) and the receipt before it retries
-  or returns. A sidecar write failure is diagnostic only and never changes the
+  or returns. `create`'s `propose_references` path emits only where a run logger
+  already exists; installing one is #332. A sidecar write failure is diagnostic only and never changes the
   command's real outcome.
 - **Order of work.** First move `create`'s dump and the candidate run's inline write
   onto the shared leaf, since both change a path or a vocabulary; then emit the
-  receipt from each of the four producers, one producer at a time, so each lands
-  with its own tests.
+  receipt from the three emission points (`create`, `detail`, the candidate helper),
+  one at a time, so each lands with its own tests.
 
 ## Scope guardrails
 
@@ -256,7 +269,7 @@ backlog entry is updated in `BUG_BACKLOG.md`.
 - `DATA_CONTRACT.md` § `ModelFailureReceipt` — the shipped receipt and disposition contract.
 - `plan_tool/run_log.py:ModelFailureReceipt` and `plan_tool/model_response_sidecar.py:store_model_response_sidecar` — the shared owners.
 - `plan_tool/roadmap.py:record_model_failure_receipt` and `plan_tool/launcher.py:_record_step_failure_receipt` — the two migrated producers to follow.
-- `plan_tool/create.py:_dump_failed_response`, `plan_tool/detail.py:_log_parse_failure`, `plan_tool/roadmap_candidate_run.py` (the inline `durable_write_bytes` failure path) and `plan_tool/roadmap_candidate_review.py` — the four producers.
+- `plan_tool/create.py:_dump_failed_response`, `plan_tool/detail.py:_log_parse_failure`, `plan_tool/roadmap_candidate_run.py:record_candidate_failure_diagnostics` (the inline `durable_write_bytes` failure path) and `plan_tool/roadmap_candidate_review.py:_finish_log`, which calls that helper — the four producers.
 - `RUNBOOK.md` § on the `parse_failure` event and `docs/OPERATIONS.md` § run-log events — the operator-facing pointer this effort keeps.
 - `docs/history/backlog-decisions.md` — the discarded #217 provenance.
 
@@ -298,16 +311,21 @@ See the `steps:` block in the frontmatter.
 What proves the Outcome: for each of the four producers, a rejected response produces
 exactly one receipt whose sidecar disposition matches what happened (`written`,
 `write-failed`, `no-response`); the sidecar body holds the response and the JSONL
-holds none of its text; a write failure leaves the command's outcome unchanged; and a
-recovered attempt (rejected, then accepted on retry) still leaves its receipt. A
+holds none of its text; two failures for the same slug leave two files; a write
+failure or an interrupt during capture leaves the command's recorded outcome
+unchanged; and a recovered attempt (rejected, then accepted on retry) still leaves
+its receipt. `create`'s `propose_references` phase is checked only where a run
+logger exists. A
 mutation that drops a producer's receipt, or writes through the old private helper,
 must turn one of these red.
 
 ## Acceptance criteria
 
-- A rejected response in each of `create` (both phases), `detail`, candidate
-  proposal and candidate review emits one `model_failure_receipt` with the sidecar
-  disposition and, when written, the repository-relative path.
+- A rejected response in each of `create` (`propose_steps`, and `propose_references`
+  where a run logger exists), `detail`, candidate proposal and candidate review emits
+  one `model_failure_receipt` with the sidecar disposition and, when written, the
+  repository-relative path.
+- A later failure for the same slug never replaces a file an earlier receipt names.
 - No raw response text appears in the run-log JSONL for any of the four producers.
 - `create` and the candidate run no longer carry a private raw-dump implementation.
 - The `parse_failure` event is unchanged for `create` and `detail`, and for the
