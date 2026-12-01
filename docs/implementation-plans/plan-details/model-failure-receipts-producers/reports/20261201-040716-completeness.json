@@ -1,0 +1,197 @@
+{
+  "version": 4,
+  "plan_slug": "model-failure-receipts-producers",
+  "plan_path": "docs/implementation-plans/2-model-failure-receipts-producers.md",
+  "created_at": "2026-12-01T04:07:16Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "73632f45593247036dea68becebfe2a25a0d9cdc8630e96e5858f73868431c91",
+  "code_fingerprint": {
+    "BACKLOG.md": "d2d69e9ac157f47950319a3c1b3c71570689c8f562d4a6a715fa6c6bc650894d",
+    "BUG_BACKLOG.md": "08545112889e5b091c4b7b7b9ff7719239cea061fb6218ecd277ab3e18e005d8",
+    "DATA_CONTRACT.md": "716bb791719f751357b18aadd7f3c0369971fe7e6cd4efb47e3d416c040e4359",
+    "RUNBOOK.md": "4981a982d98b708c8532e0136f580cb05942833d7b672e460a401fb02d6d36cf",
+    "docs/OPERATIONS.md": "afb8f4356f9c288f02637d55612171b976e6016fc2ac9cae11f70ce119bb035e",
+    "plan_tool/create.py": "50c5249a8b155661e54ed5e4fd2e795e4f56826cf2235fc27890b14f953bd499",
+    "plan_tool/detail.py": "42af9f9f358ce462906b181b4c9f6ff56ff3fadec1527240361f1d094ca540bf",
+    "plan_tool/roadmap_candidate_review.py": "e5e268dc1d5f430c85914d1e096744d32a47474ae395fbc685adfb53c36f857c",
+    "plan_tool/roadmap_candidate_run.py": "bb693d9af2f9adc26c21332d729b39fa5a908845c779e68ada49d2301902ab13",
+    "tests/test_create.py": "80a106e70963f0de75c7ceb6c03593d24ffeab01f7f4de57d9fc2413d6cf0b06",
+    "tests/test_detail.py": "513ebc4af5f95880450e22f0edf2e61ed2b20a834e3d95836b975362b826baf1",
+    "tests/test_roadmap_candidate_review.py": "d1cdad80ea84a6e9397e908ab465239da4920994de0e4efac85d55ccf62c061e",
+    "tests/test_roadmap_candidate_run.py": "c6cbf5004634047675d19455d5b20c27fad64081e08b0791a7d16fc3818f5814"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/01-replace-create-py-private-dump-failed.md": "c9a7a59d7b24c06039803cf629a282b47f75819e2b792f0b85a6d8183a960345",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/02-roadmap-candidate-run-py-replace-inline.md": "665a786e73df41421db8fdcbdfb9a5d56de45b82d98483e74b444d76c234e733",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-create.md": "c39e58156bcc1639285a3a29b62755fe5f661ca945917e6fbe70d74fe3227e75",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md": "a5841c4acfa1648e09031b4c08257e11288c7957ef793eb1544a8fed6c357b7f",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/05-emit-model-failure-receipt-candidate.md": "0531a42193c2ae3535810f63f16fc74846d5068aa6729253269c4f4ee0f5272e",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/06-roadmap-candidate-review-py-retain-raw.md": "26bab71abd6cbb52c9bc718ebe0eecbfd5867f86b1f54e818dcf8be96d8a7108",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/07-update-operator-facing-docs-records.md": "f9943005acf16e1fbd0eb19fc32f6a4f3085dc4728bb3048e636b5be1df6a11f"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Model Failure Receipts Producers\n\n`model-failure-receipts-producers` \u00b7 generated 2026-12-01T04:07:16Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 3\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk model-failure-receipts-producers  # optional interactive review of the saved findings\n\n- MEDIUM `[receipt-identity-uniqueness]` [confidence: limited]: Steps 1, 2 and 6 (create, candidate run, candidate review) give `store_model_response_sidecar` a `receipt_identity` with no component that differs between runs. The shared leaf (`model_response_sidecar.py`) writes `<producer_slug>/<receipt_identity>.txt` with `atomic_write_bytes`, which overwrites any existing file, and its docstring says the identity \"must be unique for each reply it retains\".\n  - Step 1 quotes: `\"using a create-owned receipt_identity (phase, iteration, attempt)\"`. The retired `create.py:_dump_failed_response` named files `{phase}-iter{iteration}-{ts}.txt`, so a re-run of `create` for the same slug never replaced earlier evidence.\n  - Under the new identity, a second failing `create` run for the same plan slug overwrites the first run's raw reply at the same path. The first run's receipt and `parse_failure` row then point at a file holding a different reply.\n  - Step 1's claim that the old write \"clobbered and overwrote files\" is wrong about `create.py` at HEAD, where the timestamp prevented overwrites. The plan's rationale for retiring the old write therefore reads backwards.\n  - Step 2 (candidate run) and step 6 (candidate review, which has no existing sidecar naming) have the same gap. Step 6's identity is only the phase plus a call or attempt count.\n  - Step 4 (`detail`) keeps its existing naming and is unaffected.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Each retained reply must have its own file, so a later failure for the same producer slug never replaces the evidence a receipt already points to.\n  - Fix: State once that each producer's `receipt_identity` includes a component unique to the failure (a timestamp or run id, as the old create dump had). Apply it to steps 1, 2 and 6, correct step 1's rationale for retiring the old write, and add a test in each of these steps that two runs leave two files.\n- MEDIUM `[candidate-run-interrupt-guard]` [confidence: limited]: Step 2 replaces the inline `durable_write_bytes` write with `store_model_response_sidecar` and says a sidecar write failure \"stays diagnostic only\". The inline code at HEAD (`record_candidate_failure_diagnostics`) catches `BaseException`. Its comment says a second `KeyboardInterrupt` during the write must not stop the caller's `finally` block from recording the real terminal outcome. It also wraps `logger.parse_failure` in `contextlib.suppress(KeyboardInterrupt)`. The shared leaf catches only `OSError`. After the swap, an interrupt landing in the write escapes, and step 5's receipt emission has no stated guard. This is a behavior change to the candidate run's outcome. That conflicts with the scope guardrail \"Do not change any command's outcome, exit code or retry behavior; a failed or skipped sidecar write never replaces the command's real result\". It is also not covered by the \"Allowed behavior changes\" list. The plan states this guarantee but names no route that preserves it in the candidate run.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Moving the candidate run onto the shared sidecar leaf must not weaken its existing guarantee that failure-evidence capture, including its receipt emission, never prevents the real terminal outcome from being recorded.\n  - Fix: Add to step 2 and step 5 that the candidate run keeps its current interrupt-safe best-effort behavior around the sidecar write and the receipt emission. Add a test that an interrupt during the write still lets the terminal outcome record.\n- MEDIUM `[create-references-receipt-condition]` [confidence: limited]: Acceptance criteria say a rejected response in `create` \"(both phases)\" always emits a receipt, but step 3 limits `propose_references` emission to \"only where a run_logger already exists\". The helper at HEAD (`plan_tool/create.py`, near line 2037) returns early when `run_logger is None`. Where `propose_references` has no logger (BACKLOG #332 keeps that case separate), no receipt is emitted. A verifier reading the criterion will expect one; an implementer following step 3 will not write one. The plan text that sets the property:\n  ```\n  A rejected response in each of `create` (both phases), `detail`, candidate\n  proposal and candidate review emits one `model_failure_receipt` with the sidecar\n  disposition and, when written, the repository-relative path.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Receipt emission for the second `create` phase depends on a run-log sink that may be absent, yet the acceptance property reads as unconditional.\n  - Fix: Qualify the acceptance criterion and the Testing section to say `propose_references` emits a receipt only when a run logger exists, matching step 3 and the #332 out-of-scope fence.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[candidate-terminal-response-capture-mapping]` [confidence: limited]: Step 2 says \"The terminal row also carries response_capture (not-applicable / unavailable) and is checked in detail so the two rows do not disagree\". It maps only the `parse_failure` row's `stored` and `unavailable` onto the closed four-value contract. At HEAD, `candidate_failure_diagnostic_extras` sets `response_capture` to `unavailable` for any non-`None` response, and the code later overwrites it from the write result. The plan does not say whether the terminal row's default, when a response exists but no write has run, becomes `write-failed`, `not-retained`, or something else. This is also a remaining use of the old `unavailable` value that Architecture says is retired. It affects the term and the verification, not the design.\n  - Fix: State the terminal row's `response_capture` values in the shared four-value vocabulary, including the default before the write result is known. Reconcile step 2 and the Architecture sentence \"In `plan_tool/` only `roadmap_candidate_run.py` reads or writes that field\" to it.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-e902180f]` [confidence: limited]: The plan's `## Acceptance criteria` names `model_failure_receipt`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-6384dc61]` [confidence: limited]: The plan's `## Acceptance criteria` names `parse_failure`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step1-granularity-merge-a5f5459e]` [confidence: limited]: Steps 1 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/create.py', 'tests/test_create.py']).\n- INFO `[step2-granularity-merge-9431f29b]` [confidence: limited]: Steps 2 and 5 are dependency-adjacent and touch the identical file set (['plan_tool/roadmap_candidate_run.py', 'tests/test_roadmap_candidate_run.py']).\n\n## Suggested next steps\n\n- `plan-tool completeness-audit model-failure-receipts-producers --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Model Failure Receipts Producers\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 7 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n> **Coverage unconfirmed:** this audit was budget-limited at 3 pass(es) (still discovering at the pass cap) \u2014 a clean/`converging` verdict here is not fully validated.\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[candidate-terminal-response-capture-mapping]` [confidence: limited]: Step 2 says \"The terminal row also carries response_capture (not-applicable / unavailable) and is checked in detail so the two rows do not disagree\". It maps only the `parse_failure` row's `stored` and `unavailable` onto the closed four-value contract. At HEAD, `candidate_failure_diagnostic_extras` sets `response_capture` to `unavailable` for any non-`None` response, and the code later overwrites it from the write result. The plan does not say whether the terminal row's default, when a response exists but no write has run, becomes `write-failed`, `not-retained`, or something else. This is also a remaining use of the old `unavailable` value that Architecture says is retired. It affects the term and the verification, not the design.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `model_failure_receipt`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `parse_failure`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Steps 1 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/create.py', 'tests/test_create.py']).\n- INFO [confidence: limited]: Steps 2 and 5 are dependency-adjacent and touch the identical file set (['plan_tool/roadmap_candidate_run.py', 'tests/test_roadmap_candidate_run.py']).\n\n### Suggested next steps\n\n- `plan-tool completeness-audit model-failure-receipts-producers --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-7ee399c6",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Steps 1, 2 and 6 (create, candidate run, candidate review) give `store_model_response_sidecar` a `receipt_identity` with",
+      "body": "Steps 1, 2 and 6 (create, candidate run, candidate review) give `store_model_response_sidecar` a `receipt_identity` with no component that differs between runs. The shared leaf (`model_response_sidecar.py`) writes `<producer_slug>/<receipt_identity>.txt` with `atomic_write_bytes`, which overwrites any existing file, and its docstring says the identity \"must be unique for each reply it retains\".\n  - Step 1 quotes: `\"using a create-owned receipt_identity (phase, iteration, attempt)\"`. The retired `create.py:_dump_failed_response` named files `{phase}-iter{iteration}-{ts}.txt`, so a re-run of `create` for the same slug never replaced earlier evidence.\n  - Under the new identity, a second failing `create` run for the same plan slug overwrites the first run's raw reply at the same path. The first run's receipt and `parse_failure` row then point at a file holding a different reply.\n  - Step 1's claim that the old write \"clobbered and overwrote files\" is wrong about `create.py` at HEAD, where the timestamp prevented overwrites. The plan's rationale for retiring the old write therefore reads backwards.\n  - Step 2 (candidate run) and step 6 (candidate review, which has no existing sidecar naming) have the same gap. Step 6's identity is only the phase plus a call or attempt count.\n  - Step 4 (`detail`) keeps its existing naming and is unaffected.",
+      "suggested_action": "State once that each producer's `receipt_identity` includes a component unique to the failure (a timestamp or run id, as the old create dump had). Apply it to steps 1, 2 and 6, correct step 1's rationale for retiring the old write, and add a test in each of these steps that two runs leave two files.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "receipt-identity-uniqueness",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Each retained reply must have its own file, so a later failure for the same producer slug never replaces the evidence a receipt already points to."
+    },
+    {
+      "id": "plan-plan-correctness-5e6099a5",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2 replaces the inline `durable_write_bytes` write with `store_model_response_sidecar` and says a sidecar write fail",
+      "body": "Step 2 replaces the inline `durable_write_bytes` write with `store_model_response_sidecar` and says a sidecar write failure \"stays diagnostic only\". The inline code at HEAD (`record_candidate_failure_diagnostics`) catches `BaseException`. Its comment says a second `KeyboardInterrupt` during the write must not stop the caller's `finally` block from recording the real terminal outcome. It also wraps `logger.parse_failure` in `contextlib.suppress(KeyboardInterrupt)`. The shared leaf catches only `OSError`. After the swap, an interrupt landing in the write escapes, and step 5's receipt emission has no stated guard. This is a behavior change to the candidate run's outcome. That conflicts with the scope guardrail \"Do not change any command's outcome, exit code or retry behavior; a failed or skipped sidecar write never replaces the command's real result\". It is also not covered by the \"Allowed behavior changes\" list. The plan states this guarantee but names no route that preserves it in the candidate run.",
+      "suggested_action": "Add to step 2 and step 5 that the candidate run keeps its current interrupt-safe best-effort behavior around the sidecar write and the receipt emission. Add a test that an interrupt during the write still lets the terminal outcome record.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "candidate-run-interrupt-guard",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Moving the candidate run onto the shared sidecar leaf must not weaken its existing guarantee that failure-evidence capture, including its receipt emission, never prevents the real terminal outcome from being recorded."
+    },
+    {
+      "id": "plan-plan-correctness-fda9c5bf",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Acceptance criteria say a rejected response in `create` \"(both phases)\" always emits a receipt, but step 3 limits `propo",
+      "body": "Acceptance criteria say a rejected response in `create` \"(both phases)\" always emits a receipt, but step 3 limits `propose_references` emission to \"only where a run_logger already exists\". The helper at HEAD (`plan_tool/create.py`, near line 2037) returns early when `run_logger is None`. Where `propose_references` has no logger (BACKLOG #332 keeps that case separate), no receipt is emitted. A verifier reading the criterion will expect one; an implementer following step 3 will not write one. The plan text that sets the property:\n  ```\n  A rejected response in each of `create` (both phases), `detail`, candidate\n  proposal and candidate review emits one `model_failure_receipt` with the sidecar\n  disposition and, when written, the repository-relative path.\n  ```",
+      "suggested_action": "Qualify the acceptance criterion and the Testing section to say `propose_references` emits a receipt only when a run logger exists, matching step 3 and the #332 out-of-scope fence.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "create-references-receipt-condition",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Receipt emission for the second `create` phase depends on a run-log sink that may be absent, yet the acceptance property reads as unconditional."
+    },
+    {
+      "id": "plan-plan-completeness-46496869",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2 says \"The terminal row also carries response_capture (not-applicable / unavailable) and is checked in detail so t",
+      "body": "Step 2 says \"The terminal row also carries response_capture (not-applicable / unavailable) and is checked in detail so the two rows do not disagree\". It maps only the `parse_failure` row's `stored` and `unavailable` onto the closed four-value contract. At HEAD, `candidate_failure_diagnostic_extras` sets `response_capture` to `unavailable` for any non-`None` response, and the code later overwrites it from the write result. The plan does not say whether the terminal row's default, when a response exists but no write has run, becomes `write-failed`, `not-retained`, or something else. This is also a remaining use of the old `unavailable` value that Architecture says is retired. It affects the term and the verification, not the design.",
+      "suggested_action": "State the terminal row's `response_capture` values in the shared four-value vocabulary, including the default before the write result is known. Reconcile step 2 and the Architecture sentence \"In `plan_tool/` only `roadmap_candidate_run.py` reads or writes that field\" to it.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "candidate-terminal-response-capture-mapping",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": true,
+    "passes_used": 3,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 3,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "73632f45593247036dea68becebfe2a25a0d9cdc8630e96e5858f73868431c91",
+    "detail_bundle_digest": "3dc778ca4ca113cf726acdd7cdd849ff8054b836df39fda5efbf577656762be9",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/01-replace-create-py-private-dump-failed.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/02-roadmap-candidate-run-py-replace-inline.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 3,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-create.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 4,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 5,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/05-emit-model-failure-receipt-candidate.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 6,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/06-roadmap-candidate-review-py-retain-raw.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 7,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/07-update-operator-facing-docs-records.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "5ba364c420356f646cb32732a1d45e262672b43d30bae2216a85a1fa7d425a01",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}
