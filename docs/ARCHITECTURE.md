@@ -322,11 +322,11 @@ read-only branch: it owns no lifecycle transition and never invokes a roadmap
 writer. **Its import graph does not yet match that**: `roadmap_diff.py` and
 `roadmap_compare_run.py` import `RoadmapStage`/`STAGES` from `roadmap.py` —
 the stage-execution module — purely for that pure-data shape, not for
-anything it invokes; BACKLOG #406 tracks extracting them into a leaf module
-so the import graph is read-only too. A second edge: `roadmap_compare_run.py`
+anything it invokes. Extracting them into a leaf is deliberately not planned
+(see [#406](history/backlog-decisions.md#queue-cleanup-2026-09-16)). A second edge: `roadmap_compare_run.py`
 imports `load_stored_candidate_proposal` from `roadmap_candidate_run.py`, which
 in turn imports writer-layer modules; the comparison route only reads through
-it (BACKLOG #406 also tracks moving that loader into a read-only leaf). The
+it (that loader likewise stays where it is, per the same record). The
 route binds a candidate target's row-linked prose amendments only when the
 selected base is its stored direct predecessor, reporting `bound`,
 `not-applicable`, `not-directly-bound`, or `no-operation-evidence` and never inferring a binding from

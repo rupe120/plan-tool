@@ -834,30 +834,27 @@ working straight down the tiers.
   design review; user-confirmed the roadmap class is out of scope for the plan
   and detail format-version work.
 
-**#365 — Reconcile authored-artifact documentation and planning-manifest discoverability**
+**#365 — Document `detail_artifacts.py` as the detail version owner in `docs/ARCHITECTURE.md`**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
 - **What:** document `plan_tool/detail_artifacts.py` as the owner of the live
-  run-grade detail version contract in `docs/ARCHITECTURE.md`, and reconcile
-  the `Authored plans` manifest with the current planning-plan set (including
-  the missing `roadmap-source-baseline-recovery` row).
-- **Effort:** small; a direct documentation and manifest edit.
-- **Dependencies:** the authored-artifact plan and detail contract landing for
-  the architecture entry; the manifest repair itself is otherwise independent.
+  run-grade detail version contract in `docs/ARCHITECTURE.md`, which does not
+  name it today. The `Authored plans` manifest half is done: its nine rows
+  match the nine non-roadmap `status: planning` plans, and its exclusion note
+  names `roadmap-source-baseline-recovery` (checked 2026-12-01).
+- **Effort:** small; a direct documentation edit.
+- **Dependencies:** none.
 - **Scope contract:**
-  - **Outcome:** an architecture reader can discover the detail version owner,
-    and the planning manifest matches its stated coverage.
-  - **In scope:** `docs/ARCHITECTURE.md` and the authored-plans manifest in
-    `BACKLOG.md`.
+  - **Outcome:** an architecture reader can discover the detail version owner.
+  - **In scope:** `docs/ARCHITECTURE.md`.
   - **Out of scope / Non-goals:** changing artifact-version behavior, making
     `CLAUDE.md` itself versioned, a broad documentation linter, and #362's
     roadmap design; deliberately not a drift guard over the `CLAUDE.md`
     reference-doc bullets, because a guard on reference-bullet prose is
     semantic-doc linting (`CLAUDE.md` § "Validating a semantic property you
     cannot observe").
-  - **Verification:** compare the manifest to the current `status: planning`
-    plans, and verify the architecture entry names the correct owning module
-    and contract.
+  - **Verification:** verify the architecture entry names the correct owning
+    module and contract.
 - **Approach:** `direct`.
 - **Origin:** filed 2026-09-09 while restructuring the authored-artifact plan
   after the detail-grounded audit surfaced the architecture/manifest
@@ -5911,56 +5908,6 @@ working straight down the tiers.
   `.claude/*` runtime-state patterns currently live only in machine-local
   git config, not in any tracked file.
 
-**#406 — `docs/ARCHITECTURE.md` says the comparison branch avoids `plan_tool.roadmap`; the import graph does not**
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
-- **What:** `docs/ARCHITECTURE.md` § "Read-only snapshot comparison" states the
-  comparison branch (`roadmap_compare_run.py`, `roadmap_compare.py`,
-  `roadmap_diff.py`, `roadmap_compare_render.py`) "imports version and
-  artifact-reader leaves, owns no lifecycle transition, and does not import
-  or invoke roadmap writers." At HEAD, `roadmap_diff.py` imports
-  `RoadmapStage` and `roadmap_compare_run.py` imports `STAGES`, both from
-  `plan_tool.roadmap` — the stage-execution/backend-invoking module the
-  claim says this branch avoids. `RoadmapStage`/`STAGES` are pure data; the
-  coupling is an artifact of where they are defined. A second edge:
-  `roadmap_compare_run.py` imports `load_stored_candidate_proposal` from
-  `roadmap_candidate_run.py`, which imports `roadmap_revision_publish`,
-  `roadmap_feedback_ledger`, `shell`, and `RunLogWriter`; the comparison route
-  only reads through it, but the graph reaches writer modules.
-- **Fix:** correct the `ARCHITECTURE.md` sentence so it describes the actual
-  import graph: the branch reads through the stage table and the stored-
-  candidate loader, both defined in modules that also reach writers, and owns
-  no lifecycle transition itself.
-- **Deliberately not (cut 2026-11-14):** moving `RoadmapStage`/`STAGES` or the
-  stored-candidate loader into read-only leaves. The 2026-09-21 attempt at that
-  extraction broke `roadmap_candidate.py`'s `GateCleanCandidate` Pydantic
-  model: moving `RoadmapStage` out of `roadmap.py` changed import-order timing
-  enough that `RoadmapGateOutcome`'s nested forward-ref
-  (`violations: tuple[Violation, ...]`) stopped auto-resolving at class build,
-  and the failure traced into Pydantic v2/Python 3.14 `annotationlib`
-  internals. Re-open the extraction only if the read-only layering becomes an
-  enforced contract, for example via an import-graph test; whoever does so must
-  re-verify `GateCleanCandidate`/`RoadmapGateOutcome` explicitly, not only the
-  touched files' own test suites.
-- **Scope contract:**
-  - **Outcome:** the `ARCHITECTURE.md` description of the comparison branch's
-    imports is true at HEAD.
-  - **In scope:** the one `docs/ARCHITECTURE.md` sentence (and any restatement
-    of it found by grepping the comparison branch's layering vocabulary).
-  - **Out of scope / Non-goals:** any module move or import change; an
-    import-graph test (the trigger for re-opening the extraction).
-  - **Allowed behavior changes:** none.
-  - **Verification:** each import the sentence names or denies is checked
-    against the module's imports at HEAD.
-  - **Stop / defer:** if making the sentence true requires describing an
-    import the owner would rather remove, stop and file that as its own entry.
-- **Effort:** small — a documentation edit.
-- **Dependencies:** none.
-- **Approach:** `direct` — documentation only.
-- **Origin:** 2026-09-21, `/code-review high` pass on the `roadmap-concept-comparison`
-  plan's shipped implementation (`e77ebfa5..HEAD`); reshaped 2026-11-14.
-- **Status:** not started; the doc claim remains inaccurate at HEAD.
-
 **#409 — `build_roadmap_diff`'s `predecessor_bytes`/`candidate_artifacts_bytes` are positional, unlike its own keyed `*_artifacts` parameters**
 
 - **Labels:** Route `direct` · Readiness `parked` · Tier `experienced` · Principle `untriaged`
@@ -7937,37 +7884,6 @@ working straight down the tiers.
   title under `plan_tool/` or `tests/`.
 - **Stop / defer:** if a citation names a title that exists in
   `BUG_BACKLOG.md`, keep it.
-- **Status:** not started.
-- **Origin:** tracking-process review, 2026-10-10.
-
-**#478 — Prune delivered, closed and no-action backlog entries, then re-measure before splitting the catalog**
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
-- **What:** `BACKLOG.md` was about 13,500 lines, `docs/TRACKING.md` 1,107, and
-  `BUG_BACKLOG.md` 2,155 when filed; on 2026-12-01 they are 8,388, 1,152 and
-  1,819, so the catalog has already shrunk and the re-measurement starts there. A reader or a session loads most of a file to find
-  one entry or one rule, and duplicated guidance drifts (the TRACKING.md recipe
-  skipped the bare-plan audit until 2026-10-10). A value review of one range of
-  the catalog found about 18 entries that are delivered, closed, no-action, or
-  self-admitted low value; splitting the file by area would carry them along.
-- **Outcome:** the delivered, closed, no-action and self-admitted-low-value
-  entries are removed under `docs/TRACKING.md`'s removal rules, and the
-  catalog's size and lookup cost are re-measured afterwards. A split decision
-  waits on that measurement.
-- **In scope:** the pruning, and the re-measurement (line counts, and whether
-  sessions still fail to find entries or rules: missed duplicates, misapplied
-  recipes).
-- **Out of scope / Non-goals:** splitting the catalog by area now (deliberately
-  not taken, cut 2026-11-14: a split preserves the bloat; reconsider only if
-  the re-measurement still shows a cost); moving guidance out of the catalog;
-  the entry format and the labels (#476, #477).
-- **Verification:** the id test and the readability guard pass after the
-  pruning; every removed id's citations elsewhere resolve to a closed or
-  stub record or are rewritten.
-- **Stop / defer:** stop if the readability guard
-  (`tests/test_backlog_readability.py`) or external Jira links depend on an
-  entry slated for removal. If the re-measurement shows no remaining cost,
-  close with "no action".
 - **Status:** not started.
 - **Origin:** tracking-process review, 2026-10-10.
 
