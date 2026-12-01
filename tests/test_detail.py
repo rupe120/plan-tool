@@ -9086,6 +9086,33 @@ class TestGenerateDetailRunLogClaudeCalls:
         assert not any(e["event"] == "claude_call_start" for e in events)
 
 
+def _write_failed_result(raw: str):
+    import hashlib
+
+    from plan_tool.model_response_sidecar import (
+        ModelResponseSidecarOutcome,
+        ModelResponseSidecarResult,
+    )
+
+    data = raw.encode("utf-8")
+    return ModelResponseSidecarResult(
+        outcome=ModelResponseSidecarOutcome.WRITE_FAILED,
+        path=None,
+        digest=hashlib.sha256(data).hexdigest(),
+        response_bytes=len(data),
+    )
+
+
+def _patch_sidecar_write_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    from plan_tool import detail as detail_module
+
+    monkeypatch.setattr(
+        detail_module,
+        "store_model_response_sidecar",
+        lambda **kw: _write_failed_result(kw["raw_response"]),
+    )
+
+
 @pytest.mark.integration
 class TestGenerateDetailRunLogParseFailure:
     """Parse-failure events reference the on-disk dump rather than the payload."""
@@ -9150,7 +9177,7 @@ class TestGenerateDetailRunLogParseFailure:
         from plan_tool import detail as detail_module
 
         def fail_log(**kwargs):
-            return None  # simulate OSError inside _log_parse_failure
+            return _write_failed_result(kwargs["raw_response"])
 
         monkeypatch.setattr(detail_module, "_log_parse_failure", fail_log)
         run_logger = _make_run_logger(tmp_path)
@@ -9165,10 +9192,182 @@ class TestGenerateDetailRunLogParseFailure:
         run_logger.run_end(outcome="error", rc=1)
         _, events = _read_run_log_for_slug(tmp_path, "orch")
         pf = next(e for e in events if e["event"] == "parse_failure")
-        # Empty string when log path is None — the event still fires and
-        # raw_bytes records the response size.
+        # Empty string when the sidecar write failed — the event still fires
+        # and raw_bytes records the response size.
         assert pf["failure_path"] == ""
         assert pf.get("raw_bytes") == len("garbage-here".encode("utf-8"))
+
+    def test_each_rejected_parse_emits_exactly_one_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _write_orchestrator_plan(tmp_path)
+        responses = ["garbage one", "garbage two", _GOOD_BODY]
+        run_logger = _make_run_logger(tmp_path)
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda p: responses.pop(0),
+            extract_lessons=False, run_logger=run_logger,
+        )
+        run_logger.run_end(outcome="error", rc=1)
+        _, events = _read_run_log_for_slug(tmp_path, "orch")
+        receipts = [e for e in events if e["event"] == "model_failure_receipt"]
+        pfs = [e for e in events if e["event"] == "parse_failure"]
+        assert [r["attempt"] for r in receipts] == [1, 2]
+        assert [r["attempt"] for r in receipts] == [p["attempt"] for p in pfs]
+        assert {r["phase"] for r in receipts} == {pfs[0]["phase"]}
+        assert {r["reason"] for r in receipts} == {"parse"}
+
+    def test_receipt_disposition_written_carries_repo_relative_sidecar_path(
+        self, tmp_path: Path
+    ) -> None:
+        import hashlib
+
+        plan_path = _write_orchestrator_plan(tmp_path)
+        raw = "sure: but no markdown here"
+        responses = [raw, _GOOD_BODY]
+        run_logger = _make_run_logger(tmp_path)
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda p: responses.pop(0),
+            extract_lessons=False, run_logger=run_logger,
+        )
+        run_logger.run_end(outcome="success", rc=0)
+        _, events = _read_run_log_for_slug(tmp_path, "orch")
+        receipt = next(e for e in events if e["event"] == "model_failure_receipt")
+        assert receipt["sidecar_disposition"] == "written"
+        assert (tmp_path / receipt["sidecar_path"]).is_file()
+        assert receipt["response_bytes"] == len(raw.encode("utf-8"))
+        assert receipt["response_sha256"] == hashlib.sha256(
+            raw.encode("utf-8")
+        ).hexdigest()
+
+    def test_receipt_disposition_write_failed_has_no_path_but_keeps_identity(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import hashlib
+
+        plan_path = _write_orchestrator_plan(tmp_path)
+        _patch_sidecar_write_failure(monkeypatch)
+        run_logger = _make_run_logger(tmp_path)
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda p: "garbage-here",
+            extract_lessons=False, run_logger=run_logger,
+        )
+        run_logger.run_end(outcome="error", rc=1)
+        _, events = _read_run_log_for_slug(tmp_path, "orch")
+        receipt = next(e for e in events if e["event"] == "model_failure_receipt")
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt.get("sidecar_path") is None
+        assert receipt["response_bytes"] == len(b"garbage-here")
+        assert receipt["response_sha256"] == hashlib.sha256(
+            b"garbage-here"
+        ).hexdigest()
+        pf = next(e for e in events if e["event"] == "parse_failure")
+        assert pf["failure_path"] == ""
+
+    def test_receipt_and_parse_failure_row_agree_on_the_sidecar(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _write_orchestrator_plan(tmp_path)
+        run_logger = _make_run_logger(tmp_path)
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda p: "garbage-here",
+            extract_lessons=False, run_logger=run_logger,
+        )
+        run_logger.run_end(outcome="error", rc=1)
+        _, events = _read_run_log_for_slug(tmp_path, "orch")
+        pfs = [e for e in events if e["event"] == "parse_failure"]
+        receipts = [e for e in events if e["event"] == "model_failure_receipt"]
+        assert pfs and len(pfs) == len(receipts)
+        for pf, receipt in zip(pfs, receipts):
+            assert pf["failure_path"] == receipt["sidecar_path"] != ""
+
+    def test_receipt_jsonl_never_contains_response_text(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _write_orchestrator_plan(tmp_path)
+        marker = "UNIQUE_RECEIPT_SENTINEL_NOT_FOR_RUN_LOG"
+        run_logger = _make_run_logger(tmp_path)
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda p: marker,
+            extract_lessons=False, run_logger=run_logger,
+        )
+        run_logger.run_end(outcome="error", rc=1)
+        log_path, events = _read_run_log_for_slug(tmp_path, "orch")
+        assert any(e["event"] == "model_failure_receipt" for e in events)
+        assert marker not in log_path.read_text(encoding="utf-8")
+
+    def test_sidecar_failure_does_not_change_the_command_outcome(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def run(root: Path) -> tuple[object, int]:
+            plan_path = _write_orchestrator_plan(root)
+            responses = ["garbage", _GOOD_BODY]
+            calls: list[str] = []
+
+            def fake(prompt: str) -> str:
+                calls.append(prompt)
+                return responses.pop(0)
+
+            result = generate_detail(
+                plan_path, repo_root=root, step_id=1, invoker=fake,
+                extract_lessons=False, run_logger=_make_run_logger(root),
+            )
+            return result, len(calls)
+
+        ok_root = tmp_path / "ok"
+        ok_root.mkdir()
+        baseline = run(ok_root)
+        failed_root = tmp_path / "failed"
+        failed_root.mkdir()
+        _patch_sidecar_write_failure(monkeypatch)
+        degraded = run(failed_root)
+        assert degraded[1] == baseline[1] == 2
+        assert type(degraded[0]) is type(baseline[0])
+
+    def test_retry_that_later_succeeds_still_leaves_its_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _write_orchestrator_plan(tmp_path)
+        responses = ["first reply fails", _GOOD_BODY]
+        run_logger = _make_run_logger(tmp_path)
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda p: responses.pop(0),
+            extract_lessons=False, run_logger=run_logger,
+        )
+        run_logger.run_end(outcome="success", rc=0)
+        _, events = _read_run_log_for_slug(tmp_path, "orch")
+        receipts = [e for e in events if e["event"] == "model_failure_receipt"]
+        assert len(receipts) == 1
+        assert receipts[0]["attempt"] == 1
+        assert receipts[0]["response_bytes"] == len(b"first reply fails")
+
+    def test_parse_failure_row_fields_and_sidecar_file_name_are_unchanged(
+        self, tmp_path: Path
+    ) -> None:
+        """The documented ``cat .plan-tool/parse-failures/<slug>/...`` examples
+        depend on the file name shape, dump content and ``raw_bytes``."""
+        plan_path = _write_orchestrator_plan(tmp_path)
+        raw = "dump-content-é"
+        responses = [raw, _GOOD_BODY]
+        run_logger = _make_run_logger(tmp_path)
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda p: responses.pop(0),
+            extract_lessons=False, run_logger=run_logger,
+        )
+        run_logger.run_end(outcome="success", rc=0)
+        _, events = _read_run_log_for_slug(tmp_path, "orch")
+        pf = next(e for e in events if e["event"] == "parse_failure")
+        path = Path(pf["failure_path"])
+        assert path.parent.as_posix() == ".plan-tool/parse-failures/orch"
+        assert re.fullmatch(r"01-attempt1-\d{8}T\d{12}Z\.txt", path.name)
+        assert (tmp_path / path).read_text(encoding="utf-8") == raw
+        assert pf["raw_bytes"] == len(raw.encode("utf-8"))
 
     def test_parse_failure_event_does_not_duplicate_payload(
         self, tmp_path: Path

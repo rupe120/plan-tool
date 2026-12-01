@@ -136,6 +136,7 @@ from plan_tool.lessons import (
 )
 from plan_tool.model_response_sidecar import (
     ModelResponseSidecarOutcome,
+    ModelResponseSidecarResult,
     store_model_response_sidecar,
 )
 from plan_tool.parser import (
@@ -2907,12 +2908,17 @@ def _author_step_detail(
             # Log the rejected raw response before retry so a later debugging
             # pass can tell whether the failure was a case the parser's
             # leniency should cover or genuinely unfixable.
-            log_path = _log_parse_failure(
+            sidecar_result = _log_parse_failure(
                 repo_root=repo_root,
                 plan_path=plan_path,
                 step_id=step.id,
                 attempt=attempt,
                 raw_response=raw,
+            )
+            log_path = (
+                sidecar_result.path
+                if sidecar_result.outcome is ModelResponseSidecarOutcome.WRITTEN
+                else None
             )
             if run_logger is not None:
                 # Reference the on-disk dump rather than embedding the raw
@@ -2937,6 +2943,14 @@ def _author_step_detail(
                     failure_path=rel_failure_path,
                     step_id=step.id,
                     raw_bytes=len(raw.encode("utf-8")),
+                )
+                run_logger.model_failure_receipt(
+                    phase=phase_name,
+                    attempt=attempt,
+                    reason="parse",
+                    response_bytes=sidecar_result.response_bytes,
+                    response_sha256=sidecar_result.digest,
+                    sidecar_result=sidecar_result,
                 )
             if attempt < _MAX_INVOKE_ATTEMPTS:
                 suffix = f"; logged to {log_path}" if log_path else ""
@@ -6785,7 +6799,7 @@ def _log_parse_failure(
     step_id: int,
     attempt: int,
     raw_response: str,
-) -> Optional[Path]:
+) -> ModelResponseSidecarResult:
     """Persist a failed claude response to ``.plan-tool/parse-failures/``.
 
     Captures the raw text that ``parse_detail_response`` rejected so a
@@ -6800,22 +6814,20 @@ def _log_parse_failure(
     ``.plan-tool/runs/<slug>/`` per-slug conventions so users only have
     one place to look for operational state.
 
-    Returns the written path on success; ``None`` on any I/O error. The
+    Returns the sidecar result (``path`` is set only for a ``WRITTEN``
+    outcome; an I/O error yields ``WRITE_FAILED``, never an exception). The
     caller treats this as best-effort — a logging failure must not
     derail the parse-retry flow it's there to debug.
     """
     # Microseconds keep the historic step/attempt/timestamp filename shape
     # while making independently started detail runs collision-free.
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    result = store_model_response_sidecar(
+    return store_model_response_sidecar(
         repo_root=repo_root,
         producer_slug=_plan_slug(plan_path),
         receipt_identity=f"{step_id:02d}-attempt{attempt}-{ts}",
         raw_response=raw_response,
     )
-    if result.outcome is ModelResponseSidecarOutcome.WRITTEN:
-        return result.path
-    return None
 
 
 def _archive_existing_detail(output_path: Path) -> Optional[Path]:
