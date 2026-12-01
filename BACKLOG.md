@@ -415,7 +415,9 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
   audit fence first). **#488** is P1 and `ready` but routed by
   `backlog-arc-roadmap.md`. **#71** is parked. **#180** is also `plan`, `ready`
   (`split` / `merge` / `scope-out` repair detail H1s and report surviving step
-  references).
+  references). **#190** is `direct`, `ready` (P3: `reconcile-plan` refuses
+  steps an execution already implemented, so the pre-execution direction is
+  mechanical rather than prose).
 - **T3 — deterministic verifiability & grounding (P2), larger:** **#66**
   (contract-trace audit mode) · **#539** (`decision-needed` — exit checks
   reported as unverified; setting `test_command` is the interim workaround) ·
@@ -426,7 +428,9 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
 - **T4 — grounding/workflow refinements (P3) + blocked:** **#198** (plan
   provenance trailers on green and archive commits). Its former members #69,
   #38 and #30 are promoted (IPPT-13, IPPT-14, IPPT-15).
-- **T5 — export leg / UX / hygiene / cosmetic, and P4:** the P4 `plan`
+- **T5 — export leg / UX / hygiene / cosmetic, and P4:** the P4 `direct`
+  entry **#120** (the partial-mutation retry guard's baseline fail-open; one
+  probe and a bounded retry) and the P4 `plan`
   entries **#230** (`--time-budget` at durable batch boundaries) and **#89**
   (`--commit` for `reconcile-code`/`reconcile-plan` — observed orphaning gap,
   see its entry's "Evidence it recurs"); the P5 `plan` entry **#149** (compact
@@ -1813,7 +1817,7 @@ working straight down the tiers.
 
 **#120 — Close the partial-mutation retry guard's baseline-instant fail-open**
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
+- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `survive-interruption` — a retry after a failed call must not double-apply an unseen partial mutation
 - **What:** the shipped response-A guard
   (`plan_tool/git_state.py:make_partial_mutation_retry_guard`) detects partial
   mutations via a git changed-**paths** delta. A baseline read that fails
@@ -2050,7 +2054,7 @@ working straight down the tiers.
 
 **#190 — Refuse `reconcile-plan` on steps an execution already implemented**
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
+- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `keep-the-plan-true-to-code` — makes the pre-execution direction of the code-canonical verb mechanical
 - **What:** `reconcile-plan` is code-canonical — it treats the code on disk as
   truth and mutates the plan/detail to match. That is correct **before**
   execution (re-grounding a plan whose codebase moved on since authoring) and a
