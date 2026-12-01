@@ -343,7 +343,7 @@ Durable re-open conditions for retired items are recorded in
 - **Out of scope:** concept-sync and scope-out, section ownership, seed synthesis, alias semantics, broad I/O consolidation or markdown redesign.
 - **Verification:** reproduce through the create path; assert raw unowned bytes while intended body edits still apply, including fence and concurrency behavior already supported by each helper.
 - **Stop / defer:** close without implementation if the reachable path cannot supply non-LF input; do not add a framework based only on a helper-level possibility.
-- **Route:** direct · **Readiness:** needs investigation · **Tier:** experienced.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
 - **Origin:** newline-preservation Claude Code review 2, raw finding 2; static evidence only.
 
 ### The plan audit can emit a "no gap here" confirmation as a medium finding, and it blocks convergence
@@ -517,6 +517,8 @@ Durable re-open conditions for retired items are recorded in
   BACKLOG #209). Lands before any widening of `--commit` to more verbs
   (BACKLOG #89).
 
+## RISK
+
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
 
 - **Severity:** RISK
@@ -544,6 +546,24 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-11-14, review of the fix for the status carry-over bug (the
   former BUG_BACKLOG entry on `create --iterate` carrying `status` onto a
   different step).
+
+### The test-authoring gate passes when the step's new tests could not run
+
+- **Severity:** RISK
+- **Files:** `plan_tool/launcher.py` (the test-authoring gate); owning symbol not yet located.
+- **Symptom:** a step reports green while its own report says some of its new tests did not execute. Seen once with 16 tests skipped because the executor's sandbox had no browser. Not reproduced here.
+- **Fix:** decide first whether "authored but not executed" is a gate failure or a visible warning on the step result. The gate's one checked claim stays "a test file was created or modified", so this must not become a judgment about test quality.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+- **Origin:** an external consuming application's plan runs, 2026-10-13; carried here when its runbook was removed, 2026-11-05.
+
+### `detail` and the legacy `scope-review` route accept a plan body whose headings collide, where `create` refuses it
+
+- **Severity:** RISK
+- **Files:** `plan_tool/detail.py:609` (`_candidate_buckets`' bootstrap, which calls only the empty-heading check and builds `{node.id: node.title}`); `plan_tool/cli/scope_review_cmd.py:156` (the legacy full-tree route calls `bootstrap_concepts` with neither check); `plan_tool/create.py:7871` (`_reject_repeated_concept_headings`, the refusal `create` runs).
+- **Symptom:** a concept id hashes the section name, so two body sections whose headings are the same after case, spacing, trailing `:` or `.`, and Unicode normalization get one id. `create` refuses such a body and names the headings. `detail` builds its deferral buckets into a dict keyed by that id, so the second heading silently replaces the first; the legacy `scope-review` route has no guard before `bootstrap_concepts`, and its outcome with such a body has not been exercised. No recorded reason separates these routes from `create`.
+- **Fix:** decide first whether `detail` and the legacy route refuse like `create` (share the check, per the existing `empty_concept_headings_message` pattern in `concept_bootstrap.py`) or keep their current behavior with a stated reason in `DETAIL_FORMAT.md` or `docs/ARCHITECTURE.md`; then pin either choice with a test on each route.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+- **Origin:** review of the repeated-heading refusal in `create`; carried here when its temporary handoff was retired, 2026-11-13.
 
 ## MINOR
 
@@ -792,6 +812,72 @@ Durable re-open conditions for retired items are recorded in
   Triaged 2026-11-30: `_same_batch_added_endpoint_identity` and `_validate_relation_authority` are still ahead of the duplicate-id gate in `materialize_candidate`'s ordering, so the wrong reason label can still appear. The refusal itself is correct.
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
+
+### `--debug` is rejected after the subcommand
+
+- **Severity:** MINOR
+- **Files:** `plan_tool/cli/parser.py` (`--debug` is a top-level flag).
+- **Symptom:** `plan-tool run <plan> --debug` fails with an argparse "unrecognized arguments" error; the flag works only before the subcommand (`plan-tool --debug run <plan>`).
+- **Fix:** accept the flag after the subcommand too, or print a one-line hint naming the correct position in the error.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** an external consuming application's plan runs, 2026-10-13; carried here when its runbook was removed, 2026-11-05.
+
+### `docs/ARCHITECTURE.md` omits the project `default_backend` from the backend precedence
+
+- **Severity:** MINOR
+- **Files:** `docs/ARCHITECTURE.md` (§ "Backend abstraction"); the correct order is in `docs/BACKENDS.md` (five-row priority table).
+- **Symptom:** the architecture page gives the precedence as explicit `--backend` flag → recognized `--model` family → `PLAN_TOOL_BACKEND` → `claude`, so a reader concludes a committed project `default_backend` has no effect. `docs/BACKENDS.md` ranks it fourth, ahead of `claude`.
+- **Fix:** add the project `default_backend` between `PLAN_TOOL_BACKEND` and `claude`, or replace the inline chain with a pointer to the `docs/BACKENDS.md` table.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** documentation inventory of the project-model-selection record, 2026-11-13.
+
+### `integrations/shared/DIRECTIVES.md` omits `root` from the commands that need no backend flag
+
+- **Severity:** MINOR
+- **Files:** `integrations/shared/DIRECTIVES.md` (the "Deterministic commands" sentence); `plan_tool/cli/app.py` (the project-selection preflight exemption names `list`, `root`, `status` and `validate`).
+- **Symptom:** the directive lists `list`, `status` and `validate` as the commands that need neither `--backend` nor `--model`. `root` is exempt from the same preflight in code, so an assistant following the directive passes a flag to `root` that it does not need.
+- **Fix:** add `root` to the directive's list. Any change to this file reaches every consuming repo, so keep the edit to that one word.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** documentation inventory of the project-model-selection record, 2026-11-13.
+
+### `ruff` reports undefined names in `plan_tool/launcher.py` and one test file (`Any` three times, `CandidateDelta`), so the code check fails though nothing breaks at run time
+
+- **Severity:** MINOR
+- **Files:** `plan_tool/launcher.py:791` (`_invoker_stats(invoker: Any)`) and `plan_tool/launcher.py:1537` (`run_logger: Any`), where `Any` is used but the module imports only `TYPE_CHECKING, Callable, Optional, Sequence, TextIO` from `typing`; `tests/test_roadmap_candidate.py:3416` (`_stack_delta(...) -> CandidateDelta`).
+- **Symptom:** `uv run ruff check plan_tool tests` reports each as `F821` (a name that is used but never defined or imported). Nothing fails at run time: both modules have `from __future__ import annotations`, so the annotations are never evaluated. Only the `ruff` check is red.
+- **Fix:** add `Any` to the `typing` import in `launcher.py`; import `CandidateDelta` in `tests/test_roadmap_candidate.py` from the module that defines it.
+- **Out of scope:** the remaining `ruff` findings (`F811` redefinitions, one `F841`), and the `Plan` undefined name in `tests/cli/test_completeness_cmd.py` (promoted to IPPT-5).
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Done when:** `uv run ruff check plan_tool tests --select F821` reports only the IPPT-5 name and the full suite is green.
+- **Origin:** `ruff` run on the documentation-cleanup branch, 2026-11-13; replaces the earlier entry for `PendingGeneration`, `Any` and `Callable`, whose names are now imported.
+
+### `check_files_coherence` reports a declared `.pdf` file as unmentioned because the detail-body path extractor does not recognize `pdf`
+
+- **Severity:** MINOR
+- **Files:** `plan_tool/detail.py:1995` (`_PATH_EXT_ALT`, the extension list behind `extract_path_mentions`); `plan_tool/review.py:1776` (`check_files_coherence`).
+- **Symptom:** a step that declares a `.pdf` path in `files:` or `creates:` and cites it in backticks in its detail body still gets a "declared path not mentioned" nit, because `extract_path_mentions` finds no `.pdf` citation (checked 2026-11-13: ``Edit `docs/guide.pdf` and `docs/guide.md` `` yields only `docs/guide.md`). Observed 2026-10-20 on the public-release content snapshot plan.
+- **Fix:** add `pdf` to `_PATH_EXT_ALT` with a test that a backticked `.pdf` citation counts as a mention. Until fixed, treat the finding as a known false positive and do not reword accurate detail prose to silence it.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** public-release review, 2026-10-20; carried here when its temporary handoff was retired, 2026-11-13.
+
+### `test_no_existing_tests_were_modified` skips on any feature branch and asserts nothing otherwise
+
+- **Severity:** MINOR
+- **Files:** `tests/test_cli.py:3232`.
+- **Symptom:** the test diffs `tests/` against `main` and skips whenever any changed file falls outside a hard-coded allowlist of seven run-log plan test files, which is true on nearly every branch. When it does run, its final assertion repeats the condition it just skipped on, so it cannot fail. It guards nothing and reads as coverage in a test listing.
+- **Fix:** delete the test (the intended property, that an edit does not alter unrelated tests, is a review concern, not a test one).
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** test-suite review of the run-log plan, carried here when its temporary handoff was retired, 2026-11-13.
+
+### `review.fenced_spans` reads inline triple-backtick code as an unclosed fence
+
+- **Severity:** MINOR
+- **Files:** `plan_tool/review.py:492` (`fenced_spans`, `_FENCE_MARKER_RE`).
+- **Symptom:** a line that starts with three backticks and closes them on the same line (an inline code span written ``` ```inline``` ```) matches the fence-opening pattern, so the scanner treats the rest of the text as fenced. Reproduced 2026-11-13: `fenced_spans("para\n```inline``` wrapped text\nmore\n## Heading\n")` returns `[(5, 47)]`, covering the later `## Heading`. Callers that exclude fenced spans (the audit sub-block splitter `_split_audit_restated_and_fix`, `indent_bullet_body`) then ignore real headings after such a line.
+- **Fix:** decide whether an opening marker line that carries its own closing run, or any info string containing backticks, opens a fence (CommonMark does not open a backtick fence when the info string contains a backtick); change `fenced_spans` once, since it is the repo's single fence scanner, and pin the case with a test.
+- **Out of scope:** a second fence recognizer; changing tilde or length-matching behavior.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Origin:** left as separate work when BACKLOG #308 (the fence-scanner relocation) shipped; carried here when its temporary handoff was retired, 2026-11-13.
 
 ## ROADMAP
 
@@ -1337,7 +1423,7 @@ not include them.
   entry below (it is not typed by `_RELATION_ENDPOINT_IDENTITIES`, and it does
   not resolve against any row of any artifact); the existing predecessor-side
   authority tests stay green or are rewritten with their reason stated.
-- **Route:** direct · **Readiness:** needs a decision (refuse at authority or at
+- **Route:** direct · **Readiness:** decision-needed (refuse at authority or at
   the gate) · **Tier:** experienced.
 - **Arc assignment:** `backlog-arc-roadmap`.
 - **Origin:** split from the unresolved-reference refusal entry when it shipped,
@@ -1693,90 +1779,6 @@ not include them.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Arc assignment:** `backlog-arc-roadmap`.
 - **Origin:** `/code-review high` of `fix/accept-seed-write-order`, 2026-10-10.
-
-### The test-authoring gate passes when the step's new tests could not run
-
-- **Severity:** RISK
-- **Files:** `plan_tool/launcher.py` (the test-authoring gate); owning symbol not yet located.
-- **Symptom:** a step reports green while its own report says some of its new tests did not execute. Seen once with 16 tests skipped because the executor's sandbox had no browser. Not reproduced here.
-- **Fix:** decide first whether "authored but not executed" is a gate failure or a visible warning on the step result. The gate's one checked claim stays "a test file was created or modified", so this must not become a judgment about test quality.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-- **Origin:** an external consuming application's plan runs, 2026-10-13; carried here when its runbook was removed, 2026-11-05.
-
-### `--debug` is rejected after the subcommand
-
-- **Severity:** MINOR
-- **Files:** `plan_tool/cli/parser.py` (`--debug` is a top-level flag).
-- **Symptom:** `plan-tool run <plan> --debug` fails with an argparse "unrecognized arguments" error; the flag works only before the subcommand (`plan-tool --debug run <plan>`).
-- **Fix:** accept the flag after the subcommand too, or print a one-line hint naming the correct position in the error.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** an external consuming application's plan runs, 2026-10-13; carried here when its runbook was removed, 2026-11-05.
-
-### `docs/ARCHITECTURE.md` omits the project `default_backend` from the backend precedence
-
-- **Severity:** MINOR
-- **Files:** `docs/ARCHITECTURE.md` (§ "Backend abstraction"); the correct order is in `docs/BACKENDS.md` (five-row priority table).
-- **Symptom:** the architecture page gives the precedence as explicit `--backend` flag → recognized `--model` family → `PLAN_TOOL_BACKEND` → `claude`, so a reader concludes a committed project `default_backend` has no effect. `docs/BACKENDS.md` ranks it fourth, ahead of `claude`.
-- **Fix:** add the project `default_backend` between `PLAN_TOOL_BACKEND` and `claude`, or replace the inline chain with a pointer to the `docs/BACKENDS.md` table.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** documentation inventory of the project-model-selection record, 2026-11-13.
-
-### `integrations/shared/DIRECTIVES.md` omits `root` from the commands that need no backend flag
-
-- **Severity:** MINOR
-- **Files:** `integrations/shared/DIRECTIVES.md` (the "Deterministic commands" sentence); `plan_tool/cli/app.py` (the project-selection preflight exemption names `list`, `root`, `status` and `validate`).
-- **Symptom:** the directive lists `list`, `status` and `validate` as the commands that need neither `--backend` nor `--model`. `root` is exempt from the same preflight in code, so an assistant following the directive passes a flag to `root` that it does not need.
-- **Fix:** add `root` to the directive's list. Any change to this file reaches every consuming repo, so keep the edit to that one word.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** documentation inventory of the project-model-selection record, 2026-11-13.
-
-### `ruff` reports undefined names in `plan_tool/launcher.py` and one test file (`Any` three times, `CandidateDelta`), so the code check fails though nothing breaks at run time
-
-- **Severity:** MINOR
-- **Files:** `plan_tool/launcher.py:791` (`_invoker_stats(invoker: Any)`) and `plan_tool/launcher.py:1537` (`run_logger: Any`), where `Any` is used but the module imports only `TYPE_CHECKING, Callable, Optional, Sequence, TextIO` from `typing`; `tests/test_roadmap_candidate.py:3416` (`_stack_delta(...) -> CandidateDelta`).
-- **Symptom:** `uv run ruff check plan_tool tests` reports each as `F821` (a name that is used but never defined or imported). Nothing fails at run time: both modules have `from __future__ import annotations`, so the annotations are never evaluated. Only the `ruff` check is red.
-- **Fix:** add `Any` to the `typing` import in `launcher.py`; import `CandidateDelta` in `tests/test_roadmap_candidate.py` from the module that defines it.
-- **Out of scope:** the remaining `ruff` findings (`F811` redefinitions, one `F841`), and the `Plan` undefined name in `tests/cli/test_completeness_cmd.py` (promoted to IPPT-5).
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Done when:** `uv run ruff check plan_tool tests --select F821` reports only the IPPT-5 name and the full suite is green.
-- **Origin:** `ruff` run on the documentation-cleanup branch, 2026-11-13; replaces the earlier entry for `PendingGeneration`, `Any` and `Callable`, whose names are now imported.
-
-### `check_files_coherence` reports a declared `.pdf` file as unmentioned because the detail-body path extractor does not recognize `pdf`
-
-- **Severity:** MINOR
-- **Files:** `plan_tool/detail.py:1995` (`_PATH_EXT_ALT`, the extension list behind `extract_path_mentions`); `plan_tool/review.py:1776` (`check_files_coherence`).
-- **Symptom:** a step that declares a `.pdf` path in `files:` or `creates:` and cites it in backticks in its detail body still gets a "declared path not mentioned" nit, because `extract_path_mentions` finds no `.pdf` citation (checked 2026-11-13: ``Edit `docs/guide.pdf` and `docs/guide.md` `` yields only `docs/guide.md`). Observed 2026-10-20 on the public-release content snapshot plan.
-- **Fix:** add `pdf` to `_PATH_EXT_ALT` with a test that a backticked `.pdf` citation counts as a mention. Until fixed, treat the finding as a known false positive and do not reword accurate detail prose to silence it.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** public-release review, 2026-10-20; carried here when its temporary handoff was retired, 2026-11-13.
-
-### `detail` and the legacy `scope-review` route accept a plan body whose headings collide, where `create` refuses it
-
-- **Severity:** RISK
-- **Files:** `plan_tool/detail.py:609` (`_candidate_buckets`' bootstrap, which calls only the empty-heading check and builds `{node.id: node.title}`); `plan_tool/cli/scope_review_cmd.py:156` (the legacy full-tree route calls `bootstrap_concepts` with neither check); `plan_tool/create.py:7871` (`_reject_repeated_concept_headings`, the refusal `create` runs).
-- **Symptom:** a concept id hashes the section name, so two body sections whose headings are the same after case, spacing, trailing `:` or `.`, and Unicode normalization get one id. `create` refuses such a body and names the headings. `detail` builds its deferral buckets into a dict keyed by that id, so the second heading silently replaces the first; the legacy `scope-review` route has no guard before `bootstrap_concepts`, and its outcome with such a body has not been exercised. No recorded reason separates these routes from `create`.
-- **Fix:** decide first whether `detail` and the legacy route refuse like `create` (share the check, per the existing `empty_concept_headings_message` pattern in `concept_bootstrap.py`) or keep their current behavior with a stated reason in `DETAIL_FORMAT.md` or `docs/ARCHITECTURE.md`; then pin either choice with a test on each route.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-- **Origin:** review of the repeated-heading refusal in `create`; carried here when its temporary handoff was retired, 2026-11-13.
-
-### `test_no_existing_tests_were_modified` skips on any feature branch and asserts nothing otherwise
-
-- **Severity:** MINOR
-- **Files:** `tests/test_cli.py:3232`.
-- **Symptom:** the test diffs `tests/` against `main` and skips whenever any changed file falls outside a hard-coded allowlist of seven run-log plan test files, which is true on nearly every branch. When it does run, its final assertion repeats the condition it just skipped on, so it cannot fail. It guards nothing and reads as coverage in a test listing.
-- **Fix:** delete the test (the intended property, that an edit does not alter unrelated tests, is a review concern, not a test one).
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** test-suite review of the run-log plan, carried here when its temporary handoff was retired, 2026-11-13.
-
-### `review.fenced_spans` reads inline triple-backtick code as an unclosed fence
-
-- **Severity:** MINOR
-- **Files:** `plan_tool/review.py:492` (`fenced_spans`, `_FENCE_MARKER_RE`).
-- **Symptom:** a line that starts with three backticks and closes them on the same line (an inline code span written ``` ```inline``` ```) matches the fence-opening pattern, so the scanner treats the rest of the text as fenced. Reproduced 2026-11-13: `fenced_spans("para\n```inline``` wrapped text\nmore\n## Heading\n")` returns `[(5, 47)]`, covering the later `## Heading`. Callers that exclude fenced spans (the audit sub-block splitter `_split_audit_restated_and_fix`, `indent_bullet_body`) then ignore real headings after such a line.
-- **Fix:** decide whether an opening marker line that carries its own closing run, or any info string containing backticks, opens a fence (CommonMark does not open a backtick fence when the info string contains a backtick); change `fenced_spans` once, since it is the repo's single fence scanner, and pin the case with a test.
-- **Out of scope:** a second fence recognizer; changing tilde or length-matching behavior.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** left as separate work when BACKLOG #308 (the fence-scanner relocation) shipped; carried here when its temporary handoff was retired, 2026-11-13.
 
 ### A publication journal left by a crash blocks most roadmap writers until a stage run, and a non-root journal beside a head can only be removed by hand
 
