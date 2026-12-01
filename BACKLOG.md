@@ -424,7 +424,7 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
   **#202** (each acceptance criterion names its test, checked to exist) ·
   **#312** (`detail` grounds on the reference text `create` already fetched)
   · **#332** (a run-log sink for `create`'s developer-doc research call).
-  **#385** is P2 and `ready` but routed by `backlog-arc-roadmap.md`.
+  **#385** is P2 and `evidence-gated` (it waits on a connector consumer that needs it) and routed by `backlog-arc-roadmap.md`.
 - **T4 — grounding/workflow refinements (P3) + blocked:** **#198** (plan
   provenance trailers on green and archive commits). Its former members #69,
   #38 and #30 are promoted (IPPT-13, IPPT-14, IPPT-15).
@@ -462,7 +462,7 @@ the highest-leverage move (e.g. a `heuristic-tuning` unlock).
   **#111** (orphaned-deliverable identity model), **#110** (claim-vs-delivery
   FP rate measurement), **#210** (keep/cut the purity pass — passive
   observation only; do not schedule a dedicated audit), **#381** (lesson-confidence threshold measurement), plus **#499**
-  and **#504** (each `decision-needed`). One more carries a
+  and **#504** (each `decision-needed`) and **#385** (`evidence-gated`). One more carries a
   **spike-gated front** — theoretical before its concrete build: **#66**
   (validate contract extraction from plan prose). The
   archived `review.py` decision is the worked example of this lens paying off:
@@ -889,7 +889,10 @@ working straight down the tiers.
 
 **#385 — `roadmap --view status --json`: one machine-readable state projection**
 
-- **Labels:** Route `plan` · Readiness `ready` · Tier `architect` · Principle `deterministic-non-determinism` (a machine-readable state projection, as #538 is for `create` refusals)
+- **Labels:** Route `plan`
+  · Readiness `evidence-gated` (gate: a connector consumer needs roadmap state between runs; `docs/reference/contracts/aidlc-seam.md` holds it until then, and `backlog-arc-roadmap.md` item 11 says the same)
+  · Tier `architect`
+  · Principle `deterministic-non-determinism` (a machine-readable state projection, as #538 is for `create` refusals)
 - **What:** no roadmap view emits JSON
   (`--view {summary,walk,ledger,index,seeds,html}` are all human renders). A caller that wants to know where a roadmap *is* — whether it has an
   accepted head and which version, which feedback rows are open or awaiting
