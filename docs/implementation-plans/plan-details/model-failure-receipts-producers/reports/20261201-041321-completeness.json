@@ -1,0 +1,201 @@
+{
+  "version": 4,
+  "plan_slug": "model-failure-receipts-producers",
+  "plan_path": "docs/implementation-plans/2-model-failure-receipts-producers.md",
+  "created_at": "2026-12-01T04:13:21Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "d24a5edf45fd0f3f4f8bb32b4ed501afca433b0b3df93b24d5938773ad652aaa",
+  "code_fingerprint": {
+    "BACKLOG.md": "d2d69e9ac157f47950319a3c1b3c71570689c8f562d4a6a715fa6c6bc650894d",
+    "BUG_BACKLOG.md": "08545112889e5b091c4b7b7b9ff7719239cea061fb6218ecd277ab3e18e005d8",
+    "DATA_CONTRACT.md": "716bb791719f751357b18aadd7f3c0369971fe7e6cd4efb47e3d416c040e4359",
+    "RUNBOOK.md": "4981a982d98b708c8532e0136f580cb05942833d7b672e460a401fb02d6d36cf",
+    "docs/OPERATIONS.md": "afb8f4356f9c288f02637d55612171b976e6016fc2ac9cae11f70ce119bb035e",
+    "plan_tool/create.py": "50c5249a8b155661e54ed5e4fd2e795e4f56826cf2235fc27890b14f953bd499",
+    "plan_tool/detail.py": "42af9f9f358ce462906b181b4c9f6ff56ff3fadec1527240361f1d094ca540bf",
+    "plan_tool/roadmap_candidate_run.py": "bb693d9af2f9adc26c21332d729b39fa5a908845c779e68ada49d2301902ab13",
+    "tests/test_create.py": "80a106e70963f0de75c7ceb6c03593d24ffeab01f7f4de57d9fc2413d6cf0b06",
+    "tests/test_detail.py": "513ebc4af5f95880450e22f0edf2e61ed2b20a834e3d95836b975362b826baf1",
+    "tests/test_roadmap_candidate_review.py": "d1cdad80ea84a6e9397e908ab465239da4920994de0e4efac85d55ccf62c061e",
+    "tests/test_roadmap_candidate_run.py": "c6cbf5004634047675d19455d5b20c27fad64081e08b0791a7d16fc3818f5814"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/01-replace-create-py-private-dump-failed.md": "c9a7a59d7b24c06039803cf629a282b47f75819e2b792f0b85a6d8183a960345",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/02-roadmap-candidate-run-py-replace-inline.md": "665a786e73df41421db8fdcbdfb9a5d56de45b82d98483e74b444d76c234e733",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-wherever.md": "d245a505632855206b6f715ee005b1315215620a720217e4b1e6b49fb943ac20",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md": "a5841c4acfa1648e09031b4c08257e11288c7957ef793eb1544a8fed6c357b7f",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/05-emit-model-failure-receipt-inside.md": "0389b29214c0484b05a170b52bf01b72ab67dc0d4451c3bad2d1f8b9b9f231dd",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/06-update-operator-facing-docs-records.md": "cd50f8e20d5e3ff71393a780eb2c1620c255a3e65f04fdc9fc2e71b90499e756"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Model Failure Receipts Producers\n\n`model-failure-receipts-producers` \u00b7 generated 2026-12-01T04:13:20Z \u00b7 mode: iterate \u00b7 round 3 \u00b7 loop stopped: converged after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `no-qualified-current-evidence`\n- **Coverage:** `unconfirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `d24a5edf45fd0f3f4f8bb32b4ed501afca433b0b3df93b24d5938773ad652aaa`\n- **Detail bundle digest:** `401261a7730a9e93714c5503d4b3a83b136bad81121e5ffd9dd557e4d6dc7c98`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 3\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 6 (-1 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.20\n- **Satellite ratio:** 0.17\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk model-failure-receipts-producers  # optional interactive review of the saved findings\n\n- HIGH `[recovered-attempt-receipt]` [confidence: limited]: The plan says the candidate helper captures every rejected reply and that a recovered retry still leaves a receipt there. At HEAD, `record_candidate_failure_diagnostics` runs only on terminal paths: `roadmap_candidate_run.py` calls it at the two terminal proposal sites, and `roadmap_candidate_review._finish_log` calls it only when `result.outcome != \"stored\"`. `_finish_log` also passes `response_text=None` when `response_accepted` is true. A first reply that was rejected and then recovered by a retry is therefore never seen by the helper, so there is no sidecar, no `parse_failure` row and no receipt. Sites that claim otherwise:\n  - plan body Architecture bullet \"A receipt covers a rejected reply that is captured today\" (\"`detail` and the candidate helper capture every rejected reply they receive\");\n  - plan body Testing (\"a recovered attempt (rejected, then accepted on retry) still leaves its receipt in `detail` and the candidate helper\");\n  - step 5 test list (\"a recovered retry still leaving its receipt\");\n  - plan body Acceptance criteria (\"every rejected reply in `detail`, candidate proposal and candidate review\");\n  - plan body Architecture bullet \"Candidate proposal and candidate review share one helper\" (\"a failed or interrupted capture never prevents the real terminal outcome\").\n  The claim holds for `detail`, whose parse-retry loop logs each rejected parse. The plan also says \"No producer gains a new capture point\", and the step 5 test is unsatisfiable under that rule. Candidate stays terminal-only, as `create` stays first-attempt-uncaptured. HEAD is authoritative; the plan text is the side to correct.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): The plan promises a receipt for a recovered rejection in a producer that does not capture one today, so the promised property cannot hold without adding a capture point the plan forbids.\n  - Fix: Narrow the candidate claim to terminal rejections: keep the recovered-retry receipt for `detail` only, and drop the candidate recovered-retry test from step 5, the Testing section and the Acceptance criteria wording. Add a line saying a recovered candidate retry stays uncaptured, like `create`'s first-attempt rejection.\n- MEDIUM `[parse-failure-row-emission-rule]` [confidence: limited]: The plan states one rule for when `parse_failure` is emitted. Architecture \"Emission order\": \"`parse_failure` (where it does today, which is only when the file was written)\". Risks: \"the row appears only when the file was written, as today\". Step 2 and the Acceptance criteria also say the candidate row reports `write-failed`. At HEAD the candidate helper emits the row unconditionally, with `failure_path=\"\"` and `response_capture=\"unavailable\"` when the write fails. Only `create` gates the row on `dump is not None`. The two producers differ, and an implementer can read the Risks rule as covering the candidate helper. That reading drops its `write-failed` row, which the acceptance criterion requires. It also makes the agreement check in step 5 (\"agreement check between the receipt and the `parse_failure` row\") undefined when the write fails. State the rule per producer: `create` emits the row only on a written file; the candidate helper emits it always, with an empty `failure_path`. Do the same for `detail`, whose behavior step 4 leaves unstated.\n  - Fix: Replace the single \"only when the file was written\" statement in Architecture \"Emission order\" and Risks with a per-producer rule (`create`, `detail`, candidate helper). Define the receipt/row agreement check for the write-failed case in step 5.\n- MEDIUM `[candidate-review-recovered-retry-test]` [confidence: limited]: Step 5 requires a recovered-retry test \"for proposal and for each review phase\", which cannot be written. The question and replacement phases in `roadmap_candidate_review.py` reach the helper only through `_finish_log` on a terminal non-stored outcome. A recovered attempt returns \"stored\" and skips the diagnostics call. Drop the recovered-retry test from step 5 for proposal and both review phases.\n  - Fix: Remove the recovered-retry clause from step 5's tests. Replace it with a test that a terminal rejection after retries leaves exactly one receipt, from the last rejected reply.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[candidate-review-recovered-retry-test]` [confidence: limited]: Step 5 requires a test of \"a recovered retry still leaving its receipt\" for \"proposal and for each review phase\". Candidate review has no rejected-then-retried path, so this test cannot be written for the review phases. In `roadmap_candidate_review.py`, the question phase makes one call. The replacement phase's second call follows an accepted expansion request, not a rejection. Every `response-rejected` result returns terminally into `_finish_log`. Only proposal retries after a rejection (`roadmap_candidate_run.py`, attempt 1 \u2192 2). The Testing section's \"in `detail` and the candidate helper\" is correct as written, so Step 5 is the site that over-claims.\n  - Fix: Limit Step 5's recovered-retry test to candidate proposal. For each review phase, require a test that the terminal rejection leaves one receipt. The earlier `[recovered-attempt-receipt]` finding is resolved. Candidate proposal calls the helper at the attempt-1 rejection (`roadmap_candidate_run.py`, near line 1611), so a recovered retry already leaves a receipt, and Step 5 covers that case.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-e902180f]` [confidence: limited]: The plan's `## Acceptance criteria` names `model_failure_receipt`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-6384dc61]` [confidence: limited]: The plan's `## Acceptance criteria` names `parse_failure`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-3b23433b]` [confidence: limited]: The plan's `## Acceptance criteria` names `propose_references`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-6c8527c9]` [confidence: limited]: The plan's `## Acceptance criteria` names `propose_steps`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step2-granularity-split-c353f6d2]` [confidence: limited]: Step 2 \"In roadmap_candidate_run.py, replace the inline durable_write_bytes failure write in record_candidate_failure_diagnostics (near line 2142) with store_model_response_sidecar. That helper also serves candidate review, whose _finish_log calls it, so one change migrates both producers. The helper owns a receipt_identity that includes the logger run_id, so a later failure never replaces the file an earlier receipt names. The response_capture values map onto the shared four-value vocabulary, taken from the sidecar result where one exists - stored becomes written, unavailable becomes write-failed - and the terminal row's not-applicable (no reply, so no sidecar call) becomes no-response. candidate_failure_diagnostic_extras defaults a present reply to write-failed until the write result is known, so the terminal row never reads written for a write that did not complete. The helper keeps its interrupt-safe best-effort behavior around the sidecar write and the parse_failure row, so an interrupt during the write still lets the caller record the real terminal outcome. This is the only place plan_tool/ reads or writes the private vocabulary. The other durable_write_bytes calls in this module (admission records) are not touched. Tests update the stored/unavailable assertions at the parse_failure rows (near lines 898, 967, 1003, 3087), pin that the sidecar lands under the shared leaf's path, assert two failures leave two files, assert an interrupt during the write still records the terminal outcome, and add a candidate-review case through _finish_log showing the same sidecar and vocabulary.\" carries refactor verb(s) ['inline'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO `[step1-granularity-merge-a5f5459e]` [confidence: limited]: Steps 1 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/create.py', 'tests/test_create.py']).\n- INFO `[step2-granularity-merge-9431f29b]` [confidence: limited]: Steps 2 and 5 are dependency-adjacent and touch the identical file set (['plan_tool/roadmap_candidate_run.py', 'tests/test_roadmap_candidate_review.py', 'tests/test_roadmap_candidate_run.py']).\n\n## Suggested next steps\n\n- Close 3 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85); the non-blocking completeness gaps stay informational until a complete detail bundle exists.\n- 1 conceptual gap(s) are listed in the report as advisory (outside the blocking set); completeness gaps stay informational until a complete detail bundle exists.\n- `plan-tool completeness-audit model-failure-receipts-producers --iterate` \u2014 3 blocking gap(s) open \u2014 re-auditing unchanged text reproduces this result \u2014 triage the saved report's findings, correct them in a session-directed edit, commit, then re-audit the changed snapshot; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Model Failure Receipts Producers\n\n### Audit result\n\n- **Result:** `no-qualified-current-evidence`\n- **Coverage:** `unconfirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `d24a5edf45fd0f3f4f8bb32b4ed501afca433b0b3df93b24d5938773ad652aaa`\n- **Detail bundle digest:** `401261a7730a9e93714c5503d4b3a83b136bad81121e5ffd9dd557e4d6dc7c98`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 6 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n> **Coverage unconfirmed:** this audit was budget-limited at 3 pass(es) (still discovering at the pass cap) \u2014 a clean/`converging` verdict here is not fully validated.\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[candidate-review-recovered-retry-test]` [confidence: limited]: Step 5 requires a test of \"a recovered retry still leaving its receipt\" for \"proposal and for each review phase\". Candidate review has no rejected-then-retried path, so this test cannot be written for the review phases. In `roadmap_candidate_review.py`, the question phase makes one call. The replacement phase's second call follows an accepted expansion request, not a rejection. Every `response-rejected` result returns terminally into `_finish_log`. Only proposal retries after a rejection (`roadmap_candidate_run.py`, attempt 1 \u2192 2). The Testing section's \"in `detail` and the candidate helper\" is correct as written, so Step 5 is the site that over-claims.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `model_failure_receipt`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `parse_failure`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `propose_references`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `propose_steps`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 2 \"In roadmap_candidate_run.py, replace the inline durable_write_bytes failure write in record_candidate_failure_diagnostics (near line 2142) with store_model_response_sidecar. That helper also serves candidate review, whose _finish_log calls it, so one change migrates both producers. The helper owns a receipt_identity that includes the logger run_id, so a later failure never replaces the file an earlier receipt names. The response_capture values map onto the shared four-value vocabulary, taken from the sidecar result where one exists - stored becomes written, unavailable becomes write-failed - and the terminal row's not-applicable (no reply, so no sidecar call) becomes no-response. candidate_failure_diagnostic_extras defaults a present reply to write-failed until the write result is known, so the terminal row never reads written for a write that did not complete. The helper keeps its interrupt-safe best-effort behavior around the sidecar write and the parse_failure row, so an interrupt during the write still lets the caller record the real terminal outcome. This is the only place plan_tool/ reads or writes the private vocabulary. The other durable_write_bytes calls in this module (admission records) are not touched. Tests update the stored/unavailable assertions at the parse_failure rows (near lines 898, 967, 1003, 3087), pin that the sidecar lands under the shared leaf's path, assert two failures leave two files, assert an interrupt during the write still records the terminal outcome, and add a candidate-review case through _finish_log showing the same sidecar and vocabulary.\" carries refactor verb(s) ['inline'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO [confidence: limited]: Steps 1 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/create.py', 'tests/test_create.py']).\n- INFO [confidence: limited]: Steps 2 and 5 are dependency-adjacent and touch the identical file set (['plan_tool/roadmap_candidate_run.py', 'tests/test_roadmap_candidate_review.py', 'tests/test_roadmap_candidate_run.py']).\n\n### Suggested next steps\n\n- Close the 3 conceptual-correctness gap(s) above through a session-directed edit to the plan body (the non-blocking completeness gaps stay informational until a detail bundle exists).\n- `plan-tool completeness-audit model-failure-receipts-producers --iterate` \u2014 3 blocking gap(s) open \u2014 re-auditing unchanged text reproduces this result \u2014 triage the saved report's findings, correct them in a session-directed edit, commit, then re-audit the changed snapshot; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-d952b6d1",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "The plan says the candidate helper captures every rejected reply and that a recovered retry still leaves a receipt there",
+      "body": "The plan says the candidate helper captures every rejected reply and that a recovered retry still leaves a receipt there. At HEAD, `record_candidate_failure_diagnostics` runs only on terminal paths: `roadmap_candidate_run.py` calls it at the two terminal proposal sites, and `roadmap_candidate_review._finish_log` calls it only when `result.outcome != \"stored\"`. `_finish_log` also passes `response_text=None` when `response_accepted` is true. A first reply that was rejected and then recovered by a retry is therefore never seen by the helper, so there is no sidecar, no `parse_failure` row and no receipt. Sites that claim otherwise:\n  - plan body Architecture bullet \"A receipt covers a rejected reply that is captured today\" (\"`detail` and the candidate helper capture every rejected reply they receive\");\n  - plan body Testing (\"a recovered attempt (rejected, then accepted on retry) still leaves its receipt in `detail` and the candidate helper\");\n  - step 5 test list (\"a recovered retry still leaving its receipt\");\n  - plan body Acceptance criteria (\"every rejected reply in `detail`, candidate proposal and candidate review\");\n  - plan body Architecture bullet \"Candidate proposal and candidate review share one helper\" (\"a failed or interrupted capture never prevents the real terminal outcome\").\n  The claim holds for `detail`, whose parse-retry loop logs each rejected parse. The plan also says \"No producer gains a new capture point\", and the step 5 test is unsatisfiable under that rule. Candidate stays terminal-only, as `create` stays first-attempt-uncaptured. HEAD is authoritative; the plan text is the side to correct.",
+      "suggested_action": "Narrow the candidate claim to terminal rejections: keep the recovered-retry receipt for `detail` only, and drop the candidate recovered-retry test from step 5, the Testing section and the Acceptance criteria wording. Add a line saying a recovered candidate retry stays uncaptured, like `create`'s first-attempt rejection.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "recovered-attempt-receipt",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "The plan promises a receipt for a recovered rejection in a producer that does not capture one today, so the promised property cannot hold without adding a capture point the plan forbids."
+    },
+    {
+      "id": "plan-plan-correctness-a48f835b",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The plan states one rule for when `parse_failure` is emitted. Architecture \"Emission order\": \"`parse_failure` (where it ",
+      "body": "The plan states one rule for when `parse_failure` is emitted. Architecture \"Emission order\": \"`parse_failure` (where it does today, which is only when the file was written)\". Risks: \"the row appears only when the file was written, as today\". Step 2 and the Acceptance criteria also say the candidate row reports `write-failed`. At HEAD the candidate helper emits the row unconditionally, with `failure_path=\"\"` and `response_capture=\"unavailable\"` when the write fails. Only `create` gates the row on `dump is not None`. The two producers differ, and an implementer can read the Risks rule as covering the candidate helper. That reading drops its `write-failed` row, which the acceptance criterion requires. It also makes the agreement check in step 5 (\"agreement check between the receipt and the `parse_failure` row\") undefined when the write fails. State the rule per producer: `create` emits the row only on a written file; the candidate helper emits it always, with an empty `failure_path`. Do the same for `detail`, whose behavior step 4 leaves unstated.",
+      "suggested_action": "Replace the single \"only when the file was written\" statement in Architecture \"Emission order\" and Risks with a per-producer rule (`create`, `detail`, candidate helper). Define the receipt/row agreement check for the write-failed case in step 5.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "parse-failure-row-emission-rule",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-ec1d9225",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 5 requires a recovered-retry test \"for proposal and for each review phase\", which cannot be written. The question a",
+      "body": "Step 5 requires a recovered-retry test \"for proposal and for each review phase\", which cannot be written. The question and replacement phases in `roadmap_candidate_review.py` reach the helper only through `_finish_log` on a terminal non-stored outcome. A recovered attempt returns \"stored\" and skips the diagnostics call. Drop the recovered-retry test from step 5 for proposal and both review phases.",
+      "suggested_action": "Remove the recovered-retry clause from step 5's tests. Replace it with a test that a terminal rejection after retries leaves exactly one receipt, from the last rejected reply.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "candidate-review-recovered-retry-test",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-ec1d9225",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 5 requires a test of \"a recovered retry still leaving its receipt\" for \"proposal and for each review phase\". Candid",
+      "body": "Step 5 requires a test of \"a recovered retry still leaving its receipt\" for \"proposal and for each review phase\". Candidate review has no rejected-then-retried path, so this test cannot be written for the review phases. In `roadmap_candidate_review.py`, the question phase makes one call. The replacement phase's second call follows an accepted expansion request, not a rejection. Every `response-rejected` result returns terminally into `_finish_log`. Only proposal retries after a rejection (`roadmap_candidate_run.py`, attempt 1 \u2192 2). The Testing section's \"in `detail` and the candidate helper\" is correct as written, so Step 5 is the site that over-claims.",
+      "suggested_action": "Limit Step 5's recovered-retry test to candidate proposal. For each review phase, require a test that the terminal rejection leaves one receipt. The earlier `[recovered-attempt-receipt]` finding is resolved. Candidate proposal calls the helper at the attempt-1 rejection (`roadmap_candidate_run.py`, near line 1611), so a recovered retry already leaves a receipt, and Step 5 covers that case.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "candidate-review-recovered-retry-test",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": true,
+    "passes_used": 3,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 3,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "no-qualified-current-evidence",
+    "stage": "bare",
+    "coverage": "unconfirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "d24a5edf45fd0f3f4f8bb32b4ed501afca433b0b3df93b24d5938773ad652aaa",
+      "detail_bundle_digest": "401261a7730a9e93714c5503d4b3a83b136bad81121e5ffd9dd557e4d6dc7c98",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/01-replace-create-py-private-dump-failed.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/02-roadmap-candidate-run-py-replace-inline.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-wherever.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 5,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/05-emit-model-failure-receipt-inside.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 6,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/06-update-operator-facing-docs-records.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "5ba364c420356f646cb32732a1d45e262672b43d30bae2216a85a1fa7d425a01",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 6,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.2,
+    "satellite_ratio": 0.16666666666666666,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
