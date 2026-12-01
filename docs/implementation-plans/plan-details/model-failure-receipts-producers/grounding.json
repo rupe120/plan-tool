@@ -1,0 +1,22 @@
+{
+  "plan_slug": "model-failure-receipts-producers",
+  "grounded_at": "2026-12-01T04:05:47Z",
+  "plan_fingerprint": "73632f45593247036dea68becebfe2a25a0d9cdc8630e96e5858f73868431c91",
+  "code_fingerprint": {
+    "BACKLOG.md": "d2d69e9ac157f47950319a3c1b3c71570689c8f562d4a6a715fa6c6bc650894d",
+    "BUG_BACKLOG.md": "08545112889e5b091c4b7b7b9ff7719239cea061fb6218ecd277ab3e18e005d8",
+    "DATA_CONTRACT.md": "716bb791719f751357b18aadd7f3c0369971fe7e6cd4efb47e3d416c040e4359",
+    "RUNBOOK.md": "4981a982d98b708c8532e0136f580cb05942833d7b672e460a401fb02d6d36cf",
+    "docs/OPERATIONS.md": "afb8f4356f9c288f02637d55612171b976e6016fc2ac9cae11f70ce119bb035e",
+    "plan_tool/create.py": "50c5249a8b155661e54ed5e4fd2e795e4f56826cf2235fc27890b14f953bd499",
+    "plan_tool/detail.py": "42af9f9f358ce462906b181b4c9f6ff56ff3fadec1527240361f1d094ca540bf",
+    "plan_tool/roadmap_candidate_review.py": "e5e268dc1d5f430c85914d1e096744d32a47474ae395fbc685adfb53c36f857c",
+    "plan_tool/roadmap_candidate_run.py": "bb693d9af2f9adc26c21332d729b39fa5a908845c779e68ada49d2301902ab13",
+    "tests/test_create.py": "80a106e70963f0de75c7ceb6c03593d24ffeab01f7f4de57d9fc2413d6cf0b06",
+    "tests/test_detail.py": "513ebc4af5f95880450e22f0edf2e61ed2b20a834e3d95836b975362b826baf1",
+    "tests/test_roadmap_candidate_review.py": "d1cdad80ea84a6e9397e908ab465239da4920994de0e4efac85d55ccf62c061e",
+    "tests/test_roadmap_candidate_run.py": "c6cbf5004634047675d19455d5b20c27fad64081e08b0791a7d16fc3818f5814"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}
