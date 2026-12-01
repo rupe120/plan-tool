@@ -2117,7 +2117,7 @@ def test_review_receipt_agrees_with_the_parse_failure_row_and_carries_no_failure
 def test_review_receipt_write_failed_matches_row_with_empty_failure_path(
     tmp_path, monkeypatch: pytest.MonkeyPatch, phase: str
 ) -> None:
-    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", _fail_review_sidecar_write)
+    monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", _fail_review_sidecar_write)
 
     result, reply, _log, events = _rejected_review(tmp_path, monkeypatch, phase)
 

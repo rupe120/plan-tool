@@ -2155,9 +2155,6 @@ def record_candidate_failure_diagnostics(
             raw_response=response_text,
         )
         response_capture = sidecar.outcome.value
-        failure_path = (
-            sidecar.path.relative_to(logger.repo_root).as_posix() if sidecar.path is not None else ""
-        )
     except BaseException:
         # Best-effort by contract: a write failure — including a second
         # KeyboardInterrupt landing here — must not stop the caller's
@@ -2168,8 +2165,12 @@ def record_candidate_failure_diagnostics(
             digest=digest,
             response_bytes=len(raw),
         )
-        failure_path = ""
         response_capture = ModelResponseSidecarOutcome.WRITE_FAILED.value
+    # Outside the write-failure handler: a written sidecar stays `written`. The path comes
+    # from `logger.repo_root`, so it is always beneath it.
+    failure_path = (
+        sidecar.path.relative_to(logger.repo_root).as_posix() if sidecar.path is not None else ""
+    )
 
     # Separate guard from parse_failure so one failing does not skip the other.
     # `reason` is the closed `outcome` token, never failure_detail prose.

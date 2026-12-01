@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from plan_tool.fileio import atomic_write_bytes
+from plan_tool.fileio import durable_write_bytes
 
 
 class ModelResponseSidecarOutcome(str, Enum):
@@ -68,7 +68,7 @@ def store_model_response_sidecar(
         / f"{receipt_identity}.txt"
     )
     try:
-        atomic_write_bytes(destination, payload)
+        durable_write_bytes(destination, payload)
     except OSError:
         return ModelResponseSidecarResult(
             ModelResponseSidecarOutcome.WRITE_FAILED,

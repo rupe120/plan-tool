@@ -7,7 +7,7 @@ lost the moment the process exits. This module writes that traceback to
 a file under ``<repo_root>/.plan-tool/crashes/<label>/`` so it survives
 for a bug report or a debugging pass.
 
-Mirrors the conventions of ``plan_tool.create._dump_failed_response``:
+Mirrors the conventions of ``plan_tool.model_response_sidecar.store_model_response_sidecar``:
 
 - best-effort — never raises; returns ``None`` on any I/O error so a
   failure to *log* a crash can't escalate into a second crash,

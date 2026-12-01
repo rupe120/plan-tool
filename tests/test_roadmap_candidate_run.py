@@ -938,7 +938,7 @@ def test_candidate_rejection_marks_a_missing_response_receipt_without_masking_th
     def fail_receipt_write(path, data: bytes) -> None:
         raise OSError("receipt disk unavailable")
 
-    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", fail_receipt_write)
+    monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", fail_receipt_write)
     response = '{"delta":{"operations":[]}} candidate response secret'
 
     result = roadmap_candidate_run.run_initial_candidate_proposal(
@@ -971,7 +971,7 @@ def test_a_second_interrupt_during_receipt_capture_does_not_swallow_the_terminal
     def interrupt_receipt_write(path, data: bytes) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", interrupt_receipt_write)
+    monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", interrupt_receipt_write)
     response = '{"delta":{"operations":[]}} candidate response secret'
 
     result = roadmap_candidate_run.run_initial_candidate_proposal(
@@ -1158,7 +1158,7 @@ def test_candidate_receipt_write_failed_matches_row_with_empty_failure_path(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _seed_batch_ledger(tmp_path, monkeypatch)
-    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", _fail_sidecar_write)
+    monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", _fail_sidecar_write)
 
     _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
 
@@ -1174,7 +1174,7 @@ def test_sidecar_failure_does_not_change_the_candidate_outcome(
 ) -> None:
     _seed_batch_ledger(tmp_path, monkeypatch)
     ok = _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
-    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", _fail_sidecar_write)
+    monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", _fail_sidecar_write)
 
     failed = _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
 
