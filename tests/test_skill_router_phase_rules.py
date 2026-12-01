@@ -67,6 +67,7 @@ PHASES = {
     ),
 }
 MODEL_SELECTION = "which-model-to-run-a-subcommand-with"
+DEFEND_EVERY_ARTIFACT = "defend-every-artifact"
 
 
 def _router(backend: str) -> str:
@@ -108,6 +109,16 @@ def test_each_phase_row_links_every_section_and_carries_its_checklist(backend: s
         assert linked == list(expected_links), f"{backend} {phase} row links {linked}"
         for sentence in sentences:
             assert sentence in row, f"{backend} {phase} row lost: {sentence}"
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_router_points_to_defend_every_artifact_above_the_phase_table(backend: str) -> None:
+    """Every phase creates artifacts, so the pointer sits above the table, once, like the
+    model-selection pointer; a router that drops it leaves a phase free to skip the rule."""
+    section = phase_section(_router(backend), backend)
+    assert section.count(f"DIRECTIVES.md#{DEFEND_EVERY_ARTIFACT})") == 1
+    assert section.index(DEFEND_EVERY_ARTIFACT) < section.index("| Phase |")
+    assert DEFEND_EVERY_ARTIFACT in anchors(DIRECTIVES.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
