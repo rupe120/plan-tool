@@ -924,6 +924,7 @@ not include them.
 - **Approach:** `plan-tool` — this is a multi-module persistence contract with
   several immutable record shapes. It must not become a general journal
   ownership framework, repair command, or legacy-writer migration.
+- **Route:** plan · **Readiness:** ready · **Tier:** architect.
 - **Origin:** 2026-09-01 code-review findings 2 and 4 for
   `roadmap-immutable-candidate-versions`; the same review found the narrow
   root and feedback-reopen recovery defects that were fixed in the current
@@ -969,6 +970,7 @@ not include them.
 - **Approach:** `plan-tool` — this changes the shared full-roadmap gate
   evaluator every candidate promotion runs through; needs its own audited
   plan rather than a bundled fix inside an unrelated feature.
+- **Route:** plan · **Readiness:** ready · **Tier:** architect.
 - **Origin:** 2026-09-18, found by the bare-plan completeness audit round 3
   for `roadmap-decision-settlement` (BUG_BACKLOG "Approved roadmap
   decisions cannot transition from `pending` to `settled`") while designing
@@ -1004,6 +1006,8 @@ not include them.
 - **Approach:** direct for the documentation correction; `plan-tool` if a
   confirmed un-settle route is built, since it is a new narrow lifecycle
   action with its own refusal surface, not a doc fix.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+- **Escalate to plan if:** a confirmed un-settle route is built (a new lifecycle action with its own refusal surface).
 - **Origin:** 2026-09-18, `roadmap-decision-settlement` bare-plan audit
   round 6, finding `unsettle-hand-edit-instructions`. That plan defers
   building an un-settle route (BACKLOG-worthy on its own, not filed here
@@ -1043,6 +1047,7 @@ not include them.
   a foundational module several other features depend on; even though the
   change is additive, it needs its own audited plan rather than a bundled
   fix inside an unrelated feature's code-review pass.
+- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
 - **Origin:** 2026-09-18, `roadmap-decision-settlement` post-run
   `/code-review` round 4 (re-confirmed round 7). No live trigger without
   actual on-disk corruption of a stored version member; deferred rather
@@ -1075,6 +1080,7 @@ not include them.
 - **Approach:** `plan-tool` — touches the shared internal-consistency
   exception contract and the CLI's top-level error handler, not scoped to
   one file.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
 - **Origin:** 2026-09-18, `roadmap-decision-settlement` post-run
   `/code-review` round 7. Requires a narrow race (an out-of-band artifact
   edit between the initial candidate build and the post-receipt recheck)
@@ -1118,6 +1124,7 @@ not include them.
 - **Approach:** `plan-tool` — touches a documented cross-file contract
   (`ROADMAP_FORMAT.md`) plus `run_roadmap`/`cmd_roadmap`, not scoped to one
   file.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
 - **Origin:** 2026-09-21, `/code-review high` round 2 of the
   `unpushed-main` code review. Predates this ledger's
   entire reviewed range (present in `origin/main` already); surfaced by
@@ -1160,6 +1167,7 @@ not include them.
 - **Approach:** direct, but needs a design decision on the "refused"
   vs. "errored" boundary for this specific exception at this nesting
   level.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** 2026-09-02 `/code-review` gap-sweep on the
   `RoadmapWriterGuardError` normalization diff.
 
@@ -1192,6 +1200,7 @@ not include them.
   that with a test that runs the failing order in a fresh interpreter.
 - **Approach:** direct once the failing order is reproduced; an
   investigation until then.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
 - **Disposition:** deferred by user direction, 2026-11-04; no initialization
   change is selected. Reopen with the exact failing node/traceback, preceding
   worker test sequence, and interpreter/dependency versions, then reproduce
@@ -1227,6 +1236,7 @@ not include them.
   (`roadmap_artifacts.py`) with its own callers to check.
 - **Approach:** direct, low priority — wasted work only, no behavioral
   change.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 - **Origin:** 2026-09-02, `/code-review high HEAD~2..HEAD` on the
   `seed-source-references-fallback` sweep.
 
@@ -1263,6 +1273,7 @@ not include them.
   chased into a bigger redesign.
 - **Approach:** direct, once a design exists that distinguishes the two
   cases above; needs a design decision first, not just an implementation.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** 2026-09-02/03, `/code-review high` rounds 2, 3, and 4 on the
   fence-guard-class fix.
 
@@ -1287,7 +1298,8 @@ not include them.
   refusal reaches the CLI as one named line rather than a raw validation dump
   (the ledger runner names the row for migration only).
 - **Approach:** `direct` — small, one validator plus its tests. Readiness
-  `decision-needed` on the load-compatibility question above; Tier `beginner`.
+  waits on the load-compatibility question above.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** 2026-09-23, `/code-review high` pass 4 of the
   `roadmap-versioned-feedback-revision-chain` review.
 
@@ -1320,7 +1332,8 @@ not include them.
   path is never part of a stack and can stay), and pin it with one test that makes a lower candidate fail to parse
   and asserts the "underivable" refusal at `_stack_is_structural` and the unknown (`None`) result at
   `_selected_promotion_is_structural`.
-- **Approach:** `direct` — one tuple entry and one test. Readiness `ready`; Tier `beginner`.
+- **Approach:** `direct` — one tuple entry and one test.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 - **Origin:** 2026-09-24, `/code-review high` pass 2 of the
   roadmap stack-aware approval review (finding P2.1, low, PLAUSIBLE), deferred by the
   owner.
@@ -1347,6 +1360,7 @@ not include them.
   appear in the one correction.
 - **Deliberately not:** widening the retry budget, or repairing any of these at parse time.
 - **Approach:** `direct` — one pre-pass extension and one test. Readiness `ready`.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 - **Origin:** 2026-09-27, `/code-review high` pass 1 of the
   roadmap candidate envelope diagnostics review (findings P1.3 and P2.2, low, PLAUSIBLE),
   deferred.
@@ -1389,6 +1403,7 @@ not include them.
   seal that is neither the active replacement nor already promoted.
 - **Approach:** `plan-tool` or `direct`, owner's call once scoped — larger than
   the structural fix it parallels.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
 - **Origin:** `/code-review high` on `run/roadmap-candidate-row-prose-amendments`,
   2026-09-29, traced (not empirically reproduced) and confirmed by reading
   `promote_review_seal`'s release step alongside `_load_reviewed_batch_candidate`
