@@ -179,6 +179,7 @@ steps:
     4: detail's receipt is final.
     5: the candidate helper's receipt and vocabulary, shared by proposal and review,
       are final.
+  detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/06-update-operator-facing-docs-records.md
   description: 'Update the operator-facing docs and records: DATA_CONTRACT.md § ModelFailureReceipt
     lists the four producers; RUNBOOK.md and docs/OPERATIONS.md describe the new create
     and candidate-run sidecar file names and the receipt alongside the unchanged parse_failure
