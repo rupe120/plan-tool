@@ -138,11 +138,19 @@ steps:
     this one emission serves proposal and review, in the question and replacement
     phases alike. The emission keeps the helper's interrupt-safe best-effort guard, so
     a failed or interrupted receipt write never prevents the terminal outcome from
-    being recorded. Tests cover, for proposal and for each review phase, one receipt
-    per rejection, the disposition, no response text in the JSONL, an unchanged
-    outcome on sidecar failure, a recovered retry still leaving its receipt, an
-    interrupt during the write or emission still recording the terminal outcome, and
-    an agreement check between the receipt and the parse_failure row. A candidate
+    being recorded. Candidate proposal calls the helper after every rejected attempt,
+    so a rejected attempt 1 that attempt 2 recovers still leaves its receipt; candidate
+    review reaches the helper only through _finish_log on a terminal non-stored
+    outcome, because no review phase retries after a rejection. The helper emits the
+    parse_failure row whenever a reply exists, with an empty failure_path and
+    response_capture write-failed when the write fails. Tests cover, for proposal, one
+    receipt per rejected attempt including a recovered attempt 1, and for each review
+    phase, a terminal rejection leaving exactly one receipt from the last rejected
+    reply; and for both, the disposition, no response text in the JSONL, an unchanged
+    outcome on sidecar failure, an interrupt during the write or emission still
+    recording the terminal outcome, and an agreement check between the receipt and the
+    parse_failure row, including the write-failed case (receipt write-failed, row
+    failure_path empty). A candidate
     failure with no reply keeps today's behavior and emits neither a receipt nor a
     parse_failure row (the helper returns early); a test pins that and the terminal
     row's response_capture reading no-response.
