@@ -88,7 +88,7 @@ steps:
     receipt is emitted after the sidecar write and before the return, only when a run
     logger is set and a repo root and slug exist; its disposition is the shared leaf''s
     result (written, or write-failed when the write fails). The existing parse_failure
-    row is unchanged, so it is still emitted only when the file was written.
+    row is unchanged: create emits it only when the file was written.
     propose_references emits only where a run_logger already exists (BACKLOG #332
     stays separate). No raw text goes into the JSONL, no fifth disposition is added,
     and the reason string stays create-owned. Each producer calls run_logger.model_failure_receipt
@@ -111,7 +111,8 @@ steps:
     2910). _log_parse_failure keeps its sidecar result private today and returns only
     the written path, so it is changed to return the ModelResponseSidecarResult, and
     the retry loop derives the parse_failure row's failure_path from that result and
-    builds the receipt from it. The sidecar file name and the parse_failure row's fields
+    builds the receipt from it. The row is emitted whenever a run logger is set, with
+    an empty failure_path when the write fails, exactly as today. The sidecar file name and the parse_failure row's fields
     (including raw_bytes) stay unchanged, so the documented cat .plan-tool/parse-failures/<slug>/...
     examples remain valid. Tests in tests/test_detail.py cover one receipt per rejected
     parse, the disposition mapping (written, write-failed), no response text in the
@@ -252,12 +253,16 @@ Decisions a later reader must not re-litigate:
 - **A receipt covers a rejected reply that is captured today.** `create` captures
   three: the terminal `propose_steps` failure, the discarded soft-rejection repair, and
   `propose_references`' repaired response; a first-attempt rejection that the repair
-  recovers is not captured and stays that way. `detail` and the candidate helper
-  capture every rejected reply they receive. No producer gains a new capture point.
+  recovers is not captured and stays that way. `detail` logs every rejected parse,
+  including one a retry later recovers. Candidate proposal calls the candidate helper
+  after every rejected attempt, so a recovered attempt 1 is captured; candidate review
+  reaches the helper only on a terminal rejection, because no review phase retries
+  after one. No producer gains a new capture point.
 - **Emission order.** A producer classifies the failure, attempts the sidecar write,
-  then emits `parse_failure` (where it does today, which is only when the file was
-  written) and the receipt (whenever a run logger and a sidecar identity exist) before
-  it retries or returns. `create`'s `propose_references` path emits only where a run logger
+  then emits `parse_failure` (where it does today: `create` only when the file was
+  written; `detail` and the candidate helper whenever a reply exists, with an empty
+  `failure_path` when the write fails) and the receipt (whenever a run logger and a
+  sidecar identity exist) before it retries or returns. `create`'s `propose_references` path emits only where a run logger
   already exists; installing one is #332. A sidecar write failure is diagnostic only and never changes the
   command's real outcome.
 - **Order of work.** First move `create`'s dump and the candidate run's inline write
@@ -329,8 +334,10 @@ See the `steps:` block in the frontmatter.
   names a path that does not exist. Mitigation: the emission order above, with the
   sidecar result supplying the path and disposition.
 - **`parse_failure` and the receipt disagree** about the same failure. Mitigation:
-  both derive from the same sidecar result in the same branch; the row appears only
-  when the file was written, as today, and the receipt carries `write-failed` otherwise.
+  both derive from the same sidecar result in the same branch, and each producer keeps
+  its own row rule (`create` writes the row only for a written file, `detail` and the
+  candidate helper always, with an empty path on failure) while the receipt carries
+  `write-failed` whenever the write fails.
 - **A sidecar file name change breaks an operator's saved command.** The documented
   `cat .plan-tool/parse-failures/<slug>/...` examples name the `detail` file shape,
   which this effort does not change; `create` and candidate-run names do change and
@@ -344,7 +351,8 @@ exactly one receipt whose sidecar disposition matches what happened (`written` o
 holds none of its text; two failures for the same slug leave two files; a write
 failure or an interrupt during capture leaves the command's recorded outcome
 unchanged; and a recovered attempt (rejected, then accepted on retry) still leaves
-its receipt in `detail` and the candidate helper. `create` is checked at the three
+its receipt in `detail` and in candidate proposal; candidate review is checked at its
+terminal rejections, since no review phase retries after a rejection. `create` is checked at the three
 rejections it captures today, `propose_references` only where a run logger exists, and
 a first-attempt rejection that `create`'s repair recovers still emits nothing. A
 mutation that drops a producer's receipt, or writes through the old private helper,
@@ -354,9 +362,10 @@ must turn one of these red.
 
 - A rejected reply that `create` captures today (the terminal `propose_steps` failure,
   the discarded soft-rejection repair, and `propose_references` where a run logger
-  exists), and every rejected reply in `detail`, candidate proposal and candidate
-  review, emits one `model_failure_receipt` with the sidecar disposition and, when
-  written, the repository-relative path. A candidate failure with no reply emits none.
+  exists), every rejected parse `detail` logs, every rejected candidate proposal
+  attempt, and every terminal candidate review rejection emits one
+  `model_failure_receipt` with the sidecar disposition and, when written, the
+  repository-relative path. A candidate failure with no reply emits none.
 - A later failure for the same slug never replaces a file an earlier receipt names.
 - No raw response text appears in the run-log JSONL for any of the four producers.
 - `create` and the candidate run no longer carry a private raw-dump implementation.
