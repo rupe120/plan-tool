@@ -256,6 +256,8 @@ def test_create_plan_signature_is_exact() -> None:
         (None, True, False, False, False),
         (True, False, False, False, True),
         (False, True, False, True, False),
+        (True, True, True, True, False),
+        (True, False, True, False, False),
     ],
 )
 def test_concept_review_interactivity_is_explicit_or_derived_from_the_real_terminal(
@@ -275,6 +277,45 @@ def test_concept_review_interactivity_is_explicit_or_derived_from_the_real_termi
         create_module._concept_review_is_interactive(explicit, yes=yes, input_fn=input_fn)
         is expected
     )
+
+
+def test_create_plan_hands_an_explicit_interactive_value_to_the_concept_review(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hand-off from `create_plan` to the concept review carries the explicit value: False on
+    a terminal with a custom input function reaches the review as False (decisions stay
+    unsigned), and True reaches it as True."""
+    seen: list[bool] = []
+    real = create_module._review_create_concepts
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs["interactive"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(create_module, "_review_create_concepts", spy)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    for explicit in (False, True):
+        root = tmp_path / str(explicit)
+        (root / ".git").mkdir(parents=True)
+        out_dir = root / "plans"
+        out_dir.mkdir()
+        answers = ["", *(["defer"] * 20 if explicit else [])]
+        create_plan(
+            "demo",
+            repo_root=root,
+            output_dir_override=out_dir,
+            manifest_path=root / "manifest.json",
+            from_description="Build a thing",
+            input_fn=_queue_input(_basic_metadata_answers() + answers),
+            claude_invoker=lambda prompt: (
+                json.dumps([{"title": "Ship overview", "change_type": "refactor", "files": [], "depends_on": []}])
+                if "Propose an initial plan step-list" in prompt
+                else "[]"
+            ),
+            allow_placeholder_body=True,
+            interactive=explicit,
+        )
+    assert seen == [False, True]
 
 
 def test_review_create_concepts_unattended_keeps_proposals_unsigned() -> None:

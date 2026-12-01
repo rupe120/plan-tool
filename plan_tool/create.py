@@ -9497,10 +9497,18 @@ def _resolve_new_plan_test_command(
 def _concept_review_is_interactive(
     interactive: Optional[bool], *, yes: bool, input_fn: InputFn
 ) -> bool:
-    """An explicit ``interactive`` wins; otherwise a terminal, no ``-y`` and the real ``input``."""
+    """Whether the concept review asks a person, and so can sign off.
+
+    ``yes`` always disables it: under ``-y`` a proposed deferral stays pending and is never
+    signed. An explicit ``interactive`` can only narrow that. With none, it is a terminal, no
+    ``-y`` and the real ``input``; a caller that supplies its own ``input_fn`` on a terminal
+    gets an unsigned review unless it passes ``interactive=True``.
+    """
+    if yes:
+        return False
     if interactive is not None:
         return interactive
-    return sys.stdin.isatty() and not yes and input_fn is input
+    return sys.stdin.isatty() and input_fn is input
 
 
 def _prepare_create_plan(
@@ -11895,6 +11903,11 @@ def create_plan(
     leaves no on-disk side effects. ``budget.enabled=True`` bypasses
     the check because the convergence loop's ``apply_finding`` calls
     are the legitimate path for filling those placeholders.
+
+    ``interactive`` overrides whether the concept review asks a person (and so can sign off
+    a deferral); ``None`` derives it from a terminal, no ``-y`` and the real ``input``, and
+    ``yes`` always wins. A caller that supplies its own ``input_fn`` and wants the review
+    interactive passes ``interactive=True``.
 
     ``allow_placeholder_body: bool = False`` also bypasses the gate, for
     callers that consume the proposal (steps, change_types, dependency
