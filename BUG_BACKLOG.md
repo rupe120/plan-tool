@@ -97,23 +97,19 @@ Durable re-open conditions for retired items are recorded in
 
 ### Model-backed commands do not share one complete terminal failure receipt
 
-- **Files:** `plan_tool/run_log.py`, `plan_tool/create.py`,
-  `plan_tool/detail.py`, `plan_tool/roadmap.py`, `plan_tool/roadmap_candidate_run.py`,
-  `plan_tool/roadmap_candidate_review.py`, and their focused run-log and command tests.
-- **Symptom:** a failed model-backed command does not consistently retain the
-  facts an operator needs to diagnose it: phase, attempt, terminal outcome and
-  reason, response byte count and digest, whether a raw response receipt was
-  captured, and where that receipt lives. Existing paths use incompatible
-  combinations of `phase_end`, `parse_failure`, result prose, and raw sidecar
-  files. The narrow candidate repair will retain its own rejection evidence,
-  but `create`, `detail`, roadmap stages, and
-  candidate review will still require command-specific interpretation instead
-  of one dependable terminal record.
-- **Fix:** define one narrow, redacted terminal-failure receipt contract in
-  the shared run-log layer, then migrate each producer deliberately. It must
-  preserve the existing no-raw-JSONL rule, make a missing or failed sidecar
-  capture explicit, and keep an optional diagnostic-write failure from
-  changing the command's real outcome. Reconcile BACKLOG #332 and the discarded #217 (`docs/history/backlog-decisions.md`) rather
+- **Files:** `plan_tool/roadmap.py` (`_materialize_plan_seed`), the annotate,
+  reconcile and completeness orchestrators, and their focused run-log and
+  command tests.
+- **Symptom:** seed materialization, annotate, reconcile and completeness do
+  not retain the facts an operator needs to diagnose a failed model call:
+  phase, attempt, terminal reason, response byte count and digest, and whether
+  and where a raw reply was captured. Each needs command-specific
+  interpretation instead of one dependable terminal record.
+- **Fix:** migrate each of these producers deliberately onto the shared
+  `model_failure_receipt` and `store_model_response_sidecar`, preserving the
+  no-raw-JSONL rule, making a missing or failed sidecar capture explicit, and
+  keeping an optional diagnostic-write failure from changing the command's real
+  outcome. Reconcile BACKLOG #332 and the discarded #217 (`docs/history/backlog-decisions.md`) rather
   than creating parallel raw-response storage.
 - **Roadmap slice shipped 2026-09-21:** fresh stage authoring (`_run_stage`),
   bounded stage feedback (`_run_bounded_stage_feedback`), and local
@@ -132,23 +128,24 @@ Durable re-open conditions for retired items are recorded in
   module imports the other today; a shared helper must live in a leaf both can
   import (for example `plan_tool/model_response_sidecar.py`), not in
   `roadmap.py`, which would add a `launcher` to `roadmap` import edge.
-- **Later migration slices:** migrate `create`, `detail`, candidate flows, and
-  seed materialization deliberately. This remains the live work and prevents
-  the completed roadmap class from claiming a cross-command migration.
+- **Producer slice shipped 2026-12-01:** `create` (`propose_steps`,
+  `propose_references`), `detail`'s parse-retry loop, candidate proposal and
+  candidate review emit the shared receipt beside their unchanged
+  `parse_failure` rows. `create`'s developer-doc research receipt is emitted
+  only where a run logger exists; installing that sink is BACKLOG #332.
+- **Remaining slices:** seed materialization, annotate, reconcile and
+  completeness, each its own later plan.
 - **Not this effort:** exception classification, CLI return-code policy,
   terminal status vocabulary, template-read normalization, and interrupt
   lifecycle behavior. Interrupt lifecycle behavior is not tracked (the discarded #339, see `docs/history/backlog-decisions.md`).
 - **Approach:** `plan-tool` — this is a cross-command persistence and
-  observability contract, not a safe opportunistic refactor. Start only after
-  Seed Ingestion Routing's current create work has completed its route,
-  checkpoint, and documentation steps; keep that plan's file-backed route
-  records intact.
+  observability contract, not a safe opportunistic refactor.
 - **Seed:** `plan-seeds/roadmap-model-failure-receipts.md` defines the first
   roadmap producer slice. Later producer migrations remain here rather than
   expanding that seed.
 - **Route:** plan · **Readiness:** ready · **Tier:** architect.
-  Triaged 2026-11-30: the start condition above has cleared (Seed Ingestion Routing is archived), and
-  `plan_tool/model_response_sidecar.py` now exists as the shared leaf. `launcher.py`, `roadmap.py` and `detail.py` import it; `create.py` and the candidate flows do not. Which of those producers emit the shared receipt, beyond the roadmap slice recorded above, is not yet checked.
+  Triaged 2026-11-30: the start condition above cleared (Seed Ingestion Routing is archived), and
+  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. The remaining producers are the four named under Remaining slices.
 - **Origin:** observed 2026-09-03 while a candidate proposal completed its
   backend call but ended as `response-rejected`; its run log retained the
   outcome but not the parser reason or response evidence. The narrow candidate

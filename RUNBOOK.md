@@ -2122,6 +2122,16 @@ The raw model response is in that file; the run log carries only the
 pointer (avoids duplicating multi-KB payloads across two on-disk
 locations).
 
+`detail`, `create` and candidate runs also emit a `model_failure_receipt` beside
+each `parse_failure` row (phase, attempt, reason, response byte count and
+digest, sidecar disposition). Their sidecar names differ from the `detail`
+example: `create` writes
+`.plan-tool/parse-failures/<plan-slug>/<phase>-iter<N>-attempt<K>-<timestamp>.txt`
+and a candidate run writes
+`.plan-tool/parse-failures/<run-log-slug>/<run-id>-<phase>-attempt<K>-<digest-prefix>.txt`.
+The `parse_failure` pointer is unchanged. The sidecar files are local evidence
+read by hand with `cat`.
+
 ### 5. Clean up when you're done
 
 Run logs accumulate; 30 days is the recommended retention cliff

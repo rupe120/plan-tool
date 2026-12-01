@@ -6,7 +6,7 @@ intent: A rejected model response in `create`, `detail`, candidate proposal and 
   `plan-tool run` already emit, backed by the one shared sidecar owner, so an operator
   reads one record shape for these four producers instead of a different raw-dump
   convention per command.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -191,7 +191,7 @@ steps:
     5: the candidate helper's receipt and vocabulary, shared by proposal and review,
       are final.
   detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/06-update-operator-facing-docs-records.md
-  status: current
+  status: done
   description: 'Update the operator-facing docs and records: DATA_CONTRACT.md § ModelFailureReceipt
     lists the four producers; RUNBOOK.md and docs/OPERATIONS.md describe the new create
     and candidate-run sidecar file names and the receipt alongside the unchanged parse_failure

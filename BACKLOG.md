@@ -1306,6 +1306,7 @@ working straight down the tiers.
     artifact separately.
 - **Dependencies:** related to the developer-doc research parse-failure bug in
   `BUG_BACKLOG.md`; neither item blocks the other.
+- **Cross-reference:** `create`'s `propose_references` already emits `model_failure_receipt` where a run logger exists (shipped 2026-12-01, `BUG_BACKLOG.md` receipts entry); this entry still owns installing the sink so one always exists.
 - **Approach:** `plan-tool` — a narrow observability change across create and
   shell/run-log integration, with contract tests.
 - **Quality:** `failure-evidence` — makes a non-happy-path model call
