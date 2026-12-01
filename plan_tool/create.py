@@ -95,7 +95,6 @@ from plan_tool.scope_fence import (
 from plan_tool.runner_detect import qualify_uv_pytest_command
 from plan_tool.shell import (
     claude_invoke,
-    shell_concept_invoker,
     suppress_prompt_budget_backstop,
 )
 from plan_tool.style import BOLD, BOLD_RED, DIM, color_enabled, paint, tool, warn
@@ -9495,6 +9494,15 @@ def _resolve_new_plan_test_command(
     return operator_command
 
 
+def _concept_review_is_interactive(
+    interactive: Optional[bool], *, yes: bool, input_fn: InputFn
+) -> bool:
+    """An explicit ``interactive`` wins; otherwise a terminal, no ``-y`` and the real ``input``."""
+    if interactive is not None:
+        return interactive
+    return sys.stdin.isatty() and not yes and input_fn is input
+
+
 def _prepare_create_plan(
     slug: str,
     *,
@@ -9507,12 +9515,12 @@ def _prepare_create_plan(
     seed_body: Optional[str],
     input_fn: InputFn,
     claude_invoker: ClaudeInvoker,
-    concept_invoker: ClaudeInvoker,
     foundational_invoker: Optional[ClaudeInvoker],
     capture_scenarios: bool,
     arm: Optional[str],
     replace_on_collision: Optional[bool],
     yes: bool,
+    interactive: Optional[bool],
     resume: bool,
     budget: IterativeBudget,
     synthesize_body: bool,
@@ -10165,10 +10173,8 @@ def _prepare_create_plan(
         plan.steps,
         input_fn=input_fn,
         yes=yes,
-        interactive=(
-            sys.stdin.isatty()
-            and not yes
-            and (input_fn is input or concept_invoker is not shell_concept_invoker)
+        interactive=_concept_review_is_interactive(
+            interactive, yes=yes, input_fn=input_fn
         ),
     )
     plan = plan.model_copy(update={"steps": reviewed_steps})
@@ -11760,12 +11766,12 @@ def create_plan(
     seed_body: Optional[str] = None,
     input_fn: InputFn = input,
     claude_invoker: ClaudeInvoker = shell_claude_invoker,
-    concept_invoker: ClaudeInvoker = shell_concept_invoker,
     foundational_invoker: Optional[ClaudeInvoker] = None,
     capture_scenarios: bool = False,
     arm: Optional[str] = None,
     replace_on_collision: Optional[bool] = None,
     yes: bool = False,
+    interactive: Optional[bool] = None,
     resume: bool = True,
     budget: IterativeBudget = IterativeBudget(enabled=False),
     allow_drift: bool = False,
@@ -11909,12 +11915,12 @@ def create_plan(
         seed_body=seed_body,
         input_fn=input_fn,
         claude_invoker=claude_invoker,
-        concept_invoker=concept_invoker,
         foundational_invoker=foundational_invoker,
         capture_scenarios=capture_scenarios,
         arm=arm,
         replace_on_collision=replace_on_collision,
         yes=yes,
+        interactive=interactive,
         resume=resume,
         budget=budget,
         synthesize_body=synthesize_body,

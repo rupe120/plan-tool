@@ -214,12 +214,6 @@ def test_create_plan_signature_is_exact() -> None:
             "ClaudeInvoker",
         ),
         (
-            "concept_invoker",
-            inspect.Parameter.KEYWORD_ONLY,
-            create_module.shell_concept_invoker,
-            "ClaudeInvoker",
-        ),
-        (
             "foundational_invoker",
             inspect.Parameter.KEYWORD_ONLY,
             None,
@@ -229,6 +223,7 @@ def test_create_plan_signature_is_exact() -> None:
         ("arm", inspect.Parameter.KEYWORD_ONLY, None, "Optional[str]"),
         ("replace_on_collision", inspect.Parameter.KEYWORD_ONLY, None, "Optional[bool]"),
         ("yes", inspect.Parameter.KEYWORD_ONLY, False, "bool"),
+        ("interactive", inspect.Parameter.KEYWORD_ONLY, None, "Optional[bool]"),
         ("resume", inspect.Parameter.KEYWORD_ONLY, True, "bool"),
         (
             "budget",
@@ -250,6 +245,36 @@ def test_create_plan_signature_is_exact() -> None:
         ("run_logger", inspect.Parameter.KEYWORD_ONLY, None, "Optional[RunLoggerLike]"),
     ]
     assert signature.return_annotation == "CreateResult"
+
+
+@pytest.mark.parametrize(
+    ("explicit", "tty", "yes", "default_input", "expected"),
+    [
+        (None, True, False, True, True),
+        (None, False, False, True, False),
+        (None, True, True, True, False),
+        (None, True, False, False, False),
+        (True, False, False, False, True),
+        (False, True, False, True, False),
+    ],
+)
+def test_concept_review_interactivity_is_explicit_or_derived_from_the_real_terminal(
+    monkeypatch: pytest.MonkeyPatch,
+    explicit: bool | None,
+    tty: bool,
+    yes: bool,
+    default_input: bool,
+    expected: bool,
+) -> None:
+    """With no explicit value the review is interactive only on a terminal, without -y, with the
+    real ``input``; a caller or test that supplies its own input function states interactivity
+    outright instead of signalling it through an unrelated seam."""
+    monkeypatch.setattr("sys.stdin.isatty", lambda: tty)
+    input_fn = input if default_input else (lambda _prompt="": "")
+    assert (
+        create_module._concept_review_is_interactive(explicit, yes=yes, input_fn=input_fn)
+        is expected
+    )
 
 
 def test_review_create_concepts_unattended_keeps_proposals_unsigned() -> None:
@@ -594,12 +619,12 @@ class TestRiskProfileClassification:
                     else _ONE_STEP_JSON
                 )
             ),
-            concept_invoker=lambda _prompt: "",
             foundational_invoker=None,
             capture_scenarios=False,
             arm=None,
             replace_on_collision=replace_on_collision,
             yes=False,
+            interactive=None,
             resume=True,
             budget=create_module.IterativeBudget(enabled=False),
             synthesize_body=False,
@@ -9488,7 +9513,6 @@ class TestFromExistingSeedValidation:
                 from_description=source.read_text(encoding="utf-8"),
                 from_existing_path=source,
                 claude_invoker=invoker,
-                concept_invoker=invoker,
                 foundational_invoker=invoker,
             )
 
@@ -9521,7 +9545,6 @@ class TestFromExistingSeedValidation:
                 from_description=source.read_text(encoding="utf-8"),
                 from_existing_path=source,
                 claude_invoker=invoker,
-                concept_invoker=invoker,
                 foundational_invoker=invoker,
             )
 
@@ -18293,7 +18316,6 @@ class TestCreatePlanConceptIntegration:
                 seed_body=_CANONICAL_FULL_SEED,
                 input_fn=_queue_input(_basic_metadata_answers()),
                 claude_invoker=lambda prompt: _REF_JSON,
-                concept_invoker=lambda prompt: "not-json",
             )
 
         # A synchronization failure after the target write leaves the
@@ -18313,7 +18335,6 @@ class TestCreatePlanConceptIntegration:
         out_dir = tmp_path / "plans"
         out_dir.mkdir()
         manifest = tmp_path / "manifest.json"
-        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
         step_response = json.dumps([
             {
                 "title": "Ship overview",
@@ -18342,8 +18363,8 @@ class TestCreatePlanConceptIntegration:
                 _basic_metadata_answers() + concept_answers
             ),
             claude_invoker=claude_invoker,
-            concept_invoker=lambda prompt: "not-json",
             allow_placeholder_body=True,
+            interactive=True,
         )
 
         from plan_tool.review_persistence import compute_plan_fingerprint
@@ -18366,16 +18387,11 @@ class TestCreatePlanConceptIntegration:
         out_dir = tmp_path / "plans"
         out_dir.mkdir()
         manifest = tmp_path / "manifest.json"
-        concept_prompts: list[str] = []
         claude_prompts: list[str] = []
 
         def claude_invoker(prompt: str) -> str:
             claude_prompts.append(prompt)
             return _REF_JSON
-
-        def concept_invoker(prompt: str) -> str:
-            concept_prompts.append(prompt)
-            return "not-json"
 
         result = create_plan(
             "demo",
@@ -18386,11 +18402,9 @@ class TestCreatePlanConceptIntegration:
             seed_body=_CANONICAL_FULL_SEED,
             input_fn=_queue_input(_basic_metadata_answers()),
             claude_invoker=claude_invoker,
-            concept_invoker=concept_invoker,
         )
 
         # An un-deferred plan enriches nothing and persists no concept record.
-        assert concept_prompts == []
         assert not any("deterministic concept record" in p for p in claude_prompts)
         assert not concepts_path(result.plan_path).exists()
 
@@ -18412,16 +18426,12 @@ class TestCreatePlanConceptIntegration:
         create_plan(
             "demo",
             input_fn=_queue_input(_basic_metadata_answers()),
-            concept_invoker=lambda prompt: "not-json",
             **common,
         )
 
         result = create_plan(
             "demo",
             input_fn=_queue_input(_basic_metadata_answers()),
-            concept_invoker=lambda prompt: (_ for _ in ()).throw(
-                AssertionError("valid resume must skip enrichment")
-            ),
             replace_on_collision=True,
             **common,
         )
@@ -18457,7 +18467,6 @@ class TestCreatePlanConceptIntegration:
             from_description="build a thing",
             input_fn=_queue_input(_basic_metadata_answers()),
             claude_invoker=_iter_invoker({"n": 0}),
-            concept_invoker=lambda prompt: "not-json",
             budget=budget,
             allow_placeholder_body=True,
         )
@@ -18500,7 +18509,6 @@ class TestCreatePlanConceptIntegration:
             from_description="build a thing",
             input_fn=_queue_input(_basic_metadata_answers()),
             claude_invoker=_iter_invoker({"n": 0}),
-            concept_invoker=lambda prompt: "not-json",
             yes=True,
             allow_placeholder_body=True,
         )
@@ -18554,7 +18562,6 @@ class TestCreatePlanConceptIntegration:
             manifest_path=manifest,
             from_description="build a thing",
             claude_invoker=_iter_invoker({"n": 0}),
-            concept_invoker=lambda prompt: "not-json",
             yes=True,
             allow_placeholder_body=True,
         )
@@ -18619,7 +18626,6 @@ class TestCreatePlanConceptIntegration:
             from_description="build a thing",
             input_fn=_queue_input(_basic_metadata_answers()),
             claude_invoker=_iter_invoker({"n": 0}),
-            concept_invoker=lambda prompt: "not-json",
             yes=True,
             allow_placeholder_body=True,
         )
@@ -18646,7 +18652,6 @@ class TestCreatePlanConceptIntegration:
             seed_body=_CANONICAL_FULL_SEED,
             input_fn=_queue_input(_basic_metadata_answers()),
             claude_invoker=lambda prompt: _REF_JSON,
-            concept_invoker=lambda prompt: "not-json",
         )
 
         captured = capsys.readouterr()
