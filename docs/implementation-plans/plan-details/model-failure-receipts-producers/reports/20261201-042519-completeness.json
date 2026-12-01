@@ -1,0 +1,187 @@
+{
+  "version": 4,
+  "plan_slug": "model-failure-receipts-producers",
+  "plan_path": "docs/implementation-plans/2-model-failure-receipts-producers.md",
+  "created_at": "2026-12-01T04:25:19Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "edc3e50ec10fccf04b4c63f40eb20c1bac7b04fd44faf035a97d2001f2b71f36",
+  "code_fingerprint": {
+    "BACKLOG.md": "d2d69e9ac157f47950319a3c1b3c71570689c8f562d4a6a715fa6c6bc650894d",
+    "BUG_BACKLOG.md": "08545112889e5b091c4b7b7b9ff7719239cea061fb6218ecd277ab3e18e005d8",
+    "DATA_CONTRACT.md": "716bb791719f751357b18aadd7f3c0369971fe7e6cd4efb47e3d416c040e4359",
+    "RUNBOOK.md": "4981a982d98b708c8532e0136f580cb05942833d7b672e460a401fb02d6d36cf",
+    "docs/OPERATIONS.md": "afb8f4356f9c288f02637d55612171b976e6016fc2ac9cae11f70ce119bb035e",
+    "plan_tool/create.py": "50c5249a8b155661e54ed5e4fd2e795e4f56826cf2235fc27890b14f953bd499",
+    "plan_tool/detail.py": "42af9f9f358ce462906b181b4c9f6ff56ff3fadec1527240361f1d094ca540bf",
+    "plan_tool/roadmap_candidate_run.py": "bb693d9af2f9adc26c21332d729b39fa5a908845c779e68ada49d2301902ab13",
+    "tests/test_create.py": "80a106e70963f0de75c7ceb6c03593d24ffeab01f7f4de57d9fc2413d6cf0b06",
+    "tests/test_detail.py": "513ebc4af5f95880450e22f0edf2e61ed2b20a834e3d95836b975362b826baf1",
+    "tests/test_roadmap_candidate_review.py": "d1cdad80ea84a6e9397e908ab465239da4920994de0e4efac85d55ccf62c061e",
+    "tests/test_roadmap_candidate_run.py": "c6cbf5004634047675d19455d5b20c27fad64081e08b0791a7d16fc3818f5814"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/01-replace-create-py-private-dump-failed.md": "af8f9b5d006e97a2190b8fd11c5ba1a4740dd328064aa1d4cd1d2dc8a462188a",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/02-roadmap-candidate-run-py-replace-inline.md": "afd5f63d707b3814f81f954d5371a6f001e7b549e9dafe5c847dd36d7432990a",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-wherever.md": "87580080724fc2268666d90a4031237ad0df8a43362a5706ba428eab3e97219f",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md": "c15bb092cf8dcb48367d7a9fd441b5f354202737775cff2911c6152c797ece19",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/05-emit-model-failure-receipt-inside.md": "bdbf02beed38b3551eb17ad257e575295389f223e3ca97df6fc3212271be566e",
+    "docs/implementation-plans/plan-details/model-failure-receipts-producers/06-update-operator-facing-docs-records.md": "452c872b6e7b5e69949863986bbff7bd866aaf212dcf00362a2c81e78c195714"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Model Failure Receipts Producers\n\n`model-failure-receipts-producers` \u00b7 generated 2026-12-01T04:25:19Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[candidate-receipt-on-interrupted-write]` [confidence: limited]: Step 5 (`record_candidate_failure_diagnostics`) leaves open what a reply that is rejected, then interrupted mid-write, produces. Three places state the commitment: the Acceptance criteria, the Emission order bullet, and step 5 itself.\n  - The Acceptance criteria say every rejected candidate proposal attempt and every terminal review rejection \"emits one `model_failure_receipt`\".\n  - The Emission order bullet says the receipt is emitted \"whenever a run logger is set and a sidecar result exists\".\n  - Step 5 requires \"an interrupt during the write or emission still recording the terminal outcome\".\n  - At HEAD, `store_model_response_sidecar` catches only `OSError`. A `KeyboardInterrupt` or other `BaseException` during the write therefore leaves no sidecar result.\n  - HEAD already maps that case to `response_capture = \"unavailable\"` and still emits `parse_failure`, with the digest and byte count computed beforehand from the reply.\n  - Two readers could build different things. One skips the receipt because no result exists. The other emits a `write-failed` receipt from the digest and byte count.\n  - Step 5's agreement check between receipt and `parse_failure` covers only the `OSError` `write-failed` case. The interrupted case is untested, so the receipt and the row can disagree.\n  - Fix: State for step 5 and the Emission order bullet that an interrupted or non-`OSError` write failure is treated as `write-failed`. The receipt is still emitted from the reply's digest and byte count, under the same best-effort guard, so it agrees with the `parse_failure` row. Add that case to the agreement test.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[create-receipt-emission-conditions]` [confidence: limited]: The Acceptance criteria say a rejected reply `create` captures \"emits one `model_failure_receipt`\", with no conditions. Step 3 and the Emission order bullet add three: a run logger is set, a repo root exists, and a slug exists. `propose_references` also emits only where a logger already exists. A verifier reading only the criteria could fail the plan when `create` runs with no logger. The criteria do name the `propose_references` carve-out, but not the logger, repo-root and slug conditions for the other two sites.\n  - Fix: Add \"when a run logger, repo root and slug are present\" to the `create` clause of the first acceptance criterion, so it matches step 3 and the Emission order bullet.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-e902180f]` [confidence: limited]: The plan's `## Acceptance criteria` names `model_failure_receipt`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-6384dc61]` [confidence: limited]: The plan's `## Acceptance criteria` names `parse_failure`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-3b23433b]` [confidence: limited]: The plan's `## Acceptance criteria` names `propose_references`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-6c8527c9]` [confidence: limited]: The plan's `## Acceptance criteria` names `propose_steps`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step2-granularity-split-c353f6d2]` [confidence: limited]: Step 2 \"In roadmap_candidate_run.py, replace the inline durable_write_bytes failure write in record_candidate_failure_diagnostics (near line 2142) with store_model_response_sidecar. That helper also serves candidate review, whose _finish_log calls it, so one change migrates both producers. The helper builds its receipt_identity from the logger run_id, the sanitized phase, the attempt and a digest prefix of the reply, as today's file name is built, so no two rejected replies, within one run or across runs, share a file. The response_capture values map onto the shared four-value vocabulary, taken from the sidecar result where one exists - stored becomes written, unavailable becomes write-failed - and the terminal row's not-applicable (no reply, so no sidecar call) becomes no-response. candidate_failure_diagnostic_extras defaults a present reply to write-failed until the write result is known, so the terminal row never reads written for a write that did not complete. The helper keeps its interrupt-safe best-effort behavior around the sidecar write and the parse_failure row, so an interrupt during the write still lets the caller record the real terminal outcome. This is the only place plan_tool/ reads or writes the private vocabulary. The other durable_write_bytes calls in this module (admission records) are not touched. Tests update the stored/unavailable assertions at the parse_failure rows (near lines 898, 967, 1003, 3087), pin that the sidecar lands under the shared leaf's path, assert two failures leave two files, including two rejected attempts inside one run, assert an interrupt during the write still records the terminal outcome, and add a candidate-review case through _finish_log showing the same sidecar and vocabulary.\" carries refactor verb(s) ['inline'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO `[step1-granularity-merge-a5f5459e]` [confidence: limited]: Steps 1 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/create.py', 'tests/test_create.py']).\n- INFO `[step2-granularity-merge-9431f29b]` [confidence: limited]: Steps 2 and 5 are dependency-adjacent and touch the identical file set (['plan_tool/roadmap_candidate_run.py', 'tests/test_roadmap_candidate_review.py', 'tests/test_roadmap_candidate_run.py']).\n\n## Suggested next steps\n\n- `plan-tool completeness-audit model-failure-receipts-producers --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Model Failure Receipts Producers\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Data contract\n\n_Persisted data shapes in code and `DATA_CONTRACT.md` have drifted. Update the named contract section before treating the plan as complete._\n\n- MEDIUM `[data-contract-input-create-py]` [confidence: limited]: docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-wherever.md:## Input cites `create.py`, but code anchor path `create.py` does not exist.\n- MEDIUM `[data-contract-input-roadmap-py]` [confidence: limited]: docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md:## Input cites `roadmap.py`, but code anchor path `roadmap.py` does not exist.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[create-receipt-emission-conditions]` [confidence: limited]: The Acceptance criteria say a rejected reply `create` captures \"emits one `model_failure_receipt`\", with no conditions. Step 3 and the Emission order bullet add three: a run logger is set, a repo root exists, and a slug exists. `propose_references` also emits only where a logger already exists. A verifier reading only the criteria could fail the plan when `create` runs with no logger. The criteria do name the `propose_references` carve-out, but not the logger, repo-root and slug conditions for the other two sites.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `model_failure_receipt`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `parse_failure`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `propose_references`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `propose_steps`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 2 \"In roadmap_candidate_run.py, replace the inline durable_write_bytes failure write in record_candidate_failure_diagnostics (near line 2142) with store_model_response_sidecar. That helper also serves candidate review, whose _finish_log calls it, so one change migrates both producers. The helper builds its receipt_identity from the logger run_id, the sanitized phase, the attempt and a digest prefix of the reply, as today's file name is built, so no two rejected replies, within one run or across runs, share a file. The response_capture values map onto the shared four-value vocabulary, taken from the sidecar result where one exists - stored becomes written, unavailable becomes write-failed - and the terminal row's not-applicable (no reply, so no sidecar call) becomes no-response. candidate_failure_diagnostic_extras defaults a present reply to write-failed until the write result is known, so the terminal row never reads written for a write that did not complete. The helper keeps its interrupt-safe best-effort behavior around the sidecar write and the parse_failure row, so an interrupt during the write still lets the caller record the real terminal outcome. This is the only place plan_tool/ reads or writes the private vocabulary. The other durable_write_bytes calls in this module (admission records) are not touched. Tests update the stored/unavailable assertions at the parse_failure rows (near lines 898, 967, 1003, 3087), pin that the sidecar lands under the shared leaf's path, assert two failures leave two files, including two rejected attempts inside one run, assert an interrupt during the write still records the terminal outcome, and add a candidate-review case through _finish_log showing the same sidecar and vocabulary.\" carries refactor verb(s) ['inline'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO [confidence: limited]: Steps 1 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/create.py', 'tests/test_create.py']).\n- INFO [confidence: limited]: Steps 2 and 5 are dependency-adjacent and touch the identical file set (['plan_tool/roadmap_candidate_run.py', 'tests/test_roadmap_candidate_review.py', 'tests/test_roadmap_candidate_run.py']).\n\n### Suggested next steps\n\n- `plan-tool reconcile-plan-walk model-failure-receipts-producers` \u2014 interactively review the finding(s) the iterate loop left open.\n- `plan-tool completeness-audit model-failure-receipts-producers --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-30ac6682",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 5 (`record_candidate_failure_diagnostics`) leaves open what a reply that is rejected, then interrupted mid-write, p",
+      "body": "Step 5 (`record_candidate_failure_diagnostics`) leaves open what a reply that is rejected, then interrupted mid-write, produces. Three places state the commitment: the Acceptance criteria, the Emission order bullet, and step 5 itself.\n  - The Acceptance criteria say every rejected candidate proposal attempt and every terminal review rejection \"emits one `model_failure_receipt`\".\n  - The Emission order bullet says the receipt is emitted \"whenever a run logger is set and a sidecar result exists\".\n  - Step 5 requires \"an interrupt during the write or emission still recording the terminal outcome\".\n  - At HEAD, `store_model_response_sidecar` catches only `OSError`. A `KeyboardInterrupt` or other `BaseException` during the write therefore leaves no sidecar result.\n  - HEAD already maps that case to `response_capture = \"unavailable\"` and still emits `parse_failure`, with the digest and byte count computed beforehand from the reply.\n  - Two readers could build different things. One skips the receipt because no result exists. The other emits a `write-failed` receipt from the digest and byte count.\n  - Step 5's agreement check between receipt and `parse_failure` covers only the `OSError` `write-failed` case. The interrupted case is untested, so the receipt and the row can disagree.",
+      "suggested_action": "State for step 5 and the Emission order bullet that an interrupted or non-`OSError` write failure is treated as `write-failed`. The receipt is still emitted from the reply's digest and byte count, under the same best-effort guard, so it agrees with the `parse_failure` row. Add that case to the agreement test.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "candidate-receipt-on-interrupted-write",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-a4441b0f",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The Acceptance criteria say a rejected reply `create` captures \"emits one `model_failure_receipt`\", with no conditions. ",
+      "body": "The Acceptance criteria say a rejected reply `create` captures \"emits one `model_failure_receipt`\", with no conditions. Step 3 and the Emission order bullet add three: a run logger is set, a repo root exists, and a slug exists. `propose_references` also emits only where a logger already exists. A verifier reading only the criteria could fail the plan when `create` runs with no logger. The criteria do name the `propose_references` carve-out, but not the logger, repo-root and slug conditions for the other two sites.",
+      "suggested_action": "Add \"when a run logger, repo root and slug are present\" to the `create` clause of the first acceptance criterion, so it matches step 3 and the Emission order bullet.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "create-receipt-emission-conditions",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step3-data-contract-50f026cc",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 3,
+      "title": "Stale Input contract reference `create.py`",
+      "body": "docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-wherever.md:## Input cites `create.py`, but code anchor path `create.py` does not exist.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-create-py",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step4-data-contract-a7fa41ba",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 4,
+      "title": "Stale Input contract reference `roadmap.py`",
+      "body": "docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md:## Input cites `roadmap.py`, but code anchor path `roadmap.py` does not exist.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-roadmap-py",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 2,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 2,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "2e94a165eb0e7c83b202d83bbeb7f7d752b1a1acdfb5fa41bfb008ca382894aa",
+    "detail_bundle_digest": "a39d16ea9405ff3852be188cd482d1ef4dc79da48b54bac77a3e8c820c68d1e4",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/01-replace-create-py-private-dump-failed.md",
+        "state": "present",
+        "digest": "af8f9b5d006e97a2190b8fd11c5ba1a4740dd328064aa1d4cd1d2dc8a462188a"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/02-roadmap-candidate-run-py-replace-inline.md",
+        "state": "present",
+        "digest": "afd5f63d707b3814f81f954d5371a6f001e7b549e9dafe5c847dd36d7432990a"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-wherever.md",
+        "state": "present",
+        "digest": "87580080724fc2268666d90a4031237ad0df8a43362a5706ba428eab3e97219f"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md",
+        "state": "present",
+        "digest": "c15bb092cf8dcb48367d7a9fd441b5f354202737775cff2911c6152c797ece19"
+      },
+      {
+        "step_id": 5,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/05-emit-model-failure-receipt-inside.md",
+        "state": "present",
+        "digest": "bdbf02beed38b3551eb17ad257e575295389f223e3ca97df6fc3212271be566e"
+      },
+      {
+        "step_id": 6,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/model-failure-receipts-producers/06-update-operator-facing-docs-records.md",
+        "state": "present",
+        "digest": "452c872b6e7b5e69949863986bbff7bd866aaf212dcf00362a2c81e78c195714"
+      }
+    ],
+    "source_seed_digest": "5ba364c420356f646cb32732a1d45e262672b43d30bae2216a85a1fa7d425a01",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}
