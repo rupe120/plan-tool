@@ -51,8 +51,10 @@ steps:
   description: In roadmap_candidate_run.py, replace the inline durable_write_bytes
     failure write in record_candidate_failure_diagnostics (near line 2142) with store_model_response_sidecar.
     That helper also serves candidate review, whose _finish_log calls it, so one change
-    migrates both producers. The helper owns a receipt_identity that includes the
-    logger run_id, so a later failure never replaces the file an earlier receipt names.
+    migrates both producers. The helper builds its receipt_identity from the logger
+    run_id, the sanitized phase, the attempt and a digest prefix of the reply, as
+    today's file name is built, so no two rejected replies, within one run or across
+    runs, share a file.
     The response_capture values map onto the shared four-value vocabulary, taken from
     the sidecar result where one exists - stored becomes written, unavailable becomes
     write-failed - and the terminal row's not-applicable (no reply, so no sidecar
@@ -65,7 +67,8 @@ steps:
     other durable_write_bytes calls in this module (admission records) are not touched.
     Tests update the stored/unavailable assertions at the parse_failure rows (near
     lines 898, 967, 1003, 3087), pin that the sidecar lands under the shared leaf's
-    path, assert two failures leave two files, assert an interrupt during the write
+    path, assert two failures leave two files, including two rejected attempts inside
+    one run, assert an interrupt during the write
     still records the terminal outcome, and add a candidate-review case through _finish_log
     showing the same sidecar and vocabulary.
 - id: 3
@@ -247,9 +250,11 @@ Decisions a later reader must not re-litigate:
   `roadmap_candidate_run.py` reads or writes that field, so the mapping retires the
   private vocabulary without a compatibility shim.
 - **One identity per failure.** Each producer's `receipt_identity` includes a
-  component unique to the failure (a microsecond timestamp or the run id), so a later
-  failure for the same slug never replaces the file an earlier receipt names; the
-  shared leaf overwrites a file with the same identity.
+  component unique to the failure: a microsecond timestamp for `create` and `detail`,
+  and for the candidate helper the run id together with the phase, attempt and a digest
+  prefix of the reply, since a run id alone is not unique when one run rejects several
+  replies. A later failure for the same slug therefore never replaces the file an
+  earlier receipt names; the shared leaf overwrites a file with the same identity.
 - **Candidate proposal and candidate review share one helper.**
   `record_candidate_failure_diagnostics` is called by both, so migrating it migrates
   both. It keeps its interrupt-safe best-effort guard around the sidecar write and the
@@ -266,8 +271,9 @@ Decisions a later reader must not re-litigate:
 - **Emission order.** A producer classifies the failure, attempts the sidecar write,
   then emits `parse_failure` (where it does today: `create` only when the file was
   written; `detail` and the candidate helper whenever a reply exists, with an empty
-  `failure_path` when the write fails) and the receipt (whenever a run logger and a
-  sidecar identity exist) before it retries or returns. `create`'s `propose_references` path emits only where a run logger
+  `failure_path` when the write fails) and the receipt (whenever a run logger is set and a sidecar result exists; `create`
+  also needs a repo root and slug, because it builds its identity from them) before it
+  retries or returns. `create`'s `propose_references` path emits only where a run logger
   already exists; installing one is #332. A sidecar write failure is diagnostic only and never changes the
   command's real outcome.
 - **Order of work.** First move `create`'s dump and the candidate run's inline write

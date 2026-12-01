@@ -87,7 +87,7 @@ Every test below must be green before the step is finished. The first group chan
 **Added**
 
 - `test_candidate_failure_sidecar_lands_under_the_shared_leaf_path` (run file) — the file sits at `.plan-tool/parse-failures/<slug>/<run_id>-…txt`, holds the exact reply bytes, and `failure_path` equals its repo-relative path
-- `test_two_candidate_failures_leave_two_sidecar_files` (run file) — two failing runs for one slug leave two distinct files; the earlier receipt's `failure_path` still names its own, unchanged file (`run_id` in the identity is what guarantees this)
+- `test_two_candidate_failures_leave_two_sidecar_files` (run file) — two failing runs for one slug leave two distinct files, and two rejected attempts inside one run (attempt 1 and attempt 2, same phase) leave two distinct files; the earlier receipt's `failure_path` still names its own, unchanged file (`run_id` separates runs; the attempt and digest prefix separate rejections within a run)
 - `test_interrupt_during_sidecar_write_still_records_the_terminal_outcome` (run file) — asserts the helper's interrupt guard end to end, not only the vocabulary
 - `test_candidate_extras_default_never_claims_written_before_the_write_result` (run file) — calls `candidate_failure_diagnostic_extras` directly: present reply gives `write-failed`, no reply gives `no-response`
 - `test_candidate_review_finish_log_uses_the_shared_sidecar_and_vocabulary` (review file) — drives a rejected review reply through `_finish_log` and asserts the same sidecar path shape and `written` on both rows
