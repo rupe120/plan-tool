@@ -573,6 +573,15 @@ number for an unchanged re-run. A run with no audited revision of its own
 shows the unavailable note instead of a guess, so a displayed number is always one
 that later runs count.
 
+**Two cases checked 2026-11-30.** The number is computed from the run's audited
+revision before its report is saved. Saving rejects a revision that fails
+normalization instead of dropping it, and normalization keeps both digests of a
+valid one, so a displayed number is always the key the saved report carries.
+Sidecar filenames carry one-second precision and no revision identity, so two
+final audits of different revisions saved within the same second would overwrite
+one sidecar and undercount the round. An audit makes model calls, so a real run
+does not produce two finals in one second, and the limit is accepted.
+
 **Deliberately not in the key:** the source seed, the project context and the
 sibling plan paths. Editing one makes a saved audit stale for reuse, but it
 is not a revision of the plan or its detail, so a re-audit after only such an

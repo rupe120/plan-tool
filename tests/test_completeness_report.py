@@ -5030,7 +5030,10 @@ def test_authoring_tail_does_not_report_a_saved_v3_no_sibling_report_as_moved(
 
 # ---------- Audit round number (#547) ----------
 
-from plan_tool.completeness_report import audit_round_number  # noqa: E402
+from plan_tool.completeness_report import (  # noqa: E402
+    audit_round_number,
+    saved_audit_revision_count,
+)
 
 _ROUND_PLAN_TEXT = (
     "---\ntitle: Demo\nstatus: planning\npriority: medium\n"
@@ -5096,6 +5099,48 @@ def test_round_number_counts_distinct_revisions_including_the_current_one(
     _save_round(tmp_path, 1, _rev("a"))
     _save_round(tmp_path, 2, _rev("b"))
     assert _round(tmp_path, _rev("c")) == 3
+
+
+def test_an_audited_revision_the_save_would_normalize_away_is_refused_not_dropped(
+    tmp_path: Path,
+) -> None:
+    """The displayed round comes from the run's revision before the report is saved. A
+    revision that normalization rejects makes the save raise, so no run can show a round
+    that no later run counts because the saved copy lost its revision."""
+    _round_plan(tmp_path)
+    invalid = {**_rev("a"), "detail_grade": "not-run-grade"}
+    with pytest.raises(ValueError, match="audit_revision is not a valid captured revision"):
+        _save_round(tmp_path, 1, invalid)
+    assert saved_audit_revision_count("demo", tmp_path, tmp_path / "1-demo.md") == 0
+
+
+def test_the_saved_revision_keeps_the_key_the_run_displayed(tmp_path: Path) -> None:
+    """Normalization keeps the plan and detail-bundle digests, so a saved audit and the
+    run that saved it count as the same round."""
+    _round_plan(tmp_path)
+    revision = _rev("a", "d1")
+    shown = _round(tmp_path, revision)
+    _save_round(tmp_path, 1, revision)
+    assert shown == 1
+    assert _round(tmp_path, revision) == 1
+
+
+def test_two_final_audits_saved_in_the_same_second_share_one_sidecar_and_count_once(
+    tmp_path: Path,
+) -> None:
+    """Known limit, stated in audit.md: sidecar filenames carry one-second precision and
+    no revision identity, so two final audits of different revisions saved in the same
+    second overwrite one sidecar and the round undercounts. An audit makes model calls,
+    so two finals in one second do not occur in a real run."""
+    _round_plan(tmp_path)
+    same_second = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    for plan_digest in ("a", "b"):
+        save_review(
+            plan_slug="demo", plan_path="1-demo.md", repo_root=tmp_path,
+            report_md=plan_digest, recommendations=[], kind="completeness",
+            now=same_second, plan_fingerprint="", audit_revision=_rev(plan_digest),
+        )
+    assert saved_audit_revision_count("demo", tmp_path, tmp_path / "1-demo.md") == 1
 
 
 def test_round_number_does_not_count_a_resaved_audit_of_unchanged_input(
