@@ -17,6 +17,7 @@ from typing import Optional
 
 import pytest
 
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES
 from plan_tool.checkpoint import (
     CHECKPOINT_SCHEMA_VERSION,
     Checkpoint,
@@ -2407,6 +2408,21 @@ class TestAuthorStepWorker:
 
 @pytest.mark.integration
 class TestGenerateDetailHappyPath:
+    def test_generate_detail_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
+        self, tmp_path: Path
+    ) -> None:
+        # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
+        # no unclosed fence; the strict body parse_plan reads ends in one (see tests/test_parser.py).
+        plan_path = _write_orchestrator_plan(tmp_path)
+        plan_path.write_text(LENIENT_MISSES_STRICT_CATCHES, encoding="utf-8")
+
+        with pytest.raises(DetailError, match="unmatched opening code fence"):
+            generate_detail(
+                plan_path,
+                repo_root=tmp_path,
+                invoker=lambda _prompt: pytest.fail("backend must not run"),
+            )
+
     def test_generate_detail_rejects_unmatched_plan_before_detail_write_or_pointer_update(
         self, tmp_path: Path
     ) -> None:
@@ -12417,6 +12433,7 @@ class TestGenerateDetailIterationLoop:
         """The resume hint is computed from the step loop's own deadline, never
         a fixed number that may equal the value that just expired, and it does
         not call the no-progress deadline a wall-clock budget."""
+        from plan_tool import convergence as convergence_module
         from plan_tool import detail as detail_module
         from plan_tool.review import _claude_recommendations
 
@@ -12436,7 +12453,7 @@ class TestGenerateDetailIterationLoop:
             lambda *a, **kw: _claude_recommendations(_FINDINGS_BLOCK_TWO_OPEN),
         )
         monkeypatch.setattr(
-            detail_module, "larger_iteration_budget_seconds", fake_larger
+            convergence_module, "larger_iteration_budget_seconds", fake_larger
         )
 
         generate_detail(
@@ -12450,7 +12467,7 @@ class TestGenerateDetailIterationLoop:
             ),
         )
         err = capsys.readouterr().err
-        assert "--step 1 --iteration-budget 4242" in err
+        assert "--step 1 --iterate --force --iteration-budget 4242" in err
         assert seen == [0]
         assert "wall-clock" not in err
 

@@ -702,8 +702,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
     material ambiguity that would permit conflicting implementations) and
     completeness (no orphaned concepts, uncovered risks, or dangling
     acceptance criteria the bundle doesn't already resolve). This is the
-    *Conceptual* axis — distinct from ``detail`` (Coverage: plan ⊇ code)
-    and ``run``/``verify`` (Fulfillment: code ⊇ plan).
+    *Conceptual* axis — distinct from ``detail`` (Coverage: plan ⊇ code).
 
     Three audit verbs answer three different questions; see
     :func:`cmd_review` for the comparison table. New deterministic

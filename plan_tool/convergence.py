@@ -50,6 +50,37 @@ def larger_iteration_budget_seconds(budget_seconds: int) -> int:
     return max(2 * budget_seconds, DEFAULT_ITERATION_BUDGET_SECONDS)
 
 
+def larger_max_iterations(max_iterations: int) -> int:
+    """A ``--max-iterations`` value above ``max_iterations`` for resume hints.
+
+    Doubles the effective cap, and never returns the default itself: ``detail``
+    treats a cap equal to the default as unset and scales it back down by step
+    complexity, so a hint of exactly the default would not change the run.
+    """
+    return max(2 * max_iterations, DEFAULT_MAX_ITERATIONS + 1)
+
+
+def loop_resume_command(
+    base: str, reason: str, budget: "IterativeBudget", *, loop_flags: str = ""
+) -> str:
+    """The command that resumes a loop stopped for ``reason``, built from its budget.
+
+    ``base`` is the command up to its target (``plan-tool detail demo --step 1``);
+    ``loop_flags`` are the flags a command needs for its loop to run at all
+    (``--iterate`` where ``--iterate`` defaults off, plus ``--force`` where a
+    written body is skipped without it). The enlarged value comes from the
+    effective budget, never a fixed number that may equal the one that just ran out.
+    """
+    stop_flag = {
+        "deadline_exceeded": (
+            f"--iteration-budget {larger_iteration_budget_seconds(budget.budget_seconds)}"
+        ),
+        "max_iterations": f"--max-iterations {larger_max_iterations(budget.max_iterations)}",
+        "no_progress": "--max-stall-rounds 0",
+    }.get(reason, "")
+    return " ".join(part for part in (base, loop_flags, stop_flag) if part)
+
+
 MARGINAL_OVERLAP_THRESHOLD = 0.5
 
 # Default number of consecutive no-net-progress rounds tolerated before

@@ -70,9 +70,9 @@ from plan_tool.detail_artifacts import (
 from plan_tool.parser import (
     UnsupportedPlanFormatVersionError,
     parse_plan,
+    reject_unmatched_plan_fence,
     write_plan,
 )
-from plan_tool.scope_fence import _fenced_code_spans, _strip_frontmatter
 from plan_tool.progress import ProgressReporter, StderrReporter
 from plan_tool.locator import slug_from_filename
 from plan_tool.model_response_sidecar import store_model_response_sidecar
@@ -465,15 +465,6 @@ class RunResult:
 
 class LauncherError(Exception):
     """Raised for launcher-level problems: no runnable step, unknown step id, etc."""
-
-
-def _reject_unmatched_plan_fence(plan_path: Path) -> None:
-    text = plan_path.read_text(encoding="utf-8")
-    if _fenced_code_spans(_strip_frontmatter(text)).unmatched_opening is not None:
-        raise LauncherError(
-            f"{plan_path}: unmatched opening code fence; add a matching closing fence "
-            "before running this plan."
-        )
 
 
 def _notify_or_print(message: str, *, kind: str) -> None:
@@ -1765,7 +1756,9 @@ def run_step(
     to that same path.
     """
     if mode in MUTATING_MODES:
-        _reject_unmatched_plan_fence(plan_path)
+        reject_unmatched_plan_fence(
+            plan_path, error=LauncherError, action="running this plan"
+        )
     selected_reconcile_preflight = (
         selected_reconcile_plan_snapshot is not None
         or selected_reconcile_plan_fingerprint is not None

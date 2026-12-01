@@ -10,6 +10,7 @@ import pytest
 import yaml
 from pydantic import ValidationError as ModelValidationError
 
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES, STRICT_MISSES_LENIENT_CATCHES
 from plan_tool import (
     ChangeType,
     Plan,
@@ -28,6 +29,8 @@ from plan_tool.parser import (
     ConcurrentModificationError,
     UnsupportedPlanFormatVersionError,
     _require_supported_plan_format_version,
+    plan_has_unmatched_opening_fence,
+    reject_unmatched_plan_fence,
     parse_body_sections,
     render_plan_text,
     replace_body_sections,
@@ -2345,3 +2348,39 @@ def test_replacement_fence_boundary_safety_remains_explicit_opt_in(ignore_fenced
     updated = replace_body_sections(body, {"deferred": "new"}, ignore_fenced_code=ignore_fenced_code)
     suffix = "# Appendix\nkeep\n" if ignore_fenced_code else "# Example\nexample\n```\n# Appendix\nkeep\n"
     assert updated == "## Deferred\n\nnew\n" + suffix
+
+
+class TestPlanFenceGuardAgreesWithStrictReparse:
+    def test_unclosed_fence_in_the_strict_body_is_found_when_the_lenient_body_hides_it(self) -> None:
+        """The guard judges the body parse_plan reads, not the lenient splitter's."""
+        assert plan_has_unmatched_opening_fence(LENIENT_MISSES_STRICT_CATCHES) is True
+
+    def test_unclosed_fence_in_the_lenient_body_is_still_found_when_the_strict_body_is_balanced(self) -> None:
+        """The lenient body is what the scope-fence readers see; a plan that only they
+        read as unclosed must keep being refused, not silently lose its sections."""
+        assert plan_has_unmatched_opening_fence(STRICT_MISSES_LENIENT_CATCHES) is True
+
+    def test_balanced_plan_passes(self) -> None:
+        assert plan_has_unmatched_opening_fence("---\nname: x\n---\n\n## A\n```\nx\n```\n") is False
+
+    def test_invalid_frontmatter_keeps_the_lenient_rejection_instead_of_passing(self) -> None:
+        """No closing fence at all: the strict splitter raises, and the guard falls back to
+        the lenient body so a plan it rejected before is still rejected."""
+        assert plan_has_unmatched_opening_fence("---\nname: x\n\n## A\n```\nopen\n") is True
+        assert plan_has_unmatched_opening_fence("name: x\n\n## A\n```\nopen\n") is True
+        # Balanced fences with invalid frontmatter pass the guard; parse_plan reports the fault.
+        assert plan_has_unmatched_opening_fence("---\nname: x\n\n## A\n```\nx\n```\n") is False
+
+    def test_path_form_raises_the_callers_error_with_its_action(self, tmp_path: Path) -> None:
+        class SomeError(Exception):
+            pass
+
+        plan_path = tmp_path / "p.md"
+        plan_path.write_text(LENIENT_MISSES_STRICT_CATCHES, encoding="utf-8")
+        with pytest.raises(SomeError, match="unmatched opening code fence.*before doing the thing"):
+            reject_unmatched_plan_fence(plan_path, error=SomeError, action="doing the thing")
+
+    def test_path_form_lets_a_read_error_propagate(self, tmp_path: Path) -> None:
+        """Callers decide what an unreadable plan means; the helper does not swallow it."""
+        with pytest.raises(OSError):
+            reject_unmatched_plan_fence(tmp_path / "missing.md", error=ValueError, action="x")

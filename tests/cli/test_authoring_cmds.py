@@ -32,6 +32,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES
 from plan_tool.cli import (
     _confirm_repo_root,
     _emit_split_proposal,
@@ -1680,6 +1681,21 @@ class TestDetailJobsFlag:
         assert rc == 0
         assert calls["yes"] is True
         assert callable(calls["prompt_fn"])
+
+    def test_detail_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        calls = self._patch_capture(monkeypatch)
+        (registered_plan.plans_dir / "1-demo.md").write_text(LENIENT_MISSES_STRICT_CATCHES, encoding="utf-8")
+
+        rc = main(registered_plan.argv("detail", "demo", "--no-iterate"))
+
+        assert rc == 2
+        assert "unmatched opening code fence" in capsys.readouterr().err
+        assert "called" not in calls
 
     def test_jobs_zero_rejected(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch

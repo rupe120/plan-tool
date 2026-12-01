@@ -50,7 +50,7 @@ from plan_tool.convergence import (
     ConvergenceState,
     DEFAULT_MAX_ITERATIONS,
     IterativeBudget,
-    larger_iteration_budget_seconds,
+    loop_resume_command,
     record_iteration,
     should_continue,
     touch,
@@ -104,7 +104,6 @@ from plan_tool.scope_fence import (
     _FENCE_OPEN_RE,
     _SECTION_PLACEHOLDER_RE,
     _is_placeholder_section,
-    _strip_frontmatter,
     collapse_intent_to_one_line,
     extract_h2_sections,
     extract_plan_guardrails,
@@ -146,6 +145,7 @@ from plan_tool.parser import (
     _split_frontmatter,
     parse_body_sections,
     parse_plan,
+    reject_unmatched_plan_fence,
     split_plan_document,
     write_plan,
 )
@@ -446,14 +446,11 @@ class DetailError(Exception):
 def _reject_unmatched_plan_fence(plan_path: Path) -> None:
     """Stop detail publication before an unclosed plan fence truncates scope."""
     try:
-        text = plan_path.read_text(encoding="utf-8")
+        reject_unmatched_plan_fence(
+            plan_path, error=DetailError, action="authoring detail"
+        )
     except OSError:
         return
-    if _fenced_code_spans(_strip_frontmatter(text)).unmatched_opening is not None:
-        raise DetailError(
-            f"{plan_path}: unmatched opening code fence; add a matching closing fence "
-            "before authoring detail."
-        )
 
 
 # --- A/B prompt-mode text (combined = legacy default, split = lifted-out) ---
@@ -3991,6 +3988,12 @@ def _converge_run_grade_step_detail(
                         if reason == "converged" and open_count == 0:
                             detail_quality_clean = True
                         hints: list[str] = []
+                        resume_base = (
+                            f"plan-tool detail {plan_slug_for_iter} --step {step.id}"
+                        )
+                        # ``detail`` defaults --iterate off, and a written body is
+                        # skipped without --force.
+                        resume_flags = "--iterate --force"
                         if open_count > 0:
                             hints.append(
                                 f"  plan-tool reconcile-plan-walk "
@@ -3999,35 +4002,30 @@ def _converge_run_grade_step_detail(
                                 f"{open_count} open finding(s)"
                             )
                             hints.append(
-                                f"  plan-tool detail "
-                                f"{plan_slug_for_iter} --step {step.id} "
-                                f"--force   "
+                                f"  {resume_base} {resume_flags}   "
                                 f"# re-author this step's detail "
-                                f"from scratch"
+                                f"from scratch, with the quality loop"
                             )
                         if reason == "deadline_exceeded":
                             hints.append(
-                                f"  plan-tool detail "
-                                f"{plan_slug_for_iter} --step {step.id} "
-                                f"--iteration-budget "
-                                f"{larger_iteration_budget_seconds(state.budget.budget_seconds)}   "
-                                f"# resume with a longer no-progress deadline"
+                                f"  {loop_resume_command(resume_base, reason, state.budget, loop_flags=resume_flags)}   "
+                                f"# resume with a longer no-progress deadline "
+                                f"(re-authors the step)"
                             )
                         elif reason == "max_iterations":
                             hints.append(
-                                f"  plan-tool detail "
-                                f"{plan_slug_for_iter} --step {step.id} "
-                                f"--max-iterations 5   "
-                                f"# resume with a larger iteration cap"
+                                f"  {loop_resume_command(resume_base, reason, state.budget, loop_flags=resume_flags)}   "
+                                f"# resume with a larger iteration cap "
+                                f"(re-authors the step)"
                             )
                         elif reason == "time_budget_exceeded":
                             hints.append(
-                                f"  plan-tool detail "
-                                f"{plan_slug_for_iter} --step {step.id}   "
+                                f"  {loop_resume_command(resume_base, reason, state.budget, loop_flags=resume_flags)}   "
                                 f"# time budget reached — stopped cleanly "
-                                f"at a round boundary (this step's authored "
-                                f"detail is durable). Re-run to continue, "
-                                f"or raise --time-budget."
+                                f"at a round boundary. --force replaces this "
+                                f"step's current body and re-authors it with "
+                                f"the quality loop; raise --time-budget to let "
+                                f"it finish."
                             )
                         hint_block = (
                             "\n  What to do:\n" + "\n".join(hints)

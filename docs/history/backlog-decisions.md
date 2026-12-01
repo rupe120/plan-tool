@@ -1430,3 +1430,18 @@ Three parts are deliberately not built, none open as an entry:
   `cdk-infrastructure-and-environments` rounds 12-17 findings. Compare the
   findings the next audited infrastructure plan draws against resources it
   excepts.
+
+## Retired bug entries, 2026-11-30
+
+### `extract_h2_sections` fence-awareness defaults
+
+Retired by the owner on 2026-11-30 as not a current defect. The entry asked
+whether `scope_fence.extract_h2_sections`'s `ignore_fenced_code` and
+`strip_fenced_code` should default to on. An AST scan on that date found 18
+production call sites and all 18 pass one of them as `True`, so no caller relies
+on the default. The risk was a future caller that omits both and reintroduces the
+fenced-pseudo-heading bug class. Flipping the defaults needs a compatibility
+review of tests that exercise the plain path on purpose, which is disproportionate
+for a hypothetical caller. **Re-open when** a caller that omits both keywords is
+added, or a fenced pseudo-heading defect reaches a consumer of this function.
+

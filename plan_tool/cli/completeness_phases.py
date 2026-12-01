@@ -69,7 +69,7 @@ from plan_tool.convergence import (
     ConvergenceState,
     finding_set_delta,
     is_blocking,
-    larger_iteration_budget_seconds,
+    loop_resume_command,
     record_iteration,
     should_continue,
     touch,
@@ -2299,27 +2299,28 @@ def _run_iterate_convergence_loop(
                                 _open_diag, args.name
                             ):
                                 hints.append(f"  {_line}")
+                        # ``completeness-audit`` defaults --iterate off.
+                        _resume = f"plan-tool completeness-audit {args.name}"
                         if reason == "deadline_exceeded":
                             hints.append(
-                                f"  plan-tool completeness-audit {args.name} --iteration-budget "
-                                f"{larger_iteration_budget_seconds(state.budget.budget_seconds)}   "
+                                f"  {loop_resume_command(_resume, reason, state.budget, loop_flags='--iterate')}   "
                                 f"# resume with a longer no-progress deadline"
                             )
                         elif reason == "max_iterations":
                             hints.append(
-                                f"  plan-tool completeness-audit {args.name} --max-iterations 5   "
+                                f"  {loop_resume_command(_resume, reason, state.budget, loop_flags='--iterate')}   "
                                 f"# resume with a larger iteration cap"
                             )
                         elif reason == "no_progress":
                             hints.append(
-                                f"  plan-tool completeness-audit {args.name} --max-stall-rounds 0   "
+                                f"  {loop_resume_command(_resume, reason, state.budget, loop_flags='--iterate')}   "
                                 f"# the open-finding count stopped shrinking; "
                                 f"these likely need manual edits. Re-run with this "
                                 f"to disable the stall stop and keep iterating."
                             )
                         elif reason == "time_budget_exceeded":
                             hints.append(
-                                f"  plan-tool completeness-audit {args.name}   "
+                                f"  {loop_resume_command(_resume, reason, state.budget, loop_flags='--iterate')}   "
                                 f"# time budget reached — stopped cleanly at a "
                                 f"round boundary (completed gaps are durable). "
                                 f"Re-run to continue where it left off, or raise "

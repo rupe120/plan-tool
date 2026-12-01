@@ -54,14 +54,13 @@ from plan_tool.parser import (
     _split_frontmatter,
     parse_plan,
     refresh_plan_provenance,
+    reject_unmatched_plan_fence,
     write_plan,
 )
 from pydantic import ValidationError as PydanticValidationError
 
 from plan_tool.schema import Plan, PlanStatus, Step, StepScope, StepStatus
 from plan_tool.scope_fence import (
-    _fenced_code_spans,
-    _strip_frontmatter,
     collapse_intent_to_one_line,
     extract_h2_sections,
     is_placeholder_intent,
@@ -395,15 +394,6 @@ class NarrowError(Exception):
     Refusal leaves the plan untouched. Failed recovery preserves conflicting
     edits and reports unrestored paths. See RUNBOOK.md, scope-out recovery.
     """
-
-
-def _reject_unmatched_plan_fence(plan_path: Path) -> None:
-    text = plan_path.read_text(encoding="utf-8")
-    if _fenced_code_spans(_strip_frontmatter(text)).unmatched_opening is not None:
-        raise NarrowError(
-            f"{plan_path}: unmatched opening code fence; add a matching closing fence "
-            "before scoping out a step."
-        )
 
 
 @dataclass(frozen=True)
@@ -1281,7 +1271,9 @@ def scope_out_step(
     auto-declines to ``recommended``.
     """
     plan_path = Path(plan_path)
-    _reject_unmatched_plan_fence(plan_path)
+    reject_unmatched_plan_fence(
+        plan_path, error=NarrowError, action="scoping out a step"
+    )
     # Fold the back-compat scalar and the ordered-set entry points into one
     # sorted, de-duplicated id list (mirrors ``compute_narrow``'s normalize).
     carved = _normalize_carved_ids(carved_id, carved_ids)
@@ -1332,7 +1324,9 @@ def scope_out_step(
             preview=preview,
         )
 
-    _reject_unmatched_plan_fence(plan_path)
+    reject_unmatched_plan_fence(
+        plan_path, error=NarrowError, action="scoping out a step"
+    )
 
     # Apply branch — seed-first, then narrow. One seed covers the whole region;
     # its upstream context spans every carved step and excludes in-region deps.

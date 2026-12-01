@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES
 from plan_tool import parse_plan_text
 from plan_tool.detail_artifacts import (
     render_detail_format_version_marker,
@@ -59,6 +60,20 @@ steps:
 
 # Canon
 """
+
+    def test_run_render_judges_the_strict_body_when_the_lenient_split_hides_a_fence(
+        self, tmp_path: Path
+    ) -> None:
+        # Trailing-space closing ``---``: the lenient splitter pairs the two backtick lines and sees
+        # no unclosed fence; the strict body parse_plan reads ends in one (see tests/test_parser.py).
+        plan = _plan()
+        plan_path = _plan_file(tmp_path)
+        plan_path.write_text(LENIENT_MISSES_STRICT_CATCHES, encoding="utf-8")
+
+        with pytest.raises(DetailGradeError, match="unmatched opening code fence"):
+            render_prompt(
+                plan, plan.step_by_id(2), repo_root=tmp_path, mode="run", plan_path=plan_path
+            )
 
     def test_run_render_rejects_unmatched_plan_body_fence(self, tmp_path: Path) -> None:
         plan = _plan()
