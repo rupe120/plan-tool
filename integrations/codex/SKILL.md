@@ -39,7 +39,10 @@ at seed, plan, detail, and correction-batch transitions as well.
 not enough: before the first command of a phase, read each section named for it
 in full. Before any model-backed command in any phase, also read
 [Which model to run a subcommand with](DIRECTIVES.md#which-model-to-run-a-subcommand-with),
-and apply its selection rule for backend and model. Each checklist item below
+and apply its selection rule for backend and model. Before creating any artifact
+in any phase, also read [Defend every artifact](DIRECTIVES.md#defend-every-artifact):
+each one will be questioned, so record its reason, how its claims were checked,
+and what was declined. Each checklist item below
 points at the section that owns the rule; none is a new rule. The table is
 the minimum reading, not the whole of DIRECTIVES.md.
 

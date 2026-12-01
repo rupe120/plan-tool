@@ -1449,6 +1449,53 @@ add a size heuristic, semantic minimality gate, extra model pass or proof ledger
 Prompt delivery and contract tests establish that the instruction reaches the
 model; they do not certify the semantic quality of a generated design.
 
+# Defend every artifact
+
+Every artifact this tooling produces will be questioned by a reviewer or the
+owner: a seed, a plan, a detail file, a backlog or bug entry, an audit
+disposition, a hand edit, a commit, a pull-request description, a document.
+Create each one knowing that. Someone will ask why it exists, what it claims,
+how each claim was checked, and what was left out. The answer belongs in the
+artifact, or in the review output that carries it, written when the artifact is
+made rather than reconstructed when it is challenged.
+
+**While creating any artifact:**
+
+- **Give the reason in the artifact's own terms:** the outcome, the finding, the
+  decision. Do not give the path the session took to reach it.
+- **Say how each checkable claim was verified, and name what was searched.** Cite
+  the anchor (`file:symbol`), the command or the test, so a reader can see the
+  scope of the check. "Verified" with no scope cannot be defended, and a check
+  that covered only part of the code a claim concerns is wrong about the rest.
+  Measured 2026-12-01: a seed said a producer "writes no sidecar" after a search
+  that covered only that producer's own module. The module called a helper in
+  another file that did write one, so the claim was false, and it survived seed
+  review, plan creation and three bare-plan audits until a reader followed the
+  helper's call site. Writing down what was searched would have shown the gap.
+- **List the alternatives considered and the options deliberately not taken,
+  each with its reason** ("deliberately not X, because Y"). A choice with no
+  recorded alternatives reads as an omission.
+- **Keep unknowns visible.** Mark an unverified claim as unverified, never as
+  settled, and name an unknown that a fence leaves out.
+- **Date an owner's decision and cite its record**, so "why was it done this
+  way" does not depend on anyone's memory.
+
+**Before handing an artifact over, read it as a skeptical reviewer would.** For
+each claim, what is the evidence; for each decision, what was the alternative;
+for each omission, why is it absent. Cut a claim you cannot support, or mark it
+unverified. This is a self-check of the artifact, not a gate: it adds no model
+pass, ledger, checklist file or exit-code change. The defense lives in the
+sections the artifact already has (Outcome, Out of scope, Risks, References,
+Testing, the pull-request text). It applies the burden
+[Smallest proof first](#smallest-proof-first) puts on mechanisms to every
+artifact, and [Fix the class, not the cited spot](#fix-the-class-not-the-cited-spot)
+is how a challenge that lands gets closed.
+
+**When an artifact is challenged**, answer from the evidence recorded in it. If
+the challenge is right, correct the artifact and every other place the same claim
+appears, and say plainly what was wrong, including when the miss was an earlier
+verification of your own. Do not answer a challenge by restating confidence.
+
 # Authoring hygiene
 
 Use this section from the installed router to turn one request, a selected
