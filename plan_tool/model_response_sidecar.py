@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from plan_tool.fileio import atomic_write_bytes
+from plan_tool.fileio import durable_write_bytes
 
 
 class ModelResponseSidecarOutcome(str, Enum):
@@ -27,6 +27,13 @@ class ModelResponseSidecarResult:
     path: Path | None = None
     digest: str | None = None
     response_bytes: int | None = None
+
+
+def _holds_payload(path: Path, payload: bytes) -> bool:
+    try:
+        return path.read_bytes() == payload
+    except OSError:
+        return False
 
 
 def store_model_response_sidecar(
@@ -68,8 +75,17 @@ def store_model_response_sidecar(
         / f"{receipt_identity}.txt"
     )
     try:
-        atomic_write_bytes(destination, payload)
+        durable_write_bytes(destination, payload)
     except OSError:
+        # The syncing writer can fail after the rename, on the directory sync alone
+        # (a filesystem that rejects it); the file is then in place and complete.
+        if _holds_payload(destination, payload):
+            return ModelResponseSidecarResult(
+                ModelResponseSidecarOutcome.WRITTEN,
+                path=destination,
+                digest=digest,
+                response_bytes=response_bytes,
+            )
         return ModelResponseSidecarResult(
             ModelResponseSidecarOutcome.WRITE_FAILED,
             digest=digest,

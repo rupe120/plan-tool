@@ -2159,6 +2159,32 @@ def test_model_failure_receipt_records_safe_identity_and_sidecar_pointer(
     assert receipt["sidecar_path"] == ".plan-tool/parse-failures/demo/stage-1-attempt-2.txt"
 
 
+def test_model_failure_receipt_accepts_a_symlinked_spelling_of_the_same_repo_root(
+    tmp_path: Path,
+) -> None:
+    """A producer's resolved sidecar path and the logger's symlinked root name one directory;
+    the receipt must record the pointer instead of raising and aborting the command."""
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    writer = _make_writer(link)
+    sidecar_path = real / ".plan-tool/parse-failures/demo/x.txt"
+    writer.model_failure_receipt(
+        phase="p", attempt=1, reason="parse", response_bytes=3, response_sha256="a" * 64,
+        sidecar_result=ModelResponseSidecarResult(ModelResponseSidecarOutcome.WRITTEN, path=sidecar_path),
+    )
+    receipt = next(e for e in _read_events(writer.log_path) if e["event"] == "model_failure_receipt")
+    assert receipt["sidecar_path"] == ".plan-tool/parse-failures/demo/x.txt"
+    with pytest.raises(ValueError, match="beneath repo_root"):
+        writer.model_failure_receipt(
+            phase="p", attempt=1, reason="parse", response_bytes=3, response_sha256="a" * 64,
+            sidecar_result=ModelResponseSidecarResult(
+                ModelResponseSidecarOutcome.WRITTEN, path=tmp_path / "elsewhere" / "x.txt"
+            ),
+        )
+
+
 @pytest.mark.parametrize(
     ("response_bytes", "response_sha256", "outcome"),
     [

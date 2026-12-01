@@ -2239,7 +2239,15 @@ class RunLogWriter:
                 try:
                     sidecar_path = str(sidecar_result.path.relative_to(self.repo_root))
                 except ValueError:
-                    raise ValueError("written sidecar path must be beneath repo_root") from None
+                    # A symlinked or relative spelling of the same root still counts.
+                    try:
+                        sidecar_path = str(
+                            sidecar_result.path.resolve().relative_to(self.repo_root.resolve())
+                        )
+                    except ValueError:
+                        raise ValueError(
+                            "written sidecar path must be beneath repo_root"
+                        ) from None
         ev = ModelFailureReceipt(
             ts=utc_now_iso(),
             run_id=self.run_id,

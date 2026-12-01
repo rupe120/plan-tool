@@ -5336,7 +5336,7 @@ class TestFreshStageModelFailureReceipts:
         def fail_write(path: object, data: bytes) -> None:
             raise OSError("disk unavailable")
 
-        monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", fail_write)
+        monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", fail_write)
 
         result = env.run(
             stages=_stages()[:1], invoker=_StubInvoker("not an artifact", _domain_text()), max_stage_attempts=2

@@ -17,6 +17,11 @@ from typing import Any, Callable, Optional
 
 import pytest
 
+from plan_tool.model_response_sidecar import (
+    ModelResponseSidecarOutcome,
+    store_model_response_sidecar,
+)
+
 from pydantic import ValidationError as PydanticValidationError
 
 from plan_tool.scope_fence import REQUIRED_GUARDRAIL_HEADINGS
@@ -33,7 +38,8 @@ from plan_tool.create import (
     _ask_choice,
     _ask_int_list,
     _ask_yn,
-    _dump_failed_response,
+    _create_receipt_identity,
+    _note_discarded_repair,
     _intent_from_seed_outcome,
     _load_speller,
     _looks_like_code,
@@ -5254,31 +5260,114 @@ class TestSummarizeStepGraphError:
         assert not _summarize_step_graph_error(exc).startswith("Value error")
 
 
+class _RowRecorder:
+    """Run logger stub that records ``parse_failure`` rows and failure receipts."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+        self.receipts: list[dict] = []
+
+    def parse_failure(self, **kw) -> None:
+        self.rows.append(kw)
+
+    def model_failure_receipt(self, **kw) -> None:
+        self.receipts.append(kw)
+
+
 class TestDumpFailedResponse:
-    def test_returns_none_without_slug(self, tmp_path: Path) -> None:
-        assert (
-            _dump_failed_response(
-                repo_root=tmp_path,
-                slug=None,
-                phase="x",
-                iteration=0,
-                raw="data",
-            )
-            is None
+    """create's rejected-reply dump goes through the shared sidecar owner."""
+
+    @staticmethod
+    def _store(root: Path, slug: str, raw: str, *, phase="propose_steps", iteration=2, attempt=1):
+        identity = _create_receipt_identity(
+            phase=phase, iteration=iteration, attempt=attempt
+        )
+        return identity, store_model_response_sidecar(
+            repo_root=root,
+            producer_slug=slug,
+            receipt_identity=identity,
+            raw_response=raw,
         )
 
-    def test_writes_under_parse_failures(self, tmp_path: Path) -> None:
-        path = _dump_failed_response(
+    def test_writes_raw_body_under_parse_failures_slug_dir(self, tmp_path: Path) -> None:
+        _, result = self._store(tmp_path, "demo", "raw body")
+        assert result.outcome is ModelResponseSidecarOutcome.WRITTEN
+        assert result.path.read_text() == "raw body"
+        assert result.path.parent == tmp_path / ".plan-tool" / "parse-failures" / "demo"
+
+    def test_file_name_follows_shared_receipt_identity_txt_shape(
+        self, tmp_path: Path
+    ) -> None:
+        identity, result = self._store(
+            tmp_path, "demo", "x", phase="propose-steps-invalid-graph", iteration=2, attempt=1
+        )
+        assert result.path.name == f"{identity}.txt"
+        m = re.fullmatch(
+            r"propose-steps-invalid-graph-iter2-attempt1-(\d{8}T\d{12}Z)", identity
+        )
+        assert m is not None and len(m.group(1)) == 22
+
+    def test_two_failing_runs_for_same_slug_leave_two_files(
+        self, tmp_path: Path
+    ) -> None:
+        _, first = self._store(tmp_path, "demo", "first")
+        _, second = self._store(tmp_path, "demo", "second")
+        assert first.path != second.path
+        assert first.path.read_text() == "first"
+        assert len(list(first.path.parent.glob("*.txt"))) == 2
+
+    def test_parse_failure_row_fields_unchanged_after_sidecar_migration(
+        self, tmp_path: Path
+    ) -> None:
+        logger = _RowRecorder()
+        _note_discarded_repair(
             repo_root=tmp_path,
             slug="demo",
-            phase="propose-steps-invalid-graph",
-            iteration=2,
-            raw="raw body",
+            phase=None,
+            iteration=1,
+            raw="bad",
+            reason="r",
+            detail=None,
+            run_logger=logger,
         )
-        assert path is not None
-        assert path.read_text() == "raw body"
-        assert path.parent == tmp_path / ".plan-tool" / "parse-failures" / "demo"
-        assert "iter2" in path.name
+        assert len(logger.rows) == 1
+        row = logger.rows[0]
+        assert row["phase"] == "propose_steps" and row["attempt"] == 2
+        assert row["reason"] == "r" and row["discarded"] is True
+        written = tmp_path / row["failure_path"]
+        assert written.read_text() == "bad"
+        assert written.parent == tmp_path / ".plan-tool" / "parse-failures" / "demo"
+
+    def test_sidecar_write_failure_is_diagnostic_only(self, tmp_path: Path) -> None:
+        # A regular file where the slug directory must go makes the write fail.
+        failures = tmp_path / ".plan-tool" / "parse-failures"
+        failures.mkdir(parents=True)
+        (failures / "demo").write_text("blocker")
+        logger = _RowRecorder()
+        _note_discarded_repair(
+            repo_root=tmp_path,
+            slug="demo",
+            phase=None,
+            iteration=1,
+            raw="bad",
+            reason="r",
+            detail=None,
+            run_logger=logger,
+        )
+        assert logger.rows == []
+
+    def test_no_write_without_slug(self, tmp_path: Path) -> None:
+        _note_discarded_repair(
+            repo_root=tmp_path,
+            slug=None,
+            phase=None,
+            iteration=1,
+            raw="bad",
+            reason="r",
+            detail=None,
+            run_logger=None,
+        )
+        assert not (tmp_path / ".plan-tool" / "parse-failures").exists()
 
 
 class _FakeSpeller:
@@ -25357,3 +25446,177 @@ def test_description_steps_preserve_archive_failure_restoration(tmp_path, monkey
     assert (details / "01-step.md").read_text() == "detail"
     assert not list((tmp_path / "archive").rglob("*.md"))
     assert not list((tmp_path / "archive").rglob("*.tmp"))
+
+
+# --- model_failure_receipt at create's three captured-rejection sites --------
+
+_RECEIPT_PROMPT_MARKER = "build a thing"
+
+
+def _receipt_logger(root: Path):
+    from plan_tool.run_log import RunLogWriter
+
+    (root / ".git").mkdir(exist_ok=True)
+    return RunLogWriter.start(
+        repo_root=root, slug="demo", command="create", argv=["plan-tool", "create", "demo"]
+    )
+
+
+def _block_sidecar_dir(root: Path) -> None:
+    """A regular file where the slug directory belongs makes the sidecar write fail."""
+    failures = root / ".plan-tool" / "parse-failures"
+    failures.mkdir(parents=True, exist_ok=True)
+    (failures / "demo").write_text("blocker")
+
+
+def _run_site(site: str, root: Path, *, slug="demo", repo_root=True, logger=True):
+    """Drive one captured-rejection site. Returns (outcome, rejected_reply, events)."""
+    run_logger = _receipt_logger(root) if logger else None
+    common = dict(
+        slug=slug,
+        repo_root=root if repo_root else None,
+        run_logger=run_logger,
+    )
+    if site == "terminal":
+        replies = iter(["terminal-first-garbage", "terminal-second-garbage"])
+        outcome = propose_steps_from_claude(
+            _RECEIPT_PROMPT_MARKER, lambda _p: next(replies), **common
+        )
+        reply = "terminal-second-garbage"
+    elif site == "discarded_repair":
+        replies = iter([_no_intent_json(), "discarded-repair-garbage"])
+        outcome = [
+            s.title
+            for s in propose_steps_from_claude(
+                _RECEIPT_PROMPT_MARKER, lambda _p: next(replies), **common
+            )
+        ]
+        reply = "discarded-repair-garbage"
+    else:
+        replies = iter(["refs-first-garbage", "refs-second-garbage"])
+        result = propose_references_from_claude(
+            "My Plan",
+            _RECEIPT_PROMPT_MARKER,
+            lambda _p: next(replies),
+            output_dir=root / "plans",
+            **common,
+        )
+        outcome = result.outcome
+        reply = "refs-second-garbage"
+    events = _read_run_log(root, "demo") if logger else []
+    return outcome, reply, events
+
+
+_RECEIPT_SITES = [
+    ("terminal", "propose_steps"),
+    ("discarded_repair", "propose_steps"),
+    ("references", "propose_references"),
+]
+
+
+def _of(events: list[dict], kind: str) -> list[dict]:
+    return [e for e in events if e["event"] == kind]
+
+
+class TestCreateModelFailureReceipts:
+    """Each rejected reply create already captures gets one redacted receipt."""
+
+    @pytest.mark.parametrize("site,phase", _RECEIPT_SITES)
+    def test_captured_rejection_emits_one_written_receipt(
+        self, tmp_path: Path, site: str, phase: str
+    ) -> None:
+        _, reply, events = _run_site(site, tmp_path)
+        receipts = _of(events, "model_failure_receipt")
+        assert len(receipts) == 1
+        r = receipts[0]
+        assert r["phase"] == phase and r["attempt"] in (1, 2)
+        assert r["sidecar_disposition"] == "written"
+        assert r["sidecar_path"].startswith(".plan-tool/parse-failures/demo/")
+        assert (tmp_path / r["sidecar_path"]).read_text() == reply
+        assert len(_of(events, "parse_failure")) == 1
+
+    def test_receipt_reasons_and_attempts_are_create_owned(self, tmp_path: Path) -> None:
+        _, _, ref_events = _run_site("references", tmp_path)
+        ref = _of(ref_events, "model_failure_receipt")[0]
+        assert (ref["attempt"], ref["reason"]) == (2, "unparseable_references_json")
+        other = tmp_path / "other"
+        other.mkdir()
+        _, _, dr_events = _run_site("discarded_repair", other)
+        dr = _of(dr_events, "model_failure_receipt")[0]
+        assert dr["attempt"] == 2
+        assert dr["reason"] == _of(dr_events, "parse_failure")[0]["reason"]
+
+    @pytest.mark.parametrize("site,phase", _RECEIPT_SITES)
+    def test_write_failure_emits_write_failed_receipt_and_no_parse_failure(
+        self, tmp_path: Path, site: str, phase: str
+    ) -> None:
+        _block_sidecar_dir(tmp_path)
+        _, _, events = _run_site(site, tmp_path)
+        receipts = _of(events, "model_failure_receipt")
+        assert len(receipts) == 1
+        assert receipts[0]["sidecar_disposition"] == "write-failed"
+        assert receipts[0].get("sidecar_path") is None
+        assert _of(events, "parse_failure") == []
+
+    @pytest.mark.parametrize("site,phase", _RECEIPT_SITES)
+    def test_receipt_carries_no_response_text_and_identifies_the_exact_reply(
+        self, tmp_path: Path, site: str, phase: str
+    ) -> None:
+        import hashlib
+
+        _, reply, events = _run_site(site, tmp_path)
+        receipt = _of(events, "model_failure_receipt")[0]
+        line = json.dumps(receipt)
+        for text in (reply, _RECEIPT_PROMPT_MARKER, "garbage"):
+            assert text not in line
+        assert "detail" not in receipt
+        assert receipt["response_bytes"] == len(reply.encode("utf-8"))
+        assert receipt["response_sha256"] == hashlib.sha256(reply.encode()).hexdigest()
+
+    def test_recovered_first_attempt_rejection_emits_no_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        # Deliberate: a first reply the repair recovers is uncaptured today and
+        # stays uncaptured — this plan adds no new capture.
+        run_logger = _receipt_logger(tmp_path)
+        replies = iter(["not json", _ONE_STEP_JSON])
+        steps = propose_steps_from_claude(
+            _RECEIPT_PROMPT_MARKER,
+            lambda _p: next(replies),
+            slug="demo",
+            repo_root=tmp_path,
+            run_logger=run_logger,
+        )
+        assert steps is not None
+        events = _read_run_log(tmp_path, "demo")
+        assert _of(events, "model_failure_receipt") == []
+        assert _of(events, "parse_failure") == []
+
+    @pytest.mark.parametrize("missing", ["repo_root", "slug"])
+    @pytest.mark.parametrize("site,phase", _RECEIPT_SITES)
+    def test_no_receipt_when_repo_root_or_slug_absent(
+        self, tmp_path: Path, site: str, phase: str, missing: str
+    ) -> None:
+        kwargs = {"repo_root": False} if missing == "repo_root" else {"slug": None}
+        _, _, events = _run_site(site, tmp_path, **kwargs)
+        assert _of(events, "model_failure_receipt") == []
+        assert not (tmp_path / ".plan-tool" / "parse-failures").exists()
+
+    @pytest.mark.parametrize("site,phase", _RECEIPT_SITES)
+    def test_no_receipt_when_run_logger_absent(
+        self, tmp_path: Path, site: str, phase: str
+    ) -> None:
+        _run_site(site, tmp_path, logger=False)
+
+    @pytest.mark.parametrize("site,phase", _RECEIPT_SITES)
+    def test_write_failure_leaves_outcome_unchanged(
+        self, tmp_path: Path, site: str, phase: str
+    ) -> None:
+        healthy = tmp_path / "healthy"
+        broken = tmp_path / "broken"
+        healthy.mkdir()
+        broken.mkdir()
+        _block_sidecar_dir(broken)
+        healthy_outcome, _, _ = _run_site(site, healthy)
+        broken_outcome, _, _ = _run_site(site, broken)
+        assert broken_outcome == healthy_outcome

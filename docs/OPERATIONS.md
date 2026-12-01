@@ -253,8 +253,10 @@ past your terminal's scroll buffer.
   failure` documents, above).
 - `parse_failure` — a pointer to the existing
   `.plan-tool/parse-failures/<plan-slug>/<NN>-attemptK-<ts>.txt` body
-  from `detail`'s parse-retry loop. The body itself isn't duplicated
-  into the log.
+  from `detail`'s parse-retry loop, `create`'s rejected replies
+  (`<phase>-iter<N>-attempt<K>-<timestamp>.txt`), and candidate runs
+  (`<run-id>-<phase>-attempt<K>-<digest-prefix>.txt` under the run-log slug).
+  The body itself isn't duplicated into the log.
 - `gate_violations` — the gate messages that used up one failed
   attempt in the `roadmap` stage loop, so you can tell a stage that
   passed on its last try apart from one that passed clean the first
@@ -267,7 +269,10 @@ past your terminal's scroll buffer.
   invisible since the stage goes on to write its artifact anyway —
   still gets its cause on record.
 - `model_failure_receipt` — redacted evidence for a rejected reply from
-  roadmap fresh-stage authoring, and for a failed `run` step (a `run` receipt
+  roadmap fresh-stage authoring, `create` (`propose_steps`,
+  `propose_references`), `detail` (`per_step_body`, `reason: parse`),
+  candidate proposal and review (`roadmap-candidate-*` phases), and for a
+  failed `run` step (a `run` receipt
   has no `gate_violations` or `attempt_failed` partner; its `reason` is one of
   `invoke`, `no-edits-applied`, `test-authoring-gate`, `test-gate`, `gate`).
   Find the receipt in `plan-tool runs` by phase and

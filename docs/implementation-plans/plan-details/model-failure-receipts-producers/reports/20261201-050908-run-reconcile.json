@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "plan_slug": "model-failure-receipts-producers",
+  "plan_path": "docs/implementation-plans/2-model-failure-receipts-producers.md",
+  "created_at": "2026-12-01T05:09:08Z",
+  "kind": "run-reconcile",
+  "step_id": 4,
+  "plan_fingerprint": "51af7136fbeb5d9c5853af9d2001e66f9007fe22dd1f731257a6f3619582fdeb",
+  "code_fingerprint": {
+    "BACKLOG.md": "e19492ab03d9f02e44299ad9ae072a22e22b4ad64cfc3e5764e6972d8d5fda0e",
+    "BUG_BACKLOG.md": "30f7bed5d88913ad51afade1d55d4a8ee7f9f4bcc3da220cbf2d237920dd6e7b",
+    "DATA_CONTRACT.md": "8fad184a5bf68a9c91ed110d1cdadf051b1a8880bd089d7d236ec3a5ef9e94d7",
+    "RUNBOOK.md": "cd7854daacb5abd7328dce187df9476423b284f363352eb20fbd9b95d2bb7885",
+    "changelog.d/model-failure-receipts-remaining-producers.md": "38c36ceb0c61f725bab0bd235ca05d046a9adb981ab62a63cb86bc0de143d271",
+    "docs/OPERATIONS.md": "576702ad03dc1e392e90259fb3bb05634eaa6bdd231ab684ac617f0d2fea957b",
+    "plan_tool/create.py": "0cb5ae5f2e988b57c57bb584a7d8a92d092568715fac00a468bae04d3fd7557b",
+    "plan_tool/detail.py": "0809fcb86a52bafc620efc4d6451b75c68ab3ef68ea873e6a64c3de8c8548db5",
+    "plan_tool/roadmap_candidate_run.py": "d83304915ff18bfa55f920637eedd2593020a4811f180be0e1668c63348fc445",
+    "tests/test_create.py": "c1a5ffec00adb51312e24d755c729b57aed6f5df9ce1714ab9323c2a14380d02",
+    "tests/test_detail.py": "663c35fc5c7e46a82b5ca5196aac0f06533d10e1a900ce0ecb621a5f4a12fd1a",
+    "tests/test_roadmap_candidate_review.py": "aa0f0301819d7098de9b45ef4acdd66667e7fd497a27e1c6bbcf37880347f5d5",
+    "tests/test_roadmap_candidate_run.py": "2d4f586dccd6993d7e7284a07992e1a55e1fdb9e47c10046e9db70815a0bb096"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 4 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 5 of 5 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}

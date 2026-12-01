@@ -112,6 +112,10 @@ from plan_tool.checkpoint import (
     save_checkpoint,
 )
 from plan_tool.fileio import durable_write_text
+from plan_tool.model_response_sidecar import (
+    ModelResponseSidecarOutcome,
+    store_model_response_sidecar,
+)
 from plan_tool.convergence import (
     ConvergenceState,
     IterativeBudget,
@@ -2027,13 +2031,28 @@ def _note_discarded_repair(
     breaks on repair would otherwise be invisible: no dumped response, no
     ``parse_failure`` run-log row, and a run that reports success.
     """
-    dump = _dump_failed_response(
-        repo_root=repo_root,
-        slug=slug,
-        phase=phase or "propose_steps",
-        iteration=iteration,
-        raw=raw,
-    )
+    dump = None
+    sidecar = None
+    if repo_root is not None and slug is not None:
+        sidecar = store_model_response_sidecar(
+            repo_root=repo_root,
+            producer_slug=slug,
+            receipt_identity=_create_receipt_identity(
+                phase=phase or "propose_steps", iteration=iteration, attempt=2
+            ),
+            raw_response=raw,
+        )
+        if sidecar.outcome is ModelResponseSidecarOutcome.WRITTEN:
+            dump = sidecar.path
+    if run_logger is not None and sidecar is not None:
+        run_logger.model_failure_receipt(
+            phase="propose_steps",
+            attempt=2,
+            reason=reason or _UNSPECIFIED_REJECTION_REASON,
+            response_bytes=sidecar.response_bytes,
+            response_sha256=sidecar.digest,
+            sidecar_result=sidecar,
+        )
     if run_logger is None or dump is None or repo_root is None:
         return
     extra: dict[str, object] = {"reason": reason, "iteration": iteration}
@@ -2048,39 +2067,14 @@ def _note_discarded_repair(
     )
 
 
-def _dump_failed_response(
-    *,
-    repo_root: Optional[Path],
-    slug: Optional[str],
-    phase: str,
-    iteration: int,
-    raw: str,
-) -> Optional[Path]:
-    """Persist a rejected claude response under ``.plan-tool/parse-failures/``.
+# Receipt reason when a rejection carries no classified reason.
+_UNSPECIFIED_REJECTION_REASON = "unclassified_rejection"
 
-    Mirrors :func:`plan_tool.detail._log_parse_failure`'s convention so a
-    failed create-phase response (unparseable step JSON, invalid step
-    graph) lands in the same directory a debugging pass already checks.
-    Without this, the only trace of the failure is the one-line ``FAILED``
-    on stderr and the raw text — including whatever claude actually
-    returned — is lost the moment the function returns ``None``.
 
-    Best-effort: returns ``None`` and writes nothing when ``repo_root`` /
-    ``slug`` are absent (the test-only callers that omit checkpoint
-    context) or on any I/O error — a logging failure must never derail
-    the create flow it exists to debug.
-    """
-    if repo_root is None or slug is None:
-        return None
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    dest_dir = repo_root / ".plan-tool" / "parse-failures" / slug
-    dest_path = dest_dir / f"{phase}-iter{iteration}-{ts}.txt"
-    try:
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        dest_path.write_text(raw, encoding="utf-8")
-    except OSError:
-        return None
-    return dest_path
+def _create_receipt_identity(*, phase: str, iteration: int, attempt: int) -> str:
+    """Sidecar file stem, unique per rejected reply (microsecond UTC like detail's)."""
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    return f"{phase}-iter{iteration}-attempt{attempt}-{ts}"
 
 
 # Prompt-budget advisory for the create wizard's prose-heavy Claude phases.
@@ -2584,18 +2578,33 @@ def propose_steps_from_claude(
                 steps = merged
 
     if steps is None:
-        dump = _dump_failed_response(
-            repo_root=repo_root,
-            slug=slug,
-            phase=fail_phase,
-            iteration=iteration,
-            raw=raw,
-        )
+        dump = None
+        sidecar = None
+        if repo_root is not None and slug is not None:
+            sidecar = store_model_response_sidecar(
+                repo_root=repo_root,
+                producer_slug=slug,
+                receipt_identity=_create_receipt_identity(
+                    phase=fail_phase, iteration=iteration, attempt=attempt
+                ),
+                raw_response=raw,
+            )
+            if sidecar.outcome is ModelResponseSidecarOutcome.WRITTEN:
+                dump = sidecar.path
         hint = (
             f" (raw response saved to {dump.relative_to(repo_root)})"
             if dump else ""
         )
         handle.fail(elapsed, f"{err_msg}{hint}")
+        if run_logger is not None and sidecar is not None:
+            run_logger.model_failure_receipt(
+                phase="propose_steps",
+                attempt=attempt,
+                reason=fail_reason or _UNSPECIFIED_REJECTION_REASON,
+                response_bytes=sidecar.response_bytes,
+                response_sha256=sidecar.digest,
+                sidecar_result=sidecar,
+            )
         if run_logger is not None and dump is not None:
             extra = {"reason": fail_reason, "iteration": iteration}
             if fail_detail is not None:
@@ -4016,19 +4025,34 @@ def propose_references_from_claude(
                 run_logger.attempt_failed(
                     phase="propose_references", attempt=2, failure_kind="parse"
                 )
-            dump = _dump_failed_response(
-                repo_root=repo_root,
-                slug=slug,
-                phase="propose_references",
-                iteration=iteration,
-                raw=raw,
-            )
+            dump = None
+            sidecar = None
+            if repo_root is not None and slug is not None:
+                sidecar = store_model_response_sidecar(
+                    repo_root=repo_root,
+                    producer_slug=slug,
+                    receipt_identity=_create_receipt_identity(
+                        phase="propose_references", iteration=iteration, attempt=2
+                    ),
+                    raw_response=raw,
+                )
+                if sidecar.outcome is ModelResponseSidecarOutcome.WRITTEN:
+                    dump = sidecar.path
             hint = (
                 f" (raw response saved to {dump.relative_to(repo_root)})"
                 if dump is not None and repo_root is not None
                 else ""
             )
             handle.fail(elapsed, f"claude returned an unparseable response{hint}")
+            if run_logger is not None and sidecar is not None:
+                run_logger.model_failure_receipt(
+                    phase="propose_references",
+                    attempt=2,
+                    reason="unparseable_references_json",
+                    response_bytes=sidecar.response_bytes,
+                    response_sha256=sidecar.digest,
+                    sidecar_result=sidecar,
+                )
             if run_logger is not None and dump is not None and repo_root is not None:
                 run_logger.parse_failure(
                     phase="propose_references",

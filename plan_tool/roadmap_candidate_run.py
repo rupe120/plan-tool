@@ -17,6 +17,11 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, mo
 
 from plan_tool import roadmap_candidate, shell
 from plan_tool.fileio import durable_write_bytes
+from plan_tool.model_response_sidecar import (
+    ModelResponseSidecarOutcome,
+    ModelResponseSidecarResult,
+    store_model_response_sidecar,
+)
 from plan_tool.renderer import prompts_dir
 from plan_tool.roadmap import STAGES, read_roadmap_text, refresh_roadmap_index
 from plan_tool.roadmap_candidate import (
@@ -2104,7 +2109,12 @@ def candidate_failure_diagnostic_extras(
         "failure_detail": failure_detail,
         "failure_attempt": attempt,
         "failure_call_count": call_count,
-        "response_capture": "not-applicable" if response_text is None else "unavailable",
+        # A present reply reads write-failed until the write result is known.
+        "response_capture": (
+            ModelResponseSidecarOutcome.NO_RESPONSE.value
+            if response_text is None
+            else ModelResponseSidecarOutcome.WRITE_FAILED.value
+        ),
     }
 
 
@@ -2135,19 +2145,44 @@ def record_candidate_failure_diagnostics(
 
     raw = response_text.encode("utf-8")
     digest = _digest(raw)
-    receipt_dir = logger.repo_root / ".plan-tool" / "parse-failures" / logger.slug
     safe_phase = re.sub(r"[^A-Za-z0-9._-]+", "-", phase).strip(".-") or "candidate"
-    receipt_path = receipt_dir / f"{logger.run_id}-{safe_phase}-attempt{attempt or 1}-{digest[:16]}.txt"
+    receipt_identity = f"{logger.run_id}-{safe_phase}-attempt{attempt or 1}-{digest[:16]}"
     try:
-        durable_write_bytes(receipt_path, raw)
-        failure_path = receipt_path.relative_to(logger.repo_root).as_posix()
-        response_capture = "stored"
+        sidecar = store_model_response_sidecar(
+            repo_root=logger.repo_root,
+            producer_slug=logger.slug,
+            receipt_identity=receipt_identity,
+            raw_response=response_text,
+        )
+        response_capture = sidecar.outcome.value
     except BaseException:
         # Best-effort by contract: a write failure — including a second
         # KeyboardInterrupt landing here — must not stop the caller's
         # finally block from recording the command's real terminal outcome.
-        failure_path = ""
-        response_capture = "unavailable"
+        # The receipt still carries the reply's digest and byte count.
+        sidecar = ModelResponseSidecarResult(
+            outcome=ModelResponseSidecarOutcome.WRITE_FAILED,
+            digest=digest,
+            response_bytes=len(raw),
+        )
+        response_capture = ModelResponseSidecarOutcome.WRITE_FAILED.value
+    # Outside the write-failure handler: a written sidecar stays `written`. The path comes
+    # from `logger.repo_root`, so it is always beneath it.
+    failure_path = (
+        sidecar.path.relative_to(logger.repo_root).as_posix() if sidecar.path is not None else ""
+    )
+
+    # Separate guard from parse_failure so one failing does not skip the other.
+    # `reason` is the closed `outcome` token, never failure_detail prose.
+    with contextlib.suppress(Exception, KeyboardInterrupt):
+        logger.model_failure_receipt(
+            phase=phase,
+            attempt=attempt or 1,
+            reason=outcome,
+            response_bytes=len(raw),
+            response_sha256=digest,
+            sidecar_result=sidecar,
+        )
 
     # A second KeyboardInterrupt landing mid-write here must not stop the
     # caller's finally block from reaching its own phase_end/run_end call —

@@ -70,6 +70,44 @@ def test_distinct_receipt_identities_never_overwrite_each_other(tmp_path: Path) 
         assert result.digest == hashlib.sha256(result.path.read_bytes()).hexdigest()
 
 
+def test_failure_evidence_is_written_durably(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The leaf serves finally-block and crash paths, where a sidecar the receipt names must
+    survive power loss: it writes through the syncing writer, not the plain atomic one."""
+    calls: list[Path] = []
+    real = model_response_sidecar.durable_write_bytes
+
+    def spy(path: Path, data: bytes) -> None:
+        calls.append(path)
+        real(path, data)
+
+    monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", spy)
+    result = store_model_response_sidecar(
+        repo_root=tmp_path, producer_slug="roadmap", receipt_identity="r", raw_response="x"
+    )
+    assert result.outcome is ModelResponseSidecarOutcome.WRITTEN
+    assert calls == [result.path]
+
+
+def test_a_directory_sync_failure_after_the_rename_still_reports_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The syncing writer replaces the file first and syncs the directory second; a filesystem
+    that rejects the directory sync must not turn a complete file into `write-failed`."""
+    from plan_tool import fileio
+
+    def reject_directory_sync(path: Path) -> None:
+        raise OSError("directory fsync unsupported")
+
+    monkeypatch.setattr(fileio, "sync_directory", reject_directory_sync)
+    result = store_model_response_sidecar(
+        repo_root=tmp_path, producer_slug="roadmap", receipt_identity="r", raw_response="the reply"
+    )
+    assert result.outcome is ModelResponseSidecarOutcome.WRITTEN
+    assert result.path is not None and result.path.read_text(encoding="utf-8") == "the reply"
+
+
 def test_write_failure_reports_write_failed_and_preserves_existing_target(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -82,7 +120,7 @@ def test_write_failure_reports_write_failed_and_preserves_existing_target(
     def fail_write(path: Path, data: bytes) -> None:
         raise OSError("disk unavailable")
 
-    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", fail_write)
+    monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", fail_write)
     result = store_model_response_sidecar(
         repo_root=tmp_path,
         producer_slug="roadmap",
@@ -119,7 +157,7 @@ def test_digest_and_response_bytes_survive_a_non_written_outcome(
     def fail_write(path: Path, data: bytes) -> None:
         raise OSError("disk unavailable")
 
-    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", fail_write)
+    monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", fail_write)
     write_failed = store_model_response_sidecar(
         repo_root=tmp_path,
         producer_slug="roadmap",

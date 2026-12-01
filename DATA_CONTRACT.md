@@ -1066,6 +1066,28 @@ invoker error, an interrupt) or when no run logger is attached — with
 declared file unchanged), `test-authoring-gate`, `test-gate`, and `gate`.
 A step that declares no files is exempt from `no-edits-applied`.
 
+**`create` emits this receipt** where it captures a rejected reply, beside the
+unchanged `parse_failure` row: `phase: "propose_steps"` (first rejection and
+discarded repair, `attempt` 1 or 2) and `phase: "propose_references"`
+(`attempt: 2`, `reason: "unparseable_references_json"`). A rejection with no
+classified reason uses `reason: "unclassified_rejection"`. The sidecar lives under
+`.plan-tool/parse-failures/<plan-slug>/<phase>-iter<N>-attempt<K>-<timestamp>.txt`.
+A receipt is emitted only where a run logger is attached.
+
+**`detail` emits this receipt** from the parse-retry loop with the loop's phase
+(`per_step_body`), `reason: "parse"`, and the existing
+`.plan-tool/parse-failures/<plan-slug>/<NN>-attemptK-<ts>.txt` sidecar that the
+`parse_failure` pointer already names.
+
+**Candidate proposal and candidate review emit this receipt** from
+`record_candidate_failure_diagnostics` with phase `roadmap-candidate-proposal`,
+`roadmap-candidate-question`, `roadmap-candidate-replacement` or
+`roadmap-candidate-structural-edit`; `reason` is the closed terminal `outcome`
+token, never the failure prose. The sidecar lives under
+`.plan-tool/parse-failures/<run-log-slug>/<run-id>-<phase>-attempt<K>-<digest-prefix>.txt`.
+The candidate `parse_failure` row keeps its fields; its `response_capture` takes
+the four `sidecar_disposition` values.
+
 The sidecar holds the model's final reply unfiltered (the whole stream when
 no final text was captured), which can contain credential-shaped text. It is
 local operator evidence; a caller that surfaces it must filter it first.
