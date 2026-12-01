@@ -52,11 +52,12 @@ steps:
     _finish_log calls it, so one change migrates both producers. The helper owns a
     receipt_identity that includes the logger run_id, so a later failure never
     replaces the file an earlier receipt names. The response_capture values map onto
-    the shared four-value vocabulary, taken from the sidecar result - stored becomes
-    written, unavailable becomes write-failed, and not-applicable becomes no-response
-    - and candidate_failure_diagnostic_extras defaults a present reply to write-failed
-    until the write result is known, so the terminal row never reads written for a
-    write that did not complete. The helper keeps its interrupt-safe best-effort
+    the shared four-value vocabulary, taken from the sidecar result where one exists -
+    stored becomes written, unavailable becomes write-failed - and the terminal row's
+    not-applicable (no reply, so no sidecar call) becomes no-response.
+    candidate_failure_diagnostic_extras defaults a present reply to write-failed until
+    the write result is known, so the terminal row never reads written for a write that
+    did not complete. The helper keeps its interrupt-safe best-effort
     behavior around the sidecar write and the parse_failure row, so an interrupt
     during the write still lets the caller record the real terminal outcome. This is
     the only place plan_tool/ reads or writes the private vocabulary. The other
@@ -79,19 +80,25 @@ steps:
   depends_on_notes:
     1: create's dump now runs through the shared leaf and yields the sidecar result
       the receipt needs.
-  description: 'Emit model_failure_receipt from create''s rejected-response paths
-    (propose_steps and propose_references) after the sidecar write and before the
-    retry or return, built from the same sidecar result as the parse_failure row.
+  description: 'Emit model_failure_receipt wherever create already captures a rejected
+    reply, which is three sites: the terminal propose_steps failure, the discarded
+    soft-rejection repair in _note_discarded_repair, and propose_references'' repaired
+    response. A first-attempt rejection that the repair recovers leaves no dump or
+    parse_failure row today and stays uncaptured: this plan adds no new capture. The
+    receipt is emitted after the sidecar write and before the return, only when a run
+    logger is set and a repo root and slug exist; its disposition is the shared leaf''s
+    result (written, or write-failed when the write fails). The existing parse_failure
+    row is unchanged, so it is still emitted only when the file was written.
     propose_references emits only where a run_logger already exists (BACKLOG #332
     stays separate). No raw text goes into the JSONL, no fifth disposition is added,
     and the reason string stays create-owned. Each producer calls run_logger.model_failure_receipt
     directly. No shared helper is extracted, because roadmap.record_model_failure_receipt
     lives in roadmap.py and importing it into create would add a heavy edge; the consolidation
-    is not part of this plan. Tests cover: one receipt per rejection with the right
-    disposition (written / write-failed / no-response), the JSONL holding no response
-    text, a write failure leaving the outcome unchanged, a rejected-then-accepted
-    retry still leaving its receipt, and a mutation that drops the receipt turning
-    a test red.'
+    is not part of this plan. Tests cover: one receipt per captured rejection at each
+    of the three sites with the right disposition (written, write-failed), the JSONL
+    holding no response text, a write failure leaving the outcome unchanged, a recovered
+    first-attempt rejection still emitting nothing, no receipt when the repo root or
+    slug is absent, and a mutation that drops the receipt turning a test red.'
 - id: 4
   intent: Give detail's rejected responses a receipt that carries response identity
     and capture disposition.
@@ -101,12 +108,15 @@ steps:
   complexity: low
   change_type: feature
   description: Emit model_failure_receipt in detail.py's parse-retry loop (near line
-    2910), reusing the sidecar result _log_parse_failure already obtains from store_model_response_sidecar.
-    The parse_failure row, raw_bytes field and the sidecar file name stay unchanged,
-    so the documented cat .plan-tool/parse-failures/<slug>/... examples remain valid.
-    Tests in tests/test_detail.py cover one receipt per rejected parse, the disposition
-    mapping, no response text in the JSONL, an unchanged outcome on sidecar failure,
-    and a retry that later succeeds still leaving its receipt.
+    2910). _log_parse_failure keeps its sidecar result private today and returns only
+    the written path, so it is changed to return the ModelResponseSidecarResult, and
+    the retry loop derives the parse_failure row's failure_path from that result and
+    builds the receipt from it. The sidecar file name and the parse_failure row's fields
+    (including raw_bytes) stay unchanged, so the documented cat .plan-tool/parse-failures/<slug>/...
+    examples remain valid. Tests in tests/test_detail.py cover one receipt per rejected
+    parse, the disposition mapping (written, write-failed), no response text in the
+    JSONL, an unchanged outcome on sidecar failure, and a retry that later succeeds
+    still leaving its receipt.
 - id: 5
   intent: Give candidate proposal and candidate review the same receipt as the other
     producers.
@@ -132,7 +142,10 @@ steps:
     per rejection, the disposition, no response text in the JSONL, an unchanged
     outcome on sidecar failure, a recovered retry still leaving its receipt, an
     interrupt during the write or emission still recording the terminal outcome, and
-    an agreement check between the receipt and the parse_failure row.
+    an agreement check between the receipt and the parse_failure row. A candidate
+    failure with no reply keeps today's behavior and emits neither a receipt nor a
+    parse_failure row (the helper returns early); a test pins that and the terminal
+    row's response_capture reading no-response.
 - id: 6
   intent: Make the operator docs and the source backlog entry match what now ships.
   files:
@@ -212,9 +225,11 @@ Decisions a later reader must not re-litigate:
   `written`, `no-response`, `not-retained` and `write-failed` keep their definitions,
   precedence and consumers from `DATA_CONTRACT.md` § `ModelFailureReceipt`; this
   effort adds no value. The candidate run's `response_capture` maps onto it:
-  `stored` becomes `written`, `unavailable` becomes `write-failed`, and
-  `not-applicable` (no reply) becomes `no-response`; a present reply defaults to
-  `write-failed` until the write result is known. In `plan_tool/` only
+  `stored` becomes `written` and `unavailable` becomes `write-failed`, from the
+  sidecar result; the terminal row's `not-applicable` (no reply, so no sidecar call)
+  becomes `no-response`, and a present reply defaults to `write-failed` until the write
+  result is known. A candidate failure with no reply emits no receipt and no
+  `parse_failure` row, as today. In `plan_tool/` only
   `roadmap_candidate_run.py` reads or writes that field, so the mapping retires the
   private vocabulary without a compatibility shim.
 - **One identity per failure.** Each producer's `receipt_identity` includes a
@@ -226,9 +241,15 @@ Decisions a later reader must not re-litigate:
   both. It keeps its interrupt-safe best-effort guard around the sidecar write and the
   receipt emission: a failed or interrupted capture never prevents the real terminal
   outcome from being recorded.
+- **A receipt covers a rejected reply that is captured today.** `create` captures
+  three: the terminal `propose_steps` failure, the discarded soft-rejection repair, and
+  `propose_references`' repaired response; a first-attempt rejection that the repair
+  recovers is not captured and stays that way. `detail` and the candidate helper
+  capture every rejected reply they receive. No producer gains a new capture point.
 - **Emission order.** A producer classifies the failure, attempts the sidecar write,
-  then emits `parse_failure` (where it does today) and the receipt before it retries
-  or returns. `create`'s `propose_references` path emits only where a run logger
+  then emits `parse_failure` (where it does today, which is only when the file was
+  written) and the receipt (whenever a run logger and a sidecar identity exist) before
+  it retries or returns. `create`'s `propose_references` path emits only where a run logger
   already exists; installing one is #332. A sidecar write failure is diagnostic only and never changes the
   command's real outcome.
 - **Order of work.** First move `create`'s dump and the candidate run's inline write
@@ -300,7 +321,8 @@ See the `steps:` block in the frontmatter.
   names a path that does not exist. Mitigation: the emission order above, with the
   sidecar result supplying the path and disposition.
 - **`parse_failure` and the receipt disagree** about the same failure. Mitigation:
-  both are written from the same sidecar result in the same branch.
+  both derive from the same sidecar result in the same branch; the row appears only
+  when the file was written, as today, and the receipt carries `write-failed` otherwise.
 - **A sidecar file name change breaks an operator's saved command.** The documented
   `cat .plan-tool/parse-failures/<slug>/...` examples name the `detail` file shape,
   which this effort does not change; `create` and candidate-run names do change and
@@ -309,22 +331,24 @@ See the `steps:` block in the frontmatter.
 ## Testing
 
 What proves the Outcome: for each of the four producers, a rejected response produces
-exactly one receipt whose sidecar disposition matches what happened (`written`,
-`write-failed`, `no-response`); the sidecar body holds the response and the JSONL
+exactly one receipt whose sidecar disposition matches what happened (`written` or
+`write-failed`); the sidecar body holds the response and the JSONL
 holds none of its text; two failures for the same slug leave two files; a write
 failure or an interrupt during capture leaves the command's recorded outcome
 unchanged; and a recovered attempt (rejected, then accepted on retry) still leaves
-its receipt. `create`'s `propose_references` phase is checked only where a run
-logger exists. A
+its receipt in `detail` and the candidate helper. `create` is checked at the three
+rejections it captures today, `propose_references` only where a run logger exists, and
+a first-attempt rejection that `create`'s repair recovers still emits nothing. A
 mutation that drops a producer's receipt, or writes through the old private helper,
 must turn one of these red.
 
 ## Acceptance criteria
 
-- A rejected response in each of `create` (`propose_steps`, and `propose_references`
-  where a run logger exists), `detail`, candidate proposal and candidate review emits
-  one `model_failure_receipt` with the sidecar disposition and, when written, the
-  repository-relative path.
+- A rejected reply that `create` captures today (the terminal `propose_steps` failure,
+  the discarded soft-rejection repair, and `propose_references` where a run logger
+  exists), and every rejected reply in `detail`, candidate proposal and candidate
+  review, emits one `model_failure_receipt` with the sidecar disposition and, when
+  written, the repository-relative path. A candidate failure with no reply emits none.
 - A later failure for the same slug never replaces a file an earlier receipt names.
 - No raw response text appears in the run-log JSONL for any of the four producers.
 - `create` and the candidate run no longer carry a private raw-dump implementation.
