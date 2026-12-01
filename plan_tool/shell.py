@@ -17,8 +17,7 @@ Public surface:
 - :func:`claude_invoke_outcome` — retains the final classified failure for
   callers that need terminal recovery context without parsing output again.
 - The ``stdout``-only invokers (``shell_jira_invoker``,
-  ``shell_detail_invoker``, ``shell_concept_invoker``,
-  ``create.shell_claude_invoker``) wrap this
+  ``shell_detail_invoker``, ``create.shell_claude_invoker``) wrap this
   function and discard the exit code.
 
 Failure recovery:
@@ -492,12 +491,6 @@ def _maybe_warn_shell_prompt_budget(prompt: str, backend) -> None:
             )
     except Exception:  # noqa: BLE001 — best-effort; never break the invoke
         pass
-
-
-def shell_concept_invoker(prompt: str) -> str:
-    """Invoke the active backend for concept enrichment and return stdout."""
-    _exit_code, stdout = claude_invoke(prompt, phase="concept_emit")
-    return stdout
 
 
 @dataclass(frozen=True)

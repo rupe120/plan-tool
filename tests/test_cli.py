@@ -9041,22 +9041,22 @@ class TestCmdCompletenessConceptWiring:
 
         plans_dir = self._seed_plan(tmp_path)
 
-        concept_invoker_calls = {"n": 0}
+        plan_audit_invoker_calls = {"n": 0}
 
-        def fake_concept_invoker(_p: str) -> tuple[int, str]:
-            concept_invoker_calls["n"] += 1
+        def fake_plan_audit_invoker(_p: str) -> tuple[int, str]:
+            plan_audit_invoker_calls["n"] += 1
             return (
                 0,
                 "## Correctness findings\n\n"
                 f"- HIGH: `foo.py` design gap iter "
-                f"{concept_invoker_calls['n']}\n\n"
+                f"{plan_audit_invoker_calls['n']}\n\n"
                 "## Completeness findings\n\n_(none)_\n",
             )
 
         monkeypatch.setattr(
             review_module,
             "shell_review_invoker",
-            fake_concept_invoker,
+            fake_plan_audit_invoker,
         )
 
         # Mixed-stream deterministic finding so both sources reach
@@ -9120,9 +9120,9 @@ class TestCmdCompletenessConceptWiring:
         # run -- it's hoisted out of the per-round collect. A regression
         # that re-audits each iteration (the old treadmill) would push
         # this above 1.
-        assert concept_invoker_calls["n"] == 1, (
+        assert plan_audit_invoker_calls["n"] == 1, (
             f"expected plan-audit invoker to fire exactly once for the "
-            f"iterate run; got {concept_invoker_calls['n']}"
+            f"iterate run; got {plan_audit_invoker_calls['n']}"
         )
         # #85: the deterministic stream still reaches apply_finding, but the
         # conceptual correctness finding NEVER does (it is persisted for
