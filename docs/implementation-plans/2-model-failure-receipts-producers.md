@@ -279,7 +279,10 @@ Decisions a later reader must not re-litigate:
   also needs a repo root and slug, because it builds its identity from them) before it
   retries or returns. `create`'s `propose_references` path emits only where a run logger
   already exists; installing one is #332. A sidecar write failure is diagnostic only and never changes the
-  command's real outcome.
+  command's real outcome. In the candidate helper a write that raises anything, an
+  interrupt included, counts as `write-failed`: the receipt is still emitted from the
+  reply's digest and byte count, computed before the write, under the helper's
+  best-effort guard, so it agrees with the `parse_failure` row.
 - **Order of work.** First move `create`'s dump and the candidate run's inline write
   onto the shared leaf, since both change a path or a vocabulary; then emit the
   receipt from the three emission points (`create`, `detail`, the candidate helper),
@@ -376,8 +379,8 @@ must turn one of these red.
 ## Acceptance criteria
 
 - A rejected reply that `create` captures today (the terminal `propose_steps` failure,
-  the discarded soft-rejection repair, and `propose_references` where a run logger
-  exists), every rejected parse `detail` logs, every rejected candidate proposal
+  the discarded soft-rejection repair, and `propose_references`), when a run logger,
+  repo root and slug are present, every rejected parse `detail` logs, every rejected candidate proposal
   attempt, and every terminal candidate review rejection emits one
   `model_failure_receipt` with the sidecar disposition and, when written, the
   repository-relative path. A candidate failure with no reply emits none.
