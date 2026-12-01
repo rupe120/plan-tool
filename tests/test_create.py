@@ -24585,6 +24585,89 @@ def test_protected_references_are_restored_as_a_verbatim_block_exactly_once(tmp_
     assert path.read_text(encoding="utf-8") == text
 
 
+def test_a_partially_edited_references_block_gains_only_the_item_that_was_edited_away(tmp_path):
+    """One edited line of a protected block must not duplicate the unedited lines: the
+    restore appends the missing item whole and leaves the rest, and a re-run changes nothing."""
+    seed = "- first.py\n- second.py\n- third.py"
+    path = tmp_path / "plan.md"
+    path.write_text(
+        "---\ntitle: Test\n---\n## References\n\n- first.py\n- second.py\n- third.py (edited)\n",
+        encoding="utf-8",
+    )
+    sections = {"References": seed}
+    assert create_module._restore_materialized_evidence_sections(path, sections)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines.count("- first.py") == 1
+    assert lines.count("- second.py") == 1
+    assert lines.count("- third.py (edited)") == 1
+    assert lines.count("- third.py") == 1
+    text = path.read_text(encoding="utf-8")
+    assert not create_module._restore_materialized_evidence_sections(path, sections)
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_references_with_every_item_present_but_not_contiguous_are_left_alone(tmp_path):
+    """Reordered or interleaved items are all present: nothing is appended, and nothing is dropped."""
+    seed = "- first.py\n- second.py"
+    path = tmp_path / "plan.md"
+    original = "---\ntitle: Test\n---\n## References\n\n- second.py\n- extra research\n- first.py\n"
+    path.write_text(original, encoding="utf-8")
+    assert not create_module._restore_materialized_evidence_sections(path, {"References": seed})
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_a_missing_references_item_is_restored_with_its_indented_lines_and_fence_intact(tmp_path):
+    """An item is a top-level line plus the indented lines and fenced block under it; it is
+    appended whole, never split, even when some of its lines also appear elsewhere."""
+    seed = "- keep.py\n- run.sh\n  - nested note\n```\ncmd\n```"
+    path = tmp_path / "plan.md"
+    path.write_text(
+        "---\ntitle: Test\n---\n## References\n\n- keep.py\n```\nother\n```\n", encoding="utf-8"
+    )
+    assert create_module._restore_materialized_evidence_sections(path, {"References": seed})
+    text = path.read_text(encoding="utf-8")
+    assert "\n- run.sh\n  - nested note\n```\ncmd\n```\n" in text
+    assert text.splitlines().count("- keep.py") == 1
+
+
+def test_a_references_item_with_a_blank_line_inside_it_is_found_present(tmp_path):
+    """A loose-list item keeps its inner blank line, so an unedited one is not re-appended
+    in a collapsed copy."""
+    seed = "- a\n\n  para\n- b"
+    assert create_module._missing_reference_items(seed, "- a\n\n  para\n- b (edited)") == ["- b"]
+    path = tmp_path / "plan.md"
+    path.write_text("---\ntitle: Test\n---\n## References\n\n- a\n\n  para\n- b (edited)\n", encoding="utf-8")
+    assert create_module._restore_materialized_evidence_sections(path, {"References": seed})
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines.count("- a") == 1 and lines.count("  para") == 1 and lines.count("- b") == 1
+
+
+def test_an_item_whose_nested_line_was_edited_is_restored_whole_beside_the_edited_form(tmp_path):
+    """Items are never split, so the top-level line repeats when only its nested line changed."""
+    seed = "- run.sh\n  - nested note"
+    path = tmp_path / "plan.md"
+    path.write_text("---\ntitle: Test\n---\n## References\n\n- run.sh\n  - nested note (edited)\n", encoding="utf-8")
+    assert create_module._restore_materialized_evidence_sections(path, {"References": seed})
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines.count("- run.sh") == 2
+    assert lines.count("  - nested note") == 1
+
+
+def test_render_appends_only_the_missing_seed_references_when_the_resolved_block_edits_one():
+    """The render path follows the restore path: a resolved References block that edits
+    one seed line gains only the missing item, not a second copy of the whole seed block."""
+    seed = "- a\n- b\n- c"
+    body = create_module._render_plan_body(
+        "References",
+        references_body="- a\n- b\n- c (edited)",
+        seed_sections={"references": seed},
+        preserve_source_sections=True,
+    )
+    lines = body.splitlines()
+    assert lines.count("- a") == 1 and lines.count("- b") == 1
+    assert lines.count("- c (edited)") == 1 and lines.count("- c") == 1
+
+
 def test_missing_references_section_is_restored_in_canonical_order(tmp_path):
     """A deleted References section returns before Steps, not after Deferred."""
     path = tmp_path / "plan.md"
