@@ -49,6 +49,7 @@ Roadmap stages (`plan_tool/roadmap.py:record_model_failure_receipt`) and `plan-t
 - **Order.** The receipt is written before the caller retries or returns, so it is a synchronous call inside the helper, not a deferred one.
 - **Guard.** The receipt call must sit inside the helper's interrupt-safe best-effort guard (the same `contextlib.suppress(KeyboardInterrupt)` pattern the `parse_failure` call uses, plus a broad `Exception` guard so a `ValueError` from the receipt builder cannot escape). A failed or interrupted receipt write must not stop the `parse_failure` row, the returned `extras`, or the caller's `phase_end` and `run_end`. Keep the receipt and the `parse_failure` call in separate guards, so a failure in one does not skip the other.
 - **Redacted fields only.** Pass the digest and byte count from the sidecar result. Pass no response text and no `failure_detail` into the receipt. `failure_detail` is validation prose, and the JSONL must not carry it.
+- **`phase` is the raw argument.** Pass the helper's `phase` argument to the receipt unchanged, the same value the `parse_failure` row carries. The sanitized phase used in step 2's `receipt_identity` appears only in the file name.
 - **`reason` is a closed literal, not prose.** Use the helper's `outcome` argument (`response-rejected`, `failed`, `interrupted`) as the receipt `reason`. Do not add a reason value to a shared vocabulary.
 - **`attempt`.** Use `attempt or 1`, the same value the `parse_failure` row carries, so the two records agree.
 - **Agreement with `parse_failure`.** The receipt's `sidecar_disposition` must equal the row's `response_capture`, and the receipt's `sidecar_path` must equal the row's `failure_path` (empty string on the row maps to `None` on the receipt). This includes the write-failed case: receipt `write-failed`, row `failure_path` empty.
@@ -82,6 +83,7 @@ All of these must be green before the step is finished. They cover only behavior
 
 `tests/test_roadmap_candidate_review.py`:
 
+- `test_receipt_agrees_with_the_parse_failure_row_on_phase_attempt_and_response_identity_and_carries_no_failure_detail` — for a proposal rejection the receipt's `phase`, `attempt`, byte count and digest equal the row's, and the receipt row contains no `failure_detail` text.
 - `test_review_question_terminal_rejection_leaves_exactly_one_receipt_from_last_reply` — a terminal question-phase rejection leaves one receipt whose digest matches the last rejected reply.
 - `test_review_replacement_terminal_rejection_leaves_exactly_one_receipt_from_last_reply` — the same for the replacement phase.
 - `test_review_receipt_agrees_with_parse_failure_row_including_write_failed` — agreement check for both a written and a write-failed sidecar.

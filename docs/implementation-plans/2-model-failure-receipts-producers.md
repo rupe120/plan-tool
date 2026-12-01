@@ -144,8 +144,11 @@ steps:
     in the same branch and before the caller retries or returns. Its callers are the
     two candidate proposal terminal paths and roadmap_candidate_review._finish_log,
     so this one emission serves proposal and review, in the question and replacement
-    phases alike. The emission keeps the helper's interrupt-safe best-effort guard,
-    so a failed or interrupted receipt write never prevents the terminal outcome from
+    phases alike. The receipt's reason is the helper's outcome argument, a closed
+    producer-owned token, never failure_detail (free-form validation prose); its phase
+    is the raw phase argument, the same value the parse_failure row carries, while the
+    sanitized phase appears only in the file name. The emission keeps the helper's
+    interrupt-safe best-effort guard, so a failed or interrupted receipt write never prevents the terminal outcome from
     being recorded. Candidate proposal calls the helper after every rejected attempt,
     so a rejected attempt 1 that attempt 2 recovers still leaves its receipt; candidate
     review reaches the helper only through _finish_log on a terminal non-stored outcome,
@@ -156,8 +159,9 @@ steps:
     leaving exactly one receipt from the last rejected reply; and for both, the disposition,
     no response text in the JSONL, an unchanged outcome on sidecar failure, an interrupt
     during the write or emission still recording the terminal outcome, and an agreement
-    check between the receipt and the parse_failure row, including the write-failed
-    case (receipt write-failed, row failure_path empty). A candidate failure with
+    check between the receipt and the parse_failure row on phase, attempt and response
+    identity, including the write-failed case (receipt write-failed, row failure_path
+    empty), and a check that no failure_detail text appears in the receipt row. A candidate failure with
     no reply keeps today's behavior and emits neither a receipt nor a parse_failure
     row (the helper returns early); a test pins that and the terminal row's response_capture
     reading no-response.
