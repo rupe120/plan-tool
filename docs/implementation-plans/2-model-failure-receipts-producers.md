@@ -85,7 +85,7 @@ steps:
     1: create's dump now runs through the shared leaf and yields the sidecar result
       the receipt needs.
   detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-wherever.md
-  status: current
+  status: done
   description: 'Emit model_failure_receipt wherever create already captures a rejected
     reply, which is three sites: the terminal propose_steps failure, the discarded
     soft-rejection repair in _note_discarded_repair, and propose_references'' repaired
@@ -114,6 +114,7 @@ steps:
   complexity: low
   change_type: feature
   detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/04-emit-model-failure-receipt-detail-py.md
+  status: current
   description: Emit model_failure_receipt in detail.py's parse-retry loop (near line
     2910). _log_parse_failure keeps its sidecar result private today and returns only
     the written path, so it is changed to return the ModelResponseSidecarResult, and
