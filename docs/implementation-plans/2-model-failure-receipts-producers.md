@@ -141,7 +141,7 @@ steps:
     2: The sidecar result and the written/write-failed vocabulary now come from the
       shared leaf, in the one helper both candidate producers call.
   detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/05-emit-model-failure-receipt-inside.md
-  status: current
+  status: done
   description: Emit model_failure_receipt inside record_candidate_failure_diagnostics
     in roadmap_candidate_run.py, from the same sidecar result that feeds parse_failure,
     in the same branch and before the caller retries or returns. Its callers are the
@@ -191,6 +191,7 @@ steps:
     5: the candidate helper's receipt and vocabulary, shared by proposal and review,
       are final.
   detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/06-update-operator-facing-docs-records.md
+  status: current
   description: 'Update the operator-facing docs and records: DATA_CONTRACT.md § ModelFailureReceipt
     lists the four producers; RUNBOOK.md and docs/OPERATIONS.md describe the new create
     and candidate-run sidecar file names and the receipt alongside the unchanged parse_failure
