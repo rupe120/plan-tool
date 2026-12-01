@@ -29,6 +29,13 @@ class ModelResponseSidecarResult:
     response_bytes: int | None = None
 
 
+def _holds_payload(path: Path, payload: bytes) -> bool:
+    try:
+        return path.read_bytes() == payload
+    except OSError:
+        return False
+
+
 def store_model_response_sidecar(
     *,
     repo_root: Path,
@@ -70,6 +77,15 @@ def store_model_response_sidecar(
     try:
         durable_write_bytes(destination, payload)
     except OSError:
+        # The syncing writer can fail after the rename, on the directory sync alone
+        # (a filesystem that rejects it); the file is then in place and complete.
+        if _holds_payload(destination, payload):
+            return ModelResponseSidecarResult(
+                ModelResponseSidecarOutcome.WRITTEN,
+                path=destination,
+                digest=digest,
+                response_bytes=response_bytes,
+            )
         return ModelResponseSidecarResult(
             ModelResponseSidecarOutcome.WRITE_FAILED,
             digest=digest,

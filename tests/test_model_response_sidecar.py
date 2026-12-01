@@ -90,6 +90,24 @@ def test_failure_evidence_is_written_durably(
     assert calls == [result.path]
 
 
+def test_a_directory_sync_failure_after_the_rename_still_reports_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The syncing writer replaces the file first and syncs the directory second; a filesystem
+    that rejects the directory sync must not turn a complete file into `write-failed`."""
+    from plan_tool import fileio
+
+    def reject_directory_sync(path: Path) -> None:
+        raise OSError("directory fsync unsupported")
+
+    monkeypatch.setattr(fileio, "sync_directory", reject_directory_sync)
+    result = store_model_response_sidecar(
+        repo_root=tmp_path, producer_slug="roadmap", receipt_identity="r", raw_response="the reply"
+    )
+    assert result.outcome is ModelResponseSidecarOutcome.WRITTEN
+    assert result.path is not None and result.path.read_text(encoding="utf-8") == "the reply"
+
+
 def test_write_failure_reports_write_failed_and_preserves_existing_target(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
