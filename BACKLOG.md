@@ -8151,27 +8151,6 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
 - **Dependencies:** #389 (promoted to IPPT-7), the hard-coded `install-skill --integration` list (`choices=("claude", "codex", "cursor")` in `plan_tool/cli/skill_cmd.py`). Do it first or as the first backend's step, so later backends need no edit there.
 - **Origin:** 2026-11-06, an estimate of what supporting other common CLIs would take.
 
-**#527 — Decide whether to delete the four public `demo/*` branches that still show the needs-updating notice**
-
-- **Labels:** Route `direct`
-  · Readiness `decision-needed` (the owner decides delete versus keep)
-  · Tier `architect`
-  · Principle `write-for-the-human`
-- **What:** `demo/1-seed`, `demo/2-plan`, `demo/3-detail` and `demo/4-jira` exist on both Bitbucket and GitHub (kept by owner decision, 2026-10-21) and every one points at the shared "mark preserved demo checkpoints as needing update" commit (2026-10-21). The maintained walkthroughs (`docs/demos/planning-demo.md`, `docs/how-to/roadmap-demo.md`) describe the seed, plan, detail and Jira stages, and carry the demo, so the branches may no longer earn their upkeep.
-- **Arc assignment:** `backlog-arc-public-release`.
-- **Effort:** small; a decision, then at most a reviewed ref deletion on two hosts.
-- **Risks / fallout:** a remote ref deletion is hard to undo and visible to every user; it needs private recovery bundles of both hosts' prior refs, as the sanitized-root replacement (2026-10-21) used.
-- **Outcome:** a recorded owner decision on whether to delete the four `demo/*` branches. If deleted, the branches are gone from both hosts, read back from both. If kept, a separate entry holds the content refresh.
-- **In scope:** asking the owner; if the answer is delete, a reviewed deletion of the four branch names on Bitbucket and GitHub after private recovery bundles of the old tips are made and verified, with separate authorization for the remote update, then read-back from both hosts.
-- **Out of scope / Non-goals:** curating or refreshing checkpoint content (deliberately not taken before the delete decision, cut 2026-11-14: refreshing four refs on two hosts is a careful operational job, and the walkthrough docs already carry the demo); `main`, tags, repository visibility, and organization transfer (the release workflow in `docs/RELEASING.md` owns them); a fresh TTRPG roadmap run or browser interaction; code, CLI, or skill changes; pushing or deleting any ref without the separate authorization above.
-- **Allowed behavior changes:** remote `demo/*` refs may be deleted.
-- **Allowed reorganization:** none.
-- **Verification:** the owner's decision is recorded here; if deleted, `git ls-remote` on both hosts shows none of the four branch names and the private recovery bundles still verify.
-- **Stop / defer:** stop if a recovery bundle is missing or fails verification; if the owner keeps the branches, file the refresh as its own entry rather than expanding this one.
-- **Dependencies:** none.
-- **Approach:** direct; ref updates are a reviewed operational action, not a code change.
-- **Origin:** 2026-10-21 public-release preparation; the refresh was deferred when the checkpoints were marked as needing update.
-
 **#528 — Nothing reviews whether the stage-4 plan list in `04-roadmap.md` is a deliberate decomposition**
 
 - **Labels:** Route `direct` (an investigation that reports findings)
