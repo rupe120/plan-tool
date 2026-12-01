@@ -834,33 +834,6 @@ working straight down the tiers.
   design review; user-confirmed the roadmap class is out of scope for the plan
   and detail format-version work.
 
-**#365 — Document `detail_artifacts.py` as the detail version owner in `docs/ARCHITECTURE.md`**
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
-- **What:** document `plan_tool/detail_artifacts.py` as the owner of the live
-  run-grade detail version contract in `docs/ARCHITECTURE.md`, which does not
-  name it today. The `Authored plans` manifest half is done: its nine rows
-  match the nine non-roadmap `status: planning` plans, and its exclusion note
-  names `roadmap-source-baseline-recovery` (checked 2026-12-01).
-- **Effort:** small; a direct documentation edit.
-- **Dependencies:** none.
-- **Scope contract:**
-  - **Outcome:** an architecture reader can discover the detail version owner.
-  - **In scope:** `docs/ARCHITECTURE.md`.
-  - **Out of scope / Non-goals:** changing artifact-version behavior, making
-    `CLAUDE.md` itself versioned, a broad documentation linter, and #362's
-    roadmap design; deliberately not a drift guard over the `CLAUDE.md`
-    reference-doc bullets, because a guard on reference-bullet prose is
-    semantic-doc linting (`CLAUDE.md` § "Validating a semantic property you
-    cannot observe").
-  - **Verification:** verify the architecture entry names the correct owning
-    module and contract.
-- **Approach:** `direct`.
-- **Origin:** filed 2026-09-09 while restructuring the authored-artifact plan
-  after the detail-grounded audit surfaced the architecture/manifest
-  discoverability gaps. Guard half cut 2026-11-14.
-- **Status:** ready.
-
 **#383 — Per-stage supplementary sources for `roadmap`, with declared roles**
 
 - **Labels:** Route `plan` · Readiness `parked` · Tier `architect` · Principle `untriaged`
