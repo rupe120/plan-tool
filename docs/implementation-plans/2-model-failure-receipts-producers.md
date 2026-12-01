@@ -81,6 +81,7 @@ steps:
   depends_on_notes:
     1: create's dump now runs through the shared leaf and yields the sidecar result
       the receipt needs.
+  detail: docs/implementation-plans/plan-details/model-failure-receipts-producers/03-emit-model-failure-receipt-wherever.md
   description: 'Emit model_failure_receipt wherever create already captures a rejected
     reply, which is three sites: the terminal propose_steps failure, the discarded
     soft-rejection repair in _note_discarded_repair, and propose_references'' repaired
