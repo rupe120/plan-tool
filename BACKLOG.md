@@ -347,13 +347,17 @@ backlog entries below **and the authored plans** in
 mission-aligned one is the cheapest path to shipped value, but *authored ≠
 priority*; the mission decides.
 
-**Current queue facts (checked 2026-11-20):**
+**Current queue facts (checked 2026-12-01):**
 
-1. **`BUG_BACKLOG.md` has no `direct` + `ready` entry outside the owner-tracked
-   `ROADMAP` section.** Two `BUG` entries are `plan` + `ready`. One covers
-   bare roadmap filenames in newly synthesized `create` prose. The other
-   covers stop-only plans for unbuilt upstreams and requires an owner
-   decision about how to handle those dependencies.
+1. **`BUG_BACKLOG.md` holds `direct` + `ready` entries outside the owner-tracked
+   `ROADMAP` section, all `MINOR`** (five `beginner`, one `experienced`; nine
+   shared-code entries moved out of `ROADMAP` 2026-12-01). The `BUG` section
+   has no `direct` + `ready` entry. Two `BUG` entries are `plan` + `ready`.
+   One is the shared model-failure receipt: the producer slice shipped
+   2026-12-01, and seed materialization, annotate, reconcile and completeness
+   remain, each its own plan. The other covers stop-only plans for unbuilt
+   upstreams and requires an owner decision about how to handle those
+   dependencies.
 2. **#102 is promoted (IPPT-11, 2026-09-27) and remains independent of the
    delivered seed-ingestion route.** Its future alias-matching decision does
    not reopen the source-selection or preparation contract.
@@ -374,9 +378,9 @@ competes for the next session?"
 | **Next (idle plans)** | *(none)* | The authored plans below each have a recorded disposition. |
 | **Ready seeds** *(listed seeds judged 2026-09-16; twelve on-disk seeds are not judged ready or blocked: `connectivity-pause-and-poll`, `convergence-handoff-guide`, `convergence-policy-channel-ownership`, `create-detail-phase-decomposition`, `disable-jira-grade-detail-authoring`, `immutable-lifecycle-journal-recovery`, `reconcile-plan-unattended-apply`, `reconcile-recommended-scoring`, `reseed-advisor`, `risk-profile-3-advisory-effectiveness`, `seed-extraction-alias-prefill`, `verify-plan-doc-links`)* | `premise-ledger` · `audit-shape-saturation-and-provenance` · `audit-shape-advisory-generic-walk` · `walk-advisory-chat-mode` · `completeness-output-quality` · `audit-finding-staleness-classification` · `feature-health-2-attribution-and-ledger` · `lessons-store-restructure` | Keep; `create` only when that lane is the pick. Two more seeds sit on disk but are **blocked**, not ready — `jira-sweep-verify-code-truth` and `deferred-findings-digest`, each on the plan it cites |
 | **Blocked / evidence-gated** | `detail-verbosity-compact-summary` on a run-grade re-baseline · `deferred-scan-digest` on evidence of a missed handoff · `deferred-select-promote` and `deferred-findings-digest` on `deferred-scan-digest` · `jira-sweep-verify-code-truth` on `jira-sweep-deterministic` | See the plan dispositions below. |
-| **Parked / defer** | Every entry labelled Readiness `parked` carries an `Unpark when:` line; list them with `grep -n 'Unpark when:' BACKLOG.md`. By area — roadmap: #208 (`roadmap-05`, unauthored until a named framework need), #242, #294, #329, #338, #349, #353, #362, #383, #409, #417, #437, #439, #462, #468, #489, #528 · run, audit and convergence machinery: #71, #81, #98, #105, #111, #119, #163, #173, #210, #264, #267, #268, #278, #301, #302, #313, #322, #336, #355, #386, #457, #504 · lessons: #193, #194, #381 · other: #107, #114, #185, #216 (`quality-bench-01`; one disposable observation, only when a named A/B question needs it), #391, #523, #524 · Parked plans: `jira-sweep-deterministic` (#142), `lessons-reuse-instrumentation` (9 steps; see the disposition below) and `security-check-command` (10 steps, open design issues in-plan) · Deferred without the label: the Bucket D consolidation #79–#80. | A parked entry is not ready work; its `Unpark when:` line is the only thing that moves it. #353 waits for the narrow normalized-artifact collision correction to stabilize and for explicit selection; #79's claims need re-verification before any merge |
+| **Parked / defer** | Every entry labelled Readiness `parked` carries an `Unpark when:` line; list them with `grep -n 'Unpark when:' BACKLOG.md`. By area — roadmap: #208 (`roadmap-05`, unauthored until a named framework need), #242, #294, #329, #338, #349, #353, #362, #383, #409, #417, #437, #439, #462, #468, #489, #528 · run, audit and convergence machinery: #71, #81, #98, #105, #111, #119, #163, #173, #210, #264, #267, #268, #278, #301, #302, #313, #322, #336, #355, #386, #457, #504 · lessons: #193, #194, #381 · other: #107, #114, #185, #216 (`quality-bench-01`; one disposable observation, only when a named A/B question needs it), #391, #523, #524 · Parked plans: `arm-clustering-cross-round-consensus` (#264), `jira-sweep-deterministic` (#142), `lessons-reuse-instrumentation` (9 steps; see the disposition below) and `security-check-command` (10 steps, open design issues in-plan) · Deferred without the label: the Bucket D consolidation #79–#80. | A parked entry is not ready work; its `Unpark when:` line is the only thing that moves it. #353 waits for the narrow normalized-artifact collision correction to stabilize and for explicit selection; #79's claims need re-verification before any merge |
 
-**Authored plans** (manifest; every plan below is `status: planning`; the manifest's two roadmap-owned planning plans, `roadmap-source-baseline-recovery` and `roadmap-candidate-vocabulary-retry`, and its three completed plans are not listed):
+**Authored plans** (manifest; every plan below is `status: planning`; the manifest's two roadmap-owned planning plans, `roadmap-source-baseline-recovery` and `roadmap-candidate-vocabulary-retry`, and its eight completed plans are not listed):
 
 | Plan | Steps | Disposition |
 |---|---|---|
@@ -387,7 +391,7 @@ competes for the next session?"
 | `deferred-select-promote` | 9 | **Blocked** — wait for the scan to demonstrate a need for a separate promotion step. |
 | `security-check-command` | 10 | **Parked** — open design issues recorded in the plan |
 | `batch-observability-forensics-and-view` | 5 | Deferred observability work carved from the completed batch plan |
-| `arm-clustering-cross-round-consensus` | 5 | Consensus follow-up; validate its premise before execution |
+| `arm-clustering-cross-round-consensus` | 5 | **Parked** under #264 (parked 2026-11-14: a new detector for a different signal). Reopen only with #264. |
 | `roadmap-revision-retention` | 8 | Paused — redesign after the Integration receipt preflight |
 
 **Deferred-work evidence (2026-11-20).** The five most recently completed
@@ -398,7 +402,7 @@ consuming repositories remain untested.
 
 **Priority bands:**
 
-Refreshed 2026-11-17. Promotion stubs (the Jira ticket owns the brief) and
+Refreshed 2026-12-01. Promotion stubs (the Jira ticket owns the brief) and
 entries labelled Readiness `parked` (listed on the board's Parked lane) are
 not ranked here. Entries with Principle `untriaged` are placed once touched and
 triaged (`docs/TRACKING.md` § "Labels every entry carries").
@@ -3574,7 +3578,7 @@ working straight down the tiers.
 
 **#110 — Measure `claim-vs-delivery` false-positive rate (incl. fuzzy near-miss misses) and decide its status**
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
+- **Labels:** Route `direct` · Readiness `evidence-gated` (a measurement whose output may be "no action") · Tier `experienced` · Principle `untriaged`
 - **What:** `detect_claim_vs_delivery` (shipped in #100) is deliberately
   **advisory** on `smell_recs` — it never flips rc — until its false-positive
   rate is measured on real plans. This entry is the measurement and the
@@ -5075,7 +5079,10 @@ working straight down the tiers.
   2026-06-16 probe under ruff's default `E,F` ruleset found 368 violations; the
   narrower shipped ruleset, `F` and `E9` only, replaced that rollout.)
 - **Risks:** a hook that lints the whole repo blocks every commit while the 2
-  errors stand; lint only staged Python, or clear the 2 errors first.
+  errors stand; lint only staged Python, or clear the 2 errors first. As of
+  2026-12-01 `uv run ruff check tests` adds 15 more errors across nine test
+  files, so a staged-file hook would block any commit touching one of them:
+  scope the hook to `plan_tool/` or clear those too.
 - **Dependencies:** none. The tracked-hooks scaffold
   (`scripts/hooks/install.sh`, `core.hooksPath`) already exists, so the
   pre-commit hook slots in beside `pre-push`.
@@ -7932,8 +7939,9 @@ working straight down the tiers.
 **#478 — Prune delivered, closed and no-action backlog entries, then re-measure before splitting the catalog**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
-- **What:** `BACKLOG.md` is about 13,500 lines, `docs/TRACKING.md` is 1,107, and
-  `BUG_BACKLOG.md` is 2,155. A reader or a session loads most of a file to find
+- **What:** `BACKLOG.md` was about 13,500 lines, `docs/TRACKING.md` 1,107, and
+  `BUG_BACKLOG.md` 2,155 when filed; on 2026-12-01 they are 8,388, 1,152 and
+  1,819, so the catalog has already shrunk and the re-measurement starts there. A reader or a session loads most of a file to find
   one entry or one rule, and duplicated guidance drifts (the TRACKING.md recipe
   skipped the bare-plan audit until 2026-10-10). A value review of one range of
   the catalog found about 18 entries that are delivered, closed, no-action, or
