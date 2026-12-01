@@ -1071,6 +1071,180 @@ def test_interrupt_during_sidecar_write_still_records_the_terminal_outcome(
     assert [e["outcome"] for e in events if e["event"] == "run_end"] == ["response-rejected"]
 
 
+# --- model_failure_receipt emitted by record_candidate_failure_diagnostics ---
+
+_RECEIPT_REPLY = '{"operations":[]} candidate response secret'
+_BATCH_ROUTE = "domain:ignored-by-the-ledger-batch-route"
+
+
+def _events_named(tmp_path, name: str) -> list[dict]:
+    _, events, _ = _only_run_log(tmp_path)
+    return [event for event in events if event["event"] == name]
+
+
+def _fail_sidecar_write(path, data: bytes) -> None:
+    raise OSError("disk unavailable")
+
+
+def _raise_interrupt(*_args, **_kwargs):
+    raise KeyboardInterrupt
+
+
+def test_proposal_rejected_attempt_one_recovered_by_attempt_two_still_leaves_one_receipt(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+    replies = iter([_RECEIPT_REPLY, json.dumps(_FIRST_BATCH_DELTA)])
+
+    result = roadmap_candidate_run.run_initial_candidate_proposal(
+        _SLUG, _BATCH_ROUTE, repo_root=tmp_path, plans_dir=tmp_path / "plans",
+        invoker=lambda _prompt: (0, next(replies)),
+    )
+
+    receipts = _events_named(tmp_path, "model_failure_receipt")
+    assert result.outcome == "stored"
+    assert [r["attempt"] for r in receipts] == [1]
+    assert receipts[0]["response_sha256"] == _digest(_RECEIPT_REPLY.encode())
+
+
+def test_proposal_two_rejected_attempts_leave_one_receipt_each_and_terminal_adds_none(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+
+    result = _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
+
+    receipts = _events_named(tmp_path, "model_failure_receipt")
+    assert result.outcome == "response-rejected"
+    assert [r["attempt"] for r in receipts] == [1, 2]
+    assert {r["reason"] for r in receipts} == {"response-rejected"}
+
+
+def test_candidate_receipt_has_disposition_and_digest_but_no_response_text_in_jsonl(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+    result = _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
+
+    log_path, _, _ = _only_run_log(tmp_path)
+    receipt = _events_named(tmp_path, "model_failure_receipt")[0]
+    assert receipt["sidecar_disposition"] == "written"
+    assert receipt["response_bytes"] == len(_RECEIPT_REPLY.encode())
+    assert receipt["response_sha256"] == _digest(_RECEIPT_REPLY.encode())
+    assert "candidate response secret" not in log_path.read_text(encoding="utf-8")
+    assert result.detail
+    assert result.detail not in json.dumps(receipt), "failure_detail prose must never reach the receipt"
+
+
+def test_candidate_receipt_agrees_with_parse_failure_row(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+    _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
+
+    receipts = _events_named(tmp_path, "model_failure_receipt")
+    rows = _events_named(tmp_path, "parse_failure")
+    assert len(receipts) == len(rows) == 2
+    for receipt, row in zip(receipts, rows):
+        assert receipt["phase"] == row["phase"]
+        assert receipt["attempt"] == row["attempt"]
+        assert receipt["response_bytes"] == row["raw_bytes"]
+        assert receipt["response_sha256"] == row["response_digest"]
+        assert receipt["sidecar_disposition"] == row["response_capture"] == "written"
+        assert receipt["sidecar_path"] == row["failure_path"]
+
+
+def test_candidate_receipt_write_failed_matches_row_with_empty_failure_path(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", _fail_sidecar_write)
+
+    _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
+
+    receipt = _events_named(tmp_path, "model_failure_receipt")[0]
+    row = _events_named(tmp_path, "parse_failure")[0]
+    assert receipt["sidecar_disposition"] == row["response_capture"] == "write-failed"
+    assert row["failure_path"] == "" and "sidecar_path" not in receipt
+    assert receipt["response_sha256"] == row["response_digest"] == _digest(_RECEIPT_REPLY.encode())
+
+
+def test_sidecar_failure_does_not_change_the_candidate_outcome(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+    ok = _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
+    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", _fail_sidecar_write)
+
+    failed = _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
+
+    assert (failed.outcome, failed.detail) == (ok.outcome, ok.detail)
+
+
+def test_interrupt_during_sidecar_write_still_leaves_write_failed_receipt_and_terminal_rows(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+    monkeypatch.setattr(roadmap_candidate_run, "store_model_response_sidecar", _raise_interrupt)
+
+    result = _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
+
+    _, events, _ = _only_run_log(tmp_path)
+    receipt = _events_named(tmp_path, "model_failure_receipt")[0]
+    row = _events_named(tmp_path, "parse_failure")[0]
+    assert result.outcome == "response-rejected"
+    assert receipt["sidecar_disposition"] == row["response_capture"] == "write-failed"
+    assert receipt["response_sha256"] == row["response_digest"]
+    assert receipt["response_bytes"] == row["raw_bytes"]
+    assert [e["outcome"] for e in events if e["event"] == "run_end"] == ["response-rejected"]
+
+
+def test_interrupt_during_receipt_emission_still_records_parse_failure_and_terminal_outcome(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+    monkeypatch.setattr(run_log_module.RunLogWriter, "model_failure_receipt", _raise_interrupt)
+
+    result = _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
+
+    _, events, _ = _only_run_log(tmp_path)
+    assert result.outcome == "response-rejected"
+    assert len([e for e in events if e["event"] == "parse_failure"]) == 2
+    assert [e["outcome"] for e in events if e["event"] == "run_end"] == ["response-rejected"]
+
+
+def test_receipt_builder_exception_does_not_skip_parse_failure_or_change_outcome(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+
+    def broken(*_args, **_kwargs):
+        raise ValueError("receipt builder failure")
+
+    monkeypatch.setattr(run_log_module.RunLogWriter, "model_failure_receipt", broken)
+
+    result = _run_batch_with_reply(tmp_path, _RECEIPT_REPLY)
+
+    assert result.outcome == "response-rejected"
+    assert len(_events_named(tmp_path, "parse_failure")) == 2
+
+
+def test_candidate_failure_with_no_reply_emits_no_receipt_and_no_parse_failure_row(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_batch_ledger(tmp_path, monkeypatch)
+
+    result = roadmap_candidate_run.run_initial_candidate_proposal(
+        _SLUG, _BATCH_ROUTE, repo_root=tmp_path, plans_dir=tmp_path / "plans",
+        invoker=_interrupting_invoker,
+    )
+
+    _, events, terminal = _only_run_log(tmp_path)
+    assert result.outcome == "interrupted"
+    assert not any(e["event"] in ("model_failure_receipt", "parse_failure") for e in events)
+    assert terminal["response_capture"] == "no-response"
+
+
 def test_candidate_extras_default_never_claims_written_before_the_write_result() -> None:
     """A present reply defaults to write-failed so a terminal row cannot read written for a write that never completed."""
     kwargs = dict(attempt=1, call_count=1, failure_detail="bad")

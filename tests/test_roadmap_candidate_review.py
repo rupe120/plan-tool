@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from plan_tool import (
+    model_response_sidecar,
     roadmap_candidate,
     roadmap_candidate_context,
     roadmap_candidate_narrative,
@@ -2028,6 +2029,149 @@ def test_candidate_question_rejection_records_its_reason_and_exact_response_rece
     assert (tmp_path / failure["failure_path"]).read_text(encoding="utf-8") == response
     assert terminal["failure_detail"] == result.detail
     assert "review response secret" not in log_path.read_text(encoding="utf-8")
+
+
+# --- model_failure_receipt reaches review only through the shared failure helper ---
+
+_REVIEW_PHASES = {
+    "question": "roadmap-candidate-question",
+    "replacement": "roadmap-candidate-replacement",
+}
+
+
+def _rejected_review(tmp_path, monkeypatch: pytest.MonkeyPatch, phase: str):
+    """Drive one terminal rejection in `phase`; return (result, reply, log_path, events)."""
+    if phase == "question":
+        initial = _initial_candidate(tmp_path, monkeypatch)
+        reply = '{"anchor":{"kind":"unknown"},"question":"review response secret"}'
+        runs_dir = tmp_path / ".plan-tool" / "runs" / _SLUG
+        prior_logs = set(runs_dir.glob("*.jsonl"))
+        result = roadmap_candidate_review.generate_candidate_question(
+            _SLUG, initial.version_id, repo_root=tmp_path, plans_dir=tmp_path / "plans",
+            invoker=lambda _prompt: (0, reply),
+        )
+    else:
+        _initial, inventory = _question(tmp_path, monkeypatch)
+        recorded = roadmap_candidate_review.record_reviewer_answer(
+            _SLUG, inventory.question.question_id, "Use the conventional spelling.",
+            plans_dir=tmp_path / "plans",
+        )
+        assert recorded.answer is not None
+        reply = _delta_response() + " review response secret"
+        runs_dir = tmp_path / ".plan-tool" / "runs" / _SLUG
+        prior_logs = set(runs_dir.glob("*.jsonl"))
+        result = roadmap_candidate_review.request_replacement(
+            _SLUG, inventory.question.question_id, recorded.answer.answer_text,
+            repo_root=tmp_path, plans_dir=tmp_path / "plans",
+            invoker=lambda _prompt: (0, reply),
+        )
+    log_path = next(iter(set(runs_dir.glob("*.jsonl")) - prior_logs))
+    return result, reply, log_path, read_run_events(log_path)
+
+
+def _only(events: list[dict], name: str) -> list[dict]:
+    return [event for event in events if event["event"] == name]
+
+
+def _fail_review_sidecar_write(path, data: bytes) -> None:
+    raise OSError("disk unavailable")
+
+
+def _raise_review_interrupt(*_args, **_kwargs):
+    raise KeyboardInterrupt
+
+
+@pytest.mark.parametrize("phase", ["question", "replacement"])
+def test_review_terminal_rejection_leaves_exactly_one_receipt_from_last_reply(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    result, reply, _log, events = _rejected_review(tmp_path, monkeypatch, phase)
+
+    receipts = _only(events, "model_failure_receipt")
+    assert result.outcome == "response-rejected"
+    assert len(receipts) == 1
+    assert receipts[0]["phase"] == _REVIEW_PHASES[phase]
+    assert receipts[0]["reason"] == "response-rejected"
+    assert receipts[0]["response_sha256"] == _digest(reply.encode())
+    assert receipts[0]["response_bytes"] == len(reply.encode())
+
+
+@pytest.mark.parametrize("phase", ["question", "replacement"])
+def test_review_receipt_agrees_with_the_parse_failure_row_and_carries_no_failure_detail(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    result, _reply, _log, events = _rejected_review(tmp_path, monkeypatch, phase)
+
+    receipt = _only(events, "model_failure_receipt")[0]
+    row = _only(events, "parse_failure")[0]
+    assert receipt["phase"] == row["phase"]
+    assert receipt["attempt"] == row["attempt"]
+    assert receipt["response_bytes"] == row["raw_bytes"]
+    assert receipt["response_sha256"] == row["response_digest"]
+    assert receipt["sidecar_disposition"] == row["response_capture"] == "written"
+    assert receipt["sidecar_path"] == row["failure_path"]
+    assert result.detail and result.detail not in json.dumps(receipt)
+
+
+@pytest.mark.parametrize("phase", ["question", "replacement"])
+def test_review_receipt_write_failed_matches_row_with_empty_failure_path(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    monkeypatch.setattr(model_response_sidecar, "atomic_write_bytes", _fail_review_sidecar_write)
+
+    result, reply, _log, events = _rejected_review(tmp_path, monkeypatch, phase)
+
+    receipt = _only(events, "model_failure_receipt")[0]
+    row = _only(events, "parse_failure")[0]
+    assert result.outcome == "response-rejected"
+    assert receipt["sidecar_disposition"] == row["response_capture"] == "write-failed"
+    assert row["failure_path"] == "" and "sidecar_path" not in receipt
+    assert receipt["response_sha256"] == row["response_digest"] == _digest(reply.encode())
+
+
+@pytest.mark.parametrize("phase", ["question", "replacement"])
+def test_review_receipt_has_no_response_text_in_jsonl(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    _result, _reply, log_path, _events = _rejected_review(tmp_path, monkeypatch, phase)
+
+    assert "review response secret" not in log_path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("phase", ["question", "replacement"])
+@pytest.mark.parametrize("break_point", ["sidecar-write", "receipt-emission"])
+def test_review_sidecar_failure_and_interrupt_keep_the_terminal_outcome(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, phase: str, break_point: str
+) -> None:
+    if break_point == "sidecar-write":
+        monkeypatch.setattr(roadmap_candidate_run, "store_model_response_sidecar", _raise_review_interrupt)
+    else:
+        monkeypatch.setattr(run_log_module.RunLogWriter, "model_failure_receipt", _raise_review_interrupt)
+
+    result, _reply, _log, events = _rejected_review(tmp_path, monkeypatch, phase)
+
+    assert result.outcome == "response-rejected"
+    assert len(_only(events, "parse_failure")) == 1
+    assert [e["outcome"] for e in _only(events, "run_end")] == ["response-rejected"]
+    assert _only(events, "phase_end")
+
+
+def test_review_with_no_reply_emits_neither_receipt_nor_parse_failure_row(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    initial = _initial_candidate(tmp_path, monkeypatch)
+    runs_dir = tmp_path / ".plan-tool" / "runs" / _SLUG
+    prior_logs = set(runs_dir.glob("*.jsonl"))
+
+    result = roadmap_candidate_review.generate_candidate_question(
+        _SLUG, initial.version_id, repo_root=tmp_path, plans_dir=tmp_path / "plans",
+        invoker=_interrupting_invoker,
+    )
+
+    events = read_run_events(next(iter(set(runs_dir.glob("*.jsonl")) - prior_logs)))
+    assert result.outcome == "interrupted"
+    assert not any(e["event"] in ("model_failure_receipt", "parse_failure") for e in events)
+    assert _only(events, "phase_end")[0]["response_capture"] == "no-response"
 
 
 def test_candidate_review_finish_log_uses_the_shared_sidecar_and_vocabulary(

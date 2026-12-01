@@ -17,7 +17,11 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, mo
 
 from plan_tool import roadmap_candidate, shell
 from plan_tool.fileio import durable_write_bytes
-from plan_tool.model_response_sidecar import ModelResponseSidecarOutcome, store_model_response_sidecar
+from plan_tool.model_response_sidecar import (
+    ModelResponseSidecarOutcome,
+    ModelResponseSidecarResult,
+    store_model_response_sidecar,
+)
 from plan_tool.renderer import prompts_dir
 from plan_tool.roadmap import STAGES, read_roadmap_text, refresh_roadmap_index
 from plan_tool.roadmap_candidate import (
@@ -2158,8 +2162,26 @@ def record_candidate_failure_diagnostics(
         # Best-effort by contract: a write failure — including a second
         # KeyboardInterrupt landing here — must not stop the caller's
         # finally block from recording the command's real terminal outcome.
+        # The receipt still carries the reply's digest and byte count.
+        sidecar = ModelResponseSidecarResult(
+            outcome=ModelResponseSidecarOutcome.WRITE_FAILED,
+            digest=digest,
+            response_bytes=len(raw),
+        )
         failure_path = ""
         response_capture = ModelResponseSidecarOutcome.WRITE_FAILED.value
+
+    # Separate guard from parse_failure so one failing does not skip the other.
+    # `reason` is the closed `outcome` token, never failure_detail prose.
+    with contextlib.suppress(Exception, KeyboardInterrupt):
+        logger.model_failure_receipt(
+            phase=phase,
+            attempt=attempt or 1,
+            reason=outcome,
+            response_bytes=len(raw),
+            response_sha256=digest,
+            sidecar_result=sidecar,
+        )
 
     # A second KeyboardInterrupt landing mid-write here must not stop the
     # caller's finally block from reaching its own phase_end/run_end call —
