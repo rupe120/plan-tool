@@ -2686,6 +2686,74 @@ def test_batch_candidate_same_batch_relation_reaches_inert_structural_candidate(
     assert all(items[item_id].proposal.candidate_version_id == result.candidate.version_id for item_id in ("batch-one", "batch-two"))
 
 
+def test_stored_evidence_whose_prose_allowed_add_row_lacks_prose_amendment_is_refused_on_reload(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fail-closed outcome for the legacy shape (retired 2026-12-01 without a schema bump): the
+    reload re-parses `normalized_operations` strictly, so an `entities` add-row without its
+    `prose_amendment` is unreadable, and nothing defaults the missing amendment."""
+    root, resolved = _seed_batch_ledger(tmp_path, monkeypatch)
+    plans_dir = tmp_path / "plans"
+    ledger = load_ledger(roadmap_feedback_ledger_path(plans_dir, _SLUG))
+    group = ledger.reviewer_feedback_groups[0]
+    roadmap_feedback_ledger_path(plans_dir, _SLUG).write_bytes(
+        render_ledger(ledger.model_copy(update={"reviewer_feedback_groups": (group.model_copy(update={
+            "items": (*group.items, _batch_item(resolved, "batch-two", "entity-order"))
+        }),)}))
+    )
+    delta = {
+        "operations": [
+            {
+                "op": "add-row", "feedback_id": "batch-two", "artifact_key": "domain",
+                "row_type": "entities", "row": {
+                    "id": "entity-new", "name": "New customer",
+                    "fields": [{"name": "order", "type": "reference", "entity_id": "entity-order"}],
+                },
+                "prose_amendment": {"row_id": "entity-new", "fragment": "Describe entity-new."},
+            },
+            {
+                "op": "replace-row", "feedback_id": "batch-one", "artifact_key": "domain",
+                "row_type": "entities", "row_id": "entity-order", "row": {
+                    "id": "entity-order", "name": "Order",
+                    "fields": [{"name": "customer", "type": "reference", "entity_id": "entity-new"}],
+                },
+            },
+        ],
+        "responses": [
+            {"item_id": "batch-one", "response": "Connect the order."},
+            {"item_id": "batch-two", "response": "Add the customer."},
+        ],
+        "derived_feedback": [],
+    }
+    stored = _run_batch(tmp_path, delta)
+    assert stored.outcome == "stored", stored.detail
+    assert stored.candidate is not None
+    _reload_stored_candidate(tmp_path, stored.candidate)  # the intact record loads
+
+    path = roadmap_candidate_run.candidate_evidence_path(plans_dir, _SLUG, stored.candidate.version_id)
+    payload = json.loads(path.read_bytes())
+    stripped = [
+        op.pop("prose_amendment")
+        for op in payload["normalized_operations"]
+        if op["op"] == "add-row"
+    ]
+    assert stripped, "the fixture must hold an add-row to strip"
+    path.write_bytes(roadmap_candidate_run._canonical_json_bytes(payload))
+
+    with pytest.raises(roadmap_candidate_run.CandidateProposalError, match="evidence is unreadable"):
+        _reload_stored_candidate(tmp_path, stored.candidate)
+
+
+def test_a_prose_less_row_type_add_row_omits_prose_amendment_by_contract() -> None:
+    """The carve-out that keeps the two `stack` add-rows in the 2026-12-01 inventory loadable:
+    only prose-allowed row types require the key, and a prose-less type refuses it when supplied."""
+    required_entities, _ = roadmap_candidate._add_row_key_contract("entities")
+    required_stack, optional_stack = roadmap_candidate._add_row_key_contract("stack")
+    assert "prose_amendment" in required_entities
+    assert "prose_amendment" not in required_stack
+    assert "prose_amendment" in optional_stack
+
+
 def test_comparison_binds_a_real_stored_candidates_prose_amendment_to_its_root(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
