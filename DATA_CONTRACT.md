@@ -1309,6 +1309,17 @@ its own computed classification is structural and persists neither field. In
 a stack, a hop with no stored route contributes nothing to whether the stack is
 structural.
 
+Stored `normalized_operations` use the strict candidate-delta parser, in which an
+`add-row` for a row type that allows prose carries its `prose_amendment`. Evidence
+whose prose-allowed `add-row` lacks that key is refused on reload with
+`candidate evidence is unreadable`, and nothing infers or defaults the missing
+amendment. The refusal is intended: `CandidateProposalEvidence` stays at schema
+version 1, a bump would strand every loadable version-1 record, and a 2026-12-01
+inventory found no stored record in the known projects with that shape (the
+retirement record is in
+[`docs/history/backlog-decisions.md`](docs/history/backlog-decisions.md)). An
+`add-row` for a prose-less row type such as `stack` omits the key and loads.
+
 A structural approval persists a `CandidateReviewSeal` with
 `decision: "structural-approval"`, `initial_candidate_version_id`,
 `approved_candidate_version_id`, `approved_content_identity`, and

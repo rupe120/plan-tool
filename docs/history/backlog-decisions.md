@@ -1445,3 +1445,34 @@ review of tests that exercise the plain path on purpose, which is disproportiona
 for a hypothetical caller. **Re-open when** a caller that omits both keywords is
 added, or a fenced pseudo-heading defect reaches a consumer of this function.
 
+### Stored candidate evidence without `prose_amendment`
+
+Retired by the owner on 2026-12-01 without a code change or a schema bump. The
+entry asked what a stored candidate should do when its `add-row` operation for a
+prose-allowed row type lacks `prose_amendment`, the key
+`roadmap-candidate-row-prose-amendments` made required (2026-09-28). Reload
+re-parses `normalized_operations` through the strict candidate-delta parser, so
+such a record is refused (`CandidateProposalError`, "candidate evidence is
+unreadable"); a synthetic record built by stripping the key fails the same way.
+
+**Inventory (2026-12-01, read-only, current reader).** 192 stored
+`candidate-evidence.json` records under the known projects on the owner's machine:
+190 in Loom (`loom-aidlc-mvp` and its experiments) and 2 in the `loom-live-probe`
+copy. All 192 load. Two carry an `add-row` without `prose_amendment`; both are
+`stack` rows, a prose-less type where the key is optional and refused if supplied.
+No record has the refused shape. **Not counted:** the Integration project named in
+the roadmap-evidence v1 retirement roster, which is not on that machine.
+
+**Why no bump or compatibility reader.** A schema bump to 2 would make all 192
+loadable version-1 records unsupported, a larger break than the one it removes. A
+version-keyed tolerant branch would add real code and tests to the strict parser,
+which shares one parser with fresh model-delta parsing so that tampering fails an
+exact round-trip, for a shape with no known live record. `DATA_CONTRACT.md`
+§ "Candidate approval records" states the fail-closed outcome, and
+`tests/test_roadmap_candidate_run.py` pins both the refusal and the `stack`
+carve-out.
+
+**Re-open when** a stored candidate record fails to load with this refusal (the
+Integration roster, or any other project, reports one), or a prose-allowed row type
+is added whose add-row may omit the key.
+
