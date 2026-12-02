@@ -813,15 +813,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
 
-### `docs/ARCHITECTURE.md` omits the project `default_backend` from the backend precedence
-
-- **Severity:** MINOR
-- **Files:** `docs/ARCHITECTURE.md` (§ "Backend abstraction"); the correct order is in `docs/BACKENDS.md` (five-row priority table).
-- **Symptom:** the architecture page gives the precedence as explicit `--backend` flag → recognized `--model` family → `PLAN_TOOL_BACKEND` → `claude`, so a reader concludes a committed project `default_backend` has no effect. `docs/BACKENDS.md` ranks it fourth, ahead of `claude`.
-- **Fix:** add the project `default_backend` between `PLAN_TOOL_BACKEND` and `claude`, or replace the inline chain with a pointer to the `docs/BACKENDS.md` table.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** documentation inventory of the project-model-selection record, 2026-11-13.
-
 ### `integrations/shared/DIRECTIVES.md` omits `root` from the commands that need no backend flag
 
 - **Severity:** MINOR
