@@ -86,7 +86,7 @@ All tests go in `tests/test_launcher.py`, use stubbed invokers, and run once for
 - `test_reconcile_exit_zero_without_usable_findings_records_malformed_findings` — covers no heading and a bullet with no severity.
 - `test_reconcile_validity_is_judged_on_returned_stdout_not_final_text` — a valid `stdout` with an invalid `final_text` records nothing; the reverse records `malformed-findings`.
 - `test_reconcile_usable_findings_block_records_no_receipt` — a severity bullet and `_(none)_` each leave no receipt and no sidecar.
-- `test_reconcile_empty_failed_reply_is_no_response_without_sidecar_file` — rc non-zero and empty output.
+- `test_reconcile_empty_reply_is_no_response_without_sidecar_file` — rc non-zero with empty output, and rc 0 with empty output (`malformed-findings`); both record `no-response` and write no sidecar file.
 - `test_reconcile_sidecar_write_error_records_write_failed_keeping_identity` — force `plan_tool.model_response_sidecar.durable_write_bytes` to raise `OSError`; byte count and digest stay, `sidecar_path` is absent.
 - `test_reconcile_sidecar_is_on_disk_before_receipt_is_written` — a spy on `model_failure_receipt` sees the file already present with the reply.
 - `test_reconcile_receipt_write_oserror_warns_and_keeps_real_result` — the same `RunResult` comes back and stderr has the warning. In the raised-invoker case, the original exception still reaches the caller.

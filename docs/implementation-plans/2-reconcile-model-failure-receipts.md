@@ -57,7 +57,8 @@ steps:
     in the JSONL; a raised invoker gives `invoker-raised` / `no-response` and the
     same exception still reaches the caller; an exit-0 reply with no usable block
     gives `malformed-findings`; a valid block or `_(none)_` gives no receipt; an empty
-    failed reply gives `no-response` and no sidecar file; a forced sidecar `OSError`
+    reply gives `no-response` and no sidecar file, both for a non-zero exit and for an
+    exit-0 `malformed-findings` call; a forced sidecar `OSError`
     gives `write-failed` with byte count and digest kept; a receipt-write `OSError`
     still returns the same `RunResult`; no logger, or a logger missing `slug`/`run_id`,
     gives no sidecar and no receipt; and a non-mutating, non-reconcile mode such as
@@ -121,7 +122,9 @@ steps:
     of `run_step`, `phase: claude_call`, `attempt: 1`, reasons `invoke` / `invoker-raised`
     / `malformed-findings`, and the sidecar path `.plan-tool/parse-failures/_run/<run-log-slug>/`,
     and that a walk''s follow-on `detail-reconcile` call with a logger emits them
-    too. Add one reconcile entry to the `model_failure_receipt` producer list in `docs/OPERATIONS.md`
+    too, and that an empty reply on any reason is `no-response` with no sidecar (unlike
+    the completeness producer, which keeps a zero-byte sidecar for an empty exit-0
+    reply). Add one reconcile entry to the `model_failure_receipt` producer list in `docs/OPERATIONS.md`
     and one to the receipt-reading passage in `RUNBOOK.md`, near the existing `detail`/`create`/completeness
     lines. Read the reason spellings and path off the landed code, which wins if it
     disagrees with this plan. Add a `changelog.d/` fragment naming the change. Update
@@ -225,7 +228,7 @@ Deterministic tests with a stubbed invoker and no live model call, for each reco
 - A non-zero exit yields `invoke` with the correct byte count and digest and a `written` sidecar holding the reply; the JSONL holds no reply text.
 - A raised invoker yields `invoker-raised` with `no-response`, and the same exception still reaches the caller.
 - An exit-0 reply with no usable findings block yields `malformed-findings`; a reply with a valid block, or with `_(none)_`, yields none.
-- An empty failed reply yields `no-response` and no sidecar file.
+- An empty reply, from a non-zero exit or from an exit-0 `malformed-findings` call, yields `no-response` and no sidecar file.
 - A forced sidecar `OSError` yields `write-failed` with byte count and digest kept; a failing receipt write still completes the reconcile.
 - No logger means no sidecar and no receipt.
 

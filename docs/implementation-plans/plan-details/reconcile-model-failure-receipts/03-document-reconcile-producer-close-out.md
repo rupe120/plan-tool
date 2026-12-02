@@ -59,6 +59,7 @@ Make small text edits that copy the shape of the neighbouring completeness entri
   - `malformed-findings` means an exit-0 reply that fails `findings_output_is_valid`.
   - The sidecar path is the one under [Input](#input).
   - A walk's follow-on `detail-reconcile` call with a logger emits the receipt too.
+  - An empty reply on any reason is `no-response` with no sidecar file. State that this differs from the completeness producer, which keeps a zero-byte sidecar for an empty exit-0 reply.
 - State when nothing is emitted, as the landed wrapper defines it: no logger, or a logger missing its repository root or run identity.
 - State that a receipt-write `OSError` prints a warning and leaves the result unchanged, if that is what landed.
 - Leave the `run` paragraph as it is. Its "not for a step that ends by exception" rule applies to `run` only, so the reconcile paragraph must state its raised-invoker receipt itself.
@@ -113,7 +114,7 @@ The test-authoring gate does not apply: it fires on `feature` and `refactor` ste
 
 ## Acceptance criteria
 
-- `DATA_CONTRACT.md` § `ModelFailureReceipt` has one reconcile producer paragraph with both modes, phase, attempt, three reasons, sidecar path and the walk follow-on.
+- `DATA_CONTRACT.md` § `ModelFailureReceipt` has one reconcile producer paragraph with both modes, phase, attempt, three reasons, sidecar path, the walk follow-on and the empty-reply rule.
 - `docs/OPERATIONS.md` and `RUNBOOK.md` each name the reconcile producer next to the existing producers.
 - Every documented reason and the sidecar path match the landed code.
 - `changelog.d/reconcile-model-failure-receipts.md` exists with an `### Added` bullet.
