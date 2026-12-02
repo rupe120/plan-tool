@@ -55,7 +55,8 @@ Make small text edits that copy the shape of the neighbouring completeness entri
   - The producer is `run_step` in modes `detail-reconcile` and `run-reconcile`.
   - `phase` is `claude_call` and `attempt` is 1.
   - `invoke` means a non-zero exit, including an `is_error` result.
-  - `invoker-raised` means the invoker raised. It records `no-response`.
+  - `invoker-raised` means the invoker itself raised. It records `no-response`.
+  - A runner failure the production `shell_invoker` catches is recorded as `invoke`, not `invoker-raised`: it returns exit 1 with the error text as stdout, so the sidecar holds that error text, not a model reply.
   - `malformed-findings` means an exit-0 reply that fails `findings_output_is_valid`.
   - The sidecar path is the one under [Input](#input).
   - The coverage rule: any call in these two modes with a run logger writes the receipt into that run log, whichever command started it (a drift auto-reconcile can put one in a `create` or `detail` run log). A call with no run logger writes none. State the rule; do not list the commands that can start such a call.
@@ -75,6 +76,7 @@ Make small text edits that copy the shape of the neighbouring completeness entri
 - Say that there is no `parse_failure` row, and give the three reasons and the sidecar directory.
 - The completeness paragraph's advice on reading `reason` and `sidecar_path` from the JSONL applies here too. Point to it instead of repeating the command.
 - State the coverage rule here too, not a command list, and say that `reconcile-plan`'s own audit call writes none.
+- Say that a runner failure the production invoker catches appears as `invoke`, with the error text in the sidecar.
 
 **Changelog fragment**
 

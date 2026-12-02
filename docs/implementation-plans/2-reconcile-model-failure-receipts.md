@@ -126,7 +126,9 @@ steps:
     hold one; a call with no run logger writes none; state the rule, not a list of
     commands), and that an empty reply on any reason is `no-response` with no sidecar (unlike
     the completeness producer, which keeps a zero-byte sidecar for an empty exit-0
-    reply). Add one reconcile entry to the `model_failure_receipt` producer list in `docs/OPERATIONS.md`
+    reply), and that a runner failure the production invoker catches is recorded
+    as `invoke` with the error text in the sidecar, not as `invoker-raised` (state it
+    in `DATA_CONTRACT.md` and `RUNBOOK.md`). Add one reconcile entry to the `model_failure_receipt` producer list in `docs/OPERATIONS.md`
     and one to the receipt-reading passage in `RUNBOOK.md`, near the existing `detail`/`create`/completeness
     lines. Read the reason spellings and path off the landed code, which wins if it
     disagrees with this plan. Add a `changelog.d/` fragment naming the change. Update
@@ -166,8 +168,8 @@ Settled earlier and not reopened here: each producer owns a closed reason set. A
 
   | `reason` | When | Response handed to the sidecar |
   | --- | --- | --- |
-  | `invoke` | non-zero exit, including 127 and an `is_error` envelope; `run_step` does not classify plan quota, so a quota exit lands here | the final reply, else stdout |
-  | `invoker-raised` | the invoker raises; the exception is re-raised unchanged after the receipt | none, so `no-response` |
+  | `invoke` | non-zero exit, including 127 and an `is_error` envelope; `run_step` does not classify plan quota, so a quota exit lands here; a runner failure that the production `shell_invoker` catches also lands here, because it returns exit 1 with the error text as stdout | the final reply, else stdout (error text, not a model reply, for a caught runner failure) |
+  | `invoker-raised` | the invoker itself raises (the production `shell_invoker` catches runner failures instead, see `invoke`); the exception is re-raised unchanged after the receipt | none, so `no-response` |
   | `malformed-findings` | exit 0 and `launcher.py:findings_output_is_valid(stdout)` is false, judged on the same `stdout` the save path parses | the final reply, else stdout |
 
   An empty reply on any reason records `no-response`, because the shared call path hands an empty reply on as no response. A reply with a usable findings block emits no receipt, whatever its findings say.
