@@ -5053,8 +5053,8 @@ working straight down the tiers.
   into the existing tracked `scripts/hooks/` setup (alongside the `pre-push`
   suite guard) that lints staged Python; today `scripts/hooks/pre-commit` is a
   secret scanner only and runs no ruff.
-- **Effort:** small — the hook wiring, scoped to `plan_tool/` or paired with clearing the 14 test errors. (A
-  2026-06-16 probe under ruff's default `E,F` ruleset found 368 violations; the
+- **Effort:** small — the hook wiring, scoped to `plan_tool/`; clearing the 14
+  test errors is optional follow-up. (A 2026-06-16 probe under ruff's default `E,F` ruleset found 368 violations; the
   narrower shipped ruleset, `F` and `E9` only, replaced that rollout.)
 - **Risks:** a hook that lints the whole repo blocks every commit while the 14
   test errors stand, and a staged-file hook blocks any commit touching one of
@@ -5065,7 +5065,8 @@ working straight down the tiers.
 - **Origin:** Requested 2026-06-16 while adding the CLI-reference
   pre-push hook; the dependency and `[tool.ruff]` config have since landed.
 - **Approach:** `direct` — the rule set is already chosen (`F`, `E9`); what is
-  left is the staged-file hook and the 14 test errors.
+  left is the staged-file hook, scoped to `plan_tool/`; clearing the 14 test
+  errors is optional follow-up.
 
 **#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`)**
 

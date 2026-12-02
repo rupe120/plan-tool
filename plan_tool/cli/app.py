@@ -593,6 +593,8 @@ One command's flags:  plan-tool <command> --help
 MISSING_COMMAND_ERROR = "plan-tool: error: the following arguments are required: command"
 
 
+# Deliberately the three value-less verbosity flags: their hint can show a complete
+# command. Flags that take a value (``--backend``, ``--model``) are left unhinted.
 _TOP_LEVEL_ONLY_FLAGS = ("--debug", "--verbose", "-v")
 
 

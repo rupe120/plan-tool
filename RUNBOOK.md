@@ -4001,8 +4001,9 @@ plan-tool run my-feature
 Backend selection precedence is: the explicit `--backend` flag, then a
 recognized `--model` family, then the `PLAN_TOOL_BACKEND` environment
 variable, then the project's `default_backend`, then the default `claude`.
-`gpt-*`, `chatgpt-*`, `o1`/`o3`/`o4`, and `codex-*` select Codex; `claude-*` selects Claude; and `gemini-*` selects the provisional
-`gemini` backend until a packaged Gemini integration is available. Other model
+`gpt-*`, `chatgpt-*`, `o1`/`o3`/`o4`, and `codex-*` select Codex; `claude-*`
+selects Claude; and `gemini-*` selects the provisional `gemini` backend until a
+packaged Gemini integration is available. Other model
 names stay on the configured backend. An explicit `--backend` remains the
 escape hatch for an intentional non-default pairing.
 
