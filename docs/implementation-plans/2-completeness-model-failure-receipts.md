@@ -106,7 +106,8 @@ steps:
     that scope, and keep seed materialization, annotate and reconcile there. List the
     completeness paths this slice does not cover (the purity scan, apply_finding and
     the non-`--iterate` audit) as remaining follow-ups in the entry, and correct its
-    **Files** and **Symptom** lines to match. Remove the whole entry only if no slice remains. Add a changelog.d
+    **Files** and **Symptom** lines and its Route/Readiness triage note, which counts
+    the remaining producers, to match. Remove the whole entry only if no slice remains. Add a changelog.d
     fragment for the new run-log receipt, because user-visible plan_tool/ changes
     ship one in the same branch. Verification for this non-code step: the reasons
     and phase named in DATA_CONTRACT.md match what `rg` finds in review.py; tests/test_data_contract.py
@@ -139,7 +140,7 @@ Decided earlier and not reopened here: each producer decides which rejections it
 
   A conforming reply emits no receipt.
 - **Emit only where a run logger is attached.** No logger means no sidecar and no receipt. The non-`--iterate` audit and a nested detail/split tail call open no run log, so they stay byte-identical. Installing a log there is a separate effort.
-- **Joinable and distinguishable.** Phase is `plan_audit`, matching the pass's existing `claude_call_*` rows. A receipt must join to its pass, and the first and re-prompted replies of one pass must stay distinguishable. `create` chooses the `attempt`/identity encoding and pins it in `DATA_CONTRACT.md`. The sidecar goes under the plan slug the run log already uses (no new namespace). `receipt_identity` is unique per reply across runs.
+- **Joinable and distinguishable.** Phase is `plan_audit`, matching the pass's existing `claude_call_*` rows. A receipt must join to its pass, and the first and re-prompted replies of one pass must stay distinguishable. Step 1 chooses the `attempt`/identity encoding and step 2 records it in `DATA_CONTRACT.md`. The sidecar goes under the plan slug the run log already uses (no new namespace). `receipt_identity` is unique per reply across runs.
 - **Ordering and best-effort.** The audit classifies the failure, writes the sidecar, emits the receipt, and only then re-prompts or ends the pass. A sidecar `OSError` becomes `write-failed`. A run-log write that raises `OSError` is caught and warned the same way `audit_pass_end` is (`review.py:9042`); the receipt builder's invariant `ValueError`s are not caught, as `DATA_CONTRACT.md` states for every producer. Neither one changes recs, pass outcomes, coverage counts, the saved report or the exit code.
 
 ## Scope guardrails
@@ -204,7 +205,7 @@ In every case the returned recs, coverage counts and `completeness-audit --itera
 - Each captured rejection under `--iterate` emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.
 - Audit outcome, saved report and exit code do not change, including when the sidecar or receipt write fails.
 - `DATA_CONTRACT.md` lists the completeness audit as a producer, with its phase, reasons, attempt encoding and sidecar path.
-- The final docs/status step updates `BUG_BACKLOG.md`. It moves the conceptual audit under `--iterate` out of `Remaining slices` into a dated shipped-slice line that names that scope, keeps the other slices, lists the purity scan, `apply_finding` and the non-`--iterate` audit as remaining completeness follow-ups, and corrects the entry's **Files** and **Symptom** lines. It removes the whole entry only when no slice remains.
+- The final docs/status step updates `BUG_BACKLOG.md`. It moves the conceptual audit under `--iterate` out of `Remaining slices` into a dated shipped-slice line that names that scope, keeps the other slices, lists the purity scan, `apply_finding` and the non-`--iterate` audit as remaining completeness follow-ups, and corrects the entry's **Files** and **Symptom** lines and its triage note's count of remaining producers. It removes the whole entry only when no slice remains.
 
 ## Deferred
 
