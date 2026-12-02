@@ -1,0 +1,117 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-reconcile-model-failure-receipts.md",
+  "created_at": "2026-12-02T16:25:03Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "f9a5cc09333c7d5c6775ddafdd925686f9eb90514b3b2df5a77cd3020b2a6ef0",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cab05ace6b396bf2813f4ad694633e0806bc161184ec50238ced55f7ae9d7fc9",
+    "DATA_CONTRACT.md": "15ca265496cf25d1f9c51918599e6cac55564661ba01407bc43203ce7942b8dc",
+    "RUNBOOK.md": "fb9ab2b1513ce6d082d43f537139263c05a4dead08c36f26039d50beb9869a46",
+    "docs/OPERATIONS.md": "88440f79db44b2ba63d4c49437d19964f45ecd0e72c76bbdfc47a5dd397d66d3",
+    "plan_tool/launcher.py": "5467bc9acf8e85fc4e66caca4a62f04823066c7ca6e2e9f98e4cb90bc2e3f3e8",
+    "tests/cli/test_authoring_cmds.py": "4c070911c8b0ef2c6255b54205c69018d7cd76d4d273771153f8c1d856a15074",
+    "tests/cli/test_reconcile_engine.py": "a310712a725c5d3a68d42d9001d9e9d5d2656d00a527d82c8d3a47710ee2dba5",
+    "tests/cli/test_run_cmd.py": "e3b86579aaf5ab054788da5b46bda49e7b0c91d3dda102fec5e46d3391d8c800",
+    "tests/test_launcher.py": "82de71daa8fbd372823f5114d04a98486c9f69bfbc399c3337dc002da8ac72e2"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-model-failure-receipts/01-have-plan-tool-launcher-py-run-step.md": "aa462b6f2780fe8aa5ff6f7302024915e75627e726ae416c798db22987c70164",
+    "docs/implementation-plans/plan-details/reconcile-model-failure-receipts/02-one-end-end-test-per-reconcile.md": "32a7891c8b13a53c0515145cad900e927d40b1921187a137238f626b26e59bd5",
+    "docs/implementation-plans/plan-details/reconcile-model-failure-receipts/03-document-reconcile-producer-close-out.md": "2fdc7ef36999412931f1d578ebf3f121113b21d8604e63fcfa05f00aae8fc295"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Model Failure Receipts\n\n`reconcile-model-failure-receipts` \u00b7 generated 2026-12-02T16:25:03Z \u00b7 mode: iterate \u00b7 round 3 \u00b7 loop stopped: converged after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `f9a5cc09333c7d5c6775ddafdd925686f9eb90514b3b2df5a77cd3020b2a6ef0`\n- **Detail bundle digest:** `2e682c8acad5301cd2254f2d3d5c2039314275563f4b3bcee1e3f8ea8e00e4aa`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 3 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.50\n- **Satellite ratio:** 0.33\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk reconcile-model-failure-receipts  # optional interactive review of the saved findings\n\n- MEDIUM `[backlog-narrowing]` [confidence: limited]: Step 3 (document the reconcile producer and close out the backlog slice) and the fourth acceptance criterion can be read as deleting uncovered completeness work from the `BUG_BACKLOG.md` entry. The criterion says:\n\n  ```\n  narrows the `Files`, `Symptom` and `Remaining slices` lines to the reconcile model calls named in Out of scope plus seed materialization and annotate\n  ```\n\n  Today `Files` and `Symptom` also list the purity scan, `apply_finding`, the non-`--iterate` audit and the follow-on audit of `detail`, `split` and `merge`. All of these stay open, and the plan keeps the `Remaining follow-ups` line that names them. Step 3's \"name only the reconcile entry points still left\" for the `Status` line can likewise drop seed materialization, annotate and the completeness paths, which the Route/Readiness note is then told to match.\n  - Fix: In both step 3 and the acceptance criterion, narrow only the reconcile wording in `Files`, `Symptom`, `Remaining slices`, `Status` and the triage note, and keep every other still-open producer (seed materialization, annotate and the uncovered completeness paths) listed where it appears today.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- 1 conceptual gap(s) are listed in the report as advisory (outside the blocking set).\n- The gaps above are advisory and hold back no stage \u2014 `plan-tool detail reconcile-model-failure-receipts` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Model Failure Receipts\n\n### Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `f9a5cc09333c7d5c6775ddafdd925686f9eb90514b3b2df5a77cd3020b2a6ef0`\n- **Detail bundle digest:** `2e682c8acad5301cd2254f2d3d5c2039314275563f4b3bcee1e3f8ea8e00e4aa`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 3 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- The finding(s) above are advisory and hold back no stage \u2014 `plan-tool detail reconcile-model-failure-receipts` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-23d38b2e",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 3 (document the reconcile producer and close out the backlog slice) and the fourth acceptance criterion can be read",
+      "body": "Step 3 (document the reconcile producer and close out the backlog slice) and the fourth acceptance criterion can be read as deleting uncovered completeness work from the `BUG_BACKLOG.md` entry. The criterion says:\n\n  ```\n  narrows the `Files`, `Symptom` and `Remaining slices` lines to the reconcile model calls named in Out of scope plus seed materialization and annotate\n  ```\n\n  Today `Files` and `Symptom` also list the purity scan, `apply_finding`, the non-`--iterate` audit and the follow-on audit of `detail`, `split` and `merge`. All of these stay open, and the plan keeps the `Remaining follow-ups` line that names them. Step 3's \"name only the reconcile entry points still left\" for the `Status` line can likewise drop seed materialization, annotate and the completeness paths, which the Route/Readiness note is then told to match.",
+      "suggested_action": "In both step 3 and the acceptance criterion, narrow only the reconcile wording in `Files`, `Symptom`, `Remaining slices`, `Status` and the triage note, and keep every other still-open producer (seed materialization, annotate and the uncovered completeness paths) listed where it appears today.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "backlog-narrowing",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "advisory-only",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "f9a5cc09333c7d5c6775ddafdd925686f9eb90514b3b2df5a77cd3020b2a6ef0",
+      "detail_bundle_digest": "2e682c8acad5301cd2254f2d3d5c2039314275563f4b3bcee1e3f8ea8e00e4aa",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/reconcile-model-failure-receipts/01-have-plan-tool-launcher-py-run-step.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/reconcile-model-failure-receipts/02-one-end-end-test-per-reconcile.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/reconcile-model-failure-receipts/03-document-reconcile-producer-close-out.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "e236ce362d121c1053ac6ad6512f0ee23ea11a92da6db43e4fe8b0cd1b1ff73e",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 3,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.5,
+    "satellite_ratio": 0.3333333333333333,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
