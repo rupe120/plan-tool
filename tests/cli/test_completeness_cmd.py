@@ -12133,3 +12133,81 @@ class TestConceptualAuditReportPersistence:
         assert sources.get("corr-beta") == "plan-correctness"
         assert sources.get("comp-x") == "plan-completeness"
         assert next(r for r in saved.recommendations if r.id == "comp-x").impact == "high"
+
+
+@pytest.mark.integration
+class TestConceptualAuditFailureReceipts:
+    def test_iterate_rejection_receipts_do_not_change_exit_code_or_saved_report(
+        self, tmp_repo, monkeypatch
+    ) -> None:
+        from plan_tool import review as review_module
+        from plan_tool.cli.app import main
+        from plan_tool.model_response_sidecar import (
+            ModelResponseSidecarOutcome,
+            ModelResponseSidecarResult,
+        )
+        from plan_tool.review_persistence import list_saved_reviews
+        from plan_tool.run_log import RunLogWriter
+
+        monkeypatch.setattr(
+            review_module,
+            "shell_review_invoker",
+            lambda *_a, **_kw: (0, "a reply with no required headings"),
+        )
+
+        def audit(name: str):
+            root = tmp_repo.root / name
+            (root / ".git").mkdir(parents=True)
+            (root / "plans").mkdir()
+            repo = type(tmp_repo)(
+                root=root,
+                plans_dir=root / "plans",
+                manifest_path=root / "structured_plans.json",
+            )
+            plan_path = repo.add_plan("1-demo", title="Demo")
+            repo.write_manifest()
+            rc = main(repo.argv(
+                "completeness-audit", "demo", "--iterate", "--yes",
+                "--audit-passes", "1",
+            ))
+            receipts = [
+                row
+                for log in (root / ".plan-tool" / "runs").rglob("*.jsonl")
+                for row in map(json.loads, log.read_text().splitlines())
+                if row["event"] == "model_failure_receipt"
+            ]
+            saved = load_review(next(
+                p
+                for p in list_saved_reviews("demo", root, plan_path=plan_path)
+                if p.name.endswith("-completeness.json")
+            ))
+            return rc, receipts, saved
+
+        rc, receipts, saved = audit("with-receipts")
+        # The baseline writes neither a receipt nor a sidecar, so any difference below
+        # comes from the emission itself.
+        monkeypatch.setattr(
+            RunLogWriter, "model_failure_receipt", lambda *_a, **_kw: None
+        )
+        monkeypatch.setattr(
+            review_module,
+            "store_model_response_sidecar",
+            lambda **_kw: ModelResponseSidecarResult(
+                ModelResponseSidecarOutcome.NO_RESPONSE
+            ),
+        )
+        plain_rc, plain_receipts, plain_saved = audit("without-receipts")
+
+        def body(saved) -> str:
+            # Drop run-specific values (timestamps, digests, absolute roots).
+            text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", "<ts>", saved.report_md)
+            text = re.sub(r"[0-9a-f]{64}", "<digest>", text)
+            return re.sub(r"/[^\s`)]*?/(with|without)-receipts", "<root>", text)
+
+        assert [r["reason"] for r in receipts] == ["missing-headings"] * 2
+        assert plain_receipts == []
+        assert rc == plain_rc
+        assert saved.recommendations == plain_saved.recommendations
+        assert saved.audit_coverage == plain_saved.audit_coverage
+        assert "Audit result" in body(saved)  # the compared text is the real report
+        assert body(saved) == body(plain_saved)

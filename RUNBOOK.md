@@ -2132,6 +2132,15 @@ and a candidate run writes
 The `parse_failure` pointer is unchanged. The sidecar files are local evidence
 read by hand with `cat`.
 
+`completeness-audit --iterate` emits a `model_failure_receipt` for each failed
+or rejected conceptual-audit call, with no `parse_failure` row. Its phase is
+`plan_audit` and its reason is `invoker-raised`, `plan-quota`, `invoke` or
+`missing-headings`. The audit pass is `(attempt + 1) // 2`; an odd `attempt` is
+that pass's first reply and an even one is the re-prompt. `plan-tool runs show`
+does not print `reason` or `sidecar_path`; read them from the run's JSONL (`grep
+model_failure_receipt .plan-tool/runs/<slug>/<run-id>.jsonl`), and when
+`sidecar_path` is present, read the reply there.
+
 ### 5. Clean up when you're done
 
 Run logs accumulate; 30 days is the recommended retention cliff

@@ -271,7 +271,11 @@ past your terminal's scroll buffer.
 - `model_failure_receipt` — redacted evidence for a rejected reply from
   roadmap fresh-stage authoring, `create` (`propose_steps`,
   `propose_references`), `detail` (`per_step_body`, `reason: parse`),
-  candidate proposal and review (`roadmap-candidate-*` phases), and for a
+  candidate proposal and review (`roadmap-candidate-*` phases), the
+  conceptual-audit call of `completeness-audit --iterate` (`plan_audit`;
+  `reason` is one of `invoker-raised`, `plan-quota`, `invoke`,
+  `missing-headings`; the audit pass is `(attempt + 1) // 2`, with an odd
+  `attempt` for the first reply and an even one for the re-prompt), and for a
   failed `run` step (a `run` receipt
   has no `gate_violations` or `attempt_failed` partner; its `reason` is one of
   `invoke`, `no-edits-applied`, `test-authoring-gate`, `test-gate`, `gate`).

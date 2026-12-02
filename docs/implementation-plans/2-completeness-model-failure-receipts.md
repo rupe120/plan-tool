@@ -6,7 +6,7 @@ intent: Every conceptual-audit model call that `completeness-audit --iterate` fa
   records phase, attempt, reason, response byte count, digest and sidecar disposition,
   and is backed by the shared sidecar owner. The audit''s findings, coverage verdict,
   saved report and exit code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -25,7 +25,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/completeness-model-failure-receipts/01-emit-redacted-model-failure-receipt.md
-  status: current
+  status: done
   description: 'Emit a redacted model_failure_receipt from the conceptual audit''s
     reply-owning site, plan_tool/review.py:check_plan_audit, whenever completeness-audit
     --iterate captures a rejected reply. Add optional keyword-only run_logger and
@@ -95,6 +95,7 @@ steps:
     1: the landed phase, reason tokens, attempt/identity encoding and sidecar path
       to document
   detail: docs/implementation-plans/plan-details/completeness-model-failure-receipts/02-document-completeness-audit.md
+  status: done
   description: 'Document the completeness audit as a ModelFailureReceipt producer
     and update the source backlog entry. In DATA_CONTRACT.md § `ModelFailureReceipt`,
     add one producer paragraph in the same shape as the create/detail/candidate paragraphs.
@@ -113,13 +114,13 @@ steps:
     failure receipt'', move the completeness audit''s conceptual call under --iterate
     out of `Remaining slices` into a dated shipped-slice line that names that scope,
     and keep seed materialization, annotate and reconcile there. List the completeness
-    paths this slice does not cover (the uncovered completeness paths that the plan''s Out of
-    scope names) as remaining follow-ups in the entry, and correct its **Files** and **Symptom**
-    lines and its Route/Readiness triage note, which counts the remaining producers,
-    to match. Remove the whole entry only if no slice remains. Add a changelog.d fragment
-    for the new run-log receipt, because user-visible plan_tool/ changes ship one
-    in the same branch. Verification for this non-code step: the reasons and phase
-    named in DATA_CONTRACT.md match what `rg` finds in review.py; tests/test_data_contract.py
+    paths this slice does not cover (the uncovered completeness paths that the plan''s
+    Out of scope names) as remaining follow-ups in the entry, and correct its **Files**
+    and **Symptom** lines and its Route/Readiness triage note, which counts the remaining
+    producers, to match. Remove the whole entry only if no slice remains. Add a changelog.d
+    fragment for the new run-log receipt, because user-visible plan_tool/ changes
+    ship one in the same branch. Verification for this non-code step: the reasons
+    and phase named in DATA_CONTRACT.md match what `rg` finds in review.py; tests/test_data_contract.py
     stays green; the BUG_BACKLOG entry still lists seed materialization, annotate,
     reconcile and the uncovered completeness paths.'
 ---

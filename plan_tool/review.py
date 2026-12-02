@@ -60,6 +60,7 @@ from plan_tool.detail_artifacts import (
     resolve_detail_artifact,
 )
 from plan_tool.locator import slug_from_filename
+from plan_tool.model_response_sidecar import store_model_response_sidecar
 from plan_tool.pathutil import normalize_declared_path
 from plan_tool.project_profile import (
     project_profile_context,
@@ -7834,6 +7835,8 @@ def check_plan_audit(
     carried_findings: Sequence[CarriedFinding] = (),
     audit_input_snapshot=None,
     _sample_evidence_out: Optional[list[_AuditSampleEvidence]] = None,
+    run_logger=None,
+    pass_number: Optional[int] = None,
 ) -> list[Recommendation]:
     """Audit the plan's concepts for correctness, completeness, and clarity.
 
@@ -7861,6 +7864,9 @@ def check_plan_audit(
     caller (:func:`audit_plan_until_stable`) can have re-found concepts
     re-use their established slug while also seeing severity,
     resolution, and excerpt context.
+
+    With a ``run_logger``, each failed or rejected call leaves a redacted
+    ``model_failure_receipt``; ``pass_number`` (default 1) names its pass.
     """
     out = log_file if log_file is not None else sys.stderr
 
@@ -7870,6 +7876,44 @@ def check_plan_audit(
 
     def _log_skip(reason: str) -> None:
         tool(f"plan-audit: skipped ({reason})", stream=out)
+
+    def _record_rejection(
+        reply: int, reason: str, raw_response: Optional[str]
+    ) -> None:
+        if run_logger is None:
+            return
+        # A logger without a run identity cannot name a sidecar; skip rather than
+        # let a diagnostic path change the audit's result.
+        slug = getattr(run_logger, "slug", None)
+        run_id = getattr(run_logger, "run_id", None)
+        if slug is None or run_id is None:
+            return
+        # Odd = a pass's first reply, even = its re-prompt;
+        # ``(attempt + 1) // 2`` is the pass on the ``claude_call_*`` rows.
+        pass_index = pass_number if pass_number is not None else 1
+        sidecar = store_model_response_sidecar(
+            repo_root=repo_root,
+            producer_slug=slug,
+            receipt_identity=(
+                f"plan-audit-{run_id}-pass{pass_index}-reply{reply}"
+            ),
+            raw_response=raw_response,
+        )
+        try:
+            run_logger.model_failure_receipt(
+                phase="plan_audit",
+                attempt=2 * (pass_index - 1) + reply,
+                reason=reason,
+                response_bytes=sidecar.response_bytes,
+                response_sha256=sidecar.digest,
+                sidecar_result=sidecar,
+            )
+        except OSError as exc:
+            tool(
+                f"plan-audit: failed to log a rejected-reply receipt ({exc})",
+                stream=out,
+                level="warning",
+            )
 
     if invoker is None:
         _log_skip("no invoker configured")
@@ -7919,6 +7963,7 @@ def check_plan_audit(
             )
         except Exception as exc:  # noqa: BLE001 — claude shell-out can fail many ways
             _log_skip(f"invoker raised: {exc!r}")
+            _record_rejection(attempt, "invoker-raised", None)
             _record_sample(
                 _AuditSampleEvidence(
                     False,
@@ -7939,6 +7984,14 @@ def check_plan_audit(
                     f"invoker exited non-zero (code {exit_code})"
                     + (f"; response tail: …{tail}" if tail else "")
                 )
+            # A failed call with no output leaves no empty sidecar file.
+            _record_rejection(
+                attempt,
+                "plan-quota"
+                if failure_kind is ClaudeFailureKind.PLAN_QUOTA
+                else "invoke",
+                stdout or None,
+            )
             _record_sample(
                 _AuditSampleEvidence(
                     False,
@@ -7960,6 +8013,9 @@ def check_plan_audit(
             stdout, valid_audit_target_ids=valid_target_ids
         )
         missing = _PLAN_AUDIT_REQUIRED_HEADINGS - present
+        if missing:
+            # An empty exit-0 reply is a real zero-byte reply, so it is kept.
+            _record_rejection(attempt, "missing-headings", stdout)
         if not missing or attempt == 2:
             break
         tool(
@@ -8909,6 +8965,8 @@ def audit_plan_until_stable(
                 carried_findings=carried,
                 audit_input_snapshot=audit_input_snapshot,
                 _sample_evidence_out=sample_evidence,
+                run_logger=run_logger,
+                pass_number=passes,
             )
         pass_outcome = sample_evidence[-1].pass_outcome if sample_evidence else None
         if sample_evidence:
