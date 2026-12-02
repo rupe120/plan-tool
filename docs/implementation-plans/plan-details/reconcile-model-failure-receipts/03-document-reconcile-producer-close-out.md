@@ -85,14 +85,9 @@ Make small text edits that copy the shape of the neighbouring completeness entri
 **`BUG_BACKLOG.md`**
 
 - Add a "**Reconcile slice shipped <date>:**" line after the completeness slice line. Use the date the slice lands.
-- Replace the broad word "reconcile" with the calls that still have no receipt:
-  - `reconcile-plan` and its aliases
-  - `verify-all` and its aliases, including `--rollup`
-  - `reconcile-plan --refresh`
-  - the `apply_finding` calls of reconcile walks
-- The plan's "## Out of scope" gives the alias names and call sites.
+- Replace the broad word "reconcile" with every call the plan's "## Out of scope" lists as excluded. That list is the authority and gives the alias names and call sites; do not restate a shorter one.
 - Apply that narrowing in `Files`, `Symptom`, `Remaining slices`, `**Status:**` and the Route/Readiness triage note.
-  - `Files` must still point at the owners of the open reconcile calls: `plan_tool/review.py` (`review_plan_full`), `plan_tool/launcher.py` (`run_all_done_steps`, `apply_finding`) and `plan_tool/refresh.py` (`refresh_plan`).
+  - `Files` must still point at the owners of the open reconcile calls: `plan_tool/review.py` (`review_plan_full`), `plan_tool/launcher.py` (`run_all_done_steps`, `apply_finding`), `plan_tool/refresh.py` (`refresh_plan`), `plan_tool/cli/reconcile.py` (`_run_auto_reconcile_on_drift`) and `plan_tool/cli/completeness_phases.py`.
   - `**Status:**` also lists step-scoped reconcile among the shipped slices.
   - The triage note counts "three producers". Keep the count only if it is still true.
 - Keep every other open producer where it appears today.

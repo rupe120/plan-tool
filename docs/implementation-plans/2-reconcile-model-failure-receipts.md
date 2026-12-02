@@ -132,9 +132,8 @@ steps:
     failure receipt" (not promoted to Jira): add a dated shipped-slice line for step-scoped
     reconcile; narrow only the reconcile wording in `Files`, `Symptom`, `Remaining
     slices`, the `**Status:**` line and the Route/Readiness triage note to the reconcile
-    model calls that Out of scope names (`reconcile-plan` and its aliases, `verify-all`
-    and its aliases including `--rollup`, `reconcile-plan --refresh`, and the `apply_finding`
-    calls of reconcile walks); keep every other still-open producer (seed materialization,
+    model calls that the plan''s Out of scope lists as excluded (every one of them;
+    that list is the authority); keep every other still-open producer (seed materialization,
     annotate and the uncovered completeness paths) listed where it appears today;
     record step-scoped reconcile as shipped in the `**Status:**` line; keep the `Remaining
     follow-ups`, `Not this effort`, `Approach` and `Seed` lines. Do not remove the
@@ -208,7 +207,7 @@ See the `steps:` block in the frontmatter.
 ## Out of scope
 
 - The other `Remaining slices` producers: seed materialization (`roadmap.py:_materialize_plan_seed`) and annotate, each its own later plan.
-- Reconcile **model calls** with a different reply owner or no attached logger, each a later reconcile slice. An exclusion names the call, not the command that started it: a walk's follow-on `detail-reconcile` call through `run_step` with an attached logger (`cli/review_actions.py:_dispatch_detail_reconcile`) is in scope, whichever command started the walk. The excluded calls are: `reconcile-plan` and its `reconcile`/`review` aliases (`review.py:review_plan_full`, invoke at `:9469`; the CLI's log is open but not passed in); `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases, including `--rollup` (`launcher.py:run_all_done_steps`, invoke at `:3873`, no logger passed); `reconcile-plan --refresh` (`refresh_plan` is called with no logger, `cli/review_cmd.py:688`); and reconcile walks' own `launcher.apply_finding` calls.
+- Reconcile **model calls** with a different reply owner or no attached logger, each a later reconcile slice. An exclusion names the call, not the command that started it: a walk's follow-on `detail-reconcile` call through `run_step` with an attached logger (`cli/review_actions.py:_dispatch_detail_reconcile`) is in scope, whichever command started the walk. The excluded calls are: `reconcile-plan` and its `reconcile`/`review` aliases (`review.py:review_plan_full`, invoke at `:9469`; the CLI's log is open but not passed in); `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases, including `--rollup` (`launcher.py:run_all_done_steps`, invoke at `:3873`, no logger passed); `reconcile-plan --refresh` (`refresh_plan` is called with no logger, `cli/review_cmd.py:688`); the drift auto-reconcile inside `completeness-audit --iterate` (`cli/completeness_phases.py` through `cli/reconcile.py:_run_auto_reconcile_on_drift`, which passes no logger); a walk's follow-on `detail-reconcile` call when that walk carries no logger; and reconcile walks' own `launcher.apply_finding` calls.
 - The entry's uncovered completeness paths: the purity scan, `launcher.apply_finding`, the non-`--iterate` audit and the follow-on audit of `detail`, `split` and `merge`.
 - `run_step`'s other non-mutating modes (`check`, `security` and siblings).
 - Opening or threading a run log where none is attached today (BACKLOG #176/#177), and plan-quota classification on the `run_step` path.
@@ -217,7 +216,7 @@ See the `steps:` block in the frontmatter.
 
 ## Risks
 
-- **Indistinguishable receipts in a shared log.** An auto-reconcile inside a `create`, `detail` or completeness loop can make several reconcile calls under one logger with the same phase and attempt; only order and the sidecar name separate them. The per-call identity keeps sidecars apart; a receipt step-id field is out of scope.
+- **Indistinguishable receipts in a shared log.** An auto-reconcile inside a `create`, `detail` or reconcile loop can make several reconcile calls under one logger with the same phase and attempt; only order and the sidecar name separate them. The per-call identity keeps sidecars apart; a receipt step-id field is out of scope.
 - **`run` regresses.** Widening the existing mode gate can change `run`'s receipts or error propagation. The byte-identical rule and a `run` regression test guard this.
 - **The receipt lies about capture.** Emitting before the sidecar result exists can name a missing file. The ordering above guards this.
 
