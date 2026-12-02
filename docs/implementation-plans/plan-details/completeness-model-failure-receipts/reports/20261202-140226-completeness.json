@@ -1,0 +1,140 @@
+{
+  "version": 4,
+  "plan_slug": "completeness-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-completeness-model-failure-receipts.md",
+  "created_at": "2026-12-02T14:02:26Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "1b7f12fa28bbb35f25a8e0ba71c3d46d7f79f6935ed3eeb6e8c1c4adcfccd9e0",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "49f7f9f1d6c171d1cb3f5e12385842b9cf2e88c1d9fd36f55f43b789876baf08",
+    "DATA_CONTRACT.md": "7652e67c54c4da31ab94a1a06efc2c0c5fcb3f439a9517111444e8e77d5252ff",
+    "plan_tool/review.py": "75a308336db498bf8600596215653a8330e897c5a0dae67e90c690b56ad90523",
+    "tests/cli/test_completeness_cmd.py": "30bc738f8eee12221d6f52bd4a06cb2ba1efbed8f56035929333761e77aaa6eb",
+    "tests/test_review.py": "1969415c3a9a428c66d7027b95115f24c9140a84db394e49f51dbd8b55329c55"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/completeness-model-failure-receipts/01-emit-redacted-model-failure-receipt.md": "38ffa79c425a7005b447f972128e5ed338f77c7a8dd5fd00a941ec428a9385e8",
+    "docs/implementation-plans/plan-details/completeness-model-failure-receipts/02-document-completeness-audit.md": "9eb16fb879c97370eb2bc9c6302a76352a82d077dc672bfb92776f6a4c5e01eb"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Completeness Model Failure Receipts\n\n`completeness-model-failure-receipts` \u00b7 generated 2026-12-02T14:02:25Z \u00b7 mode: iterate \u00b7 round 1 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `1b7f12fa28bbb35f25a8e0ba71c3d46d7f79f6935ed3eeb6e8c1c4adcfccd9e0`\n- **Detail bundle digest:** `f674996a3c26d42aef974f991557fdcae241b0542d9ff511843f9be0e2e939eb`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 2 (first audit)\n- **Detail-bundle size:** 0 bytes (first audit)\n- **Keystone fan-out:** 0.00\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk completeness-model-failure-receipts  # optional interactive review of the saved findings\n\n- MEDIUM `[no-reply-disposition]` [confidence: limited]: A non-zero exit with empty output, such as `claude` not found, would be recorded as a captured reply. The \"Captured rejections and their reasons\" table hands `stdout` to the sidecar for `invoke` and `plan-quota`, \"including 127\", and `claude_invoke` returns `(127, \"\")` when the binary is missing. `store_model_response_sidecar` treats `\"\"` as a response, so the receipt would say `response_bytes: 0` and `written`, and point at an empty file. The seed allows a sidecar only \"for each captured rejection that has a reply\", and the Architecture promises:\n\n  ```\n  A missing or failed sidecar capture is stated explicitly in `sidecar_disposition`.\n  ```\n\n  The existing `roadmap.py:record_model_failure_receipt` and `launcher.py:_record_step_failure_receipt` both map an empty reply to `no-response`. The plan's zero-byte choice for an exit-0 `missing-headings` reply is deliberate and separate from this. This affects the table, step 1 and its tests, and step 2's producer paragraph.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A failed call that produced no reply must be recorded as having no response, not as a captured empty reply.\n  - Fix: State that a non-zero exit with empty output is `no-response` and writes no sidecar, keep the exit-0 empty-reply rule if intended, and cover the exit-127 case in step 1's tests and step 2's paragraph.\n- MEDIUM `[receipt-write-best-effort]` [confidence: limited]: The plan says a raised receipt call is \"caught and warned the same way `audit_pass_end` is\", and that catch takes every `Exception`. `DATA_CONTRACT.md` \u00a7 `ModelFailureReceipt` says the builder's invariant `ValueError`s \"are not caught; \"best-effort\" covers only the sidecar write\". The completeness producer would differ from the documented shared rule, and step 2 only adds a producer paragraph, so the two statements would disagree. Keeping the audit result unchanged is the plan's settled property, so the contract text is the side to qualify.\n  - Fix: Have step 2 state in `DATA_CONTRACT.md` that the completeness audit also catches and warns on a failed receipt call, as an explicit exception to the shared sentence.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[backlog-remainder]` [confidence: limited]: Step 2 (document the producer and update the backlog) marks \"completeness\" as shipped and leaves only seed materialization, annotate and reconcile. This slice covers only the conceptual call under `--iterate`. The purity scan and `apply_finding` calls inside `completeness-audit`, and the non-`--iterate` audit, still leave no receipt. \"Out of scope\" says the first two belong to \"other producer slices\", but none of the three remaining slices names them. The non-`--iterate` case appears only in the plan's `## Deferred` section. The `BUG_BACKLOG.md` entry's **Files** and **Symptom** lines would also still say completeness retains nothing.\n  - Fix: Have step 2 and the backlog acceptance criterion name the shipped slice as the `--iterate` conceptual audit only, record the three uncovered completeness paths as remaining follow-ups, and update the entry's **Files** and **Symptom** lines to match.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step2-granularity-split-c353f6d2]` [confidence: limited]: Step 2 \"Document the completeness audit as a ModelFailureReceipt producer and update the source backlog entry. In DATA_CONTRACT.md \u00a7 `ModelFailureReceipt`, add one producer paragraph in the same shape as the create/detail/candidate paragraphs. Read every value off the landed code in plan_tool/review.py, not this plan; if they disagree, the landed code wins. The paragraph names the phase (`plan_audit`), the four reasons (`invoker-raised`, `plan-quota`, `invoke`, `missing-headings`), the attempt/identity encoding that step 1 chose, the sidecar path under .plan-tool/parse-failures/<plan-slug>/, and the rule that a receipt is emitted only under --iterate when a run logger is attached. In BUG_BACKLOG.md's entry 'Model-backed commands do not share one complete terminal failure receipt', move completeness out of `Remaining slices` into a dated shipped-slice line and leave seed materialization, annotate and reconcile untouched. Remove the whole entry only if no slice remains. Add a changelog.d fragment for the new run-log receipt, because user-visible plan_tool/ changes ship one in the same branch. Verification for this non-code step: the reasons and phase named in DATA_CONTRACT.md match what `rg` finds in review.py; tests/test_data_contract.py stays green; the BUG_BACKLOG entry still lists the three remaining slices.\" carries refactor verb(s) ['move'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n## Suggested next steps\n\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85); the non-blocking completeness gaps stay informational until a complete detail bundle exists.\n- 2 conceptual gap(s) are listed in the report as advisory (outside the blocking set); completeness gaps stay informational until a complete detail bundle exists.\n- `plan-tool completeness-audit completeness-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Completeness Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `1b7f12fa28bbb35f25a8e0ba71c3d46d7f79f6935ed3eeb6e8c1c4adcfccd9e0`\n- **Detail bundle digest:** `f674996a3c26d42aef974f991557fdcae241b0542d9ff511843f9be0e2e939eb`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 2 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[backlog-remainder]` [confidence: limited]: Step 2 (document the producer and update the backlog) marks \"completeness\" as shipped and leaves only seed materialization, annotate and reconcile. This slice covers only the conceptual call under `--iterate`. The purity scan and `apply_finding` calls inside `completeness-audit`, and the non-`--iterate` audit, still leave no receipt. \"Out of scope\" says the first two belong to \"other producer slices\", but none of the three remaining slices names them. The non-`--iterate` case appears only in the plan's `## Deferred` section. The `BUG_BACKLOG.md` entry's **Files** and **Symptom** lines would also still say completeness retains nothing.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 2 \"Document the completeness audit as a ModelFailureReceipt producer and update the source backlog entry. In DATA_CONTRACT.md \u00a7 `ModelFailureReceipt`, add one producer paragraph in the same shape as the create/detail/candidate paragraphs. Read every value off the landed code in plan_tool/review.py, not this plan; if they disagree, the landed code wins. The paragraph names the phase (`plan_audit`), the four reasons (`invoker-raised`, `plan-quota`, `invoke`, `missing-headings`), the attempt/identity encoding that step 1 chose, the sidecar path under .plan-tool/parse-failures/<plan-slug>/, and the rule that a receipt is emitted only under --iterate when a run logger is attached. In BUG_BACKLOG.md's entry 'Model-backed commands do not share one complete terminal failure receipt', move completeness out of `Remaining slices` into a dated shipped-slice line and leave seed materialization, annotate and reconcile untouched. Remove the whole entry only if no slice remains. Add a changelog.d fragment for the new run-log receipt, because user-visible plan_tool/ changes ship one in the same branch. Verification for this non-code step: the reasons and phase named in DATA_CONTRACT.md match what `rg` finds in review.py; tests/test_data_contract.py stays green; the BUG_BACKLOG entry still lists the three remaining slices.\" carries refactor verb(s) ['move'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- Close the 1 conceptual-correctness gap(s) above through a session-directed edit to the plan body (the non-blocking completeness gaps stay informational until a detail bundle exists).\n- `plan-tool completeness-audit completeness-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-be388067",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "A non-zero exit with empty output, such as `claude` not found, would be recorded as a captured reply. The \"Captured reje",
+      "body": "A non-zero exit with empty output, such as `claude` not found, would be recorded as a captured reply. The \"Captured rejections and their reasons\" table hands `stdout` to the sidecar for `invoke` and `plan-quota`, \"including 127\", and `claude_invoke` returns `(127, \"\")` when the binary is missing. `store_model_response_sidecar` treats `\"\"` as a response, so the receipt would say `response_bytes: 0` and `written`, and point at an empty file. The seed allows a sidecar only \"for each captured rejection that has a reply\", and the Architecture promises:\n\n  ```\n  A missing or failed sidecar capture is stated explicitly in `sidecar_disposition`.\n  ```\n\n  The existing `roadmap.py:record_model_failure_receipt` and `launcher.py:_record_step_failure_receipt` both map an empty reply to `no-response`. The plan's zero-byte choice for an exit-0 `missing-headings` reply is deliberate and separate from this. This affects the table, step 1 and its tests, and step 2's producer paragraph.",
+      "suggested_action": "State that a non-zero exit with empty output is `no-response` and writes no sidecar, keep the exit-0 empty-reply rule if intended, and cover the exit-127 case in step 1's tests and step 2's paragraph.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "no-reply-disposition",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A failed call that produced no reply must be recorded as having no response, not as a captured empty reply."
+    },
+    {
+      "id": "plan-plan-correctness-25d1795e",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The plan says a raised receipt call is \"caught and warned the same way `audit_pass_end` is\", and that catch takes every ",
+      "body": "The plan says a raised receipt call is \"caught and warned the same way `audit_pass_end` is\", and that catch takes every `Exception`. `DATA_CONTRACT.md` \u00a7 `ModelFailureReceipt` says the builder's invariant `ValueError`s \"are not caught; \"best-effort\" covers only the sidecar write\". The completeness producer would differ from the documented shared rule, and step 2 only adds a producer paragraph, so the two statements would disagree. Keeping the audit result unchanged is the plan's settled property, so the contract text is the side to qualify.",
+      "suggested_action": "Have step 2 state in `DATA_CONTRACT.md` that the completeness audit also catches and warns on a failed receipt call, as an explicit exception to the shared sentence.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "receipt-write-best-effort",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-aa45ef87",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2 (document the producer and update the backlog) marks \"completeness\" as shipped and leaves only seed materializati",
+      "body": "Step 2 (document the producer and update the backlog) marks \"completeness\" as shipped and leaves only seed materialization, annotate and reconcile. This slice covers only the conceptual call under `--iterate`. The purity scan and `apply_finding` calls inside `completeness-audit`, and the non-`--iterate` audit, still leave no receipt. \"Out of scope\" says the first two belong to \"other producer slices\", but none of the three remaining slices names them. The non-`--iterate` case appears only in the plan's `## Deferred` section. The `BUG_BACKLOG.md` entry's **Files** and **Symptom** lines would also still say completeness retains nothing.",
+      "suggested_action": "Have step 2 and the backlog acceptance criterion name the shipped slice as the `--iterate` conceptual audit only, record the three uncovered completeness paths as remaining follow-ups, and update the entry's **Files** and **Symptom** lines to match.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "backlog-remainder",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "1b7f12fa28bbb35f25a8e0ba71c3d46d7f79f6935ed3eeb6e8c1c4adcfccd9e0",
+      "detail_bundle_digest": "f674996a3c26d42aef974f991557fdcae241b0542d9ff511843f9be0e2e939eb",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/completeness-model-failure-receipts/01-emit-redacted-model-failure-receipt.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/completeness-model-failure-receipts/02-document-completeness-audit.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "84da10d4fc24adb08615960fffc505bc4d6593fbe9e3361837a1fdb38482c972",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 2,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.0,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}

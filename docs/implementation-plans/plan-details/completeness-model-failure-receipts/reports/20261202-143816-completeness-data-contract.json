@@ -1,0 +1,28 @@
+{
+  "kind": "data-contract",
+  "payloads": {
+    "step1-data-contract-183aeb27": {
+      "code_anchor": "review.py:_plan_audit_invocation_parts",
+      "field_or_key": null,
+      "location": "docs/implementation-plans/plan-details/completeness-model-failure-receipts/01-emit-redacted-model-failure-receipt.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": null,
+      "path": "docs/implementation-plans/plan-details/completeness-model-failure-receipts/01-emit-redacted-model-failure-receipt.md",
+      "reason": "code anchor path `review.py` does not exist",
+      "step_id": 1,
+      "target": "plan-detail"
+    },
+    "step1-data-contract-29b9017b": {
+      "code_anchor": "run_log.py:RunLogWriter.model_failure_receipt",
+      "field_or_key": null,
+      "location": "docs/implementation-plans/plan-details/completeness-model-failure-receipts/01-emit-redacted-model-failure-receipt.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": null,
+      "path": "docs/implementation-plans/plan-details/completeness-model-failure-receipts/01-emit-redacted-model-failure-receipt.md",
+      "reason": "code anchor path `run_log.py` does not exist",
+      "step_id": 1,
+      "target": "plan-detail"
+    }
+  },
+  "review_id": "20261202-143816-completeness"
+}
