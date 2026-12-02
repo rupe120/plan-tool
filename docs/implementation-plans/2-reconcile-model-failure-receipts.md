@@ -79,6 +79,7 @@ steps:
   - 1
   depends_on_notes:
     1: the reconcile-mode receipt emission in `run_step` that these CLI tests observe
+  detail: docs/implementation-plans/plan-details/reconcile-model-failure-receipts/02-one-end-end-test-per-reconcile.md
   description: Add one end-to-end test per reconcile direction, using a stubbed invoker
     and no live model call, showing that the CLI path's own run log gets the receipt
     and that nothing else the command produces changes. For `detail --reconcile` (`plan_tool/cli/reconcile.py:_run_detail_reconcile_path`,
