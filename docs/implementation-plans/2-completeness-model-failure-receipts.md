@@ -4,7 +4,7 @@ title: Completeness Model Failure Receipts
 intent: Every conceptual-audit model call that `completeness-audit --iterate` fails
   or rejects leaves one redacted `model_failure_receipt` in the run log. The receipt
   records phase, attempt, reason, response byte count, digest and sidecar disposition,
-  and is backed by the shared sidecar owner. The audit's findings, coverage verdict,
+  and is backed by the shared sidecar owner. The audit''s findings, coverage verdict,
   saved report and exit code stay exactly as they are today.
 status: planning
 priority: medium
@@ -34,7 +34,9 @@ steps:
     so no CLI file changes. The captured set is closed. `invoker-raised` is the except
     branch: no response, so the disposition is no-response. `plan-quota` is a non-zero
     exit classified as ClaudeFailureKind.PLAN_QUOTA. `invoke` is any other non-zero
-    exit, including 127. `missing-headings` is exit 0 with a required heading absent;
+    exit, including 127. A non-zero exit hands the sidecar its stdout only when that
+    stdout is non-empty; empty output (exit 127 returns none) is no-response with no
+    sidecar, never a written empty file. `missing-headings` is exit 0 with a required heading absent;
     it applies to both the re-prompted first reply and the final reply, and an empty
     reply lands here with zero bytes. A conforming reply emits nothing. Each rejection
     calls model_response_sidecar.store_model_response_sidecar directly, with producer_slug=run_logger.slug
@@ -47,8 +49,10 @@ steps:
     the existing create.py:2036–2054 direct-call pattern. Do not import roadmap.record_model_failure_receipt
     (that would add a review → roadmap edge), and add no helper, field, disposition,
     store or reason vocabulary. A sidecar OSError surfaces as `write-failed` through
-    the existing sidecar owner. A raised run-log write is caught and warned the same
-    way audit_pass_end is at review.py:9042. Neither failure changes recs, the _AuditSampleEvidence
+    the existing sidecar owner. A run-log write that raises OSError is caught and warned
+    the same way audit_pass_end is at review.py:9042; the receipt builder''s invariant
+    ValueErrors are not caught, as DATA_CONTRACT.md already states for every producer.
+    Neither failure changes recs, the _AuditSampleEvidence
     pass outcomes, coverage counters, re-prompt count, stderr skip lines, the saved
     report or the exit code. When no run logger is attached (non-`--iterate` audit,
     nested detail/split tail with _suppress_run_log), nothing is written. Destructive
@@ -59,10 +63,12 @@ steps:
     RunLogWriter. Headings missing on both attempts gives two `missing-headings` receipts
     with the correct byte count and digest, `written` sidecars that hold the reply,
     and no reply text in the JSONL. A raised invoker gives `invoker-raised`/no-response.
-    A non-zero exit gives `invoke`, and a quota-classified exit gives `plan-quota`.
+    A non-zero exit with output gives `invoke`, and a quota-classified exit gives `plan-quota`.
+    A non-zero exit with empty output (exit 127) gives `invoke` with no-response and
+    no sidecar.
     A recovered pass (rejected, then conforming) keeps its one receipt. A forced sidecar
-    OSError gives `write-failed` and keeps the bytes and digest. A raising receipt
-    write still returns the same recs. No run logger means no sidecar and no receipt.
+    OSError gives `write-failed` and keeps the bytes and digest. A receipt write raising
+    OSError still returns the same recs. No run logger means no sidecar and no receipt.
     Equal recs and sample outcomes with and without the logger. The first and re-prompted
     receipts of one pass stay distinguishable. A case fails if the emission is dropped
     or moved ahead of the sidecar write. Add one integration test in tests/cli/test_completeness_cmd.py,
@@ -70,7 +76,7 @@ steps:
     --iterate with a rejecting stub and asserts that receipts appear in the run log
     while the exit code and saved report match a run without receipts.'
 - id: 2
-  intent: Records the new producer's contract where operators look for it, and closes
+  intent: Records the new producer''s contract where operators look for it, and closes
     the completeness slice in the backlog once it ships.
   files:
   - DATA_CONTRACT.md
@@ -91,15 +97,21 @@ steps:
     they disagree, the landed code wins. The paragraph names the phase (`plan_audit`),
     the four reasons (`invoker-raised`, `plan-quota`, `invoke`, `missing-headings`),
     the attempt/identity encoding that step 1 chose, the sidecar path under .plan-tool/parse-failures/<plan-slug>/,
-    and the rule that a receipt is emitted only under --iterate when a run logger
-    is attached. In BUG_BACKLOG.md''s entry ''Model-backed commands do not share one
-    complete terminal failure receipt'', move completeness out of `Remaining slices`
-    into a dated shipped-slice line and leave seed materialization, annotate and reconcile
-    untouched. Remove the whole entry only if no slice remains. Add a changelog.d
+    the rule that a receipt is emitted only under --iterate when a run logger
+    is attached, the rule that a failed call with empty output is no-response with no
+    sidecar, and that this producer also catches and warns on an OSError from the
+    run-log write (the receipt builder''s invariant ValueErrors still propagate). In BUG_BACKLOG.md''s entry ''Model-backed commands do not share one
+    complete terminal failure receipt'', move the completeness audit''s conceptual call under
+    --iterate out of `Remaining slices` into a dated shipped-slice line that names
+    that scope, and keep seed materialization, annotate and reconcile there. List the
+    completeness paths this slice does not cover (the purity scan, apply_finding and
+    the non-`--iterate` audit) as remaining follow-ups in the entry, and correct its
+    **Files** and **Symptom** lines to match. Remove the whole entry only if no slice remains. Add a changelog.d
     fragment for the new run-log receipt, because user-visible plan_tool/ changes
     ship one in the same branch. Verification for this non-code step: the reasons
     and phase named in DATA_CONTRACT.md match what `rg` finds in review.py; tests/test_data_contract.py
-    stays green; the BUG_BACKLOG entry still lists the three remaining slices.'
+    stays green; the BUG_BACKLOG entry still lists seed materialization, annotate, reconcile and
+    the three uncovered completeness paths.'
 ---
 # Completeness Model Failure Receipts
 
@@ -121,14 +133,14 @@ Decided earlier and not reopened here: each producer decides which rejections it
   | `reason` | When | Response handed to the leaf |
   | --- | --- | --- |
   | `invoker-raised` | the invoker raises | none, so the disposition is `no-response` |
-  | `plan-quota` | non-zero exit classified as a terminal plan quota | stdout |
-  | `invoke` | any other non-zero exit, including 127 | stdout |
+  | `plan-quota` | non-zero exit classified as a terminal plan quota | stdout when non-empty, otherwise none (`no-response`) |
+  | `invoke` | any other non-zero exit, including 127 | stdout when non-empty, otherwise none (`no-response`); exit 127 returns no output |
   | `missing-headings` | exit 0 but a required heading is absent, both on the re-prompted first reply and on the final reply. An empty reply lands here with zero bytes. | stdout |
 
   A conforming reply emits no receipt.
 - **Emit only where a run logger is attached.** No logger means no sidecar and no receipt. The non-`--iterate` audit and a nested detail/split tail call open no run log, so they stay byte-identical. Installing a log there is a separate effort.
 - **Joinable and distinguishable.** Phase is `plan_audit`, matching the pass's existing `claude_call_*` rows. A receipt must join to its pass, and the first and re-prompted replies of one pass must stay distinguishable. `create` chooses the `attempt`/identity encoding and pins it in `DATA_CONTRACT.md`. The sidecar goes under the plan slug the run log already uses (no new namespace). `receipt_identity` is unique per reply across runs.
-- **Ordering and best-effort.** The audit classifies the failure, writes the sidecar, emits the receipt, and only then re-prompts or ends the pass. A sidecar `OSError` becomes `write-failed`. A run-log write failure is caught and warned the same way `audit_pass_end` is (`review.py:9042`). Neither one changes recs, pass outcomes, coverage counts, the saved report or the exit code.
+- **Ordering and best-effort.** The audit classifies the failure, writes the sidecar, emits the receipt, and only then re-prompts or ends the pass. A sidecar `OSError` becomes `write-failed`. A run-log write that raises `OSError` is caught and warned the same way `audit_pass_end` is (`review.py:9042`); the receipt builder's invariant `ValueError`s are not caught, as `DATA_CONTRACT.md` states for every producer. Neither one changes recs, pass outcomes, coverage counts, the saved report or the exit code.
 
 ## Scope guardrails
 
@@ -180,10 +192,10 @@ Deterministic tests with a stubbed invoker and no live model call:
 
 - An unparseable reply (headings missing on both attempts) yields two `missing-headings` receipts with the correct byte count and digest, `written` sidecars that hold the reply, and no reply text in the JSONL.
 - A raised invoker yields `invoker-raised` with `no-response`.
-- A non-zero exit yields `invoke`.
+- A non-zero exit with output yields `invoke`; a non-zero exit with empty output (exit 127) yields `invoke` with `no-response` and no sidecar.
 - A recovered pass (rejected, then conforming on the re-prompt) keeps its receipt.
 - A forced sidecar `OSError` yields `write-failed` with the byte count and digest kept.
-- A failing receipt write still completes the audit.
+- A receipt write that raises `OSError` still completes the audit.
 
 In every case the returned recs, coverage counts and `completeness-audit --iterate` exit code match a run without receipts. A run without a run logger writes neither a sidecar nor a receipt. Dropping the emission, or moving it ahead of the sidecar write, must turn a test red.
 
@@ -192,7 +204,7 @@ In every case the returned recs, coverage counts and `completeness-audit --itera
 - Each captured rejection under `--iterate` emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.
 - Audit outcome, saved report and exit code do not change, including when the sidecar or receipt write fails.
 - `DATA_CONTRACT.md` lists the completeness audit as a producer, with its phase, reasons, attempt encoding and sidecar path.
-- The final docs/status step updates `BUG_BACKLOG.md`. It moves completeness out of `Remaining slices` into a dated shipped-slice line and leaves the other slices unchanged. It removes the whole entry only when no slice remains.
+- The final docs/status step updates `BUG_BACKLOG.md`. It moves the conceptual audit under `--iterate` out of `Remaining slices` into a dated shipped-slice line that names that scope, keeps the other slices, lists the purity scan, `apply_finding` and the non-`--iterate` audit as remaining completeness follow-ups, and corrects the entry's **Files** and **Symptom** lines. It removes the whole entry only when no slice remains.
 
 ## Deferred
 
