@@ -813,16 +813,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
 
-### `review.fenced_spans` reads inline triple-backtick code as an unclosed fence
-
-- **Severity:** MINOR
-- **Files:** `plan_tool/review.py:492` (`fenced_spans`, `_FENCE_MARKER_RE`).
-- **Symptom:** a line that starts with three backticks and closes them on the same line (an inline code span written ``` ```inline``` ```) matches the fence-opening pattern, so the scanner treats the rest of the text as fenced. Reproduced 2026-11-13: `fenced_spans("para\n```inline``` wrapped text\nmore\n## Heading\n")` returns `[(5, 47)]`, covering the later `## Heading`. Callers that exclude fenced spans (the audit sub-block splitter `_split_audit_restated_and_fix`, `indent_bullet_body`) then ignore real headings after such a line.
-- **Fix:** decide whether an opening marker line that carries its own closing run, or any info string containing backticks, opens a fence (CommonMark does not open a backtick fence when the info string contains a backtick); change `fenced_spans` once, since it is the repo's single fence scanner, and pin the case with a test.
-- **Out of scope:** a second fence recognizer; changing tilde or length-matching behavior.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** left as separate work when BACKLOG #308 (the fence-scanner relocation) shipped; carried here when its temporary handoff was retired, 2026-11-13.
-
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the

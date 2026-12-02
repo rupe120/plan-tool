@@ -503,7 +503,10 @@ def fenced_spans(text: str) -> list[tuple[int, int]]:
             run = match.group(1)
             char, length = run[0], len(run)
             if fence_char is None:
-                fence_char, fence_len, span_start = char, length, pos
+                # CommonMark: a backtick fence's info string holds no backtick, so a
+                # line like ```inline``` (an inline code span) opens nothing.
+                if not (char == "`" and "`" in line[match.end():]):
+                    fence_char, fence_len, span_start = char, length, pos
             elif char == fence_char and length >= fence_len:
                 spans.append((span_start, pos + len(line)))
                 fence_char = None
