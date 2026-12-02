@@ -813,15 +813,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
 
-### `test_no_existing_tests_were_modified` skips on any feature branch and asserts nothing otherwise
-
-- **Severity:** MINOR
-- **Files:** `tests/test_cli.py:3232`.
-- **Symptom:** the test diffs `tests/` against `main` and skips whenever any changed file falls outside a hard-coded allowlist of seven run-log plan test files, which is true on nearly every branch. When it does run, its final assertion repeats the condition it just skipped on, so it cannot fail. It guards nothing and reads as coverage in a test listing.
-- **Fix:** delete the test (the intended property, that an edit does not alter unrelated tests, is a review concern, not a test one).
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** test-suite review of the run-log plan, carried here when its temporary handoff was retired, 2026-11-13.
-
 ### `review.fenced_spans` reads inline triple-backtick code as an unclosed fence
 
 - **Severity:** MINOR
