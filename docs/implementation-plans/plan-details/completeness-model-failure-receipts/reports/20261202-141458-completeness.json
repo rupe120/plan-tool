@@ -1,0 +1,90 @@
+{
+  "version": 4,
+  "plan_slug": "completeness-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-completeness-model-failure-receipts.md",
+  "created_at": "2026-12-02T14:14:58Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "7527259201b1413d960c9b2ef88414f96317836c486aba8452a2932608e75a50",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "49f7f9f1d6c171d1cb3f5e12385842b9cf2e88c1d9fd36f55f43b789876baf08",
+    "DATA_CONTRACT.md": "7652e67c54c4da31ab94a1a06efc2c0c5fcb3f439a9517111444e8e77d5252ff",
+    "plan_tool/review.py": "75a308336db498bf8600596215653a8330e897c5a0dae67e90c690b56ad90523",
+    "tests/cli/test_completeness_cmd.py": "30bc738f8eee12221d6f52bd4a06cb2ba1efbed8f56035929333761e77aaa6eb",
+    "tests/test_review.py": "1969415c3a9a428c66d7027b95115f24c9140a84db394e49f51dbd8b55329c55"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/completeness-model-failure-receipts/01-emit-redacted-model-failure-receipt.md": "38ffa79c425a7005b447f972128e5ed338f77c7a8dd5fd00a941ec428a9385e8",
+    "docs/implementation-plans/plan-details/completeness-model-failure-receipts/02-document-completeness-audit.md": "9eb16fb879c97370eb2bc9c6302a76352a82d077dc672bfb92776f6a4c5e01eb"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Completeness Model Failure Receipts\n\n`completeness-model-failure-receipts` \u00b7 generated 2026-12-02T14:14:58Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk completeness-model-failure-receipts  # optional interactive review of the saved findings\n\n- MEDIUM `[receipt-pass-join]` [confidence: limited]: Step 1 requires each receipt to join to its pass, but the only input it adds to `check_plan_audit` is `run_logger`, and that function never receives the pass number. The plan says:\n\n  ```\n  Pick an attempt/identity encoding that joins the receipt to its pass, whose claude_call_* rows log attempt=passes. The encoding must also keep a pass's first and re-prompted replies apart, since today both log the same attempt.\n  ```\n\n  `passes` exists only in `review.py:audit_plan_until_stable`, which passes it to `claude_call_start` and `bind_shell_sink`. Inside `check_plan_audit`, `attempt` is just 1 or 2 within one pass. The seed also says \"Threading the run logger to the reply-owning site is the only plumbing allowed\", so an implementer must either break that limit or ship receipts whose `attempt` does not name the pass. `receipt_identity` cannot make up the difference: `model_failure_receipt` records it only through `sidecar_path`, which is left out for `no-response` and `write-failed`. Step 2 would then document a join that the receipt does not carry.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A receipt must identify which audit pass and which call within it failed, but the plan gives the site that emits it no way to know the pass.\n  - Fix: Either allow the pass number to be passed to the reply-owning site along with the run logger, or restate the join property as one the run log's row order already provides, with `attempt` only separating the first call from the re-prompted one. Make step 1, step 2 and the Architecture \"Joinable and distinguishable\" bullet say the same thing.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-caca4275]` [confidence: limited]: The plan's `## Acceptance criteria` names `apply_finding`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step2-granularity-split-c353f6d2]` [confidence: limited]: Step 2 \"Document the completeness audit as a ModelFailureReceipt producer and update the source backlog entry. In DATA_CONTRACT.md \u00a7 `ModelFailureReceipt`, add one producer paragraph in the same shape as the create/detail/candidate paragraphs. Read every value off the landed code in plan_tool/review.py, not this plan; if they disagree, the landed code wins. The paragraph names the phase (`plan_audit`), the four reasons (`invoker-raised`, `plan-quota`, `invoke`, `missing-headings`), the attempt/identity encoding that step 1 chose, the sidecar path under .plan-tool/parse-failures/<plan-slug>/, the rule that a receipt is emitted only under --iterate when a run logger is attached, the rule that a failed call with empty output is no-response with no sidecar, and that this producer also catches and warns on an OSError from the run-log write (the receipt builder's invariant ValueErrors still propagate). In BUG_BACKLOG.md's entry 'Model-backed commands do not share one complete terminal failure receipt', move the completeness audit's conceptual call under --iterate out of `Remaining slices` into a dated shipped-slice line that names that scope, and keep seed materialization, annotate and reconcile there. List the completeness paths this slice does not cover (the purity scan, apply_finding and the non-`--iterate` audit) as remaining follow-ups in the entry, and correct its **Files** and **Symptom** lines and its Route/Readiness triage note, which counts the remaining producers, to match. Remove the whole entry only if no slice remains. Add a changelog.d fragment for the new run-log receipt, because user-visible plan_tool/ changes ship one in the same branch. Verification for this non-code step: the reasons and phase named in DATA_CONTRACT.md match what `rg` finds in review.py; tests/test_data_contract.py stays green; the BUG_BACKLOG entry still lists seed materialization, annotate, reconcile and the three uncovered completeness paths.\" carries refactor verb(s) ['move'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit completeness-model-failure-receipts --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Completeness Model Failure Receipts\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 2 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `apply_finding`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 2 \"Document the completeness audit as a ModelFailureReceipt producer and update the source backlog entry. In DATA_CONTRACT.md \u00a7 `ModelFailureReceipt`, add one producer paragraph in the same shape as the create/detail/candidate paragraphs. Read every value off the landed code in plan_tool/review.py, not this plan; if they disagree, the landed code wins. The paragraph names the phase (`plan_audit`), the four reasons (`invoker-raised`, `plan-quota`, `invoke`, `missing-headings`), the attempt/identity encoding that step 1 chose, the sidecar path under .plan-tool/parse-failures/<plan-slug>/, the rule that a receipt is emitted only under --iterate when a run logger is attached, the rule that a failed call with empty output is no-response with no sidecar, and that this producer also catches and warns on an OSError from the run-log write (the receipt builder's invariant ValueErrors still propagate). In BUG_BACKLOG.md's entry 'Model-backed commands do not share one complete terminal failure receipt', move the completeness audit's conceptual call under --iterate out of `Remaining slices` into a dated shipped-slice line that names that scope, and keep seed materialization, annotate and reconcile there. List the completeness paths this slice does not cover (the purity scan, apply_finding and the non-`--iterate` audit) as remaining follow-ups in the entry, and correct its **Files** and **Symptom** lines and its Route/Readiness triage note, which counts the remaining producers, to match. Remove the whole entry only if no slice remains. Add a changelog.d fragment for the new run-log receipt, because user-visible plan_tool/ changes ship one in the same branch. Verification for this non-code step: the reasons and phase named in DATA_CONTRACT.md match what `rg` finds in review.py; tests/test_data_contract.py stays green; the BUG_BACKLOG entry still lists seed materialization, annotate, reconcile and the three uncovered completeness paths.\" carries refactor verb(s) ['move'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit completeness-model-failure-receipts --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-44915377",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1 requires each receipt to join to its pass, but the only input it adds to `check_plan_audit` is `run_logger`, and ",
+      "body": "Step 1 requires each receipt to join to its pass, but the only input it adds to `check_plan_audit` is `run_logger`, and that function never receives the pass number. The plan says:\n\n  ```\n  Pick an attempt/identity encoding that joins the receipt to its pass, whose claude_call_* rows log attempt=passes. The encoding must also keep a pass's first and re-prompted replies apart, since today both log the same attempt.\n  ```\n\n  `passes` exists only in `review.py:audit_plan_until_stable`, which passes it to `claude_call_start` and `bind_shell_sink`. Inside `check_plan_audit`, `attempt` is just 1 or 2 within one pass. The seed also says \"Threading the run logger to the reply-owning site is the only plumbing allowed\", so an implementer must either break that limit or ship receipts whose `attempt` does not name the pass. `receipt_identity` cannot make up the difference: `model_failure_receipt` records it only through `sidecar_path`, which is left out for `no-response` and `write-failed`. Step 2 would then document a join that the receipt does not carry.",
+      "suggested_action": "Either allow the pass number to be passed to the reply-owning site along with the run logger, or restate the join property as one the run log's row order already provides, with `attempt` only separating the first call from the re-prompted one. Make step 1, step 2 and the Architecture \"Joinable and distinguishable\" bullet say the same thing.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "receipt-pass-join",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A receipt must identify which audit pass and which call within it failed, but the plan gives the site that emits it no way to know the pass."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "7527259201b1413d960c9b2ef88414f96317836c486aba8452a2932608e75a50",
+    "detail_bundle_digest": "f674996a3c26d42aef974f991557fdcae241b0542d9ff511843f9be0e2e939eb",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/completeness-model-failure-receipts/01-emit-redacted-model-failure-receipt.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/completeness-model-failure-receipts/02-document-completeness-audit.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "84da10d4fc24adb08615960fffc505bc4d6593fbe9e3361837a1fdb38482c972",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}
