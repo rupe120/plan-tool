@@ -1105,8 +1105,8 @@ reply is kept as a zero-byte sidecar. This producer catches and warns on an
 `OSError` from the run-log write; the receipt builder's invariant `ValueError`s
 still propagate.
 
-The sidecar holds the model's final reply unfiltered (the whole stream when
-no final text was captured), which can contain credential-shaped text. It is
+Every sidecar above holds the model's final reply unfiltered (the whole stream
+when no final text was captured), which can contain credential-shaped text. It is
 local operator evidence; a caller that surfaces it must filter it first.
 
 ### `GateViolations` (`run_log.py`)

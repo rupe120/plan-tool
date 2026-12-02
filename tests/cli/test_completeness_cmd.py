@@ -12142,6 +12142,10 @@ class TestConceptualAuditFailureReceipts:
     ) -> None:
         from plan_tool import review as review_module
         from plan_tool.cli.app import main
+        from plan_tool.model_response_sidecar import (
+            ModelResponseSidecarOutcome,
+            ModelResponseSidecarResult,
+        )
         from plan_tool.review_persistence import list_saved_reviews
         from plan_tool.run_log import RunLogWriter
 
@@ -12180,13 +12184,30 @@ class TestConceptualAuditFailureReceipts:
             return rc, receipts, saved
 
         rc, receipts, saved = audit("with-receipts")
+        # The baseline writes neither a receipt nor a sidecar, so any difference below
+        # comes from the emission itself.
         monkeypatch.setattr(
             RunLogWriter, "model_failure_receipt", lambda *_a, **_kw: None
         )
+        monkeypatch.setattr(
+            review_module,
+            "store_model_response_sidecar",
+            lambda **_kw: ModelResponseSidecarResult(
+                ModelResponseSidecarOutcome.NO_RESPONSE
+            ),
+        )
         plain_rc, plain_receipts, plain_saved = audit("without-receipts")
+
+        def body(saved) -> str:
+            # Drop run-specific values (timestamps, digests, absolute roots).
+            text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", "<ts>", saved.report_md)
+            text = re.sub(r"[0-9a-f]{64}", "<digest>", text)
+            return re.sub(r"/[^\s`)]*?/(with|without)-receipts", "<root>", text)
 
         assert [r["reason"] for r in receipts] == ["missing-headings"] * 2
         assert plain_receipts == []
         assert rc == plain_rc
         assert saved.recommendations == plain_saved.recommendations
         assert saved.audit_coverage == plain_saved.audit_coverage
+        assert "Audit result" in body(saved)  # the compared text is the real report
+        assert body(saved) == body(plain_saved)
