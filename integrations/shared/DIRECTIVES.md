@@ -310,7 +310,7 @@ Without a `backends.json`, pass `--backend <name>` for the backend appropriate
 to the work, then its recommended `--model` where listed. For Codex use
 `gpt-6.2-sol`. For Claude, use Opus for roadmap, seed and plan creation and
 Sonnet for subsequent work. For Cursor, use Auto without `--model`.
-Deterministic commands (`list`, `status`, `validate`) need neither flag: an
+Deterministic commands (`list`, `root`, `status`, `validate`) need neither flag: an
 explicit `--backend` runs the eager executable preflight and can fail on a
 machine without that CLI.
 

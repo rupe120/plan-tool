@@ -813,15 +813,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
 
-### `integrations/shared/DIRECTIVES.md` omits `root` from the commands that need no backend flag
-
-- **Severity:** MINOR
-- **Files:** `integrations/shared/DIRECTIVES.md` (the "Deterministic commands" sentence); `plan_tool/cli/app.py` (the project-selection preflight exemption names `list`, `root`, `status` and `validate`).
-- **Symptom:** the directive lists `list`, `status` and `validate` as the commands that need neither `--backend` nor `--model`. `root` is exempt from the same preflight in code, so an assistant following the directive passes a flag to `root` that it does not need.
-- **Fix:** add `root` to the directive's list. Any change to this file reaches every consuming repo, so keep the edit to that one word.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** documentation inventory of the project-model-selection record, 2026-11-13.
-
 ### `ruff` reports undefined names in `plan_tool/launcher.py` and one test file (`Any` three times, `CandidateDelta`), so the code check fails though nothing breaks at run time
 
 - **Severity:** MINOR
