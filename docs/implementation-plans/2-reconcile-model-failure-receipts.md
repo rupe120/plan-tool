@@ -121,8 +121,10 @@ steps:
     shaped like the `run` and completeness ones: modes `detail-reconcile` and `run-reconcile`
     of `run_step`, `phase: claude_call`, `attempt: 1`, reasons `invoke` / `invoker-raised`
     / `malformed-findings`, and the sidecar path `.plan-tool/parse-failures/_run/<run-log-slug>/`,
-    and that a walk''s follow-on `detail-reconcile` call with a logger emits them
-    too, and that an empty reply on any reason is `no-response` with no sidecar (unlike
+    and the coverage rule (any call in these modes with a run logger writes the receipt
+    into that run log, whichever command started it, so a `create` or `detail` log can
+    hold one; a call with no run logger writes none; state the rule, not a list of
+    commands), and that an empty reply on any reason is `no-response` with no sidecar (unlike
     the completeness producer, which keeps a zero-byte sidecar for an empty exit-0
     reply). Add one reconcile entry to the `model_failure_receipt` producer list in `docs/OPERATIONS.md`
     and one to the receipt-reading passage in `RUNBOOK.md`, near the existing `detail`/`create`/completeness
@@ -160,7 +162,7 @@ An operator whose reconcile step exits non-zero, raises, or saves zero findings 
 Settled earlier and not reopened here: each producer owns a closed reason set. A failed diagnostic write never changes the command's real outcome. Run-log JSONL never holds raw reply text. Sidecar disposition is always explicit, from the closed four-value contract. A failed call with no output is `no-response` and writes no sidecar. The receipt write catches `OSError` only; the builder's invariant `ValueError`s propagate. A logger without a run identity (`slug` or `run_id` missing) is skipped.
 
 - **Reuse the shared owners unchanged.** Emission uses `model_response_sidecar.store_model_response_sidecar` and `RunLogWriter.model_failure_receipt`, with `run`'s existing naming: `phase: "claude_call"`, `attempt: 1` (matching the call's `claude_call_*` rows; `run_step` has no retry loop), a sidecar under `.plan-tool/parse-failures/_run/<run-log-slug>/`, and the per-call identity `_record_step_failure_receipt` already mints. No new helper store, field, disposition, namespace or shared reason vocabulary.
-- **Captured outcomes for the two reconcile modes.** Emission keys on `mode`, not on the command, so it covers every caller of these two modes.
+- **Captured outcomes for the two reconcile modes.** Emission keys on `mode`, not on the command. **The coverage rule:** any `run_step` call in mode `detail-reconcile` or `run-reconcile` with an attached run logger writes the receipt into that logger's run log, whichever command started it (a drift auto-reconcile can put one in a `create` or `detail` run log); a call with no run logger writes none. Documentation states this rule and does not list the commands that can start such a call.
 
   | `reason` | When | Response handed to the sidecar |
   | --- | --- | --- |

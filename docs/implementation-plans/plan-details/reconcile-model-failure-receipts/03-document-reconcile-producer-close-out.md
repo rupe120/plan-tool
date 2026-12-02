@@ -58,7 +58,7 @@ Make small text edits that copy the shape of the neighbouring completeness entri
   - `invoker-raised` means the invoker raised. It records `no-response`.
   - `malformed-findings` means an exit-0 reply that fails `findings_output_is_valid`.
   - The sidecar path is the one under [Input](#input).
-  - A walk's follow-on `detail-reconcile` call with a logger emits the receipt too.
+  - The coverage rule: any call in these two modes with a run logger writes the receipt into that run log, whichever command started it (a drift auto-reconcile can put one in a `create` or `detail` run log). A call with no run logger writes none. State the rule; do not list the commands that can start such a call.
   - An empty reply on any reason is `no-response` with no sidecar file. State that this differs from the completeness producer, which keeps a zero-byte sidecar for an empty exit-0 reply.
 - State when nothing is emitted, as the landed wrapper defines it: no logger, or a logger missing its repository root or run identity.
 - State that a receipt-write `OSError` prints a warning and leaves the result unchanged, if that is what landed.
@@ -67,14 +67,14 @@ Make small text edits that copy the shape of the neighbouring completeness entri
 **`docs/OPERATIONS.md`**
 
 - Add one reconcile entry to the `model_failure_receipt` bullet, near the `detail`, `create` and completeness entries.
-- Name both modes and the three reasons. Include the walk follow-on in a few words.
+- Name both modes and the three reasons, and state the coverage rule in a few words rather than naming commands.
 
 **`RUNBOOK.md`**
 
 - Add one short paragraph in "### 4. Cross-check against the parse-failure archive", after the completeness paragraph.
 - Say that there is no `parse_failure` row, and give the three reasons and the sidecar directory.
 - The completeness paragraph's advice on reading `reason` and `sidecar_path` from the JSONL applies here too. Point to it instead of repeating the command.
-- `reconcile-plan` has no receipt, so name the commands precisely: `detail --reconcile`, `reconcile-code` (`run --reconcile`) and the walk follow-on.
+- State the coverage rule here too, not a command list, and say that `reconcile-plan`'s own audit call writes none.
 
 **Changelog fragment**
 
@@ -109,7 +109,7 @@ The test-authoring gate does not apply: it fires on `feature` and `refactor` ste
 
 ## Acceptance criteria
 
-- `DATA_CONTRACT.md` § `ModelFailureReceipt` has one reconcile producer paragraph with both modes, phase, attempt, three reasons, sidecar path, the walk follow-on and the empty-reply rule.
+- `DATA_CONTRACT.md` § `ModelFailureReceipt` has one reconcile producer paragraph with both modes, phase, attempt, three reasons, sidecar path, the coverage rule and the empty-reply rule.
 - `docs/OPERATIONS.md` and `RUNBOOK.md` each name the reconcile producer next to the existing producers.
 - Every documented reason and the sidecar path match the landed code.
 - `changelog.d/reconcile-model-failure-receipts.md` exists with an `### Added` bullet.
