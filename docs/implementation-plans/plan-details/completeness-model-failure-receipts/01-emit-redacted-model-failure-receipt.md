@@ -28,8 +28,8 @@ Under `completeness-audit --iterate`, every failed or rejected conceptual-audit 
   - `raw_response=None` gives `no-response` and writes nothing.
   - An empty string is written as a zero-byte file.
   - It turns a write `OSError` into `write-failed` and keeps the digest and byte count.
-- **`run_log.py:RunLogWriter.model_failure_receipt`** takes `phase`, `attempt`, `reason`, `response_bytes`, `response_sha256` and `sidecar_result`. It can raise `OSError` from the log append and `ValueError` from its invariant checks.
-- **`review.py:_plan_audit_invocation_parts`** returns `(exit_code, stdout, failure_kind)`. `failure_kind` is `None` for plain tuple invokers.
+- **`plan_tool/run_log.py:RunLogWriter.model_failure_receipt`** takes `phase`, `attempt`, `reason`, `response_bytes`, `response_sha256` and `sidecar_result`. It can raise `OSError` from the log append and `ValueError` from its invariant checks.
+- **`plan_tool/review.py:_plan_audit_invocation_parts`** returns `(exit_code, stdout, failure_kind)`. `failure_kind` is `None` for plain tuple invokers.
 - **`audit_plan_until_stable`** already has `run_logger` and the 1-based `passes` counter. It logs `claude_call_start` with `phase="plan_audit"` and `attempt=passes`, and binds the shell sink with the same labels. A resumed sampler restores `passes` from its checkpoint, so numbering continues.
 - **`RunLogWriter.slug` and `run_id`** exist on the writer. `cli/completeness_cmd.py` opens it with `_plan_slug(path)` only for `--iterate` without `_suppress_run_log`.
 - **`.plan-tool/parse-failures/`** is already in `plan_tool/cli/commit_footprint.py`'s ignored runtime-state patterns.
