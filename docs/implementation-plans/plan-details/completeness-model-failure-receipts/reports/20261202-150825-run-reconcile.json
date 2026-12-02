@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "plan_slug": "completeness-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-completeness-model-failure-receipts.md",
+  "created_at": "2026-12-02T15:08:25Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "01e305ace461e07814c980837cd56c35ca8e6bae4472a1b12abef7c9b58b6bb4",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "de2b9b56f2fa9d05811a0cc74388d5a578c249998aaf2704e66b87c8a14b0e23",
+    "DATA_CONTRACT.md": "134972f345ad71b603388e7237102d532830803063c2df0b8a9cdcb89dcac256",
+    "RUNBOOK.md": "23200e15f856ba387ca853d767e2c7d8d13167b6ec308edb84853184f6a36c8e",
+    "changelog.d/completeness-audit-failure-receipts.md": "ed39bd7803d6eb11ea3b57c70996571f91925397131c6eb044814ccf7b8ee772",
+    "docs/OPERATIONS.md": "88440f79db44b2ba63d4c49437d19964f45ecd0e72c76bbdfc47a5dd397d66d3",
+    "plan_tool/review.py": "98009417f1d5a36f125114fe9acc88efce09b03c13882665c8c0ff767ddc1bc1",
+    "tests/cli/test_completeness_cmd.py": "b74bc18c1e02e840056d02aa0d60865ec430c59f83db6af62744456e4dc19d80",
+    "tests/test_review.py": "3954222a14b4983f397cf99b4e6ff4ce8976a9a6b7d1a68674a809d2c4797692"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 1 of 1 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}
