@@ -37,6 +37,7 @@ from plan_tool.roadmap_artifacts import (
     stage_row_operation_policy,
 )
 from plan_tool.roadmap_candidate import (
+    CandidateDelta,
     CandidateMaterializationResult,
     CandidateRefusal,
     CandidateDeltaError,

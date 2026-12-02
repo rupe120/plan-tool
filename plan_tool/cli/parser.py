@@ -237,7 +237,7 @@ def make_base_parser(description: str) -> argparse.ArgumentParser:
             "is batch-invocable before an integration manifest exists. "
             "Overrides model-family inference and the PLAN_TOOL_BACKEND env "
             "var; default claude. Precedence: this flag > inferred --model "
-            "family > PLAN_TOOL_BACKEND > claude."
+            "family > PLAN_TOOL_BACKEND > project default_backend > claude."
         ),
     )
     parser.add_argument(

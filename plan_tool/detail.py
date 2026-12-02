@@ -1990,10 +1990,13 @@ def extract_plan_references(plan_path: Path) -> str:
 # name from ``_EXTENSIONLESS_FILENAMES`` below. Conservative on purpose
 # — un-backticked path mentions in prose produce too many false
 # positives. The extension list mirrors what the heuristic touches plus
-# common docs extensions so a YAML config or buildspec citation lands.
+# common docs extensions so a YAML config or buildspec citation lands. The
+# list is closed: every consumer of the extractors (coherence, claim-vs-delivery,
+# finding-domain and deferred-path checks) sees a new extension, so add one with
+# a test and a check of those consumers.
 _PATH_EXT_ALT = (
     "py|ts|tsx|js|jsx|mjs|cjs|go|rs|java|kt|rb|swift|"
-    "md|txt|json|toml|yaml|yml|sh|sql|css|scss|html"
+    "md|txt|json|toml|yaml|yml|sh|sql|css|scss|html|pdf"
 )
 
 # Extensionless filenames recognized exactly (case-sensitive, no suffix such as

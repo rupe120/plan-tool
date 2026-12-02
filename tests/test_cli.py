@@ -3237,59 +3237,6 @@ class TestCmdRunsRegression:
         # non-empty directory.
         assert slug_dir.is_dir()
 
-    # ---------- baseline preservation (automation-friendly proxy) ----------
-
-    def test_no_existing_tests_were_modified(self) -> None:
-        """Verification proxy: ``git diff main -- tests/`` should
-        only touch files in the run-log plan's allowlist. Catches
-        the failure mode where a future refactor edits a test
-        outside the plan's scope. Skipped permissively when git
-        is unavailable, the diff fails, or the tree carries
-        unrelated unstaged changes — the test is an automation-friendly
-        proxy for the manual ``git stash && pytest -q`` baseline
-        check, not a strict gate."""
-        import subprocess
-
-        plan_tool_dir = Path(__file__).resolve().parent.parent
-        try:
-            result = subprocess.run(
-                ["git", "diff", "--name-only", "main", "--", "tests/"],
-                cwd=plan_tool_dir,
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-        except (
-            FileNotFoundError,
-            subprocess.TimeoutExpired,
-            OSError,
-        ):
-            pytest.skip("git not available")
-        if result.returncode != 0:
-            pytest.skip(f"git diff failed: {result.stderr.strip()}")
-        changed = {
-            ln.strip() for ln in result.stdout.splitlines() if ln.strip()
-        }
-        allowlist = {
-            "tests/test_run_log.py",
-            "tests/test_cli.py",
-            "tests/test_create.py",
-            "tests/test_detail.py",
-            "tests/test_progress.py",
-            "tests/test_launcher.py",
-            "tests/test_shell.py",
-        }
-        unexpected = changed - allowlist
-        if unexpected:
-            # Working tree carries changes outside the run-log plan's
-            # scope (likely unrelated local edits). Skip rather than
-            # false-fail — this is a proxy, not a strict gate.
-            pytest.skip(
-                f"working tree has test edits outside run-log scope: "
-                f"{sorted(unexpected)}"
-            )
-        assert changed.issubset(allowlist)
-
 
 # ---------------------------------------------------------------------------
 # Step 5: cmd_run / run_log integration.

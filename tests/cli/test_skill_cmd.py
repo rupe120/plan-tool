@@ -100,7 +100,7 @@ class TestInstallSkill:
         assert "when it does not exist, pass the recommendations below" in flat
         assert "including every configured command model" in flat
         # Deterministic commands take neither flag (explicit --backend preflights).
-        assert "Deterministic commands (`list`, `status`, `validate`) need neither flag" in flat
+        assert "Deterministic commands (`list`, `root`, `status`, `validate`) need neither flag" in flat
         # Superseded wordings must not return.
         for gone in ("Decide each flag separately", "Settle the backend first",
                      "unless the user asks for the project's configured choices",
