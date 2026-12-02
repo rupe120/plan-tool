@@ -34,7 +34,7 @@ routers leave `model:` unset so the session's own model drives the skill
 **#377 shipped in PR #275.** The installed routers lead to shared guidance
 for authoring and checking a seed before `create --from-existing`. Source
 and isolated wheel checks cover Claude, Codex, and Cursor in default and
-explicit `--copy` modes. [Installed Seed Authoring](../2-installed-seed-authoring.md)
+explicit `--copy` modes. [Installed Seed Authoring](../archive/2-installed-seed-authoring.md)
 
 **#378 shipped in [PR #292](https://bitbucket.org/protagona/plan-tool/pull-requests/292).**
 All three routers link to the shared
