@@ -88,7 +88,8 @@ steps:
     still in the saved report, and the same exit code as before. For `reconcile-code`
     / `run --reconcile` (`_run_run_reconcile_step`, covered in `tests/cli/test_run_cmd.py`),
     have the stub exit non-zero, then assert exactly one `invoke` receipt, unchanged
-    stderr failure lines, the saved report and exit code, and no reply text in the
+    stderr failure lines and exit code, that no saved report is written (a non-zero exit
+    returns before the save, in both reconcile directions), and no reply text in the
     JSONL. Only tests change here. If the CLI threads a logger the way `run_step`
     expects, no production code is touched; if it does not, the gap belongs in the
     launcher step and must not be patched here.
@@ -125,7 +126,10 @@ steps:
     reconcile; narrow `Files`, `Symptom` and `Remaining slices` to the reconcile entry
     points this plan leaves out (`reconcile-plan` and its aliases, `verify-all` and
     its aliases including `--rollup`, `reconcile-plan --refresh`, and reconcile walks
-    via `apply_finding`) plus seed materialization and annotate; keep the `Remaining
+    via `apply_finding`) plus seed materialization and annotate; update the `**Status:**`
+    line to record step-scoped reconcile as shipped and name only the reconcile entry
+    points still left, and the Route/Readiness triage note, which counts what remains,
+    to match; keep the `Remaining
     follow-ups`, `Not this effort`, `Approach` and `Seed` lines. Do not remove the
     entry, because slices remain. The one destructive edit is narrowing existing backlog
     lines, which happens only after steps 1 and 2 are green. This step is `non-code`,
@@ -179,7 +183,7 @@ Settled earlier and not reopened here: each producer owns a closed reason set. A
 
 ## Expected placement
 
-Emission lives in `plan_tool/launcher.py` at `run_step`. The sidecar write stays in `plan_tool/model_response_sidecar.py` and the event in `plan_tool/run_log.py`. Tests go in `tests/test_launcher.py`, with one end-to-end case per direction in `tests/test_run_cmd.py` or the existing reconcile CLI tests. Docs go in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`, `BUG_BACKLOG.md` and `changelog.d/`.
+Emission lives in `plan_tool/launcher.py` at `run_step`. The sidecar write stays in `plan_tool/model_response_sidecar.py` and the event in `plan_tool/run_log.py`. Tests go in `tests/test_launcher.py`, with one end-to-end case per direction in `tests/cli/test_run_cmd.py` or the existing reconcile CLI tests. Docs go in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`, `BUG_BACKLOG.md` and `changelog.d/`.
 
 ## References
 
@@ -228,7 +232,7 @@ In every case the `RunResult`, saved report and command exit code match a run wi
 - Each captured outcome in the two reconcile modes emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.
 - Reconcile outcome, saved report and exit code do not change, including when the sidecar or receipt write fails; `run`-mode behavior is byte-identical.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the reconcile producer with its modes, phase, reasons, attempt and sidecar path; a `changelog.d` fragment names the change.
-- The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds a dated shipped-slice line for step-scoped reconcile, narrows the `Files`, `Symptom` and `Remaining slices` lines to the reconcile entry points named in Out of scope plus seed materialization and annotate, and keeps the `Remaining follow-ups`, `Not this effort`, `Approach` and `Seed` lines. It removes the entry only when nothing remains.
+- The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds a dated shipped-slice line for step-scoped reconcile, narrows the `Files`, `Symptom` and `Remaining slices` lines to the reconcile entry points named in Out of scope plus seed materialization and annotate, updates the `Status` line and the Route/Readiness triage note to match, and keeps the `Remaining follow-ups`, `Not this effort`, `Approach` and `Seed` lines. It removes the entry only when nothing remains.
 
 ## Deferred
 
