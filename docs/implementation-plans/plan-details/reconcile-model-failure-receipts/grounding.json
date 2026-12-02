@@ -1,7 +1,7 @@
 {
   "plan_slug": "reconcile-model-failure-receipts",
-  "grounded_at": "2026-12-02T16:20:57Z",
-  "plan_fingerprint": "69262404e5edc42359e85693bad2b297ca53122bdb2669d2186bad253855d5a4",
+  "grounded_at": "2026-12-02T16:43:13Z",
+  "plan_fingerprint": "5e0bbe41973f57365a3549ddf1185ee223bd1c8f461f76607ea1bb0282b2aeb0",
   "code_fingerprint": {
     "BUG_BACKLOG.md": "cab05ace6b396bf2813f4ad694633e0806bc161184ec50238ced55f7ae9d7fc9",
     "DATA_CONTRACT.md": "15ca265496cf25d1f9c51918599e6cac55564661ba01407bc43203ce7942b8dc",
@@ -13,6 +13,10 @@
     "tests/cli/test_run_cmd.py": "e3b86579aaf5ab054788da5b46bda49e7b0c91d3dda102fec5e46d3391d8c800",
     "tests/test_launcher.py": "82de71daa8fbd372823f5114d04a98486c9f69bfbc399c3337dc002da8ac72e2"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "cef60a0f6b949b6e6055817d2d99a4fa0be8565a8911a840d3a68e0248a7863a",
+    "2": "478f1eb9723360e3817f08aea427089116e62d692e08957a27a8116caf7b78df",
+    "3": "37ab66ebc33500d908daea5f4e5f7ba8e1b43d722d1feea3ef0ab213595e9042"
+  },
   "schema_version": 1
 }
