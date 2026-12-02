@@ -813,15 +813,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
 
-### `--debug` is rejected after the subcommand
-
-- **Severity:** MINOR
-- **Files:** `plan_tool/cli/parser.py` (`--debug` is a top-level flag).
-- **Symptom:** `plan-tool run <plan> --debug` fails with an argparse "unrecognized arguments" error; the flag works only before the subcommand (`plan-tool --debug run <plan>`).
-- **Fix:** accept the flag after the subcommand too, or print a one-line hint naming the correct position in the error.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** an external consuming application's plan runs, 2026-10-13; carried here when its runbook was removed, 2026-11-05.
-
 ### `docs/ARCHITECTURE.md` omits the project `default_backend` from the backend precedence
 
 - **Severity:** MINOR

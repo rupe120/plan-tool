@@ -126,6 +126,33 @@ def test_invalid_on_rate_limit_env_returns_usage_error(
     assert excinfo.value.code == 2
 
 
+@pytest.mark.parametrize("flag", ["--debug", "--verbose", "-v"])
+def test_top_level_flag_after_the_subcommand_names_the_correct_position(
+    tmp_repo, capsys: pytest.CaptureFixture[str], flag: str
+) -> None:
+    """A top-level flag typed after the subcommand is refused with the position that works."""
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(tmp_repo.argv("list", flag))
+
+    assert excinfo.value.code == 2
+    err = capsys.readouterr().err
+    assert f"unrecognized arguments: {flag}" in err
+    assert f"put it before the subcommand, e.g. `plan-tool {flag} <command> ...`" in err
+
+
+def test_other_unrecognized_argument_gets_no_position_hint(
+    tmp_repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The hint is only for top-level flags; every other leftover keeps the plain message."""
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(tmp_repo.argv("list", "--no-such-flag"))
+
+    assert excinfo.value.code == 2
+    err = capsys.readouterr().err
+    assert err.rstrip().endswith("unrecognized arguments: --no-such-flag")
+    assert "top-level flag" not in err
+
+
 @pytest.mark.parametrize(
     "command",
     [

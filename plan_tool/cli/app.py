@@ -593,6 +593,21 @@ One command's flags:  plan-tool <command> --help
 MISSING_COMMAND_ERROR = "plan-tool: error: the following arguments are required: command"
 
 
+_TOP_LEVEL_ONLY_FLAGS = ("--debug", "--verbose", "-v")
+
+
+def _misplaced_top_level_flag_hint(unrecognized: list[str]) -> str:
+    """Name the right position for a top-level flag typed after the subcommand."""
+    misplaced = [flag for flag in unrecognized if flag in _TOP_LEVEL_ONLY_FLAGS]
+    if not misplaced:
+        return ""
+    flags = " ".join(misplaced)
+    return (
+        f" ({flags} is a top-level flag: put it before the subcommand, "
+        f"e.g. `plan-tool {flags} <command> ...`)"
+    )
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     from plan_tool import cli
 
@@ -605,7 +620,14 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"\n{MISSING_COMMAND_ERROR}", file=sys.stderr)
         return 2
     parser, dispatch = assemble(cli.__doc__, COMMAND_MODULES)
-    args = parser.parse_args(argv)
+    args, unrecognized = parser.parse_known_args(argv)
+    if unrecognized:
+        # Same message ``parse_args`` prints, plus a hint when the leftover is
+        # a top-level flag typed after the subcommand.
+        parser.error(
+            f"unrecognized arguments: {' '.join(unrecognized)}"
+            f"{_misplaced_top_level_flag_hint(unrecognized)}"
+        )
     rate_limit_policy = _resolve_on_rate_limit_policy(args, parser)
 
     try:
