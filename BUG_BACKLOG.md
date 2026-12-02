@@ -813,15 +813,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
 
-### `check_files_coherence` reports a declared `.pdf` file as unmentioned because the detail-body path extractor does not recognize `pdf`
-
-- **Severity:** MINOR
-- **Files:** `plan_tool/detail.py:1995` (`_PATH_EXT_ALT`, the extension list behind `extract_path_mentions`); `plan_tool/review.py:1776` (`check_files_coherence`).
-- **Symptom:** a step that declares a `.pdf` path in `files:` or `creates:` and cites it in backticks in its detail body still gets a "declared path not mentioned" nit, because `extract_path_mentions` finds no `.pdf` citation (checked 2026-11-13: ``Edit `docs/guide.pdf` and `docs/guide.md` `` yields only `docs/guide.md`). Observed 2026-10-20 on the public-release content snapshot plan.
-- **Fix:** add `pdf` to `_PATH_EXT_ALT` with a test that a backticked `.pdf` citation counts as a mention. Until fixed, treat the finding as a known false positive and do not reword accurate detail prose to silence it.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** public-release review, 2026-10-20; carried here when its temporary handoff was retired, 2026-11-13.
-
 ### `test_no_existing_tests_were_modified` skips on any feature branch and asserts nothing otherwise
 
 - **Severity:** MINOR

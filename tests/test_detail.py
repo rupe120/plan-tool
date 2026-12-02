@@ -217,6 +217,18 @@ def test_path_extractors_recognize_text_golden_artifacts() -> None:
     assert extract_filename_mentions(body) == {"package_surface_help.golden.txt"}
 
 
+def test_path_extractors_recognize_a_backticked_pdf_citation() -> None:
+    """A declared ``.pdf`` that the detail body cites in backticks counts as mentioned.
+
+    Without ``pdf`` in the extension list ``check_files_coherence`` reports a declared
+    ``.pdf`` as unmentioned even though the body names it.
+    """
+    body = "Edit `docs/guide.pdf` and `docs/guide.md`; also `guide.pdf`."
+
+    assert extract_path_mentions(body) == {"docs/guide.pdf", "docs/guide.md"}
+    assert extract_filename_mentions(body) == {"guide.pdf"}
+
+
 def test_path_extractors_recognize_the_extensionless_dockerfile_only() -> None:
     """``Dockerfile`` is the one supported extensionless filename: an exact
     ``/Dockerfile`` path and a bare backticked ``Dockerfile`` match, while

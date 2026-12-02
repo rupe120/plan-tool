@@ -1993,7 +1993,7 @@ def extract_plan_references(plan_path: Path) -> str:
 # common docs extensions so a YAML config or buildspec citation lands.
 _PATH_EXT_ALT = (
     "py|ts|tsx|js|jsx|mjs|cjs|go|rs|java|kt|rb|swift|"
-    "md|txt|json|toml|yaml|yml|sh|sql|css|scss|html"
+    "md|txt|json|toml|yaml|yml|sh|sql|css|scss|html|pdf"
 )
 
 # Extensionless filenames recognized exactly (case-sensitive, no suffix such as
