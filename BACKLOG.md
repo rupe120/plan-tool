@@ -349,10 +349,9 @@ priority*; the mission decides.
 
 **Current queue facts (checked 2026-12-01):**
 
-1. **`BUG_BACKLOG.md` holds `direct` + `ready` entries outside the owner-tracked
-   `ROADMAP` section, all `MINOR`** (five `beginner`, one `experienced`; nine
-   shared-code entries moved out of `ROADMAP` 2026-12-01). The `BUG` section
-   has no `direct` + `ready` entry. Two `BUG` entries are `plan` + `ready`.
+1. **`BUG_BACKLOG.md` has no `direct` + `ready` entry outside the owner-tracked
+   `ROADMAP` section** (the seven that were `MINOR` were fixed 2026-12-01).
+   Two `BUG` entries are `plan` + `ready`.
    One is the shared model-failure receipt: the producer slice shipped
    2026-12-01, and seed materialization, annotate, reconcile and completeness
    remain, each its own plan. The other covers stop-only plans for unbuilt
