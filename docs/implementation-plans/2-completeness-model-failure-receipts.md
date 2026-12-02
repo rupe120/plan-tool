@@ -49,8 +49,9 @@ steps:
     the existing create.py:2036–2054 direct-call pattern. Do not import roadmap.record_model_failure_receipt
     (that would add a review → roadmap edge), and add no helper, field, disposition,
     store or reason vocabulary. A sidecar OSError surfaces as `write-failed` through
-    the existing sidecar owner. A run-log write that raises OSError is caught and warned
-    the same way audit_pass_end is at review.py:9042; the receipt builder''s invariant
+    the existing sidecar owner. A run-log write that raises OSError is caught with a
+    warning, catching OSError and nothing wider; audit_pass_end at review.py:9042
+    is the model for the warning only, since it catches every Exception. The receipt builder''s invariant
     ValueErrors are not caught, as DATA_CONTRACT.md already states for every producer.
     Neither failure changes recs, the _AuditSampleEvidence
     pass outcomes, coverage counters, re-prompt count, stderr skip lines, the saved
@@ -147,7 +148,7 @@ Decided earlier and not reopened here: each producer decides which rejections it
   A conforming reply emits no receipt.
 - **Emit only where a run logger is attached.** No logger means no sidecar and no receipt. The non-`--iterate` audit and a nested detail/split tail call open no run log, so they stay byte-identical. Installing a log there is a separate effort.
 - **Joinable and distinguishable.** Phase is `plan_audit`, matching the pass's existing `claude_call_*` rows. A receipt carries the audit pass number, which `audit_plan_until_stable` hands to the emitting site with the run logger, so it joins to its pass, and the first and re-prompted replies of one pass must stay distinguishable. Step 1 chooses the `attempt`/identity encoding and step 2 records it in `DATA_CONTRACT.md`. The sidecar goes under the plan slug the run log already uses (no new namespace). `receipt_identity` is unique per reply across runs.
-- **Ordering and best-effort.** The audit classifies the failure, writes the sidecar, emits the receipt, and only then re-prompts or ends the pass. A sidecar `OSError` becomes `write-failed`. A run-log write that raises `OSError` is caught and warned the same way `audit_pass_end` is (`review.py:9042`); the receipt builder's invariant `ValueError`s are not caught, as `DATA_CONTRACT.md` states for every producer. Neither one changes recs, pass outcomes, coverage counts, the saved report or the exit code.
+- **Ordering and best-effort.** The audit classifies the failure, writes the sidecar, emits the receipt, and only then re-prompts or ends the pass. A sidecar `OSError` becomes `write-failed`. A run-log write that raises `OSError` is caught with a warning, catching `OSError` and nothing wider (`audit_pass_end` at `review.py:9042` is the model for the warning only, since it catches every `Exception`); the receipt builder's invariant `ValueError`s are not caught, as `DATA_CONTRACT.md` states for every producer. Neither one changes recs, pass outcomes, coverage counts, the saved report or the exit code.
 
 ## Scope guardrails
 
