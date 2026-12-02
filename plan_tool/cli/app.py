@@ -601,10 +601,11 @@ def _misplaced_top_level_flag_hint(unrecognized: list[str]) -> str:
     misplaced = [flag for flag in unrecognized if flag in _TOP_LEVEL_ONLY_FLAGS]
     if not misplaced:
         return ""
-    flags = " ".join(misplaced)
+    # ``-v`` and ``--debug`` are mutually exclusive, so suggest only the first.
+    flag = misplaced[0]
     return (
-        f" ({flags} is a top-level flag: put it before the subcommand, "
-        f"e.g. `plan-tool {flags} <command> ...`)"
+        f" ({flag} is a top-level flag: put it before the subcommand, "
+        f"e.g. `plan-tool {flag} <command> ...`)"
     )
 
 

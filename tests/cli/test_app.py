@@ -140,6 +140,19 @@ def test_top_level_flag_after_the_subcommand_names_the_correct_position(
     assert f"put it before the subcommand, e.g. `plan-tool {flag} <command> ...`" in err
 
 
+def test_hint_suggests_one_flag_because_debug_and_verbose_are_mutually_exclusive(
+    tmp_repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``plan-tool --debug -v`` is itself a usage error, so the hint names only the first flag."""
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(tmp_repo.argv("list", "--debug", "-v"))
+
+    assert excinfo.value.code == 2
+    err = capsys.readouterr().err
+    assert "e.g. `plan-tool --debug <command> ...`" in err
+    assert "--debug -v <command>" not in err
+
+
 def test_other_unrecognized_argument_gets_no_position_hint(
     tmp_repo, capsys: pytest.CaptureFixture[str]
 ) -> None:
