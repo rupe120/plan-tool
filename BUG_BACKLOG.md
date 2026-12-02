@@ -167,10 +167,12 @@ Durable re-open conditions for retired items are recorded in
 
 ### `create` writes a single "record unbuilt upstreams and stop" step for a seed whose upstream plans are planned but unbuilt, and the bare audit rates that plan CRITICAL
 
-- **Files:** the `create` plan-generation prompts under `plan_tool/prompts/`,
-  which have no rule for a sibling plan that exists but is unbuilt ("unbuilt"
-  appears only in `plan-audit.md`), and `plan-audit.md`'s delivery-route
-  criterion.
+- **Files:** the step-proposal prompt in `plan_tool/create.py`, whose
+  prerequisite rule (around line 3009, pinned by
+  `tests/test_create.py::TestProposalBusinessDelivery`) keeps implementation
+  steps conditional on a prerequisite that is not implemented yet, and
+  `plan-audit.md` § "Property coverage versus delivery mechanisms", the rule
+  that raised the CRITICAL finding.
 - **Symptom:** for three Integration seeds whose upstream plans exist but are not
   built, `create` emitted a one-step plan that records the missing upstreams
   and stops (Integration commit `da657b8`:
@@ -195,7 +197,22 @@ Durable re-open conditions for retired items are recorded in
   what `create` produces.
 - **Approach:** plan-tool; it decides how a plan may depend on an unbuilt
   sibling plan.
-- **Route:** plan · **Readiness:** ready · **Tier:** architect.
+- **Route:** plan · **Readiness:** evidence-gated · **Tier:** architect.
+- **Checked 2026-12-01:** the shape did not reproduce at HEAD in the basic case.
+  A throwaway repository with a registered, unbuilt upstream plan (`1-notes-storage`,
+  declaring a `NotesStore` interface) and a seed that consumes it produced, from
+  `create` on Opus with a single proposal, two delivery steps: the export code
+  and its CLI entry. Step 1 names the upstream plan as a prerequisite and
+  consumes its declared interface without building or stubbing it. The bare audit was
+  not run on that plan. The replay did not include the incident's three upstreams
+  or its unresolved API-hosting dependency, and the git history begins at a
+  2026-10-21 snapshot, after the incident, so it cannot show whether the existing
+  prerequisite rule predates it.
+- **Reopen condition:** a second reproduction on HEAD: a `create` run on a seed
+  with several unbuilt upstream plans, or an unresolved external dependency
+  beside them, that emits a stop-and-record plan. Record the seed and the run
+  log with the new entry. A related lead, unverified: the audit's sibling-paths
+  block and `## Input` check recognize only same-roadmap siblings.
 - **Origin:** Integration `integration-aidlc-mvp` batch plan creation and bare audits,
   2026-10-10.
 

@@ -352,12 +352,10 @@ priority*; the mission decides.
 1. **`BUG_BACKLOG.md` has no `direct` + `ready` entry outside the owner-tracked
    `ROADMAP` section** (six `MINOR` entries were fixed 2026-12-01; the seventh,
    `review.fenced_spans`, is `decision-needed`).
-   Two `BUG` entries are `plan` + `ready`.
-   One is the shared model-failure receipt: the producer slice shipped
-   2026-12-01, and seed materialization, annotate, reconcile and completeness
-   remain, each its own plan. The other covers stop-only plans for unbuilt
-   upstreams and requires an owner decision about how to handle those
-   dependencies.
+   One `BUG` entry is `plan` + `ready`: the shared model-failure receipt. Its
+   producer slice shipped 2026-12-01, and seed materialization, annotate,
+   reconcile and completeness remain, each its own plan. The stop-only-plans
+   entry is `evidence-gated` (it did not reproduce on 2026-12-01).
 2. **#102 is promoted (IPPT-11, 2026-09-27) and remains independent of the
    delivered seed-ingestion route.** Its future alias-matching decision does
    not reopen the source-selection or preparation contract.
@@ -770,9 +768,11 @@ working straight down the tiers.
     it, and `status` reports the upstream's state.
   - **Stop / defer:** if the fix for the unbuilt-sibling bug settles the
     contract another way, follow it.
-- **Unpark when:** the fix for the unbuilt-sibling bug settles the plan-to-plan
-  contract and a plan-level field is still needed; derive that field from the
-  roadmap's `depends_on` rather than authoring it by hand.
+- **Unpark when:** the unbuilt-sibling bug reproduces again (it is
+  `evidence-gated` since 2026-12-01) and its fix settles the plan-to-plan
+  contract with a plan-level field still needed, or a batch driver names that
+  need directly; derive the field from the roadmap's `depends_on` rather than
+  authoring it by hand.
 - **Origin:** 2026-10-19, Integration `construction-batch-driver` design.
 
 **#362 — Roadmap staged artifacts declare their format version (deferred)**
