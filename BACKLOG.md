@@ -5049,13 +5049,13 @@ working straight down the tiers.
   `pyproject.toml` carries `[tool.ruff]` with `select = ["F", "E9"]`; as of
   2026-12-01 `uv run ruff check plan_tool` passes, and `uv run ruff check tests`
   reports 14 errors (one is the `Plan` undefined name promoted to IPPT-5). What
-  remains: wire a `pre-commit` hook
-  into the existing tracked `scripts/hooks/` setup (alongside the `pre-push`
-  suite guard) that lints staged Python; today `scripts/hooks/pre-commit` is a
-  secret scanner only and runs no ruff.
+  remains: wire a `pre-commit` hook into the existing tracked `scripts/hooks/`
+  setup (alongside the `pre-push` suite guard) that lints staged Python; today
+  `scripts/hooks/pre-commit` is a secret scanner only and runs no ruff.
 - **Effort:** small — the hook wiring, scoped to `plan_tool/`; clearing the 14
-  test errors is optional follow-up. (A 2026-06-16 probe under ruff's default `E,F` ruleset found 368 violations; the
-  narrower shipped ruleset, `F` and `E9` only, replaced that rollout.)
+  test errors is optional follow-up. (A 2026-06-16 probe under ruff's default
+  `E,F` ruleset found 368 violations; the narrower shipped ruleset, `F` and
+  `E9` only, replaced that rollout.)
 - **Risks:** a hook that lints the whole repo blocks every commit while the 14
   test errors stand, and a staged-file hook blocks any commit touching one of
   those files: scope the hook to `plan_tool/` or clear them first.
