@@ -10,15 +10,6 @@
     "docs/implementation-plans/2-arm-clustering-cross-round-consensus.md",
     "docs/implementation-plans/2-roadmap-revision-retention.md",
     "docs/implementation-plans/2-roadmap-source-baseline-recovery.md",
-    "docs/implementation-plans/2-roadmap-candidate-vocabulary-retry.md",
-    "docs/implementation-plans/2-project-model-selection.md",
-    "docs/implementation-plans/2-required-guardrail-headings.md",
-    "docs/implementation-plans/2-commit-scoped-to-verb-footprint.md",
-    "docs/implementation-plans/2-roadmap-seed-accepted-version-citations.md",
-    "docs/implementation-plans/2-audit-sibling-plan-created-paths.md",
-    "docs/implementation-plans/2-installed-seed-authoring.md",
-    "docs/implementation-plans/2-create-roadmap-version-citations.md",
-    "docs/implementation-plans/2-deferred-findings-sampler.md",
-    "docs/implementation-plans/2-completeness-model-failure-receipts.md"
+    "docs/implementation-plans/2-roadmap-candidate-vocabulary-retry.md"
   ]
 }
