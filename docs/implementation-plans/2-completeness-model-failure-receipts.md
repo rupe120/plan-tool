@@ -27,9 +27,9 @@ steps:
   status: current
   description: 'Emit a redacted model_failure_receipt from the conceptual audit''s
     reply-owning site, plan_tool/review.py:check_plan_audit, whenever completeness-audit
-    --iterate captures a rejected reply. Add an optional keyword-only run_logger to
-    check_plan_audit, defaulting to None. audit_plan_until_stable passes its existing
-    run_logger through. It already gets that logger from cli/completeness_phases.py,
+    --iterate captures a rejected reply. Add optional keyword-only run_logger and pass_number
+    to check_plan_audit, both defaulting to None. audit_plan_until_stable passes its
+    existing run_logger and its pass counter through. It already gets that logger from cli/completeness_phases.py,
     which receives it from the RunLogWriter opened at cli/completeness_cmd.py:846,
     so no CLI file changes. The captured set is closed. `invoker-raised` is the except
     branch: no response, so the disposition is no-response. `plan-quota` is a non-zero
@@ -43,9 +43,9 @@ steps:
     and a producer-owned receipt_identity that is unique for each reply across runs.
     RunLogWriter.model_failure_receipt then fires with phase `plan_audit`. The order
     is: classify, write the sidecar, emit the receipt, and only then re-prompt or
-    return. Pick an attempt/identity encoding that joins the receipt to its pass,
-    whose claude_call_* rows log attempt=passes. The encoding must also keep a pass''s
-    first and re-prompted replies apart, since today both log the same attempt. Use
+    return. Pick an attempt/identity encoding that carries pass_number, so the receipt
+    joins to its pass''s claude_call_* rows (which log attempt=passes), and that keeps
+    a pass''s first and re-prompted replies apart, since today both log the same attempt. Use
     the existing create.py:2036–2054 direct-call pattern. Do not import roadmap.record_model_failure_receipt
     (that would add a review → roadmap edge), and add no helper, field, disposition,
     store or reason vocabulary. A sidecar OSError surfaces as `write-failed` through
@@ -140,7 +140,7 @@ Decided earlier and not reopened here: each producer decides which rejections it
 
   A conforming reply emits no receipt.
 - **Emit only where a run logger is attached.** No logger means no sidecar and no receipt. The non-`--iterate` audit and a nested detail/split tail call open no run log, so they stay byte-identical. Installing a log there is a separate effort.
-- **Joinable and distinguishable.** Phase is `plan_audit`, matching the pass's existing `claude_call_*` rows. A receipt must join to its pass, and the first and re-prompted replies of one pass must stay distinguishable. Step 1 chooses the `attempt`/identity encoding and step 2 records it in `DATA_CONTRACT.md`. The sidecar goes under the plan slug the run log already uses (no new namespace). `receipt_identity` is unique per reply across runs.
+- **Joinable and distinguishable.** Phase is `plan_audit`, matching the pass's existing `claude_call_*` rows. A receipt carries the audit pass number, which `audit_plan_until_stable` hands to the emitting site with the run logger, so it joins to its pass, and the first and re-prompted replies of one pass must stay distinguishable. Step 1 chooses the `attempt`/identity encoding and step 2 records it in `DATA_CONTRACT.md`. The sidecar goes under the plan slug the run log already uses (no new namespace). `receipt_identity` is unique per reply across runs.
 - **Ordering and best-effort.** The audit classifies the failure, writes the sidecar, emits the receipt, and only then re-prompts or ends the pass. A sidecar `OSError` becomes `write-failed`. A run-log write that raises `OSError` is caught and warned the same way `audit_pass_end` is (`review.py:9042`); the receipt builder's invariant `ValueError`s are not caught, as `DATA_CONTRACT.md` states for every producer. Neither one changes recs, pass outcomes, coverage counts, the saved report or the exit code.
 
 ## Scope guardrails
