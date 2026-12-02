@@ -7,6 +7,7 @@ The real `claude` CLI is never invoked; every test that reaches
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import io
 import json
 import sys
@@ -16,6 +17,7 @@ from typing import Optional
 import pytest
 
 from plan_tool import parse_plan, style
+from plan_tool.claude_errors import ClaudeFailureKind
 from plan_tool.parser import ParseError
 from plan_tool.parser import ValidationError as ParserValidationError
 from plan_tool.progress import NullReporter, ProgressReporter, StepHandle
@@ -20265,4 +20267,309 @@ def test_a_sibling_path_containing_a_backtick_stays_one_code_span():
     block = _format_sibling_planned_paths_block(("docs/`weird`.md", "plain.py"))
     assert "- `` docs/`weird`.md ``" in block
     assert "- `plain.py`" in block
+
+
+class TestPlanAuditFailureReceipts:
+    """A failed or rejected conceptual-audit call leaves a redacted receipt."""
+
+    _HEADINGLESS = "SECRET-REPLY-BODY without the required headings"
+
+    def _plan(self, root: Path):
+        root.mkdir(exist_ok=True)
+        plan_path = TestCheckPlanAudit()._write_plan(root)
+        return parse_plan(plan_path), plan_path
+
+    def _logger(self, root: Path):
+        from plan_tool.run_log import RunLogWriter
+
+        root.mkdir(exist_ok=True)
+        return RunLogWriter.start(
+            repo_root=root,
+            slug="audit-plan",
+            command="completeness-audit",
+            argv=[],
+        )
+
+    def _check(self, root: Path, invoker, **kwargs):
+        from plan_tool.review import check_plan_audit
+
+        plan, plan_path = self._plan(root)
+        kwargs.setdefault("log_file", io.StringIO())
+        return check_plan_audit(
+            plan, plan_path, repo_root=root, invoker=invoker, **kwargs
+        )
+
+    def _events(self, logger, name: str = "model_failure_receipt") -> list[dict]:
+        rows = logger.log_path.read_text(encoding="utf-8").splitlines()
+        return [row for row in map(json.loads, rows) if row["event"] == name]
+
+    def _receipts(self, root: Path, invoker) -> list[dict]:
+        logger = self._logger(root)
+        self._check(root, invoker, run_logger=logger)
+        return self._events(logger)
+
+    def _stub_logger(self, on_receipt):
+        class Stub:
+            slug = "audit-plan"
+            run_id = "run"
+
+            def model_failure_receipt(_self, **kwargs):
+                on_receipt(**kwargs)
+
+        return Stub()
+
+    def test_both_headingless_replies_each_leave_a_written_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        replies = [self._HEADINGLESS + " one", self._HEADINGLESS + " two é"]
+        queue = iter(replies)
+        logger = self._logger(tmp_path)
+
+        self._check(tmp_path, lambda _p: (0, next(queue)), run_logger=logger)
+
+        receipts = self._events(logger)
+        assert [r["attempt"] for r in receipts] == [1, 2]
+        for receipt, reply in zip(receipts, replies):
+            payload = reply.encode("utf-8")
+            assert receipt["phase"] == "plan_audit"
+            assert receipt["reason"] == "missing-headings"
+            assert receipt["response_bytes"] == len(payload)
+            assert receipt["response_sha256"] == hashlib.sha256(payload).hexdigest()
+            assert receipt["sidecar_disposition"] == "written"
+            assert receipt["sidecar_path"].startswith(
+                ".plan-tool/parse-failures/audit-plan/"
+            )
+            assert (tmp_path / receipt["sidecar_path"]).read_bytes() == payload
+        assert "SECRET-REPLY-BODY" not in logger.log_path.read_text(encoding="utf-8")
+
+    def test_empty_exit_zero_reply_is_retained_as_zero_bytes(
+        self, tmp_path: Path
+    ) -> None:
+        receipt = self._receipts(tmp_path, lambda _p: (0, ""))[0]
+
+        assert receipt["reason"] == "missing-headings"
+        assert receipt["response_bytes"] == 0
+        assert receipt["sidecar_disposition"] == "written"
+        assert (tmp_path / receipt["sidecar_path"]).read_bytes() == b""
+
+    def test_raised_invoker_receipt_has_no_response_and_no_exception_text(
+        self, tmp_path: Path
+    ) -> None:
+        def boom(_prompt: str):
+            raise RuntimeError("SECRET-EXCEPTION-TEXT")
+
+        logger = self._logger(tmp_path)
+        self._check(tmp_path, boom, run_logger=logger)
+
+        [receipt] = self._events(logger)
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert "SECRET-EXCEPTION-TEXT" not in logger.log_path.read_text(
+            encoding="utf-8"
+        )
+
+    @pytest.mark.parametrize(
+        ("failure_kind", "reason"),
+        [(None, "invoke"), (ClaudeFailureKind.PLAN_QUOTA, "plan-quota")],
+    )
+    def test_nonzero_exit_with_output_keeps_the_output(
+        self, tmp_path: Path, failure_kind, reason: str
+    ) -> None:
+        from plan_tool.review import _PlanAuditInvocation
+
+        invocation = _PlanAuditInvocation(1, "partial output", failure_kind)
+
+        [receipt] = self._receipts(tmp_path, lambda _p: invocation)
+
+        assert receipt["reason"] == reason
+        assert (tmp_path / receipt["sidecar_path"]).read_text() == "partial output"
+
+    def test_empty_failed_exit_writes_no_sidecar_file(self, tmp_path: Path) -> None:
+        [receipt] = self._receipts(tmp_path, lambda _p: (127, ""))
+
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not (tmp_path / ".plan-tool" / "parse-failures").exists()
+
+    def test_recovered_pass_keeps_its_one_rejection_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        queue = iter([self._HEADINGLESS, TestCheckPlanAudit._TWO_SECTION])
+
+        [receipt] = self._receipts(tmp_path, lambda _p: (0, next(queue)))
+
+        assert receipt["attempt"] == 1
+
+    def test_conforming_reply_emits_no_receipt_or_sidecar(
+        self, tmp_path: Path
+    ) -> None:
+        reply = TestCheckPlanAudit._TWO_SECTION
+
+        assert self._receipts(tmp_path, lambda _p: (0, reply)) == []
+        assert not (tmp_path / ".plan-tool" / "parse-failures").exists()
+
+    def test_receipt_attempt_encodes_pass_and_reply(self, tmp_path: Path) -> None:
+        from plan_tool.review import audit_plan_until_stable
+
+        plan, plan_path = self._plan(tmp_path)
+        logger = self._logger(tmp_path)
+
+        audit_plan_until_stable(
+            plan,
+            plan_path,
+            repo_root=tmp_path,
+            invoker=lambda _p: (0, self._HEADINGLESS),
+            max_passes=2,
+            log_file=io.StringIO(),
+            run_logger=logger,
+        )
+
+        receipts = self._events(logger)
+        assert [r["attempt"] for r in receipts] == [1, 2, 3, 4]
+        call_passes = [
+            s["attempt"] for s in self._events(logger, "claude_call_start")
+        ]
+        assert [(r["attempt"] + 1) // 2 for r in receipts] == call_passes
+        assert len({r["sidecar_path"] for r in receipts}) == 4
+
+    def test_sidecar_identity_is_unique_across_runs(self, tmp_path: Path) -> None:
+        first = self._receipts(tmp_path, lambda _p: (1, "out"))[-1]
+        second = self._receipts(tmp_path, lambda _p: (1, "out"))[-1]
+
+        assert first["sidecar_path"] != second["sidecar_path"]
+
+    def test_first_and_reprompt_receipts_stay_distinct_when_sidecar_write_fails(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def fail(*_args, **_kwargs):
+            raise OSError("disk full")
+
+        logger = self._logger(tmp_path)
+        monkeypatch.setattr(
+            "plan_tool.model_response_sidecar.durable_write_bytes", fail
+        )
+
+        self._check(
+            tmp_path, lambda _p: (0, self._HEADINGLESS), run_logger=logger
+        )
+
+        receipts = self._events(logger)
+        assert [r["attempt"] for r in receipts] == [1, 2]
+        payload = self._HEADINGLESS.encode("utf-8")
+        for receipt in receipts:
+            assert receipt["sidecar_disposition"] == "write-failed"
+            assert receipt.get("sidecar_path") is None
+            assert receipt["response_bytes"] == len(payload)
+            assert receipt["response_sha256"] == hashlib.sha256(payload).hexdigest()
+
+    def test_receipt_is_emitted_after_sidecar_and_before_reprompt(
+        self, tmp_path: Path
+    ) -> None:
+        calls: list[str] = []
+        seen: list[tuple[int, str]] = []
+
+        def invoker(prompt: str):
+            calls.append(prompt)
+            return (0, self._HEADINGLESS)
+
+        def on_receipt(*, sidecar_result, **_kwargs):
+            seen.append((len(calls), sidecar_result.path.read_text()))
+
+        self._check(tmp_path, invoker, run_logger=self._stub_logger(on_receipt))
+
+        assert seen == [(1, self._HEADINGLESS), (2, self._HEADINGLESS)]
+
+    def test_receipt_oserror_warns_and_leaves_audit_result_unchanged(
+        self, tmp_path: Path
+    ) -> None:
+        def fail(**_kwargs):
+            raise OSError("read-only")
+
+        def audit(root: Path, run_logger):
+            samples: list = []
+            log = io.StringIO()
+            queue = iter([self._HEADINGLESS, TestCheckPlanAudit._TWO_SECTION])
+            recs = self._check(
+                root,
+                lambda _p: (0, next(queue)),
+                run_logger=run_logger,
+                log_file=log,
+                _sample_evidence_out=samples,
+            )
+            return recs, samples, log.getvalue()
+
+        recs, samples, log = audit(tmp_path / "failing", self._stub_logger(fail))
+        plain_recs, plain_samples, _ = audit(tmp_path / "plain", None)
+
+        assert recs == plain_recs
+        assert samples == plain_samples
+        assert "failed to log a rejected-reply receipt (read-only)" in log
+
+    def test_receipt_invariant_valueerror_is_not_swallowed(
+        self, tmp_path: Path
+    ) -> None:
+        def fail(**_kwargs):
+            raise ValueError("invariant")
+
+        with pytest.raises(ValueError, match="invariant"):
+            self._check(
+                tmp_path,
+                lambda _p: (1, "out"),
+                run_logger=self._stub_logger(fail),
+            )
+
+    def test_logger_without_a_run_identity_emits_nothing_and_leaves_the_audit_unchanged(
+        self, tmp_path: Path
+    ) -> None:
+        """A run logger lacking ``slug``/``run_id`` (a minimal test double) cannot name a
+        sidecar: the diagnostic path is skipped and never turns into an audit failure."""
+
+        class Bare:
+            pass
+
+        invoker = lambda _p: (0, self._HEADINGLESS)  # noqa: E731
+        with_bare = self._check(tmp_path / "a", invoker, run_logger=Bare())
+        without = self._check(tmp_path / "b", invoker)
+
+        assert [r.id for r in with_bare] == [r.id for r in without]
+        assert not (tmp_path / "a" / ".plan-tool").exists()
+
+    def test_no_run_logger_writes_neither_sidecar_nor_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        self._check(tmp_path, lambda _p: (0, self._HEADINGLESS))
+
+        assert not (tmp_path / ".plan-tool").exists()
+
+    @pytest.mark.parametrize(
+        "invocation",
+        [(0, _HEADINGLESS), (1, "out"), (127, "")],
+    )
+    def test_logger_does_not_change_recs_samples_coverage_or_call_count(
+        self, tmp_path: Path, invocation
+    ) -> None:
+        from plan_tool.review import audit_plan_until_stable
+
+        def audit(root: Path, with_logger: bool):
+            plan, plan_path = self._plan(root)
+            calls: list[str] = []
+            report: dict = {}
+
+            def invoker(prompt: str):
+                calls.append(prompt)
+                return invocation
+
+            recs = audit_plan_until_stable(
+                plan,
+                plan_path,
+                repo_root=root,
+                invoker=invoker,
+                max_passes=2,
+                log_file=io.StringIO(),
+                run_logger=self._logger(root) if with_logger else None,
+                budget_report=report,
+            )
+            return recs, report, len(calls)
+
+        assert audit(tmp_path / "logged", True) == audit(tmp_path / "plain", False)
 
