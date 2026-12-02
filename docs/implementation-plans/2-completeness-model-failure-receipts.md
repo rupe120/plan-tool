@@ -113,15 +113,15 @@ steps:
     failure receipt'', move the completeness audit''s conceptual call under --iterate
     out of `Remaining slices` into a dated shipped-slice line that names that scope,
     and keep seed materialization, annotate and reconcile there. List the completeness
-    paths this slice does not cover (the purity scan, apply_finding and the non-`--iterate`
-    audit) as remaining follow-ups in the entry, and correct its **Files** and **Symptom**
+    paths this slice does not cover (the uncovered completeness paths that the plan''s Out of
+    scope names) as remaining follow-ups in the entry, and correct its **Files** and **Symptom**
     lines and its Route/Readiness triage note, which counts the remaining producers,
     to match. Remove the whole entry only if no slice remains. Add a changelog.d fragment
     for the new run-log receipt, because user-visible plan_tool/ changes ship one
     in the same branch. Verification for this non-code step: the reasons and phase
     named in DATA_CONTRACT.md match what `rg` finds in review.py; tests/test_data_contract.py
     stays green; the BUG_BACKLOG entry still lists seed materialization, annotate,
-    reconcile and the three uncovered completeness paths.'
+    reconcile and the uncovered completeness paths.'
 ---
 # Completeness Model Failure Receipts
 
@@ -186,7 +186,8 @@ See the `steps:` block in the frontmatter.
 
 - The other `Remaining slices` producers: seed materialization (`roadmap.py:_materialize_plan_seed`), annotate and reconcile. Each one is its own later plan.
 - Other model calls that run during `completeness-audit`: the purity scan (`detail._cached_purity_findings`) and `launcher.apply_finding`. Their owners and other callers belong to other producer slices. `review`'s semantic-review and extract-lessons calls are also excluded.
-- Opening a run log for the non-`--iterate` audit or for a nested tail call.
+- Opening a run log for the non-`--iterate` audit or for the follow-on audit that `detail`, `split` and `merge` run with their run log suppressed (a nested tail call).
+- **The uncovered completeness paths** are the completeness-audit model calls and paths this plan leaves without a receipt: the purity scan, `launcher.apply_finding`, the non-`--iterate` audit, and that nested tail audit. Every other section refers to this term and does not restate or count it.
 - Exception classification, CLI return-code policy, terminal status vocabulary, template-read normalization, and interrupt lifecycle behavior.
 - A shared reason vocabulary, sidecar retention or cleanup, a sidecar reader, and the sidecar-directory collision MINOR entry.
 
@@ -214,8 +215,8 @@ In every case the returned recs, coverage counts and `completeness-audit --itera
 - Each captured rejection under `--iterate` emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.
 - Audit outcome, saved report and exit code do not change, including when the sidecar or receipt write fails.
 - `DATA_CONTRACT.md` lists the completeness audit as a producer, with its phase, reasons, attempt encoding and sidecar path, and the producer lists in `docs/OPERATIONS.md` and `RUNBOOK.md` name it too.
-- The final docs/status step updates `BUG_BACKLOG.md`. It moves the conceptual audit under `--iterate` out of `Remaining slices` into a dated shipped-slice line that names that scope, keeps the other slices, lists the purity scan, `apply_finding` and the non-`--iterate` audit as remaining completeness follow-ups, and corrects the entry's **Files** and **Symptom** lines and its triage note's count of remaining producers. It removes the whole entry only when no slice remains.
+- The final docs/status step updates `BUG_BACKLOG.md`. It moves the conceptual audit under `--iterate` out of `Remaining slices` into a dated shipped-slice line that names that scope, keeps the other slices, lists the uncovered completeness paths named under Out of scope as remaining follow-ups, and corrects the entry's **Files** and **Symptom** lines and its triage note's count of remaining producers. It removes the whole entry only when no slice remains.
 
 ## Deferred
 
-- Receipts for the non-`--iterate` audit, once a run log exists on that path.
+- Receipts for the uncovered completeness paths named under Out of scope, each once a run log or producer slice exists for it.

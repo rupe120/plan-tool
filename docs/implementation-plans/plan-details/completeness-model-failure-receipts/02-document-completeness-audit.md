@@ -80,13 +80,14 @@ Make direct text edits. No new section, table or shared description is needed.
 
 - Add a dated shipped-slice line, using the date step 1 landed. Name the scope exactly: the completeness audit's conceptual call under `--iterate`.
 - Change **Remaining slices** to seed materialization, annotate and reconcile, each its own later plan.
-- List three remaining completeness follow-ups in the entry:
+- List the uncovered completeness paths (the plan's Out of scope defines the term) as remaining follow-ups in the entry:
   - the purity scan (`detail._cached_purity_findings`)
   - `apply_finding` (defined in the launcher; confirm the path with `rg`)
   - the non-`--iterate` audit, which opens no run log
-- **Files** line: keep `roadmap.py:_materialize_plan_seed`, annotate and reconcile. Replace "completeness orchestrators" with the files that own the three follow-ups.
-- **Symptom** line: replace the bare word "completeness" with the three uncovered paths.
-- **Route/Readiness** note: replace "the four named under Remaining slices" with a count that matches the new text: three producers plus three completeness follow-ups.
+  - the follow-on audit that `detail`, `split` and `merge` run (`cli/authoring.py:_run_completeness_tail` suppresses its run log)
+- **Files** line: keep `roadmap.py:_materialize_plan_seed`, annotate and reconcile. Replace "completeness orchestrators" with the files that own the uncovered completeness paths.
+- **Symptom** line: replace the bare word "completeness" with the uncovered completeness paths.
+- **Route/Readiness** note: replace "the four named under Remaining slices" with a count that matches the new text: three producers plus the uncovered completeness paths.
 - Keep the entry. Work remains.
 
 **Changelog fragment**
@@ -105,7 +106,7 @@ This step changes no production code, so the test-authoring gate does not apply.
 1. `rg -n "plan_audit|invoker-raised|plan-quota|missing-headings|\"invoke\"" plan_tool/review.py` — the phase and every reason in the new docs match the receipt code.
 2. `uv run pytest tests/test_data_contract.py -q` — stays green.
 3. Read the new `attempt` formula against `check_plan_audit` — the two agree.
-4. Read the backlog entry — it names seed materialization, annotate, reconcile, the purity scan, `apply_finding` and the non-`--iterate` audit as open.
+4. Read the backlog entry — it names seed materialization, annotate, reconcile and the uncovered completeness paths as open.
 5. `git diff --stat` — only the five files above change.
 
 ## Acceptance criteria
@@ -138,4 +139,4 @@ This step changes no production code, so the test-authoring gate does not apply.
 
 - The "Current queue facts" text in `BACKLOG.md` also lists completeness as remaining — it is a dated snapshot outside this step's files.
 - The entry's older shipped-slice lines, **Seed** line and **Status** wording elsewhere in the entry — they do not depend on this slice.
-- Receipts for seed materialization, annotate, reconcile, the purity scan, `apply_finding` and the non-`--iterate` audit — tracked in the backlog entry.
+- Receipts for seed materialization, annotate, reconcile and the uncovered completeness paths — tracked in the backlog entry.
