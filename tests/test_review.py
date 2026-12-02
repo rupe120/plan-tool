@@ -20400,6 +20400,26 @@ class TestPlanAuditFailureReceipts:
 
         assert receipt["attempt"] == 1
 
+    def test_recovered_pass_findings_are_the_same_with_and_without_a_logger(
+        self, tmp_path: Path
+    ) -> None:
+        """A rejected first reply followed by a conforming one returns the same findings
+        whether or not a run logger (and so a receipt) is attached."""
+
+        def run(root: Path, with_logger: bool):
+            queue = iter([self._HEADINGLESS, TestCheckPlanAudit._TWO_SECTION])
+            kwargs = {"run_logger": self._logger(root)} if with_logger else {}
+            return self._check(root, lambda _p: (0, next(queue)), **kwargs)
+
+        with_logger = run(tmp_path / "a", True)
+        without = run(tmp_path / "b", False)
+
+        assert with_logger  # the recovered reply carries findings, so this is not vacuous
+        assert [r.id for r in with_logger] == [r.id for r in without]
+        assert [(r.source, r.severity, r.title, r.body) for r in with_logger] == [
+            (r.source, r.severity, r.title, r.body) for r in without
+        ]
+
     def test_conforming_reply_emits_no_receipt_or_sidecar(
         self, tmp_path: Path
     ) -> None:
