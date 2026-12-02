@@ -6,7 +6,7 @@ intent: Every conceptual-audit model call that `completeness-audit --iterate` fa
   records phase, attempt, reason, response byte count, digest and sidecar disposition,
   and is backed by the shared sidecar owner. The audit''s findings, coverage verdict,
   saved report and exit code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -95,7 +95,7 @@ steps:
     1: the landed phase, reason tokens, attempt/identity encoding and sidecar path
       to document
   detail: docs/implementation-plans/plan-details/completeness-model-failure-receipts/02-document-completeness-audit.md
-  status: current
+  status: done
   description: 'Document the completeness audit as a ModelFailureReceipt producer
     and update the source backlog entry. In DATA_CONTRACT.md § `ModelFailureReceipt`,
     add one producer paragraph in the same shape as the create/detail/candidate paragraphs.

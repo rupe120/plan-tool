@@ -97,10 +97,15 @@ Durable re-open conditions for retired items are recorded in
 
 ### Model-backed commands do not share one complete terminal failure receipt
 
-- **Files:** `plan_tool/roadmap.py` (`_materialize_plan_seed`), the annotate,
-  reconcile and completeness orchestrators, and their focused run-log and
-  command tests.
-- **Symptom:** seed materialization, annotate, reconcile and completeness do
+- **Files:** `plan_tool/roadmap.py` (`_materialize_plan_seed`), the annotate
+  and reconcile orchestrators, the owners of the uncovered completeness paths
+  (`plan_tool/detail.py` `_cached_purity_findings`, `plan_tool/launcher.py`
+  `apply_finding`, `plan_tool/cli/completeness_cmd.py`,
+  `plan_tool/cli/completeness_phases.py`, `plan_tool/cli/authoring.py`
+  `_run_completeness_tail`), and their focused run-log and command tests.
+- **Symptom:** seed materialization, annotate, reconcile, the completeness
+  purity scan and `apply_finding` calls, the non-`--iterate` completeness audit
+  and the follow-on audit of `detail`, `split` and `merge` do
   not retain the facts an operator needs to diagnose a failed model call:
   phase, attempt, terminal reason, response byte count and digest, and whether
   and where a raw reply was captured. Each needs command-specific
@@ -133,8 +138,16 @@ Durable re-open conditions for retired items are recorded in
   candidate review emit the shared receipt beside their unchanged
   `parse_failure` rows. `create`'s developer-doc research receipt is emitted
   only where a run logger exists; installing that sink is BACKLOG #332.
-- **Remaining slices:** seed materialization, annotate, reconcile and
-  completeness, each its own later plan.
+- **Completeness slice shipped 2026-12-02:** the completeness audit's
+  conceptual call under `--iterate` emits the shared receipt (phase
+  `plan_audit`).
+- **Remaining slices:** seed materialization, annotate and reconcile, each its
+  own later plan.
+- **Remaining follow-ups, uncovered completeness paths:** the purity scan
+  (`detail._cached_purity_findings`); `launcher.apply_finding`; the
+  non-`--iterate` audit, which opens no run log; and the follow-on audit that
+  `detail`, `split` and `merge` run, whose run log
+  `cli/authoring.py:_run_completeness_tail` suppresses.
 - **Not this effort:** exception classification, CLI return-code policy,
   terminal status vocabulary, template-read normalization, and interrupt
   lifecycle behavior. Interrupt lifecycle behavior is not tracked (the discarded #339, see `docs/history/backlog-decisions.md`).
@@ -145,7 +158,7 @@ Durable re-open conditions for retired items are recorded in
   expanding that seed.
 - **Route:** plan · **Readiness:** ready · **Tier:** architect.
   Triaged 2026-11-30: the start condition above cleared (Seed Ingestion Routing is archived), and
-  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. The remaining producers are the four named under Remaining slices.
+  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the three producers named under Remaining slices plus the uncovered completeness paths.
 - **Origin:** observed 2026-09-03 while a candidate proposal completed its
   backend call but ended as `response-rejected`; its run log retained the
   outcome but not the parser reason or response evidence. The narrow candidate

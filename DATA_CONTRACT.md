@@ -1088,6 +1088,23 @@ token, never the failure prose. The sidecar lives under
 The candidate `parse_failure` row keeps its fields; its `response_capture` takes
 the four `sidecar_disposition` values.
 
+**`completeness-audit --iterate` emits this receipt** for its conceptual-audit
+call with `phase: "plan_audit"`. Its `reason` values are `invoker-raised` (the
+invoker raised), `plan-quota` (non-zero exit classified as a plan quota),
+`invoke` (any other non-zero exit) and `missing-headings` (an exit-0 reply
+without a required findings heading). `attempt` is `2 * (pass - 1) + reply`,
+where `reply` is 1 for a pass's first reply and 2 for the re-prompted one: an
+odd value is a first reply, an even value is a re-prompted one, and
+`(attempt + 1) // 2` is the pass, matching `attempt` on that pass's
+`claude_call_*` rows. A resumed sampler continues the pass count. The sidecar
+lives under
+`.plan-tool/parse-failures/<plan-slug>/plan-audit-<run-id>-pass<N>-reply<K>.txt`.
+A receipt is emitted only under `--iterate` with a run logger attached. A failed
+call with empty output is `no-response` and has no sidecar; an empty exit-0
+reply is kept as a zero-byte sidecar. This producer catches and warns on an
+`OSError` from the run-log write; the receipt builder's invariant `ValueError`s
+still propagate.
+
 The sidecar holds the model's final reply unfiltered (the whole stream when
 no final text was captured), which can contain credential-shaped text. It is
 local operator evidence; a caller that surfaces it must filter it first.
