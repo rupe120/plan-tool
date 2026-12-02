@@ -80,6 +80,8 @@ steps:
     the completeness slice in the backlog once it ships.
   files:
   - DATA_CONTRACT.md
+  - docs/OPERATIONS.md
+  - RUNBOOK.md
   - BUG_BACKLOG.md
   creates:
   - changelog.d/completeness-audit-failure-receipts.md
@@ -100,7 +102,11 @@ steps:
     the rule that a receipt is emitted only under --iterate when a run logger
     is attached, the rule that a failed call with empty output is no-response with no
     sidecar, and that this producer also catches and warns on an OSError from the
-    run-log write (the receipt builder''s invariant ValueErrors still propagate). In BUG_BACKLOG.md''s entry ''Model-backed commands do not share one
+    run-log write (the receipt builder''s invariant ValueErrors still propagate).
+    Also add the completeness audit to the two operator-facing producer lists: the
+    `model_failure_receipt` bullet in docs/OPERATIONS.md and the sentence in RUNBOOK.md
+    that names the commands that emit it, each with the phase, the reasons and how
+    `attempt` maps to a pass. In BUG_BACKLOG.md''s entry ''Model-backed commands do not share one
     complete terminal failure receipt'', move the completeness audit''s conceptual call under
     --iterate out of `Remaining slices` into a dated shipped-slice line that names
     that scope, and keep seed materialization, annotate and reconcile there. List the
@@ -158,7 +164,7 @@ Decided earlier and not reopened here: each producer decides which rejections it
 
 ## Expected placement
 
-Emission lives in `plan_tool/review.py`, at the site that owns the reply. The sidecar write stays in `plan_tool/model_response_sidecar.py` and the event stays in `plan_tool/run_log.py`. Tests go in `tests/test_review.py` and `tests/cli/test_completeness_cmd.py`. Docs go in `DATA_CONTRACT.md` and `BUG_BACKLOG.md`.
+Emission lives in `plan_tool/review.py`, at the site that owns the reply. The sidecar write stays in `plan_tool/model_response_sidecar.py` and the event stays in `plan_tool/run_log.py`. Tests go in `tests/test_review.py` and `tests/cli/test_completeness_cmd.py`. Docs go in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md` and `BUG_BACKLOG.md`.
 
 ## References
 
@@ -204,7 +210,7 @@ In every case the returned recs, coverage counts and `completeness-audit --itera
 
 - Each captured rejection under `--iterate` emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.
 - Audit outcome, saved report and exit code do not change, including when the sidecar or receipt write fails.
-- `DATA_CONTRACT.md` lists the completeness audit as a producer, with its phase, reasons, attempt encoding and sidecar path.
+- `DATA_CONTRACT.md` lists the completeness audit as a producer, with its phase, reasons, attempt encoding and sidecar path, and the producer lists in `docs/OPERATIONS.md` and `RUNBOOK.md` name it too.
 - The final docs/status step updates `BUG_BACKLOG.md`. It moves the conceptual audit under `--iterate` out of `Remaining slices` into a dated shipped-slice line that names that scope, keeps the other slices, lists the purity scan, `apply_finding` and the non-`--iterate` audit as remaining completeness follow-ups, and corrects the entry's **Files** and **Symptom** lines and its triage note's count of remaining producers. It removes the whole entry only when no slice remains.
 
 ## Deferred
