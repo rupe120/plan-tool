@@ -1,0 +1,103 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-reconcile-model-failure-receipts.md",
+  "created_at": "2026-12-02T16:44:27Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "b374dd8fb6071820e0b557ccea1bd0aaa2a006168f3af3bf46caaae48ebc5ff5",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cab05ace6b396bf2813f4ad694633e0806bc161184ec50238ced55f7ae9d7fc9",
+    "DATA_CONTRACT.md": "15ca265496cf25d1f9c51918599e6cac55564661ba01407bc43203ce7942b8dc",
+    "RUNBOOK.md": "fb9ab2b1513ce6d082d43f537139263c05a4dead08c36f26039d50beb9869a46",
+    "docs/OPERATIONS.md": "88440f79db44b2ba63d4c49437d19964f45ecd0e72c76bbdfc47a5dd397d66d3",
+    "plan_tool/launcher.py": "5467bc9acf8e85fc4e66caca4a62f04823066c7ca6e2e9f98e4cb90bc2e3f3e8",
+    "tests/cli/test_authoring_cmds.py": "4c070911c8b0ef2c6255b54205c69018d7cd76d4d273771153f8c1d856a15074",
+    "tests/cli/test_reconcile_engine.py": "a310712a725c5d3a68d42d9001d9e9d5d2656d00a527d82c8d3a47710ee2dba5",
+    "tests/cli/test_run_cmd.py": "e3b86579aaf5ab054788da5b46bda49e7b0c91d3dda102fec5e46d3391d8c800",
+    "tests/test_launcher.py": "82de71daa8fbd372823f5114d04a98486c9f69bfbc399c3337dc002da8ac72e2"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-model-failure-receipts/01-have-plan-tool-launcher-py-run-step.md": "c934c1a2c80aa2b336c61f43f9b70888517cf5b5a9ec2c9ef40d872085c4b2ff",
+    "docs/implementation-plans/plan-details/reconcile-model-failure-receipts/02-one-end-end-test-per-reconcile.md": "5a079ed7458190491666f09f95d2f6f76a46b527f3b77afa0036757c4e2c2e77",
+    "docs/implementation-plans/plan-details/reconcile-model-failure-receipts/03-document-reconcile-producer-close-out.md": "d7c5762b1e54d10b5813b08411cdf46f7ee681e329c76dfdac82dd26ec275831"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Model Failure Receipts\n\n`reconcile-model-failure-receipts` \u00b7 generated 2026-12-02T16:44:27Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[empty-reply-no-response]` [confidence: limited]: The plan's Architecture says \"An empty reply on any reason records `no-response`\", but nothing checks or documents the exit-0 case. Step 1 (`run_step` receipts) tests only `test_reconcile_empty_failed_reply_is_no_response_without_sidecar_file`, a non-zero exit. Step 3 (docs and backlog) leaves the rule out of its list of `DATA_CONTRACT.md` facts, although the neighbouring completeness paragraph says \"an empty exit-0 reply is kept as a zero-byte sidecar\". An operator could expect the same file for an empty `malformed-findings` reply and find none.\n  - Fix: Have step 1's empty-reply test also cover an exit-0 empty reply (`malformed-findings` with `no-response` and no sidecar file), and add \"an empty reply on any reason is `no-response` with no sidecar\" to step 3's `DATA_CONTRACT.md` facts.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit reconcile-model-failure-receipts --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Model Failure Receipts\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[empty-reply-no-response]` [confidence: limited]: The plan's Architecture says \"An empty reply on any reason records `no-response`\", but nothing checks or documents the exit-0 case. Step 1 (`run_step` receipts) tests only `test_reconcile_empty_failed_reply_is_no_response_without_sidecar_file`, a non-zero exit. Step 3 (docs and backlog) leaves the rule out of its list of `DATA_CONTRACT.md` facts, although the neighbouring completeness paragraph says \"an empty exit-0 reply is kept as a zero-byte sidecar\". An operator could expect the same file for an empty `malformed-findings` reply and find none.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit reconcile-model-failure-receipts --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-d3b867b4",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The plan's Architecture says \"An empty reply on any reason records `no-response`\", but nothing checks or documents the e",
+      "body": "The plan's Architecture says \"An empty reply on any reason records `no-response`\", but nothing checks or documents the exit-0 case. Step 1 (`run_step` receipts) tests only `test_reconcile_empty_failed_reply_is_no_response_without_sidecar_file`, a non-zero exit. Step 3 (docs and backlog) leaves the rule out of its list of `DATA_CONTRACT.md` facts, although the neighbouring completeness paragraph says \"an empty exit-0 reply is kept as a zero-byte sidecar\". An operator could expect the same file for an empty `malformed-findings` reply and find none.",
+      "suggested_action": "Have step 1's empty-reply test also cover an exit-0 empty reply (`malformed-findings` with `no-response` and no sidecar file), and add \"an empty reply on any reason is `no-response` with no sidecar\" to step 3's `DATA_CONTRACT.md` facts.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "empty-reply-no-response",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "b6611a9bc5e24673838e4c250dd7e2a130704006858430536702c5f844e01000",
+    "detail_bundle_digest": "99b0c684462b12934bc41a4b67f2a5bcb3682b21911391abdd7229f978913e28",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/reconcile-model-failure-receipts/01-have-plan-tool-launcher-py-run-step.md",
+        "state": "present",
+        "digest": "c934c1a2c80aa2b336c61f43f9b70888517cf5b5a9ec2c9ef40d872085c4b2ff"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/reconcile-model-failure-receipts/02-one-end-end-test-per-reconcile.md",
+        "state": "present",
+        "digest": "5a079ed7458190491666f09f95d2f6f76a46b527f3b77afa0036757c4e2c2e77"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/reconcile-model-failure-receipts/03-document-reconcile-producer-close-out.md",
+        "state": "present",
+        "digest": "d7c5762b1e54d10b5813b08411cdf46f7ee681e329c76dfdac82dd26ec275831"
+      }
+    ],
+    "source_seed_digest": "e236ce362d121c1053ac6ad6512f0ee23ea11a92da6db43e4fe8b0cd1b1ff73e",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}
