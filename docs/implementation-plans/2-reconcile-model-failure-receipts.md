@@ -116,17 +116,18 @@ steps:
     `DATA_CONTRACT.md` § `ModelFailureReceipt`, add one reconcile producer paragraph
     shaped like the `run` and completeness ones: modes `detail-reconcile` and `run-reconcile`
     of `run_step`, `phase: claude_call`, `attempt: 1`, reasons `invoke` / `invoker-raised`
-    / `malformed-findings`, and the sidecar path `.plan-tool/parse-failures/_run/<run-log-slug>/`.
+    / `malformed-findings`, and the sidecar path `.plan-tool/parse-failures/_run/<run-log-slug>/`,
+    and that a walk''s follow-on `detail-reconcile` call with a logger emits them too.
     Add one reconcile entry to the `model_failure_receipt` producer list in `docs/OPERATIONS.md`
     and one to the receipt-reading passage in `RUNBOOK.md`, near the existing `detail`/`create`/completeness
     lines. Read the reason spellings and path off the landed code, which wins if it
     disagrees with this plan. Add a `changelog.d/` fragment naming the change. Update
     the `BUG_BACKLOG.md` entry "Model-backed commands do not share one complete terminal
     failure receipt" (not promoted to Jira): add a dated shipped-slice line for step-scoped
-    reconcile; narrow `Files`, `Symptom` and `Remaining slices` to the reconcile entry
-    points this plan leaves out (`reconcile-plan` and its aliases, `verify-all` and
-    its aliases including `--rollup`, `reconcile-plan --refresh`, and reconcile walks
-    via `apply_finding`) plus seed materialization and annotate; update the `**Status:**`
+    reconcile; narrow `Files`, `Symptom` and `Remaining slices` to the reconcile model calls
+    that Out of scope names (`reconcile-plan` and its aliases, `verify-all` and
+    its aliases including `--rollup`, `reconcile-plan --refresh`, and the `apply_finding`
+    calls of reconcile walks) plus seed materialization and annotate; update the `**Status:**`
     line to record step-scoped reconcile as shipped and name only the reconcile entry
     points still left, and the Route/Readiness triage note, which counts what remains,
     to match; keep the `Remaining
@@ -173,11 +174,11 @@ Settled earlier and not reopened here: each producer owns a closed reason set. A
 - Do not change any reconcile verdict, saved report, `outcome_evidence_valid` value, walk, sweep halt or exit code. A failed sidecar or receipt write never replaces the reconcile's real result.
 - Do not change `run`-mode receipts or behavior.
 - Do not add a store, namespace, sidecar disposition, shared reason vocabulary or receipt field.
-- Do not emit receipts from any entry point named in Out of scope.
+- Do not emit receipts from any model call named in Out of scope.
 
 ## Audit guardrails
 
-- Judge only the two reconcile modes of `run_step`. A missing receipt at any entry point named in Out of scope is out of scope, not a gap.
+- Judge only the two reconcile modes of `run_step`. A missing receipt at any model call named in Out of scope is out of scope, not a gap.
 - Do not ask for a gate, finding or exit-code change keyed on a receipt. The receipt is delivered, not verified.
 - Do not ask for an assessment of a reply's quality beyond the existing `findings_output_is_valid` predicate.
 
@@ -201,7 +202,7 @@ See the `steps:` block in the frontmatter.
 ## Out of scope
 
 - The other `Remaining slices` producers: seed materialization (`roadmap.py:_materialize_plan_seed`) and annotate, each its own later plan.
-- Reconcile entry points with a different reply owner or no attached logger, each a later reconcile slice: `reconcile-plan` and its `reconcile`/`review` aliases (`review.py:review_plan_full`, invoke at `:9469`; the CLI's log is open but not passed in); `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases, including `--rollup` (`launcher.py:run_all_done_steps`, invoke at `:3873`, no logger passed); `reconcile-plan --refresh` (`refresh_plan` is called with no logger, `cli/review_cmd.py:688`); and reconcile walks, which spend only through `launcher.apply_finding`.
+- Reconcile **model calls** with a different reply owner or no attached logger, each a later reconcile slice. An exclusion names the call, not the command that started it: a walk's follow-on `detail-reconcile` call through `run_step` with an attached logger (`cli/review_actions.py:_dispatch_detail_reconcile`) is in scope, whichever command started the walk. The excluded calls are: `reconcile-plan` and its `reconcile`/`review` aliases (`review.py:review_plan_full`, invoke at `:9469`; the CLI's log is open but not passed in); `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases, including `--rollup` (`launcher.py:run_all_done_steps`, invoke at `:3873`, no logger passed); `reconcile-plan --refresh` (`refresh_plan` is called with no logger, `cli/review_cmd.py:688`); and reconcile walks' own `launcher.apply_finding` calls.
 - The entry's uncovered completeness paths: the purity scan, `launcher.apply_finding`, the non-`--iterate` audit and the follow-on audit of `detail`, `split` and `merge`.
 - `run_step`'s other non-mutating modes (`check`, `security` and siblings).
 - Opening or threading a run log where none is attached today (BACKLOG #176/#177), and plan-quota classification on the `run_step` path.
@@ -232,7 +233,7 @@ In every case the `RunResult`, saved report and command exit code match a run wi
 - Each captured outcome in the two reconcile modes emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.
 - Reconcile outcome, saved report and exit code do not change, including when the sidecar or receipt write fails; `run`-mode behavior is byte-identical.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the reconcile producer with its modes, phase, reasons, attempt and sidecar path; a `changelog.d` fragment names the change.
-- The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds a dated shipped-slice line for step-scoped reconcile, narrows the `Files`, `Symptom` and `Remaining slices` lines to the reconcile entry points named in Out of scope plus seed materialization and annotate, updates the `Status` line and the Route/Readiness triage note to match, and keeps the `Remaining follow-ups`, `Not this effort`, `Approach` and `Seed` lines. It removes the entry only when nothing remains.
+- The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds a dated shipped-slice line for step-scoped reconcile, narrows the `Files`, `Symptom` and `Remaining slices` lines to the reconcile model calls named in Out of scope plus seed materialization and annotate, updates the `Status` line and the Route/Readiness triage note to match, and keeps the `Remaining follow-ups`, `Not this effort`, `Approach` and `Seed` lines. It removes the entry only when nothing remains.
 
 ## Deferred
 
