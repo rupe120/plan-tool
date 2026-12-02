@@ -813,17 +813,6 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-09-28, `/code-review high` round 2 on the `roadmap-candidate-same-batch-relations` post-run
   review, surfaced by the `CONSTRAINT_ANCHOR` multi-type fix itself.
 
-### `ruff` reports undefined names in `plan_tool/launcher.py` and one test file (`Any` three times, `CandidateDelta`), so the code check fails though nothing breaks at run time
-
-- **Severity:** MINOR
-- **Files:** `plan_tool/launcher.py:791` (`_invoker_stats(invoker: Any)`) and `plan_tool/launcher.py:1537` (`run_logger: Any`), where `Any` is used but the module imports only `TYPE_CHECKING, Callable, Optional, Sequence, TextIO` from `typing`; `tests/test_roadmap_candidate.py:3416` (`_stack_delta(...) -> CandidateDelta`).
-- **Symptom:** `uv run ruff check plan_tool tests` reports each as `F821` (a name that is used but never defined or imported). Nothing fails at run time: both modules have `from __future__ import annotations`, so the annotations are never evaluated. Only the `ruff` check is red.
-- **Fix:** add `Any` to the `typing` import in `launcher.py`; import `CandidateDelta` in `tests/test_roadmap_candidate.py` from the module that defines it.
-- **Out of scope:** the remaining `ruff` findings (`F811` redefinitions, one `F841`), and the `Plan` undefined name in `tests/cli/test_completeness_cmd.py` (promoted to IPPT-5).
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Done when:** `uv run ruff check plan_tool tests --select F821` reports only the IPPT-5 name and the full suite is green.
-- **Origin:** `ruff` run on the documentation-cleanup branch, 2026-11-13; replaces the earlier entry for `PendingGeneration`, `Any` and `Callable`, whose names are now imported.
-
 ### `check_files_coherence` reports a declared `.pdf` file as unmentioned because the detail-body path extractor does not recognize `pdf`
 
 - **Severity:** MINOR

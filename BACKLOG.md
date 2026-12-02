@@ -5047,26 +5047,25 @@ working straight down the tiers.
   · Principle `none` — a repository lint gate, not a property of the tool's output
 - **What:** `ruff` is in the dev dependency group (`ruff>=0.16.3`) and
   `pyproject.toml` carries `[tool.ruff]` with `select = ["F", "E9"]`; as of
-  2026-11-14 `uv run ruff check plan_tool` reports 2 errors (the undefined
-  names tracked in `BUG_BACKLOG.md`). What remains: wire a `pre-commit` hook
+  2026-12-01 `uv run ruff check plan_tool` passes, and `uv run ruff check tests`
+  reports 14 errors (one is the `Plan` undefined name promoted to IPPT-5). What
+  remains: wire a `pre-commit` hook
   into the existing tracked `scripts/hooks/` setup (alongside the `pre-push`
   suite guard) that lints staged Python; today `scripts/hooks/pre-commit` is a
   secret scanner only and runs no ruff.
-- **Effort:** small — the hook wiring plus the 2 remaining errors. (A
+- **Effort:** small — the hook wiring, scoped to `plan_tool/` or paired with clearing the 14 test errors. (A
   2026-06-16 probe under ruff's default `E,F` ruleset found 368 violations; the
   narrower shipped ruleset, `F` and `E9` only, replaced that rollout.)
-- **Risks:** a hook that lints the whole repo blocks every commit while the 2
-  errors stand; lint only staged Python, or clear the 2 errors first. As of
-  2026-12-01 `uv run ruff check tests` adds 15 more errors across nine test
-  files, so a staged-file hook would block any commit touching one of them:
-  scope the hook to `plan_tool/` or clear those too.
+- **Risks:** a hook that lints the whole repo blocks every commit while the 14
+  test errors stand, and a staged-file hook blocks any commit touching one of
+  those files: scope the hook to `plan_tool/` or clear them first.
 - **Dependencies:** none. The tracked-hooks scaffold
   (`scripts/hooks/install.sh`, `core.hooksPath`) already exists, so the
   pre-commit hook slots in beside `pre-push`.
 - **Origin:** Requested 2026-06-16 while adding the CLI-reference
   pre-push hook; the dependency and `[tool.ruff]` config have since landed.
 - **Approach:** `direct` — the rule set is already chosen (`F`, `E9`); what is
-  left is the staged-file hook and the 2 remaining errors.
+  left is the staged-file hook and the 14 test errors.
 
 **#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`)**
 
