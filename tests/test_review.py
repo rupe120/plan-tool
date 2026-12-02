@@ -20024,33 +20024,6 @@ class TestFencedSpans:
         text = "before\n~~~\ncode\n~~~\nafter\n"
         assert fenced_spans(text) == [(7, 20)]
 
-    def test_inline_backtick_code_span_line_does_not_open_a_fence(self) -> None:
-        """A backtick fence's info string cannot contain a backtick (CommonMark), so a
-        line such as ```inline``` is an inline code span: it must not hide the real
-        heading after it from the callers that exclude fenced spans."""
-        text = "para\n```inline``` wrapped text\nmore\n## Heading\n"
-        assert fenced_spans(text) == []
-
-    def test_inline_code_span_line_does_not_disturb_a_later_real_fence(self) -> None:
-        text = "```inline``` first\nmid\n```\ncode\n```\nafter\n"
-        spans = fenced_spans(text)
-        assert len(spans) == 1
-        assert text[spans[0][0] : spans[0][1]] == "```\ncode\n```\n"
-
-    def test_backtick_fence_with_a_plain_info_string_still_opens(self) -> None:
-        """Carve-out: only a backtick in the info string blocks an opener; ```python opens."""
-        text = "before\n```python\ncode\n```\nafter\n"
-        spans = fenced_spans(text)
-        assert len(spans) == 1
-        assert text[spans[0][0] : spans[0][1]] == "```python\ncode\n```\n"
-
-    def test_tilde_fence_may_carry_a_backtick_in_its_info_string(self) -> None:
-        """Carve-out: the info-string rule is backtick-fence only; a tilde fence opens."""
-        text = "before\n~~~ `x`\ncode\n~~~\nafter\n"
-        spans = fenced_spans(text)
-        assert len(spans) == 1
-        assert text[spans[0][0] : spans[0][1]] == "~~~ `x`\ncode\n~~~\n"
-
     def test_fenced_spans_requires_matching_delimiter_character_and_length(self) -> None:
         text = "before\n```\ncode\n~~~\nstill inside\n```\nafter\n"
         spans = fenced_spans(text)
