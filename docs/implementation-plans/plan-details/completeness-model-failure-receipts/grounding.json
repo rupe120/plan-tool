@@ -1,14 +1,19 @@
 {
   "plan_slug": "completeness-model-failure-receipts",
-  "grounded_at": "2026-12-02T13:58:46Z",
-  "plan_fingerprint": "1b7f12fa28bbb35f25a8e0ba71c3d46d7f79f6935ed3eeb6e8c1c4adcfccd9e0",
+  "grounded_at": "2026-12-02T14:38:16Z",
+  "plan_fingerprint": "66c4896a4d03de131a23f9393ea34cfdd9b1b4aae62628531b3faa88ab3b80c5",
   "code_fingerprint": {
     "BUG_BACKLOG.md": "49f7f9f1d6c171d1cb3f5e12385842b9cf2e88c1d9fd36f55f43b789876baf08",
     "DATA_CONTRACT.md": "7652e67c54c4da31ab94a1a06efc2c0c5fcb3f439a9517111444e8e77d5252ff",
+    "RUNBOOK.md": "8843f51ad6d11ef9c4ba71ff81287ec2608775abfa51ffad2f8a21aef56e24ac",
+    "docs/OPERATIONS.md": "576702ad03dc1e392e90259fb3bb05634eaa6bdd231ab684ac617f0d2fea957b",
     "plan_tool/review.py": "75a308336db498bf8600596215653a8330e897c5a0dae67e90c690b56ad90523",
     "tests/cli/test_completeness_cmd.py": "30bc738f8eee12221d6f52bd4a06cb2ba1efbed8f56035929333761e77aaa6eb",
     "tests/test_review.py": "1969415c3a9a428c66d7027b95115f24c9140a84db394e49f51dbd8b55329c55"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "641587de0bf7199003e72880e0cb809414cfd990038401105c166a690f9c6506",
+    "2": "20c6f75eb6582e8aa3743d91b785456ba098085ced4a7d37da887d81fea12dbb"
+  },
   "schema_version": 1
 }
