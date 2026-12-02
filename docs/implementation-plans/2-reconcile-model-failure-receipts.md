@@ -114,6 +114,7 @@ steps:
     1: the landed reason names, phase, attempt and sidecar path to document
     2: end-to-end confirmation that both directions ship, which justifies the shipped-slice
       line
+  detail: docs/implementation-plans/plan-details/reconcile-model-failure-receipts/03-document-reconcile-producer-close-out.md
   description: 'Document the reconcile producer and close out the backlog slice. In
     `DATA_CONTRACT.md` § `ModelFailureReceipt`, add one reconcile producer paragraph
     shaped like the `run` and completeness ones: modes `detail-reconcile` and `run-reconcile`
