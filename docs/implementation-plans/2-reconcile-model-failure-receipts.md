@@ -124,13 +124,13 @@ steps:
     disagrees with this plan. Add a `changelog.d/` fragment naming the change. Update
     the `BUG_BACKLOG.md` entry "Model-backed commands do not share one complete terminal
     failure receipt" (not promoted to Jira): add a dated shipped-slice line for step-scoped
-    reconcile; narrow `Files`, `Symptom` and `Remaining slices` to the reconcile model calls
-    that Out of scope names (`reconcile-plan` and its aliases, `verify-all` and
+    reconcile; narrow only the reconcile wording in `Files`, `Symptom`, `Remaining slices`,
+    the `**Status:**` line and the Route/Readiness triage note to the reconcile model
+    calls that Out of scope names (`reconcile-plan` and its aliases, `verify-all` and
     its aliases including `--rollup`, `reconcile-plan --refresh`, and the `apply_finding`
-    calls of reconcile walks) plus seed materialization and annotate; update the `**Status:**`
-    line to record step-scoped reconcile as shipped and name only the reconcile entry
-    points still left, and the Route/Readiness triage note, which counts what remains,
-    to match; keep the `Remaining
+    calls of reconcile walks); keep every other still-open producer (seed materialization,
+    annotate and the uncovered completeness paths) listed where it appears today; record
+    step-scoped reconcile as shipped in the `**Status:**` line; keep the `Remaining
     follow-ups`, `Not this effort`, `Approach` and `Seed` lines. Do not remove the
     entry, because slices remain. The one destructive edit is narrowing existing backlog
     lines, which happens only after steps 1 and 2 are green. This step is `non-code`,
@@ -233,7 +233,7 @@ In every case the `RunResult`, saved report and command exit code match a run wi
 - Each captured outcome in the two reconcile modes emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.
 - Reconcile outcome, saved report and exit code do not change, including when the sidecar or receipt write fails; `run`-mode behavior is byte-identical.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the reconcile producer with its modes, phase, reasons, attempt and sidecar path; a `changelog.d` fragment names the change.
-- The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds a dated shipped-slice line for step-scoped reconcile, narrows the `Files`, `Symptom` and `Remaining slices` lines to the reconcile model calls named in Out of scope plus seed materialization and annotate, updates the `Status` line and the Route/Readiness triage note to match, and keeps the `Remaining follow-ups`, `Not this effort`, `Approach` and `Seed` lines. It removes the entry only when nothing remains.
+- The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds a dated shipped-slice line for step-scoped reconcile and narrows only the reconcile wording in the `Files`, `Symptom`, `Remaining slices`, `Status` and Route/Readiness lines to the reconcile model calls named in Out of scope. Every other still-open producer (seed materialization, annotate and the uncovered completeness paths) stays listed where it appears today, and the `Remaining follow-ups`, `Not this effort`, `Approach` and `Seed` lines are kept. It removes the entry only when nothing remains.
 
 ## Deferred
 
