@@ -46,7 +46,7 @@ Durable re-open conditions for retired items are recorded in
 
 ## BUG
 
-### `_code_anchor_resolves` still reports two real, existing files as missing: bare-filename citations and negated-existence citations
+### `completeness-audit` reports a file as missing when a detail file cites it by bare name, or cites it to say it does not exist
 
 - **Files:** `plan_tool/data_contract.py:_code_anchor_resolves`,
   `_resolve_anchor_path`.
@@ -69,24 +69,40 @@ Durable re-open conditions for retired items are recorded in
   shape this repo's own CLAUDE.md documents as a withdrawn anti-pattern (§
   "Withdrawn: the per-`change_type` test-ordering contract") — guessing
   author intent from nearby words, for one sub-case out of seven.
-- **Fix:** none identified that doesn't reintroduce one of the two problems
-  above. A safe bare-filename fix needs a way to bound the search to files
-  the citing plan/step is actually related to; no such project-scoping
-  concept exists in the data model today. A safe negation fix needs the
-  finding to carry enough machine-checkable structure that suppression isn't
-  inferred from prose at all — e.g. an explicit decided-absence marker the
-  detail format recognizes — rather than sentence-level negation detection.
-- **Approach:** `plan-tool` — needs a design decision (see Fix); no longer a
-  bounded existing-function edit.
-- **Route:** plan · **Readiness:** evidence-gated · **Tier:** architect.
-  **Reopen condition:** a second independent authoring round, in any repo,
-  reports either false positive again (a bare-filename citation or a
-  negated-existence citation flagged as missing); the negated case is the one
-  to build first, as an explicit decided-absence marker the detail format
-  recognizes. Triaged 2026-11-30: `tests/test_data_contract.py::test_code_anchor_bare_filename_is_never_fallback_resolved`
-  pins the bare-filename behavior as deliberate, and both remedies add a new
-  concept (a citing-step scope, or the marker), so neither is a bounded edit.
-  The cost until then is one manual dismissal per audit.
+- **Evidence of recurrence (bare name):** completeness reports for
+  `model-failure-receipts-producers` dated 2026-12-01 report `create.py` and
+  `roadmap.py` as missing; each name matches one tracked file
+  (`plan_tool/create.py`, `plan_tool/roadmap.py`). A detail audit on
+  2026-12-01 in a separate repository reports `prompt.py` and `audit.py`
+  the same way. Across this repository's saved completeness reports as of `35b37253c`, 84 of 91
+  distinct (plan, cited name) bare-name findings match exactly one file, 5
+  match none and 2 match several; nine plan stages studied separately are
+  excluded from that count. A random 20 of the 84 are all shorthand for the
+  obviously intended file. Such a finding is a deterministic data-contract
+  finding, so it holds the stage until a person edits the citation. File names
+  in this repository are mostly distinctive, so these counts do not measure how
+  often a bare name would resolve against the wrong file elsewhere.
+- **Fix:** no remedy is chosen. A bare-name fix needs the search bounded to
+  files the citing plan is related to, so a generic name elsewhere in the
+  repository cannot match by accident. One candidate bound: resolve a bare name
+  only when exactly one path in the plan's declared `files` and `creates` has
+  that name (`_code_anchor_resolves` already receives the plan's planned
+  paths). It is unmeasured, including how many of the findings above it would
+  resolve. A safe negation fix needs the finding to carry enough
+  machine-checkable structure that suppression is not inferred from prose, for
+  example an explicit decided-absence marker the detail format recognizes,
+  rather than sentence-level negation detection.
+- **Approach:** `plan-tool` — needs a design decision (see Fix); not a bounded
+  existing-function edit.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+  The reopen condition set at the 2026-11-30 triage (a second independent
+  authoring round reports either false positive) is met for the bare-name case
+  by the evidence above, subject to the owner agreeing those rounds count.
+  Decide first whether to bound a bare-name search as under Fix.
+  `tests/test_data_contract.py::test_code_anchor_bare_filename_is_never_fallback_resolved`
+  pins the current bare-name behavior as deliberate, so a fix changes or narrows
+  that test. Until then the cost is one manual dismissal per audit. The negated
+  case has no new evidence.
 - **Origin:** 2026-09-01, authoring `login-with-quickbooks` in a sibling repo.
   Of that round's 7 false positives, `check_files_coherence`'s near-miss
   heuristic (3 of 7, an absolute-basename-character-gap fix replacing a
