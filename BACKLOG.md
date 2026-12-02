@@ -139,7 +139,7 @@ over a tier doc whenever your session is already committed to its theme:
   model guidance shipped as #508/#509/#511/#512. Tracker discovery and entry
   disposition shipped as #378, including
   the former #379. Seed authoring (#377) shipped with the
-  [Installed Seed Authoring plan](docs/implementation-plans/2-installed-seed-authoring.md).
+  [Installed Seed Authoring plan](docs/implementation-plans/archive/2-installed-seed-authoring.md).
   #371 (skill frontmatter trigger fields) also shipped
   from this arc, 2026-09-17. #443 (`DIRECTIVES.md` beside the tracked
   skill) and #444 (quote the routers' `argument-hint`) shipped 2026-10-06.
@@ -359,9 +359,9 @@ priority*; the mission decides.
 2. **#102 is promoted (IPPT-11, 2026-09-27) and remains independent of the
    delivered seed-ingestion route.** Its future alias-matching decision does
    not reopen the source-selection or preparation contract.
-3. **The manifest contains planning and completed plans.** Choose an authored
-   plan only after checking its current body and detail coverage; archive
-   membership is delivery history, not a queue item.
+3. **The manifest contains planning plans only.** Choose an authored plan only
+   after checking its current body and detail coverage; archive membership is
+   delivery history, not a queue item.
 
 ### Now / Next / Blocked / Parked (working set)
 
@@ -378,7 +378,7 @@ competes for the next session?"
 | **Blocked / evidence-gated** | `detail-verbosity-compact-summary` on a run-grade re-baseline · `deferred-scan-digest` on evidence of a missed handoff · `deferred-select-promote` and `deferred-findings-digest` on `deferred-scan-digest` · `jira-sweep-verify-code-truth` on `jira-sweep-deterministic` | See the plan dispositions below. |
 | **Parked / defer** | Every entry labelled Readiness `parked` carries an `Unpark when:` line; list them with `grep -n 'Unpark when:' BACKLOG.md`. By area — roadmap: #208 (`roadmap-05`, unauthored until a named framework need), #242, #294, #329, #338, #349, #353, #362, #383, #409, #417, #437, #439, #462, #468, #489, #528 · run, audit and convergence machinery: #71, #81, #98, #105, #111, #119, #163, #173, #210, #264, #267, #268, #278, #301, #302, #313, #322, #336, #355, #386, #457, #504 · lessons: #193, #194, #381 · other: #107, #114, #185, #216 (`quality-bench-01`; one disposable observation, only when a named A/B question needs it), #391, #523, #524 · Parked plans: `arm-clustering-cross-round-consensus` (#264), `jira-sweep-deterministic` (#142), `lessons-reuse-instrumentation` (9 steps; see the disposition below) and `security-check-command` (10 steps, open design issues in-plan) · Deferred without the label: the Bucket D consolidation #79–#80. | A parked entry is not ready work; its `Unpark when:` line is the only thing that moves it. #353 waits for the narrow normalized-artifact collision correction to stabilize and for explicit selection; #79's claims need re-verification before any merge |
 
-**Authored plans** (manifest; every plan below is `status: planning`; the manifest's two roadmap-owned planning plans, `roadmap-source-baseline-recovery` and `roadmap-candidate-vocabulary-retry`, and its eight completed plans are not listed):
+**Authored plans** (manifest; every plan below is `status: planning`; the manifest's two roadmap-owned planning plans, `roadmap-source-baseline-recovery` and `roadmap-candidate-vocabulary-retry`, are not listed. Completed plans are archived out of the manifest by `plan-tool sweep`; none remain in it):
 
 | Plan | Steps | Disposition |
 |---|---|---|

@@ -74,7 +74,7 @@ exit before returning to the prepared branches.
    for `create` and tests the independently drafted seed through intake.
    [Walkthrough evidence](../docs/demos/getting-started/RUNBOOK.md#live-first-plan-walkthrough)
 
-   The [#377 plan](../docs/implementation-plans/2-installed-seed-authoring.md)
+   The [#377 plan](../docs/implementation-plans/archive/2-installed-seed-authoring.md)
    takes the direct route from its [archived seed](../docs/implementation-plans/plan-seeds/archive/installed-seed-authoring.replaced.md).
    The owner authorizes Codex `gpt-6.2-sol` to author and audit the plan.
    The plan reuses the existing shared reference and installer.
