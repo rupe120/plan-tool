@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-reconcile-model-failure-receipts.md`.
+> Preserved here for history; do not edit.
+
 # Seed: model-failure receipts for step-scoped reconcile
 
 ## Outcome

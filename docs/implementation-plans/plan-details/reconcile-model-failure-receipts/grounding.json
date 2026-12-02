@@ -1,0 +1,18 @@
+{
+  "plan_slug": "reconcile-model-failure-receipts",
+  "grounded_at": "2026-12-02T16:20:57Z",
+  "plan_fingerprint": "69262404e5edc42359e85693bad2b297ca53122bdb2669d2186bad253855d5a4",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cab05ace6b396bf2813f4ad694633e0806bc161184ec50238ced55f7ae9d7fc9",
+    "DATA_CONTRACT.md": "15ca265496cf25d1f9c51918599e6cac55564661ba01407bc43203ce7942b8dc",
+    "RUNBOOK.md": "fb9ab2b1513ce6d082d43f537139263c05a4dead08c36f26039d50beb9869a46",
+    "docs/OPERATIONS.md": "88440f79db44b2ba63d4c49437d19964f45ecd0e72c76bbdfc47a5dd397d66d3",
+    "plan_tool/launcher.py": "5467bc9acf8e85fc4e66caca4a62f04823066c7ca6e2e9f98e4cb90bc2e3f3e8",
+    "tests/cli/test_authoring_cmds.py": "4c070911c8b0ef2c6255b54205c69018d7cd76d4d273771153f8c1d856a15074",
+    "tests/cli/test_reconcile_engine.py": "a310712a725c5d3a68d42d9001d9e9d5d2656d00a527d82c8d3a47710ee2dba5",
+    "tests/cli/test_run_cmd.py": "e3b86579aaf5ab054788da5b46bda49e7b0c91d3dda102fec5e46d3391d8c800",
+    "tests/test_launcher.py": "82de71daa8fbd372823f5114d04a98486c9f69bfbc399c3337dc002da8ac72e2"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}
