@@ -94,6 +94,7 @@ steps:
   depends_on_notes:
     1: the landed phase, reason tokens, attempt/identity encoding and sidecar path
       to document
+  detail: docs/implementation-plans/plan-details/completeness-model-failure-receipts/02-document-completeness-audit.md
   description: 'Document the completeness audit as a ModelFailureReceipt producer
     and update the source backlog entry. In DATA_CONTRACT.md § `ModelFailureReceipt`,
     add one producer paragraph in the same shape as the create/detail/candidate paragraphs.
