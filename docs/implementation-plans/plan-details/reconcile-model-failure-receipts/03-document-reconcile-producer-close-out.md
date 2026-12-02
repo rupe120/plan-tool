@@ -29,7 +29,7 @@ Start only after steps 1 and 2 are green. Read these from the landed code:
 - **Modes, reasons and the skip rules:** `plan_tool/launcher.py:run_step`, the receipt reason constants beside `REASON_INVOKE`, and step 1's reconcile-only wrapper. The plan expects reasons `invoke`, `invoker-raised` and `malformed-findings`.
 - **Phase, attempt and sidecar location:** `plan_tool/launcher.py:_record_step_failure_receipt`. It uses `producer_slug` `_run/<slug>`, so files land under `.plan-tool/parse-failures/_run/<run-log-slug>/`.
 - **Sidecar content:** the reply is the invoker's `final_text`, or `stdout` when there is none. A raised invoker has no reply.
-- **Walk follow-on:** `plan_tool/cli/review_actions.py:_dispatch_detail_reconcile` passes its `run_logger` to `run_step`.
+- **Walk follow-on:** `plan_tool/cli/review_actions.py:_build_review_action_fn` (its nested `_dispatch_detail_reconcile` closure) passes the `run_logger` to `run_step`.
 
 ## Files (creates vs edits)
 
