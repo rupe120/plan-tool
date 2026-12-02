@@ -1,0 +1,117 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-reconcile-model-failure-receipts.md",
+  "created_at": "2026-12-02T16:48:31Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "fb191b8784f3f646b7a4e1fab36de3ad57015c2860e9a9beb65db80c46823749",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cab05ace6b396bf2813f4ad694633e0806bc161184ec50238ced55f7ae9d7fc9",
+    "DATA_CONTRACT.md": "15ca265496cf25d1f9c51918599e6cac55564661ba01407bc43203ce7942b8dc",
+    "RUNBOOK.md": "fb9ab2b1513ce6d082d43f537139263c05a4dead08c36f26039d50beb9869a46",
+    "docs/OPERATIONS.md": "88440f79db44b2ba63d4c49437d19964f45ecd0e72c76bbdfc47a5dd397d66d3",
+    "plan_tool/launcher.py": "5467bc9acf8e85fc4e66caca4a62f04823066c7ca6e2e9f98e4cb90bc2e3f3e8",
+    "tests/cli/test_authoring_cmds.py": "4c070911c8b0ef2c6255b54205c69018d7cd76d4d273771153f8c1d856a15074",
+    "tests/cli/test_reconcile_engine.py": "a310712a725c5d3a68d42d9001d9e9d5d2656d00a527d82c8d3a47710ee2dba5",
+    "tests/cli/test_run_cmd.py": "e3b86579aaf5ab054788da5b46bda49e7b0c91d3dda102fec5e46d3391d8c800",
+    "tests/test_launcher.py": "82de71daa8fbd372823f5114d04a98486c9f69bfbc399c3337dc002da8ac72e2"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-model-failure-receipts/01-have-plan-tool-launcher-py-run-step.md": "c1999315221bbb33f6dc8d5a67310a22839e5880ab3e193346cc85cdb5f104f2",
+    "docs/implementation-plans/plan-details/reconcile-model-failure-receipts/02-one-end-end-test-per-reconcile.md": "5a079ed7458190491666f09f95d2f6f76a46b527f3b77afa0036757c4e2c2e77",
+    "docs/implementation-plans/plan-details/reconcile-model-failure-receipts/03-document-reconcile-producer-close-out.md": "db679b595cc9e2396ba075a5f7db9734771d5f2dff2725d6a758557aadc72268"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Model Failure Receipts\n\n`reconcile-model-failure-receipts` \u00b7 generated 2026-12-02T16:48:30Z \u00b7 mode: iterate \u00b7 round 7 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `23b1ecc1c0d11265f5999734d59cd0797427445fece500e6ea8b244c41a63581`\n- **Detail bundle digest:** `d38435f1a0463483de7611a196eafc130b0c0d05dc710691c6065a38a22aaa6c`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 3 (+0 vs. first audit)\n- **Detail-bundle size:** 28356 bytes (+28356 vs. first audit)\n- **Keystone fan-out:** 0.50\n- **Satellite ratio:** 0.33\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[reconcile-receipt-caller-coverage]` [confidence: limited]: Step 3 (document the reconcile producer) does not tell operators that a drift auto-reconcile can write these receipts into a `create` or `detail` run log. The plan's Architecture says emission \"covers every caller of these two modes\", and `plan_tool/create.py` and `plan_tool/detail.py` do pass `run_logger` to `run_auto_reconcile_on_drift`, which calls `run_step` in `detail-reconcile` mode. Step 3's intent and detail name only the walk follow-on as an indirect caller, and the detail's `RUNBOOK.md` bullet asks to \"name the commands precisely\" as `detail --reconcile`, `reconcile-code` (`run --reconcile`) and the walk follow-on. An operator could then find a reconcile receipt in a `create` or `detail` log that the documented list says cannot be there.\n  - Fix: Have step 3's `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` entries, and its acceptance criteria, say that a drift auto-reconcile with an attached run logger (as in `create` and `detail`) emits the same receipt in that command's run log, and that the `completeness-audit` and `reconcile-plan --refresh` ones emit none.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- Close 1 conceptual-completeness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (not auto-applied; each needs your judgment).\n- `plan-tool completeness-audit reconcile-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `23b1ecc1c0d11265f5999734d59cd0797427445fece500e6ea8b244c41a63581`\n- **Detail bundle digest:** `d38435f1a0463483de7611a196eafc130b0c0d05dc710691c6065a38a22aaa6c`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[reconcile-receipt-caller-coverage]` [confidence: limited]: Step 3 (document the reconcile producer) does not tell operators that a drift auto-reconcile can write these receipts into a `create` or `detail` run log. The plan's Architecture says emission \"covers every caller of these two modes\", and `plan_tool/create.py` and `plan_tool/detail.py` do pass `run_logger` to `run_auto_reconcile_on_drift`, which calls `run_step` in `detail-reconcile` mode. Step 3's intent and detail name only the walk follow-on as an indirect caller, and the detail's `RUNBOOK.md` bullet asks to \"name the commands precisely\" as `detail --reconcile`, `reconcile-code` (`run --reconcile`) and the walk follow-on. An operator could then find a reconcile receipt in a `create` or `detail` log that the documented list says cannot be there.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- Close 1 conceptual-completeness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (not auto-applied; each needs your judgment).\n- `plan-tool completeness-audit reconcile-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-7b08bba9",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 3 (document the reconcile producer) does not tell operators that a drift auto-reconcile can write these receipts in",
+      "body": "Step 3 (document the reconcile producer) does not tell operators that a drift auto-reconcile can write these receipts into a `create` or `detail` run log. The plan's Architecture says emission \"covers every caller of these two modes\", and `plan_tool/create.py` and `plan_tool/detail.py` do pass `run_logger` to `run_auto_reconcile_on_drift`, which calls `run_step` in `detail-reconcile` mode. Step 3's intent and detail name only the walk follow-on as an indirect caller, and the detail's `RUNBOOK.md` bullet asks to \"name the commands precisely\" as `detail --reconcile`, `reconcile-code` (`run --reconcile`) and the walk follow-on. An operator could then find a reconcile receipt in a `create` or `detail` log that the documented list says cannot be there.",
+      "suggested_action": "Have step 3's `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` entries, and its acceptance criteria, say that a drift auto-reconcile with an attached run logger (as in `create` and `detail`) emits the same receipt in that command's run log, and that the `completeness-audit` and `reconcile-plan --refresh` ones emit none.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "reconcile-receipt-caller-coverage",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "23b1ecc1c0d11265f5999734d59cd0797427445fece500e6ea8b244c41a63581",
+      "detail_bundle_digest": "d38435f1a0463483de7611a196eafc130b0c0d05dc710691c6065a38a22aaa6c",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/reconcile-model-failure-receipts/01-have-plan-tool-launcher-py-run-step.md",
+          "state": "present",
+          "digest": "c1999315221bbb33f6dc8d5a67310a22839e5880ab3e193346cc85cdb5f104f2"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/reconcile-model-failure-receipts/02-one-end-end-test-per-reconcile.md",
+          "state": "present",
+          "digest": "5a079ed7458190491666f09f95d2f6f76a46b527f3b77afa0036757c4e2c2e77"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/reconcile-model-failure-receipts/03-document-reconcile-producer-close-out.md",
+          "state": "present",
+          "digest": "db679b595cc9e2396ba075a5f7db9734771d5f2dff2725d6a758557aadc72268"
+        }
+      ],
+      "source_seed_digest": "e236ce362d121c1053ac6ad6512f0ee23ea11a92da6db43e4fe8b0cd1b1ff73e",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 3,
+    "detail_bundle_bytes": 28356,
+    "keystone_fan_out": 0.5,
+    "satellite_ratio": 0.3333333333333333,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}
