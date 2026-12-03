@@ -792,18 +792,20 @@ revisions 1 and 2.
 | --- | --- |
 | Change | `detail --reconcile` and `reconcile-code` calls that fail or return no usable findings leave a `model_failure_receipt` |
 | Plan | `docs/implementation-plans/2-reconcile-model-failure-receipts.md` (3 steps); plan PR #361, merged |
-| State | Approved and on `main`; no step has run |
+| State | All 3 steps done; implementation PR #363 open |
 | Source | `BUG_BACKLOG.md` entry "Model-backed commands do not share one complete terminal failure receipt" |
 
 ### Next actions
 
-1. Branch from `main`, for example `fix/reconcile-model-failure-receipts`.
-2. Run one step at a time from a clean tree, with this clone's build:
-   `uv run plan-tool --backend claude --model claude-sonnet-5-5 run reconcile-model-failure-receipts --step N --commit -y < /dev/null`.
-   `--backend` and `--model` go before the subcommand.
-3. If a step's own tests fail its gate, follow `DIRECTIVES.md` § "When a `run` step's own tests fail": fix, full suite, commit without the plan file, then `run --step N --accept --commit`.
-4. After the last step: `reconcile-code reconcile-model-failure-receipts --all`, then `/code-review high` until two consecutive clean or low-yield passes.
-5. Open the implementation PR, then `plan-tool sweep` once it merges.
+1. Merge PR #363 once its pipeline is green.
+2. `plan-tool sweep` after the merge.
+
+### Execution record
+
+- Step 1's gate failed on a test fixture (`- [HIGH] …` is not a parseable finding bullet; the form is `- HIGH: …`). Fixed by hand and accepted with `run --accept`. Steps 2 and 3 were green under the tool.
+- `reconcile-code --all`: one test nit (three tests skipped the logged-versus-unlogged comparison), fixed.
+- `/code-review high`, two independent passes: pass 1 found the code clean with two documentation nits, both fixed; pass 2 was clean.
+- Pass 1 found that the `verify-all --rollup --deep` per-bullet calls write no receipt. They are on the source entry's open list; the plan's Out of scope does not name them.
 
 ### Settled decisions (do not reopen)
 
@@ -817,9 +819,11 @@ The plan owns these; they are listed so a reviewer sees them before raising one.
 ### Watch for
 
 - A new receipt path that reads `run_logger.slug` or `run_id` unguarded broke two sampler-checkpoint tests that use a minimal stub logger (completeness slice, 2026-12-02). Skip emission when either is missing.
-- `plan-tool status` may print a stale-detail warning, because the plan was edited after `detail`. It is advisory; `detail --force` would discard the hand edits.
 
 ### After this slice
 
 - The remaining producers are on the source entry; read it rather than a copy here. `annotate` needs a run log first (BACKLOG #176), and seed materialization is roadmap-owned.
-- Seen while drafting the seed and **not filed**: a failed receipt write in `run` mode propagates and can change the command's outcome; `run` mode falls back to a made-up slug when a logger has no run identity; `reconcile-plan --refresh` spends a model call with no run log, and BACKLOG #176/#177 do not list it. File them or decline them before this section is retired.
+- Items seen while drafting the seed, settled 2026-12-03:
+  - A failed receipt write in `run` mode: filed in `BUG_BACKLOG.md`.
+  - `reconcile-plan --refresh` has no run log: added to BACKLOG #176.
+  - `run` mode's made-up slug when a logger has no run identity: **declined**. The fallback is in `_record_step_failure_receipt`; a `RunLogWriter` carries both values, so no normal run is known to reach it. Reopen if a real caller passes a logger without them.

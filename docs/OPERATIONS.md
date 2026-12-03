@@ -275,7 +275,10 @@ past your terminal's scroll buffer.
   conceptual-audit call of `completeness-audit --iterate` (`plan_audit`;
   `reason` is one of `invoker-raised`, `plan-quota`, `invoke`,
   `missing-headings`; the audit pass is `(attempt + 1) // 2`, with an odd
-  `attempt` for the first reply and an even one for the re-prompt), and for a
+  `attempt` for the first reply and an even one for the re-prompt), step-scoped
+  reconcile (`run_step` modes `detail-reconcile` and `run-reconcile`; `reason`
+  is one of `invoke`, `invoker-raised`, `malformed-findings`; written by any
+  such call that has a run logger, into that run log), and for a
   failed `run` step (a `run` receipt
   has no `gate_violations` or `attempt_failed` partner; its `reason` is one of
   `invoke`, `no-edits-applied`, `test-authoring-gate`, `test-gate`, `gate`).

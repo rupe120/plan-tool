@@ -114,12 +114,17 @@ Durable re-open conditions for retired items are recorded in
 ### Model-backed commands do not share one complete terminal failure receipt
 
 - **Files:** `plan_tool/roadmap.py` (`_materialize_plan_seed`), the annotate
-  and reconcile orchestrators, the owners of the uncovered completeness paths
+  orchestrators, the owners of the open reconcile calls (`plan_tool/review.py`
+  `review_plan_full`, `plan_tool/launcher.py` `run_all_done_steps`,
+  `_run_deep_for_step` and `apply_finding`, `plan_tool/refresh.py` `refresh_plan`,
+  `plan_tool/cli/reconcile.py` `_run_auto_reconcile_on_drift`,
+  `plan_tool/cli/completeness_phases.py`), the owners of the uncovered completeness paths
   (`plan_tool/detail.py` `_cached_purity_findings`, `plan_tool/launcher.py`
   `apply_finding`, `plan_tool/cli/completeness_cmd.py`,
   `plan_tool/cli/completeness_phases.py`, `plan_tool/cli/authoring.py`
   `_run_completeness_tail`), and their focused run-log and command tests.
-- **Symptom:** seed materialization, annotate, reconcile, the completeness
+- **Symptom:** seed materialization, annotate, the open reconcile calls (listed
+  under Remaining slices), the completeness
   purity scan and `apply_finding` calls, the non-`--iterate` completeness audit
   and the follow-on audit of `detail`, `split` and `merge` do
   not retain the facts an operator needs to diagnose a failed model call:
@@ -157,8 +162,23 @@ Durable re-open conditions for retired items are recorded in
 - **Completeness slice shipped 2026-12-02:** the completeness audit's
   conceptual call under `--iterate` emits the shared receipt (phase
   `plan_audit`).
-- **Remaining slices:** seed materialization, annotate and reconcile, each its
-  own later plan.
+- **Reconcile slice shipped 2026-12-03:** step-scoped reconcile (`run_step`
+  modes `detail-reconcile` and `run-reconcile`) emits the shared receipt for a
+  failed, raised or malformed-findings call that has a run logger.
+- **Remaining slices:** seed materialization, annotate and the open reconcile
+  calls, each its own later plan. The open reconcile calls are:
+  - `reconcile-plan` and its `reconcile`/`review` aliases
+    (`review.review_plan_full`; the CLI's run log is not passed in);
+  - `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases,
+    including `--rollup` (`launcher.run_all_done_steps`; no logger passed);
+  - the per-bullet calls of `verify-all --rollup --deep`
+    (`launcher._run_deep_for_step`);
+  - `reconcile-plan --refresh` (`refresh_plan` is called with no logger);
+  - the drift auto-reconcile inside `completeness-audit --iterate`
+    (`cli/completeness_phases.py` through
+    `cli/reconcile.py:_run_auto_reconcile_on_drift`; no logger passed);
+  - a walk's follow-on `detail-reconcile` call when that walk carries no logger;
+  - reconcile walks' own `launcher.apply_finding` calls.
 - **Remaining follow-ups, uncovered completeness paths:** the purity scan
   (`detail._cached_purity_findings`); `launcher.apply_finding`; the
   non-`--iterate` audit, which opens no run log; and the follow-on audit that
@@ -174,7 +194,7 @@ Durable re-open conditions for retired items are recorded in
   expanding that seed.
 - **Route:** plan · **Readiness:** ready · **Tier:** architect.
   Triaged 2026-11-30: the start condition above cleared (Seed Ingestion Routing is archived), and
-  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the three producers named under Remaining slices plus the uncovered completeness paths.
+  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the three producers named under Remaining slices (for reconcile, only the calls listed there) plus the uncovered completeness paths.
 - **Origin:** observed 2026-09-03 while a candidate proposal completed its
   backend call but ended as `response-rejected`; its run log retained the
   outcome but not the parser reason or response evidence. The narrow candidate
@@ -184,7 +204,7 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/roadmap_revision_run.py` caught the `RevisionContractError`
   without logging its message; a 2026-09-17 `--from-stage 1` run ended `stage-invalid`
   in 13 ms with no reason recorded.
-- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), and the conceptual completeness audit under `--iterate` (2026-12-02). Seed materialization, annotate, reconcile and the uncovered completeness paths remain, each its own later plan.
+- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), and step-scoped reconcile (2026-12-03). Seed materialization, annotate, the open reconcile calls and the uncovered completeness paths remain, each its own later plan.
 
 ### `plan-tool sweep` fails with an error while printing its report when the repository path goes through a symlink
 
@@ -869,6 +889,22 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Settled so far:** `tests/test_review.py::TestCitationInlineFenceContract` pins the current treatment on purpose (added with IPPT-17, 2026-11-03): citation safety reads a leading triple-backtick inline span as an opener, so the protected `### Fix` after it is never mistaken for the finding's own sub-block. A CommonMark-style fix (a backtick fence's info string holds no backtick) passes the new cases and fails that test; tried 2026-12-01 and reverted. Decide which failure is cheaper (a hidden heading after a rare inline span, or an unprotected citation boundary) before changing `fenced_spans`; if the rule changes, rewrite that test as the new contract.
 - **Origin:** left as separate work when BACKLOG #308 (the fence-scanner relocation) shipped; carried here when its temporary handoff was retired, 2026-11-13.
+
+### A failed failure-receipt write can replace a `run` step's real result
+
+- **Files:** `plan_tool/launcher.py` (`run_step`'s `_record_step_failure_receipt`
+  calls in `run` mode), `tests/test_launcher.py`.
+- **Symptom:** when writing a `model_failure_receipt` to the run log raises
+  `OSError`, the error propagates out of `run_step`. The operator sees a log
+  write error instead of the step's failure and its way forward. Checked in code
+  2026-12-03; not observed in a real run. Step-scoped reconcile calls catch the
+  error and warn.
+- **Fix:** catch `OSError` from the receipt write in `run` mode and warn, as the
+  reconcile calls do. The receipt builder's `ValueError`s still propagate.
+- **Approach:** direct.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced
+- **Origin:** 2026-12-03, drafting the step-scoped reconcile receipt seed, whose
+  scope fence kept `run`-mode behavior unchanged.
 
 ## ROADMAP
 

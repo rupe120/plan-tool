@@ -30,6 +30,7 @@ rather than a duplicate that would have to stub the claude subprocess:
 from __future__ import annotations
 
 import argparse
+import functools
 import json as _json
 import subprocess
 from datetime import datetime, timezone
@@ -63,6 +64,7 @@ from plan_tool.branch_ownership import BranchClassification, Tier
 from plan_tool.locator import PlanToolContext
 from plan_tool.parser import parse_plan
 from plan_tool.plan_merge_guard import NO_REMOTE, MergeCheck
+from plan_tool.run_log import read_run_events
 
 
 def _sweep_args(**overrides) -> argparse.Namespace:
@@ -2779,3 +2781,50 @@ class TestRunAllSweep:
             main(["run", "feature", "--all", "--detail-grade", "jira"])
         assert exc.value.code == 2
         assert "unrecognized arguments: --detail-grade jira" in capsys.readouterr().err
+
+
+@pytest.mark.integration
+def test_reconcile_code_failed_call_leaves_one_receipt_and_saves_no_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The real command hands its own run log to the real ``run_step``."""
+    from plan_tool.cli import main
+
+    plan_path = tmp_path / "plan.md"
+    plan_path.write_text(
+        "---\ntitle: P\nstatus: in-progress\npriority: low\nsteps:\n"
+        "  - id: 1\n    title: t\n    files: [foo.py]\n    status: current\n---\n",
+        encoding="utf-8",
+    )
+    plan_before = plan_path.read_bytes()
+    (tmp_path / "foo.py").write_text("x\n", encoding="utf-8")
+    (tmp_path / ".git").mkdir()
+    manifest = tmp_path / "m.json"
+    manifest.write_text('{"plans": ["plan.md"]}\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    prompts: list[str] = []
+
+    def stub(prompt: str) -> tuple[int, str]:
+        prompts.append(prompt)
+        return (3, "boom SECRET-MARKER\n")
+
+    # ``run_step`` binds its invoker default at definition time.
+    monkeypatch.setattr(
+        "plan_tool.cli.reconcile.run_step",
+        functools.partial(launcher.run_step, invoker=stub),
+    )
+
+    rc = main(["--manifest", str(manifest), "reconcile-code", "plan"])
+
+    assert rc == 3
+    assert len(prompts) == 1
+    assert "step 1 exited with code 3; plan unchanged." in capsys.readouterr().err
+    [log_path] = (tmp_path / ".plan-tool" / "runs" / "plan").glob("*.jsonl")
+    [receipt] = [
+        e for e in read_run_events(log_path) if e["event"] == "model_failure_receipt"
+    ]
+    assert receipt["reason"] == "invoke"
+    assert not list(tmp_path.rglob("*-run-reconcile.json"))
+    assert plan_path.read_bytes() == plan_before
+    assert "SECRET-MARKER" not in log_path.read_text(encoding="utf-8")

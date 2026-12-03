@@ -290,7 +290,7 @@ lens exists to produce; keep it in sync as entries land or are added):
   audit mode — complements the stochastic sampler), **#175** (jira-readiness
   deterministic checks in `jira --lint` / `validate` — HEAD-anchor
   verification and frontmatter↔detail footprint coherence, no model call), and the run-log coverage
-  arc **#176** / **#177** (three verbs spend Claude with no log at all;
+  arc **#176** / **#177** (four verbs spend Claude with no log at all;
   `create`'s slug call precedes its own log; an unsinked call now warns once
   per process naming its call site, so the remaining gaps announce themselves),
   **#295** (give `Recommendation` a confidence signal distinct from severity,
@@ -5068,10 +5068,10 @@ working straight down the tiers.
   left is the staged-file hook, scoped to `plan_tool/`; clearing the 14 test
   errors is optional follow-up.
 
-**#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`)**
+**#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`, `reconcile-plan --refresh`)**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
-- **What:** these three spend Claude and open no run log at all — no cost
+- **What:** these four spend Claude and open no run log at all — no cost
   record, no `in-flight.json`, nothing in `plan-tool runs list`. Verified
   empirically against every saved log in this repo: the only `run_start`
   commands ever recorded are `run`, `completeness`, `detail`, `create`,
@@ -5080,6 +5080,11 @@ working straight down the tiers.
   Statically, `cli/jira_cmd.py` and `cli/annotate_cmd.py` contain no
   `RunLogWriter` reference; the standalone `reconcile-plan-walk` likewise.
   (`merge` logs now: `command="merge"` in `cli/authoring.py`.) `annotate` is one call per file, so a batch run multiplies it.
+  `reconcile-plan --refresh` (checked 2026-12-03) opens no log even when it
+  finds drift and reconciles: `cmd_review` calls `refresh_plan` before any log
+  exists and passes no `run_logger`, though `refresh_plan` accepts one. Its
+  comment calling this a no-Claude path holds only for the no-drift case.
+  A logger attached here also gives the call its `model_failure_receipt`.
 - **Why:** an unlogged verb is invisible to the whole observability surface —
   `runs list` / `runs diff` / `runs profile`, the in-flight "is it hung?"
   recipe in RUNBOOK, and any cost attribution. The 2026-07 purity-scan
@@ -5092,20 +5097,21 @@ working straight down the tiers.
   `_audit_sink` rather than re-deriving it (moving them to a shared leaf is
   a judgment call for whoever takes this — see Allowed reorganization).
 - **Scope contract:**
-  - **Outcome:** each of the three verbs writes one run log per invocation,
-    with its Claude calls recorded under a named phase.
+  - **Outcome:** each of the four verbs writes one run log per invocation that
+    may spend Claude, with its Claude calls recorded under a named phase.
   - **In scope:** `plan_tool/cli/jira_cmd.py`, `plan_tool/cli/annotate_cmd.py`,
-    `cmd_review_walk` in
+    `cmd_review_walk` and
+    the `--refresh` branch of `cmd_review` in
     `plan_tool/cli/review_cmd.py`; their tests.
   - **Out of scope / Non-goals:** #177 (the slug pre-log ordering), the
     already-satisfied `run` phase attribution, adding new run-log *event kinds* or
     fields; changing `DATA_CONTRACT.md`; any orchestrator signature change
     (bind the sink at the command level, as `741fdf6` did).
   - **Allowed behavior changes:** a `.plan-tool/runs/<slug>/` log appears for
-    these three verbs. Nothing else — no output, rc, or prompt changes.
+    these four verbs. Nothing else — no output, rc, or prompt changes.
   - **Allowed reorganization:** promoting `_run_logged_audit` / `_audit_sink`
     out of `review_cmd.py` into a shared CLI leaf **is** permitted here,
-    since two of the three callers live in other modules and importing from
+    since two of the callers live in other modules and importing from
     `review_cmd` would create a new edge between command modules. Smallest
     move only: the two helpers, no adjacent refactor.
   - **Verification:** per verb, one test asserting `run_start`'s `command`,
@@ -5126,10 +5132,11 @@ working straight down the tiers.
   sink at the command level moves its site to `CALLER_BOUND_SITES`.
   `reconcile-plan-walk`'s model-call site is in no list yet; add it to
   `CALLER_BOUND_SITES` when its bind lands.
-- **Effort:** small — three mechanical wrappers against a settled pattern.
+- **Effort:** small — mechanical wrappers against a settled pattern. `--refresh`
+  also needs its log to open only on drift, not on the no-drift path.
 - **Approach:** `direct` — the design question was answered by `741fdf6`;
-  what's left is applying it three times.
-- **Quality:** `audit-coverage` — makes the spend of three verbs observable at
+  what's left is applying it four times.
+- **Quality:** `audit-coverage` — makes the spend of four verbs observable at
   all, which is the precondition for diagnosing anything about them.
 - **Origin:** 2026-07-28, logging-gap audit run after the empty-response
   entry in `BUG_BACKLOG.md` proved only measurable once `8b7615c` added

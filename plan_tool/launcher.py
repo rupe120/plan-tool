@@ -1667,12 +1667,17 @@ def selected_reconcile_plan_fingerprint_changed(plan_path: Path, expected: str) 
         return True
 
 
-# ``model_failure_receipt`` reasons ``run`` emits; DATA_CONTRACT.md lists them.
+# ``model_failure_receipt`` reasons ``run_step`` emits; DATA_CONTRACT.md lists them.
 REASON_INVOKE = "invoke"
 REASON_NO_EDITS_APPLIED = "no-edits-applied"
 REASON_TEST_AUTHORING_GATE = "test-authoring-gate"
 REASON_TEST_GATE = "test-gate"
 REASON_GATE = "gate"
+# Reconcile modes only (they also emit ``REASON_INVOKE``).
+REASON_INVOKER_RAISED = "invoker-raised"
+REASON_MALFORMED_FINDINGS = "malformed-findings"
+
+RECONCILE_RECEIPT_MODES = frozenset({"detail-reconcile", "run-reconcile"})
 
 
 def _record_step_failure_receipt(
@@ -1705,6 +1710,32 @@ def _record_step_failure_receipt(
         response_sha256=sidecar.digest,
         sidecar_result=sidecar,
     )
+
+
+def _record_reconcile_failure_receipt(
+    run_logger: Optional["RunLogWriter"],
+    *,
+    mode: str,
+    plan_path: Path,
+    step: Step,
+    reason: str,
+    reply: str,
+) -> None:
+    """Best-effort receipt for a reconcile call; no-op in every other mode."""
+    if mode not in RECONCILE_RECEIPT_MODES:
+        return
+    if (
+        getattr(run_logger, "slug", None) is None
+        or getattr(run_logger, "run_id", None) is None
+    ):
+        return
+    try:
+        _record_step_failure_receipt(
+            run_logger, plan_path=plan_path, step=step, reason=reason, reply=reply,
+        )
+    except OSError as exc:
+        # Diagnostics must never replace the reconcile's real result.
+        print(f"warning: could not record model failure receipt: {exc}", file=sys.stderr)
 
 
 @spawn_cwd_from_repo_root
@@ -1984,6 +2015,10 @@ def run_step(
                         outcome="error",
                         step_id=step.id,
                     )
+                _record_reconcile_failure_receipt(
+                    run_logger, mode=mode, plan_path=plan_path, step=step,
+                    reason=REASON_INVOKER_RAISED, reply="",
+                )
                 raise
             # Consult ``stats.is_error`` from the terminal ``result``
             # envelope: a claude run that completed the subprocess
@@ -2035,6 +2070,11 @@ def run_step(
         else:
             reason = f"{backend_name} exited with code {exit_code}"
         handle.fail(elapsed, reason)
+        _record_reconcile_failure_receipt(
+            run_logger, mode=mode, plan_path=plan_path, step=step,
+            reason=REASON_INVOKE,
+            reply=_invoker_stats(invoker).final_text or stdout,
+        )
         if mode in MUTATING_MODES:
             _record_step_failure_receipt(
                 run_logger,
@@ -2055,6 +2095,13 @@ def run_step(
     handle.complete(elapsed, len(stdout.encode("utf-8")))
 
     if mode not in MUTATING_MODES:
+        # Judged on the returned ``stdout``; ``final_text`` only picks the kept reply.
+        if not findings_output_is_valid(stdout):
+            _record_reconcile_failure_receipt(
+                run_logger, mode=mode, plan_path=plan_path, step=step,
+                reason=REASON_MALFORMED_FINDINGS,
+                reply=_invoker_stats(invoker).final_text or stdout,
+            )
         return RunResult(
             step_id=step.id,
             exit_code=0,

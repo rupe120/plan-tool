@@ -45,12 +45,15 @@ referenced here instead of duplicated:
 from __future__ import annotations
 
 import argparse
+import functools
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
+from plan_tool import launcher
 from plan_tool.cli import (
+    main,
     ReusableReconcile,
     _ask_reuse_saved_detail_reconcile,
     _ask_reuse_saved_run_reconcile,
@@ -76,7 +79,7 @@ from plan_tool.review_persistence import (
     load_review,
     save_review,
 )
-from plan_tool.run_log import RunLogWriter
+from plan_tool.run_log import RunLogWriter, read_run_events
 
 # A far-future ``created_at`` makes ``_format_relative_age`` bail to the raw
 # ISO string (its ``secs < 0`` guard), so every age token in the wording
@@ -1278,3 +1281,55 @@ class TestSelectedRunReconcilePreflight:
         with pytest.raises(LauncherError, match=r"step 1.*999") as exc_info:
             _read_selected_run_reconcile_detail(plan_path, plan, step, repo)
         assert not isinstance(exc_info.value, DetailFormatError)
+
+
+@pytest.mark.integration
+def test_detail_reconcile_unusable_reply_leaves_one_receipt_and_keeps_report_and_exit_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real command hands its own run log to the real ``run_step``."""
+    plan_path = tmp_path / "plan.md"
+    plan_path.write_text(
+        "---\ntitle: P\nstatus: in-progress\npriority: low\nsteps:\n"
+        "  - id: 1\n    title: t\n    files: [foo.py]\n    status: current\n---\n",
+        encoding="utf-8",
+    )
+    plan_before = plan_path.read_bytes()
+    (tmp_path / "foo.py").write_text("x\n", encoding="utf-8")
+    (tmp_path / ".git").mkdir()
+    manifest = tmp_path / "m.json"
+    manifest.write_text('{"plans": ["plan.md"]}\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    reply = "no findings block SECRET-MARKER\n"
+    prompts: list[str] = []
+
+    def stub(prompt: str) -> tuple[int, str]:
+        prompts.append(prompt)
+        return (0, reply)
+
+    # ``run_step`` binds its invoker default at definition time.
+    monkeypatch.setattr(
+        "plan_tool.cli.reconcile.run_step",
+        functools.partial(launcher.run_step, invoker=stub),
+    )
+
+    rc = main(
+        ["--manifest", str(manifest), "detail", "plan", "--reconcile", "--step", "1"]
+    )
+
+    assert rc == 0
+    assert len(prompts) == 1
+    [log_path] = (tmp_path / ".plan-tool" / "runs" / "plan").glob("*.jsonl")
+    [receipt] = [
+        e for e in read_run_events(log_path) if e["event"] == "model_failure_receipt"
+    ]
+    assert receipt["reason"] == "malformed-findings"
+    assert receipt["sidecar_path"].startswith(".plan-tool/parse-failures/_run/plan/")
+    assert (tmp_path / receipt["sidecar_path"]).read_text(encoding="utf-8") == reply
+    [report] = (tmp_path / "plan-details" / "plan" / "reports").glob(
+        "*-detail-reconcile.json"
+    )
+    assert load_review(report).outcome_evidence_valid is False
+    assert plan_path.read_bytes() == plan_before
+    assert "SECRET-MARKER" not in log_path.read_text(encoding="utf-8")
