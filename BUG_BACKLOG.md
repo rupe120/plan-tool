@@ -115,8 +115,8 @@ Durable re-open conditions for retired items are recorded in
 
 - **Files:** `plan_tool/roadmap.py` (`_materialize_plan_seed`), the annotate
   orchestrators, the owners of the open reconcile calls (`plan_tool/review.py`
-  `review_plan_full`, `plan_tool/launcher.py` `run_all_done_steps` and
-  `apply_finding`, `plan_tool/refresh.py` `refresh_plan`,
+  `review_plan_full`, `plan_tool/launcher.py` `run_all_done_steps`,
+  `_run_deep_for_step` and `apply_finding`, `plan_tool/refresh.py` `refresh_plan`,
   `plan_tool/cli/reconcile.py` `_run_auto_reconcile_on_drift`,
   `plan_tool/cli/completeness_phases.py`), the owners of the uncovered completeness paths
   (`plan_tool/detail.py` `_cached_purity_findings`, `plan_tool/launcher.py`
@@ -171,6 +171,8 @@ Durable re-open conditions for retired items are recorded in
     (`review.review_plan_full`; the CLI's run log is not passed in);
   - `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases,
     including `--rollup` (`launcher.run_all_done_steps`; no logger passed);
+  - the per-bullet calls of `verify-all --rollup --deep`
+    (`launcher._run_deep_for_step`);
   - `reconcile-plan --refresh` (`refresh_plan` is called with no logger);
   - the drift auto-reconcile inside `completeness-audit --iterate`
     (`cli/completeness_phases.py` through
