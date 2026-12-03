@@ -25,7 +25,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/reconcile-model-failure-receipts/01-have-plan-tool-launcher-py-run-step.md
-  status: current
+  status: done
   description: 'Have `plan_tool/launcher.py:run_step` record a `model_failure_receipt`
     for the two reconcile modes, `detail-reconcile` and `run-reconcile`, and leave
     every other mode alone. Use `run`''s naming: `phase="claude_call"`, `attempt=1`,
@@ -57,16 +57,16 @@ steps:
     in the JSONL; a raised invoker gives `invoker-raised` / `no-response` and the
     same exception still reaches the caller; an exit-0 reply with no usable block
     gives `malformed-findings`; a valid block or `_(none)_` gives no receipt; an empty
-    reply gives `no-response` and no sidecar file, both for a non-zero exit and for an
-    exit-0 `malformed-findings` call; a forced sidecar `OSError`
-    gives `write-failed` with byte count and digest kept; a receipt-write `OSError`
-    still returns the same `RunResult`; no logger, or a logger missing `slug`/`run_id`,
-    gives no sidecar and no receipt; and a non-mutating, non-reconcile mode such as
-    `check` gives none. In every case assert that `RunResult` matches what the same
-    input returns without receipts. The existing `run` receipt tests must stay unchanged
-    and green, and one test must pin that an exit-0 `run` call with no findings block
-    still records no `malformed-findings` receipt. Removing the emission, or moving
-    it ahead of the sidecar write, has to turn a test red.'
+    reply gives `no-response` and no sidecar file, both for a non-zero exit and for
+    an exit-0 `malformed-findings` call; a forced sidecar `OSError` gives `write-failed`
+    with byte count and digest kept; a receipt-write `OSError` still returns the same
+    `RunResult`; no logger, or a logger missing `slug`/`run_id`, gives no sidecar
+    and no receipt; and a non-mutating, non-reconcile mode such as `check` gives none.
+    In every case assert that `RunResult` matches what the same input returns without
+    receipts. The existing `run` receipt tests must stay unchanged and green, and
+    one test must pin that an exit-0 `run` call with no findings block still records
+    no `malformed-findings` receipt. Removing the emission, or moving it ahead of
+    the sidecar write, has to turn a test red.'
 - id: 2
   intent: Show that each reconcile command's real run log receives the receipt while
     its verdict, saved report and exit code stay the same.
@@ -81,6 +81,7 @@ steps:
   depends_on_notes:
     1: the reconcile-mode receipt emission in `run_step` that these CLI tests observe
   detail: docs/implementation-plans/plan-details/reconcile-model-failure-receipts/02-one-end-end-test-per-reconcile.md
+  status: current
   description: Add one end-to-end test per reconcile direction, using a stubbed invoker
     and no live model call, showing that the CLI path's own run log gets the receipt
     and that nothing else the command produces changes. For `detail --reconcile` (`plan_tool/cli/reconcile.py:_run_detail_reconcile_path`,
@@ -122,22 +123,23 @@ steps:
     of `run_step`, `phase: claude_call`, `attempt: 1`, reasons `invoke` / `invoker-raised`
     / `malformed-findings`, and the sidecar path `.plan-tool/parse-failures/_run/<run-log-slug>/`,
     and the coverage rule (any call in these modes with a run logger writes the receipt
-    into that run log, whichever command started it, so a `create` or `detail` log can
-    hold one; a call with no run logger writes none; state the rule, not a list of
-    commands), and that an empty reply on any reason is `no-response` with no sidecar (unlike
-    the completeness producer, which keeps a zero-byte sidecar for an empty exit-0
-    reply), and that a runner failure the production invoker catches is recorded
-    as `invoke` with the error text in the sidecar, not as `invoker-raised` (state it
-    in `DATA_CONTRACT.md` and `RUNBOOK.md`). Add one reconcile entry to the `model_failure_receipt` producer list in `docs/OPERATIONS.md`
-    and one to the receipt-reading passage in `RUNBOOK.md`, near the existing `detail`/`create`/completeness
-    lines. Read the reason spellings and path off the landed code, which wins if it
-    disagrees with this plan. Add a `changelog.d/` fragment naming the change. Update
-    the `BUG_BACKLOG.md` entry "Model-backed commands do not share one complete terminal
-    failure receipt" (not promoted to Jira): add a dated shipped-slice line for step-scoped
-    reconcile; narrow only the reconcile wording in `Files`, `Symptom`, `Remaining
-    slices`, the `**Status:**` line and the Route/Readiness triage note to the reconcile
-    model calls that the plan''s Out of scope lists as excluded (every one of them;
-    that list is the authority); keep every other still-open producer (seed materialization,
+    into that run log, whichever command started it, so a `create` or `detail` log
+    can hold one; a call with no run logger writes none; state the rule, not a list
+    of commands), and that an empty reply on any reason is `no-response` with no sidecar
+    (unlike the completeness producer, which keeps a zero-byte sidecar for an empty
+    exit-0 reply), and that a runner failure the production invoker catches is recorded
+    as `invoke` with the error text in the sidecar, not as `invoker-raised` (state
+    it in `DATA_CONTRACT.md` and `RUNBOOK.md`). Add one reconcile entry to the `model_failure_receipt`
+    producer list in `docs/OPERATIONS.md` and one to the receipt-reading passage in
+    `RUNBOOK.md`, near the existing `detail`/`create`/completeness lines. Read the
+    reason spellings and path off the landed code, which wins if it disagrees with
+    this plan. Add a `changelog.d/` fragment naming the change. Update the `BUG_BACKLOG.md`
+    entry "Model-backed commands do not share one complete terminal failure receipt"
+    (not promoted to Jira): add a dated shipped-slice line for step-scoped reconcile;
+    narrow only the reconcile wording in `Files`, `Symptom`, `Remaining slices`, the
+    `**Status:**` line and the Route/Readiness triage note to the reconcile model
+    calls that the plan''s Out of scope lists as excluded (every one of them; that
+    list is the authority); keep every other still-open producer (seed materialization,
     annotate and the uncovered completeness paths) listed where it appears today;
     record step-scoped reconcile as shipped in the `**Status:**` line; keep the `Remaining
     follow-ups`, `Not this effort`, `Approach` and `Seed` lines. Do not remove the
