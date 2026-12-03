@@ -81,7 +81,7 @@ steps:
   depends_on_notes:
     1: the reconcile-mode receipt emission in `run_step` that these CLI tests observe
   detail: docs/implementation-plans/plan-details/reconcile-model-failure-receipts/02-one-end-end-test-per-reconcile.md
-  status: current
+  status: done
   description: Add one end-to-end test per reconcile direction, using a stubbed invoker
     and no live model call, showing that the CLI path's own run log gets the receipt
     and that nothing else the command produces changes. For `detail --reconcile` (`plan_tool/cli/reconcile.py:_run_detail_reconcile_path`,
@@ -117,6 +117,7 @@ steps:
     2: end-to-end confirmation that both directions ship, which justifies the shipped-slice
       line
   detail: docs/implementation-plans/plan-details/reconcile-model-failure-receipts/03-document-reconcile-producer-close-out.md
+  status: current
   description: 'Document the reconcile producer and close out the backlog slice. In
     `DATA_CONTRACT.md` § `ModelFailureReceipt`, add one reconcile producer paragraph
     shaped like the `run` and completeness ones: modes `detail-reconcile` and `run-reconcile`
