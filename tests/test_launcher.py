@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -14,6 +15,8 @@ from datetime import datetime, timezone
 from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES, STRICT_MISSES_LENIENT_CATCHES
 from plan_tool import claude_errors, parse_plan
 from plan_tool.parser import parse_plan_text
+from plan_tool.backend import ClaudeRunStats
+from plan_tool.run_log import RunLogWriter, read_run_events
 from plan_tool import launcher as _launcher
 from plan_tool.launcher import (
     EscalateResult,
@@ -2847,6 +2850,298 @@ class TestRunStepPostFlight:
         assert result.done is True
         err = capsys.readouterr().err
         assert "[no edits applied]" not in err
+
+
+_USABLE_REPLY = "## Findings\n- HIGH: drift in foo.py\n"
+
+
+class _IdentityOverrideLogger:
+    """Delegates to a real writer but reports one identity field as missing."""
+
+    def __init__(self, writer, missing: str) -> None:
+        self._writer = writer
+        setattr(self, missing, None)
+
+    def __getattr__(self, name: str):
+        return getattr(self._writer, name)
+
+
+def _replying(rc: int, stdout: str, **stats):
+    def invoker(_prompt: str) -> tuple[int, str]:
+        return (rc, stdout)
+
+    if stats:
+        invoker._last_stats = ClaudeRunStats(**stats)  # type: ignore[attr-defined]
+    return invoker
+
+
+def _raising(exc: BaseException):
+    def invoker(_prompt: str) -> tuple[int, str]:
+        raise exc
+
+    return invoker
+
+
+def _writer(tmp_path: Path) -> RunLogWriter:
+    return RunLogWriter.start(
+        repo_root=tmp_path, slug="plan", command="run", argv=["run", "plan"]
+    )
+
+
+def _receipts(writer: RunLogWriter) -> list:
+    return [
+        e
+        for e in read_run_events(writer.log_path)
+        if e["event"] == "model_failure_receipt"
+    ]
+
+
+def _sidecar_files(tmp_path: Path) -> list:
+    return list((tmp_path / ".plan-tool" / "parse-failures").rglob("*.txt"))
+
+
+@pytest.mark.parametrize("mode", ["detail-reconcile", "run-reconcile"])
+class TestRunStepReconcileFailureReceipts:
+    def _plan(self, tmp_path: Path) -> Path:
+        return TestRunStepPostFlight()._setup(tmp_path)
+
+    def _run(self, tmp_path: Path, mode: str, invoker, logger=None):
+        """Run with a logger and assert the result matches an unlogged call."""
+        plan = self._plan(tmp_path)
+        writer = _writer(tmp_path)
+        expected = run_step(plan, repo_root=tmp_path, mode=mode, invoker=invoker)
+        result = run_step(
+            plan, repo_root=tmp_path, mode=mode, invoker=invoker,
+            run_logger=logger(writer) if logger else writer,
+        )
+        assert result == expected
+        return writer
+
+    @pytest.mark.parametrize(
+        "rc, stats", [(3, {}), (127, {}), (0, {"is_error": True})]
+    )
+    def test_reconcile_nonzero_exit_records_invoke_with_reply_in_sidecar_not_jsonl(
+        self, tmp_path: Path, mode: str, rc: int, stats: dict
+    ) -> None:
+        reply = "boom SECRET-MARKER\n"
+        writer = self._run(tmp_path, mode, _replying(rc, reply, **stats))
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoke"
+        assert (receipt["phase"], receipt["attempt"]) == ("claude_call", 1)
+        assert receipt["response_bytes"] == len(reply.encode())
+        assert receipt["response_sha256"] == hashlib.sha256(reply.encode()).hexdigest()
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["sidecar_path"].startswith(".plan-tool/parse-failures/_run/plan/")
+        assert (tmp_path / receipt["sidecar_path"]).read_text(encoding="utf-8") == reply
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("rc, reason", [(3, "invoke"), (0, "malformed-findings")])
+    def test_reconcile_sidecar_keeps_final_text_over_verbose_stdout(
+        self, tmp_path: Path, mode: str, rc: int, reason: str
+    ) -> None:
+        writer = self._run(
+            tmp_path, mode, _replying(rc, "tool chatter\n", final_text="final\n")
+        )
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == reason
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == "final\n"
+
+    def test_reconcile_raised_invoker_records_no_response_and_reraises_same_exception(
+        self, tmp_path: Path, mode: str
+    ) -> None:
+        plan = self._plan(tmp_path)
+        writer = _writer(tmp_path)
+        error = RuntimeError("SECRET-MARKER")
+
+        with pytest.raises(RuntimeError) as caught:
+            run_step(
+                plan, repo_root=tmp_path, mode=mode, invoker=_raising(error),
+                run_logger=writer,
+            )
+
+        assert caught.value is error
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize(
+        "reply", ["no heading here\n", "## Findings\n- a bullet with no severity\n"]
+    )
+    def test_reconcile_exit_zero_without_usable_findings_records_malformed_findings(
+        self, tmp_path: Path, mode: str, reply: str
+    ) -> None:
+        writer = self._run(tmp_path, mode, _replying(0, reply))
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "malformed-findings"
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == reply
+
+    @pytest.mark.parametrize(
+        "stdout, final_text, reasons",
+        [
+            (_USABLE_REPLY, "unusable\n", []),
+            ("unusable\n", _USABLE_REPLY, ["malformed-findings"]),
+        ],
+    )
+    def test_reconcile_validity_is_judged_on_returned_stdout_not_final_text(
+        self, tmp_path: Path, mode: str, stdout: str, final_text: str, reasons: list
+    ) -> None:
+        writer = self._run(tmp_path, mode, _replying(0, stdout, final_text=final_text))
+
+        assert [r["reason"] for r in _receipts(writer)] == reasons
+
+    @pytest.mark.parametrize("reply", [_USABLE_REPLY, "## Findings\n_(none)_\n"])
+    def test_reconcile_usable_findings_block_records_no_receipt(
+        self, tmp_path: Path, mode: str, reply: str
+    ) -> None:
+        writer = self._run(tmp_path, mode, _replying(0, reply))
+
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    @pytest.mark.parametrize("rc, reason", [(3, "invoke"), (0, "malformed-findings")])
+    def test_reconcile_empty_reply_is_no_response_without_sidecar_file(
+        self, tmp_path: Path, mode: str, rc: int, reason: str
+    ) -> None:
+        writer = self._run(tmp_path, mode, _replying(rc, ""))
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == reason
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+
+    def test_reconcile_sidecar_write_error_records_write_failed_keeping_identity(
+        self, tmp_path: Path, mode: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def fail(*_args, **_kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr("plan_tool.model_response_sidecar.durable_write_bytes", fail)
+        writer = self._run(tmp_path, mode, _replying(3, "boom"))
+
+        [receipt] = _receipts(writer)
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt["response_bytes"] == 4
+        assert receipt["response_sha256"] == hashlib.sha256(b"boom").hexdigest()
+        assert receipt.get("sidecar_path") is None
+
+    def test_reconcile_sidecar_is_on_disk_before_receipt_is_written(
+        self, tmp_path: Path, mode: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        seen: list = []
+        original = RunLogWriter.model_failure_receipt
+
+        def spy(self, **kwargs):
+            seen.append([p.read_text(encoding="utf-8") for p in _sidecar_files(tmp_path)])
+            original(self, **kwargs)
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", spy)
+        run_step(
+            self._plan(tmp_path), repo_root=tmp_path, mode=mode,
+            invoker=_replying(3, "boom"), run_logger=_writer(tmp_path),
+        )
+
+        assert seen == [["boom"]]
+
+    def test_reconcile_receipt_write_oserror_warns_and_keeps_real_result(
+        self, tmp_path: Path, mode: str, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        def fail(self, **_kwargs):
+            raise OSError("log unwritable")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", fail)
+
+        for invoker in (_replying(3, "boom"), _replying(0, "unusable")):
+            self._run(tmp_path, mode, invoker)
+            err = capsys.readouterr().err
+            assert "warning: could not record model failure receipt" in err
+
+        error = RuntimeError("runner died")
+        with pytest.raises(RuntimeError) as caught:
+            run_step(
+                self._plan(tmp_path), repo_root=tmp_path, mode=mode,
+                invoker=_raising(error), run_logger=_writer(tmp_path),
+            )
+        assert caught.value is error
+
+    def test_reconcile_receipt_value_error_is_not_swallowed(
+        self, tmp_path: Path, mode: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A builder ``ValueError`` is an invariant failure, not a write failure."""
+        def fail(self, **_kwargs):
+            raise ValueError("bad receipt")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", fail)
+        with pytest.raises(ValueError, match="bad receipt"):
+            run_step(
+                self._plan(tmp_path), repo_root=tmp_path, mode=mode,
+                invoker=_replying(3, "boom"), run_logger=_writer(tmp_path),
+            )
+
+    @pytest.mark.parametrize("missing", [None, "repo_root", "slug", "run_id"])
+    def test_reconcile_without_logger_or_run_identity_writes_nothing(
+        self, tmp_path: Path, mode: str, missing: Optional[str]
+    ) -> None:
+        if missing is None:
+            writer = _writer(tmp_path)
+            run_step(
+                self._plan(tmp_path), repo_root=tmp_path, mode=mode,
+                invoker=_replying(3, "boom"),
+            )
+        else:
+            writer = self._run(
+                tmp_path, mode, _replying(3, "boom"),
+                logger=lambda w: _IdentityOverrideLogger(w, missing),
+            )
+
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+
+class TestRunStepReceiptModeBoundary:
+    @pytest.mark.parametrize(
+        "invoker",
+        [_replying(3, "boom"), _replying(0, "unusable"), _raising(RuntimeError("x"))],
+        ids=["nonzero", "unusable", "raised"],
+    )
+    def test_non_reconcile_review_mode_records_no_receipt(
+        self, tmp_path: Path, invoker
+    ) -> None:
+        writer = _writer(tmp_path)
+        try:
+            run_step(
+                TestRunStepPostFlight()._setup(tmp_path), repo_root=tmp_path,
+                mode="check", invoker=invoker, run_logger=writer,
+            )
+        except RuntimeError:
+            pass
+
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    def test_run_mode_exit_zero_without_findings_block_records_no_malformed_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        """``run`` replies carry no findings block, so a green step is silent."""
+        def edit(_prompt: str) -> tuple[int, str]:
+            (tmp_path / "foo.py").write_text("changed\n", encoding="utf-8")
+            return (0, "## Summary\nedited\n")
+
+        writer = _writer(tmp_path)
+        result = run_step(
+            TestRunStepPostFlight()._setup(tmp_path), repo_root=tmp_path,
+            invoker=edit, run_logger=writer,
+        )
+
+        assert result.done is True
+        assert _receipts(writer) == []
 
 
 _CREATES_PLAN = """---
