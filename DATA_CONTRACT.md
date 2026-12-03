@@ -1105,6 +1105,24 @@ reply is kept as a zero-byte sidecar. This producer catches and warns on an
 `OSError` from the run-log write; the receipt builder's invariant `ValueError`s
 still propagate.
 
+**Step-scoped reconcile emits this receipt** from `run_step` in modes
+`detail-reconcile` and `run-reconcile`, with `phase: "claude_call"`,
+`attempt: 1`, and the sidecar under
+`.plan-tool/parse-failures/_run/<run-log-slug>/`. Its `reason` values are
+`invoke` (non-zero exit, including an `is_error` result), `invoker-raised` (the
+invoker itself raised; there is no reply) and `malformed-findings` (an exit-0
+reply without a usable findings block, per `findings_output_is_valid`). A runner
+failure that the production `shell_invoker` catches is recorded as `invoke`, not
+`invoker-raised`: it returns exit 1 with the error text as stdout, so the sidecar
+holds that error text rather than a model reply. Any call in these two modes with
+a run logger writes the receipt into that run log, whichever command started it,
+so a `create` or `detail` run log can hold one. A call with no run logger, or a
+logger missing its repository root or run identity, writes none. An empty reply
+on any reason is `no-response` with no sidecar file, unlike the completeness
+producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
+`OSError` while recording the receipt prints a warning and leaves the reconcile
+result unchanged.
+
 Every sidecar above holds the model's final reply unfiltered (the whole stream
 when no final text was captured), which can contain credential-shaped text. It is
 local operator evidence; a caller that surfaces it must filter it first.

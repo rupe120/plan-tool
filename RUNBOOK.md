@@ -2141,6 +2141,17 @@ does not print `reason` or `sidecar_path`; read them from the run's JSONL (`grep
 model_failure_receipt .plan-tool/runs/<slug>/<run-id>.jsonl`), and when
 `sidecar_path` is present, read the reply there.
 
+A failed or unusable step-scoped reconcile call (`detail-reconcile` or
+`run-reconcile` mode) also emits a `model_failure_receipt`, with no
+`parse_failure` row. Its reason is `invoke`, `invoker-raised` or
+`malformed-findings`, and its sidecars are under
+`.plan-tool/parse-failures/_run/<run-log-slug>/`. Any such call with a run logger
+writes into that run log, whichever command started it; a call with no run
+logger writes none, and `reconcile-plan`'s own audit call writes none. A runner
+failure that the production invoker catches appears as `invoke`, with the error
+text in the sidecar. An empty reply has no sidecar. Read `reason` and
+`sidecar_path` from the JSONL as for the completeness receipt above.
+
 ### 5. Clean up when you're done
 
 Run logs accumulate; 30 days is the recommended retention cliff

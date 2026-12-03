@@ -6,7 +6,7 @@ intent: Every `detail --reconcile` and `reconcile-code` (`run --reconcile`) mode
   `model_failure_receipt` in the run log, backed by the shared sidecar owner. The
   reconcile's verdict, saved report, walk, `[REDIRECT]` lines and exit code stay exactly
   as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -117,7 +117,7 @@ steps:
     2: end-to-end confirmation that both directions ship, which justifies the shipped-slice
       line
   detail: docs/implementation-plans/plan-details/reconcile-model-failure-receipts/03-document-reconcile-producer-close-out.md
-  status: current
+  status: done
   description: 'Document the reconcile producer and close out the backlog slice. In
     `DATA_CONTRACT.md` § `ModelFailureReceipt`, add one reconcile producer paragraph
     shaped like the `run` and completeness ones: modes `detail-reconcile` and `run-reconcile`
