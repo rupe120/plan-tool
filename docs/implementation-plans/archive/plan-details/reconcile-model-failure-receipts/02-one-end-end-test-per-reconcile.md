@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-03 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 2 — Prove both reconcile commands put the failure receipt in their own run log
 
 <!-- plan-tool:detail-format-version: 1 -->
