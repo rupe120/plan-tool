@@ -799,7 +799,6 @@ revisions 1 and 2.
 
 1. Merge PR #363 once its pipeline is green.
 2. `plan-tool sweep` after the merge.
-3. File or decline the three unfiled items under "After this slice" before this section is retired.
 
 ### Execution record
 
@@ -824,4 +823,7 @@ The plan owns these; they are listed so a reviewer sees them before raising one.
 ### After this slice
 
 - The remaining producers are on the source entry; read it rather than a copy here. `annotate` needs a run log first (BACKLOG #176), and seed materialization is roadmap-owned.
-- Seen while drafting the seed and **not filed**: a failed receipt write in `run` mode propagates and can change the command's outcome; `run` mode falls back to a made-up slug when a logger has no run identity; `reconcile-plan --refresh` spends a model call with no run log, and BACKLOG #176/#177 do not list it (the source entry now tracks its missing receipt, not the missing log). File them or decline them before this section is retired.
+- Items seen while drafting the seed, settled 2026-12-03:
+  - A failed receipt write in `run` mode: filed in `BUG_BACKLOG.md`.
+  - `reconcile-plan --refresh` has no run log: added to BACKLOG #176.
+  - `run` mode's made-up slug when a logger has no run identity: **declined**. The fallback is in `_record_step_failure_receipt`; a `RunLogWriter` carries both values, so no normal run is known to reach it. Reopen if a real caller passes a logger without them.
