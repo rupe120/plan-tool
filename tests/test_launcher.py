@@ -3042,10 +3042,7 @@ class TestRunStepReconcileFailureReceipts:
             original(self, **kwargs)
 
         monkeypatch.setattr(RunLogWriter, "model_failure_receipt", spy)
-        run_step(
-            self._plan(tmp_path), repo_root=tmp_path, mode=mode,
-            invoker=_replying(3, "boom"), run_logger=_writer(tmp_path),
-        )
+        self._run(tmp_path, mode, _replying(3, "boom"))
 
         assert seen == [["boom"]]
 
@@ -3114,15 +3111,19 @@ class TestRunStepReceiptModeBoundary:
     def test_non_reconcile_review_mode_records_no_receipt(
         self, tmp_path: Path, invoker
     ) -> None:
+        plan = TestRunStepPostFlight()._setup(tmp_path)
         writer = _writer(tmp_path)
-        try:
-            run_step(
-                TestRunStepPostFlight()._setup(tmp_path), repo_root=tmp_path,
-                mode="check", invoker=invoker, run_logger=writer,
-            )
-        except RuntimeError:
-            pass
 
+        def outcome(logger):
+            try:
+                return run_step(
+                    plan, repo_root=tmp_path, mode="check", invoker=invoker,
+                    run_logger=logger,
+                )
+            except RuntimeError as exc:
+                return exc
+
+        assert outcome(writer) == outcome(None)
         assert _receipts(writer) == []
         assert not _sidecar_files(tmp_path)
 
@@ -3130,16 +3131,23 @@ class TestRunStepReceiptModeBoundary:
         self, tmp_path: Path
     ) -> None:
         """``run`` replies carry no findings block, so a green step is silent."""
-        def edit(_prompt: str) -> tuple[int, str]:
-            (tmp_path / "foo.py").write_text("changed\n", encoding="utf-8")
-            return (0, "## Summary\nedited\n")
+        def run(root: Path, logger):
+            def edit(_prompt: str) -> tuple[int, str]:
+                (root / "foo.py").write_text("changed\n", encoding="utf-8")
+                return (0, "## Summary\nedited\n")
 
-        writer = _writer(tmp_path)
-        result = run_step(
-            TestRunStepPostFlight()._setup(tmp_path), repo_root=tmp_path,
-            invoker=edit, run_logger=writer,
-        )
+            return run_step(
+                TestRunStepPostFlight()._setup(root), repo_root=root,
+                invoker=edit, run_logger=logger,
+            )
 
+        logged_root, plain_root = tmp_path / "logged", tmp_path / "plain"
+        logged_root.mkdir()
+        plain_root.mkdir()
+        writer = _writer(logged_root)
+        result = run(logged_root, writer)
+
+        assert result == run(plain_root, None)
         assert result.done is True
         assert _receipts(writer) == []
 
