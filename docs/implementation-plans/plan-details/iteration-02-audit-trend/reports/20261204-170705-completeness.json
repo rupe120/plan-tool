@@ -1,0 +1,118 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-02-audit-trend",
+  "plan_path": "docs/implementation-plans/2-iteration-02-audit-trend.md",
+  "created_at": "2026-12-04T17:07:05Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "765be32544b1fe22e6a7618b8325c3ad4b77f3c6a07702f3ee20af8a83912c91",
+  "code_fingerprint": {
+    "docs/how-to/pipeline/audit.md": "a364c8fe3d2f3322d3e429f5f226e883b71e43a9d71774a111c326bf90deba92",
+    "plan_tool/cli/completeness_cmd.py": "53ee9f6724e5010ed5acb60e33ee7db4e2f4af2d65695aa4e7f46a8dc879d8d9",
+    "plan_tool/cli/completeness_phases.py": "e882e458d8b627703adae4160dfe5d93f6818dc37fc6617bbcc48da2e39807a9",
+    "plan_tool/convergence_diagnosis.py": "5b4841635782b23f6d9ab1e9fe1740d4a832e76f333186c074e08fddcc3af4e9",
+    "tests/cli/test_completeness_cmd.py": "68304780a8022874827cecc36d6e8e850eefd3e764586024c0500e45abe49e62",
+    "tests/test_convergence_diagnosis.py": "2a14a9d02c05727b954af212743097cd1820366f9859595be9a24a95ff50b086"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md": "5210dfb4c1a5be9c43099338bcf8c93de2874b5de34f2627c1afb8e4294058b4",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md": "2154d5317ab8460c6ead0921a3280d002dab787352ef91a5f0a8f2e3dc4bad7a",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md": "5f687f78c19d7ef0f186e3cb85d0403980bde9d89f7ddfb5c8e33e0fb3fcae56"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 02 Audit Trend\n\n`iteration-02-audit-trend` \u00b7 generated 2026-12-04T17:07:05Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[trend-sidecar-loading]` [confidence: limited]: Step 1 (`Calculate the audit trend by revision`), Implementation \u2192 \u201cRead one prior inventory,\u201d calls for a separate per-file decoding and recovery loop. `plan_tool/convergence_diagnosis.py:_load_saved_review_paths()` already accepts an explicit path list, uses `load_review()`, and retains unreadable entries as `None`. The detail\u2019s non-scalar-version case already takes that path because `load_review()` checks `_SUPPORTED_SCHEMA_VERSIONS` before processing role metadata and raises `ReviewLoadError`. Step 1 still needs to distinguish an absent directory from a failed enumeration, but a second decoding loop duplicates the behavior that supplies the partial-history signal used by step 2 (`Show the revision trend when an audit finishes`) and documented by step 3 (`Document how to read the audit revision trend`).\n  - Fix: Keep inventory status and filename filtering in the trend reader, reuse the existing per-file loader for the resulting paths, and retain the malformed-sidecar regression case.\n- MEDIUM `[trend-threshold-qualification]` [confidence: limited]: The counted-revision threshold has no precedence rule when a readable final\u2019s recorded qualification and coverage disagree. `plan_tool/review_persistence.py:load_review()` validates those fields separately, so a final can load with `qualified_result.coverage=\"confirmed\"` and a valid `audit_coverage` that records both a conforming pass and a malformed pass. The plan\u2019s Architecture says to use the owning final\u2019s qualification, while step 1 (`Calculate the audit trend by revision`), Implementation \u2192 \u201cKeep count availability distinct from threshold eligibility,\u201d excludes incomplete samples. Steps 2 (`Show the revision trend when an audit finishes`) and 3 (`Document how to read the audit revision trend`) carry both rules into saved history and audit-only replay. The same final could therefore move the outlook from `too-early` to `open` under one reading and leave it at `too-early` under another.\n\n  Architecture \u2192 \u201cRevision status\u201d\n  ```\n  Read qualification from the final result\n  represented by the row.\n  ```\n\n  Architecture \u2192 \u201cIncomplete or budget-limited results\u201d\n  ```\n  - **Incomplete or budget-limited results** are shown and marked, and do not count\n    toward the three-result window.\n  ```\n  - Fix: Define threshold eligibility to require both the owning final\u2019s recorded qualification and compatible coverage evidence, preserve available counts when a conforming sample and current revision support them, and cover conflicting evidence in saved history and audit-only replay.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 02 Audit Trend\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-d6a012a8",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1 (`Calculate the audit trend by revision`), Implementation \u2192 \u201cRead one prior inventory,\u201d calls for a separate per-",
+      "body": "Step 1 (`Calculate the audit trend by revision`), Implementation \u2192 \u201cRead one prior inventory,\u201d calls for a separate per-file decoding and recovery loop. `plan_tool/convergence_diagnosis.py:_load_saved_review_paths()` already accepts an explicit path list, uses `load_review()`, and retains unreadable entries as `None`. The detail\u2019s non-scalar-version case already takes that path because `load_review()` checks `_SUPPORTED_SCHEMA_VERSIONS` before processing role metadata and raises `ReviewLoadError`. Step 1 still needs to distinguish an absent directory from a failed enumeration, but a second decoding loop duplicates the behavior that supplies the partial-history signal used by step 2 (`Show the revision trend when an audit finishes`) and documented by step 3 (`Document how to read the audit revision trend`).",
+      "suggested_action": "Keep inventory status and filename filtering in the trend reader, reuse the existing per-file loader for the resulting paths, and retain the malformed-sidecar regression case.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "trend-sidecar-loading",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-9c84fe6c",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The counted-revision threshold has no precedence rule when a readable final\u2019s recorded qualification and coverage disagr",
+      "body": "The counted-revision threshold has no precedence rule when a readable final\u2019s recorded qualification and coverage disagree. `plan_tool/review_persistence.py:load_review()` validates those fields separately, so a final can load with `qualified_result.coverage=\"confirmed\"` and a valid `audit_coverage` that records both a conforming pass and a malformed pass. The plan\u2019s Architecture says to use the owning final\u2019s qualification, while step 1 (`Calculate the audit trend by revision`), Implementation \u2192 \u201cKeep count availability distinct from threshold eligibility,\u201d excludes incomplete samples. Steps 2 (`Show the revision trend when an audit finishes`) and 3 (`Document how to read the audit revision trend`) carry both rules into saved history and audit-only replay. The same final could therefore move the outlook from `too-early` to `open` under one reading and leave it at `too-early` under another.\n\n  Architecture \u2192 \u201cRevision status\u201d\n  ```\n  Read qualification from the final result\n  represented by the row.\n  ```\n\n  Architecture \u2192 \u201cIncomplete or budget-limited results\u201d\n  ```\n  - **Incomplete or budget-limited results** are shown and marked, and do not count\n    toward the three-result window.\n  ```",
+      "suggested_action": "Define threshold eligibility to require both the owning final\u2019s recorded qualification and compatible coverage evidence, preserve available counts when a conforming sample and current revision support them, and cover conflicting evidence in saved history and audit-only replay.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "trend-threshold-qualification",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "c2c9e79f4a59542ff80a83690c6e7cddd635e831c5419d5575d652548ed47472",
+    "detail_bundle_digest": "7e834762b4a6334dc1049db134f8ceb5f79833dd583c4e1bc6b7de65d9e62985",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md",
+        "state": "present",
+        "digest": "5210dfb4c1a5be9c43099338bcf8c93de2874b5de34f2627c1afb8e4294058b4"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md",
+        "state": "present",
+        "digest": "2154d5317ab8460c6ead0921a3280d002dab787352ef91a5f0a8f2e3dc4bad7a"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md",
+        "state": "present",
+        "digest": "5f687f78c19d7ef0f186e3cb85d0403980bde9d89f7ddfb5c8e33e0fb3fcae56"
+      }
+    ],
+    "source_seed_digest": "004b9446ab51a32f66acecdbe98df0fd08c0b937cea271f9c781386e624121c8",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}
