@@ -128,7 +128,9 @@ steps:
     yet to start. Pass the same request into a tail audit that does start, since the
     tail's direct call to completeness otherwise loses the parent lifecycle. Keep
     the normal summary and residual commit, and print a resume command that preserves
-    the written body and reaches unfinished work. Preserve existing authorized overwrites,
+    the written body and reaches unfinished work. Continue detail when bodies
+    remain. When only the automatic audit remains, including a stop during
+    that audit, resume with standalone completeness-audit --iterate. Preserve existing authorized overwrites,
     orphan and collision archives, split migration and rollback, and checkpoint cleanup
     for work that ran. Skip those operations for work the stop bypasses. Cover an
     in-round request, a request between steps or before the tail, and a request during
@@ -152,12 +154,18 @@ steps:
     iterative split and merge runs that own a stop request, from before stale
     cleanup through command exit. Dry-run and one-shot routes retain their existing
     behavior. Test refusal of an overlapping command while an active request exists.
-    Split checks the request between replacement detail files. Merge checks before
+    Split checks the request
+    at the end of each detail round and between replacement detail files. Merge checks before
     the plan rewrite. Once the fold starts, complete the first merged detail body
     with every folded member as input, and preserve normal cleanup for completed
     work. This is one authoring unit. Check at its successful boundary before
-    another detail round. After a requested stop, the next invocation starts from
-    the completed output and follows the ordinary audit route. Verify continuation
+    another detail round. At a stop before the rewrite, resume the original structural command. After
+    a published split with replacement bodies still missing, continue detail
+    for the resulting plan. When the structural rewrite and authoring are
+    complete and only the audit remains, resume with standalone
+    completeness-audit --iterate. Never replay the structural command after
+    its rewrite. Verify these three continuation states and a split stopped
+    during a detail round. Also verify continuation
     with a folded source that occupies the new body's canonical path, failure
     reporting, and headless stop behavior after a completed split or merge unit.
     Keep existing previews, confirmations, rewrites, renumbering, archive and
@@ -175,8 +183,8 @@ steps:
   - 3
   - 6
   description: Update docs/ITERATION.md with a headless example that touches the printed
-    request path and waits for the command to exit. Describe the supported commands,
-    how long a stop can take, stale-file handling, what edits are kept, how to resume,
+    request path and waits for the command to exit. Use the existing headless command form, including --yes where applicable.
+    Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume,
     and the exit status including --fail-on-findings. Add a changelog fragment naming
     the feature. Verify the example and command guidance against the covered CLI behavior.
 ---
@@ -209,7 +217,10 @@ headless.
   round would finish naturally. Actual failures retain their existing outcome.
   A merge fold and its first merged detail body form one unit once the fold starts.
   When the request is honored, any remaining authoring or automatic audit belongs
-  to a later invocation.
+  to a later invocation. Before a structural rewrite, continue with the
+  original command. After publication, continue the resulting plan's
+  unfinished detail bodies. If only the completeness audit remains,
+  run the standalone iterative audit.
 - A request made after the path is printed is honored at the next successful
   boundary. The active command holds exclusive ownership before it clears a
   stale request, while it runs, and through exit. Reuse the repository mutation
@@ -221,7 +232,9 @@ headless.
 ## Scope guardrails
 
 - No model call is added.
-- No command waits for input, and nothing needs a terminal.
+- Requesting and honoring a stop requires no input or terminal. Existing
+  confirmations remain available on their current interactive routes. Use
+  non-TTY input or `--yes` for headless execution.
 - Only the request file for the command's own plan is ever deleted.
 
 ## Audit guardrails
