@@ -46,7 +46,9 @@ steps:
     show only the current unavailable row and count zero revisions.
     If history cannot be enumerated, mark it unavailable and use the current
     result. If an enumerated historical completeness sidecar is unreadable,
-    mark history partial and retain the eligible readable rows.
+    mark history partial and retain the eligible readable rows. Distinguish
+    a missing reports directory from an existing location that cannot be
+    enumerated in the trend reader, preserving other readers' behavior.
     Pick converged only from the current run's clean or advisory-only headline, then
     too-early below three counted revisions, then open. The outlook supplies
     context for the existing verdict's next action. Audit-only replay counts
@@ -91,7 +93,8 @@ steps:
     Extend the existing class-marked CLI integration coverage for iterate and non-iterate
     runs in text and JSON, including replay, incomplete and mixed-revision output,
     a single current row on a terminal plan-quota stop, unsampled results,
-    unavailable or partial history, including an existing non-directory report
+    quota stops both before and after a usable sample, unavailable or partial
+    history, including an existing non-directory report
     location, replay with differing current checks
     or a revision that changes during replay, context-only edits,
     and unchanged next steps, halt, and --fail-on-findings results. A report error that already
@@ -109,7 +112,7 @@ steps:
   description: Update the audit how-to with the text and JSON output, what counts
     as a distinct revision and how incomplete, stale, or unavailable evidence
     appears, including partial versus unavailable history, the unavailable row
-    for an unsampled invocation, and why
+    for an unsampled invocation, when an incomplete result shows counts, and why
     historical reports without attributable evidence
     do not appear as revision rows. Explain that the existing audit verdict
     determines the next action for too-early and open. Preserve its
@@ -141,7 +144,7 @@ three or more runs (`convergence_diagnosis.py:_series_verdict`).
 
 ## Architecture
 
-Settled by the owner: no pause or prompt, no model call, works headless.
+The trend runs headless and adds no pause, prompt, or model call.
 
 - **Series.** One result per pair of audited plan and detail digests, for the stage just audited,
   ending with the current run. Bare and detail are separate. Replaying or
@@ -159,7 +162,10 @@ Settled by the owner: no pause or prompt, no model call, works headless.
   toward the three-result window.
 - **Count availability.** A revision identifier alone does not establish
   findings evidence. With no usable sample, counts are unavailable even
-  when the revision is known. A usable sample can yield zero findings.
+  when the revision is known. A usable sample is a conforming conceptual
+  sample with findings evidence and can yield zero findings. An incomplete
+  result with a usable sample and a current revision shows its available
+  counts but remains excluded from the threshold.
 - **Revision status.** When an audited revision is stale or cannot be confirmed
   current at finalization, the trend shows the run with unavailable counts and
   excludes it from the window. Read qualification from the final result
@@ -194,7 +200,8 @@ Settled by the owner: no pause or prompt, no model call, works headless.
 - No model call is added.
 - The trend gates nothing: no exit code, `--fail-on-findings` or
   `has_blocking_findings` reads it.
-- No command waits for input.
+- Trend computation and output add no input or prompt. Existing replay
+  prompt behavior is preserved.
 
 ## Audit guardrails
 
@@ -244,6 +251,8 @@ exit codes are unchanged.
   still delivers the existing audit result and exit status.
 - A quota stop before any usable sample shows unavailable counts in text
   and JSON, even when the sampled revision can be identified.
+- A quota stop after a usable sample with current revision evidence shows
+  the counts and remains excluded from the window.
 - An unsampled result does not select history. Audit-only replay shows the
   selected final's counts and qualification. Iterative replay uses the new
   final's qualification, both live and in later history, within the same
