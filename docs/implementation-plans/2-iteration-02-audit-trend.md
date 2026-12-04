@@ -42,12 +42,14 @@ steps:
     Use the history from before the final report save and
     append the current result from memory. Without a sampled stage and revision,
     show only the current unavailable row and count zero revisions.
-    If history cannot be read, mark it
-    unavailable and project the current result using the same evidence rules.
+    If history cannot be enumerated, mark it unavailable and use the current
+    result. If an enumerated historical completeness sidecar is unreadable,
+    mark history partial and retain the eligible readable rows.
     Pick converged only from the current run's clean or advisory-only headline, then
     too-early below three counted revisions, then open. The outlook supplies
-    context for the existing verdict's next action. Audit-only replay keeps
-    the selected saved audit's finding dispositions. Add unit tests for all three
+    context for the existing verdict's next action. Audit-only replay counts
+    the selected saved audit's full finding set with its saved dispositions.
+    Add unit tests for all three
     outlooks, repeated and replayed revisions, equal counts on distinct revisions,
     stage separation, mixed-revision finalization, and missing or incomplete evidence.
 - id: 2
@@ -66,8 +68,9 @@ steps:
     so the current invocation enters the trend only from its in-memory result.
     Show the trend when finalization returns an audit result. Pass the current run's
     sampled revision, stage, coverage, revision status, final finding set, and
-    existing headline directly to the calculation. Carry the selected saved
-    audit's dispositions for audit-only replay. Share the final
+    existing headline directly to the calculation. For audit-only replay,
+    project counts from the selected saved report. Current checks still drive
+    the existing audit verdict. Share the final
     sidecar's finding selection in the reporting phase so live and saved counts agree.
     A disk reload alone misses audit-only reuse and runs whose sidecar is withheld
     or cannot be written. Print the counts and outlook at the end of the human-readable
@@ -78,7 +81,8 @@ steps:
     or input to gates or exit codes. Keep edit_drift and the convergence command unchanged.
     Extend the existing class-marked CLI integration coverage for iterate and non-iterate
     runs in text and JSON, including replay, incomplete and mixed-revision output,
-    a single current row on a terminal plan-quota stop, unsampled results, unavailable history,
+    a single current row on a terminal plan-quota stop, unsampled results,
+    unavailable or partial history, replay with differing current checks,
     and unchanged next steps, halt, and --fail-on-findings results. A report error that already
     ends the command keeps its existing behavior.
 - id: 3
@@ -93,7 +97,8 @@ steps:
   - 2
   description: Update the audit how-to with the text and JSON output, what counts
     as a distinct revision and how incomplete, stale, or unavailable evidence
-    appears, including the unavailable row for an unsampled invocation and why
+    appears, including partial versus unavailable history, the unavailable row
+    for an unsampled invocation, and why
     historical reports without attributable evidence
     do not appear as revision rows. Explain that the existing audit verdict
     determines the next action for too-early and open, including a fresh
@@ -133,18 +138,20 @@ Settled by the owner: no pause or prompt, no model call, works headless.
 - **Historical evidence.** A historical artifact needs a trusted stage and
   revision to appear in the series. A Markdown-only report supplies neither.
 - **Counts.** Per result, open findings by severity, counting the same kinds of
-  finding for saved and current results. Audit-only replay preserves the
-  selected saved audit's finding dispositions. Fresh final results use their
-  own dispositions.
+  finding for saved and current results. Audit-only replay counts the selected
+  saved audit's full finding set with its saved dispositions. Fresh final
+  results use their own findings and dispositions.
 - **Incomplete or budget-limited results** are shown and marked, and do not count
   toward the three-result window.
 - **Revision status.** When an audited revision is stale or cannot be confirmed
   current at finalization, the trend shows the run with unavailable counts and
   excludes it from the window. The same rule applies to live results and to
   saved results using their status at the time they were written.
-- **Unavailable history.** Mark a failed history read as unavailable and
-  display the available evidence from the current run. The failed read does
-  not change the audit output contract or exit behavior.
+- **History availability.** If enumeration fails, mark history unavailable and
+  display the current run's evidence. If a historical completeness sidecar in
+  an otherwise readable inventory cannot be read, mark history partial and
+  use the eligible readable rows. A readable inventory with no eligible rows
+  shows empty history. These states do not change the audit verdict or exit.
 - **Unsampled result.** When no sampled stage or revision is available, show
   only the current row with unavailable counts and count zero revisions.
 - **Outlook**, first match wins:
@@ -211,8 +218,10 @@ exit codes are unchanged.
   shows unavailable counts and does not advance the trend window.
 - A Markdown-only current run appears once, at the end. A failed history read
   still delivers the existing audit result and exit status.
-- An unsampled result does not select history. Audit-only replay preserves
-  the selected audit's finding dispositions in the trend.
+- An unsampled result does not select history. Audit-only replay shows the
+  selected saved audit's finding counts even when current checks differ.
+- An unreadable historical sidecar yields a partial-history indication in text
+  and JSON while eligible readable rows remain in the series.
 - `converged` appears only when the run's own headline certifies it.
 - A `changelog.d` fragment names the change.
 
