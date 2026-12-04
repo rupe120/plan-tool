@@ -9,11 +9,12 @@ from __future__ import annotations
 import difflib
 import json
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from types import MappingProxyType
-from typing import Callable, Iterable, Mapping, Optional
+from typing import Callable, Iterable, Mapping, Optional, Sequence
 
 from plan_tool.convergence import (
     CONCEPTUAL_SOURCES,
@@ -38,9 +39,13 @@ from plan_tool.review_persistence import (
     COMPLETENESS_SIDECAR_SUFFIX,
     ReviewLoadError,
     SavedReview,
+    audit_coverage_qualifies_sample,
     list_report_artifacts,
     list_saved_reviews,
     load_review,
+    normalize_audit_coverage,
+    normalize_audit_revision,
+    normalize_audit_stage,
     plan_reports_dir,
     project_audit_coverage,
     sampler_checkpoint_path,
@@ -723,6 +728,168 @@ def load_report_history(
         plan_path=str(plan_path),
         runs=snapshots,
     )
+
+
+@dataclass(frozen=True)
+class AuditTrendHistory:
+    finals: tuple[SavedReview, ...]
+    availability: str
+
+
+@dataclass(frozen=True)
+class AuditTrendEvidence:
+    stage: str | None
+    revision: dict[str, object] | None
+    coverage: dict[str, object] | None
+    qualification: Mapping[str, object] | None
+    findings: Sequence[Recommendation] | None
+    annotations: Mapping[str, Annotation]
+
+    @classmethod
+    def from_saved_final(cls, review: SavedReview) -> AuditTrendEvidence:
+        return cls(
+            stage=review.audit_stage,
+            revision=review.audit_revision,
+            coverage=review.audit_coverage,
+            qualification=review.qualified_result,
+            findings=review.recommendations,
+            annotations=review.annotations,
+        )
+
+
+@dataclass(frozen=True)
+class AuditTrendRow:
+    revision: tuple[str, str] | None
+    severity_counts: dict[str, int] | None
+    counted: bool
+    incomplete: bool
+    budget_limited: bool
+
+
+@dataclass(frozen=True)
+class AuditTrend:
+    rows: tuple[AuditTrendRow, ...]
+    history_availability: str
+    counted_revisions: int
+    outlook: str
+
+
+def load_audit_trend_history(plan_path: Path) -> AuditTrendHistory:
+    """Capture the saved finals before the current report is written."""
+    reports_dir = plan_reports_dir(plan_path)
+    try:
+        inventory = tuple(reports_dir.iterdir())
+    except FileNotFoundError:
+        availability = "unavailable" if reports_dir.is_symlink() else "empty"
+        return AuditTrendHistory((), availability)
+    except OSError:
+        return AuditTrendHistory((), "unavailable")
+
+    finals: list[tuple[datetime, str, SavedReview]] = []
+    partial = False
+    for path in inventory:
+        if not path.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
+            continue
+        try:
+            review = load_review(path)
+        except (ReviewLoadError, TypeError, ValueError, RecursionError):
+            partial = True
+            continue
+        if review.kind != "completeness" or not _is_final_report_role(review):
+            continue
+        created_at = _parse_saved_created_at(review.created_at)
+        if created_at is not None:
+            finals.append((created_at, path.name, review))
+    finals.sort(key=lambda item: (item[0], item[1]))
+    availability = "partial" if partial else ("available" if finals else "empty")
+    return AuditTrendHistory(tuple(review for _, _, review in finals), availability)
+
+
+def _audit_trend_revision(evidence: AuditTrendEvidence) -> tuple[str, str] | None:
+    stage = normalize_audit_stage(evidence.stage)
+    revision = normalize_audit_revision(evidence.revision)
+    if stage is None or revision is None:
+        return None
+    if (
+        evidence.qualification is not None
+        and evidence.qualification.get("stage") != stage
+    ):
+        return None
+    return str(revision["plan_digest"]), str(revision["detail_bundle_digest"])
+
+
+def _audit_trend_row(
+    evidence: AuditTrendEvidence,
+    revision: tuple[str, str] | None,
+    *,
+    fresh: bool,
+) -> AuditTrendRow:
+    qualification = evidence.qualification or {}
+    current = (
+        revision is not None
+        and fresh
+        and qualification.get("revision_status") == "current"
+    )
+    coverage = normalize_audit_coverage(evidence.coverage) or {}
+    budget_limited = coverage.get("budget_limited") is True
+    counted = current and qualification.get("coverage") == "confirmed"
+    counts = None
+    if (
+        current
+        and coverage.get("conforming_pass_count", 0) > 0
+        and evidence.findings is not None
+    ):
+        counts = dict(Counter(
+            rec.severity
+            for rec in evidence.findings
+            if not _is_resolved_in_run(evidence.annotations.get(rec.id))
+        ))
+    incomplete = (
+        counts is None
+        or not counted
+        or not audit_coverage_qualifies_sample(coverage)
+        or budget_limited
+    )
+    return AuditTrendRow(revision, counts, counted, incomplete, budget_limited)
+
+
+def build_audit_trend(
+    history: AuditTrendHistory,
+    current: AuditTrendEvidence,
+    *,
+    current_headline: str,
+    live_revision_current: bool,
+) -> AuditTrend:
+    """Use the evidence owner's qualification and the invocation's headline."""
+    current_revision = _audit_trend_revision(current)
+    current_row = _audit_trend_row(current, current_revision, fresh=live_revision_current)
+    retained: dict[tuple[str, str], AuditTrendEvidence] = {}
+    availability = "unavailable"
+    if current_revision is not None:
+        for review in history.finals:
+            if review.audit_stage != current.stage:
+                continue
+            evidence = AuditTrendEvidence.from_saved_final(review)
+            revision = _audit_trend_revision(evidence)
+            if revision is not None and revision != current_revision:
+                retained.pop(revision, None)
+                retained[revision] = evidence
+        availability = history.availability
+        if availability == "available" and not retained:
+            availability = "empty"
+
+    rows = tuple(
+        _audit_trend_row(evidence, revision, fresh=True)
+        for revision, evidence in retained.items()
+    ) + (current_row,)
+    counted_revisions = sum(row.counted for row in rows)
+    if current_headline in {"clean", "advisory-only"}:
+        outlook = "converged"
+    elif counted_revisions < 3:
+        outlook = "too-early"
+    else:
+        outlook = "open"
+    return AuditTrend(rows, availability, counted_revisions, outlook)
 
 
 def _merge_collapse_annotations(
