@@ -38,6 +38,8 @@ The audit guide explains final qualification and saved reports. A revision trend
 
 ## Implementation
 
+For equal recorded report times, use the sidecar filename in ascending lexical order as the secondary key. Use the same ordering to choose the latest final and to order the retained historical rows.
+
 The normalized top-level `SavedReview.audit_stage` establishes saved stage attribution. A nested stage alone is insufficient, and a conflicting nested stage invalidates attribution.
 
 For an unsampled result, report history as unavailable without selecting a series. Only unparseable candidates named with `COMPLETENESS_SIDECAR_SUFFIX` can flag partial history. Readable candidates still have to pass completeness kind and final-role checks.
