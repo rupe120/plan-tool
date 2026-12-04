@@ -64,7 +64,7 @@ Step 1 makes `--json` runs save the final report. Confirm these points against t
 - "Every non-JSON ordinary final run writes…" must cover both kinds of run. Name the exception that a reused audit under audit-only writes nothing new.
 - "One exception: a non-JSON terminal Cursor plan-quota stop…" must drop "non-JSON".
 - "In the ordinary (non-JSON) report" must not suggest that a `--json` run has no report. One way: say that the grouped report has this layout, and that `--json` prints the payload instead.
-- Next to the saved-report paragraph, state the clean-tree risk, the unchanged `--commit` behavior and the reuse note in a sentence or two, with a link to `how-to/pipeline/audit.md`.
+- Next to the saved-report paragraph, state the clean-tree risk, the unchanged `--commit` behavior and the reuse note in a sentence or two, with a relative link to the audit how-to.
 
 **Changelog fragment**
 
