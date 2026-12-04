@@ -96,16 +96,20 @@ steps:
     concept rewrites and eligible concept-sidecar removal, manifest rewrites, replacement
     archives and their source deletions and rollback, detail-bundle moves, source-chain
     archival and normalized artifact cleanup. Keep worksheet output and branch rollback
-    on their current paths. Test a held destination marker on fresh create, a held
+    on their current paths. Protect the split-proposal worksheet destination
+    before a permitted overwrite of a Git-backed plan. Test a held archive
+    destination marker before publication even for a plan with no detail bundle.
+    Test a held destination marker on fresh create, a held
     replacement or source marker before any archive or publication, and reuse of the
     marker through finalization. If a supported target cannot be covered with the
     existing marker, surface that scope decision before changing the protocol.
 - id: 4
-  intent: Keep plan archives and annotation reports from racing with other plan writers.
+  intent: Keep plan archives, annotation reports, and per-plan lessons from racing with other plan writers.
   files:
   - plan_tool/cli/app.py
   - plan_tool/cli/manifest.py
   - plan_tool/cli/annotate_cmd.py
+  - plan_tool/cli/lessons_cmd.py
   - tests/cli/test_app_lock.py
   complexity: medium
   change_type: feature
@@ -114,7 +118,8 @@ steps:
   depends_on_notes:
     1: Provides the shared checkout marker for the archive commands' resolved paths.
   description: Apply the same guard to withdraw, sweep and annotate, which
-    select paths outside the common resolver. Protect every Git checkout whose
+    select paths outside the common resolver. Cover both ends of each archive,
+    including a destination in a different checkout. Protect every Git checkout whose
     plan or plan artifacts the invocation can write, before its first write.
     For sweep, take the project marker for modes that can write project state,
     and the checkout markers for all selected plans eligible for archival by
@@ -129,7 +134,12 @@ steps:
     destination that can overwrite a Git-backed plan, including destinations
     in a different checkout. Cover the entire batch before the first output
     or archive write. Preserve output and overwrite rules, archive moves and
-    manifest changes. Test held markers on each route, including report-only
+    manifest changes. For lessons consolidate --apply, acquire the owning plan
+    checkout markers for all selected per-plan lessons before any rewrite.
+    Match the plan marker held by run and retain the existing diff-only and
+    project-level behavior. Test that a held marker on a later plan prevents
+    the batch from rewriting earlier lessons. Test held archive destination
+    markers on each archive route, including archives without details. Test held markers on each route, including report-only
     with duplicate archival, annotate with a later source or output destination
     locked, and sweep when a candidate completes or reopens before acquisition.
     Include manifest pruning without archives and verify that a held target
@@ -179,7 +189,8 @@ the same plan** in `BUG_BACKLOG.md`. Remove its entry when the fix ships.
 
 - Derive the common lock from the resolved plan file's containing Git
   worktree. For publication or replacement, account for the worktrees of
-  the plan paths the command will write or move.
+  both ends of every archive or move and any destination that can overwrite a
+  plan. Per-plan artifact rewrites also hold the owning plan's marker.
 - Use the existing exclusive mutation marker and CLI lock lifetime. Acquire
   the common marker before the first plan or artifact mutation and hold it
   through final writes and commits. Keep discovery-root locks wherever they
