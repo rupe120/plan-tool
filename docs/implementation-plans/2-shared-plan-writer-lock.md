@@ -133,7 +133,12 @@ steps:
     can switch branches, acquire the marker for the checkout Git will switch,
     including when the invoking project root is nested within it. Keep that
     marker through rollback and exit. Test that a held outer checkout marker
-    prevents even the first switch. Keep worksheet output on its current path. Protect the split-proposal worksheet destination
+    prevents even the first switch. Resolve publication and replacement
+    targets and acquire every applicable marker before branch disambiguation
+    can create or switch a branch or write a binding. A held publication
+    marker leaves the original checkout, branch list and bindings intact.
+    Test this with a create that would otherwise disambiguate its branch.
+    Keep worksheet output on its current path. Protect the split-proposal worksheet destination
     before a permitted overwrite of a Git-backed plan. Test a held archive
     destination marker before publication even for a plan with no detail bundle.
     Test a held destination marker on fresh create, a held
@@ -169,7 +174,11 @@ steps:
     and the checkout markers for all selected plans eligible for archival by
     mode, including optional duplicates, regardless of their initial status.
     After acquisition, reload ordinary archive candidates and classify their
-    current completion state. A reopened plan stays in place, and a newly
+    current completion state. In either mode that archives duplicates,
+    recheck duplicate eligibility using current plan and manifest evidence
+    under the applicable markers. If the evidence changes, leave the
+    candidate in place. Test a candidate that ceases to be a duplicate after
+    discovery. A reopened plan stays in place, and a newly
     completed plan can move only under its held checkout marker. Complete
     acquisition before commit preparation, manifest pruning, or any archive
     move. Make CLI lock dispatch treat report-only with duplicate archival
@@ -326,8 +335,8 @@ A locked outer checkout blocks a nested-view writer of the same plan, and the re
 - Both discovery views contend for the same existing marker when they resolve
   the same Git-backed plan, and the refused invocation leaves its artifacts
   untouched.
-- Sweep uses completion state read under the held checkout markers and
-  checks that prune candidates are still absent under the applicable markers.
+- Sweep checks completion, duplicate eligibility and prune-candidate
+  absence using current state under the applicable markers.
   It acquires those markers before touching plans, the manifest, or commit
   preparation files. Dry runs and report-only without duplicate
   archival remain read-only.
