@@ -138,9 +138,9 @@ recurring findings. It builds on 01.
 
 Real convergence work spans many separate invocations: in this repository's saved
 reports (measured 2026-12-04, approximate), 47 of 103 plans ran the bare-plan
-audit more than three times and 45 of 93 the detail-grounded audit. No command
-states the trend; `plan-tool convergence` reports `converging` for any series of
-three or more runs (`convergence_diagnosis.py:_series_verdict`).
+audit more than three times and 45 of 93 the detail-grounded audit. The
+existing convergence command can flag churn across two audits. A severity
+breakdown for each distinct audited revision is still missing.
 
 ## Architecture
 
@@ -192,6 +192,7 @@ The trend runs headless and adds no pause, prompt, or model call.
   shows empty history. These states do not change the audit verdict or exit.
 - **Unsampled result.** When no sampled stage or revision is available, show
   only the current row with unavailable counts and count zero revisions.
+  Report history as unavailable because this invocation cannot select a series.
   For audit-only replay the selected final must supply the stage.
 - **Outlook**, first match wins:
 

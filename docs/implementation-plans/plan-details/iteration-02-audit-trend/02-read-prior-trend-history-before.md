@@ -42,6 +42,8 @@ Every `completeness-audit` invocation that returns an audit result shows open fi
 
 ## Implementation
 
+For an unsampled result, report history as unavailable without selecting a series. Only unparseable candidates named with `COMPLETENESS_SIDECAR_SUFFIX` can flag partial history. Readable candidates still have to pass completeness kind and final-role checks.
+
 Check that a qualified current row with null `confirmation_kind` advances the threshold. Audit-only replay of a final with conflicting saved stage fields shows only the unavailable current row, and preserves the original reuse decision.
 
 **Invocation boundary.** Compute and emit the trend only for a standalone `completeness-audit` invocation. The parent-owned completeness tails invoked by `detail`, `split`, and `merge` retain their existing presentation. Pass that distinction explicitly at the shared finalizer boundary.
