@@ -128,7 +128,12 @@ steps:
     model, and sampling settings. Include --no-reuse-audit to bypass final
     report reuse while keeping sampler checkpoint restoration available.
     Verify the printed headless command resumes from the saved pass with
-    unchanged inputs and an older reusable final also present. Preserve completed
+    unchanged inputs and an older reusable final also present when sampling
+    still has a pass to run. If the stopped pass naturally completes sampling,
+    keep the final sample and normal terminal checkpoint cleanup. Do not
+    advertise resuming a terminal sampler. Give guidance from the saved
+    result for remaining audit work, or a fresh audit if the verdict needs one.
+    Cover both cases for standalone and parent-owned audits. Preserve completed
     findings and edits, and use the time-budget exit behavior, including exit 1 with
     --fail-on-findings. An unfinished sample must not qualify as a completed audit. Once a stop
     is honored, finalization uses only completed work and starts neither a
@@ -207,9 +212,11 @@ steps:
   - 5
   description: Carry the same request through each supported structural command and its
     authoring and audit phases. Use the existing repository mutation lock for
-    iterative split and merge runs that own a stop request, from before stale
-    cleanup through command exit. Dry-run, one-shot, and structural-only --no-detail routes retain their
-    existing behavior and do not own a stop request. Test refusal of an overlapping command while an active request exists.
+    split and merge when they write, including one-shot and structural-only
+    --no-detail modes, so none can mutate the plan during a participating run.
+    Acquire before stale cleanup or the first write and hold through exit.
+    Dry-run stays read-only. One-shot and --no-detail writes do not own a
+    stop request. Exercise an overlapping --no-detail writer. Test refusal of an overlapping command while an active request exists.
     Both commands check after validation and before their first rewrite or
     file migration. Split also checks at the end of each detail round and between replacement detail files. Merge's last pre-fold check is before the first downstream file move.
     Once that migration or the fold starts, complete the first merged detail body
@@ -299,12 +306,16 @@ headless.
   published a split, resume unfinished replacement bodies with the saved
   plan's current step IDs. A stopped sampler's printed continuation retains
   the settings needed to use its checkpoint with unchanged inputs.
-  Use `--no-reuse-audit` on a sampler continuation so a previous final
-  does not prevent the sampler from restoring its checkpoint.
+  If sampling remains pending, use `--no-reuse-audit` on its continuation
+  so a previous final does not prevent checkpoint restoration. If the last
+  pass naturally completes sampling, retain the final sample and follow its
+  verdict for any remaining work after normal terminal checkpoint cleanup.
 - A request made after the path is printed is honored at the next successful
   boundary. The active command holds exclusive ownership before it clears a
   stale request, while it runs, and through exit. Reuse the repository mutation
-  lock for participating command routes.
+  lock for participating command routes. All split and merge writers honor
+  that lock, including one-shot and structural-only writers. Dry-run is
+  read-only, and nonparticipating writers do not own a stop request.
 - A request is consumed when honored and stays outside commit and cleanliness
   checks. It also stays outside backend mutation comparisons for participating
   runs so recoverable retries can reach the stop boundary. Actual partial
