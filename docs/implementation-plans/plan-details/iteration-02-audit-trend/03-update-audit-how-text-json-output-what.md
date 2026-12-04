@@ -38,6 +38,8 @@ The audit guide explains final qualification and saved reports. A revision trend
 
 ## Implementation
 
+A readable final completeness sidecar can supply a historical row without a Markdown companion when its recorded evidence qualifies. The Markdown file supplies no trend inputs, consistent with the existing distinct-revision counter.
+
 Define counts as the owning final's sidecar finding set. Verify an example with zero trend findings and a deterministic dependency correction still required by the audit verdict.
 
 For equal recorded report times, use the sidecar filename in ascending lexical order as the secondary key. Use the same ordering to choose the latest final and to order the retained historical rows.
