@@ -1,0 +1,157 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-01-record-audit-runs",
+  "plan_path": "docs/implementation-plans/2-iteration-01-record-audit-runs.md",
+  "created_at": "2026-12-04T14:47:55Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "ae6d73fe6d984a526cd56349149f08416b7b6574ea241ece6e640d001180aed4",
+  "code_fingerprint": {
+    "DATA_CONTRACT.md": "d14ad18d453c22ef6ae6bc7aeeb74c11407cd84d462ca305efc16070f7ef5a83",
+    "docs/how-to/pipeline/audit.md": "dd2f0af4c8eadb5684af543f16483dd0d86f5f0922c3f5740676ceaa42be21d6",
+    "plan_tool/cli/completeness_cmd.py": "ffc6ae42a9ed8d5b851d64f4c9b72b56f63b9708c155a3710742d4e7d67dddcd",
+    "tests/cli/test_completeness_cmd.py": "6e59160b4021eb7ae7c9b9cbe9c9a1e3ca9ad42493a37a67e679b44de3058fe1"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-01-record-audit-runs/01-plan-tool-cli-completeness-cmd-py.md": "b7572dc633eb2e9142853b7f32e53b8a11af9a93802e3c32e4f9ab9c809af78f",
+    "docs/implementation-plans/plan-details/iteration-01-record-audit-runs/02-document-that-completeness-audit-json.md": "5abb717a971cb2f7351ef9fe46253d5fd1f67aaf43b7583318b4ef2803106001"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 01 Record Audit Runs\n\n`iteration-01-record-audit-runs` \u00b7 generated 2026-12-04T14:47:54Z \u00b7 mode: iterate \u00b7 round 1 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `ae6d73fe6d984a526cd56349149f08416b7b6574ea241ece6e640d001180aed4`\n- **Detail bundle digest:** `b7407144abea31aa0f1d639b7e44c467475bcf57770b10161c87ef09e10af55d`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 2\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 2 (first audit)\n- **Detail-bundle size:** 0 bytes (first audit)\n- **Keystone fan-out:** 0.00\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk iteration-01-record-audit-runs  # optional interactive review of the saved findings\n\n- HIGH `[json-stdout-payload-only]` [confidence: limited]: Step 1 relies on `quiet_presentation=True` to keep stdout clean, but that flag only works when a report was actually saved. The plan sentence in step 1 is:\n\n  ```\n  Under `--json`, pass `quiet_presentation=True` so the grouped report, the iterate console summary and the `Next steps:` block are never printed to stdout.\n  ```\n\n  In `completeness_phases.py:_persist_and_present_report` the guard is `if quiet_presentation and report_path is not None:`. When `report_path` is `None`, it falls through to `print(console_summary(...))` and `Next steps:` under `--iterate`, or to `print(render_markdown_for_console(grouped_md))` otherwise.\n\n  `report_path` is `None` in two cases: an audit-only run that reused a saved audit (`skip_sidecar_write`, step 1's own carve-out (3)), and a report write that raised `OSError`. In both, human-readable text lands on stdout next to the JSON. This breaks Architecture's \"Stdout stays the JSON payload alone\". It would also break the existing reused-audit `--json` cases in `tests/cli/test_completeness_cmd.py` that call `json.loads` on stdout. The pre-apply checkpoint call, which already passes `quiet_presentation=True`, has the same fall-through when its write fails.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A `--json` run must print only the JSON payload on stdout, including when no report file is saved, and the planned quiet flag does not deliver that.\n  - Fix: State in step 1 that quiet presentation prints nothing to stdout whether or not a report was saved (reused audit or failed write, audit-only or `--iterate`), and require a test that parses stdout in both no-report cases.\n- MEDIUM `[json-run-audit-reuse]` [confidence: limited]: Saving a sidecar from `--json` runs also changes what later `--json` runs do, and neither Risks nor step 2 says so. `completeness_cmd.py:_resolve_audit_reuse` accepts a fresh, qualifying saved audit without asking under `--json`. A headless caller that repeats `completeness-audit --json` on an unchanged plan can therefore get the saved findings back instead of a new audit. The Risks section names only the clean-tree effect, so a caller that expects each run to audit again gets no warning.\n  - Fix: State in Risks, and in step 2's documentation and changelog fragment, that a later run may now reuse a `--json` run's saved audit, and that `--no-reuse-audit` forces a fresh one.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[json-run-audit-reuse]` [confidence: limited]: Saving a sidecar from `--json` runs also changes what later runs do, and neither Risks nor step 2 says so. `_resolve_audit_reuse` auto-accepts a fresh, qualifying saved audit under `--json`. A headless caller that repeats `completeness-audit --json` on an unchanged plan will therefore get the earlier run's saved findings with no new model call, where an earlier `--json` run used to leave nothing to reuse. This matches the run without `--json`, so it is a documentation gap and not a design fault.\n  - Fix: Add this reuse effect to Risks and to step 2's documentation and changelog fragment, and name the existing way to force a fresh audit (`--audit-passes`).\n- MEDIUM `[json-saved-report-docs]` [confidence: limited]: Step 2's check, `rg -n -- '--json' \u2026`, misses a passage that will read as out of date. `docs/how-to/pipeline/audit.md`, \"Terminal plan-quota coverage\", says \"For non-JSON output, `_persist_and_present_report` still writes an operator-readable Markdown report\". That wording does not contain `--json`, yet it implies that JSON runs write no report, which step 1's plan-quota case changes.\n  - Fix: Have step 2 also update passages that say \"non-JSON\" or \"JSON output\", including the plan-quota paragraph, and widen its verification search to match them.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85); the non-blocking completeness gaps stay informational until a complete detail bundle exists.\n- 2 conceptual gap(s) are listed in the report as advisory (outside the blocking set); completeness gaps stay informational until a complete detail bundle exists.\n- `plan-tool completeness-audit iteration-01-record-audit-runs --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 01 Record Audit Runs\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `ae6d73fe6d984a526cd56349149f08416b7b6574ea241ece6e640d001180aed4`\n- **Detail bundle digest:** `b7407144abea31aa0f1d639b7e44c467475bcf57770b10161c87ef09e10af55d`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 2 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[json-run-audit-reuse]` [confidence: limited]: Saving a sidecar from `--json` runs also changes what later runs do, and neither Risks nor step 2 says so. `_resolve_audit_reuse` auto-accepts a fresh, qualifying saved audit under `--json`. A headless caller that repeats `completeness-audit --json` on an unchanged plan will therefore get the earlier run's saved findings with no new model call, where an earlier `--json` run used to leave nothing to reuse. This matches the run without `--json`, so it is a documentation gap and not a design fault.\n- MEDIUM `[json-saved-report-docs]` [confidence: limited]: Step 2's check, `rg -n -- '--json' \u2026`, misses a passage that will read as out of date. `docs/how-to/pipeline/audit.md`, \"Terminal plan-quota coverage\", says \"For non-JSON output, `_persist_and_present_report` still writes an operator-readable Markdown report\". That wording does not contain `--json`, yet it implies that JSON runs write no report, which step 1's plan-quota case changes.\n\n### Suggested next steps\n\n- Close the 2 conceptual-correctness gap(s) above through a session-directed edit to the plan body (the non-blocking completeness gaps stay informational until a detail bundle exists).\n- `plan-tool completeness-audit iteration-01-record-audit-runs --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-7fdaf93c",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 1 relies on `quiet_presentation=True` to keep stdout clean, but that flag only works when a report was actually sav",
+      "body": "Step 1 relies on `quiet_presentation=True` to keep stdout clean, but that flag only works when a report was actually saved. The plan sentence in step 1 is:\n\n  ```\n  Under `--json`, pass `quiet_presentation=True` so the grouped report, the iterate console summary and the `Next steps:` block are never printed to stdout.\n  ```\n\n  In `completeness_phases.py:_persist_and_present_report` the guard is `if quiet_presentation and report_path is not None:`. When `report_path` is `None`, it falls through to `print(console_summary(...))` and `Next steps:` under `--iterate`, or to `print(render_markdown_for_console(grouped_md))` otherwise.\n\n  `report_path` is `None` in two cases: an audit-only run that reused a saved audit (`skip_sidecar_write`, step 1's own carve-out (3)), and a report write that raised `OSError`. In both, human-readable text lands on stdout next to the JSON. This breaks Architecture's \"Stdout stays the JSON payload alone\". It would also break the existing reused-audit `--json` cases in `tests/cli/test_completeness_cmd.py` that call `json.loads` on stdout. The pre-apply checkpoint call, which already passes `quiet_presentation=True`, has the same fall-through when its write fails.",
+      "suggested_action": "State in step 1 that quiet presentation prints nothing to stdout whether or not a report was saved (reused audit or failed write, audit-only or `--iterate`), and require a test that parses stdout in both no-report cases.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "json-stdout-payload-only",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A `--json` run must print only the JSON payload on stdout, including when no report file is saved, and the planned quiet flag does not deliver that."
+    },
+    {
+      "id": "plan-plan-correctness-eda28be9",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Saving a sidecar from `--json` runs also changes what later `--json` runs do, and neither Risks nor step 2 says so. `com",
+      "body": "Saving a sidecar from `--json` runs also changes what later `--json` runs do, and neither Risks nor step 2 says so. `completeness_cmd.py:_resolve_audit_reuse` accepts a fresh, qualifying saved audit without asking under `--json`. A headless caller that repeats `completeness-audit --json` on an unchanged plan can therefore get the saved findings back instead of a new audit. The Risks section names only the clean-tree effect, so a caller that expects each run to audit again gets no warning.",
+      "suggested_action": "State in Risks, and in step 2's documentation and changelog fragment, that a later run may now reuse a `--json` run's saved audit, and that `--no-reuse-audit` forces a fresh one.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "json-run-audit-reuse",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-eda28be9",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Saving a sidecar from `--json` runs also changes what later runs do, and neither Risks nor step 2 says so. `_resolve_aud",
+      "body": "Saving a sidecar from `--json` runs also changes what later runs do, and neither Risks nor step 2 says so. `_resolve_audit_reuse` auto-accepts a fresh, qualifying saved audit under `--json`. A headless caller that repeats `completeness-audit --json` on an unchanged plan will therefore get the earlier run's saved findings with no new model call, where an earlier `--json` run used to leave nothing to reuse. This matches the run without `--json`, so it is a documentation gap and not a design fault.",
+      "suggested_action": "Add this reuse effect to Risks and to step 2's documentation and changelog fragment, and name the existing way to force a fresh audit (`--audit-passes`).",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "json-run-audit-reuse",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-5319ecdc",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2's check, `rg -n -- '--json' \u2026`, misses a passage that will read as out of date. `docs/how-to/pipeline/audit.md`, ",
+      "body": "Step 2's check, `rg -n -- '--json' \u2026`, misses a passage that will read as out of date. `docs/how-to/pipeline/audit.md`, \"Terminal plan-quota coverage\", says \"For non-JSON output, `_persist_and_present_report` still writes an operator-readable Markdown report\". That wording does not contain `--json`, yet it implies that JSON runs write no report, which step 1's plan-quota case changes.",
+      "suggested_action": "Have step 2 also update passages that say \"non-JSON\" or \"JSON output\", including the plan-quota paragraph, and widen its verification search to match them.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "json-saved-report-docs",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 3,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 3,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "ae6d73fe6d984a526cd56349149f08416b7b6574ea241ece6e640d001180aed4",
+      "detail_bundle_digest": "b7407144abea31aa0f1d639b7e44c467475bcf57770b10161c87ef09e10af55d",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-01-record-audit-runs/01-plan-tool-cli-completeness-cmd-py.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-01-record-audit-runs/02-document-that-completeness-audit-json.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "fe0a7289a1b66c4e3bfe6aee7b64b40a67abc76fa8dbf33af98bf501423d7d5a",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 2,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.0,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
