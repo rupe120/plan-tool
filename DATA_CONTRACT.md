@@ -776,6 +776,11 @@ at runtime the way saved-review sidecars are.
 
 ### `completeness-audit --json`
 
+The payload is printed, not persisted, and is unchanged. The run saves the same
+timestamped report and findings sidecar as the run without `--json`. For the
+exceptions, the clean-tree risk, `--commit` and audit reuse, see
+[Saved reports under `--json`](docs/how-to/pipeline/audit.md#saved-reports-under---json).
+
 Top-level shape:
 
 | Field | Meaning |
@@ -838,7 +843,7 @@ missing evidence rather than a clean conceptual-audit result.
 |---|---|
 | `evidence_status` | `"observed"` for a saved/fresh normalized producer result, or `"unknown-legacy"` when a reused legacy sidecar omitted or malformed its optional coverage provenance |
 | `budget_limited` | `True` when the conceptual audit reached its pass cap without a clean dry tail, so coverage is unconfirmed |
-| `early_stop_reason` | present as `"plan-quota"` when conceptual sampling ended after the typed terminal provider outcome; this distinct unconfirmed state preserves the actual attempted count and configured cap without claiming a pass-cap stop, cannot qualify as reusable evidence or a clean qualified result, and leaves no ordinary final findings sidecar (non-JSON runs still retain the Markdown report) |
+| `early_stop_reason` | present as `"plan-quota"` when conceptual sampling ended after the typed terminal provider outcome; this distinct unconfirmed state preserves the actual attempted count and configured cap without claiming a pass-cap stop, cannot qualify as reusable evidence or a clean qualified result, and leaves no ordinary final findings sidecar (runs with and without `--json` still retain the Markdown report) |
 | `passes_used` | number of conceptual-audit passes consumed, or `null` when no conceptual audit ran |
 | `cap` | pass cap in force for that audit, or `null` |
 | `recommendation_kind` | compatibility-only; always `null` |

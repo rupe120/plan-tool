@@ -3,7 +3,7 @@ format_version: 1
 title: Iteration 01 Record Audit Runs
 intent: Every `completeness-audit` run that produces a final report saves it, with
   or without `--json`, so a headless caller builds the same history as an operator.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -73,7 +73,7 @@ steps:
     1: 'the shipped behavior: `--json` runs save the same report the run without it
       saves, and stdout stays the JSON payload alone'
   detail: docs/implementation-plans/plan-details/iteration-01-record-audit-runs/02-document-that-completeness-audit-json.md
-  status: current
+  status: done
   description: 'Document that `completeness-audit --json` now saves its final report.
     In `DATA_CONTRACT.md` § `completeness-audit --json`, say that the payload itself
     is still not persisted and is unchanged, and that the run saves the same timestamped
