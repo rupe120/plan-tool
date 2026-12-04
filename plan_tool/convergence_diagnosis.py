@@ -791,8 +791,10 @@ def load_audit_trend_history(plan_path: Path) -> AuditTrendHistory:
         if not path.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
             continue
         try:
+            if not path.is_file():
+                continue
             review = load_review(path)
-        except (ReviewLoadError, TypeError, ValueError, RecursionError):
+        except (OSError, ReviewLoadError, TypeError, ValueError, RecursionError):
             partial = True
             continue
         if review.kind != "completeness" or not _is_final_report_role(review):

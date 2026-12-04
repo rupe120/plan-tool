@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -3913,3 +3914,22 @@ def test_history_availability_preserves_current_and_readable_prior_results(tmp_p
     malformed.unlink()
     (reports_dir / f"bad-json{COMPLETENESS_SIDECAR_SUFFIX}").write_text("{")
     assert _trend(tmp_path, current) == partial
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="named pipes require mkfifo")
+def test_trend_history_does_not_open_non_file_sidecar_entries(tmp_path, monkeypatch):
+    from plan_tool import convergence_diagnosis
+
+    saved = _save_trend(tmp_path, 1, _trend_evidence())
+    pipe = saved.parent / f"pipe{COMPLETENESS_SIDECAR_SUFFIX}"
+    os.mkfifo(pipe)
+    load_review = convergence_diagnosis.load_review
+
+    def load_regular_file(path):
+        assert path != pipe, "opening a sidecar-shaped pipe can block finalization"
+        return load_review(path)
+
+    monkeypatch.setattr(convergence_diagnosis, "load_review", load_regular_file)
+    trend = _trend(tmp_path, _trend_evidence("B"))
+    assert trend.history_availability == "available"
+    assert trend.counted_revisions == 2
