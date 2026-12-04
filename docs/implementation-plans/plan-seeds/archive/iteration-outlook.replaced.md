@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-iteration-outlook.md`.
+> Preserved here for history; do not edit.
+
 # Uncapped iteration with a convergence outlook
 
 ## Outcome

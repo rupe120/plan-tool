@@ -1,0 +1,29 @@
+{
+  "plan_slug": "iteration-outlook",
+  "grounded_at": "2026-12-04T13:18:15Z",
+  "plan_fingerprint": "8f24317f2ef6c620dfb36a5e1470fc63cfe6ae26cbe2ac2e6552f3e25ff3d142",
+  "code_fingerprint": {
+    "docs/ITERATION.md": "e0d653fb3828bc75bbd304a4d0c82716b03e26c566bb2c91c196fc3fc6987152",
+    "docs/cli/completeness-audit.md": "c67a0ae2c58cb291a34517827bdfeff2528f50c2bc96eee06c482bc2f0db4bbe",
+    "docs/cli/create.md": "9f8460b7415bae47fed691ae7ec4f1bb9833d2f740c4e0d7fbdf71ab30bba2bb",
+    "docs/cli/detail.md": "7e2382ace498c34097c49f71d1669e791957c6bcbd60585a0904ab5ae6a9bc37",
+    "docs/how-to/pipeline/audit.md": "dd2f0af4c8eadb5684af543f16483dd0d86f5f0922c3f5740676ceaa42be21d6",
+    "plan_tool/cli/authoring.py": "ed34eff4a5664883375d84b863c3c9eb131af356be1bc25fb6a2052bbbf70151",
+    "plan_tool/cli/completeness_cmd.py": "ffc6ae42a9ed8d5b851d64f4c9b72b56f63b9708c155a3710742d4e7d67dddcd",
+    "plan_tool/cli/completeness_phases.py": "9387dc7dfa1d42efaa56338e5b306a61ff37a4a76e20c5ab502fdcebf403b804",
+    "plan_tool/cli/context.py": "076e334f4ec11dc48bbce65fb717eb84cbbd306e51346314a572cde4bc4faa3c",
+    "plan_tool/convergence.py": "2399280ac70d66ba62885e6ea5507bfc96c07ab8fae0c7ad28ee87bcb602488f",
+    "plan_tool/convergence_diagnosis.py": "5b4841635782b23f6d9ab1e9fe1740d4a832e76f333186c074e08fddcc3af4e9",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/detail.py": "dfbb78259bb8e98bc08f5c8904c770f194221d804f7dd9e0e305bb8d28615c77",
+    "tests/cli/test_completeness_cmd.py": "6e59160b4021eb7ae7c9b9cbe9c9a1e3ca9ad42493a37a67e679b44de3058fe1",
+    "tests/cli/test_context_helpers.py": "d3dc7d59beb5ae28e34f011e274301ddfd6218f2e229135a9a277ddf2da58a55",
+    "tests/cli/test_reconcile_engine.py": "2a48cc69839b481bcdeb99e517c064a19167558b6f0ed5ea3371f7d1dce43cc7",
+    "tests/test_convergence.py": "00fc0421fb93284625910911c92417f4d08122daa03b60bc246f20819e4c0cbb",
+    "tests/test_convergence_diagnosis.py": "2a14a9d02c05727b954af212743097cd1820366f9859595be9a24a95ff50b086",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72",
+    "tests/test_detail.py": "778457bb36d8d0e03215fa2ad06d6b8a7b1911870bc54c76c981fb30ee0f83a5"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}
