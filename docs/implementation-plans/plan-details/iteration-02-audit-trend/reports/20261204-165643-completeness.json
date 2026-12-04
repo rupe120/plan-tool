@@ -1,0 +1,132 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-02-audit-trend",
+  "plan_path": "docs/implementation-plans/2-iteration-02-audit-trend.md",
+  "created_at": "2026-12-04T16:56:43Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "088c65e91c5e91fed05d6b705a8df2d57f0992f133ee08db9544b438d77a1ecf",
+  "code_fingerprint": {
+    "docs/how-to/pipeline/audit.md": "a364c8fe3d2f3322d3e429f5f226e883b71e43a9d71774a111c326bf90deba92",
+    "plan_tool/cli/completeness_cmd.py": "53ee9f6724e5010ed5acb60e33ee7db4e2f4af2d65695aa4e7f46a8dc879d8d9",
+    "plan_tool/cli/completeness_phases.py": "e882e458d8b627703adae4160dfe5d93f6818dc37fc6617bbcc48da2e39807a9",
+    "plan_tool/convergence_diagnosis.py": "5b4841635782b23f6d9ab1e9fe1740d4a832e76f333186c074e08fddcc3af4e9",
+    "tests/cli/test_completeness_cmd.py": "68304780a8022874827cecc36d6e8e850eefd3e764586024c0500e45abe49e62",
+    "tests/test_convergence_diagnosis.py": "2a14a9d02c05727b954af212743097cd1820366f9859595be9a24a95ff50b086"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md": "420dfe5a4c14dca63bb72c8bfecf5b4d9380f67485e8f0f2e3c4c2c2f38c396e",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md": "ad3c8cd0ed3a612632fa991c8c013aaae4e0b337b7e1578df9c116f88acb6619",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md": "c75f6bd171aa3998ef1fe64d3502421b935e84c920110fb6fcf67d291bcef3e1"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 02 Audit Trend\n\n`iteration-02-audit-trend` \u00b7 generated 2026-12-04T16:56:42Z \u00b7 mode: iterate \u00b7 round 16 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `fb5c5152252d04f4c8dfab435ba2ce9a4de81aae392d22f9a5eb22c692d753e4`\n- **Detail bundle digest:** `96811e8b3bb4d58c70d33642fd7758cb6704704eefed1002164a21d32c944fc9`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 3 (+0 vs. first audit)\n- **Detail-bundle size:** 39666 bytes (+39666 vs. first audit)\n- **Keystone fan-out:** 0.50\n- **Satellite ratio:** 0.33\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[trend-output-scope]` [confidence: limited]: The trend\u2019s output boundary is unclear for `detail`, `split`, and `merge`. The plan\u2019s Scope guardrails and Acceptance criteria describe `completeness-audit` output, while step 2 (`Show the revision trend when an audit finishes`), Summary and Implementation \u2192 Present once at the end, place the trend in shared finalization. `authoring.py:_run_completeness_tail()` calls `cmd_completeness()` for all three authoring commands and collects guidance for the parent to print later. An unconditional finalizer can therefore add trend output to the parent commands and print it before their guidance. Step 2\u2019s integration tests cover standalone audit modes, and step 3 (`Document how to read the audit revision trend`), Implementation \u2192 Output and revision identity, describes the standalone output.\n  - Fix: Make the standalone `completeness-audit` invocation the trend\u2019s output boundary and verify that the shared authoring tails preserve their current presentation.\n- MEDIUM `[partial-history-isolation]` [confidence: limited]: A malformed historical sidecar can defeat partial-history recovery in step 1 (`Calculate the audit trend by revision`). Implementation \u2192 Read one prior inventory and Preserve history availability reuse `convergence_diagnosis.py:load_saved_reviews()`, whose `_load_saved_review_paths()` catches only `ReviewLoadError`. `review_persistence.py:load_review()` checks the raw `version` against a set before validating its type, so valid JSON with `\"version\": []` raises `TypeError` and stops the batch. A catch around the whole history read would discard eligible rows, contrary to Architecture \u2192 History availability, the plan\u2019s unreadable-sidecar acceptance criterion, step 1\u2019s history test and acceptance criterion, step 2\u2019s history failure and integration coverage, and step 3\u2019s Saved history guidance.\n  - Fix: Require per-sidecar failure isolation in the trend reader and verify that a malformed sidecar that escapes the existing loader\u2019s error handling yields partial history while readable rows and the current result survive.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 02 Audit Trend\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `fb5c5152252d04f4c8dfab435ba2ce9a4de81aae392d22f9a5eb22c692d753e4`\n- **Detail bundle digest:** `96811e8b3bb4d58c70d33642fd7758cb6704704eefed1002164a21d32c944fc9`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-c57aa1a4",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The trend\u2019s output boundary is unclear for `detail`, `split`, and `merge`. The plan\u2019s Scope guardrails and Acceptance cr",
+      "body": "The trend\u2019s output boundary is unclear for `detail`, `split`, and `merge`. The plan\u2019s Scope guardrails and Acceptance criteria describe `completeness-audit` output, while step 2 (`Show the revision trend when an audit finishes`), Summary and Implementation \u2192 Present once at the end, place the trend in shared finalization. `authoring.py:_run_completeness_tail()` calls `cmd_completeness()` for all three authoring commands and collects guidance for the parent to print later. An unconditional finalizer can therefore add trend output to the parent commands and print it before their guidance. Step 2\u2019s integration tests cover standalone audit modes, and step 3 (`Document how to read the audit revision trend`), Implementation \u2192 Output and revision identity, describes the standalone output.",
+      "suggested_action": "Make the standalone `completeness-audit` invocation the trend\u2019s output boundary and verify that the shared authoring tails preserve their current presentation.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "trend-output-scope",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-b49c32c4",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "A malformed historical sidecar can defeat partial-history recovery in step 1 (`Calculate the audit trend by revision`). ",
+      "body": "A malformed historical sidecar can defeat partial-history recovery in step 1 (`Calculate the audit trend by revision`). Implementation \u2192 Read one prior inventory and Preserve history availability reuse `convergence_diagnosis.py:load_saved_reviews()`, whose `_load_saved_review_paths()` catches only `ReviewLoadError`. `review_persistence.py:load_review()` checks the raw `version` against a set before validating its type, so valid JSON with `\"version\": []` raises `TypeError` and stops the batch. A catch around the whole history read would discard eligible rows, contrary to Architecture \u2192 History availability, the plan\u2019s unreadable-sidecar acceptance criterion, step 1\u2019s history test and acceptance criterion, step 2\u2019s history failure and integration coverage, and step 3\u2019s Saved history guidance.",
+      "suggested_action": "Require per-sidecar failure isolation in the trend reader and verify that a malformed sidecar that escapes the existing loader\u2019s error handling yields partial history while readable rows and the current result survive.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "partial-history-isolation",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "fb5c5152252d04f4c8dfab435ba2ce9a4de81aae392d22f9a5eb22c692d753e4",
+      "detail_bundle_digest": "96811e8b3bb4d58c70d33642fd7758cb6704704eefed1002164a21d32c944fc9",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md",
+          "state": "present",
+          "digest": "420dfe5a4c14dca63bb72c8bfecf5b4d9380f67485e8f0f2e3c4c2c2f38c396e"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md",
+          "state": "present",
+          "digest": "ad3c8cd0ed3a612632fa991c8c013aaae4e0b337b7e1578df9c116f88acb6619"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md",
+          "state": "present",
+          "digest": "c75f6bd171aa3998ef1fe64d3502421b935e84c920110fb6fcf67d291bcef3e1"
+        }
+      ],
+      "source_seed_digest": "004b9446ab51a32f66acecdbe98df0fd08c0b937cea271f9c781386e624121c8",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 3,
+    "detail_bundle_bytes": 39666,
+    "keystone_fan_out": 0.5,
+    "satellite_ratio": 0.3333333333333333,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}
