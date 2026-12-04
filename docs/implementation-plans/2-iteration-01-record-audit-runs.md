@@ -55,6 +55,7 @@ steps:
   files:
   - DATA_CONTRACT.md
   - docs/how-to/pipeline/audit.md
+  - docs/GATES.md
   creates:
   - changelog.d/json-audit-runs-save-reports.md
   complexity: low
@@ -75,7 +76,7 @@ steps:
     a `--json` run saved, without a new model call, and that `--no-reuse-audit` forces a fresh
     one. Update passages worded as "non-JSON" or "JSON output" that imply a JSON run saves
     no report, including the terminal plan-quota paragraph, and widen the verification search
-    to those phrases. Add a `changelog.d` fragment naming the change, following `changelog.d/README.md`.
+    to those phrases. Update the passages of `docs/GATES.md` that say only a non-JSON run writes the report and sidecar, including its terminal plan-quota sentence, and include that file in the verification search, so every live description says both kinds of run save the same ones. Add a `changelog.d` fragment naming the change, following `changelog.d/README.md`.
     Verification for this non-code step (the test-authoring gate keys on `change_type` and
     does not apply): `rg -n -- ''--json'' DATA_CONTRACT.md docs/how-to/pipeline/audit.md`
     finds no remaining claim that a `--json` run saves nothing, `tests/test_data_contract.py`
@@ -115,8 +116,8 @@ Do not ask for new report content.
 
 ## Expected placement
 
-`plan_tool/cli/completeness_cmd.py`; `DATA_CONTRACT.md` and
-`docs/how-to/pipeline/audit.md` where they describe `--json`.
+`plan_tool/cli/completeness_cmd.py`; `DATA_CONTRACT.md`,
+`docs/how-to/pipeline/audit.md` and `docs/GATES.md` where they describe `--json`.
 
 ## References
 
