@@ -84,8 +84,8 @@ steps:
     qualification. Current checks still drive the existing audit verdict. Share the
     final sidecar's finding selection and dispositions so live and saved counts agree.
     A disk reload alone misses audit-only reuse and runs whose sidecar is withheld
-    or cannot be written. Print the counts and outlook at the end of the human-readable
-    output and add them to the existing single --json payload. Preserve the current
+    or cannot be written. Print the counts and outlook after the human-readable audit result and before
+    any optional commit message and add them to the existing single --json payload. Preserve the current
     Markdown and findings-sidecar writes, filename reservation, checkpoint lifecycle,
     plan edits, and optional commit, including the reuse skip and terminal plan-quota
     withholding. The trend adds no writes, model calls, prompts, per-round output,
@@ -252,6 +252,7 @@ exit codes are unchanged.
 
 ## Acceptance criteria
 
+- The text trend follows the audit result and precedes any optional commit message.
 - Every `completeness-audit` invocation that returns an audit result shows the trend
   and outlook, with or without `--iterate` and `--json`. A report error that already
   ends the command retains its existing error and exit behavior.

@@ -4,7 +4,7 @@
 
 ## Summary
 
-Every `completeness-audit` invocation that returns an audit result shows open findings by severity across audited revisions and an outlook. Human-readable output ends with the trend, and `--json` includes the same result in its single payload. Wire the calculation into `plan_tool/cli/completeness_cmd.py` and `plan_tool/cli/completeness_phases.py` by reading prior history before the final save and supplying the current result from memory. Extend `tests/cli/test_completeness_cmd.py` to verify both output modes and the existing audit behavior.
+Every `completeness-audit` invocation that returns an audit result shows open findings by severity across audited revisions and an outlook. Human-readable output shows the trend after the audit result and before any optional commit message, and `--json` includes the same result in its single payload. Wire the calculation into `plan_tool/cli/completeness_cmd.py` and `plan_tool/cli/completeness_phases.py` by reading prior history before the final save and supplying the current result from memory. Extend `tests/cli/test_completeness_cmd.py` to verify both output modes and the existing audit behavior.
 
 ## Table of Contents
 
@@ -42,7 +42,7 @@ Every `completeness-audit` invocation that returns an audit result shows open fi
 
 ## Implementation
 
-The normalized top-level `SavedReview.audit_stage` establishes saved stage attribution. A nested stage alone is insufficient, and a conflicting nested stage invalidates attribution. Emit the text trend once with the audit result before attempting the optional commit. Both successful and failed commits keep their existing message and status. Cover the commit failure path in the CLI test.
+The normalized top-level `SavedReview.audit_stage` establishes saved stage attribution. A nested stage alone is insufficient, and a conflicting nested stage invalidates attribution. Emit the text trend once with the audit result before attempting the optional commit. Both successful and failed commits keep their existing message and status. Cover successful, no-op, and failed commits in the CLI test and assert each existing commit message follows the trend.
 
 For an unsampled result, report history as unavailable without selecting a series. Only unparseable candidates named with `COMPLETENESS_SIDECAR_SUFFIX` can flag partial history. Readable candidates still have to pass completeness kind and final-role checks.
 
