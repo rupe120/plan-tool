@@ -84,8 +84,12 @@ steps:
     preferences, execution, or other writes. Test refusal on a held destination
     marker in both modes. If run preflight can switch branches, named and
     picker routes hold the marker for the checkout Git will switch before
-    invoking Git. Verify that a held marker keeps the branch, preferences,
-    and plan untouched. Plans in different checkouts
+    invoking Git. Before switching, establish the incoming branch's lesson
+    and archive destinations and take their applicable markers as well.
+    Refuse before switching if those destinations cannot be established or
+    any required marker is held. Keep the branch, preferences and plan
+    untouched on refusal. Test an incoming branch with a different lessons
+    destination and one with a different archive destination. Plans in different checkouts
     that point at the same file contend on its marker. Test that a held checkout marker stops the picker and confirmed
     gate-writing routes before their writes, and that the marker stays held through
     a successful run's final write or commit.
@@ -151,8 +155,9 @@ steps:
     current completion state. A reopened plan stays in place, and a newly
     completed plan can move only under its held checkout marker. Complete
     acquisition before commit preparation, manifest pruning, or any archive
-    move. Preserve duplicate archival combined with report-only and keep dry
-    runs and report-only without duplicate archival read-only. For manifest
+    move. Make CLI lock dispatch treat report-only with duplicate archival
+    as a writer and supply its lock callback before duplicate moves. Keep
+    dry runs and report-only without duplicate archival read-only. For manifest
     pruning, protect initially missing plan paths with their applicable
     markers and recheck absence under those markers. Retain entries for paths
     that reappear before acquisition.
