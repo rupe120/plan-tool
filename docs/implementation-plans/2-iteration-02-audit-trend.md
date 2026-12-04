@@ -32,7 +32,9 @@ steps:
     keep bare and detail histories separate. Keep the latest result for each revision,
     let the current result replace its saved counterpart, and keep it last. Use the
     same finding kinds as the final sidecar for saved and current counts. Mark incomplete
-    and budget-limited results and exclude them from the three-result threshold. When
+    and budget-limited results and exclude them from the three-result threshold.
+    A saved or live result whose audited revision is not confirmed current at
+    finalization shows unavailable counts and does not advance that threshold. When
     evidence is missing, show unavailable counts where appropriate and never infer
     a zero or count an unidentified revision. In particular, terminal plan-quota runs
     can leave only a Markdown report, so use the existing evidence inventory to identify
@@ -40,7 +42,7 @@ steps:
     Pick converged only from the current run's clean or advisory-only headline, then
     too-early below three counted revisions, then open. Add unit tests for all three
     outlooks, repeated and replayed revisions, equal counts on distinct revisions,
-    stage separation, and missing or incomplete evidence.
+    stage separation, mixed-revision finalization, and missing or incomplete evidence.
 - id: 2
   intent: Give operators and scripts the same trend when an audit finishes.
   files:
@@ -54,8 +56,9 @@ steps:
   depends_on_notes:
     1: Provides the stage-specific severity counts and outlook for both renderers.
   description: Show the trend in the shared finalization path after the existing report
-    save attempt. Pass the current run's sampled revision, stage, coverage, final
-    finding set, and existing headline directly to the calculation. Share the final
+    save attempt when finalization returns an audit result. Pass the current run's
+    sampled revision, stage, coverage, revision status, final finding set, and
+    existing headline directly to the calculation. Share the final
     sidecar's finding selection in the reporting phase so live and saved counts agree.
     A disk reload alone misses audit-only reuse and runs whose sidecar is withheld
     or cannot be written. Print the counts and outlook at the end of the human-readable
@@ -65,8 +68,9 @@ steps:
     withholding. The trend adds no writes, model calls, prompts, per-round output,
     or input to gates or exit codes. Keep edit_drift and the convergence command unchanged.
     Extend the existing class-marked CLI integration coverage for iterate and non-iterate
-    runs in text and JSON, including replay, incomplete output, and unchanged halt
-    and --fail-on-findings results.
+    runs in text and JSON, including replay, incomplete and mixed-revision output,
+    and unchanged halt and --fail-on-findings results. A report error that already
+    ends the command keeps its existing behavior.
 - id: 3
   intent: Help readers interpret the trend and decide whether to audit another revision.
   files:
@@ -78,8 +82,10 @@ steps:
   depends_on:
   - 2
   description: Update the audit how-to with the text and JSON output, what counts
-    as a distinct revision, how incomplete or unavailable evidence appears, and what
-    the operator does for each outlook. Explain that counts alone cannot identify
+    as a distinct revision and how incomplete, stale, or unavailable evidence
+    appears. Explain that the existing audit verdict determines the next action
+    when the outlook is too-early, including a fresh audit of unchanged text
+    when coverage is incomplete. Explain that counts alone cannot identify
     a recurring finding. Add the changelog fragment and verify the guide against the
     landed output and JSON keys.
 ---
@@ -113,12 +119,16 @@ Settled by the owner: no pause or prompt, no model call, works headless.
   finding for saved and current results.
 - **Incomplete or budget-limited results** are shown and marked, and do not count
   toward the three-result window.
+- **Revision status.** When an audited revision is stale or cannot be confirmed
+  current at finalization, the trend shows the run with unavailable counts and
+  excludes it from the window. The same rule applies to live results and to
+  saved results using their status at the time they were written.
 - **Outlook**, first match wins:
 
   | Value | When | What the operator does next |
   | --- | --- | --- |
   | `converged` | The run's own headline is `clean` or `advisory-only` | Stop |
-  | `too-early` | Fewer than three counted results | Apply fixes and audit the new revision |
+  | `too-early` | Fewer than three counted results | Follow the existing audit verdict for the next action |
   | `open` | Anything else | Judge from the counts |
 
 - `converged` is taken from the run's headline and never recomputed.
@@ -170,8 +180,11 @@ exit codes are unchanged.
 
 ## Acceptance criteria
 
-- Every `completeness-audit` run ends with counts and an outlook, with or without
-  `--iterate` and `--json`.
+- Every `completeness-audit` invocation that returns an audit result shows the trend
+  and outlook, with or without `--iterate` and `--json`. A report error that already
+  ends the command retains its existing error and exit behavior.
+- A result whose audited revision cannot be confirmed current at finalization
+  shows unavailable counts and does not advance the trend window.
 - `converged` appears only when the run's own headline certifies it.
 - A `changelog.d` fragment names the change.
 
