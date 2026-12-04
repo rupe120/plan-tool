@@ -31,7 +31,8 @@ steps:
     same state through its nested work. Honor a pending request after successful
     boundary bookkeeping even when a natural stop or direct successful return
     would follow. Keep failure outcomes distinct. Use the command''s canonical plan slug as
-    a safe single path segment. Delete only that plan''s request at startup or when
+    a safe single path segment. If a legacy slug cannot name a safe file,
+    warn and continue without stop support, before any cleanup or announcement. Delete only that plan''s request at startup or when
     honoring it, and never follow a redirected stop directory or delete another plan''s
     request. Use the standard library and the existing resume formatter. Cover stale,
     fresh, repeated-boundary, and other-plan cases with unit tests. Keep existing
@@ -151,13 +152,21 @@ steps:
     yet to start. When deferred mixed-step splits remain, report the pending step IDs in the
     stop summary for explicit split review on the saved plan. A completeness
     audit can refresh findings but does not continue an unstarted split.
+    Pass the same state through replacement authoring after both deferred
+    and in-round splits. Respect stops after a replacement round and
+    between replacement bodies. When a split is already published, resume
+    only its unfinished bodies using the saved plan's current numbering.
+    Test both split paths with a stop during the first replacement.
     Pass the same request into a tail audit that does start, since the
     tail's direct call to completeness otherwise loses the parent lifecycle. Keep
     the normal summary and residual commit, and print a resume command that preserves
     the written body and reaches unfinished work. Continue detail when bodies
     remain, selecting only unfinished targets and preserving any overwrite
     authorization for those targets. A forced batch must never resume already
-    completed targets. When only the automatic audit remains, including a stop during
+    completed targets. For a forced batch, give one detail --step N --force
+    --no-completeness continuation for each unfinished authorized replacement,
+    retaining the original iteration behavior, followed by the whole-plan
+    audit after those writes. When only the automatic audit remains, including a stop during
     that audit, resume with standalone completeness-audit --iterate. Preserve existing authorized overwrites,
     orphan and collision archives, split migration and rollback, and checkpoint cleanup
     for work that ran. Skip those operations for work the stop bypasses. Cover an
@@ -216,7 +225,8 @@ steps:
     request path and waits for the command to exit. Use the existing headless command form, including --yes where applicable.
     Explain that structural-only --no-detail does not participate. Explain that
     explicit-slug create announces before model work and omitted-slug
-    create announces after naming. Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch, how to review deferred
+    create announces after naming. Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch with per-step force
+    and a final whole-plan audit, the warning for a legacy unsafe slug, how to review deferred
     split targets and resume replacement details in the saved numbering, how
     to resume an eligible sampler checkpoint with its original settings,
     and the exit status including --fail-on-findings. Add a changelog fragment naming
@@ -246,7 +256,9 @@ headless.
   command announces it once to flushed stderr when the canonical slug and
   checkout are known. With an explicit slug, create announces before model
   work. When create suggests a slug, the suggestion finishes before the
-  announcement. JSON stdout keeps its existing payload.
+  announcement. A legacy slug that cannot name a safe request file gets a
+  warning and retains existing command behavior without stop participation.
+  JSON stdout keeps its existing payload.
 - It is honored at the next round boundary: the round in progress finishes, edits
   are kept, the summary and resume command print. Reason `stop_requested`; exit
   codes follow `time_budget_exceeded`.
@@ -258,7 +270,9 @@ headless.
   original command. A create that produces only a split proposal keeps its
   seed-carving guidance. After publication, continue the resulting plan's
   unfinished detail bodies using only the pending targets and their existing
-  overwrite authorization. If only the completeness audit remains,
+  overwrite authorization. For pending forced replacements, use the existing
+  one-step selector with authorized force and defer the whole-plan audit
+  until those replacements are complete. If only the completeness audit remains,
   run the standalone iterative audit. Report pending deferred splits in
   the stop summary so the operator can review the target steps in the
   saved plan without re-authoring completed bodies. When detail has already
