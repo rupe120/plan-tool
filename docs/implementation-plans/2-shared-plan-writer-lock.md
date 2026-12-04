@@ -18,6 +18,8 @@ steps:
   files:
   - plan_tool/cli/app.py
   - plan_tool/locator.py
+  - plan_tool/cli/review_cmd.py
+  - plan_tool/cli/data_contract_cmd.py
   - tests/cli/test_app_lock.py
   complexity: high
   change_type: feature
@@ -32,6 +34,11 @@ steps:
     already call `resolve_plan_for_context`, including create reprocess, detail, split,
     merge, completeness audit, reconcile, Jira export, and scope edits. Add split
     and merge to the CLI lock dispatch because they currently have no lock callback.
+    Saved review walks and data-contract apply may fall back when the live plan
+    is missing. Before changing annotations or applying a saved finding, protect
+    the selected plan or saved plan artifact with the existing checkout marker.
+    A held marker ends the command before either write. Preserve missing-plan
+    recovery and cover both saved routes with refusal-before-write tests.
     Preserve the existing detail and plan rewrites, orphan archiving, split and merge
     renames and rollback, report and sidecar replacement, and PID-checked marker removal.
     Run those writes only after the marker is held, and hold it through nested audits
@@ -93,7 +100,7 @@ steps:
     marker through finalization. If a supported target cannot be covered with the
     existing marker, surface that scope decision before changing the protocol.
 - id: 4
-  intent: Keep plan moves from racing with edits to the same plan.
+  intent: Keep plan archives and annotation reports from racing with other plan writers.
   files:
   - plan_tool/cli/manifest.py
   - plan_tool/cli/annotate_cmd.py
@@ -104,16 +111,18 @@ steps:
   - 1
   depends_on_notes:
     1: Provides the shared checkout marker for the archive commands' resolved paths.
-  description: Apply the same guard to archive commands that select paths outside
-    `resolve_plan_for_context`. Use the plans selected for `withdraw`, the plans and
-    optional duplicates selected for an archiving `sweep`, and the expanded sources
-    for `annotate --archive`. Acquire their Git checkout markers before the archive
-    route starts writing. Preserve withdraw's plan and detail moves, header rewrite
-    and deregistration, sweep's plan and detail moves, duplicate renames and manifest
-    rewrites, and annotate's report and seed overwrite rules and opt-in source and
-    detail archival. Preserve the existing non-archiving modes and discovery-root
-    protection. Test each archive route with a held target marker and verify that
-    plans, archive destinations, and manifests or annotate outputs remain untouched.
+  description: Apply the same guard to withdraw, sweep and annotate, which
+    select paths outside the common resolver. For an archiving sweep, every plan
+    the final classification can move must be covered, including optional
+    duplicates. Completion changes between initial selection and final
+    classification cannot introduce an unlocked archive target. Plain annotate
+    also protects a Git-backed plan before writing its report, whether or not
+    source archival is requested. Keep annotate's existing output and overwrite
+    rules and protect its source moves when requested. Preserve withdraw and
+    sweep plan and detail moves, manifest changes and read-only modes. Test a
+    held target marker at each write boundary, including plain annotate, and
+    verify sweep cannot move an initially incomplete plan from an unlocked
+    checkout.
 - id: 5
   intent: Help operators understand cross-view refusals and close the tracked bug
     once the fix ships.
