@@ -776,7 +776,7 @@ at runtime the way saved-review sidecars are.
 
 ### `completeness-audit --json`
 
-The payload is printed, not persisted, and is unchanged. The run saves the same
+The command prints the payload to stdout. The run saves the same
 timestamped report and findings sidecar as the run without `--json`. For the
 exceptions, the clean-tree risk, `--commit` and audit reuse, see
 [Saved reports under `--json`](docs/how-to/pipeline/audit.md#saved-reports-under---json).
@@ -788,6 +788,7 @@ Top-level shape:
 | `plan` | requested plan name/slug |
 | `checks` | deterministic and conceptual finding groups |
 | `coverage` | conceptual-audit pass budget and confidence signal |
+| `audit_trend` | standalone final audit output includes this advisory object with ordered revision rows, history availability, the counted revision total, and the outlook. See [Read the trend in JSON](docs/how-to/pipeline/audit.md#read-the-trend-in-json) for the fields. |
 | `qualified_result` | additive final decision object with `headline`, `stage`, `coverage`, immutable audit-time `revision_status`, and nullable nested `audit_revision`; it is `null` only when a caller renders recovery-only rather than a final result |
 | `audit_shape_advisory` | present only for a current run-grade saved advisory; its additive object contains `shape_id`, source fingerprint, resolved arm step ids/titles, counts, and axis-grouped anchor slugs (never finding prose or opaque finding ids) |
 | `has_blocking_findings` | `True` when blocking findings are present under the stage bar (conceptual recs use `is_blocking_finding` at the hoisted `stage`; deterministic arms unchanged); process rc remains 0 unless `--fail-on-findings` is set |
