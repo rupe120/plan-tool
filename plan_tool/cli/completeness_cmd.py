@@ -578,38 +578,6 @@ def finalize_completeness_run(
         repo_root=ctx.repo_root,
     )
 
-    if args.json:
-        plan_mass_json = None
-        from plan_tool.completeness_report import (
-            compute_plan_mass_best_effort,
-            plan_mass_to_json,
-        )
-
-        mass = compute_plan_mass_best_effort(plan, path, ctx.repo_root)
-        if mass is not None:
-            plan_mass_json = plan_mass_to_json(mass)
-
-        rc = _render_completeness_json(
-            args,
-            det,
-            audit_recs,
-            has_blocking=has_blocking,
-            budget=selected_audit_coverage,
-            halt_reason=outcome.halt_reason,
-            early_exit_code=outcome.early_exit_code,
-            audit_shape_advisory_display=audit_shape_advisory_display,
-            plan_mass=plan_mass_json,
-            audit_stage=audit_stage,
-            audit_incomplete=audit_incomplete,
-            conceptual_bar_blocking_ids=conceptual_bar_blocking_ids,
-            stop_reason=outcome.stop_reason,
-            finalize_not_clean=finalize_not_clean,
-            qualified_result=_qualified_result,
-        )
-        if outcome.early_exit_code is not None:
-            return outcome.early_exit_code
-        return rc
-
     grouped_options = dict(
         correctness_recs=correctness_recs,
         conceptual_recs=conceptual_recs,
@@ -656,6 +624,39 @@ def finalize_completeness_run(
         audit_coverage=selected_audit_coverage,
         audit_stage=audit_stage,
     )
+
+    # After the persist above, so a ``--json`` run saves the same report.
+    if args.json:
+        plan_mass_json = None
+        from plan_tool.completeness_report import (
+            compute_plan_mass_best_effort,
+            plan_mass_to_json,
+        )
+
+        mass = compute_plan_mass_best_effort(plan, path, ctx.repo_root)
+        if mass is not None:
+            plan_mass_json = plan_mass_to_json(mass)
+
+        rc = _render_completeness_json(
+            args,
+            det,
+            audit_recs,
+            has_blocking=has_blocking,
+            budget=selected_audit_coverage,
+            halt_reason=outcome.halt_reason,
+            early_exit_code=outcome.early_exit_code,
+            audit_shape_advisory_display=audit_shape_advisory_display,
+            plan_mass=plan_mass_json,
+            audit_stage=audit_stage,
+            audit_incomplete=audit_incomplete,
+            conceptual_bar_blocking_ids=conceptual_bar_blocking_ids,
+            stop_reason=outcome.stop_reason,
+            finalize_not_clean=finalize_not_clean,
+            qualified_result=_qualified_result,
+        )
+        if outcome.early_exit_code is not None:
+            return outcome.early_exit_code
+        return rc
 
     if getattr(args, "commit", False) and not args.json and budget.enabled:
         from plan_tool.detail import _plan_slug as _detail_plan_slug

@@ -22,7 +22,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/iteration-01-record-audit-runs/01-plan-tool-cli-completeness-cmd-py.md
-  status: current
+  status: done
   description: 'In `plan_tool/cli/completeness_cmd.py:finalize_completeness_run`,
     stop the `args.json` branch from returning before the report is saved. A `--json`
     run makes the same `_persist_and_present_report` call, with the same arguments,
@@ -73,6 +73,7 @@ steps:
     1: 'the shipped behavior: `--json` runs save the same report the run without it
       saves, and stdout stays the JSON payload alone'
   detail: docs/implementation-plans/plan-details/iteration-01-record-audit-runs/02-document-that-completeness-audit-json.md
+  status: current
   description: 'Document that `completeness-audit --json` now saves its final report.
     In `DATA_CONTRACT.md` § `completeness-audit --json`, say that the payload itself
     is still not persisted and is unchanged, and that the run saves the same timestamped
