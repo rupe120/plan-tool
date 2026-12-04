@@ -583,6 +583,32 @@ Durable re-open conditions for retired items are recorded in
   BACKLOG #209). Lands before any widening of `--commit` to more verbs
   (BACKLOG #89).
 
+### `gate-status` reports a converged audit as stale in any other copy of the repository, because the saved audit records each detail file's absolute path
+
+- **Files:** `plan_tool/fingerprint.py:audit_input_detail_revision` (writes `"path": detail.selected_path`);
+  `plan_tool/review_persistence.py` (the saved-result view compares `current.revision == audit_revision`);
+  `plan_tool/completeness_report.py` (the same comparison for report reuse).
+- **Symptom:** a saved audit stops counting as current in a teammate's clone, a second clone, a moved folder or,
+  by the same mechanism, a worktree or CI, although no plan or detail file differs. `gate-status` shows
+  `view_revision_status: stale` and `converged: false`. The saved reports are committed, so they also publish the
+  local folder layout of whoever ran the audit.
+- **Cause:** each detail entry in the audit revision holds an absolute path. That path is part of
+  `detail_bundle_digest` and of the audit input fingerprint, and the whole revision is compared for equality.
+  `audit_input_detail_fingerprint`, in the same module, already makes these paths repository-relative.
+- **Reproduction (2026-12-04, `main` at `ac3e04fdb`):** record a detail-stage result against a plan's current audit
+  revision, run `gate-status`, copy the whole folder elsewhere and run it again. The first run reports `current` and
+  `converged: true`; the copy, with no differing file, reports `stale` and `converged: false`. Capturing one commit
+  in two folders gives equal plan and detail content digests and different `detail_bundle_digest` and fingerprint.
+  The saved result in this reproduction was written from an existing report, not by a model run.
+- **Fix:** record repository-relative paths in the audit revision. Existing reports hold absolute paths and digests
+  computed over them, so decide whether they read as stale once or whether the comparison also accepts the old form by
+  relativizing on load. Add a test that captures one fixture in two directories and expects equal revisions.
+- **Approach:** `plan-tool` — a persisted-contract change with a compatibility choice.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+- **Not checked:** which commands besides `gate-status` and report reuse act on a stale result; worktree and CI runs
+  directly; Jira for an existing ticket.
+- **Origin:** 2026-12-04, found while checking why committed audit reports contain local paths.
+
 ### `plan-tool convergence` reports `converging` for any series of three or more runs
 
 - **Files:** `plan_tool/convergence_diagnosis.py` (`_series_verdict`),
