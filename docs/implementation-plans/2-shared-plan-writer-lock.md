@@ -103,6 +103,7 @@ steps:
 - id: 4
   intent: Keep plan archives and annotation reports from racing with other plan writers.
   files:
+  - plan_tool/cli/app.py
   - plan_tool/cli/manifest.py
   - plan_tool/cli/annotate_cmd.py
   - tests/cli/test_app_lock.py
@@ -113,20 +114,20 @@ steps:
   depends_on_notes:
     1: Provides the shared checkout marker for the archive commands' resolved paths.
   description: Apply the same guard to withdraw, sweep and annotate, which
-    select paths outside the common resolver. For an archiving sweep, every plan
-    the final classification can move must be covered, including optional
-    duplicates. Completion changes between initial selection and final
-    classification cannot introduce an unlocked archive target. Plain annotate
-    also protects a Git-backed plan before writing its report, whether or not
-    source archival is requested. Batch annotate must hold the markers for all
-    selected Git-backed plan sources before its first output or archive write.
-    A held marker for a later source must leave earlier sources and outputs
-    untouched. Keep annotate's existing output and overwrite
-    rules and protect its source moves when requested. Preserve withdraw and
-    sweep plan and detail moves, manifest changes and read-only modes. Test a
-    held target marker at each write boundary, including plain annotate, and
-    verify sweep cannot move an initially incomplete plan from an unlocked
-    checkout.
+    select paths outside the common resolver. Protect every Git checkout whose
+    plan or plan artifacts the invocation can write, before its first write.
+    For sweep, cover every plan the final classification can move, including
+    optional duplicates. Completion changes cannot introduce an unlocked
+    target. Keep duplicate archival under the lock when combined with
+    report-only, and keep dry runs and sweep modes with no moves read-only.
+    For annotate, protect Git-backed plan sources and any report or seed
+    destination that can overwrite a Git-backed plan, including destinations
+    in a different checkout. Cover the entire batch before the first output
+    or archive write. Preserve output and overwrite rules, archive moves and
+    manifest changes. Test held markers on each route, including report-only
+    with duplicate archival, annotate with a later source or output destination
+    locked, and sweep with an initially incomplete target. Refusal leaves
+    earlier sources, destinations and project state untouched.
 - id: 5
   intent: Help operators understand cross-view refusals and close the tracked bug
     once the fix ships.
