@@ -1568,8 +1568,9 @@ def register(subparsers) -> dict[str, Handler]:
         "--json",
         action="store_true",
         help=(
-            "emit machine-readable JSON instead of the grouped markdown "
-            "report. Top-level keys include stage (bare|detail), "
+            "print machine-readable JSON in place of the grouped markdown "
+            "console output. The usual report files are still saved. "
+            "Top-level keys include stage (bare|detail), "
             "audit_incomplete, conceptual_bar_blocking_ids (null when "
             "incomplete), and bar-aware has_blocking_findings (not flat "
             "medium+ on conceptual findings). The payload includes a "
