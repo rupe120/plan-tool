@@ -6,7 +6,8 @@ intent: Detail, split, merge, and completeness audit commands that resolve the s
 status: planning
 priority: medium
 risk_profile: standard
-risk_profile_rationale: The change reuses the existing Git worktree mutation marker and refusal.
+risk_profile_rationale: The change reuses the existing Git worktree mutation marker
+  and refusal.
 test_command: uv run pytest tests/ -q -n auto
 enforce_step_tests: true
 source_seed: docs/implementation-plans/plan-seeds/shared-plan-writer-lock.md
@@ -23,28 +24,28 @@ steps:
   - tests/cli/test_app_lock.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/shared-plan-writer-lock/01-after-detail-split-merge-completeness.md
   status: current
-  description: After detail, split, merge, or completeness-audit resolves the
-    existing plan, acquire the existing marker for the Git worktree containing
-    the actual resolved file before the command makes any plan or artifact
-    write. Make split and merge acquire their markers after compatible plan
-    selection, including one-shot and structural-only routes. Reuse Git ancestor lookup and the CLI lock
-    lifetime. Keep discovery-root protection and deduplicate acquisitions by
-    the effective marker. Hold each marker through nested command work, final
-    writes and commits. Test bidirectional contention on the same plan through
-    an outer Git checkout and a nested manifest, refusal before changes,
-    advancement after release, and separate linked worktree markers. Cover all
-    four routes. Include single-step and all-step detail reconciliation,
-    through fresh and reused reports, before log, report, or apply writes.
-    Preserve split and merge's existing standalone non-Git --plans-dir
-    selection and destinations before lock acquisition. Automatic completeness
-    tails from detail, split, and merge use the exact plan path and discovery
-    context selected by their parent, under its held markers. They cannot
-    rediscover or switch targets, or impose an early Git checkout requirement.
-    Test that a changed discovery view cannot redirect any tail and that
-    standalone non-Git split and merge complete their automatic audits. Detail, split, and merge previews use the plan
-    checkout marker before writing a shared in-flight snapshot. Test that
-    contended previews leave the active snapshot, plan, and details intact.
+  description: After detail, split, merge, or completeness-audit resolves the existing
+    plan, acquire the existing marker for the Git worktree containing the actual resolved
+    file before the command makes any plan or artifact write. Make split and merge
+    acquire their markers after compatible plan selection, including one-shot and
+    structural-only routes. Reuse Git ancestor lookup and the CLI lock lifetime. Keep
+    discovery-root protection and deduplicate acquisitions by the effective marker.
+    Hold each marker through nested command work, final writes and commits. Test bidirectional
+    contention on the same plan through an outer Git checkout and a nested manifest,
+    refusal before changes, advancement after release, and separate linked worktree
+    markers. Cover all four routes. Include single-step and all-step detail reconciliation,
+    through fresh and reused reports, before log, report, or apply writes. Preserve
+    split and merge's existing standalone non-Git --plans-dir selection and destinations
+    before lock acquisition. Automatic completeness tails from detail, split, and
+    merge use the exact plan path and discovery context selected by their parent,
+    under its held markers. They cannot rediscover or switch targets, or impose an
+    early Git checkout requirement. Test that a changed discovery view cannot redirect
+    any tail and that standalone non-Git split and merge complete their automatic
+    audits. Detail, split, and merge previews use the plan checkout marker before
+    writing a shared in-flight snapshot. Test that contended previews leave the active
+    snapshot, plan, and details intact.
 - id: 2
   intent: Describe the refusal and reconcile the tracked bug when coverage ships.
   files:
@@ -54,10 +55,10 @@ steps:
   change_type: non-code
   depends_on:
   - 1
-  description: Explain which commands share the plan checkout marker and why a
-    nested discovery project can receive a refusal. Keep current retry and
-    manual recovery guidance. Remove the narrow bug entry when its verification
-    passes and retain the separate follow-up entry.
+  description: Explain which commands share the plan checkout marker and why a nested
+    discovery project can receive a refusal. Keep current retry and manual recovery
+    guidance. Remove the narrow bug entry when its verification passes and retain
+    the separate follow-up entry.
 ---
 # Shared Plan Writer Lock
 
