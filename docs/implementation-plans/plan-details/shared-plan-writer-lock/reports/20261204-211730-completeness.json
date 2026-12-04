@@ -1,0 +1,94 @@
+{
+  "version": 4,
+  "plan_slug": "shared-plan-writer-lock",
+  "plan_path": "docs/implementation-plans/2-shared-plan-writer-lock.md",
+  "created_at": "2026-12-04T21:17:30Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "23b9114c796b89ac3a06bd99a1aac88d06444a9ada82f46dfb76216ffeb9058f",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "478610e306551f0cdbb521975659a2253807d5a92aa7265291431ab7ba0af07c",
+    "docs/OPERATIONS.md": "58054f400247d3f4a91df928bbec991dc459039596d14ae942b32a495fbed8bc",
+    "plan_tool/cli/app.py": "4d8a86ac9d11c66c1a03961f3cbe497b9d2aa9cdbc78b84b6b4bbec05e5ee2d5",
+    "plan_tool/cli/authoring.py": "ed34eff4a5664883375d84b863c3c9eb131af356be1bc25fb6a2052bbbf70151",
+    "plan_tool/cli/completeness_cmd.py": "af4f994f7aa1fb3552bc014b0f63cad3d1ad6789e6b26efa764296144b46f628",
+    "plan_tool/cli/context.py": "076e334f4ec11dc48bbce65fb717eb84cbbd306e51346314a572cde4bc4faa3c",
+    "plan_tool/cli/reconcile.py": "353928331e16ef79842915496d8fe22e077bebad1396e9e1ede6d26589fc0b2c",
+    "plan_tool/locator.py": "cc0a38c823f4151cdf5479f0f6d1f35bb8844b051582f8b254d8c56ba73894c0",
+    "tests/cli/test_app_lock.py": "97ad9b5f9f32ac594761472d30e04252e633b29aeae1194b2cf90c8e91658557"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/01-after-detail-split-merge-completeness.md": "ca0672d2d8ff551a30150bbd2ba71aa809b526225dc28439ede273abe127e001",
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/02-explain-which-commands-share-plan.md": "ee03680fa45d861547048a88ce043f6b7d5df3fd0c407eb12109014e1e601ea6"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Shared Plan Writer Lock\n\n`shared-plan-writer-lock` \u00b7 generated 2026-12-04T21:17:30Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- HIGH `[split-merge-discovery-lock]` [confidence: limited]: Split and merge can refuse on a busy discovery marker even when the selected plan\u2019s checkout marker is free. Step 1, \u201cLock the checkout that contains the selected plan,\u201d directs the handlers to acquire discovery and target markers. At HEAD, `plan_tool/cli/authoring.py:cmd_split` and `cmd_merge` call `_load_context` without a lock callback because `plan_tool/cli/app.py:_requires_repo_mutation_lock` excludes both commands. Registering them for the lock lifetime also makes `_load_context` pass the callback to `plan_tool/locator.py:build_plan_tool_context` unless the handlers explicitly bypass that wiring. The plan body\u2019s Architecture and Acceptance criteria govern here, and step 2\u2019s Implementation and Tests already follow that rule. Step 1\u2019s Tests and Acceptance criteria omit the case where a separate discovery marker is held and the checkout marker is free through the automatic audit.\n\n  Architecture\n  ```\n  A busy standalone discovery marker cannot\n  refuse split or merge when their plan checkout marker is free.\n  ```\n\n  Step 1, Implementation, \u201cPreserve compatible split and merge selection before acquisition\u201d\n  ```\n  Acquire applicable discovery and target markers after compatible plan selection and before `RunLogWriter.start` or any structural write.\n  ```\n  - Fix: Require split and merge to select the plan with their existing unlocked discovery behavior, acquire only the selected Git checkout marker, and pass that selection and held marker into the automatic audit. Add a step 1 acceptance test that holds a separate discovery marker and verifies both commands complete through the real audit tail.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit shared-plan-writer-lock --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Shared Plan Writer Lock\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit shared-plan-writer-lock --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-664bf1c1",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Split and merge can refuse on a busy discovery marker even when the selected plan\u2019s checkout marker is free. Step 1, \u201cLo",
+      "body": "Split and merge can refuse on a busy discovery marker even when the selected plan\u2019s checkout marker is free. Step 1, \u201cLock the checkout that contains the selected plan,\u201d directs the handlers to acquire discovery and target markers. At HEAD, `plan_tool/cli/authoring.py:cmd_split` and `cmd_merge` call `_load_context` without a lock callback because `plan_tool/cli/app.py:_requires_repo_mutation_lock` excludes both commands. Registering them for the lock lifetime also makes `_load_context` pass the callback to `plan_tool/locator.py:build_plan_tool_context` unless the handlers explicitly bypass that wiring. The plan body\u2019s Architecture and Acceptance criteria govern here, and step 2\u2019s Implementation and Tests already follow that rule. Step 1\u2019s Tests and Acceptance criteria omit the case where a separate discovery marker is held and the checkout marker is free through the automatic audit.\n\n  Architecture\n  ```\n  A busy standalone discovery marker cannot\n  refuse split or merge when their plan checkout marker is free.\n  ```\n\n  Step 1, Implementation, \u201cPreserve compatible split and merge selection before acquisition\u201d\n  ```\n  Acquire applicable discovery and target markers after compatible plan selection and before `RunLogWriter.start` or any structural write.\n  ```",
+      "suggested_action": "Require split and merge to select the plan with their existing unlocked discovery behavior, acquire only the selected Git checkout marker, and pass that selection and held marker into the automatic audit. Add a step 1 acceptance test that holds a separate discovery marker and verifies both commands complete through the real audit tail.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "split-merge-discovery-lock",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "723a114d69fdfca1139a026e58f4c84c85f35e91b79b604980e930528e36491f",
+    "detail_bundle_digest": "58327e4a8df14f15be9b2c41167b6633fd65a35bd48c726c7c271f48312b961d",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/01-after-detail-split-merge-completeness.md",
+        "state": "present",
+        "digest": "ca0672d2d8ff551a30150bbd2ba71aa809b526225dc28439ede273abe127e001"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/02-explain-which-commands-share-plan.md",
+        "state": "present",
+        "digest": "ee03680fa45d861547048a88ce043f6b7d5df3fd0c407eb12109014e1e601ea6"
+      }
+    ],
+    "source_seed_digest": "f158c072adc22182eac60cfa15b736af1a3c80c9d273e8651555cc087ecfdf58",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}
