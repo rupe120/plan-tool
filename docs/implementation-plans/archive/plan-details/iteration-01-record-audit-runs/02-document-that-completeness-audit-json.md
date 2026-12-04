@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-04 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 2 — Document that `completeness-audit --json` saves its final report
 
 <!-- plan-tool:detail-format-version: 1 -->
