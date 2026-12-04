@@ -12524,18 +12524,46 @@ class TestAuditTrendFinalization:
 
     @pytest.mark.parametrize("iterate", [(), ("--iterate",)])
     def test_audit_modes_present_one_final_trend_with_live_and_saved_count_parity(
-        self, audit, iterate,
+        self, audit, iterate, monkeypatch,
     ):
+        from plan_tool import review
+        from plan_tool.cli import completeness_cmd
+        from plan_tool.granularity import GRANULARITY_SPLIT_SOURCE
+
+        audit.findings.append(_rec("low", source="plan-completeness"))
+        contract = _rec("low", source="data-contract")
+        concept = _rec("low", source="concept-coverage")
+        split = _rec("medium", source=GRANULARITY_SPLIT_SOURCE)
+        advisory_split = _rec("low", source=GRANULARITY_SPLIT_SOURCE)
+        deterministic_checks = completeness_cmd._run_deterministic_checks
+        finalize = completeness_cmd.finalize_completeness_run
+
+        def checks(*args, **kwargs):
+            return dataclasses.replace(
+                deterministic_checks(*args, **kwargs),
+                data_contract_recs=[contract],
+                smell_recs=[split, advisory_split],
+            )
+
+        def finalize_with_concept(*args, **kwargs):
+            with monkeypatch.context() as patch:
+                patch.setattr(review, "check_concept_coverage", lambda *a, **kw: [concept])
+                return finalize(*args, **kwargs)
+
+        monkeypatch.setattr(completeness_cmd, "_run_deterministic_checks", checks)
+        monkeypatch.setattr(completeness_cmd, "finalize_completeness_run", finalize_with_concept)
+        expected_counts = {"high": 1, "low": 3, "medium": 1}
         audit.run("--json", *iterate)
         audit.path.write_text(audit.path.read_text() + "\nSecond revision.\n")
         text = audit.run(*iterate, "--fail-on-findings", expected_rc=1)
         assert text.out.count("Audit trend") == 1
         result_end = "result    awaiting-human-action" if iterate else "Completeness report saved"
         if iterate:
-            assert "Next steps:" in text.err
+            assert "plan-tool completeness-audit demo --iterate" in text.err
+            assert "re-audit after the session-directed edit" in text.err
         assert text.out.index(result_end) < text.out.index("Audit trend")
-        assert re.search(r"Prior .* — 1 high", text.out)
-        assert re.search(r"Current .* — 1 high", text.out)
+        assert re.search(r"Prior .* — 1 high, 3 low, 1 medium", text.out)
+        assert re.search(r"Current .* — 1 high, 3 low, 1 medium", text.out)
         assert "Outlook — too-early · 2 counted" in text.out
         payload = audit.run("--json", *iterate, "--fail-on-findings", expected_rc=1)
         trend = payload["audit_trend"]
@@ -12544,11 +12572,10 @@ class TestAuditTrendFinalization:
         assert len(trend["rows"]) == 2
         assert trend["rows"][0]["revision"] != trend["rows"][1]["revision"]
         saved = load_review(sorted(audit.reports.glob("*-completeness.json"))[-1])
-        from collections import Counter
-
-        assert trend["rows"][-1]["severity_counts"] == Counter(
-            finding.severity for finding in saved.recommendations
-        )
+        assert [row["severity_counts"] for row in trend["rows"]] == [expected_counts] * 2
+        assert {finding.id for finding in saved.recommendations} == {
+            *(finding.id for finding in audit.findings), contract.id, concept.id, split.id,
+        }
         assert len(audit.samples) == 3
 
     @pytest.mark.parametrize("sampled", [False, True])
@@ -12610,8 +12637,13 @@ class TestAuditTrendFinalization:
         data = json.loads(sidecar.read_text())
         assert data["audit_stage"] == "bare"
         data["audit_stage"] = stage
+        saved_only = {**data["recommendations"][0], "id": "saved-data-contract",
+                      "source": "data-contract", "severity": "high"}
+        open_saved_only = {**saved_only, "id": "open-saved-data-contract"}
+        data["recommendations"].extend([saved_only, open_saved_only])
         data["annotations"] = {
-            audit.findings[0].id: {"status": "applied", "note": ""}
+            audit.findings[0].id: {"status": "applied", "note": ""},
+            saved_only["id"]: {"status": "applied", "note": ""},
         }
         sidecar.write_text(json.dumps(data))
         resolve = cmd._resolve_audit_reuse
@@ -12631,7 +12663,7 @@ class TestAuditTrendFinalization:
         assert list(audit.reports.glob("*-completeness.json")) == [sidecar]
         (row,) = payload["audit_trend"]["rows"]
         qualified = stage == "bare" and not revision_moves
-        assert row["severity_counts"] == ({"low": 1} if qualified else None)
+        assert row["severity_counts"] == ({"low": 1, "high": 1} if qualified else None)
         assert row["counted"] == qualified
         assert payload["has_blocking_findings"]
         if stage != "bare":
@@ -12781,6 +12813,18 @@ class TestAuditTrendFinalization:
         result = audit.run(fresh=error_at != "reuse", expected_rc=1)
         assert "existing failure" in result.err
         assert "Audit trend" not in result.out
+        assert not audit.reports.exists()
+
+    def test_text_trend_survives_a_recoverable_final_write_failure(self, audit, monkeypatch):
+        from plan_tool import completeness_report
+
+        def fail(*args, **kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr(completeness_report, "write_completeness_report", fail)
+        result = audit.run("--fail-on-findings", expected_rc=1)
+        assert "could not write completeness report: disk full" in result.err
+        assert len(re.findall(r"^  Current .* — 1 high", result.out, re.MULTILINE)) == 1
         assert not audit.reports.exists()
 
     @pytest.mark.parametrize(
