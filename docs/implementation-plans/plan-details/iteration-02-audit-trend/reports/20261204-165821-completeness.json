@@ -1,0 +1,132 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-02-audit-trend",
+  "plan_path": "docs/implementation-plans/2-iteration-02-audit-trend.md",
+  "created_at": "2026-12-04T16:58:21Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "a92b7ceac082314a5f9df3cc9cd757e779744a1f2e9cd04de8e693f1e4b87478",
+  "code_fingerprint": {
+    "docs/how-to/pipeline/audit.md": "a364c8fe3d2f3322d3e429f5f226e883b71e43a9d71774a111c326bf90deba92",
+    "plan_tool/cli/completeness_cmd.py": "53ee9f6724e5010ed5acb60e33ee7db4e2f4af2d65695aa4e7f46a8dc879d8d9",
+    "plan_tool/cli/completeness_phases.py": "e882e458d8b627703adae4160dfe5d93f6818dc37fc6617bbcc48da2e39807a9",
+    "plan_tool/convergence_diagnosis.py": "5b4841635782b23f6d9ab1e9fe1740d4a832e76f333186c074e08fddcc3af4e9",
+    "tests/cli/test_completeness_cmd.py": "68304780a8022874827cecc36d6e8e850eefd3e764586024c0500e45abe49e62",
+    "tests/test_convergence_diagnosis.py": "2a14a9d02c05727b954af212743097cd1820366f9859595be9a24a95ff50b086"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md": "bd82deca0ebe3feebce81b6ba88da5341fbbba7698bb4c9e59f73b0e5b9030c0",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md": "bcb5f71b14a6a18bb415db3b2d15bb8eeaae4df133c710c16e935c5e16061413",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md": "8338959482a656aea65f30e0512e5249544a309f14ced47053430243c56f0444"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 02 Audit Trend\n\n`iteration-02-audit-trend` \u00b7 generated 2026-12-04T16:58:20Z \u00b7 mode: iterate \u00b7 round 17 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `fb5c5152252d04f4c8dfab435ba2ce9a4de81aae392d22f9a5eb22c692d753e4`\n- **Detail bundle digest:** `8fc436f1c3e7a7e7bb345c780f66e0edba27a9f4c5a1bdc928196e68e0168172`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 3 (+0 vs. first audit)\n- **Detail-bundle size:** 40344 bytes (+40344 vs. first audit)\n- **Keystone fan-out:** 0.50\n- **Satellite ratio:** 0.33\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[trend-threshold-qualification]` [confidence: limited]: The three-revision threshold leaves two plausible definitions of a counted revision. Architecture\u2019s \u201cIncomplete or budget-limited results\u201d and \u201cOutlook,\u201d step 1 (`Calculate the audit trend by revision`) under \u201cKeep count availability distinct from threshold eligibility,\u201d step 2 (`Show the revision trend when an audit finishes`) under \u201cUse the final\u2019s sampled evidence,\u201d and step 3 (`Document how to read the audit revision trend`) under \u201cRow evidence\u201d and \u201cOutlook and action\u201d exclude incomplete results without saying whether an otherwise qualified row needs a `confirmation_kind`. `plan_tool/cli/completeness_cmd.py:classify_qualified_audit_result` can emit `coverage=\"confirmed\"` for a current, conforming, non-budget-limited single pass with a null `confirmation_kind`. With two counted revisions and an open headline, that third row can yield either `open` or `too-early`.\n  - Fix: Define threshold eligibility using the owning final\u2019s existing qualification, explicitly say that a null `confirmation_kind` alone does not disqualify a row, and pin that case in the calculation, CLI, and guide.\n- MEDIUM `[saved-stage-authority]` [confidence: limited]: Saved trend rows can enter the wrong stage when a final\u2019s two recorded stage fields disagree. `plan_tool/review_persistence.py:load_review` validates `audit_stage` and `qualified_result.stage` independently, so a readable final can claim `bare` in one and `detail` in the other. Architecture\u2019s \u201cSeries,\u201d \u201cHistorical evidence,\u201d and \u201cUnsampled result,\u201d step 1 (`Calculate the audit trend by revision`) under \u201cInput\u201d and \u201cRetain and order by report time,\u201d step 2 (`Show the revision trend when an audit finishes`) under \u201cCarry the accepted saved report through audit-only replay,\u201d and step 3 (`Document how to read the audit revision trend`) under \u201cSaved history\u201d and \u201cReplay\u201d require a trusted stage but leave this conflict unresolved. Choosing either field can add the same final to a different stage\u2019s threshold.\n  - Fix: Treat conflicting saved stage fields as unattributable for the trend, exclude those finals from history, and show only the unavailable current row on audit-only replay, with the same rule in the tests and guide.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 02 Audit Trend\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `fb5c5152252d04f4c8dfab435ba2ce9a4de81aae392d22f9a5eb22c692d753e4`\n- **Detail bundle digest:** `8fc436f1c3e7a7e7bb345c780f66e0edba27a9f4c5a1bdc928196e68e0168172`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-9c84fe6c",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The three-revision threshold leaves two plausible definitions of a counted revision. Architecture\u2019s \u201cIncomplete or budge",
+      "body": "The three-revision threshold leaves two plausible definitions of a counted revision. Architecture\u2019s \u201cIncomplete or budget-limited results\u201d and \u201cOutlook,\u201d step 1 (`Calculate the audit trend by revision`) under \u201cKeep count availability distinct from threshold eligibility,\u201d step 2 (`Show the revision trend when an audit finishes`) under \u201cUse the final\u2019s sampled evidence,\u201d and step 3 (`Document how to read the audit revision trend`) under \u201cRow evidence\u201d and \u201cOutlook and action\u201d exclude incomplete results without saying whether an otherwise qualified row needs a `confirmation_kind`. `plan_tool/cli/completeness_cmd.py:classify_qualified_audit_result` can emit `coverage=\"confirmed\"` for a current, conforming, non-budget-limited single pass with a null `confirmation_kind`. With two counted revisions and an open headline, that third row can yield either `open` or `too-early`.",
+      "suggested_action": "Define threshold eligibility using the owning final\u2019s existing qualification, explicitly say that a null `confirmation_kind` alone does not disqualify a row, and pin that case in the calculation, CLI, and guide.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "trend-threshold-qualification",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-59998e2b",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Saved trend rows can enter the wrong stage when a final\u2019s two recorded stage fields disagree. `plan_tool/review_persiste",
+      "body": "Saved trend rows can enter the wrong stage when a final\u2019s two recorded stage fields disagree. `plan_tool/review_persistence.py:load_review` validates `audit_stage` and `qualified_result.stage` independently, so a readable final can claim `bare` in one and `detail` in the other. Architecture\u2019s \u201cSeries,\u201d \u201cHistorical evidence,\u201d and \u201cUnsampled result,\u201d step 1 (`Calculate the audit trend by revision`) under \u201cInput\u201d and \u201cRetain and order by report time,\u201d step 2 (`Show the revision trend when an audit finishes`) under \u201cCarry the accepted saved report through audit-only replay,\u201d and step 3 (`Document how to read the audit revision trend`) under \u201cSaved history\u201d and \u201cReplay\u201d require a trusted stage but leave this conflict unresolved. Choosing either field can add the same final to a different stage\u2019s threshold.",
+      "suggested_action": "Treat conflicting saved stage fields as unattributable for the trend, exclude those finals from history, and show only the unavailable current row on audit-only replay, with the same rule in the tests and guide.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "saved-stage-authority",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "fb5c5152252d04f4c8dfab435ba2ce9a4de81aae392d22f9a5eb22c692d753e4",
+      "detail_bundle_digest": "8fc436f1c3e7a7e7bb345c780f66e0edba27a9f4c5a1bdc928196e68e0168172",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md",
+          "state": "present",
+          "digest": "bd82deca0ebe3feebce81b6ba88da5341fbbba7698bb4c9e59f73b0e5b9030c0"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md",
+          "state": "present",
+          "digest": "bcb5f71b14a6a18bb415db3b2d15bb8eeaae4df133c710c16e935c5e16061413"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md",
+          "state": "present",
+          "digest": "8338959482a656aea65f30e0512e5249544a309f14ced47053430243c56f0444"
+        }
+      ],
+      "source_seed_digest": "004b9446ab51a32f66acecdbe98df0fd08c0b937cea271f9c781386e624121c8",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 3,
+    "detail_bundle_bytes": 40344,
+    "keystone_fan_out": 0.5,
+    "satellite_ratio": 0.3333333333333333,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}
