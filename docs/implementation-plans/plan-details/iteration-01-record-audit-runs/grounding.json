@@ -1,13 +1,18 @@
 {
   "plan_slug": "iteration-01-record-audit-runs",
-  "grounded_at": "2026-12-04T14:45:27Z",
-  "plan_fingerprint": "ae6d73fe6d984a526cd56349149f08416b7b6574ea241ece6e640d001180aed4",
+  "grounded_at": "2026-12-04T14:59:18Z",
+  "plan_fingerprint": "9cffa5536d1bfa2aa182b684f5deff3baa8e91a8b48a8ef0e3e911b413477490",
   "code_fingerprint": {
     "DATA_CONTRACT.md": "d14ad18d453c22ef6ae6bc7aeeb74c11407cd84d462ca305efc16070f7ef5a83",
+    "docs/GATES.md": "18d9e6c22dc906f78566d8551124b7b8dba300d364000d31adeef99543c8897b",
     "docs/how-to/pipeline/audit.md": "dd2f0af4c8eadb5684af543f16483dd0d86f5f0922c3f5740676ceaa42be21d6",
     "plan_tool/cli/completeness_cmd.py": "ffc6ae42a9ed8d5b851d64f4c9b72b56f63b9708c155a3710742d4e7d67dddcd",
+    "plan_tool/cli/completeness_phases.py": "9387dc7dfa1d42efaa56338e5b306a61ff37a4a76e20c5ab502fdcebf403b804",
     "tests/cli/test_completeness_cmd.py": "6e59160b4021eb7ae7c9b9cbe9c9a1e3ca9ad42493a37a67e679b44de3058fe1"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "69ed6a4ed5804a573780a69742d600f17f194f18a44344c83419b54372274051",
+    "2": "6bdf4c19e549c9e9bf675ca615817c79497e4f37b271e3635c6a98607b664fe9"
+  },
   "schema_version": 1
 }
