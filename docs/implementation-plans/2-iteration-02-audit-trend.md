@@ -157,6 +157,9 @@ Settled by the owner: no pause or prompt, no model call, works headless.
   results use their own findings and dispositions.
 - **Incomplete or budget-limited results** are shown and marked, and do not count
   toward the three-result window.
+- **Count availability.** A revision identifier alone does not establish
+  findings evidence. With no usable sample, counts are unavailable even
+  when the revision is known. A usable sample can yield zero findings.
 - **Revision status.** When an audited revision is stale or cannot be confirmed
   current at finalization, the trend shows the run with unavailable counts and
   excludes it from the window. Read qualification from the final result
@@ -239,6 +242,8 @@ exit codes are unchanged.
   shows unavailable counts and does not advance the trend window.
 - A Markdown-only current run appears once, at the end. A failed history read
   still delivers the existing audit result and exit status.
+- A quota stop before any usable sample shows unavailable counts in text
+  and JSON, even when the sampled revision can be identified.
 - An unsampled result does not select history. Audit-only replay shows the
   selected final's counts and qualification. Iterative replay uses the new
   final's qualification, both live and in later history, within the same
