@@ -74,6 +74,7 @@ from plan_tool.convergence import (
     should_continue,
     touch,
 )
+from plan_tool.detail_artifacts import DetailFormatError
 from plan_tool.parser import (
     ParseError,
     ValidationError,
@@ -4047,8 +4048,11 @@ def _persist_and_present_report(
                 ),
                 audit_stage_is_sampled=True,
             )
-        except (OSError, UnicodeEncodeError) as exc:
-            if isinstance(exc, UnicodeEncodeError) and not json_mode:
+        except DetailFormatError:
+            raise
+        except Exception as exc:
+            # Report preparation must not replace the completed JSON result.
+            if not json_mode and not isinstance(exc, OSError):
                 raise
             warn(
                 f"could not write completeness report: {exc}"

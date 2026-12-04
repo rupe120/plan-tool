@@ -8466,6 +8466,31 @@ class TestFinalizeCompletenessRun:
         json.loads(captured.out)
         assert "could not write completeness report" in captured.err
 
+    @pytest.mark.parametrize("failure", ["plan-mass", "fingerprint"])
+    def test_json_report_preparation_failure_preserves_payload_and_exit(
+        self, tmp_repo, monkeypatch, capsys, failure
+    ) -> None:
+        if failure == "plan-mass":
+            monkeypatch.setattr(
+                "plan_tool.completeness_report.first_saved_plan_mass",
+                lambda *args: {"step_count": "2"},
+            )
+        else:
+            def external_target(*args):
+                raise ValueError("resolved target is outside the repository")
+
+            monkeypatch.setattr(
+                "plan_tool.fingerprint.compute_code_fingerprint",
+                external_target,
+            )
+        path, run = self._json_run_setup(tmp_repo)
+
+        assert run(True) == 1
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["has_blocking_findings"]
+        assert "could not write completeness report" in captured.err
+        assert not self._report_files(path, "md")
+
     @pytest.mark.parametrize("json_mode", [True, False], ids=["json", "non-json"])
     def test_pre_apply_checkpoint_failed_write_prints_fallback_only_without_json(
         self, tmp_repo, monkeypatch, capsys, json_mode
