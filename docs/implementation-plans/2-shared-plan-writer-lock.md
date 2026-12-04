@@ -27,8 +27,8 @@ steps:
   description: After detail, split, merge, or completeness-audit resolves the
     existing plan, acquire the existing marker for the Git worktree containing
     the actual resolved file before the command makes any plan or artifact
-    write. Add split and merge to lock dispatch, including their one-shot and
-    structural-only routes. Reuse Git ancestor lookup and the CLI lock
+    write. Make split and merge acquire their markers after compatible plan
+    selection, including one-shot and structural-only routes. Reuse Git ancestor lookup and the CLI lock
     lifetime. Keep discovery-root protection and deduplicate acquisitions by
     the effective marker. Hold each marker through nested command work, final
     writes and commits. Test bidirectional contention on the same plan through
@@ -36,12 +36,13 @@ steps:
     advancement after release, and separate linked worktree markers. Cover all
     four routes. Include single-step and all-step detail reconciliation,
     through fresh and reused reports, before log, report, or apply writes.
-    Preserve successful split and merge selection from a standalone non-Git
-    --plans-dir even when it lies outside the invocation project. The added
-    lock callback must not impose a new checkout requirement. Preserve the
-    existing contention refusal for detail previews and exempt split and
-    merge previews, which retain diagnostic logging but leave plan and detail
-    files untouched. Test these compatibility cases.
+    Preserve split and merge's existing standalone non-Git --plans-dir
+    selection and destinations before lock acquisition. Use the same resolved
+    context in their automatic completeness tail so it cannot impose the
+    early Git checkout requirement. Test standalone split and merge with the
+    automatic audit enabled. Detail, split, and merge previews use the plan
+    checkout marker before writing a shared in-flight snapshot. Test that
+    contended previews leave the active snapshot, plan, and details intact.
 - id: 2
   intent: Describe the refusal and reconcile the tracked bug when coverage ships.
   files:
@@ -77,9 +78,10 @@ actual Git worktree marker through the command's existing lock lifetime before
 any plan or artifact write. Hold it through command exit. Keep the selected
 project lock, acquire each effective marker once, and skip the extra
 acquisition when the resolved plan has no containing Git worktree. Split and
-merge still accept a standalone non-Git plans directory. Their dry-run routes
-retain diagnostic logging without acquiring a mutation marker. Detail
-reconciliation takes the same marker as ordinary detail authoring.
+merge and their automatic completeness tail still accept a standalone non-Git
+plans directory. Git-backed previews take the shared marker before diagnostic
+writes that update the per-plan in-flight snapshot. Detail reconciliation
+takes the same marker as ordinary detail authoring.
 
 ## Scope guardrails
 
@@ -134,8 +136,8 @@ linked worktrees.
 
 - The four scoped commands contend for the existing Git worktree marker when
   both discovery roots resolve the same plan. A refused command leaves the
-  plan and its artifacts untouched. Split and merge previews retain their
-  existing logging and leave the plan and details untouched.
+  plan and its artifacts untouched, including an active in-flight snapshot.
+  Preview logging still runs when the shared marker is available.
 - Existing project locks still protect discovery-root state. Independent
   linked worktrees retain separate markers.
 - The originating bug entry is reconciled when the fix ships.
