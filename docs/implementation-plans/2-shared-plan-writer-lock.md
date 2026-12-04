@@ -55,6 +55,7 @@ steps:
   change_type: non-code
   depends_on:
   - 1
+  detail: docs/implementation-plans/plan-details/shared-plan-writer-lock/02-explain-which-commands-share-plan.md
   description: Explain which commands share the plan checkout marker and why a nested
     discovery project can receive a refusal. Keep current retry and manual recovery
     guidance. Remove the narrow bug entry when its verification passes and retain
