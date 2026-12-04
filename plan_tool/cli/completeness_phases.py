@@ -3800,6 +3800,8 @@ def _persist_and_present_report(
     conceptual-completeness gaps. Returns the saved report path (or
     ``None`` when the write failed).
 
+    Under ``args.json`` nothing is printed to stdout, saved report or not.
+
     ``skip_sidecar_write`` short-circuits the ``write_completeness_report``
     → ``save_review`` persistence step only — set when an audit-only run
     reused a saved audit, so the newest sidecar pointer stays stable and
@@ -3885,6 +3887,7 @@ def _persist_and_present_report(
     # Conceptual correctness has its own report bucket, not loop-unreached gaps.
     open_findings: list = []
 
+    json_mode = getattr(args, "json", False)
     report_path = None
     round_number = None
     if not skip_sidecar_write:
@@ -4049,12 +4052,15 @@ def _persist_and_present_report(
                 f"could not write completeness report: {exc}"
             )
 
-    if quiet_presentation and report_path is not None:
+    # Under ``--json`` the caller's payload is the only thing allowed on stdout.
+    if (quiet_presentation or json_mode) and report_path is not None:
         try:
             display = report_path.resolve().relative_to(ctx.repo_root.resolve())
         except ValueError:
             display = report_path
         info(f"completeness report saved to {display}")
+    elif json_mode:
+        pass  # no report file (reused audit or failed write): still no stdout
     elif iterate_enabled:
         # --iterate: concise result to stdout; full detail is in the file.
         print(

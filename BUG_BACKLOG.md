@@ -947,6 +947,22 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-12-03, drafting the step-scoped reconcile receipt seed, whose
   scope fence kept `run`-mode behavior unchanged.
 
+### A terminal collision prompt breaks JSON stdout during a completeness audit
+
+- **Files:** `plan_tool/cli/completeness_phases.py` (`handle_drift_collision` caller),
+  `plan_tool/change_collision.py` (`prompt_user_to_merge`).
+- **Symptom:** if an apply collision produces merge sidecars during
+  `completeness-audit --iterate --json` with terminal input and without `-y`,
+  the merge prompt writes to stdout ahead of the JSON payload. A focused
+  reproduction calls the prompt with a sidecar and terminal input and captures
+  its stdout. The path exists before iteration part 01. Closed stdin and
+  `-y` use the existing headless path.
+- **Fix:** keep stdout reserved for the payload on this route. Verify the
+  collision case with terminal input and preserve its headless halt behavior.
+- **Approach:** direct if the prompt remains. Check whether the no-prompt
+  contract in iteration part 04 removes the route before taking a separate fix.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the

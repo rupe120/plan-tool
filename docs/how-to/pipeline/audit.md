@@ -115,7 +115,9 @@ rule cannot hold without it; otherwise defer it as above.
                        |
                        v
           5. every run (under --iterate, after the loop):
-               print grouped report (correctness first) + save the FINAL report
+               save the FINAL report, with or without --json (exceptions:
+               see "Saved reports under --json"), and print the grouped
+               report (correctness first); --json prints the payload instead
                (plan-details/<slug>/reports/<ts>-completeness.md; the role
                 marker is `false`, so it is the ordinary final artifact)
 
@@ -261,7 +263,7 @@ attempted `passes_used`, configured `cap`, and
 `early_stop_reason: "plan-quota"`; coverage is unconfirmed,
 `budget_limited` is false, and no confirmation kind is emitted. This is not a
 pass-cap budget stop, cannot qualify as reusable evidence, and cannot produce
-a clean qualified result. For non-JSON output,
+a clean qualified result. With or without `--json`,
 `_persist_and_present_report` still writes an operator-readable Markdown
 report, but withholds the ordinary final reusable findings sidecar; the missing
 sidecar does not mean the report was lost and does not describe every failed
@@ -553,6 +555,24 @@ the saved result nor reproduces it.
 5. **[BLOCK] Finalize / JSON** — `_completeness_has_blocking_findings`
    bar-aware arm; JSON keys `stage`, `conceptual_bar_blocking_ids`,
    `audit_incomplete`, bar-aware `has_blocking_findings`.
+
+### Saved reports under `--json`
+
+A `--json` run saves the same timestamped report and findings sidecar as the
+same run without `--json`, with the same exceptions: an audit-only run that
+reuses a saved audit writes neither, a terminal plan-quota stop writes the
+Markdown report but withholds the final findings sidecar, and a failed write
+can leave either file missing. The JSON payload itself is unchanged and is not
+saved.
+
+- **Clean-tree risk:** a `--json` caller now finds a new report file under the
+  plan's reports directory (`plan-details/<slug>/reports/`), and a later
+  clean-tree gate can fail on it.
+- **`--commit`:** its behavior under `--json` is deliberately left unchanged.
+  It creates no commit, so the new files stay uncommitted.
+- **Reuse:** a later run may reuse the audit a `--json` run saved, without a new
+  model call, subject to the usual freshness and coverage checks.
+  `--no-reuse-audit` forces a fresh audit.
 
 ### Round number — display only
 

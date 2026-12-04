@@ -304,19 +304,25 @@ Findings produced by these checks:
   acceptance criteria, missing edge cases).
 
   `--json` emits a CI-friendly object with a `plan_audit` array, each
-  entry tagged `axis: correctness|completeness`. In the ordinary
-  (non-JSON) report, correctness findings — deterministic (path-style,
+  entry tagged `axis: correctness|completeness`. In the grouped report
+  (`--json` prints the payload instead), correctness findings — deterministic (path-style,
   dep validation) and conceptual alike — render under a "Correctness (run
   these first)" header above the completeness groups, so you always see
   blockers ahead of coverage gaps. The conceptual coverage findings
   render under "Conceptual completeness".
 
-  Every non-JSON ordinary final run writes a markdown report to
+  Every ordinary final run, with or without `--json`, writes a markdown report to
   `plan-details/<slug>/reports/<ts>-completeness.md` and a structured
-  sidecar `plan-details/<slug>/reports/<ts>-completeness.json` for review and reuse. One exception: a non-JSON terminal
-  Cursor plan-quota stop still saves the readable markdown report, but
-  withholds that reusable final findings sidecar — resolve the provider
-  condition and run a fresh audit to get one.
+  sidecar `plan-details/<slug>/reports/<ts>-completeness.json` for review and reuse.
+  Two exceptions: an audit-only run that reuses a saved audit writes neither
+  file, and a terminal Cursor plan-quota stop still saves the readable markdown
+  report but withholds that reusable final findings sidecar — resolve the
+  provider condition and run a fresh audit to get one.
+
+  For `--json` callers, the new report files can fail a later clean-tree gate,
+  `--commit` still commits nothing, and a later run may reuse the saved audit
+  without a new model call (`--no-reuse-audit` forces a fresh one). See
+  [Saved reports under `--json`](how-to/pipeline/audit.md#saved-reports-under---json).
 
   Under `--iterate` the terminal shows only a concise summary plus the
   report path; the conceptual-completeness gaps are advisory inside the

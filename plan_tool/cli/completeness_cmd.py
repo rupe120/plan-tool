@@ -26,12 +26,14 @@ from plan_tool.parser import (
     ValidationError,
     parse_plan,
 )
+from plan_tool.detail_artifacts import DetailFormatError
 from plan_tool.review import AUDIT_DEFAULT_DRY_ROUNDS
 from plan_tool.review_persistence import audit_coverage_qualifies_sample
 from plan_tool.style import (
     error,
     info,
     success,
+    warn,
 )
 
 from plan_tool.cli.context import _load_context, _resolve_iterative_budget
@@ -578,6 +580,55 @@ def finalize_completeness_run(
         repo_root=ctx.repo_root,
     )
 
+    grouped_options = dict(
+        correctness_recs=correctness_recs,
+        conceptual_recs=conceptual_recs,
+        audit_recs=audit_recs,
+        iterate_enabled=budget.enabled,
+        bundle_status=bundle_status,
+        budget=selected_audit_coverage,
+        audit_shape_advisory_display=audit_shape_advisory_display,
+        resumed_from_sampler_checkpoint=outcome.resumed_from_sampler_checkpoint,
+        qualified_result=_qualified_result,
+        verdict=blocking_verdict,
+    )
+    skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
+    report_path = None
+    try:
+        grouped_md = _render_grouped_report(plan, args, det, **grouped_options)
+        embedded_grouped_md = _render_grouped_report(
+            plan, args, det, **grouped_options, embedded=True,
+        )
+        report_path = _persist_and_present_report(
+            plan, path, args, ctx,
+            iterate_enabled=budget.enabled,
+            outcome=outcome,
+            correctness_recs=correctness_recs,
+            conceptual_recs=conceptual_recs,
+            grouped_md=grouped_md,
+            embedded_grouped_md=embedded_grouped_md,
+            smell_recs=det.smell_recs,
+            data_contract_recs=det.data_contract_recs,
+            data_contract_payloads=det.data_contract_payloads,
+            code_drifted=code_drifted,
+            skip_sidecar_write=skip_sidecar_write,
+            halt_reason=outcome.halt_reason,
+            bundle_status=bundle_status,
+            audit_shape_advisory=fresh_audit_advisory,
+            audit_shape_advisory_display=audit_shape_advisory_display,
+            audit_coverage=_coverage_for_sidecar(selected_audit_coverage),
+            audit_input_snapshot=audit_input_snapshot,
+            audit_stage=sampled_audit_stage,
+            verdict=blocking_verdict,
+        )
+    except DetailFormatError:
+        raise
+    except Exception as exc:
+        if not args.json:
+            raise
+        warn(f"could not write completeness report: {exc}")
+
+    # After the persist above, so a ``--json`` run saves the same report.
     if args.json:
         plan_mass_json = None
         from plan_tool.completeness_report import (
@@ -610,45 +661,6 @@ def finalize_completeness_run(
             return outcome.early_exit_code
         return rc
 
-    grouped_options = dict(
-        correctness_recs=correctness_recs,
-        conceptual_recs=conceptual_recs,
-        audit_recs=audit_recs,
-        iterate_enabled=budget.enabled,
-        bundle_status=bundle_status,
-        budget=selected_audit_coverage,
-        audit_shape_advisory_display=audit_shape_advisory_display,
-        resumed_from_sampler_checkpoint=outcome.resumed_from_sampler_checkpoint,
-        qualified_result=_qualified_result,
-        verdict=blocking_verdict,
-    )
-    grouped_md = _render_grouped_report(plan, args, det, **grouped_options)
-    embedded_grouped_md = _render_grouped_report(
-        plan, args, det, **grouped_options, embedded=True,
-    )
-    skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
-    report_path = _persist_and_present_report(
-        plan, path, args, ctx,
-        iterate_enabled=budget.enabled,
-        outcome=outcome,
-        correctness_recs=correctness_recs,
-        conceptual_recs=conceptual_recs,
-        grouped_md=grouped_md,
-        embedded_grouped_md=embedded_grouped_md,
-        smell_recs=det.smell_recs,
-        data_contract_recs=det.data_contract_recs,
-        data_contract_payloads=det.data_contract_payloads,
-        code_drifted=code_drifted,
-        skip_sidecar_write=skip_sidecar_write,
-        halt_reason=outcome.halt_reason,
-        bundle_status=bundle_status,
-        audit_shape_advisory=fresh_audit_advisory,
-        audit_shape_advisory_display=audit_shape_advisory_display,
-        audit_coverage=_coverage_for_sidecar(selected_audit_coverage),
-        audit_input_snapshot=audit_input_snapshot,
-        audit_stage=sampled_audit_stage,
-        verdict=blocking_verdict,
-    )
     _emit_convergence_loop_advisories(
         path,
         report_path=report_path,
@@ -1567,8 +1579,9 @@ def register(subparsers) -> dict[str, Handler]:
         "--json",
         action="store_true",
         help=(
-            "emit machine-readable JSON instead of the grouped markdown "
-            "report. Top-level keys include stage (bare|detail), "
+            "print machine-readable JSON in place of the grouped markdown "
+            "console output. The usual report files are still saved. "
+            "Top-level keys include stage (bare|detail), "
             "audit_incomplete, conceptual_bar_blocking_ids (null when "
             "incomplete), and bar-aware has_blocking_findings (not flat "
             "medium+ on conceptual findings). The payload includes a "

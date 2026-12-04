@@ -8267,6 +8267,280 @@ class TestFinalizeCompletenessRun:
         assert data["halt_reason"] == "plan failed to parse before apply_finding"
         assert data["early_exit_code"] == 2
 
+    @staticmethod
+    def _json_run_setup(tmp_repo, *, iterate=False, coverage=None, outcome=None,
+                        reuse=False, **arg_overrides):
+        """Return ``(path, run)``; ``run(json_mode)`` finalizes one audit whose
+        findings are already sampled (or reused), so no backend runs."""
+        plan, path = _write_and_parse(
+            tmp_repo, _INTENT_BEARING_STEPS, intent=_PLAN_INTENT
+        )
+        recs = [_rec("high", source="plan-correctness")]
+        coverage = coverage or _qualifying_producer_coverage()
+        bundle_status, audit_stage = _hoisted_bundle(plan, path, tmp_repo.root)
+        from plan_tool.review_persistence import AuditInputSnapshot
+
+        snapshot = AuditInputSnapshot.capture(path, tmp_repo.root)
+
+        def run(json_mode: bool) -> int:
+            args = SimpleNamespace(
+                name="1-sectioned", json=json_mode, fail_on_findings=True,
+                commit=False,
+            )
+            for key, value in arg_overrides.items():
+                setattr(args, key, value)
+            return finalize_completeness_run(
+                plan,
+                path,
+                SimpleNamespace(repo_root=tmp_repo.root),
+                args,
+                budget=IterativeBudget(enabled=iterate),
+                outcome=outcome or _IterateOutcome(
+                    audit_recs=None if reuse else list(recs),
+                    budget=None if reuse else dict(coverage),
+                    stop_reason="converged" if iterate else None,
+                ),
+                reused_audit_recs=list(recs) if reuse else None,
+                reused_audit_coverage=(
+                    {"evidence_status": "observed", **coverage} if reuse else None
+                ),
+                code_drifted=False,
+                audit_passes=1,
+                audit_dry_rounds=1,
+                bundle_status=bundle_status,
+                audit_stage=audit_stage,
+                audit_input_snapshot=snapshot,
+                sampled_audit_stage=audit_stage,
+            )
+
+        return path, run
+
+    @staticmethod
+    def _report_files(path, suffix: str) -> set:
+        return set(plan_reports_dir(path).glob(f"*-completeness.{suffix}"))
+
+    @pytest.mark.parametrize("iterate", [False, True], ids=["audit-only", "iterate"])
+    def test_json_run_saves_same_report_as_non_json_and_keeps_payload(
+        self, tmp_repo, monkeypatch, capsys, iterate
+    ) -> None:
+        """``--json`` changes what is printed, never what is saved."""
+        import plan_tool.cli.completeness_cmd as cmd
+
+        coverage = _qualifying_producer_coverage()
+        path, run = self._json_run_setup(
+            tmp_repo, iterate=iterate, coverage=coverage,
+            outcome=_IterateOutcome(
+                audit_recs=[_rec("high", source="plan-correctness")],
+                budget=coverage,
+                stop_reason="converged" if iterate else None,
+            ),
+        )
+
+        # Baseline: the payload and rc with nothing persisted.
+        with monkeypatch.context() as patched:
+            patched.setattr(cmd, "_persist_and_present_report", lambda *a, **k: None)
+            baseline_rc = run(True)
+        baseline_payload = json.loads(capsys.readouterr().out)
+
+        saved_ids = []
+        for json_mode in (False, True):
+            md_before = self._report_files(path, "md")
+            sidecar_before = self._report_files(path, "json")
+            rc = run(json_mode)
+            out = capsys.readouterr().out
+            assert len(self._report_files(path, "md") - md_before) == 1
+            (sidecar,) = self._report_files(path, "json") - sidecar_before
+            saved_ids.append(
+                sorted(r.id for r in load_review(sidecar).recommendations)
+            )
+        assert saved_ids[0] == saved_ids[1]
+        assert "plan-correctness-high" in saved_ids[1]
+        assert json.loads(out) == baseline_payload
+        assert rc == baseline_rc
+
+    def test_json_halted_iterate_persists_halt_section_and_returns_early_exit_code(
+        self, tmp_repo, capsys
+    ) -> None:
+        path, run = self._json_run_setup(
+            tmp_repo, iterate=True,
+            outcome=_IterateOutcome(
+                halt_reason="plan failed to parse before apply_finding",
+                early_exit_code=2,
+                audit_recs=[],
+            ),
+        )
+        for json_mode in (False, True):
+            before = self._report_files(path, "md")
+            assert run(json_mode) == 2
+            out = capsys.readouterr().out
+            (report,) = self._report_files(path, "md") - before
+            assert "## Halt" in report.read_text(encoding="utf-8")
+        assert json.loads(out)["early_exit_code"] == 2
+
+    def test_json_reused_audit_only_writes_no_sidecar_and_stdout_is_payload_only(
+        self, tmp_repo, capsys
+    ) -> None:
+        path, run = self._json_run_setup(tmp_repo, reuse=True)
+        run(True)
+        json.loads(capsys.readouterr().out)
+        assert not self._report_files(path, "md")
+        assert not self._report_files(path, "json")
+
+    def test_json_plan_quota_writes_markdown_but_withholds_sidecar(
+        self, tmp_repo, capsys
+    ) -> None:
+        coverage = _qualifying_producer_coverage()
+        coverage.update(
+            early_stop_reason="plan-quota",
+            conforming_pass_count=0,
+            failed_or_malformed_pass_count=1,
+        )
+        path, run = self._json_run_setup(tmp_repo, coverage=coverage)
+        run(True)
+        json.loads(capsys.readouterr().out)
+        assert len(self._report_files(path, "md")) == 1
+        assert not self._report_files(path, "json")
+
+    def test_json_commit_never_commits(
+        self, tmp_repo, monkeypatch, capsys
+    ) -> None:
+        """Deliberate: the saved report dirties the tree, yet ``--json``
+        stays commit-free even with ``--commit``."""
+        import plan_tool.cli.completeness_cmd as cmd
+
+        commits: list = []
+        monkeypatch.setattr(cmd, "commit_all", lambda *a, **k: commits.append(a))
+        path, run = self._json_run_setup(tmp_repo, iterate=True, commit=True)
+        run(True)
+        json.loads(capsys.readouterr().out)
+        assert len(self._report_files(path, "md")) == 1
+        assert commits == []
+
+    def test_json_finalizes_even_if_console_advisory_history_is_malformed(
+        self, tmp_repo, capsys
+    ) -> None:
+        path, run = self._json_run_setup(tmp_repo)
+        reports_dir = plan_reports_dir(path)
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        malformed = reports_dir / "20000101-000000-completeness.json"
+        malformed.write_text(
+            json.dumps({
+                "version": 4,
+                "plan_slug": "sectioned",
+                "plan_path": str(path),
+                "created_at": "2000-01-01T00:00:00Z",
+                "report_md": "",
+                "recommendations": [],
+                "kind": "completeness",
+                "sampler_state": {"lifecycle": []},
+            }),
+            encoding="utf-8",
+        )
+
+        assert run(True) == 1
+        assert json.loads(capsys.readouterr().out)["has_blocking_findings"]
+        assert len(self._report_files(path, "md")) == 1
+        assert len(self._report_files(path, "json")) == 2
+
+    @pytest.mark.parametrize("iterate", [False, True], ids=["audit-only", "iterate"])
+    @pytest.mark.parametrize(
+        "write_error",
+        [
+            OSError("disk full"),
+            UnicodeEncodeError("utf-8", "\ud800", 0, 1, "surrogates not allowed"),
+        ],
+        ids=["disk-error", "encoding-error"],
+    )
+    def test_json_failed_report_write_keeps_stdout_payload_only(
+        self, tmp_repo, monkeypatch, capsys, iterate, write_error
+    ) -> None:
+        def fail_write(*_args, **_kwargs):
+            raise write_error
+
+        monkeypatch.setattr(
+            "plan_tool.completeness_report.write_completeness_report", fail_write
+        )
+        _, run = self._json_run_setup(tmp_repo, iterate=iterate)
+        run(True)
+        captured = capsys.readouterr()
+        json.loads(captured.out)
+        assert "could not write completeness report" in captured.err
+
+    @pytest.mark.parametrize("failure", ["plan-mass", "fingerprint"])
+    def test_json_report_preparation_failure_preserves_payload_and_exit(
+        self, tmp_repo, monkeypatch, capsys, failure
+    ) -> None:
+        if failure == "plan-mass":
+            monkeypatch.setattr(
+                "plan_tool.completeness_report.first_saved_plan_mass",
+                lambda *args: {"step_count": "2"},
+            )
+        else:
+            def external_target(*args):
+                raise ValueError("resolved target is outside the repository")
+
+            monkeypatch.setattr(
+                "plan_tool.fingerprint.compute_code_fingerprint",
+                external_target,
+            )
+        path, run = self._json_run_setup(tmp_repo)
+
+        assert run(True) == 1
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["has_blocking_findings"]
+        assert "could not write completeness report" in captured.err
+        assert not self._report_files(path, "md")
+
+    def test_json_preserves_result_when_grouped_markdown_cannot_render(
+        self, tmp_repo, capsys
+    ) -> None:
+        rec = dataclasses.replace(
+            _rec("high", source="plan-correctness"), body=42
+        )
+        path, run = self._json_run_setup(
+            tmp_repo,
+            outcome=_IterateOutcome(
+                audit_recs=[rec], budget=_qualifying_producer_coverage(),
+            ),
+        )
+
+        assert run(True) == 1
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["checks"]["plan_audit"][0]["body"] == 42
+        assert "could not write completeness report" in captured.err
+        assert not self._report_files(path, "md")
+
+    @pytest.mark.parametrize("json_mode", [True, False], ids=["json", "non-json"])
+    def test_pre_apply_checkpoint_failed_write_prints_fallback_only_without_json(
+        self, tmp_repo, monkeypatch, capsys, json_mode
+    ) -> None:
+        """A failed checkpoint write falls back to the console summary, except
+        under ``--json`` where stdout belongs to the payload."""
+        from plan_tool.cli.completeness_phases import write_pre_apply_audit_checkpoint
+
+        def fail_write(*_args, **_kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr(
+            "plan_tool.completeness_report.write_completeness_report", fail_write
+        )
+        plan, path = _write_and_parse(
+            tmp_repo, _INTENT_BEARING_STEPS, intent=_PLAN_INTENT
+        )
+        bundle_status, audit_stage = _hoisted_bundle(plan, path, tmp_repo.root)
+        assert write_pre_apply_audit_checkpoint(
+            plan,
+            path,
+            SimpleNamespace(repo_root=tmp_repo.root),
+            SimpleNamespace(name="1-sectioned", json=json_mode),
+            audit_recs=[],
+            budget=_qualifying_producer_coverage(),
+            bundle_status=bundle_status,
+            audit_stage=audit_stage,
+        ) is None
+        out = capsys.readouterr().out
+        assert (out == "") is json_mode
+
     def test_finalize_fail_on_findings_incomplete_exits_one(
         self, tmp_repo, monkeypatch,
     ) -> None:

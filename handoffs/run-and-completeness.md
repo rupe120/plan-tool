@@ -13,6 +13,7 @@
 | [Audit sibling-plan created paths — review ledger](#audit-sibling-plan-created-paths--review-ledger) | 2026-11-17 |
 | [Plans-relative source_seed resolution — review ledger](#plans-relative-source_seed-resolution--review-ledger) | 2026-11-18 |
 | [Versioned-format examples — review ledger](#versioned-format-examples--review-ledger) | 2026-11-18 |
+| [Uncapped, observable audit iteration — session handoff](#uncapped-observable-audit-iteration--session-handoff) | 2026-12-04 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -782,3 +783,48 @@ revisions 1 and 2.
 | 5 | The README guard ignored rows for deleted files and the version columns | **Fixed in part.** The table must list exactly the example files (mutant adding a ghost row is red); the version columns are still not parsed |
 | 6 | No guard for an older audit-revision version | **Fixed.** A guard requires an example older than the current version; removing the two v3 examples turns two tests red |
 | 7 | `impact`, `step_id` and other recommendation fields unpinned | **Fixed for `impact` and `step_id`.** A first attempt compared `None` to `None` (every capture lacked both), so the four lower-version captures were redone from v1.6.0 with `impact` and `step_id` set; a mutant that drops `impact` on load is red. Recommendation `kind`, text and `sampler_state` remain unasserted |
+
+## Uncapped, observable audit iteration — session handoff
+
+*Opened 2026-12-04.*
+
+| Field | Value |
+| --- | --- |
+| Goal | `--iterate` loops with no default round cap, a graceful stop, headless operation, and a computed convergence outlook |
+| Seeds | `docs/implementation-plans/plan-seeds/iteration-0{1..5}-*.md` (PR #367, merged) |
+| Current part | 01, `--json` audit runs save a final report: `docs/implementation-plans/2-iteration-01-record-audit-runs.md` (plan PR #369, merged) |
+| Branch | `feat/iteration-01-record-audit-runs`, local and not pushed |
+| State | Part 01 review converged locally. Publication awaits owner approval. |
+
+### Part 01 progress
+
+- Both audit gates clean with confirmed coverage; both steps ran green under the tool.
+- `reconcile-code --all`: no findings.
+- Pass 1 reviewed `812a12d5a..07d400707`. The CLI help describes report persistence (`2f22c75ab`), and JSON survives a report encoding failure (`cb652ecdd`).
+- Codex pass 2 reviewed `812a12d5a..2f22c75ab`. JSON returns before reading console advisory history (`07689c8aa`). The terminal collision-prompt finding predates Part 01 and is tracked in `BUG_BACKLOG.md` (`83c17c268`).
+- Codex pass 3 reviewed `812a12d5a..07689c8aa`. Report preparation failures preserve the JSON payload and audit status (`c900b145d`). Regression tests cover malformed plan-mass history and fingerprint failures.
+- Codex pass 4 reviewed `812a12d5a..c900b145d`. The final report error handler now covers grouped Markdown rendering as well as persistence (`2058fc731`). Both CLI output modes refuse to run while the same checkout's repository mutation lock is held, refuting the reported concurrent write race through the CLI.
+- The session review and independent Codex pass 5 both reviewed `812a12d5a..2058fc731` and found no new in-scope issues. The full suite has 15,811 passed and 65 skipped.
+
+### Next actions
+
+1. Get owner approval to push and open the implementation PR.
+2. Run `plan-tool --backend codex sweep` after the merge.
+3. Parts 02–05 in order. Use Codex for plan-tool executions. Run `create` and both audit gates for each only after the part it builds on has shipped.
+
+### Settled decisions (do not reopen)
+
+Owner decisions from 2026-12-03 and 2026-12-04:
+
+- No pause and no prompt; no default round cap; a graceful stop at any time; everything works headless.
+- The outlook is computed, with no model call.
+- `--json` audit runs write report files.
+- The work is five plans in this order: 01 record runs, 02 trend, 03 graceful stop, 04 uncapped loops, 05 recurring findings.
+
+### Watch for
+
+- Part 02 counts one result per audited plan revision, so repeat audits of unchanged text do not advance the trend.
+- After part 01, a repeat `--json` audit of an unchanged plan can return the saved findings with no model call; `--no-reuse-audit` forces a fresh one.
+- The seeds' review fixes were applied but the edited seeds were not re-reviewed.
+- Per-round output inside loops is in none of the five parts; it is deferred until part 02 ships.
+- `plan-tool convergence` reporting `converging` for any three runs is filed in `BUG_BACKLOG.md` and is out of scope here.
