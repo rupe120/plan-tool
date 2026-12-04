@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -16,6 +18,9 @@ from plan_tool.convergence_diagnosis import (
     VERDICT_NO_HISTORY,
     WINDOW_SIZE,
     AuditEvidenceMetadata,
+    AuditTrendEvidence,
+    build_audit_trend,
+    load_audit_trend_history,
     CompatiblePass,
     ConvergenceDiagnosis,
     EditDriftAdvisory,
@@ -55,9 +60,11 @@ from plan_tool.convergence_diagnosis import (
     _structural_recurs_in_streak,
 )
 from plan_tool.convergence import STAGE_BARE, STAGE_DETAIL
+from plan_tool.fingerprint import _audit_input_digest
 from plan_tool.review import Recommendation
 from plan_tool.review_persistence import (
     Annotation,
+    COMPLETENESS_SIDECAR_SUFFIX,
     load_review,
     plan_reports_dir,
     save_review,
@@ -3530,3 +3537,417 @@ def test_end_to_end_edit_drift_through_load_and_render(tmp_path: Path) -> None:
     rendered = render_diagnosis(diagnose_convergence(history))
     assert "Edit drift" in rendered
     assert "2 of 3" in rendered
+
+
+def _trend_coverage(**overrides):
+    return {
+        "budget_limited": False,
+        "passes_used": 1,
+        "cap": 1,
+        "recommendation_kind": None,
+        "recommended_passes": None,
+        "recommendation_advice": None,
+        "confirmation_kind": None,
+        "conforming_pass_count": 1,
+        "failed_or_malformed_pass_count": 0,
+        "early_stop_reason": None,
+        **overrides,
+    }
+
+
+def _trend_details(detail):
+    return [{
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "step-1.md",
+        "state": "present",
+        "digest": detail,
+    }]
+
+
+def _trend_detail_digest(details):
+    return _audit_input_digest(json.dumps(details, sort_keys=True, separators=(",", ":")).encode())
+
+
+def _trend_evidence(
+    plan_digest="A",
+    *,
+    detail_digest="detail",
+    stage=STAGE_BARE,
+    status="current",
+    qualified="confirmed",
+    findings=(),
+    annotations=None,
+):
+    revision = {
+        "version": 3,
+        "detail_grade": "run",
+        "plan_digest": plan_digest,
+        "detail_bundle_digest": _trend_detail_digest(_trend_details(detail_digest)),
+        "details": _trend_details(detail_digest),
+        "source_seed_digest": None,
+        "project_context_digest": "context",
+    }
+    qualification = {
+        "stage": stage,
+        "revision_status": status,
+        "coverage": qualified,
+        "headline": "awaiting-human-action",
+        "audit_revision": revision,
+    }
+    return AuditTrendEvidence(
+        stage, revision, _trend_coverage(), qualification, findings, annotations or {}
+    )
+
+
+def _save_trend(repo_root, day, evidence):
+    return save_review(
+        plan_slug="spinner",
+        plan_path=_PLAN_REL,
+        repo_root=repo_root,
+        report_md="trend evidence",
+        recommendations=list(evidence.findings),
+        annotations=dict(evidence.annotations),
+        now=_dt(day),
+        kind="completeness",
+        audit_stage=evidence.stage,
+        audit_coverage=evidence.coverage,
+        qualified_result=evidence.qualification,
+    )
+
+
+def _trend(repo_root, current, *, headline="awaiting-human-action", fresh=True):
+    return build_audit_trend(
+        load_audit_trend_history(_plan_abs(repo_root)),
+        current,
+        current_headline=headline,
+        live_revision_current=fresh,
+    )
+
+
+def test_prior_final_and_current_show_severity_counts_and_too_early(tmp_path):
+    prior = _trend_evidence(findings=[_completeness_rec("same")])
+    _save_trend(tmp_path, 1, prior)
+    current = _trend_evidence("B", findings=[_reconcile_rec("same", 1)])
+    trend = _trend(tmp_path, current)
+
+    assert [row.revision[0] for row in trend.rows] == ["A", "B"]
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}, {"high": 1}]
+    assert trend.counted_revisions == 2
+    assert trend.outlook == "too-early"
+    assert trend.history_availability == "available"
+
+
+@pytest.mark.parametrize("headline", ["clean", "advisory-only", "awaiting-human-action"])
+def test_outlook_uses_current_headline_before_revision_threshold(tmp_path, headline):
+    current = _trend_evidence("C")
+    for day, digest in enumerate("AB", 1):
+        _save_trend(tmp_path, day, _trend_evidence(digest))
+
+    below = _trend(tmp_path, current, headline=headline, fresh=False)
+    enough = _trend(tmp_path, current, headline=headline)
+    assert below.counted_revisions == 2
+    assert enough.counted_revisions == 3
+    assert enough.rows[-1].severity_counts == {}
+    if headline == "awaiting-human-action":
+        assert (below.outlook, enough.outlook) == ("too-early", "open")
+    else:
+        assert below.outlook == enough.outlook == "converged"
+
+
+def test_latest_retained_report_time_orders_repeated_revisions(tmp_path):
+    _save_trend(tmp_path, 1, _trend_evidence())
+    _save_trend(tmp_path, 2, _trend_evidence("B"))
+    later = _trend_evidence(qualified="unconfirmed", findings=[_completeness_rec("new")])
+    later = replace(later, coverage=_trend_coverage(budget_limited=True, cap=2, passes_used=2))
+    _save_trend(tmp_path, 3, later)
+    invalid = _save_trend(tmp_path, 4, _trend_evidence())
+    _rewrite_role_payload(invalid, created_at="invalid")
+
+    trend = _trend(tmp_path, _trend_evidence("C"))
+    assert [row.revision[0] for row in trend.rows] == ["B", "A", "C"]
+    assert trend.rows[1].severity_counts == {"medium": 1}
+    assert trend.rows[1].budget_limited and trend.rows[1].incomplete
+    assert trend.counted_revisions == 2
+
+
+@pytest.mark.parametrize("reverse_inventory", [False, True])
+def test_equal_report_times_use_filename_for_selection_and_retained_order(
+    tmp_path, monkeypatch, reverse_inventory
+):
+    first = _save_trend(tmp_path, 1, _trend_evidence())
+    middle = _save_trend(tmp_path, 2, _trend_evidence("B"))
+    last = _save_trend(tmp_path, 3, _trend_evidence(findings=[_completeness_rec("latest")]))
+    for path in (middle, last):
+        _rewrite_role_payload(path, created_at=_dt(1).isoformat())
+
+    def inventory(directory):
+        assert directory == first.parent
+        paths = (first, middle, last)
+        return iter(reversed(paths) if reverse_inventory else paths)
+
+    monkeypatch.setattr(Path, "iterdir", inventory)
+    trend = _trend(tmp_path, _trend_evidence("C"))
+    assert [row.revision[0] for row in trend.rows] == ["B", "A", "C"]
+    assert trend.rows[1].severity_counts == {"medium": 1}
+
+
+def test_current_replaces_saved_revision_after_context_only_change(tmp_path):
+    _save_trend(tmp_path, 1, _trend_evidence())
+    _save_trend(tmp_path, 2, _trend_evidence("B"))
+    current = _trend_evidence(findings=[_completeness_rec("current")])
+    revision = {**current.revision, "project_context_digest": "new-context"}
+    current = replace(current, revision=revision, qualification={
+        **current.qualification, "audit_revision": revision,
+    })
+
+    trend = _trend(tmp_path, current)
+    assert [row.revision[0] for row in trend.rows] == ["B", "A"]
+    assert trend.rows[-1].severity_counts == {"medium": 1}
+    assert trend.counted_revisions == 2
+
+
+def test_equal_counts_on_distinct_revisions_keep_separate_rows(tmp_path):
+    findings = [_completeness_rec("unchanged")]
+    _save_trend(tmp_path, 1, _trend_evidence(findings=findings))
+    _save_trend(tmp_path, 2, _trend_evidence(detail_digest="new-detail", findings=findings))
+    trend = _trend(tmp_path, _trend_evidence("B", detail_digest="new-detail", findings=findings))
+
+    old_detail = _trend_detail_digest(_trend_details("detail"))
+    new_detail = _trend_detail_digest(_trend_details("new-detail"))
+    assert [row.revision for row in trend.rows] == [
+        ("A", old_detail), ("A", new_detail), ("B", new_detail),
+    ]
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}] * 3
+    assert trend.counted_revisions == 3
+
+
+def test_only_attributable_same_stage_completeness_finals_enter_history(tmp_path):
+    _save_trend(tmp_path, 1, _trend_evidence("sidecar-only"))
+    _save_trend(tmp_path, 2, _trend_evidence("detail-stage", stage=STAGE_DETAIL))
+    conflict = _trend_evidence("conflicting-stage", stage=STAGE_DETAIL)
+    overrides = [
+        {"is_pre_apply_checkpoint": True},
+        {"is_pre_apply_checkpoint": "false"},
+        {"audit_stage": None},
+        {"qualified_result": conflict.qualification},
+        {"qualified_result": None},
+    ]
+    for day, fields in enumerate(overrides, 3):
+        path = _save_trend(tmp_path, day, _trend_evidence(str(day)))
+        _rewrite_role_payload(path, **fields)
+    other = _save(tmp_path, recs=[], kind="run-reconcile", when=_dt(20))
+    other.rename(other.with_name(f"other-kind{COMPLETENESS_SIDECAR_SUFFIX}"))
+    _write_completeness_markdown(tmp_path, "20260630-090000")
+
+    trend = _trend(tmp_path, _trend_evidence("current"))
+    assert [row.revision[0] for row in trend.rows] == ["sidecar-only", "current"]
+    assert trend.counted_revisions == 2
+
+
+def _trend_findings_with_dispositions():
+    return {
+        "findings": [
+            _completeness_rec("applied"),
+            _completeness_rec("declined"),
+            _completeness_rec("drift"),
+            _completeness_rec("open"),
+            _structural_rec("deterministic"),
+            _reconcile_rec("other-severity", 1),
+        ],
+        "annotations": {
+            "applied": Annotation(status="applied"),
+            "declined": Annotation(status="skip"),
+            "drift": Annotation(status="skip", halt_reason="drift"),
+        },
+    }
+
+
+def test_live_and_saved_final_count_the_same_findings_and_dispositions(tmp_path):
+    final_findings = _trend_findings_with_dispositions()
+    _save_trend(tmp_path, 1, _trend_evidence(**final_findings))
+    trend = _trend(tmp_path, _trend_evidence("B", **final_findings))
+
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 3, "high": 1}] * 2
+
+
+def test_audit_only_replay_uses_selected_final_and_live_freshness(tmp_path):
+    _save_trend(tmp_path, 1, _trend_evidence())
+    selected = _save_trend(
+        tmp_path, 2, _trend_evidence("B", **_trend_findings_with_dispositions())
+    )
+    replay = AuditTrendEvidence.from_saved_final(load_review(selected))
+    _save_trend(tmp_path, 3, _trend_evidence("B", qualified="unconfirmed"))
+
+    fresh = _trend(tmp_path, replay)
+    stale = _trend(tmp_path, replay, fresh=False)
+    assert [row.revision[0] for row in fresh.rows] == ["A", "B"]
+    assert fresh.rows[-1].severity_counts == {"medium": 3, "high": 1}
+    assert fresh.counted_revisions == 2
+    assert stale.rows[-1].severity_counts is None
+    assert stale.counted_revisions == 1
+
+
+def test_iterative_replay_uses_new_final_qualification(tmp_path):
+    _save_trend(tmp_path, 1, _trend_evidence())
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=[_completeness_rec("old")]))
+    new_final = _trend_evidence("B", qualified="unconfirmed", findings=[_reconcile_rec("new", 1)])
+    trend = _trend(tmp_path, new_final)
+
+    assert [row.revision[0] for row in trend.rows] == ["A", "B"]
+    assert trend.rows[-1].severity_counts == {"high": 1}
+    assert trend.counted_revisions == 1
+
+
+def test_unconfirmed_saved_and_mixed_live_revisions_have_unavailable_counts(tmp_path):
+    for day, status in enumerate(("stale", "unknown-legacy"), 1):
+        _save_trend(tmp_path, day, _trend_evidence(str(day), status=status))
+    trend = _trend(tmp_path, _trend_evidence("C", status="stale"))
+
+    assert [row.severity_counts for row in trend.rows] == [None, None, None]
+    assert trend.counted_revisions == 0
+
+
+@pytest.mark.parametrize(
+    "coverage, qualified, findings_present, expected_counts, counted, incomplete, budget",
+    [
+        (_trend_coverage(), "confirmed", True, {}, True, False, False),
+        (None, "confirmed", True, None, True, True, False),
+        (_trend_coverage(), "confirmed", False, None, True, True, False),
+        (_trend_coverage(conforming_pass_count=0, failed_or_malformed_pass_count=1,
+                         early_stop_reason="plan-quota"), "unconfirmed", True, None, False, True, False),
+        (_trend_coverage(failed_or_malformed_pass_count=1, early_stop_reason="plan-quota",
+                         passes_used=2, cap=2), "unconfirmed", True, {}, False, True, False),
+        (_trend_coverage(failed_or_malformed_pass_count=1, confirmation_kind="confirmed-dry",
+                         passes_used=2, cap=2), "unconfirmed", True, {}, False, True, False),
+        (_trend_coverage(budget_limited=True, passes_used=2, cap=2),
+         "unconfirmed", True, {}, False, True, True),
+    ],
+)
+def test_incomplete_counts_require_usable_findings_evidence(
+    tmp_path, coverage, qualified, findings_present, expected_counts, counted, incomplete, budget
+):
+    findings = [_completeness_rec("retained")] if coverage and incomplete else []
+    evidence = replace(
+        _trend_evidence(qualified=qualified, findings=findings if findings_present else None),
+        coverage=coverage,
+    )
+    row = _trend(tmp_path, evidence).rows[-1]
+
+    if expected_counts is not None and findings:
+        expected_counts = {"medium": 1}
+    assert row.severity_counts == expected_counts
+    assert (row.counted, row.incomplete, row.budget_limited) == (counted, incomplete, budget)
+
+
+@pytest.mark.parametrize("coverage", [None, _trend_coverage(budget_limited=True, cap=2, passes_used=2)])
+def test_saved_final_qualification_counts_third_revision_despite_coverage_diagnostics(
+    tmp_path, coverage
+):
+    _save_trend(tmp_path, 1, _trend_evidence())
+    selected = _save_trend(tmp_path, 2, replace(_trend_evidence("B"), coverage=coverage))
+    _save_trend(tmp_path, 3, _trend_evidence("C"))
+
+    historical = _trend(tmp_path, _trend_evidence("A"))
+    replay = _trend(tmp_path, AuditTrendEvidence.from_saved_final(load_review(selected)))
+    for trend, row in ((historical, historical.rows[0]), (replay, replay.rows[-1])):
+        assert row.revision[0] == "B"
+        assert row.counted and row.incomplete
+        assert row.severity_counts == (None if coverage is None else {})
+        assert trend.counted_revisions == 3
+        assert trend.outlook == "open"
+
+
+@pytest.mark.parametrize("missing", ["stage", "revision", "saved-stage"])
+def test_missing_sampled_stage_or_revision_suppresses_history(tmp_path, missing):
+    _save_trend(tmp_path, 1, _trend_evidence())
+    current = _trend_evidence("B")
+    if missing == "saved-stage":
+        path = _save_trend(tmp_path, 2, current)
+        current = AuditTrendEvidence.from_saved_final(
+            load_review(_rewrite_role_payload(path, audit_stage=None))
+        )
+    else:
+        current = replace(current, **{missing: None})
+
+    trend = _trend(tmp_path, current)
+    assert trend.history_availability == "unavailable"
+    assert trend.counted_revisions == 0
+    assert len(trend.rows) == 1
+    assert trend.rows[0].revision is None
+    assert trend.rows[0].severity_counts is None
+
+
+def test_history_availability_preserves_current_and_readable_prior_results(tmp_path, monkeypatch):
+    current = _trend_evidence("B")
+    reports_dir = plan_reports_dir(_plan_abs(tmp_path))
+    assert _trend(tmp_path, current).history_availability == "empty"
+    reports_dir.parent.mkdir(parents=True)
+    reports_dir.write_text("occupied")
+    occupied = _trend(tmp_path, current)
+    assert occupied.history_availability == "unavailable"
+    assert occupied.counted_revisions == 1
+    reports_dir.unlink()
+    reports_dir.mkdir()
+    _write_completeness_markdown(tmp_path, "20260601-090000")
+    assert _trend(tmp_path, current).history_availability == "empty"
+
+    def deny_enumeration(_directory):
+        raise PermissionError("inventory denied")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "iterdir", deny_enumeration)
+        denied = _trend(tmp_path, current)
+    assert denied.history_availability == "unavailable"
+    assert denied.rows == occupied.rows
+
+    (reports_dir / "irrelevant.json").write_text("malformed")
+    assert _trend(tmp_path, current).history_availability == "empty"
+    _save_trend(tmp_path, 1, _trend_evidence())
+    malformed = _save_trend(tmp_path, 2, _trend_evidence("bad-lifecycle"))
+    _rewrite_role_payload(malformed, sampler_state={"lifecycle": []})
+    partial = _trend(tmp_path, current)
+    assert partial.history_availability == "partial"
+    assert [row.revision[0] for row in partial.rows] == ["A", "B"]
+    assert partial.counted_revisions == 2
+
+    malformed.unlink()
+    (reports_dir / f"bad-json{COMPLETENESS_SIDECAR_SUFFIX}").write_text("{")
+    assert _trend(tmp_path, current) == partial
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="named pipes require mkfifo")
+def test_trend_history_does_not_open_non_file_sidecar_entries(tmp_path, monkeypatch):
+    from plan_tool import convergence_diagnosis
+
+    saved = _save_trend(tmp_path, 1, _trend_evidence())
+    pipe = saved.parent / f"pipe{COMPLETENESS_SIDECAR_SUFFIX}"
+    os.mkfifo(pipe)
+    load_review = convergence_diagnosis.load_review
+
+    def load_regular_file(path):
+        assert path != pipe, "opening a sidecar-shaped pipe can block finalization"
+        return load_review(path)
+
+    monkeypatch.setattr(convergence_diagnosis, "load_review", load_regular_file)
+    trend = _trend(tmp_path, _trend_evidence("B"))
+    assert trend.history_availability == "available"
+    assert trend.counted_revisions == 2
+
+
+def test_broken_sidecar_link_marks_trend_history_partial(tmp_path):
+    saved = _save_trend(tmp_path, 1, _trend_evidence())
+    broken = saved.parent / f"broken{COMPLETENESS_SIDECAR_SUFFIX}"
+    broken.symlink_to(saved.parent / "missing.json")
+
+    trend = _trend(tmp_path, _trend_evidence("B"))
+    assert trend.history_availability == "partial"
+    assert trend.counted_revisions == 2
+
+
+def test_unprintable_saved_digest_does_not_enter_trend_rows(tmp_path):
+    _save_trend(tmp_path, 1, _trend_evidence("\ud800"))
+
+    trend = _trend(tmp_path, _trend_evidence("B"))
+    assert trend.counted_revisions == 1
+    assert [row.revision[0] for row in trend.rows] == ["B"]

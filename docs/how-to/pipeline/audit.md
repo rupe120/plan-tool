@@ -556,14 +556,138 @@ the saved result nor reproduces it.
    bar-aware arm; JSON keys `stage`, `conceptual_bar_blocking_ids`,
    `audit_incomplete`, bar-aware `has_blocking_findings`.
 
+### Reading the audit revision trend
+
+Use the trend to see how many distinct revisions have qualified evidence and
+how many open findings each final records. The text block follows the standalone
+audit result and precedes any optional commit message. In this example, two
+revisions in the same sampled stage each have one open high-severity finding.
+The current audit still calls for action.
+
+```text
+Audit trend
+  Prior (77410cd34aeb / 7d4553c6ea93) — 1 high
+  Current (4c7de376ee71 / 7d4553c6ea93) — 1 high
+  Outlook — too-early · 2 counted revision(s) · history available
+```
+
+#### What makes a revision distinct
+
+Within the sampled stage (`bare` or `detail`), the audited plan digest and
+declared run-grade detail bundle digest identify a revision. Text output shows
+the first 12 characters of each digest. Repeat audits of the same plan and
+detail text and edits to live context alone share a row.
+
+The latest attributable saved final represents each prior revision. The trend
+orders those finals from oldest to newest by recorded report time, using the
+sidecar filename in ascending lexical order to break ties both when choosing
+the latest final and when ordering rows. Finals with invalid report times stay
+outside the series. The current row replaces any saved row for its revision and
+appears last. It can appear when a sidecar is skipped or withheld, or when a
+write failure allows finalization to continue.
+
+#### When counts are available
+
+Counts cover the owning final's full sidecar finding set, excluding findings
+marked resolved by its saved dispositions. A conforming conceptual pass can
+supply evidence for zero findings. When at least one conforming pass supplies
+findings evidence and the audited revision is current, even an incomplete or
+budget-limited result can show counts. Those counts include findings retained
+from malformed passes.
+
+| Evidence | Row |
+| --- | --- |
+| Current revision with usable findings evidence | Shows counts by severity or `0 open findings`. Incomplete evidence adds `· incomplete` and a budget-limited result also shows `· budget-limited`. |
+| Stale or unconfirmed revision, or no usable findings evidence | Shows `counts unavailable · incomplete`. An attributable row can still show its digests. |
+| Invocation without an attributable sampled stage and revision | Shows only `Current — counts unavailable · incomplete`, with no digests. The trend selects no history series, reports `history unavailable`, and counts zero revisions. |
+
+The owning final's recorded qualification determines which revisions count
+toward the outlook threshold. An attributable row qualified as `current` with
+`confirmed` coverage counts, including when `confirmation_kind` is null.
+Coverage diagnostics govern count display and the incomplete and budget-limited
+markers. If readable legacy diagnostics disagree with the final's recorded
+qualification, the recorded qualification governs the threshold. A qualified
+row can therefore count even when missing usable-sample metadata makes its
+severity counts unavailable.
+
+#### How saved history and replay affect the rows
+
+A historical row requires a readable final completeness sidecar with a trusted
+sampled stage and revision. The normalized top-level `audit_stage` supplies
+the saved stage. A nested qualification stage alone is insufficient, and a
+conflicting nested stage prevents attribution. A qualifying sidecar can supply
+a row on its own. A Markdown-only report has no trend inputs, so it has no row.
+
+| History status | What the trend can read |
+| --- | --- |
+| `available` | At least one attributable prior revision survives selection. |
+| `empty` | The reports directory is missing, or a readable inventory yields no eligible prior rows. |
+| `partial` | The inventory is readable, but at least one candidate named with the `-completeness.json` suffix fails to load. Readable candidates still need the completeness kind and final role, and eligible rows remain visible. |
+| `unavailable` | The reports location cannot be enumerated, for example because a file occupies the directory path. The current row still displays. An invocation without attributable sampled evidence also reports this status. |
+
+These fallbacks apply to the trend's history read. Earlier reuse lookup errors
+and fatal report errors still follow their existing paths. The separate console
+convergence advisory and the report writer retain their own failure handling.
+
+- **Audit-only replay** writes no new final. The selected saved final supplies
+  the stage, full finding set, dispositions, and recorded qualification. A legacy
+  final without a recorded stage, or a final with conflicting stage fields,
+  yields the single unavailable current row. If the live freshness check fails,
+  the current row shows unavailable counts and does not count toward the
+  threshold, even if the selected final qualified when saved.
+- **Iterative replay that produces a final** uses the new final's qualification
+  for the current row and for later history when that final represents the
+  revision. In either mode, the current invocation's headline drives the
+  outlook.
+
+#### What to do next
+
+| Outlook | When it appears |
+| --- | --- |
+| `converged` | The current headline is `clean` or `advisory-only`. |
+| `too-early` | Any other current headline with fewer than three counted revisions. |
+| `open` | Any other current headline with three or more counted revisions. |
+
+For `too-early` and `open`, follow the current audit verdict and its next-step
+guidance. Retry after a transient stop or run a fresh audit when the verdict
+calls for fresh evidence. At a hand-apply or manual-fix stop, triage the report,
+make and commit the correction, then re-audit the changed snapshot. An audit-only
+replay can show `0 open findings` from its saved final while a current
+deterministic dependency check still requires a correction.
+[One blocking set drives every next step](#one-blocking-set-drives-every-next-step)
+
+Equal severity counts can represent different findings. Compare stable finding
+identities in the saved reports to assess recurrence.
+[Trajectory, stopping, and the three exits](../../../integrations/shared/DIRECTIVES.md#trajectory-stopping-and-the-three-exits)
+
+#### Read the trend in JSON
+
+The single `--json` payload includes an `audit_trend` object. Its fields use
+the same rows, counts, and outlook as the text block.
+
+| Key inside `audit_trend` | Value |
+| --- | --- |
+| `rows` | Ordered array of prior rows followed by the current row. |
+| `history_availability` | `available`, `empty`, `partial`, or `unavailable`. |
+| `counted_revisions` | Number of rows with `counted: true`. |
+| `outlook` | `converged`, `too-early`, or `open`. |
+
+| Key inside each `rows` entry | Value |
+| --- | --- |
+| `revision` | A two-element array of full digests in plan, detail bundle order, or `null` when attribution is unavailable. |
+| `severity_counts` | Object keyed by severity, such as `{"high": 1}` in both example rows. `{}` means zero open findings. `null` means counts are unavailable. |
+| `counted` | Boolean indicating whether the revision counts toward the threshold. |
+| `incomplete` | Boolean indicating unavailable counts, a row that does not count, unqualified sample diagnostics, or a budget-limited result. |
+| `budget_limited` | Boolean indicating that the owning final's coverage diagnostics record a budget limit. |
+
 ### Saved reports under `--json`
 
 A `--json` run saves the same timestamped report and findings sidecar as the
 same run without `--json`, with the same exceptions: an audit-only run that
 reuses a saved audit writes neither, a terminal plan-quota stop writes the
 Markdown report but withholds the final findings sidecar, and a failed write
-can leave either file missing. The JSON payload itself is unchanged and is not
-saved.
+can leave either file missing. The command emits the JSON payload, including
+`audit_trend`, on stdout. The saved sidecar contains the final's evidence.
 
 - **Clean-tree risk:** a `--json` caller now finds a new report file under the
   plan's reports directory (`plan-details/<slug>/reports/`), and a later

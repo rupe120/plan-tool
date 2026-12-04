@@ -624,6 +624,19 @@ Durable re-open conditions for retired items are recorded in
 - **Origin:** 2026-12-04, drafting the audit outlook seed, which leaves this
   verdict out of scope.
 
+### Iterative completeness audit can halt while summarizing a deferred concept link
+
+- **Files:** `plan_tool/cli/completeness_phases.py` (deferred summary),
+  `plan_tool/completeness_report.py:deferred_kind`.
+- **Symptom:** when a deferred `concept-coverage` finding reaches the
+  summary, `deferred_kind` returns `concept-link`, which the tally omits.
+  The command raises `KeyError` after writing its checkpoint. Reproduced
+  with an injected concept-link finding while checking Part 02.
+- **Fix:** handle the concept-link category in that summary. Verify that a
+  deferred concept-link finding reaches normal finalization.
+- **Approach:** direct.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
