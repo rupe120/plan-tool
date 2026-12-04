@@ -1486,3 +1486,13 @@ carve-out.
 Integration roster, or any other project, reports one), or a prose-allowed row type
 is added whose add-row may omit the key.
 
+
+## `run` receipt identity fallback kept, 2026-12-03
+
+`_record_step_failure_receipt` (`plan_tool/launcher.py`) names a sidecar from the
+plan filename and the literal `run` when its logger has no `slug` or `run_id`.
+Declined as a bug: a `RunLogWriter` carries both values, so no normal run is
+known to reach the fallback, and step-scoped reconcile skips such a logger before
+calling it.
+
+**Re-open when** a real caller passes a logger without them.

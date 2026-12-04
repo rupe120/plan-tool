@@ -13,7 +13,6 @@
 | [Audit sibling-plan created paths — review ledger](#audit-sibling-plan-created-paths--review-ledger) | 2026-11-17 |
 | [Plans-relative source_seed resolution — review ledger](#plans-relative-source_seed-resolution--review-ledger) | 2026-11-18 |
 | [Versioned-format examples — review ledger](#versioned-format-examples--review-ledger) | 2026-11-18 |
-| [Model-failure receipts for step-scoped reconcile — session handoff](#model-failure-receipts-for-step-scoped-reconcile--session-handoff) | 2026-12-03 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -783,47 +782,3 @@ revisions 1 and 2.
 | 5 | The README guard ignored rows for deleted files and the version columns | **Fixed in part.** The table must list exactly the example files (mutant adding a ghost row is red); the version columns are still not parsed |
 | 6 | No guard for an older audit-revision version | **Fixed.** A guard requires an example older than the current version; removing the two v3 examples turns two tests red |
 | 7 | `impact`, `step_id` and other recommendation fields unpinned | **Fixed for `impact` and `step_id`.** A first attempt compared `None` to `None` (every capture lacked both), so the four lower-version captures were redone from v1.6.0 with `impact` and `step_id` set; a mutant that drops `impact` on load is red. Recommendation `kind`, text and `sampler_state` remain unasserted |
-
-## Model-failure receipts for step-scoped reconcile — session handoff
-
-*Opened 2026-12-03.*
-
-| Field | Value |
-| --- | --- |
-| Change | `detail --reconcile` and `reconcile-code` calls that fail or return no usable findings leave a `model_failure_receipt` |
-| Plan | `docs/implementation-plans/2-reconcile-model-failure-receipts.md` (3 steps); plan PR #361, merged |
-| State | All 3 steps done; implementation PR #363 open |
-| Source | `BUG_BACKLOG.md` entry "Model-backed commands do not share one complete terminal failure receipt" |
-
-### Next actions
-
-1. Merge PR #363 once its pipeline is green.
-2. `plan-tool sweep` after the merge.
-
-### Execution record
-
-- Step 1's gate failed on a test fixture (`- [HIGH] …` is not a parseable finding bullet; the form is `- HIGH: …`). Fixed by hand and accepted with `run --accept`. Steps 2 and 3 were green under the tool.
-- `reconcile-code --all`: one test nit (three tests skipped the logged-versus-unlogged comparison), fixed.
-- `/code-review high`, two independent passes: pass 1 found the code clean with two documentation nits, both fixed; pass 2 was clean.
-- Pass 1 found that the `verify-all --rollup --deep` per-bullet calls write no receipt. They are on the source entry's open list; the plan's Out of scope does not name them.
-
-### Settled decisions (do not reopen)
-
-The plan owns these; they are listed so a reviewer sees them before raising one.
-
-- Coverage is a rule, not a command list (owner decision, after three audit findings in a row on caller lists).
-- An empty reply is `no-response` with no sidecar. The completeness producer differs on purpose.
-- `run`-mode receipts and behavior stay byte-identical.
-- Sidecar retention and cleanup are out of scope. Sidecars are unfiltered and can contain credential-shaped text.
-
-### Watch for
-
-- A new receipt path that reads `run_logger.slug` or `run_id` unguarded broke two sampler-checkpoint tests that use a minimal stub logger (completeness slice, 2026-12-02). Skip emission when either is missing.
-
-### After this slice
-
-- The remaining producers are on the source entry; read it rather than a copy here. `annotate` needs a run log first (BACKLOG #176), and seed materialization is roadmap-owned.
-- Items seen while drafting the seed, settled 2026-12-03:
-  - A failed receipt write in `run` mode: filed in `BUG_BACKLOG.md`.
-  - `reconcile-plan --refresh` has no run log: added to BACKLOG #176.
-  - `run` mode's made-up slug when a logger has no run identity: **declined**. The fallback is in `_record_step_failure_receipt`; a `RunLogWriter` carries both values, so no normal run is known to reach it. Reopen if a real caller passes a logger without them.
