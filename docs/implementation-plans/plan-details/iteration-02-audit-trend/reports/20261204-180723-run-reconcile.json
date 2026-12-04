@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "plan_slug": "iteration-02-audit-trend",
+  "plan_path": "docs/implementation-plans/2-iteration-02-audit-trend.md",
+  "created_at": "2026-12-04T18:07:23Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "81b133e109bd28dbc056da3698ff7ef1d7811a0ec4adc9921e9d7868ed3a6d62",
+  "code_fingerprint": {
+    "changelog.d/completeness-audit-trend.md": "9face1ee2e2bafd3016eee96778cb6887f5a3ce0b37391bbbebf7f8485bdd035",
+    "docs/how-to/pipeline/audit.md": "fdf931bf8be0bd33f338819926931d7159ac20e845a544580e162da53f0ed63c",
+    "plan_tool/cli/completeness_cmd.py": "af4f994f7aa1fb3552bc014b0f63cad3d1ad6789e6b26efa764296144b46f628",
+    "plan_tool/cli/completeness_phases.py": "db72dc11432c4de9f584ab7806053817e1e0232a90ba6737684d2ce31dcd0194",
+    "plan_tool/convergence_diagnosis.py": "b54da6b506522b76419822df0d56ee862d475632fdbd85fb5645582161765832",
+    "tests/cli/test_completeness_cmd.py": "21df15e9dca9cfb3cd1e61a838ad029a3b5e6ad2b4dd746ccd86b01c156b4241",
+    "tests/test_convergence_diagnosis.py": "2a0132925f85a9a75e82df6cc251a589a669133e233e83a58dcdcb80ef501443"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 2 of 2 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}
