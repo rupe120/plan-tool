@@ -40,8 +40,7 @@ steps:
     honoring it, and never follow a redirected stop directory or delete another plan''s
     request. Use the standard library and the existing resume formatter. The formatter
     may print an executable continuation only after validating the original
-    checkout and resolved plan, using the target command's existing selector
-    rules, and confirming the requested work is isolated to unfinished targets.
+    checkout and resolved plan, using the existing selector rules for the target command, and confirming the requested work is isolated to unfinished targets.
     Otherwise report the exact plan path and remaining work as manual guidance. Cover stale,
     fresh, repeated-boundary, and other-plan cases with unit tests. Keep existing
     callers of should_continue, including reconcile, on their current behavior.'
