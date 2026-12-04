@@ -8416,6 +8416,32 @@ class TestFinalizeCompletenessRun:
         assert len(self._report_files(path, "md")) == 1
         assert commits == []
 
+    def test_json_finalizes_even_if_console_advisory_history_is_malformed(
+        self, tmp_repo, capsys
+    ) -> None:
+        path, run = self._json_run_setup(tmp_repo)
+        reports_dir = plan_reports_dir(path)
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        malformed = reports_dir / "20000101-000000-completeness.json"
+        malformed.write_text(
+            json.dumps({
+                "version": 4,
+                "plan_slug": "sectioned",
+                "plan_path": str(path),
+                "created_at": "2000-01-01T00:00:00Z",
+                "report_md": "",
+                "recommendations": [],
+                "kind": "completeness",
+                "sampler_state": {"lifecycle": []},
+            }),
+            encoding="utf-8",
+        )
+
+        assert run(True) == 1
+        assert json.loads(capsys.readouterr().out)["has_blocking_findings"]
+        assert len(self._report_files(path, "md")) == 1
+        assert len(self._report_files(path, "json")) == 2
+
     @pytest.mark.parametrize("iterate", [False, True], ids=["audit-only", "iterate"])
     @pytest.mark.parametrize(
         "write_error",

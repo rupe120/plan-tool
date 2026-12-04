@@ -617,14 +617,6 @@ def finalize_completeness_run(
         audit_stage=sampled_audit_stage,
         verdict=blocking_verdict,
     )
-    _emit_convergence_loop_advisories(
-        path,
-        report_path=report_path,
-        skip_sidecar_write=skip_sidecar_write,
-        audit_coverage=selected_audit_coverage,
-        audit_stage=audit_stage,
-    )
-
     # After the persist above, so a ``--json`` run saves the same report.
     if args.json:
         plan_mass_json = None
@@ -657,6 +649,14 @@ def finalize_completeness_run(
         if outcome.early_exit_code is not None:
             return outcome.early_exit_code
         return rc
+
+    _emit_convergence_loop_advisories(
+        path,
+        report_path=report_path,
+        skip_sidecar_write=skip_sidecar_write,
+        audit_coverage=selected_audit_coverage,
+        audit_stage=audit_stage,
+    )
 
     if getattr(args, "commit", False) and not args.json and budget.enabled:
         from plan_tool.detail import _plan_slug as _detail_plan_slug
