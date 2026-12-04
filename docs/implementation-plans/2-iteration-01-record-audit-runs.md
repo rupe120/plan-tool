@@ -72,6 +72,7 @@ steps:
   depends_on_notes:
     1: 'the shipped behavior: `--json` runs save the same report the run without it
       saves, and stdout stays the JSON payload alone'
+  detail: docs/implementation-plans/plan-details/iteration-01-record-audit-runs/02-document-that-completeness-audit-json.md
   description: 'Document that `completeness-audit --json` now saves its final report.
     In `DATA_CONTRACT.md` § `completeness-audit --json`, say that the payload itself
     is still not persisted and is unchanged, and that the run saves the same timestamped
