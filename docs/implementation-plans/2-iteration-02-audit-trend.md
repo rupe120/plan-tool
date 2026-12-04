@@ -54,6 +54,8 @@ steps:
     Use the qualification on the final report that owns each row. An iterative
     replay that produces a new final uses that final's qualification. An
     audit-only replay that writes no final uses the selected saved report.
+    If the live freshness check fails, the current replay row shows
+    unavailable counts and is excluded from the threshold.
     Add unit tests for all three
     outlooks, repeated and replayed revisions, equal counts on distinct revisions,
     stage separation, mixed-revision finalization, and missing or incomplete evidence.
@@ -90,7 +92,7 @@ steps:
     runs in text and JSON, including replay, incomplete and mixed-revision output,
     a single current row on a terminal plan-quota stop, unsampled results,
     unavailable or partial history, replay with differing current checks
-    or changed revision status, context-only edits,
+    or a revision that changes during replay, context-only edits,
     and unchanged next steps, halt, and --fail-on-findings results. A report error that already
     ends the command keeps its existing behavior.
 - id: 3
@@ -111,7 +113,8 @@ steps:
     do not appear as revision rows. Explain that the existing audit verdict
     determines the next action for too-early and open. Preserve its
     distinction between retries and stops that require a correction first.
-    Explain which final report supplies the qualification for each replay mode.
+    Explain which final report supplies qualification for each replay mode
+    and how a failed live freshness check affects the current replay row.
     Explain that counts alone cannot identify
     a recurring finding. Add the changelog fragment and verify the guide against the
     landed output and JSON keys.
@@ -158,7 +161,10 @@ Settled by the owner: no pause or prompt, no model call, works headless.
   excludes it from the window. Read qualification from the final result
   represented by the row. An iterative replay uses its new final result,
   and audit-only reuse uses the selected saved final. Later history reads
-  use the status recorded on each final report.
+  use the status recorded on each final report. If live finalization cannot
+  confirm that an audit-only replay still matches disk, the current row
+  shows unavailable counts and is excluded even if the selected final
+  qualified when written.
 - **History availability.** If enumeration fails, mark history unavailable and
   display the current run's evidence. If a historical completeness sidecar in
   an otherwise readable inventory cannot be read, mark history partial and
@@ -234,6 +240,8 @@ exit codes are unchanged.
   selected final's counts and qualification. Iterative replay uses the new
   final's qualification, both live and in later history, within the same
   revision row.
+- An audit-only replay whose sampled revision changes before finalization
+  shows unavailable counts and does not advance the window.
 - A context-only change does not add a trend row when the plan and detail
   digests are unchanged.
 - An unreadable historical sidecar yields a partial-history indication in text
