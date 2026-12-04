@@ -595,7 +595,7 @@ Durable re-open conditions for retired items are recorded in
   the findings or rename it to say only that there is enough history.
 - **Approach:** decision first.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** architect
-- **Origin:** 2026-12-04, drafting the `iteration-outlook` seed, which leaves this
+- **Origin:** 2026-12-04, drafting the audit outlook seed, which leaves this
   verdict out of scope.
 
 ## RISK
