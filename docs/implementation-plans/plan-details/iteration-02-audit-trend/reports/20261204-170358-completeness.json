@@ -1,0 +1,118 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-02-audit-trend",
+  "plan_path": "docs/implementation-plans/2-iteration-02-audit-trend.md",
+  "created_at": "2026-12-04T17:03:58Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "b4c4c058a06bd708d46e9e5ae7a3814f72be1487460218dac404b49f9dfd7097",
+  "code_fingerprint": {
+    "docs/how-to/pipeline/audit.md": "a364c8fe3d2f3322d3e429f5f226e883b71e43a9d71774a111c326bf90deba92",
+    "plan_tool/cli/completeness_cmd.py": "53ee9f6724e5010ed5acb60e33ee7db4e2f4af2d65695aa4e7f46a8dc879d8d9",
+    "plan_tool/cli/completeness_phases.py": "e882e458d8b627703adae4160dfe5d93f6818dc37fc6617bbcc48da2e39807a9",
+    "plan_tool/convergence_diagnosis.py": "5b4841635782b23f6d9ab1e9fe1740d4a832e76f333186c074e08fddcc3af4e9",
+    "tests/cli/test_completeness_cmd.py": "68304780a8022874827cecc36d6e8e850eefd3e764586024c0500e45abe49e62",
+    "tests/test_convergence_diagnosis.py": "2a14a9d02c05727b954af212743097cd1820366f9859595be9a24a95ff50b086"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md": "004c461064d9fec2ec08acb757d38f7404caa69ff4ab269d452a6e41e79e6dda",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md": "0d34e28c87eeaedd6154dd157b858bb48341ba2b32d263bd77d3c2c9c0b77b2c",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md": "f1bcda810340be718105dae3fa7a474b2bdddf7a43130f61e3740ebd15cbe068"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 02 Audit Trend\n\n`iteration-02-audit-trend` \u00b7 generated 2026-12-04T17:03:58Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[final-text-trend-order]` [confidence: limited]: The text trend has two output positions for `--iterate --commit`. Step 2 (\u201cShow the revision trend when an audit finishes\u201d), Summary, says \u201cHuman-readable output ends with the trend,\u201d while Implementation says \u201cEmit the text trend once with the audit result before attempting the optional commit.\u201d `plan_tool/cli/completeness_cmd.py:finalize_completeness_run()` prints a commit message on success, no-op, or failure, and returns immediately on failure. The plan\u2019s invocation-level acceptance criterion and step 2\u2019s finalization test need one expected order across those paths.\n  - Fix: Carry step 2\u2019s explicit pre-commit placement into its Summary, the plan\u2019s acceptance criteria, and step 3\u2019s output guidance, and verify that each commit outcome keeps its existing message and status after the trend.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[trend-count-scope]` [confidence: limited]: The trend can show zero open findings while the audit verdict still requires a deterministic correction. Architecture\u2019s **Counts** and step 1 (\u201cCalculate the audit trend by revision\u201d), **Count the owning final\u2019s open findings**, use the sidecar\u2019s finding set. Step 2 (\u201cShow the revision trend when an audit finishes\u201d), **Share the evidence the writer exposes**, lists that subset, and `plan_tool/cli/completeness_cmd.py:_blocking_deterministic_findings()` can block on dependency issues outside it. Step 3 (\u201cDocument how to read the audit revision trend\u201d), **Output and revision identity**, **Row evidence**, and its verification describe open-finding counts without explaining this scope. Its verdict guidance tells readers where to act but leaves the apparent disagreement unexplained.\n  - Fix: Have step 3 define the counts as the owning final\u2019s sidecar finding set and verify an example where the trend shows zero while an omitted deterministic finding still requires action.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 02 Audit Trend\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[trend-count-scope]` [confidence: limited]: The trend can show zero open findings while the audit verdict still requires a deterministic correction. Architecture\u2019s **Counts** and step 1 (\u201cCalculate the audit trend by revision\u201d), **Count the owning final\u2019s open findings**, use the sidecar\u2019s finding set. Step 2 (\u201cShow the revision trend when an audit finishes\u201d), **Share the evidence the writer exposes**, lists that subset, and `plan_tool/cli/completeness_cmd.py:_blocking_deterministic_findings()` can block on dependency issues outside it. Step 3 (\u201cDocument how to read the audit revision trend\u201d), **Output and revision identity**, **Row evidence**, and its verification describe open-finding counts without explaining this scope. Its verdict guidance tells readers where to act but leaves the apparent disagreement unexplained.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-27801290",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The text trend has two output positions for `--iterate --commit`. Step 2 (\u201cShow the revision trend when an audit finishe",
+      "body": "The text trend has two output positions for `--iterate --commit`. Step 2 (\u201cShow the revision trend when an audit finishes\u201d), Summary, says \u201cHuman-readable output ends with the trend,\u201d while Implementation says \u201cEmit the text trend once with the audit result before attempting the optional commit.\u201d `plan_tool/cli/completeness_cmd.py:finalize_completeness_run()` prints a commit message on success, no-op, or failure, and returns immediately on failure. The plan\u2019s invocation-level acceptance criterion and step 2\u2019s finalization test need one expected order across those paths.",
+      "suggested_action": "Carry step 2\u2019s explicit pre-commit placement into its Summary, the plan\u2019s acceptance criteria, and step 3\u2019s output guidance, and verify that each commit outcome keeps its existing message and status after the trend.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "final-text-trend-order",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-17a1a06a",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The trend can show zero open findings while the audit verdict still requires a deterministic correction. Architecture\u2019s ",
+      "body": "The trend can show zero open findings while the audit verdict still requires a deterministic correction. Architecture\u2019s **Counts** and step 1 (\u201cCalculate the audit trend by revision\u201d), **Count the owning final\u2019s open findings**, use the sidecar\u2019s finding set. Step 2 (\u201cShow the revision trend when an audit finishes\u201d), **Share the evidence the writer exposes**, lists that subset, and `plan_tool/cli/completeness_cmd.py:_blocking_deterministic_findings()` can block on dependency issues outside it. Step 3 (\u201cDocument how to read the audit revision trend\u201d), **Output and revision identity**, **Row evidence**, and its verification describe open-finding counts without explaining this scope. Its verdict guidance tells readers where to act but leaves the apparent disagreement unexplained.",
+      "suggested_action": "Have step 3 define the counts as the owning final\u2019s sidecar finding set and verify an example where the trend shows zero while an omitted deterministic finding still requires action.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "trend-count-scope",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "6b3e45b4dc79d632467c70ef2ed499f4b3972c0d7dcc65f6c4aa0cd26f6fdd1f",
+    "detail_bundle_digest": "3162a598137af3ac8869791fc56578109584e213e4860bd0731ba73cbdbd7199",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md",
+        "state": "present",
+        "digest": "004c461064d9fec2ec08acb757d38f7404caa69ff4ab269d452a6e41e79e6dda"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md",
+        "state": "present",
+        "digest": "0d34e28c87eeaedd6154dd157b858bb48341ba2b32d263bd77d3c2c9c0b77b2c"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md",
+        "state": "present",
+        "digest": "f1bcda810340be718105dae3fa7a474b2bdddf7a43130f61e3740ebd15cbe068"
+      }
+    ],
+    "source_seed_digest": "004b9446ab51a32f66acecdbe98df0fd08c0b937cea271f9c781386e624121c8",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}

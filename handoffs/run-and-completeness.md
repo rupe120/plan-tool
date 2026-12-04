@@ -794,7 +794,7 @@ revisions 1 and 2.
 | Seeds | `docs/implementation-plans/plan-seeds/iteration-0{1..5}-*.md` (PR #367, merged) |
 | Current part | 01, `--json` audit runs save a final report: `docs/implementation-plans/2-iteration-01-record-audit-runs.md` (plan PR #369, merged) |
 | Branch | `feat/iteration-01-record-audit-runs`, local and not pushed |
-| State | Part 01 review converged locally. Publication awaits owner approval. |
+| State | Part 01 implementation is merged and swept locally. Part 02 details are authored. The detail audit stopped at exit 2. |
 
 ### Part 01 progress
 
@@ -808,9 +808,33 @@ revisions 1 and 2.
 
 ### Next actions
 
-1. Get owner approval to push and open the implementation PR.
-2. Run `plan-tool --backend codex sweep` after the merge.
-3. Parts 02–05 in order. Use Codex for plan-tool executions. Run `create` and both audit gates for each only after the part it builds on has shipped.
+Part 01 implementation PR #370 merges at `12e373cb5`. The targeted Codex-selected
+sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
+
+### Part 02 pickup
+
+- Codex creates and registers `docs/implementation-plans/2-iteration-02-audit-trend.md`
+  on `plan/iteration-02-audit-trend`. The plan branch and archive commit are local.
+- Codex authors all 3 of 3 run-grade detail files. Iterative audit command:
+  `plan-tool --backend codex --model gpt-6.2-sol completeness-audit iteration-02-audit-trend --iterate --commit --audit-passes 1 -y`.
+- The latest detail-grounded report is `docs/implementation-plans/plan-details/iteration-02-audit-trend/reports/20261204-171051-completeness.md`.
+  It has 3 of 3 details, confirmed coverage, and one medium conceptual correctness
+  finding about threshold eligibility when display counts are unavailable.
+  The correction applies the owner-selected recorded-qualification rule
+  explicitly and adds the case to the implementation proofs.
+- The final audit window revisits qualification and history boundaries
+  introduced by earlier corrections. Pick up at execution under exit 2,
+  with the known findings addressed in the plan and tests specified.
+  The report does not certify convergence.
+- The Codex `run --all --commit` attempt exits before step 1 because the
+  plan and all three detail files are absent from `origin/main`. Publish
+  and merge the Part 02 plan PR before execution. The planning branch
+  remains local and publication needs the owner's approval.
+- Owner decision, 2026-12-04: use the qualification recorded on each final
+  report. An iterative replay uses its new final, and audit-only reuse uses
+  the selected saved final. The revision row is still deduplicated.
+- Use Codex for plan-tool executions and keep Parts 02–05 in order. Start
+  each part only after the part it builds on ships.
 
 ### Settled decisions (do not reopen)
 
