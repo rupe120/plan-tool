@@ -36,14 +36,15 @@ steps:
     A saved or live result whose audited revision is not confirmed current at
     finalization shows unavailable counts and does not advance that threshold. When
     evidence is missing, show unavailable counts where appropriate and never infer
-    a zero or count an unidentified revision. In particular, terminal plan-quota runs
-    can leave only a Markdown report, so use the existing evidence inventory to identify
-    those historical gaps where possible without scraping prose or changing the
-    withholding rule. Use the history from before the final report save and
+    a zero or count an unidentified revision. A historical Markdown-only artifact
+    has no trusted stage or revision and stays outside the series and threshold.
+    A live terminal plan-quota run can still appear from the in-memory result.
+    Use the history from before the final report save and
     append the current result from memory. If history cannot be read, mark it
     unavailable and project the current result using the same evidence rules.
     Pick converged only from the current run's clean or advisory-only headline, then
-    too-early below three counted revisions, then open. Add unit tests for all three
+    too-early below three counted revisions, then open. The outlook supplies
+    context for the existing verdict's next action. Add unit tests for all three
     outlooks, repeated and replayed revisions, equal counts on distinct revisions,
     stage separation, mixed-revision finalization, and missing or incomplete evidence.
 - id: 2
@@ -74,7 +75,7 @@ steps:
     Extend the existing class-marked CLI integration coverage for iterate and non-iterate
     runs in text and JSON, including replay, incomplete and mixed-revision output,
     a single current row on a terminal plan-quota stop, unavailable history,
-    and unchanged halt and --fail-on-findings results. A report error that already
+    and unchanged next steps, halt, and --fail-on-findings results. A report error that already
     ends the command keeps its existing behavior.
 - id: 3
   intent: Help readers interpret the trend and decide whether to audit another revision.
@@ -88,9 +89,11 @@ steps:
   - 2
   description: Update the audit how-to with the text and JSON output, what counts
     as a distinct revision and how incomplete, stale, or unavailable evidence
-    appears. Explain that the existing audit verdict determines the next action
-    when the outlook is too-early, including a fresh audit of unchanged text
-    when coverage is incomplete. Explain that counts alone cannot identify
+    appears, including why historical reports without attributable evidence
+    do not appear as revision rows. Explain that the existing audit verdict
+    determines the next action for too-early and open, including a fresh
+    audit of unchanged text when the current result lacks qualified evidence.
+    Explain that counts alone cannot identify
     a recurring finding. Add the changelog fragment and verify the guide against the
     landed output and JSON keys.
 ---
@@ -122,6 +125,8 @@ Settled by the owner: no pause or prompt, no model call, works headless.
   repeating an audit of unchanged text adds no result. Read prior history
   before saving the final report, so the current run enters once from memory
   even if its saved artifact has no sidecar or revision metadata.
+- **Historical evidence.** A historical artifact needs a trusted stage and
+  revision to appear in the series. A Markdown-only report supplies neither.
 - **Counts.** Per result, open findings by severity, counting the same kinds of
   finding for saved and current results.
 - **Incomplete or budget-limited results** are shown and marked, and do not count
@@ -139,7 +144,7 @@ Settled by the owner: no pause or prompt, no model call, works headless.
   | --- | --- | --- |
   | `converged` | The run's own headline is `clean` or `advisory-only` | Stop |
   | `too-early` | Fewer than three counted results | Follow the existing audit verdict for the next action |
-  | `open` | Anything else | Judge from the counts |
+  | `open` | Anything else | Follow the existing audit verdict for the next action |
 
 - `converged` is taken from the run's headline and never recomputed.
 - The existing `edit_drift` advisory is left as it is.
