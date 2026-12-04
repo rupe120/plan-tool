@@ -1,0 +1,158 @@
+{
+  "version": 4,
+  "plan_slug": "shared-plan-writer-lock",
+  "plan_path": "docs/implementation-plans/2-shared-plan-writer-lock.md",
+  "created_at": "2026-12-04T20:28:24Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "44434276215ef2190a4dc007de71c186da4c53f8e586e91606636014219a70d4",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "832fa0c4bb7ad8fe49605d835ccde7d01fe5400627a338070c4106bed6fef416",
+    "docs/OPERATIONS.md": "58054f400247d3f4a91df928bbec991dc459039596d14ae942b32a495fbed8bc",
+    "plan_tool/cli/annotate_cmd.py": "3d19ea14a6ba8889c71078e1ac94617232ec17ec4f3eddb7b81b1c33c301238a",
+    "plan_tool/cli/app.py": "4d8a86ac9d11c66c1a03961f3cbe497b9d2aa9cdbc78b84b6b4bbec05e5ee2d5",
+    "plan_tool/cli/authoring.py": "ed34eff4a5664883375d84b863c3c9eb131af356be1bc25fb6a2052bbbf70151",
+    "plan_tool/cli/context.py": "076e334f4ec11dc48bbce65fb717eb84cbbd306e51346314a572cde4bc4faa3c",
+    "plan_tool/cli/data_contract_cmd.py": "6d0d056c9e42feacf68fd8a8709fb5416334b897932c766533e77b1c00b9628f",
+    "plan_tool/cli/manifest.py": "55e09896d606841b82e57e9954e713518d3862d1e3a0e484b548395a31b0fdcd",
+    "plan_tool/cli/review_cmd.py": "454c4d5b96b93e4b5bace979e29af55230b3d8a771ae0e31608fe94254fe4542",
+    "plan_tool/cli/run_cmd.py": "8f4f50ede2381304bd68b4eda909139dfadd18238e32c1c51849bbda7fa5a948",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/locator.py": "cc0a38c823f4151cdf5479f0f6d1f35bb8844b051582f8b254d8c56ba73894c0",
+    "tests/cli/test_app_lock.py": "97ad9b5f9f32ac594761472d30e04252e633b29aeae1194b2cf90c8e91658557",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/01-make-two-detail-invocations-that.md": "8837820a7138ad4cc19a0218fe99c1cd3419643939f0af1582fecd3059560809",
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/02-use-same-checkout-lock-when-run-gets.md": "24a9d784a8de253a23b304e81ba0ef462e21d14951d9093fefb634a1bb4b66f2",
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/03-lock-fresh-create-its-actual.md": "62256e265ac44123a31378d8003c0022adcfe6823f5d9e212850001099551c5e",
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/04-apply-same-guard-withdraw-sweep.md": "1ef393fad84c9db54edde3d6092edfeb7963c99e118ead0a73001e5304b373ab",
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/05-update-repository-mutation-lock.md": "1b8bffd8a418100afce6d38b143f6c7620448981a85a5b3bd2a3f2d4911b4583"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Shared Plan Writer Lock\n\n`shared-plan-writer-lock` \u00b7 generated 2026-12-04T20:28:23Z \u00b7 mode: iterate \u00b7 round 4 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `44434276215ef2190a4dc007de71c186da4c53f8e586e91606636014219a70d4`\n- **Detail bundle digest:** `8ecddc996a6b9f591a9fb6a10c06cbb2b62594bafa7049dad9e49ad3e1c8c331`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 5 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.25\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk shared-plan-writer-lock  # optional interactive review of the saved findings\n\n- HIGH `[sweep-classification-freshness]` [confidence: limited]: Step 4 (`Keep plan archives and annotation reports from racing with other plan writers`) can lock the right checkout and still archive a plan using a completion decision made before it acquired that lock. `locator.py:build_plan_tool_context` loads parsed plans into `ctx.entries`, `cli/manifest.py:cmd_sweep` passes those entries to `sweep.py:sweep_plans`, and `sweep.py:classify_plan` reads completion from the cached `entry.plan`. If an outer-view writer reopens a completed plan and releases the marker after a nested-view sweep loads it, the sweep can acquire the marker and archive the now-active plan. Step 4\u2019s initially incomplete test covers a newly eligible target, while Architecture and Acceptance criteria leave the stale-positive case open. Step 4 states:\n\n  ```\n  For sweep, cover every plan the final classification can move, including optional duplicates.\n  Completion changes cannot introduce an unlocked target.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Sweep must base the decision to archive a plan on its current completion state while holding the checkout marker.\n  - Fix: Require sweep\u2019s final archive decisions to use completion state checked under the relevant markers before any writes, and cover both a plan that becomes eligible and a plan that is reopened before acquisition.\n- HIGH `[sweep-project-write-boundary]` [confidence: limited]: Step 4 (`Keep plan archives and annotation reports from racing with other plan writers`) treats a sweep that moves no plans as read-only, even though `cli/manifest.py:_prompt_remove_missing` can rewrite the manifest in that case. `cli/manifest.py:cmd_sweep` also calls `cli/commit_footprint.py:commit_state_ignore` before archive processing, which can create and commit `.plan-tool/.gitignore` before a later checkout refusal. Meanwhile, `cli/app.py:_requires_repo_mutation_lock` exempts all `--report-only` runs, including the duplicate-archive combination that step 4 explicitly treats as a writer. Tie Architecture\u2019s project-lock rule and Acceptance criteria\u2019s refusal guarantee to the actual writes in each mode. Step 4 states:\n\n  ```\n  Keep duplicate archival under the lock when combined with report-only, and keep dry runs and sweep modes with no moves read-only.\n  ```\n\n  ```\n  Refusal leaves earlier sources, destinations and project state untouched.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Sweep\u2019s write boundary must cover manifest and commit-preparation writes as well as archive moves, so a checkout refusal leaves project state untouched.\n  - Fix: Define sweep\u2019s read-only modes by whether they can write, preserve project locking for manifest pruning, and require all applicable markers before commit preparation or any ordinary or duplicate archive move.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[step3-granularity-split-5aa81f74]` [confidence: limited]: Step 3 \"Lock fresh create at its actual publication targets. The early seed-selected root lock still protects project state, but `_publish_create_plan` is where the prepared output path and confirmed replacement paths meet. Pass the existing CLI lock lifetime to that boundary so it covers the destination and every Git-backed plan path the command will replace or move, including any later source-plan archive. Cover both ends of any detail-bundle move, including when the source plan remains in place. Test that a held bundle checkout marker in that case prevents publication. Validate targets and replacement decisions under the markers before the first shared write. Preserve the stub overwrite and final plan rewrite, concept rewrites and eligible concept-sidecar removal, manifest rewrites, replacement archives and their source deletions and rollback, detail-bundle moves, source-chain archival and normalized artifact cleanup. Keep worksheet output and branch rollback on their current paths. Test a held destination marker on fresh create, a held replacement or source marker before any archive or publication, and reuse of the marker through finalization. If a supported target cannot be covered with the existing marker, surface that scope decision before changing the protocol.\" carries refactor verb(s) ['move'] and feature verb(s) ['create'] \u2014 likely two concerns in one step.\n- INFO `[step4-granularity-split-958871d7]` [confidence: limited]: Step 4 \"Apply the same guard to withdraw, sweep and annotate, which select paths outside the common resolver. Protect every Git checkout whose plan or plan artifacts the invocation can write, before its first write. For sweep, cover every plan the final classification can move, including optional duplicates. Completion changes cannot introduce an unlocked target. Keep duplicate archival under the lock when combined with report-only, and keep dry runs and sweep modes with no moves read-only. For annotate, protect Git-backed plan sources and any report or seed destination that can overwrite a Git-backed plan, including destinations in a different checkout. Cover the entire batch before the first output or archive write. Preserve output and overwrite rules, archive moves and manifest changes. Test held markers on each route, including report-only with duplicate archival, annotate with a later source or output destination locked, and sweep with an initially incomplete target. Refusal leaves earlier sources, destinations and project state untouched.\" carries refactor verb(s) ['move'] and feature verb(s) ['introduce'] \u2014 likely two concerns in one step.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit shared-plan-writer-lock --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Shared Plan Writer Lock\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `44434276215ef2190a4dc007de71c186da4c53f8e586e91606636014219a70d4`\n- **Detail bundle digest:** `8ecddc996a6b9f591a9fb6a10c06cbb2b62594bafa7049dad9e49ad3e1c8c331`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 5 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: Step 3 \"Lock fresh create at its actual publication targets. The early seed-selected root lock still protects project state, but `_publish_create_plan` is where the prepared output path and confirmed replacement paths meet. Pass the existing CLI lock lifetime to that boundary so it covers the destination and every Git-backed plan path the command will replace or move, including any later source-plan archive. Cover both ends of any detail-bundle move, including when the source plan remains in place. Test that a held bundle checkout marker in that case prevents publication. Validate targets and replacement decisions under the markers before the first shared write. Preserve the stub overwrite and final plan rewrite, concept rewrites and eligible concept-sidecar removal, manifest rewrites, replacement archives and their source deletions and rollback, detail-bundle moves, source-chain archival and normalized artifact cleanup. Keep worksheet output and branch rollback on their current paths. Test a held destination marker on fresh create, a held replacement or source marker before any archive or publication, and reuse of the marker through finalization. If a supported target cannot be covered with the existing marker, surface that scope decision before changing the protocol.\" carries refactor verb(s) ['move'] and feature verb(s) ['create'] \u2014 likely two concerns in one step.\n- INFO [confidence: limited]: Step 4 \"Apply the same guard to withdraw, sweep and annotate, which select paths outside the common resolver. Protect every Git checkout whose plan or plan artifacts the invocation can write, before its first write. For sweep, cover every plan the final classification can move, including optional duplicates. Completion changes cannot introduce an unlocked target. Keep duplicate archival under the lock when combined with report-only, and keep dry runs and sweep modes with no moves read-only. For annotate, protect Git-backed plan sources and any report or seed destination that can overwrite a Git-backed plan, including destinations in a different checkout. Cover the entire batch before the first output or archive write. Preserve output and overwrite rules, archive moves and manifest changes. Test held markers on each route, including report-only with duplicate archival, annotate with a later source or output destination locked, and sweep with an initially incomplete target. Refusal leaves earlier sources, destinations and project state untouched.\" carries refactor verb(s) ['move'] and feature verb(s) ['introduce'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- Close the 2 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit shared-plan-writer-lock --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-9c695752",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 4 (`Keep plan archives and annotation reports from racing with other plan writers`) can lock the right checkout and",
+      "body": "Step 4 (`Keep plan archives and annotation reports from racing with other plan writers`) can lock the right checkout and still archive a plan using a completion decision made before it acquired that lock. `locator.py:build_plan_tool_context` loads parsed plans into `ctx.entries`, `cli/manifest.py:cmd_sweep` passes those entries to `sweep.py:sweep_plans`, and `sweep.py:classify_plan` reads completion from the cached `entry.plan`. If an outer-view writer reopens a completed plan and releases the marker after a nested-view sweep loads it, the sweep can acquire the marker and archive the now-active plan. Step 4\u2019s initially incomplete test covers a newly eligible target, while Architecture and Acceptance criteria leave the stale-positive case open. Step 4 states:\n\n  ```\n  For sweep, cover every plan the final classification can move, including optional duplicates.\n  Completion changes cannot introduce an unlocked target.\n  ```",
+      "suggested_action": "Require sweep\u2019s final archive decisions to use completion state checked under the relevant markers before any writes, and cover both a plan that becomes eligible and a plan that is reopened before acquisition.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "sweep-classification-freshness",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Sweep must base the decision to archive a plan on its current completion state while holding the checkout marker."
+    },
+    {
+      "id": "plan-plan-correctness-a2d204a4",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 4 (`Keep plan archives and annotation reports from racing with other plan writers`) treats a sweep that moves no pl",
+      "body": "Step 4 (`Keep plan archives and annotation reports from racing with other plan writers`) treats a sweep that moves no plans as read-only, even though `cli/manifest.py:_prompt_remove_missing` can rewrite the manifest in that case. `cli/manifest.py:cmd_sweep` also calls `cli/commit_footprint.py:commit_state_ignore` before archive processing, which can create and commit `.plan-tool/.gitignore` before a later checkout refusal. Meanwhile, `cli/app.py:_requires_repo_mutation_lock` exempts all `--report-only` runs, including the duplicate-archive combination that step 4 explicitly treats as a writer. Tie Architecture\u2019s project-lock rule and Acceptance criteria\u2019s refusal guarantee to the actual writes in each mode. Step 4 states:\n\n  ```\n  Keep duplicate archival under the lock when combined with report-only, and keep dry runs and sweep modes with no moves read-only.\n  ```\n\n  ```\n  Refusal leaves earlier sources, destinations and project state untouched.\n  ```",
+      "suggested_action": "Define sweep\u2019s read-only modes by whether they can write, preserve project locking for manifest pruning, and require all applicable markers before commit preparation or any ordinary or duplicate archive move.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "sweep-project-write-boundary",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Sweep\u2019s write boundary must cover manifest and commit-preparation writes as well as archive moves, so a checkout refusal leaves project state untouched."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "44434276215ef2190a4dc007de71c186da4c53f8e586e91606636014219a70d4",
+      "detail_bundle_digest": "8ecddc996a6b9f591a9fb6a10c06cbb2b62594bafa7049dad9e49ad3e1c8c331",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/01-make-two-detail-invocations-that.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/02-use-same-checkout-lock-when-run-gets.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/03-lock-fresh-create-its-actual.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/04-apply-same-guard-withdraw-sweep.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 5,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/05-update-repository-mutation-lock.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "f158c072adc22182eac60cfa15b736af1a3c80c9d273e8651555cc087ecfdf58",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 5,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.25,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}

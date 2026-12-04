@@ -1,0 +1,162 @@
+{
+  "version": 4,
+  "plan_slug": "shared-plan-writer-lock",
+  "plan_path": "docs/implementation-plans/2-shared-plan-writer-lock.md",
+  "created_at": "2026-12-04T20:25:10Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "a1d3f716d54d81edb4517968f35d3e99c5ef72c7d90faf76f2f7aec352eef4cf",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "832fa0c4bb7ad8fe49605d835ccde7d01fe5400627a338070c4106bed6fef416",
+    "docs/OPERATIONS.md": "58054f400247d3f4a91df928bbec991dc459039596d14ae942b32a495fbed8bc",
+    "plan_tool/cli/annotate_cmd.py": "3d19ea14a6ba8889c71078e1ac94617232ec17ec4f3eddb7b81b1c33c301238a",
+    "plan_tool/cli/app.py": "4d8a86ac9d11c66c1a03961f3cbe497b9d2aa9cdbc78b84b6b4bbec05e5ee2d5",
+    "plan_tool/cli/authoring.py": "ed34eff4a5664883375d84b863c3c9eb131af356be1bc25fb6a2052bbbf70151",
+    "plan_tool/cli/context.py": "076e334f4ec11dc48bbce65fb717eb84cbbd306e51346314a572cde4bc4faa3c",
+    "plan_tool/cli/data_contract_cmd.py": "6d0d056c9e42feacf68fd8a8709fb5416334b897932c766533e77b1c00b9628f",
+    "plan_tool/cli/manifest.py": "55e09896d606841b82e57e9954e713518d3862d1e3a0e484b548395a31b0fdcd",
+    "plan_tool/cli/review_cmd.py": "454c4d5b96b93e4b5bace979e29af55230b3d8a771ae0e31608fe94254fe4542",
+    "plan_tool/cli/run_cmd.py": "8f4f50ede2381304bd68b4eda909139dfadd18238e32c1c51849bbda7fa5a948",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/locator.py": "cc0a38c823f4151cdf5479f0f6d1f35bb8844b051582f8b254d8c56ba73894c0",
+    "tests/cli/test_app_lock.py": "97ad9b5f9f32ac594761472d30e04252e633b29aeae1194b2cf90c8e91658557",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/01-make-two-detail-invocations-that.md": "8837820a7138ad4cc19a0218fe99c1cd3419643939f0af1582fecd3059560809",
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/02-use-same-checkout-lock-when-run-gets.md": "24a9d784a8de253a23b304e81ba0ef462e21d14951d9093fefb634a1bb4b66f2",
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/03-lock-fresh-create-its-actual.md": "62256e265ac44123a31378d8003c0022adcfe6823f5d9e212850001099551c5e",
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/04-apply-same-guard-withdraw-sweep.md": "1ef393fad84c9db54edde3d6092edfeb7963c99e118ead0a73001e5304b373ab",
+    "docs/implementation-plans/plan-details/shared-plan-writer-lock/05-update-repository-mutation-lock.md": "1b8bffd8a418100afce6d38b143f6c7620448981a85a5b3bd2a3f2d4911b4583"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Shared Plan Writer Lock\n\n`shared-plan-writer-lock` \u00b7 generated 2026-12-04T20:25:10Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 3\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk shared-plan-writer-lock  # optional interactive review of the saved findings\n\n- HIGH `[saved-apply-eligibility]` [confidence: limited]: Step 1, `Make two detail invocations \u2026 contend`, assumes a missing live plan can still lead to writes in the saved review walk and data-contract apply. At HEAD, `review_cmd.py:_resolved_plan_reports_dir` requires the live plan to exist, and `_is_contained_saved_review_candidate` rejects every candidate without that reports directory. `data_contract_cmd.py:cmd_data_contract_apply` requires current qualified evidence, and `review_persistence.py:project_saved_completeness_result` cannot establish current evidence without the live plan. The proposed missing-plan write tests would either stop before exercising the lock or require weakening those checks.\n  ```\n  Preserve missing-plan recovery and cover both saved routes with refusal-before-write tests.\n  ```\n  \u2014 Step 1, saved-route coverage.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Both saved commands already refuse to write when the live plan is missing. A lock refusal test needs to exercise an eligible saved write.\n  - Fix: Preserve missing-plan refusal in both commands and prove lock refusal before the first annotation or contract edit using eligible saves with a live plan.\n- HIGH `[create-bundle-lock-coverage]` [confidence: limited]: Step 3, `Lock fresh create at its actual publication targets`, selects markers for the new plan and plans that will be replaced or moved, but also preserves a detail-bundle move that can happen when the source plan stays in place. `create.py:_publish_create_plan` resolves the bundle through `resolve_existing_plan_details` and calls `rename_plan_details_to_slug` independently of source archival. The provenance path can resolve into a different checkout, so a held marker there can go unnoticed while create publishes the new plan and moves the bundle.\n  ```\n  Acquire the common marker before the first plan or artifact mutation and hold it\n  through final writes and commits.\n  ```\n  \u2014 Architecture, lock lifetime. The same gap appears in step 3\u2019s target selection and held-marker tests, which name the destination and replacement or source plan without covering a bundle-only move.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Fresh create can publish a plan and move an existing detail bundle while another writer holds the marker for the checkout that owns that bundle.\n  - Fix: Include both ends of any detail-bundle move in step 3\u2019s prepublication lock check and verify that a held bundle checkout marker stops publication even when the source plan stays in place.\n- MEDIUM `[annotate-batch-refusal]` [confidence: limited]: Step 4, `Apply the same guard to withdraw, sweep and annotate`, leaves the lock boundary for batch annotate open. `annotate_cmd.py:cmd_annotate` processes sources one at a time, and `_annotate_one` writes reports and seeds and can move the source. A guard added inside that loop lets the first source change before a held marker on the second source refuses the invocation.\n  ```\n  Refusal occurs before any plan or artifact mutation.\n  ```\n  \u2014 Testing. The Acceptance criterion that the refused invocation leaves its artifacts untouched also applies to this batch path, while step 4 names only a held marker at each write boundary.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A batch annotate invocation can leave reports, seeds, or archives behind when a held marker blocks a later source.\n  - Fix: Require batch annotate to acquire the selected source checkouts\u2019 markers before its first write and test refusal with the marker held on a later source.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[step3-granularity-split-5aa81f74]` [confidence: limited]: Step 3 \"Lock fresh create at its actual publication targets. The early seed-selected root lock still protects project state, but `_publish_create_plan` is where the prepared output path and confirmed replacement paths meet. Pass the existing CLI lock lifetime to that boundary so it covers the destination and every Git-backed plan path the command will replace or move, including any later source-plan archive. Validate the publication targets and replacement decision under the acquired markers before the first shared write. Preserve the stub overwrite and final plan rewrite, concept rewrites and eligible concept-sidecar removal, manifest rewrites, replacement archives and their source deletions and rollback, detail-bundle moves, source-chain archival and normalized artifact cleanup. Keep worksheet output and branch rollback on their current paths. Test a held destination marker on fresh create, a held replacement or source marker before any archive or publication, and reuse of the marker through finalization. If a supported target cannot be covered with the existing marker, surface that scope decision before changing the protocol.\" carries refactor verb(s) ['move'] and feature verb(s) ['create'] \u2014 likely two concerns in one step.\n- INFO `[step4-granularity-split-958871d7]` [confidence: limited]: Step 4 \"Apply the same guard to withdraw, sweep and annotate, which select paths outside the common resolver. For an archiving sweep, every plan the final classification can move must be covered, including optional duplicates. Completion changes between initial selection and final classification cannot introduce an unlocked archive target. Plain annotate also protects a Git-backed plan before writing its report, whether or not source archival is requested. Keep annotate's existing output and overwrite rules and protect its source moves when requested. Preserve withdraw and sweep plan and detail moves, manifest changes and read-only modes. Test a held target marker at each write boundary, including plain annotate, and verify sweep cannot move an initially incomplete plan from an unlocked checkout.\" carries refactor verb(s) ['move'] and feature verb(s) ['introduce'] \u2014 likely two concerns in one step.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit shared-plan-writer-lock --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Shared Plan Writer Lock\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 5 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: Step 3 \"Lock fresh create at its actual publication targets. The early seed-selected root lock still protects project state, but `_publish_create_plan` is where the prepared output path and confirmed replacement paths meet. Pass the existing CLI lock lifetime to that boundary so it covers the destination and every Git-backed plan path the command will replace or move, including any later source-plan archive. Validate the publication targets and replacement decision under the acquired markers before the first shared write. Preserve the stub overwrite and final plan rewrite, concept rewrites and eligible concept-sidecar removal, manifest rewrites, replacement archives and their source deletions and rollback, detail-bundle moves, source-chain archival and normalized artifact cleanup. Keep worksheet output and branch rollback on their current paths. Test a held destination marker on fresh create, a held replacement or source marker before any archive or publication, and reuse of the marker through finalization. If a supported target cannot be covered with the existing marker, surface that scope decision before changing the protocol.\" carries refactor verb(s) ['move'] and feature verb(s) ['create'] \u2014 likely two concerns in one step.\n- INFO [confidence: limited]: Step 4 \"Apply the same guard to withdraw, sweep and annotate, which select paths outside the common resolver. For an archiving sweep, every plan the final classification can move must be covered, including optional duplicates. Completion changes between initial selection and final classification cannot introduce an unlocked archive target. Plain annotate also protects a Git-backed plan before writing its report, whether or not source archival is requested. Keep annotate's existing output and overwrite rules and protect its source moves when requested. Preserve withdraw and sweep plan and detail moves, manifest changes and read-only modes. Test a held target marker at each write boundary, including plain annotate, and verify sweep cannot move an initially incomplete plan from an unlocked checkout.\" carries refactor verb(s) ['move'] and feature verb(s) ['introduce'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit shared-plan-writer-lock --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-5af58d15",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 1, `Make two detail invocations \u2026 contend`, assumes a missing live plan can still lead to writes in the saved revie",
+      "body": "Step 1, `Make two detail invocations \u2026 contend`, assumes a missing live plan can still lead to writes in the saved review walk and data-contract apply. At HEAD, `review_cmd.py:_resolved_plan_reports_dir` requires the live plan to exist, and `_is_contained_saved_review_candidate` rejects every candidate without that reports directory. `data_contract_cmd.py:cmd_data_contract_apply` requires current qualified evidence, and `review_persistence.py:project_saved_completeness_result` cannot establish current evidence without the live plan. The proposed missing-plan write tests would either stop before exercising the lock or require weakening those checks.\n  ```\n  Preserve missing-plan recovery and cover both saved routes with refusal-before-write tests.\n  ```\n  \u2014 Step 1, saved-route coverage.",
+      "suggested_action": "Preserve missing-plan refusal in both commands and prove lock refusal before the first annotation or contract edit using eligible saves with a live plan.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "saved-apply-eligibility",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Both saved commands already refuse to write when the live plan is missing. A lock refusal test needs to exercise an eligible saved write."
+    },
+    {
+      "id": "plan-plan-correctness-97642395",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 3, `Lock fresh create at its actual publication targets`, selects markers for the new plan and plans that will be r",
+      "body": "Step 3, `Lock fresh create at its actual publication targets`, selects markers for the new plan and plans that will be replaced or moved, but also preserves a detail-bundle move that can happen when the source plan stays in place. `create.py:_publish_create_plan` resolves the bundle through `resolve_existing_plan_details` and calls `rename_plan_details_to_slug` independently of source archival. The provenance path can resolve into a different checkout, so a held marker there can go unnoticed while create publishes the new plan and moves the bundle.\n  ```\n  Acquire the common marker before the first plan or artifact mutation and hold it\n  through final writes and commits.\n  ```\n  \u2014 Architecture, lock lifetime. The same gap appears in step 3\u2019s target selection and held-marker tests, which name the destination and replacement or source plan without covering a bundle-only move.",
+      "suggested_action": "Include both ends of any detail-bundle move in step 3\u2019s prepublication lock check and verify that a held bundle checkout marker stops publication even when the source plan stays in place.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "create-bundle-lock-coverage",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Fresh create can publish a plan and move an existing detail bundle while another writer holds the marker for the checkout that owns that bundle."
+    },
+    {
+      "id": "plan-plan-correctness-84fc5613",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 4, `Apply the same guard to withdraw, sweep and annotate`, leaves the lock boundary for batch annotate open. `annot",
+      "body": "Step 4, `Apply the same guard to withdraw, sweep and annotate`, leaves the lock boundary for batch annotate open. `annotate_cmd.py:cmd_annotate` processes sources one at a time, and `_annotate_one` writes reports and seeds and can move the source. A guard added inside that loop lets the first source change before a held marker on the second source refuses the invocation.\n  ```\n  Refusal occurs before any plan or artifact mutation.\n  ```\n  \u2014 Testing. The Acceptance criterion that the refused invocation leaves its artifacts untouched also applies to this batch path, while step 4 names only a held marker at each write boundary.",
+      "suggested_action": "Require batch annotate to acquire the selected source checkouts\u2019 markers before its first write and test refusal with the marker held on a later source.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "annotate-batch-refusal",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A batch annotate invocation can leave reports, seeds, or archives behind when a held marker blocks a later source."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "a1d3f716d54d81edb4517968f35d3e99c5ef72c7d90faf76f2f7aec352eef4cf",
+    "detail_bundle_digest": "8ecddc996a6b9f591a9fb6a10c06cbb2b62594bafa7049dad9e49ad3e1c8c331",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/01-make-two-detail-invocations-that.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/02-use-same-checkout-lock-when-run-gets.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 3,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/03-lock-fresh-create-its-actual.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 4,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/04-apply-same-guard-withdraw-sweep.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 5,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/shared-plan-writer-lock/05-update-repository-mutation-lock.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "f158c072adc22182eac60cfa15b736af1a3c80c9d273e8651555cc087ecfdf58",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}
