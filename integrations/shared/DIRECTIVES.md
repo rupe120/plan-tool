@@ -1517,7 +1517,8 @@ Use the [file-backed intake rules](#file-backed-intake) to check either seed.
    repo-relative paths and symbols or test names to record what each source
    establishes. Ask the user to settle a product choice before writing it as
    a commitment.
-2. **Write one standalone brief** at
+2. **Write one standalone brief** (after asking
+   [whether the request holds more than one effort](#one-effort-or-two)) at
    `docs/implementation-plans/plan-seeds/<slug>.md`. Put one measurable result
    in the first non-empty paragraph of `## Outcome`. `create` reads it from the
    raw selected source before routing, ignores standalone `---`, `***`, and
@@ -1571,6 +1572,26 @@ prompts. `create` carries these bodies forward from the selected raw source.
 
 Use `None` only when no boundary of that kind applies. Check the meaning of
 each limit during seed review. Intake checks section structure and presence.
+
+### One effort or two
+
+**Could either part ship and be useful without the other?** If so, recommend
+two efforts, say which goes first and why (usually the part the owner will use
+soonest), and let the owner decide. Record the dependency when one part builds
+on the other; a one-way dependency does not make them one effort.
+
+Ask at three points:
+
+- **Drafting the seed**, before showing it for approval.
+- **After `create`**, before the bare-plan audit: look for a group of steps that
+  neither needs nor is needed by the rest. `depends_on` is a starting clue, not
+  the answer.
+- **When the owner adds asks one at a time.** A request that grows this way is
+  easy to fold into one seed. Ask again at each addition. A constraint on all of
+  the work, such as running headless, is not a second effort.
+
+This is a judgment to put to the owner, not a check or a gate. `create` proposing
+no split does not answer it.
 
 ### Request example
 
