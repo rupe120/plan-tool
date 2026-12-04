@@ -91,7 +91,8 @@ steps:
     Extend the existing class-marked CLI integration coverage for iterate and non-iterate
     runs in text and JSON, including replay, incomplete and mixed-revision output,
     a single current row on a terminal plan-quota stop, unsampled results,
-    unavailable or partial history, replay with differing current checks
+    unavailable or partial history, including an existing non-directory report
+    location, replay with differing current checks
     or a revision that changes during replay, context-only edits,
     and unchanged next steps, halt, and --fail-on-findings results. A report error that already
     ends the command keeps its existing behavior.
@@ -165,7 +166,9 @@ Settled by the owner: no pause or prompt, no model call, works headless.
   confirm that an audit-only replay still matches disk, the current row
   shows unavailable counts and is excluded even if the selected final
   qualified when written.
-- **History availability.** If enumeration fails, mark history unavailable and
+- **History availability.** An absent reports directory means empty history.
+  If the reports location exists but cannot be enumerated, including when it
+  is a file, mark history unavailable and
   display the current run's evidence. If a historical completeness sidecar in
   an otherwise readable inventory cannot be read, mark history partial and
   use the eligible readable rows. A readable inventory with no eligible rows
