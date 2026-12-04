@@ -39,6 +39,8 @@ Settled by the owner on 2026-12-03 and 2026-12-04:
   operator stops it.
 - The outlook is computed from findings the tool already holds. No model call.
 - The operator can stop a loop gracefully at any time.
+- Every behavior here works headless: no terminal, closed stdin, driven by an
+  agent or CI job.
 
 Design decisions:
 
@@ -51,8 +53,9 @@ Design decisions:
   oscillates therefore ends the loop, and an uncapped loop always terminates.
   `--max-stall-rounds 0` turns the stop off and with it that guarantee. The other
   stops are unchanged.
-- **Graceful stop.** The loop prints, when it starts, the path of a stop-request
-  file under `.plan-tool/` for that plan. Creating the file ends the loop at the
+- **Graceful stop.** The request is a file at
+  `.plan-tool/stop/<plan-slug>`, a fixed path a caller can compute without
+  reading output; the loop also prints it when it starts. Creating the file ends the loop at the
   next round boundary, the seam `--time-budget` uses: the round in progress
   finishes, its edits are kept, the summary prints, and the resume command is
   shown. The stop reason is `stop_requested`, and exit codes follow the
@@ -74,6 +77,10 @@ Design decisions:
 - **Self-seeded findings.** Whether findings describe the previous round's edits
   is a judgment. Where the existing `edit_drift` advisory applies, its evidence
   is shown; no outlook value claims it.
+- **Headless.** Nothing depends on a terminal. Movement, outlook and the stop
+  path are plain lines readable in a captured log. `completeness-audit --json`
+  carries the movement, the outlook value and the stop reason as fields, so a
+  caller does not parse prose.
 - **Series.** The `completeness-audit` outlook reads the plan's saved final
   reports for the stage just audited; bare and detail runs are separate series.
 - **One owner.** The loops and the audit command share one movement and outlook
@@ -105,6 +112,7 @@ and the audit how-to.
 - The stall stop uses the new-lowest rule, so it can end a loop that today
   continues.
 - New output: movement, outlook and the stop-request path.
+- New `completeness-audit --json` fields; existing fields are unchanged.
 - The `stop_requested` stop reason.
 
 ## Allowed reorganization
@@ -119,6 +127,7 @@ None.
 - The outlook and movement gate nothing: no exit code, `--fail-on-findings` or
   `--json` gate reads them.
 - No command waits for input.
+- No behavior is available only with a terminal.
 
 ## Audit guardrails
 
@@ -135,7 +144,8 @@ Stop decision and bookkeeping in `plan_tool/convergence.py`; matching reused fro
 ## Risks
 
 - An unattended run that keeps finding a new lowest count spends many calls.
-  `--max-iterations` and `--time-budget` bound it.
+  `--max-iterations` and `--time-budget` bound it; the documentation tells
+  unattended callers to set one.
 - The stricter stall rule can end a slow loop that would have converged.
 - A round can take many minutes, so a stop request is not immediate.
 - `convergence_diagnosis.py` may not be importable from every loop site without a
@@ -147,7 +157,8 @@ With stubbed invokers: each loop runs past three rounds while the lowest count
 keeps falling; an oscillating count ends with `no_progress`; an explicit
 `--max-iterations` stops as today; a stop request ends the loop after the current
 round with edits kept, the summary and resume command printed, and the request
-removed; a leftover request does not stop a new run; each outlook value is
+removed, all with stdin closed and no terminal; `--json` carries the new
+fields; a leftover request does not stop a new run; each outlook value is
 produced by one fixture and precedence holds; the audit outlook spans saved
 reports of one stage only; exit codes and gates match runs without the outlook.
 
@@ -157,6 +168,8 @@ reports of one stage only; exit codes and gates match runs without the outlook.
   count.
 - An uncapped loop with default settings terminates on an oscillating sequence.
 - A stop request ends a running loop cleanly without a signal or a prompt.
+- A headless caller can run a loop, stop it and read its outlook without a
+  terminal or parsing prose from `completeness-audit`.
 - Every `completeness-audit` run ends with movement and an outlook for its stage.
 - `docs/ITERATION.md`, the audit how-to and the flag help describe the behavior,
   and a `changelog.d` fragment names it.
