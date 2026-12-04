@@ -73,13 +73,14 @@ Add the dispatch coverage in `tests/cli/test_app_lock.py` using `plan_tool/cli/a
 - `test_split_and_merge_ignore_a_separate_busy_discovery_marker` — Hold a distinct discovery-root marker while the selected plan’s Git checkout marker is free. Verify both commands acquire only the plan marker and complete through the real automatic audit.
 - `test_completeness_tail_uses_parent_selection_after_discovery_changes` — For each parent, change discovery so a fresh lookup would select a different plan. Verify the real tail audits the original file with the original context while the parent’s markers are held, and that the alternate target receives no writes.
 - `test_standalone_non_git_structural_commands_complete_their_audits` — Run split and merge against standalone non-Git `--plans-dir` fixtures that need no explicit repository root. Assert the selected plan changes, the automatic audit completes, and its artifacts land at the established destinations.
-- `test_contended_authoring_previews_preserve_active_snapshot` — For each detail, split, and merge preview, seed an active snapshot and hold the plan checkout marker. Assert refusal, identical snapshot, plan, and detail bytes, and no new run log.
+- `test_contended_authoring_previews_preserve_active_snapshot` — For each detail, split, and merge preview, seed an active snapshot and hold the plan checkout marker. Assert refusal, identical snapshot, plan, and detail bytes, and no new run log. Release the marker and repeat each preview. Verify the normal run log is created and the in-flight snapshot is published during execution and cleaned up on exit, with plan and detail bytes unchanged.
 
 Every case in this list must be green before the step is done.
 
 ## Acceptance criteria
 
 - The four commands must contend for the same effective marker when they select the same Git-backed plan through outer and nested discovery roots. A busy marker must produce the existing refusal before any scoped write. Retrying after release must permit progress.
+- With the shared marker available, detail, split, and merge previews preserve normal run logging and the in-flight snapshot lifecycle while leaving plan and detail bytes unchanged.
 - Split and merge complete with the automatic audit when only a separate discovery marker is busy. Their audit uses the parent’s selection and marker lifetime.
 - Each acquired marker must remain held through nested command work, final writes, and any commit. Equivalent marker paths must be acquired once per invocation. Separate linked worktrees must use separate markers.
 - Single-step and all-step detail reconciliation must be protected before the first write in both the fresh and saved-report routes. Contended previews must preserve the active snapshot, plan, and details.
