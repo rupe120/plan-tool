@@ -1,21 +1,21 @@
 {
   "plan_slug": "shared-plan-writer-lock",
-  "grounded_at": "2026-12-04T20:21:20Z",
-  "plan_fingerprint": "a26107385024d743156d38cdac3d68b35d687a02417b48ee8e975339986191d6",
+  "grounded_at": "2026-12-04T21:16:43Z",
+  "plan_fingerprint": "23b9114c796b89ac3a06bd99a1aac88d06444a9ada82f46dfb76216ffeb9058f",
   "code_fingerprint": {
-    "BUG_BACKLOG.md": "832fa0c4bb7ad8fe49605d835ccde7d01fe5400627a338070c4106bed6fef416",
+    "BUG_BACKLOG.md": "478610e306551f0cdbb521975659a2253807d5a92aa7265291431ab7ba0af07c",
     "docs/OPERATIONS.md": "58054f400247d3f4a91df928bbec991dc459039596d14ae942b32a495fbed8bc",
-    "plan_tool/cli/annotate_cmd.py": "3d19ea14a6ba8889c71078e1ac94617232ec17ec4f3eddb7b81b1c33c301238a",
     "plan_tool/cli/app.py": "4d8a86ac9d11c66c1a03961f3cbe497b9d2aa9cdbc78b84b6b4bbec05e5ee2d5",
     "plan_tool/cli/authoring.py": "ed34eff4a5664883375d84b863c3c9eb131af356be1bc25fb6a2052bbbf70151",
+    "plan_tool/cli/completeness_cmd.py": "af4f994f7aa1fb3552bc014b0f63cad3d1ad6789e6b26efa764296144b46f628",
     "plan_tool/cli/context.py": "076e334f4ec11dc48bbce65fb717eb84cbbd306e51346314a572cde4bc4faa3c",
-    "plan_tool/cli/manifest.py": "55e09896d606841b82e57e9954e713518d3862d1e3a0e484b548395a31b0fdcd",
-    "plan_tool/cli/run_cmd.py": "8f4f50ede2381304bd68b4eda909139dfadd18238e32c1c51849bbda7fa5a948",
-    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/cli/reconcile.py": "353928331e16ef79842915496d8fe22e077bebad1396e9e1ede6d26589fc0b2c",
     "plan_tool/locator.py": "cc0a38c823f4151cdf5479f0f6d1f35bb8844b051582f8b254d8c56ba73894c0",
-    "tests/cli/test_app_lock.py": "97ad9b5f9f32ac594761472d30e04252e633b29aeae1194b2cf90c8e91658557",
-    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+    "tests/cli/test_app_lock.py": "97ad9b5f9f32ac594761472d30e04252e633b29aeae1194b2cf90c8e91658557"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "bf96128c25fff93f017d8dd1ca4010f9a63583d53c0d2154c1a4a64f7dc7bd63",
+    "2": "3426f5d9d4eb1a6e402b775a7af2632134f1eb20a0a17485dc7bf87dfecc3613"
+  },
   "schema_version": 1
 }
