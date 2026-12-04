@@ -114,7 +114,11 @@ steps:
     more audit passes. Let the sampler finish and save its current pass, retain any
     resumable checkpoint, and return control without starting another pass or entering
     the apply loop. A request during an apply round takes effect after that round.
-    Carry stop_requested into normal summary and resume guidance, preserve completed
+    Carry stop_requested into normal summary and resume guidance. A sampler
+    continuation, standalone or parent-owned, must preserve the effective
+    settings needed to reopen a compatible checkpoint, including backend,
+    model, and sampling settings. Verify it resumes from the saved pass
+    with unchanged inputs. Preserve completed
     findings and edits, and use the time-budget exit behavior, including exit 1 with
     --fail-on-findings. An unfinished sample must not qualify as a completed audit. Once a stop
     is honored, finalization uses only completed work and starts neither a
@@ -213,7 +217,8 @@ steps:
     Explain that structural-only --no-detail does not participate. Explain that
     explicit-slug create announces before model work and omitted-slug
     create announces after naming. Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch, how to review deferred
-    split targets on the saved plan,
+    split targets and resume replacement details in the saved numbering, how
+    to resume an eligible sampler checkpoint with its original settings,
     and the exit status including --fail-on-findings. Add a changelog fragment naming
     the feature. Verify the example and command guidance against the covered CLI behavior.
 ---
@@ -256,7 +261,10 @@ headless.
   overwrite authorization. If only the completeness audit remains,
   run the standalone iterative audit. Report pending deferred splits in
   the stop summary so the operator can review the target steps in the
-  saved plan without re-authoring completed bodies.
+  saved plan without re-authoring completed bodies. When detail has already
+  published a split, resume unfinished replacement bodies with the saved
+  plan's current step IDs. A stopped sampler's printed continuation retains
+  the settings needed to use its checkpoint with unchanged inputs.
 - A request made after the path is printed is honored at the next successful
   boundary. The active command holds exclusive ownership before it clears a
   stale request, while it runs, and through exit. Reuse the repository mutation
