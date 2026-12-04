@@ -860,9 +860,13 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
   discovery roots. The owner-approved standard manifest identifies a stop
   path, but two supported discovery roots can still mutate the same plan
   under different checkout locks. Reports 15–17 trace this from colliding
-  discovery views through publication and to overlapping writers. Stop
-  at the bare gate until the scope includes a shared writer lock or
-  explicitly defers the cross-root guarantee. Detail authoring has not started.
+  discovery views through publication and to overlapping writers. The owner
+  approves scoping a separate prerequisite in
+  `docs/implementation-plans/plan-seeds/shared-plan-writer-lock.md`, with
+  a matching bug entry. A scratch Git checkout reproduces simultaneous
+  markers for two views of the same plan. The prerequisite reuses the
+  existing marker for the resolved plan's Git worktree. Part 03 remains at
+  the bare gate until the prerequisite ships.
 - Owner decision: the checkout's standard manifest establishes stop-file
   ownership. An alternate view may participate when it resolves to that
   owner. If ownership cannot be verified, warn and leave the path untouched.

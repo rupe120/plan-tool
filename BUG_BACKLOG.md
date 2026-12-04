@@ -637,6 +637,30 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** direct.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced
 
+### Different discovery roots can hold separate locks while targeting the same plan
+
+- **Files:** `plan_tool/locator.py:build_plan_tool_context`,
+  `plan_tool/cli/app.py` repository lock lifetime, and
+  `plan_tool/repo_lock.py:mutation_lock_path`.
+- **Symptom:** an outer Git checkout and a nested manifest-only project can
+  resolve the same plan file while holding separate mutation markers.
+  Verified 2026-12-04 in a scratch checkout. With the outer lock held,
+  `detail --dry-run` was refused through the outer root and completed through
+  the nested root. The resolver selected the same file through both roots.
+- **Fix:** make the existing lock for the plan's containing Git worktree
+  common to writers through both discovery roots.
+- **Approach:** plan. Scope seed
+  `docs/implementation-plans/plan-seeds/shared-plan-writer-lock.md`.
+- **Route:** plan · **Readiness:** ready · **Tier:** experienced
+- **Scope contract**
+  - **Outcome:** Plan-tool writers that target the same plan in a Git worktree contend for the same mutation marker before either can change the plan or its artifacts.
+  - **In scope:** The lock identity and lifetime for Git-backed plan writers, including create publication, detail, split, merge, and completeness audit writes. Retain discovery-root locks for their own project state.
+  - **Out of scope:** Stop files and continuation guidance, plan discovery and selector precedence, lock recovery and cleanup policy, new lock types, non-Git-only cross-root locking, and writers outside plan-tool.
+  - **Allowed behavior changes:** A competing writer to the same Git worktree can receive the existing lock refusal, even through a different discovery view. Independent Git worktrees retain separate markers.
+  - **Allowed reorganization:** None beyond wiring the existing mutation marker through the resolved plan write boundary.
+  - **Verification:** A locked outer checkout blocks a nested-view writer of the same plan, and the reverse direction also holds. Refusal occurs before any plan or artifact mutation. After release the writer proceeds. Independent worktrees still proceed separately.
+  - **Stop / defer:** File adjacent defects separately. If a supported write route cannot be covered with the existing Git worktree marker, surface that scope decision before expanding the lock protocol.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step

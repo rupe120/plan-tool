@@ -301,7 +301,9 @@ Creating a stop-request file ends the command at the next round boundary.
 
 This is part 3 of 5 in the ordered `iteration` group: 01 record every audit
 run, 02 trend after each audit, 03 graceful stop, 04 uncapped loops, 05
-recurring findings. It depends on nothing; 04 depends on it.
+recurring findings. Part 03 depends on the shared writer-lock prerequisite
+in `docs/implementation-plans/plan-seeds/shared-plan-writer-lock.md`.
+Part 04 depends on Part 03.
 
 ## Problem statement
 
