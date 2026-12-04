@@ -1,0 +1,203 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-03-graceful-stop",
+  "plan_path": "docs/implementation-plans/2-iteration-03-graceful-stop.md",
+  "created_at": "2026-12-04T19:31:28Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "430b0691c028e57777cef60df412c49f51714a8e2c5539685690de4ec044b7c7",
+  "code_fingerprint": {
+    "docs/ITERATION.md": "e0d653fb3828bc75bbd304a4d0c82716b03e26c566bb2c91c196fc3fc6987152",
+    "plan_tool/cli/app.py": "4d8a86ac9d11c66c1a03961f3cbe497b9d2aa9cdbc78b84b6b4bbec05e5ee2d5",
+    "plan_tool/cli/authoring.py": "ed34eff4a5664883375d84b863c3c9eb131af356be1bc25fb6a2052bbbf70151",
+    "plan_tool/cli/commit_footprint.py": "1850ada05747e250fecbca0982ffbc5bd3a6315e165e6b84ebc4afac9eb35ed8",
+    "plan_tool/cli/completeness_cmd.py": "af4f994f7aa1fb3552bc014b0f63cad3d1ad6789e6b26efa764296144b46f628",
+    "plan_tool/cli/completeness_phases.py": "db72dc11432c4de9f584ab7806053817e1e0232a90ba6737684d2ce31dcd0194",
+    "plan_tool/cli/gitcommit.py": "1e5f70cf75257aa6d754e15514cd1ba0858559eca2d3a965998aecc5ad9012f2",
+    "plan_tool/convergence.py": "2399280ac70d66ba62885e6ea5507bfc96c07ab8fae0c7ad28ee87bcb602488f",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/detail.py": "dfbb78259bb8e98bc08f5c8904c770f194221d804f7dd9e0e305bb8d28615c77",
+    "plan_tool/git_state.py": "f3996cfe6c690772ade16c0d9bd2c8708272a2881281114a738c2ff8c5095ed4",
+    "plan_tool/review.py": "98009417f1d5a36f125114fe9acc88efce09b03c13882665c8c0ff767ddc1bc1",
+    "plan_tool/shell.py": "8f7d1e02144c9515d9b8c8159a985e16956fa9c28b5781284c27b24707a97955",
+    "tests/cli/test_authoring_cmds.py": "4c070911c8b0ef2c6255b54205c69018d7cd76d4d273771153f8c1d856a15074",
+    "tests/cli/test_commit_footprint.py": "e79db8a030e7dc88c3ae36e9c7029a3bcc1bcfde31b22d42fee2b18114fe6528",
+    "tests/cli/test_completeness_cmd.py": "7ffdfa8bd2b92a6d39021eeaa0da1784f7b01b0660e0c3a8283e62a3e2b80c96",
+    "tests/cli/test_gitcommit.py": "272f86b5e6d080a22eff151f78ae10d9acf38958af0fb85f6d92612177a40768",
+    "tests/test_convergence.py": "00fc0421fb93284625910911c92417f4d08122daa03b60bc246f20819e4c0cbb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72",
+    "tests/test_detail.py": "778457bb36d8d0e03215fa2ad06d6b8a7b1911870bc54c76c981fb30ee0f83a5",
+    "tests/test_git_state.py": "fc6cb5797ec6c5f7d0548a3d9bee5e1a6b1dc6c19d6ad469399562cf35339c27",
+    "tests/test_review.py": "474e39126e02dfef1c949808b1f908fb9bc657a80cf8a9fc91ebda2919d48396",
+    "tests/test_shell.py": "3b26cd2a60c39e716c2438d2f3c25cabd36aa75ae6dafacdffb4b2714fdb5583"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/01-put-shared-request-handling-convergence.md": "c7f91549fa046bae6d7eb2615cef3272574e71d85c8d9e3c16a21ec8e34ed4ae",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-keep-stop-requests-out-existing-clean.md": "b630faf92c67ce1623560efc80fa048583ce326c6e68ee99c1a4aa055f0df5a0",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-create-post-publication.md": "88366f09daadcdaf75533f16967e9a790315bbf537b5d003ed87b4969d903005",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-stop-request-whole-iterative.md": "7b3e52ea4e676599c7930bdc7c644be16f2b164b0f1d9ee88fa32cbce4c6849f",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-stop-entire.md": "35e0a22e3a43c0b609270e56f63b5181d67f44964ade03d29d2cb62ef9ccd542",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-same-request-through-each.md": "9a4b1f153bb1e299d887d7e8dec9853b6e82187281d97ada6e018879acc6f80b",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-update-docs-iteration-md-headless.md": "c22245125b6b63c54e2a20c7fa4cbcd981dc80b252019d16c1425af3f05e4876"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 03 Graceful Stop\n\n`iteration-03-graceful-stop` \u00b7 generated 2026-12-04T19:31:27Z \u00b7 mode: iterate \u00b7 round 7 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `430b0691c028e57777cef60df412c49f51714a8e2c5539685690de4ec044b7c7`\n- **Detail bundle digest:** `a1ab5a9b95e035c95cb61142021041ebdbc557a51ee8705c9d3ef1a9cb49287d`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 3\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 7 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.33\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk iteration-03-graceful-stop  # optional interactive review of the saved findings\n\n- HIGH `[nested-detail-stop-boundary]` [confidence: limited]: A stop can arrive after `detail` starts authoring replacement bodies. Step 5 (`Make detail --iterate stop the entire authoring batch`) covers bypassing deferred split work and resuming after a split has been saved, but it only explicitly passes the shared request into the automatic audit. At HEAD, `plan_tool/detail.py:_handle_phase_b_splits` and `_handle_trigger_2_splits` each call `generate_detail` in a loop after a rewrite. A request during the first replacement body can therefore leave the rest of that loop running. The plan\u2019s Architecture and Testing sections promise a stop between rounds and steps, and step 7 documents how to continue replacement details in the saved numbering. Architecture states:\n\n  ```\n  A stop ends the whole command at that successful boundary, even when the\n  round would finish naturally.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A stop during replacement authoring must finish the active body, leave the saved split usable, and return before starting another replacement or the automatic audit.\n  - Fix: Extend step 5\u2019s shared stop boundary to replacement authoring after both deferred and in-round splits, and verify that a request during the first replacement leaves the remaining targets resumable in the saved numbering described by step 7.\n- MEDIUM `[forced-detail-resume-targets]` [confidence: limited]: A stopped forced batch can leave several authorized replacements pending. The `detail` parser in `plan_tool/cli/authoring.py` accepts one `--step`, and `cmd_detail` can start a whole-plan audit after a successful targeted write. Step 5 (`Make detail --iterate stop the entire authoring batch`) and step 7 (`Update docs/ITERATION.md with a headless example`) leave the printed route open to either a broad `--force` replay that rewrites completed bodies or individual forced invocations that audit a partly refreshed bundle. Architecture states:\n\n  ```\n  After publication, continue the resulting plan's\n  unfinished detail bodies using only the pending targets and their existing\n  overwrite authorization.\n  ```\n  - Fix: Specify and verify a continuation sequence using the existing one-step selector for each pending forced replacement, with the automatic audit deferred until all pending bodies are saved, and use that sequence in step 7.\n- MEDIUM `[stop-path-slug-safety]` [confidence: limited]: The canonical slug for an existing plan is not guaranteed to be a safe request filename. At HEAD, `plan_tool/locator.py:slug_from_filename` strips the priority prefix without validating the remainder, so `1-..md` yields `..`. `plan_tool/detail_artifacts.py:_plan_slug` uses that result, while `plan_tool/create.py:resolve_create_slug` validates create\u2019s input. Step 1 (`Put the shared request handling in convergence.py`) requires a safe path segment, but leaves the behavior for an unsafe existing slug undecided across step 4\u2019s standalone audit, step 5\u2019s detail batch, and step 6\u2019s structural commands. Architecture states:\n\n  ```\n  The request is `.plan-tool/stop/<plan-slug>`, a path a caller can compute; the\n  command announces it once to flushed stderr when the canonical slug and\n  checkout are known.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A plan name the existing resolver accepts must never make request handling target the stop directory, its parent, or another plan\u2019s request.\n  - Fix: Define one observable policy for participating commands whose existing canonical slug cannot name a safe request file, apply it before announcement or cleanup, and document and test that policy.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- 1 conceptual gap(s) are listed in the report as advisory (outside the blocking set).\n- `plan-tool completeness-audit iteration-03-graceful-stop --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 03 Graceful Stop\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `430b0691c028e57777cef60df412c49f51714a8e2c5539685690de4ec044b7c7`\n- **Detail bundle digest:** `a1ab5a9b95e035c95cb61142021041ebdbc557a51ee8705c9d3ef1a9cb49287d`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 7 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close the 2 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit iteration-03-graceful-stop --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-6dc1e7f1",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "A stop can arrive after `detail` starts authoring replacement bodies. Step 5 (`Make detail --iterate stop the entire aut",
+      "body": "A stop can arrive after `detail` starts authoring replacement bodies. Step 5 (`Make detail --iterate stop the entire authoring batch`) covers bypassing deferred split work and resuming after a split has been saved, but it only explicitly passes the shared request into the automatic audit. At HEAD, `plan_tool/detail.py:_handle_phase_b_splits` and `_handle_trigger_2_splits` each call `generate_detail` in a loop after a rewrite. A request during the first replacement body can therefore leave the rest of that loop running. The plan\u2019s Architecture and Testing sections promise a stop between rounds and steps, and step 7 documents how to continue replacement details in the saved numbering. Architecture states:\n\n  ```\n  A stop ends the whole command at that successful boundary, even when the\n  round would finish naturally.\n  ```",
+      "suggested_action": "Extend step 5\u2019s shared stop boundary to replacement authoring after both deferred and in-round splits, and verify that a request during the first replacement leaves the remaining targets resumable in the saved numbering described by step 7.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "nested-detail-stop-boundary",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A stop during replacement authoring must finish the active body, leave the saved split usable, and return before starting another replacement or the automatic audit."
+    },
+    {
+      "id": "plan-plan-correctness-dbe04b8e",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "A stopped forced batch can leave several authorized replacements pending. The `detail` parser in `plan_tool/cli/authorin",
+      "body": "A stopped forced batch can leave several authorized replacements pending. The `detail` parser in `plan_tool/cli/authoring.py` accepts one `--step`, and `cmd_detail` can start a whole-plan audit after a successful targeted write. Step 5 (`Make detail --iterate stop the entire authoring batch`) and step 7 (`Update docs/ITERATION.md with a headless example`) leave the printed route open to either a broad `--force` replay that rewrites completed bodies or individual forced invocations that audit a partly refreshed bundle. Architecture states:\n\n  ```\n  After publication, continue the resulting plan's\n  unfinished detail bodies using only the pending targets and their existing\n  overwrite authorization.\n  ```",
+      "suggested_action": "Specify and verify a continuation sequence using the existing one-step selector for each pending forced replacement, with the automatic audit deferred until all pending bodies are saved, and use that sequence in step 7.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "forced-detail-resume-targets",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-257fd81b",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The canonical slug for an existing plan is not guaranteed to be a safe request filename. At HEAD, `plan_tool/locator.py:",
+      "body": "The canonical slug for an existing plan is not guaranteed to be a safe request filename. At HEAD, `plan_tool/locator.py:slug_from_filename` strips the priority prefix without validating the remainder, so `1-..md` yields `..`. `plan_tool/detail_artifacts.py:_plan_slug` uses that result, while `plan_tool/create.py:resolve_create_slug` validates create\u2019s input. Step 1 (`Put the shared request handling in convergence.py`) requires a safe path segment, but leaves the behavior for an unsafe existing slug undecided across step 4\u2019s standalone audit, step 5\u2019s detail batch, and step 6\u2019s structural commands. Architecture states:\n\n  ```\n  The request is `.plan-tool/stop/<plan-slug>`, a path a caller can compute; the\n  command announces it once to flushed stderr when the canonical slug and\n  checkout are known.\n  ```",
+      "suggested_action": "Define one observable policy for participating commands whose existing canonical slug cannot name a safe request file, apply it before announcement or cleanup, and document and test that policy.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "stop-path-slug-safety",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A plan name the existing resolver accepts must never make request handling target the stop directory, its parent, or another plan\u2019s request."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "430b0691c028e57777cef60df412c49f51714a8e2c5539685690de4ec044b7c7",
+      "detail_bundle_digest": "a1ab5a9b95e035c95cb61142021041ebdbc557a51ee8705c9d3ef1a9cb49287d",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/01-put-shared-request-handling-convergence.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-keep-stop-requests-out-existing-clean.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-create-post-publication.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-stop-request-whole-iterative.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 5,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-stop-entire.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 6,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-same-request-through-each.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 7,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-update-docs-iteration-md-headless.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "111f8130028edda152c209b0dd3e54fff2eef3a868313eaf3fd7ec930edda7c7",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 7,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.3333333333333333,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
