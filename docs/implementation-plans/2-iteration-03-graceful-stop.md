@@ -125,8 +125,10 @@ steps:
     Carry stop_requested into normal summary and resume guidance. A sampler
     continuation, standalone or parent-owned, must preserve the effective
     settings needed to reopen a compatible checkpoint, including backend,
-    model, and sampling settings. Verify it resumes from the saved pass
-    with unchanged inputs. Preserve completed
+    model, and sampling settings. Include --no-reuse-audit to bypass final
+    report reuse while keeping sampler checkpoint restoration available.
+    Verify the printed headless command resumes from the saved pass with
+    unchanged inputs and an older reusable final also present. Preserve completed
     findings and edits, and use the time-budget exit behavior, including exit 1 with
     --fail-on-findings. An unfinished sample must not qualify as a completed audit. Once a stop
     is honored, finalization uses only completed work and starts neither a
@@ -156,7 +158,10 @@ steps:
     a round or step boundary leaves the active body's durable write, pointer update,
     checkpoint bookkeeping, and eligible per-step commit intact. It skips remaining
     steps, deferred split authoring, and any automatic completeness audit that has
-    yet to start. When deferred mixed-step splits remain, report the pending step IDs in the
+    yet to start. An honored detail-round stop also ends optional lesson
+    capture for that invocation before it can call the model. Keep the normal
+    body, references, and commit bookkeeping, and test with --lessons.
+    When deferred mixed-step splits remain, report the pending step IDs in the
     stop summary for explicit split review on the saved plan. A completeness
     audit can refresh findings but does not continue an unstarted split.
     Pass the same state through replacement authoring after both deferred
@@ -241,7 +246,7 @@ steps:
     continuation guidance, and how to resume isolated targets of a forced batch with per-step force
     and a final whole-plan audit, the warning for unsafe or shared slugs, the inherited audit opt-out, how to review deferred
     split targets and resume replacement details in the saved numbering, how
-    to resume an eligible sampler checkpoint with its original settings,
+    to resume an eligible sampler checkpoint with its original settings and --no-reuse-audit,
     and the exit status including --fail-on-findings. Add a changelog fragment naming
     the feature. Verify the example and command guidance against the covered CLI behavior.
 ---
@@ -294,6 +299,8 @@ headless.
   published a split, resume unfinished replacement bodies with the saved
   plan's current step IDs. A stopped sampler's printed continuation retains
   the settings needed to use its checkpoint with unchanged inputs.
+  Use `--no-reuse-audit` on a sampler continuation so a previous final
+  does not prevent the sampler from restoring its checkpoint.
 - A request made after the path is printed is honored at the next successful
   boundary. The active command holds exclusive ownership before it clears a
   stale request, while it runs, and through exit. Reuse the repository mutation
