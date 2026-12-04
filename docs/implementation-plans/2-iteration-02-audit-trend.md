@@ -38,7 +38,10 @@ steps:
     evidence is missing, show unavailable counts where appropriate and never infer
     a zero or count an unidentified revision. In particular, terminal plan-quota runs
     can leave only a Markdown report, so use the existing evidence inventory to identify
-    those gaps where possible without scraping prose or changing the withholding rule.
+    those historical gaps where possible without scraping prose or changing the
+    withholding rule. Use the history from before the final report save and
+    append the current result from memory. If history cannot be read, mark it
+    unavailable and project the current result using the same evidence rules.
     Pick converged only from the current run's clean or advisory-only headline, then
     too-early below three counted revisions, then open. Add unit tests for all three
     outlooks, repeated and replayed revisions, equal counts on distinct revisions,
@@ -55,8 +58,9 @@ steps:
   - 1
   depends_on_notes:
     1: Provides the stage-specific severity counts and outlook for both renderers.
-  description: Show the trend in the shared finalization path after the existing report
-    save attempt when finalization returns an audit result. Pass the current run's
+  description: Read the prior trend history before attempting the final report save,
+    so the current invocation enters the trend only from its in-memory result.
+    Show the trend when finalization returns an audit result. Pass the current run's
     sampled revision, stage, coverage, revision status, final finding set, and
     existing headline directly to the calculation. Share the final
     sidecar's finding selection in the reporting phase so live and saved counts agree.
@@ -69,6 +73,7 @@ steps:
     or input to gates or exit codes. Keep edit_drift and the convergence command unchanged.
     Extend the existing class-marked CLI integration coverage for iterate and non-iterate
     runs in text and JSON, including replay, incomplete and mixed-revision output,
+    a single current row on a terminal plan-quota stop, unavailable history,
     and unchanged halt and --fail-on-findings results. A report error that already
     ends the command keeps its existing behavior.
 - id: 3
@@ -114,7 +119,9 @@ Settled by the owner: no pause or prompt, no model call, works headless.
 
 - **Series.** One result per audited plan revision, for the stage just audited,
   ending with the current run. Bare and detail are separate. Replaying or
-  repeating an audit of unchanged text adds no result.
+  repeating an audit of unchanged text adds no result. Read prior history
+  before saving the final report, so the current run enters once from memory
+  even if its saved artifact has no sidecar or revision metadata.
 - **Counts.** Per result, open findings by severity, counting the same kinds of
   finding for saved and current results.
 - **Incomplete or budget-limited results** are shown and marked, and do not count
@@ -123,6 +130,9 @@ Settled by the owner: no pause or prompt, no model call, works headless.
   current at finalization, the trend shows the run with unavailable counts and
   excludes it from the window. The same rule applies to live results and to
   saved results using their status at the time they were written.
+- **Unavailable history.** Mark a failed history read as unavailable and
+  display the available evidence from the current run. The failed read does
+  not change the audit output contract or exit behavior.
 - **Outlook**, first match wins:
 
   | Value | When | What the operator does next |
@@ -185,6 +195,8 @@ exit codes are unchanged.
   ends the command retains its existing error and exit behavior.
 - A result whose audited revision cannot be confirmed current at finalization
   shows unavailable counts and does not advance the trend window.
+- A Markdown-only current run appears once, at the end. A failed history read
+  still delivers the existing audit result and exit status.
 - `converged` appears only when the run's own headline certifies it.
 - A `changelog.d` fragment names the change.
 
