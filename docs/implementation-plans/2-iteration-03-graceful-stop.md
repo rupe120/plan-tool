@@ -94,9 +94,11 @@ steps:
     available before any create model call when ownership can be established.
     A new create can reserve an unused slug only when it publishes through
     the checkout standard manifest under the mutation lock. An alternate
-    publication route may participate only for an existing matching unique
-    standard-manifest owner. Verify that a new alternate-manifest create
-    never clears or announces a request path. Requests after announcement are
+    publication route may participate only when its planned publication
+    destination is exactly the existing unique standard-manifest owner's path.
+    Establish that before touching the request. If the destination is not
+    known yet or can relocate, leave the request path untouched and warn.
+    Verify same-path replacement, relocation, and new alternate creation. Requests after announcement are
     visible at the next supported boundary. Finish the active round and normal publication bookkeeping,
     report stop_requested, and print a continuation against the published plan, such
     as completeness-audit --iterate. The existing create collision route can archive
@@ -322,7 +324,9 @@ headless.
   matches the single manifest owner. A new create may reserve a safe,
   unused slug under the checkout lock only when it will publish through the
   readable standard manifest. A new plan in an alternate publication view
-  cannot reserve a path.
+  cannot reserve a path. An alternate create that replaces a plan can use
+  its request only if it can commit before announcement to the same path
+  already owned by the standard manifest.
   If ownership cannot be established, warn and leave the request path untouched.
   JSON stdout keeps its existing payload.
 - It is honored at the next round boundary: the round in progress finishes, edits
@@ -436,7 +440,8 @@ a merge whose folded member occupies the merged body's canonical path.
   completed bodies receive manual guidance without an executable resume command.
 - Case-equivalent stop paths are not cleared or consumed by either plan.
   Disjoint discovery views cannot claim the same path for different plans.
-  A new alternate-manifest create does not claim a path.
+  A new or relocating alternate-manifest create does not claim a path.
+  A same-path alternate replacement must prove the owner before announcement.
 - A stop with requested purity work outstanding keeps the conceptual sample
   and reports an incomplete whole audit in text and JSON.
 - A `changelog.d` fragment names the change.
