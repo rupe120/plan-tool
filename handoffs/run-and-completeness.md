@@ -826,6 +826,10 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
   introduced by earlier corrections. Pick up at execution under exit 2,
   with the known findings addressed in the plan and tests specified.
   The report does not certify convergence.
+- The Codex `run --all --commit` attempt exits before step 1 because the
+  plan and all three detail files are absent from `origin/main`. Publish
+  and merge the Part 02 plan PR before execution. The planning branch
+  remains local and publication needs the owner's approval.
 - Owner decision, 2026-12-04: use the qualification recorded on each final
   report. An iterative replay uses its new final, and audit-only reuse uses
   the selected saved final. The revision row is still deduplicated.
