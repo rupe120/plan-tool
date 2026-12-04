@@ -9,6 +9,7 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import stat
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -791,7 +792,7 @@ def load_audit_trend_history(plan_path: Path) -> AuditTrendHistory:
         if not path.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
             continue
         try:
-            if not path.is_file():
+            if not stat.S_ISREG(path.stat().st_mode):
                 continue
             review = load_review(path)
         except (OSError, ReviewLoadError, TypeError, ValueError, RecursionError):
@@ -817,7 +818,14 @@ def _audit_trend_revision(evidence: AuditTrendEvidence) -> tuple[str, str] | Non
         and evidence.qualification.get("stage") != stage
     ):
         return None
-    return str(revision["plan_digest"]), str(revision["detail_bundle_digest"])
+    plan_digest = str(revision["plan_digest"])
+    detail_digest = str(revision["detail_bundle_digest"])
+    if not all(
+        digest.isascii() and digest.isprintable()
+        for digest in (plan_digest, detail_digest)
+    ):
+        return None
+    return plan_digest, detail_digest
 
 
 def _audit_trend_row(

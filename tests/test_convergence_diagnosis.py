@@ -3933,3 +3933,21 @@ def test_trend_history_does_not_open_non_file_sidecar_entries(tmp_path, monkeypa
     trend = _trend(tmp_path, _trend_evidence("B"))
     assert trend.history_availability == "available"
     assert trend.counted_revisions == 2
+
+
+def test_broken_sidecar_link_marks_trend_history_partial(tmp_path):
+    saved = _save_trend(tmp_path, 1, _trend_evidence())
+    broken = saved.parent / f"broken{COMPLETENESS_SIDECAR_SUFFIX}"
+    broken.symlink_to(saved.parent / "missing.json")
+
+    trend = _trend(tmp_path, _trend_evidence("B"))
+    assert trend.history_availability == "partial"
+    assert trend.counted_revisions == 2
+
+
+def test_unprintable_saved_digest_does_not_enter_trend_rows(tmp_path):
+    _save_trend(tmp_path, 1, _trend_evidence("\ud800"))
+
+    trend = _trend(tmp_path, _trend_evidence("B"))
+    assert trend.counted_revisions == 1
+    assert [row.revision[0] for row in trend.rows] == ["B"]
