@@ -100,8 +100,8 @@ steps:
     and a request during classification that returns a split proposal.
     Finish the proposal and keep its normal seed-carving guidance when no
     plan is published. Use the audit continuation only for a published plan.
-    Cover a
-    request during a round, and an iteration-disabled run.
+    Cover a request during a round. Create --no-iterate and --reprocess
+    neither announce a request path nor touch request state.
 - id: 4
   intent: Stop a completeness audit at its next boundary while keeping completed work
     and reporting its actual status.
@@ -190,14 +190,18 @@ steps:
     authorization for those targets. A forced batch must never resume already
     completed targets. For a forced batch, give one detail --step N --force
     --no-completeness continuation for each unfinished authorized replacement,
-    retaining the original iteration behavior, when its selector can isolate
-    the pending step. If automatic regeneration would affect completed work,
+    when its selector can isolate the pending step. Preserve per-step iteration
+    for an original --iterate run. For an original --detail-only run, use
+    --no-iterate --no-completeness on each isolated replacement to preserve
+    one-shot body authoring, then use the standalone iterative audit. If automatic regeneration would affect completed work,
     give manual guidance for the remaining targets instead. When safe, follow
     completed replacements with the whole-plan
     audit after those writes only if the original invocation enabled it.
     Preserve an original --no-completeness on all continuations. When only
-    an enabled automatic audit remains, including a stop during
-    that audit, resume with standalone completeness-audit --iterate. Preserve existing authorized overwrites,
+    an enabled automatic audit remains and has not started, resume with
+    standalone completeness-audit --iterate. If the tail has started,
+    use its own saved disposition and continuation, including checkpoint
+    settings and --no-reuse-audit for a resumable sampler. Preserve existing authorized overwrites,
     orphan and collision archives, split migration and rollback, and checkpoint cleanup
     for work that ran. Skip those operations for work the stop bypasses. Cover an
     in-round request, a request between steps or before the tail, a forced batch with both
@@ -235,8 +239,9 @@ steps:
     another detail round. At a stop before the rewrite, resume the original structural command. After
     a published split with replacement bodies still missing, continue detail
     for the resulting plan. When the structural rewrite and authoring are
-    complete and only an enabled audit remains, resume with standalone
-    completeness-audit --iterate. Never replay the structural command after
+    complete and only an enabled audit that has not started remains, resume
+    with standalone completeness-audit --iterate. If the audit tail has
+    already started, its saved disposition supplies the guidance. Never replay the structural command after
     its rewrite. Verify these continuation states, including a pre-rewrite split that
     leaves the original plan intact, and a split stopped during a detail round. Also verify continuation
     with a folded source that occupies the new body's canonical path, failure
@@ -334,8 +339,10 @@ headless.
   checks. It also stays outside backend mutation comparisons for participating
   runs so recoverable retries can reach the stop boundary. Actual partial
   backend writes still block retry.
-- Applies to `create`, `detail --iterate`, `completeness-audit --iterate`,
-  and iterative `split` and `merge` with detail authoring enabled.
+- Applies to iterative `create` authoring, `detail --iterate` and
+  `detail --detail-only`, `completeness-audit --iterate`, and iterative
+  `split` and `merge` with detail authoring enabled. Create `--no-iterate`
+  and `--reprocess` neither announce nor touch stop state.
 
 - **Continuation safety.** Print a runnable continuation only when the
   existing command resolves to the same plan and checkout and selects only
@@ -381,6 +388,9 @@ See the `steps:` block in the frontmatter.
 ## Risks
 
 - A round can take many minutes, so the stop is not immediate.
+
+Step 7 covers the targeted one-shot continuation for forced detail-only
+authoring and the precedence of an already-started audit tail's guidance.
 
 ## Testing
 
