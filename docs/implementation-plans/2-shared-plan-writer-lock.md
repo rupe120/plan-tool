@@ -53,6 +53,7 @@ steps:
   - plan_tool/cli/app.py
   - plan_tool/cli/context.py
   - plan_tool/cli/run_cmd.py
+  - plan_tool/launcher.py
   - tests/cli/test_app_lock.py
   complexity: medium
   change_type: feature
@@ -67,7 +68,10 @@ steps:
     the preferences overwrite and existing plan and artifact writes under the acquired
     lock. Also enable the shared resolved-target guard for `suggest-gates`, whose
     confirmed `write_plan` path currently has no lock callback. Preserve its confirmation
-    and plan rewrite. Test that a held checkout marker stops the picker and confirmed
+    and plan rewrite. Named and picker runs take the resolved Git-backed
+    lessons file's checkout marker before any writes, in addition to the plan
+    marker, and hold both through lesson append. Plans in different checkouts
+    that point at the same file contend on its marker. Test that a held checkout marker stops the picker and confirmed
     gate-writing routes before their writes, and that the marker stays held through
     a successful run's final write or commit.
 - id: 3
@@ -95,8 +99,11 @@ steps:
     before the first shared write. Preserve the stub overwrite and final plan rewrite,
     concept rewrites and eligible concept-sidecar removal, manifest rewrites, replacement
     archives and their source deletions and rollback, detail-bundle moves, source-chain
-    archival and normalized artifact cleanup. Keep worksheet output and branch rollback
-    on their current paths. Protect the split-proposal worksheet destination
+    archival and normalized artifact cleanup. Before the branch collision gate
+    can switch branches, acquire the marker for the checkout Git will switch,
+    including when the invoking project root is nested within it. Keep that
+    marker through rollback and exit. Test that a held outer checkout marker
+    prevents even the first switch. Keep worksheet output on its current path. Protect the split-proposal worksheet destination
     before a permitted overwrite of a Git-backed plan. Test a held archive
     destination marker before publication even for a plan with no detail bundle.
     Test a held destination marker on fresh create, a held
@@ -135,10 +142,14 @@ steps:
     in a different checkout. Cover the entire batch before the first output
     or archive write. Preserve output and overwrite rules, archive moves and
     manifest changes. For lessons consolidate --apply, acquire the owning plan
-    checkout markers for all selected per-plan lessons before any rewrite.
-    Match the plan marker held by run and retain the existing diff-only and
-    project-level behavior. Test that a held marker on a later plan prevents
-    the batch from rewriting earlier lessons. Test held archive destination
+    checkout markers for all selected per-plan lessons and the same resolved
+    Git-backed lessons file checkout markers as run. Check that the source
+    content used to prepare each replacement is current under those markers.
+    Refuse the batch before any rewrite if any selected file changed during
+    preparation. Preserve diff-only and project-level behavior. Test that a
+    held marker on a later target prevents all rewrites, different plan
+    checkouts contend on a shared lessons file, and an intervening append
+    survives a refused consolidation. Test held archive destination
     markers on each archive route, including archives without details. Test held markers on each route, including report-only
     with duplicate archival, annotate with a later source or output destination
     locked, and sweep when a candidate completes or reopens before acquisition.
@@ -191,6 +202,9 @@ the same plan** in `BUG_BACKLOG.md`. Remove its entry when the fix ships.
   worktree. For publication or replacement, account for the worktrees of
   both ends of every archive or move and any destination that can overwrite a
   plan. Per-plan artifact rewrites also hold the owning plan's marker.
+  Run and consolidation share a Git-backed lessons destination marker even
+  when different plans reference the same file. A Git branch switch holds
+  the marker for the checkout it will change, including through rollback.
 - Use the existing exclusive mutation marker and CLI lock lifetime. Acquire
   the common marker before the first plan or artifact mutation and hold it
   through final writes and commits. Keep discovery-root locks wherever they
