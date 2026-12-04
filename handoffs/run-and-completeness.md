@@ -816,14 +816,14 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
 - Codex creates and registers `docs/implementation-plans/2-iteration-02-audit-trend.md`
   on `plan/iteration-02-audit-trend`. The plan branch and archive commit are local.
 - Bare gate command: `plan-tool --backend codex --model gpt-6.2-sol completeness-audit iteration-02-audit-trend --iterate --commit --audit-passes 1 -y`.
-  The seventh report is `docs/implementation-plans/plan-details/iteration-02-audit-trend/reports/20261204-163014-completeness.md`.
-  Detail coverage is **0 of 3**, audit coverage is confirmed, and the result
-  is awaiting human action with one HIGH conceptual correctness finding.
-- Passes 5–7 move from replay population and history readability, to replay
-  qualification plus text revision identity and guidance, to the remaining
-  replay provenance seam. The latest finding is triggered by the correction
-  that prevents saved replay evidence from gaining qualification. It exposes
-  a conflict with the existing rule to preserve final report writes.
+  The latest saved bare report is `docs/implementation-plans/plan-details/iteration-02-audit-trend/reports/20261204-164140-completeness.md`.
+  It has confirmed audit coverage, **0 of 3** details, and one medium
+  finding about historical row order. The local plan correction selects
+  report-time order for retained historical rows and places the live row last.
+- After the owner decision, passes 8–13 cleared replay qualification and
+  narrowed findings to evidence display and ordering. The latest correction
+  has no follow-up audit yet. The bare gate is not certified and no detail
+  files exist.
 - Owner decision, 2026-12-04: use the qualification recorded on each final
   report. An iterative replay uses its new final, and audit-only reuse uses
   the selected saved final. The revision row is still deduplicated.

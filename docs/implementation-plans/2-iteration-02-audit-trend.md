@@ -31,8 +31,9 @@ steps:
     by finding IDs. Within the sampled stage, use the plan and detail digests
     as the revision key, matching the existing audit round number's text identity.
     Context-only changes can require a new audit but do not add a trend revision.
-    Keep the latest result for each revision,
-    let the current result replace its saved counterpart, and keep it last. Use the
+    Keep the latest result for each revision and order the retained historical
+    results by their report time, oldest first. Let the current result replace
+    its saved counterpart and always place it last. Use the
     same finding kinds as the final sidecar for saved and current counts. Mark incomplete
     and budget-limited results and exclude them from the three-result threshold.
     A saved or live result whose audited revision is not confirmed current at
@@ -59,7 +60,8 @@ steps:
     If the live freshness check fails, the current replay row shows
     unavailable counts and is excluded from the threshold.
     Add unit tests for all three
-    outlooks, repeated and replayed revisions, equal counts on distinct revisions,
+    outlooks, repeated and replayed revisions, retained report order (history
+    A, B, A plus current C yields B, A, C), equal counts on distinct revisions,
     stage separation, mixed-revision finalization, and missing or incomplete evidence.
 - id: 2
   intent: Give operators and scripts the same trend when an audit finishes.
@@ -154,7 +156,9 @@ The trend runs headless and adds no pause, prompt, or model call.
   repeating an audit of unchanged text adds no result, even when a context
   change requires a new audit. Read prior history
   before saving the final report, so the current run enters once from memory
-  even if its saved artifact has no sidecar or revision metadata.
+  even if its saved artifact has no sidecar or revision metadata. Order the
+  latest retained historical reports by report time, oldest first, and put
+  the current result last.
 - **Historical evidence.** A historical artifact needs a trusted stage and
   revision to appear in the series. A Markdown-only report supplies neither.
 - **Counts.** Per result, open findings by severity, counting the same kinds of
