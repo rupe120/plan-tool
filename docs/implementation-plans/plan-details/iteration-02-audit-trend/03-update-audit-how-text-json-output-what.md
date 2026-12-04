@@ -38,6 +38,8 @@ The audit guide explains final qualification and saved reports. A revision trend
 
 ## Implementation
 
+The normalized top-level `SavedReview.audit_stage` establishes saved stage attribution. A nested stage alone is insufficient, and a conflicting nested stage invalidates attribution.
+
 For an unsampled result, report history as unavailable without selecting a series. Only unparseable candidates named with `COMPLETENESS_SIDECAR_SUFFIX` can flag partial history. Readable candidates still have to pass completeness kind and final-role checks.
 
 Explain that the owning final's existing qualification determines threshold eligibility, including otherwise qualified rows with null `confirmation_kind`. Conflicting saved stage fields make a final unattributable, so history omits it and audit-only replay shows the unavailable current row.

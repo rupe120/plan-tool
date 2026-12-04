@@ -42,6 +42,8 @@ Every `completeness-audit` invocation that returns an audit result shows open fi
 
 ## Implementation
 
+The normalized top-level `SavedReview.audit_stage` establishes saved stage attribution. A nested stage alone is insufficient, and a conflicting nested stage invalidates attribution. Emit the text trend once with the audit result before attempting the optional commit. Both successful and failed commits keep their existing message and status. Cover the commit failure path in the CLI test.
+
 For an unsampled result, report history as unavailable without selecting a series. Only unparseable candidates named with `COMPLETENESS_SIDECAR_SUFFIX` can flag partial history. Readable candidates still have to pass completeness kind and final-role checks.
 
 Check that a qualified current row with null `confirmation_kind` advances the threshold. Audit-only replay of a final with conflicting saved stage fields shows only the unavailable current row, and preserves the original reuse decision.
