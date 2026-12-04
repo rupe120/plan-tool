@@ -1,0 +1,171 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-03-graceful-stop",
+  "plan_path": "docs/implementation-plans/2-iteration-03-graceful-stop.md",
+  "created_at": "2026-12-04T19:56:35Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "b2089c89592409e07466253e5f681f84d0a7a93f21b3c4828ab2ab26e1a6ce84",
+  "code_fingerprint": {
+    "docs/ITERATION.md": "e0d653fb3828bc75bbd304a4d0c82716b03e26c566bb2c91c196fc3fc6987152",
+    "plan_tool/cli/app.py": "4d8a86ac9d11c66c1a03961f3cbe497b9d2aa9cdbc78b84b6b4bbec05e5ee2d5",
+    "plan_tool/cli/authoring.py": "ed34eff4a5664883375d84b863c3c9eb131af356be1bc25fb6a2052bbbf70151",
+    "plan_tool/cli/commit_footprint.py": "1850ada05747e250fecbca0982ffbc5bd3a6315e165e6b84ebc4afac9eb35ed8",
+    "plan_tool/cli/completeness_cmd.py": "af4f994f7aa1fb3552bc014b0f63cad3d1ad6789e6b26efa764296144b46f628",
+    "plan_tool/cli/completeness_phases.py": "db72dc11432c4de9f584ab7806053817e1e0232a90ba6737684d2ce31dcd0194",
+    "plan_tool/cli/gitcommit.py": "1e5f70cf75257aa6d754e15514cd1ba0858559eca2d3a965998aecc5ad9012f2",
+    "plan_tool/convergence.py": "2399280ac70d66ba62885e6ea5507bfc96c07ab8fae0c7ad28ee87bcb602488f",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/detail.py": "dfbb78259bb8e98bc08f5c8904c770f194221d804f7dd9e0e305bb8d28615c77",
+    "plan_tool/git_state.py": "f3996cfe6c690772ade16c0d9bd2c8708272a2881281114a738c2ff8c5095ed4",
+    "plan_tool/review.py": "98009417f1d5a36f125114fe9acc88efce09b03c13882665c8c0ff767ddc1bc1",
+    "plan_tool/shell.py": "8f7d1e02144c9515d9b8c8159a985e16956fa9c28b5781284c27b24707a97955",
+    "tests/cli/test_authoring_cmds.py": "4c070911c8b0ef2c6255b54205c69018d7cd76d4d273771153f8c1d856a15074",
+    "tests/cli/test_commit_footprint.py": "e79db8a030e7dc88c3ae36e9c7029a3bcc1bcfde31b22d42fee2b18114fe6528",
+    "tests/cli/test_completeness_cmd.py": "7ffdfa8bd2b92a6d39021eeaa0da1784f7b01b0660e0c3a8283e62a3e2b80c96",
+    "tests/cli/test_gitcommit.py": "272f86b5e6d080a22eff151f78ae10d9acf38958af0fb85f6d92612177a40768",
+    "tests/test_convergence.py": "00fc0421fb93284625910911c92417f4d08122daa03b60bc246f20819e4c0cbb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72",
+    "tests/test_detail.py": "778457bb36d8d0e03215fa2ad06d6b8a7b1911870bc54c76c981fb30ee0f83a5",
+    "tests/test_git_state.py": "fc6cb5797ec6c5f7d0548a3d9bee5e1a6b1dc6c19d6ad469399562cf35339c27",
+    "tests/test_review.py": "474e39126e02dfef1c949808b1f908fb9bc657a80cf8a9fc91ebda2919d48396",
+    "tests/test_shell.py": "3b26cd2a60c39e716c2438d2f3c25cabd36aa75ae6dafacdffb4b2714fdb5583"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/01-put-shared-request-handling-convergence.md": "c7f91549fa046bae6d7eb2615cef3272574e71d85c8d9e3c16a21ec8e34ed4ae",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-keep-stop-requests-out-existing-clean.md": "b630faf92c67ce1623560efc80fa048583ce326c6e68ee99c1a4aa055f0df5a0",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-create-post-publication.md": "88366f09daadcdaf75533f16967e9a790315bbf537b5d003ed87b4969d903005",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-stop-request-whole-iterative.md": "7b3e52ea4e676599c7930bdc7c644be16f2b164b0f1d9ee88fa32cbce4c6849f",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-stop-entire.md": "35e0a22e3a43c0b609270e56f63b5181d67f44964ade03d29d2cb62ef9ccd542",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-same-request-through-each.md": "9a4b1f153bb1e299d887d7e8dec9853b6e82187281d97ada6e018879acc6f80b",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-update-docs-iteration-md-headless.md": "c22245125b6b63c54e2a20c7fa4cbcd981dc80b252019d16c1425af3f05e4876"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 03 Graceful Stop\n\n`iteration-03-graceful-stop` \u00b7 generated 2026-12-04T19:56:35Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk iteration-03-graceful-stop  # optional interactive review of the saved findings\n\n- HIGH `[request-path-ownership]` [confidence: limited]: Iterative `create --manifest` can claim a stop path before publishing a plan that the standard manifest will never own. Architecture sets both rules:\n  ```\n  An alternate view can use the request only when its resolved plan\n  matches the single manifest owner. A new create may reserve a safe,\n  unused slug under the checkout lock when the standard manifest is readable.\n  ```\n  `plan_tool/cli/authoring.py:cmd_create` passes the selected manifest to `create_plan`, and `plan_tool/create.py:_publish_create_plan` registers the new plan only in that manifest. Step 1 (`Put the shared request handling in convergence.py`) requires a unique standard-manifest owner, but step 3 (`Wire the request into create's post-publication convergence loop`) and step 7 (`Update docs/ITERATION.md with a headless example`) leave the reservation exception unresolved. A later standard-manifest create could clear a request left by the alternate-manifest plan, violating Acceptance criteria\u2019s promise that disjoint views cannot claim the same path for different plans.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A new plan created through an alternate discovery view can claim a request path that a different plan can later claim in the same checkout.\n  - Fix: Limit new-create reservations to publication through the standard manifest, require alternate views to match an existing unique standard-manifest owner before cleanup or announcement, and carry that rule through the create tests, acceptance criteria, and operator guide.\n- HIGH `[purity-audit-coverage]` [confidence: limited]: A stop at the final conceptual pass can make `completeness-audit --iterate --purity` report a clean whole-audit result while the requested purity check remains outstanding. Architecture states:\n  ```\n  A successful audit that naturally\n  finishes at the stop boundary keeps the verdict established by its\n  completed evidence.\n  ```\n  Step 4 (`Use one stop request for the whole iterative completeness audit`) preserves a naturally completed sample and skips the purity scan after honoring the stop. At HEAD, `plan_tool/cli/completeness_cmd.py:finalize_completeness_run` runs the purity scan after sampling and uses its coverage failures in the whole-audit verdict. The plan leaves open whether the report and JSON show the requested check as unfinished or treat its absence as clean. Steps 5 (`Make detail --iterate stop the entire authoring batch`) and 6 (`Carry the same request through each supported structural command and its authoring and audit phases`) use the saved disposition for tail guidance, which step 7 (`Update docs/ITERATION.md with a headless example`) documents.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Finishing conceptual sampling can leave another requested audit check outstanding, and the saved result must make that remaining work visible.\n  - Fix: Preserve the completed conceptual result and normal sampler cleanup, mark the whole audit incomplete when requested purity work remains, and carry that disposition and guidance through the report, JSON, parent commands, and operator guide while retaining the stop exit convention.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit iteration-03-graceful-stop --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 03 Graceful Stop\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 7 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit iteration-03-graceful-stop --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-3e93ae0d",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Iterative `create --manifest` can claim a stop path before publishing a plan that the standard manifest will never own. ",
+      "body": "Iterative `create --manifest` can claim a stop path before publishing a plan that the standard manifest will never own. Architecture sets both rules:\n  ```\n  An alternate view can use the request only when its resolved plan\n  matches the single manifest owner. A new create may reserve a safe,\n  unused slug under the checkout lock when the standard manifest is readable.\n  ```\n  `plan_tool/cli/authoring.py:cmd_create` passes the selected manifest to `create_plan`, and `plan_tool/create.py:_publish_create_plan` registers the new plan only in that manifest. Step 1 (`Put the shared request handling in convergence.py`) requires a unique standard-manifest owner, but step 3 (`Wire the request into create's post-publication convergence loop`) and step 7 (`Update docs/ITERATION.md with a headless example`) leave the reservation exception unresolved. A later standard-manifest create could clear a request left by the alternate-manifest plan, violating Acceptance criteria\u2019s promise that disjoint views cannot claim the same path for different plans.",
+      "suggested_action": "Limit new-create reservations to publication through the standard manifest, require alternate views to match an existing unique standard-manifest owner before cleanup or announcement, and carry that rule through the create tests, acceptance criteria, and operator guide.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "request-path-ownership",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A new plan created through an alternate discovery view can claim a request path that a different plan can later claim in the same checkout."
+    },
+    {
+      "id": "plan-plan-correctness-a0cba68c",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "A stop at the final conceptual pass can make `completeness-audit --iterate --purity` report a clean whole-audit result w",
+      "body": "A stop at the final conceptual pass can make `completeness-audit --iterate --purity` report a clean whole-audit result while the requested purity check remains outstanding. Architecture states:\n  ```\n  A successful audit that naturally\n  finishes at the stop boundary keeps the verdict established by its\n  completed evidence.\n  ```\n  Step 4 (`Use one stop request for the whole iterative completeness audit`) preserves a naturally completed sample and skips the purity scan after honoring the stop. At HEAD, `plan_tool/cli/completeness_cmd.py:finalize_completeness_run` runs the purity scan after sampling and uses its coverage failures in the whole-audit verdict. The plan leaves open whether the report and JSON show the requested check as unfinished or treat its absence as clean. Steps 5 (`Make detail --iterate stop the entire authoring batch`) and 6 (`Carry the same request through each supported structural command and its authoring and audit phases`) use the saved disposition for tail guidance, which step 7 (`Update docs/ITERATION.md with a headless example`) documents.",
+      "suggested_action": "Preserve the completed conceptual result and normal sampler cleanup, mark the whole audit incomplete when requested purity work remains, and carry that disposition and guidance through the report, JSON, parent commands, and operator guide while retaining the stop exit convention.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "purity-audit-coverage",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Finishing conceptual sampling can leave another requested audit check outstanding, and the saved result must make that remaining work visible."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "b2089c89592409e07466253e5f681f84d0a7a93f21b3c4828ab2ab26e1a6ce84",
+    "detail_bundle_digest": "a1ab5a9b95e035c95cb61142021041ebdbc557a51ee8705c9d3ef1a9cb49287d",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/01-put-shared-request-handling-convergence.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-keep-stop-requests-out-existing-clean.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 3,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-create-post-publication.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 4,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-stop-request-whole-iterative.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 5,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-stop-entire.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 6,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-same-request-through-each.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 7,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-update-docs-iteration-md-headless.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "111f8130028edda152c209b0dd3e54fff2eef3a868313eaf3fd7ec930edda7c7",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}
