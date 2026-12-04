@@ -88,7 +88,11 @@ steps:
     archive rollback, round rewrites, protected evidence and concept-file cleanup,
     and checkpoint finalization. The stop must leave the published plan and completed
     edits in place and must not trigger replacement or another model call. Cover an
-    early request with an explicit slug, announcement after automatic naming, a
+    early request with an explicit slug, announcement after automatic naming,
+    and a request during classification that returns a split proposal.
+    Finish the proposal and keep its normal seed-carving guidance when no
+    plan is published. Use the audit continuation only for a published plan.
+    Cover a
     request during a round, and an iteration-disabled run.
 - id: 4
   intent: Stop a completeness audit at its next boundary while keeping completed work
@@ -174,11 +178,11 @@ steps:
   description: Carry the same request through each supported structural command and its
     authoring and audit phases. Use the existing repository mutation lock for
     iterative split and merge runs that own a stop request, from before stale
-    cleanup through command exit. Dry-run and one-shot routes retain their existing
-    behavior. Test refusal of an overlapping command while an active request exists.
+    cleanup through command exit. Dry-run, one-shot, and structural-only --no-detail routes retain their
+    existing behavior and do not own a stop request. Test refusal of an overlapping command while an active request exists.
     Both commands check after validation and before their first rewrite or
-    file migration. Split also checks at the end of each detail round and between replacement detail files. Merge checks before
-    the plan rewrite. Once the fold starts, complete the first merged detail body
+    file migration. Split also checks at the end of each detail round and between replacement detail files. Merge's last pre-fold check is before the first downstream file move.
+    Once that migration or the fold starts, complete the first merged detail body
     with every folded member as input, and preserve normal cleanup for completed
     work. This is one authoring unit. Check at its successful boundary before
     another detail round. At a stop before the rewrite, resume the original structural command. After
@@ -206,7 +210,8 @@ steps:
   - 6
   description: Update docs/ITERATION.md with a headless example that reads the flushed stderr announcement and touches the printed
     request path and waits for the command to exit. Use the existing headless command form, including --yes where applicable.
-    Explain that explicit-slug create announces before model work and omitted-slug
+    Explain that structural-only --no-detail does not participate. Explain that
+    explicit-slug create announces before model work and omitted-slug
     create announces after naming. Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch, how to review deferred
     split targets on the saved plan,
     and the exit status including --fail-on-findings. Add a changelog fragment naming
@@ -245,7 +250,8 @@ headless.
   A merge fold and its first merged detail body form one unit once the fold starts.
   When the request is honored, any remaining authoring or automatic audit belongs
   to a later invocation. Before a structural rewrite, continue with the
-  original command. After publication, continue the resulting plan's
+  original command. A create that produces only a split proposal keeps its
+  seed-carving guidance. After publication, continue the resulting plan's
   unfinished detail bodies using only the pending targets and their existing
   overwrite authorization. If only the completeness audit remains,
   run the standalone iterative audit. Report pending deferred splits in
@@ -260,7 +266,7 @@ headless.
   runs so recoverable retries can reach the stop boundary. Actual partial
   backend writes still block retry.
 - Applies to `create`, `detail --iterate`, `completeness-audit --iterate`,
-  `split` and `merge`.
+  and iterative `split` and `merge` with detail authoring enabled.
 
 ## Scope guardrails
 
