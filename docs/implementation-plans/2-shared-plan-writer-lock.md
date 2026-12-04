@@ -116,17 +116,24 @@ steps:
   description: Apply the same guard to withdraw, sweep and annotate, which
     select paths outside the common resolver. Protect every Git checkout whose
     plan or plan artifacts the invocation can write, before its first write.
-    For sweep, cover every plan the final classification can move, including
-    optional duplicates. Completion changes cannot introduce an unlocked
-    target. Keep duplicate archival under the lock when combined with
-    report-only, and keep dry runs and sweep modes with no moves read-only.
+    For sweep, take the project marker for modes that can write project state,
+    and the checkout markers for all selected plans eligible for archival by
+    mode, including optional duplicates, regardless of their initial status.
+    After acquisition, reload ordinary archive candidates and classify their
+    current completion state. A reopened plan stays in place, and a newly
+    completed plan can move only under its held checkout marker. Complete
+    acquisition before commit preparation, manifest pruning, or any archive
+    move. Preserve duplicate archival combined with report-only and keep dry
+    runs and report-only without duplicate archival read-only.
     For annotate, protect Git-backed plan sources and any report or seed
     destination that can overwrite a Git-backed plan, including destinations
     in a different checkout. Cover the entire batch before the first output
     or archive write. Preserve output and overwrite rules, archive moves and
     manifest changes. Test held markers on each route, including report-only
     with duplicate archival, annotate with a later source or output destination
-    locked, and sweep with an initially incomplete target. Refusal leaves
+    locked, and sweep when a candidate completes or reopens before acquisition.
+    Include manifest pruning without archives and verify that a held target
+    marker prevents commit preparation as well as archival. Refusal leaves
     earlier sources, destinations and project state untouched.
 - id: 5
   intent: Help operators understand cross-view refusals and close the tracked bug
@@ -177,7 +184,8 @@ the same plan** in `BUG_BACKLOG.md`. Remove its entry when the fix ships.
   the common marker before the first plan or artifact mutation and hold it
   through final writes and commits. Keep discovery-root locks wherever they
   protect separate project state. Acquire any shared marker only once per
-  command.
+  command. For state-dependent writes, initial discovery identifies potential
+  targets. The final decision uses current state under the applicable markers.
 - Git worktree identity is per checkout, including linked worktrees. Keep the
   settled marker format and manual recovery procedure.
 
@@ -232,6 +240,10 @@ A locked outer checkout blocks a nested-view writer of the same plan, and the re
 - Both discovery views contend for the same existing marker when they resolve
   the same Git-backed plan, and the refused invocation leaves its artifacts
   untouched.
+- Sweep uses completion state read under the held checkout markers and
+  acquires all applicable markers before touching plans, the manifest, or
+  commit preparation files. Dry runs and report-only without duplicate
+  archival remain read-only.
 - The current discovery-root lock and manual recovery contract still apply.
 - The originating bug entry is reconciled when the fix ships.
 
