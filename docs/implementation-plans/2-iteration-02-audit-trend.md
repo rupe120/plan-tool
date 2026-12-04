@@ -36,7 +36,8 @@ steps:
     time, oldest first. Let the current result replace its saved counterpart and always
     place it last. Use the same finding kinds and dispositions as the final sidecar
     for saved and current counts, including when no sidecar is written. Mark incomplete
-    and budget-limited results and exclude them from the three-result threshold. A
+    and budget-limited results. Use the owning final's recorded qualification for
+    the three-result threshold, even if saved diagnostic coverage disagrees. A
     saved or live result whose audited revision is not confirmed current at finalization
     shows unavailable counts and does not advance that threshold. When evidence is
     missing, show unavailable counts where appropriate and never infer a zero or count
@@ -162,14 +163,15 @@ The trend runs headless and adds no pause, prompt, or model call.
   results use the findings and dispositions the final sidecar would expose,
   including when it is withheld. Findings without a saved disposition remain
   open for this projection.
-- **Incomplete or budget-limited results** are shown and marked, and do not count
-  toward the three-result window.
+- **Incomplete or budget-limited results** are shown and marked. The owning final's
+  recorded qualification determines threshold eligibility when saved coverage
+  diagnostics disagree.
 - **Count availability.** A revision identifier alone does not establish
   findings evidence. With no usable sample, counts are unavailable even
   when the revision is known. A usable sample is a conforming conceptual
   sample with findings evidence and can yield zero findings. An incomplete
   result with a usable sample and a current revision shows its available
-  counts but remains excluded from the threshold. Once counts are available,
+  counts. The owning final's recorded qualification controls eligibility. Once counts are available,
   count the owning final's full finding set, including retained findings from
   malformed passes. Apply this rule to fresh, saved, and replayed results.
 - **Revision status.** When an audited revision is stale or cannot be confirmed
@@ -263,7 +265,7 @@ exit codes are unchanged.
 - A quota stop before any usable sample shows unavailable counts in text
   and JSON, even when the sampled revision can be identified.
 - A quota stop after a usable sample with current revision evidence shows
-  the counts and remains excluded from the window.
+  the counts. Its unconfirmed final status keeps it outside the window.
 - An unsampled result does not select history. Audit-only replay shows the
   selected final's counts and qualification. Iterative replay uses the new
   final's qualification, both live and in later history, within the same
