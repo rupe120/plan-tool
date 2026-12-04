@@ -852,18 +852,22 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
 
 - Codex creates and registers `docs/implementation-plans/2-iteration-03-graceful-stop.md`.
   The bare-plan audit uses `--iterate --commit --audit-passes 1` with Codex.
-- The latest report is `docs/implementation-plans/plan-details/iteration-03-graceful-stop/reports/20261204-193452-completeness.md`.
-  It has 0 of 7 details, confirmed audit coverage, two HIGH findings on
-  continuation target safety, and one MEDIUM finding on request-path aliases.
-- The recent window moves from a missing nested detail boundary and forced
-  resume selection to a continuation that can regenerate extra bodies or
-  resolve a different manifest entry. Part 03 is still at the bare-plan gate.
-  The current scope allows no general selector or regeneration redesign.
-- Owner decision: print executable resume guidance only when existing
-  selectors identify the original checkout, plan and unfinished work.
-  Otherwise describe the remaining work for manual continuation. Keep
-  general selector and regeneration behavior. Case-equivalent request
-  paths use the shared-path opt-out.
+- The latest report is `docs/implementation-plans/plan-details/iteration-03-graceful-stop/reports/20261204-194623-completeness.md`.
+  It has 0 of 7 details, confirmed audit coverage, and two HIGH findings.
+  The plan now distinguishes the command's stop status and exit code
+  from the verdict supported by completed audit evidence.
+- The pending ownership decision concerns separate discovery views:
+  two plans with the same slug can each look unique in different
+  manifests or plans directories within one checkout. The checkout
+  lock prevents concurrent mutation but cannot attribute a stale file
+  to either plan across invocations.
+- Proposed scope: offer stop files when the checkout's standard plan
+  manifest can verify ownership of the selected plan and slug. Preserve
+  existing operation for alternate views without a verifiable owner,
+  warn, and leave the stop path untouched. A path or stored owner
+  protocol that supports all views needs a broader decision.
+- Automatic approval review rejected starting detail while the bare
+  audit still had blocking findings. Part 03 remains at the bare gate.
 - Owner decision: allow slug suggestion to finish on omitted-slug create and
   announce the canonical path once the slug and checkout are known. The
   explicit-slug route provides a path before model work.

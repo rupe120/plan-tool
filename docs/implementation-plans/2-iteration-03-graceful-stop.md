@@ -139,7 +139,12 @@ steps:
     is honored, finalization uses only completed work and starts neither a
     purity scan nor fallback conceptual sampling. Test stopped standalone and
     parent-owned audits with those model paths armed.
-    Keep ordinary sampler checkpoint replacement and terminal deletion, pre-apply
+    When a pass naturally finishes, preserve the audit verdict the completed
+    evidence supports. Report stop_requested as the command termination and
+    apply its budget-stop exit convention independently of the evidence
+    verdict. When work remains, preserve the incomplete result and the
+    appropriate continuation. Test both dispositions through standalone and
+    parent-owned audits. Keep ordinary sampler checkpoint replacement and terminal deletion, pre-apply
     report replacement, apply writes, and report finalization where they already belong.
     Narrow terminal sampler cleanup on a requested stop so it does not discard resumable
     work or replace qualified evidence with an unfinished sample. Test both boundaries
@@ -301,7 +306,9 @@ headless.
   JSON stdout keeps its existing payload.
 - It is honored at the next round boundary: the round in progress finishes, edits
   are kept, and the summary explains how to resume. Reason `stop_requested`; exit
-  codes follow `time_budget_exceeded`.
+  codes follow `time_budget_exceeded`. A successful audit that naturally
+  finishes at the stop boundary keeps the verdict established by its
+  completed evidence.
 - A stop ends the whole command at that successful boundary, even when the
   round would finish naturally. Actual failures retain their existing outcome.
   A merge fold and its first merged detail body form one unit once the fold starts.
