@@ -3,7 +3,7 @@ format_version: 1
 title: Shared Plan Writer Lock
 intent: Detail, split, merge, and completeness audit commands that resolve the same
   Git-backed plan through different discovery roots contend for its checkout marker.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: The change reuses the existing Git worktree mutation marker
@@ -56,7 +56,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/shared-plan-writer-lock/02-explain-which-commands-share-plan.md
-  status: current
+  status: done
   description: Explain which commands share the plan checkout marker and why a nested
     discovery project can receive a refusal. Keep current retry and manual recovery
     guidance. Remove the narrow bug entry when its verification passes and retain
