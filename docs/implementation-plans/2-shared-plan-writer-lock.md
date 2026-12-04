@@ -70,7 +70,10 @@ steps:
     confirmed `write_plan` path currently has no lock callback. Preserve its confirmation
     and plan rewrite. Named and picker runs take the resolved Git-backed
     lessons file's checkout marker before any writes, in addition to the plan
-    marker, and hold both through lesson append. Plans in different checkouts
+    marker, and hold both through lesson append. For single-step and all-step
+    run --archive, acquire the markers for both archive endpoints before
+    preferences, execution, or other writes. Test refusal on a held destination
+    marker in both modes. Plans in different checkouts
     that point at the same file contend on its marker. Test that a held checkout marker stops the picker and confirmed
     gate-writing routes before their writes, and that the marker stays held through
     a successful run's final write or commit.
@@ -117,6 +120,7 @@ steps:
   - plan_tool/cli/manifest.py
   - plan_tool/cli/annotate_cmd.py
   - plan_tool/cli/lessons_cmd.py
+  - plan_tool/cli/roadmap_cmd.py
   - tests/cli/test_app_lock.py
   complexity: medium
   change_type: feature
@@ -136,20 +140,28 @@ steps:
     completed plan can move only under its held checkout marker. Complete
     acquisition before commit preparation, manifest pruning, or any archive
     move. Preserve duplicate archival combined with report-only and keep dry
-    runs and report-only without duplicate archival read-only.
+    runs and report-only without duplicate archival read-only. For manifest
+    pruning, protect initially missing plan paths with their applicable
+    markers and recheck absence under those markers. Retain entries for paths
+    that reappear before acquisition.
     For annotate, protect Git-backed plan sources and any report or seed
     destination that can overwrite a Git-backed plan, including destinations
     in a different checkout. Cover the entire batch before the first output
     or archive write. Preserve output and overwrite rules, archive moves and
     manifest changes. For lessons consolidate --apply, acquire the owning plan
     checkout markers for all selected per-plan lessons and the same resolved
-    Git-backed lessons file checkout markers as run. Check that the source
-    content used to prepare each replacement is current under those markers.
+    Git-backed lessons file checkout markers as run. Base duplicate analysis
+    and rewrite preparation on the same source contents, then check that
+    snapshot against the file under the held markers before any rewrite.
     Refuse the batch before any rewrite if any selected file changed during
     preparation. Preserve diff-only and project-level behavior. Test that a
     held marker on a later target prevents all rewrites, different plan
     checkouts contend on a shared lessons file, and an intervening append
-    survives a refused consolidation. Test held archive destination
+    survives a refused consolidation, including edits between duplicate
+    analysis and rewrite preparation. Apply the same overwrite guard to
+    roadmap HTML exports whose explicit destination can replace a Git-backed
+    plan. Preserve stdout and destination selection, and test that a held
+    destination marker leaves the existing plan untouched. Test held archive destination
     markers on each archive route, including archives without details. Test held markers on each route, including report-only
     with duplicate archival, annotate with a later source or output destination
     locked, and sweep when a candidate completes or reopens before acquisition.
@@ -266,8 +278,9 @@ A locked outer checkout blocks a nested-view writer of the same plan, and the re
   the same Git-backed plan, and the refused invocation leaves its artifacts
   untouched.
 - Sweep uses completion state read under the held checkout markers and
-  acquires all applicable markers before touching plans, the manifest, or
-  commit preparation files. Dry runs and report-only without duplicate
+  checks that prune candidates are still absent under the applicable markers.
+  It acquires those markers before touching plans, the manifest, or commit
+  preparation files. Dry runs and report-only without duplicate
   archival remain read-only.
 - The current discovery-root lock and manual recovery contract still apply.
 - The originating bug entry is reconciled when the fix ships.
