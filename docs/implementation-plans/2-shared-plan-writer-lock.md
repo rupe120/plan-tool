@@ -77,9 +77,12 @@ Both resolve the same file. See the matching entry in `BUG_BACKLOG.md`.
 
 Resolve the existing plan using the existing selector. Acquire the plan's
 actual Git worktree marker through the command's existing lock lifetime before
-any plan or artifact write. Hold it through command exit. Keep the selected
-project lock, acquire each effective marker once, and skip the extra
-acquisition when the resolved plan has no containing Git worktree. Split and
+any plan or artifact write. Hold it through command exit. Preserve each
+command's existing discovery-lock behavior and acquire each effective marker
+once. For split and merge, including their nested audit, the plan worktree
+marker is the only new acquisition. With a non-Git target these routes retain
+their existing unlocked behavior. A busy standalone discovery marker cannot
+refuse split or merge when their plan checkout marker is free. Split and
 merge and their automatic completeness tail still accept a standalone non-Git
 plans directory. Git-backed previews take the shared marker before diagnostic
 writes that update the per-plan in-flight snapshot. Detail reconciliation
@@ -143,8 +146,10 @@ linked worktrees.
   Preview logging still runs when the shared marker is available.
 - Automatic completeness audits stay on the same plan as their parent even
   if another discovery view becomes preferred during the command.
-- Existing project locks still protect discovery-root state. Independent
-  linked worktrees retain separate markers.
+- Detail and standalone completeness audit keep their discovery-root locks.
+  Split and merge refuse on a busy plan checkout marker. A busy separate
+  discovery-root marker leaves them free to proceed. Independent linked
+  worktrees retain separate markers.
 - The originating bug entry is reconciled when the fix ships.
 
 ## Deferred
