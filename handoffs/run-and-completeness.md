@@ -859,11 +859,11 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
   resume selection to a continuation that can regenerate extra bodies or
   resolve a different manifest entry. Part 03 is still at the bare-plan gate.
   The current scope allows no general selector or regeneration redesign.
-- Scope choice: either require a provably safe existing selector before
-  printing an executable resume command, using explicit manual continuation
-  guidance when identity or step isolation cannot be guaranteed, or expand
-  the scope to add an exact-target continuation route. Case-equivalent
-  stop paths need the same opt-out as literal shared slugs.
+- Owner decision: print executable resume guidance only when existing
+  selectors identify the original checkout, plan and unfinished work.
+  Otherwise describe the remaining work for manual continuation. Keep
+  general selector and regeneration behavior. Case-equivalent request
+  paths use the shared-path opt-out.
 - Owner decision: allow slug suggestion to finish on omitted-slug create and
   announce the canonical path once the slug and checkout are known. The
   explicit-slug route provides a path before model work.

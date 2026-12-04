@@ -34,10 +34,15 @@ steps:
     a safe single path segment. If a legacy slug cannot name a safe file,
     warn and continue without stop support, before any cleanup or announcement.
     Apply the same policy when distinct plans in the resolved project share
-    the canonical slug, even when selected by exact filename. Test both
+    the request filename, including case-equivalent slugs, even when selected
+    by exact filename. Test both
     plans and confirm neither reads nor clears the shared path. Delete only that plan''s request at startup or when
     honoring it, and never follow a redirected stop directory or delete another plan''s
-    request. Use the standard library and the existing resume formatter. Cover stale,
+    request. Use the standard library and the existing resume formatter. The formatter
+    may print an executable continuation only after validating the original
+    checkout and resolved plan, using the target command's existing selector
+    rules, and confirming the requested work is isolated to unfinished targets.
+    Otherwise report the exact plan path and remaining work as manual guidance. Cover stale,
     fresh, repeated-boundary, and other-plan cases with unit tests. Keep existing
     callers of should_continue, including reconcile, on their current behavior.'
 - id: 2
@@ -168,7 +173,10 @@ steps:
     authorization for those targets. A forced batch must never resume already
     completed targets. For a forced batch, give one detail --step N --force
     --no-completeness continuation for each unfinished authorized replacement,
-    retaining the original iteration behavior, followed by the whole-plan
+    retaining the original iteration behavior, when its selector can isolate
+    the pending step. If automatic regeneration would affect completed work,
+    give manual guidance for the remaining targets instead. When safe, follow
+    completed replacements with the whole-plan
     audit after those writes only if the original invocation enabled it.
     Preserve an original --no-completeness on all continuations. When only
     an enabled automatic audit remains, including a stop during
@@ -230,7 +238,8 @@ steps:
     request path and waits for the command to exit. Use the existing headless command form, including --yes where applicable.
     Explain that structural-only --no-detail does not participate. Explain that
     explicit-slug create announces before model work and omitted-slug
-    create announces after naming. Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch with per-step force
+    create announces after naming. Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to verify plan and step selection before resuming, how to act on manual
+    continuation guidance, and how to resume isolated targets of a forced batch with per-step force
     and a final whole-plan audit, the warning for unsafe or shared slugs, the inherited audit opt-out, how to review deferred
     split targets and resume replacement details in the saved numbering, how
     to resume an eligible sampler checkpoint with its original settings,
@@ -261,11 +270,11 @@ headless.
   command announces it once to flushed stderr when the canonical slug and
   checkout are known. With an explicit slug, create announces before model
   work. When create suggests a slug, the suggestion finishes before the
-  announcement. A legacy slug that cannot name a safe request file or is shared by
-  distinct plans in the resolved project gets a warning and retains existing command behavior without stop participation.
+  announcement. A legacy slug that cannot name a safe request file or aliases another
+  plan's stop path, including by case, in the resolved project gets a warning and retains existing command behavior without stop participation.
   JSON stdout keeps its existing payload.
 - It is honored at the next round boundary: the round in progress finishes, edits
-  are kept, the summary and resume command print. Reason `stop_requested`; exit
+  are kept, and the summary explains how to resume. Reason `stop_requested`; exit
   codes follow `time_budget_exceeded`.
 - A stop ends the whole command at that successful boundary, even when the
   round would finish naturally. Actual failures retain their existing outcome.
@@ -296,6 +305,14 @@ headless.
   backend writes still block retry.
 - Applies to `create`, `detail --iterate`, `completeness-audit --iterate`,
   and iterative `split` and `merge` with detail authoring enabled.
+
+- **Continuation safety.** Print a runnable continuation only when the
+  existing command resolves to the same plan and checkout and selects only
+  unfinished work. Otherwise identify the resolved path, checkout and
+  pending targets or audit in manual guidance. This applies to every
+  continuation route, including original structural commands, saved
+  sampler settings and authorized forced replacements. Preserve current
+  selector and automatic regeneration behavior.
 
 ## Scope guardrails
 
@@ -344,6 +361,9 @@ a merge whose folded member occupies the merged body's canonical path.
 ## Acceptance criteria
 
 - A request ends each listed command cleanly, without a signal or prompt.
+- Ambiguous plan selectors and pending step selections that would regenerate
+  completed bodies receive manual guidance without an executable resume command.
+- Case-equivalent stop paths are not cleared or consumed by either plan.
 - A `changelog.d` fragment names the change.
 
 ## Deferred
