@@ -792,9 +792,9 @@ revisions 1 and 2.
 | --- | --- |
 | Goal | `--iterate` loops with no default round cap, a graceful stop, headless operation, and a computed convergence outlook |
 | Seeds | `docs/implementation-plans/plan-seeds/iteration-0{1..5}-*.md` (PR #367, merged) |
-| Current part | 02, audit revision trends (plan PR #371, merged) |
-| Branch | `feat/iteration-02-audit-trend`, local |
-| State | Part 02 implementation is green and reviewed locally. Publication awaits owner approval. |
+| Current part | 03, graceful iteration stop |
+| Branch | `plan/iteration-03-graceful-stop`, local |
+| State | Part 02 is merged and archived locally. Part 03 is at the bare-plan audit. |
 
 ### Part 01 progress
 
@@ -840,13 +840,27 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
 - The trend uses the existing sidecars, one in-memory calculation, and two
   output formats. A separate pre-existing concept-link summary failure is
   tracked in BUG_BACKLOG at `85c9eb981`.
-- Next, get owner approval to push and open the implementation PR. After it
-  merges, sweep Part 02 and start Part 03.
+- Implementation PR #372 merges at `4b41f5ceb`. The Codex-selected sweep
+  archives Part 02 at `9f4e60dbf` on the Part 03 planning branch.
 - Owner decision, 2026-12-04: use the qualification recorded on each final
   report. An iterative replay uses its new final, and audit-only reuse uses
   the selected saved final. The revision row is still deduplicated.
 - Use Codex for plan-tool executions and keep Parts 02–05 in order. Start
   each part only after the part it builds on ships.
+
+### Part 03 pickup
+
+- Codex creates and registers `docs/implementation-plans/2-iteration-03-graceful-stop.md`.
+  The bare-plan audit uses `--iterate --commit --audit-passes 1` with Codex.
+- The latest report is `docs/implementation-plans/plan-details/iteration-03-graceful-stop/reports/20261204-184346-completeness.md`.
+  It has 0 of 7 details, confirmed audit coverage, and four findings. The
+  local plan addresses post-stop finalization, pre-rewrite structural stops,
+  and deferred split handoff. The opening announcement on the omitted-slug
+  create route needs an owner decision before re-audit.
+- Recommendation: allow slug suggestion to finish on that route, announce
+  the canonical path as soon as the slug and checkout are known, and use an
+  explicit slug when a headless caller needs a request path before model work.
+  This keeps one stop file per plan and avoids a separate request protocol.
 
 ### Settled decisions (do not reopen)
 

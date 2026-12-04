@@ -109,7 +109,10 @@ steps:
     the apply loop. A request during an apply round takes effect after that round.
     Carry stop_requested into normal summary and resume guidance, preserve completed
     findings and edits, and use the time-budget exit behavior, including exit 1 with
-    --fail-on-findings. An unfinished sample must not qualify as a completed audit.
+    --fail-on-findings. An unfinished sample must not qualify as a completed audit. Once a stop
+    is honored, finalization uses only completed work and starts neither a
+    purity scan nor fallback conceptual sampling. Test stopped standalone and
+    parent-owned audits with those model paths armed.
     Keep ordinary sampler checkpoint replacement and terminal deletion, pre-apply
     report replacement, apply writes, and report finalization where they already belong.
     Narrow terminal sampler cleanup on a requested stop so it does not discard resumable
@@ -134,7 +137,10 @@ steps:
     a round or step boundary leaves the active body's durable write, pointer update,
     checkpoint bookkeeping, and eligible per-step commit intact. It skips remaining
     steps, deferred split authoring, and any automatic completeness audit that has
-    yet to start. Pass the same request into a tail audit that does start, since the
+    yet to start. When deferred mixed-step splits remain, report the pending step IDs in the
+    stop summary for explicit split review on the saved plan. A completeness
+    audit can refresh findings but does not continue an unstarted split.
+    Pass the same request into a tail audit that does start, since the
     tail's direct call to completeness otherwise loses the parent lifecycle. Keep
     the normal summary and residual commit, and print a resume command that preserves
     the written body and reaches unfinished work. Continue detail when bodies
@@ -145,7 +151,8 @@ steps:
     orphan and collision archives, split migration and rollback, and checkpoint cleanup
     for work that ran. Skip those operations for work the stop bypasses. Cover an
     in-round request, a request between steps or before the tail, a forced batch with both
-    completed and pending replacements, and a request during
+    completed and pending replacements, deferred split targets after all
+    bodies are saved, and a request during
     the tail. Use the existing serial path because iterative detail already excludes
     concurrent jobs.
 - id: 6
@@ -166,8 +173,8 @@ steps:
     iterative split and merge runs that own a stop request, from before stale
     cleanup through command exit. Dry-run and one-shot routes retain their existing
     behavior. Test refusal of an overlapping command while an active request exists.
-    Split checks the request
-    at the end of each detail round and between replacement detail files. Merge checks before
+    Both commands check after validation and before their first rewrite or
+    file migration. Split also checks at the end of each detail round and between replacement detail files. Merge checks before
     the plan rewrite. Once the fold starts, complete the first merged detail body
     with every folded member as input, and preserve normal cleanup for completed
     work. This is one authoring unit. Check at its successful boundary before
@@ -176,8 +183,8 @@ steps:
     for the resulting plan. When the structural rewrite and authoring are
     complete and only the audit remains, resume with standalone
     completeness-audit --iterate. Never replay the structural command after
-    its rewrite. Verify these three continuation states and a split stopped
-    during a detail round. Also verify continuation
+    its rewrite. Verify these continuation states, including a pre-rewrite split that
+    leaves the original plan intact, and a split stopped during a detail round. Also verify continuation
     with a folded source that occupies the new body's canonical path, failure
     reporting, and headless stop behavior after a completed split or merge unit.
     Keep existing previews, confirmations, rewrites, renumbering, archive and
@@ -196,7 +203,8 @@ steps:
   - 6
   description: Update docs/ITERATION.md with a headless example that reads the flushed stderr announcement and touches the printed
     request path and waits for the command to exit. Use the existing headless command form, including --yes where applicable.
-    Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch,
+    Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch, how to review deferred
+    split targets on the saved plan,
     and the exit status including --fail-on-findings. Add a changelog fragment naming
     the feature. Verify the example and command guidance against the covered CLI behavior.
 ---
@@ -234,7 +242,9 @@ headless.
   original command. After publication, continue the resulting plan's
   unfinished detail bodies using only the pending targets and their existing
   overwrite authorization. If only the completeness audit remains,
-  run the standalone iterative audit.
+  run the standalone iterative audit. Report pending deferred splits in
+  the stop summary so the operator can review the target steps in the
+  saved plan without re-authoring completed bodies.
 - A request made after the path is printed is honored at the next successful
   boundary. The active command holds exclusive ownership before it clears a
   stale request, while it runs, and through exit. Reuse the repository mutation
