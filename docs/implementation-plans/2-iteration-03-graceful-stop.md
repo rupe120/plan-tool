@@ -21,15 +21,15 @@ steps:
   complexity: medium
   change_type: feature
   status: current
-  description: 'Start with one headless proof: let a create iteration begin, touch
-    the printed .plan-tool/stop/<plan-slug> path while a stubbed model call is running,
-    and let the call return. The current round finishes, its edits stay on disk, and
-    create consumes the request and exits before starting another round. Put the shared
-    request handling in convergence.py. The existing time-budget decision already
+  description: 'Put the shared request handling in convergence.py. Prove the
+    request lifecycle in a temporary directory at a simulated round boundary.
+    Step 3 exercises the headless create command and its retained edits. The existing time-budget decision already
     owns the round boundary, but it cannot distinguish a stale file from a live request
     or carry a consumed request across nested loops. Give the outer command one in-memory
     stop state, clear its stale request before printing the path once, and carry the
-    same state through its nested work. Use the command''s canonical plan slug as
+    same state through its nested work. Honor a pending request after successful
+    boundary bookkeeping even when a natural stop or direct successful return
+    would follow. Keep failure outcomes distinct. Use the command''s canonical plan slug as
     a safe single path segment. Delete only that plan''s request at startup or when
     honoring it, and never follow a redirected stop directory or delete another plan''s
     request. Use the standard library and the existing resume formatter. Cover stale,
@@ -138,6 +138,7 @@ steps:
   intent: Let split and merge stop cleanly while preserving the new plan structure
     and the material needed to finish it.
   files:
+  - plan_tool/cli/app.py
   - plan_tool/detail.py
   - plan_tool/cli/authoring.py
   - tests/test_detail.py
@@ -146,21 +147,21 @@ steps:
   change_type: feature
   depends_on:
   - 5
-  description: Carry one stop request through split and merge, reusing the detail
-    and audit boundaries. Split currently calls generate_detail once per replacement,
-    so stop before the next replacement and skip any follow-on audit after a request
-    is honored. Merge currently re-authors one merged body from folded bodies and
-    then archives the old files. Preserve the plan rewrite, renumbering, downstream
-    renames, collision archives, and split rollback for structural work already performed.
-    Preserve normal re-authoring overwrites and archive cleanup for completed work.
-    If a stop skips merged-body authoring, retain its folded source bodies and skip
-    their archival so the operator can still use them to finish the merged detail.
-    If the merged body was written, preserve normal archive cleanup and keep the guard
-    that protects the current merged file. Print continuation commands against the
-    resulting step IDs or existing plan audit, since replaying split or merge would
-    restructure the plan again. Test both commands headlessly, including a request
-    between split replacements, a merge stopped around detail authoring, and suppression
-    of the automatic audit. Keep the existing previews and confirmation rules.
+  description: Carry the same request through each supported structural command and its
+    authoring and audit phases. Use the existing repository mutation lock for
+    iterative split and merge runs that own a stop request, from before stale
+    cleanup through command exit. Dry-run and one-shot routes retain their existing
+    behavior. Test refusal of an overlapping command while an active request exists.
+    Split checks the request between replacement detail files. Merge checks before
+    the plan rewrite. Once the fold starts, complete the first merged detail body
+    with every folded member as input, and preserve normal cleanup for completed
+    work. This is one authoring unit. Check at its successful boundary before
+    another detail round. After a requested stop, the next invocation starts from
+    the completed output and follows the ordinary audit route. Verify continuation
+    with a folded source that occupies the new body's canonical path, failure
+    reporting, and headless stop behavior after a completed split or merge unit.
+    Keep existing previews, confirmations, rewrites, renumbering, archive and
+    rollback behavior.
 - id: 7
   intent: Show operators how to request a stop and continue from the work the command
     saves.
@@ -204,10 +205,15 @@ headless.
 - It is honored at the next round boundary: the round in progress finishes, edits
   are kept, the summary and resume command print. Reason `stop_requested`; exit
   codes follow `time_budget_exceeded`.
-- It ends the whole command, including remaining `detail` steps and follow-on
-  audits.
-- A request made at any time after the path is printed is honored. One left over
-  from an earlier command is not.
+- A stop ends the whole command at that successful boundary, even when the
+  round would finish naturally. Actual failures retain their existing outcome.
+  A merge fold and its first merged detail body form one unit once the fold starts.
+  When the request is honored, any remaining authoring or automatic audit belongs
+  to a later invocation.
+- A request made after the path is printed is honored at the next successful
+  boundary. The active command holds exclusive ownership before it clears a
+  stale request, while it runs, and through exit. Reuse the repository mutation
+  lock for participating command routes.
 - A request is consumed when honored, and never blocks or enters a commit.
 - Applies to `create`, `detail --iterate`, `completeness-audit --iterate`,
   `split` and `merge`.
@@ -250,7 +256,9 @@ See the `steps:` block in the frontmatter.
 ## Testing
 
 A headless caller stops each listed command between rounds and between steps,
-keeps the edits, and no commit refuses on or includes the request.
+keeps the edits, and no commit refuses on or includes the request. Exercise
+a request during a naturally finishing round, an overlapping invocation, and
+a merge whose folded member occupies the merged body's canonical path.
 
 ## Acceptance criteria
 
