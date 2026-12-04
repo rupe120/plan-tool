@@ -117,7 +117,7 @@ from plan_tool.run_log import (
     RunLogWriter,
     in_flight_path,
 )
-from plan_tool.repo_lock import RepoMutationLockError, repo_mutation_lock
+from plan_tool.repo_lock import RepoMutationLockError, mutation_lock_path, repo_mutation_lock
 from plan_tool.schema import Plan, StepStatus
 from plan_tool.shell import EXEC_NOT_FOUND_EXIT
 from plan_tool.style import (
@@ -442,6 +442,8 @@ _LOCKED_MUTATING_COMMANDS = frozenset(
         "roadmap",
         "create",
         "detail",
+        "split",
+        "merge",
         "reconcile-plan",
         "reconcile",
         "review",
@@ -747,12 +749,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     try:
         with ExitStack() as locks:
             if _requires_repo_mutation_lock(args):
-                locked_roots: set[Path] = set()
+                locked_markers: set[Path] = set()
 
                 def lock_repo_root(root: Path) -> None:
-                    if root not in locked_roots:
+                    marker = mutation_lock_path(root).resolve()
+                    if marker not in locked_markers:
                         locks.enter_context(repo_mutation_lock(root, command=args.command))
-                        locked_roots.add(root)
+                        locked_markers.add(marker)
 
                 args._lock_repo_root = lock_repo_root
                 if args.command in {"init", "roadmap"} or (
