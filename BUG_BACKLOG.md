@@ -648,18 +648,39 @@ Durable re-open conditions for retired items are recorded in
   `detail --dry-run` was refused through the outer root and completed through
   the nested root. The resolver selected the same file through both roots.
 - **Fix:** make the existing lock for the plan's containing Git worktree
-  common to writers through both discovery roots.
-- **Approach:** plan. Scope seed
-  `docs/implementation-plans/plan-seeds/shared-plan-writer-lock.md`.
+  common to detail, split, merge, and completeness audit through both roots.
+- **Approach:** plan-authored in
+  `docs/implementation-plans/2-shared-plan-writer-lock.md`.
 - **Route:** plan · **Readiness:** ready · **Tier:** experienced
 - **Scope contract**
-  - **Outcome:** Plan-tool writers that target the same plan in a Git worktree contend for the same mutation marker before either can change the plan or its artifacts.
-  - **In scope:** The lock identity and lifetime for Git-backed plan writers, including create publication, detail, split, merge, and completeness audit writes. Retain discovery-root locks for their own project state.
-  - **Out of scope:** Stop files and continuation guidance, plan discovery and selector precedence, lock recovery and cleanup policy, new lock types, non-Git-only cross-root locking, and writers outside plan-tool.
+  - **Outcome:** Detail, split, merge, and completeness audit targeting the same Git-backed plan contend for the same mutation marker before changing the plan or its artifacts.
+  - **In scope:** Common lock identity and lifetime for these four existing-plan commands. Retain discovery-root locks for their own project state.
+  - **Out of scope:** Other writers, branch switches, fresh create publication, shared destinations between distinct plans, stop files and continuation guidance, discovery and selector changes, new locks, and lock recovery changes.
   - **Allowed behavior changes:** A competing writer to the same Git worktree can receive the existing lock refusal, even through a different discovery view. Independent Git worktrees retain separate markers.
   - **Allowed reorganization:** None beyond wiring the existing mutation marker through the resolved plan write boundary.
   - **Verification:** A locked outer checkout blocks a nested-view writer of the same plan, and the reverse direction also holds. Refusal occurs before any plan or artifact mutation. After release the writer proceeds. Independent worktrees still proceed separately.
   - **Stop / defer:** File adjacent defects separately. If a supported write route cannot be covered with the existing Git worktree marker, surface that scope decision before expanding the lock protocol.
+
+### Branch switches and cross-checkout writes can bypass a plan's mutation marker
+
+- **Symptom:** a command can change a different checkout from the one it
+  locked. A switch can retarget the selected plan, an archive move can
+  displace a checkout's marker, and atomic replacement of a manifest
+  symlink changes its directory entry in a different checkout from the
+  referent. Separate plans can also share a lessons destination.
+- **Scope for follow-up:** verify branch transitions and fresh create
+  publication separately from file targets outside the selected plan's
+  checkout. Check archive endpoints and nested checkouts, external artifact
+  and export destinations, shared manifests and lessons, and the owners of
+  evidence used for archive decisions. Preserve current destination and
+  discovery behavior where the existing marker can protect those writes.
+- **Part 03 dependency:** resolve iterative create publication ownership
+  before claiming graceful-stop exclusion for that route. Confirm any
+  additional deferred writers that can invalidate participating commands'
+  ownership before resuming Part 03.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+- **Evidence:** shared writer-lock audit on 2026-12-04, including
+  `docs/implementation-plans/plan-details/shared-plan-writer-lock/reports/20261204-210009-completeness.md`.
 
 ## RISK
 
