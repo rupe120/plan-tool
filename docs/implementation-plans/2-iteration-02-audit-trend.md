@@ -28,8 +28,10 @@ steps:
     Reuse the existing saved-review loader, final-role check, and within-report open-finding
     rule. Add a trend-specific calculation because normalized history drops coverage
     and the full revision identity, and the existing convergence summary collapses
-    by finding IDs. Use the sampled stage and captured plan and detail digests to
-    keep bare and detail histories separate. Keep the latest result for each revision,
+    by finding IDs. Within the sampled stage, use the plan and detail digests
+    as the revision key, matching the existing audit round number's text identity.
+    Context-only changes can require a new audit but do not add a trend revision.
+    Keep the latest result for each revision,
     let the current result replace its saved counterpart, and keep it last. Use the
     same finding kinds as the final sidecar for saved and current counts. Mark incomplete
     and budget-limited results and exclude them from the three-result threshold.
@@ -49,6 +51,9 @@ steps:
     too-early below three counted revisions, then open. The outlook supplies
     context for the existing verdict's next action. Audit-only replay counts
     the selected saved audit's full finding set with its saved dispositions.
+    Its original coverage and revision status govern eligibility alongside
+    the current invocation's evidence. Replay cannot upgrade an originally
+    unconfirmed result.
     Add unit tests for all three
     outlooks, repeated and replayed revisions, equal counts on distinct revisions,
     stage separation, mixed-revision finalization, and missing or incomplete evidence.
@@ -69,7 +74,8 @@ steps:
     Show the trend when finalization returns an audit result. Pass the current run's
     sampled revision, stage, coverage, revision status, final finding set, and
     existing headline directly to the calculation. For audit-only replay,
-    project counts from the selected saved report. Current checks still drive
+    project counts and original qualification from the selected saved report.
+    Current checks still drive
     the existing audit verdict. Share the final
     sidecar's finding selection in the reporting phase so live and saved counts agree.
     A disk reload alone misses audit-only reuse and runs whose sidecar is withheld
@@ -82,7 +88,8 @@ steps:
     Extend the existing class-marked CLI integration coverage for iterate and non-iterate
     runs in text and JSON, including replay, incomplete and mixed-revision output,
     a single current row on a terminal plan-quota stop, unsampled results,
-    unavailable or partial history, replay with differing current checks,
+    unavailable or partial history, replay with differing current checks
+    or changed revision status, context-only edits,
     and unchanged next steps, halt, and --fail-on-findings results. A report error that already
     ends the command keeps its existing behavior.
 - id: 3
@@ -101,8 +108,9 @@ steps:
     for an unsampled invocation, and why
     historical reports without attributable evidence
     do not appear as revision rows. Explain that the existing audit verdict
-    determines the next action for too-early and open, including a fresh
-    audit of unchanged text when the current result lacks qualified evidence.
+    determines the next action for too-early and open. Preserve its
+    distinction between retries and stops that require a correction first.
+    Explain the saved qualification used for audit-only replay.
     Explain that counts alone cannot identify
     a recurring finding. Add the changelog fragment and verify the guide against the
     landed output and JSON keys.
@@ -130,9 +138,10 @@ three or more runs (`convergence_diagnosis.py:_series_verdict`).
 
 Settled by the owner: no pause or prompt, no model call, works headless.
 
-- **Series.** One result per audited plan revision, for the stage just audited,
+- **Series.** One result per pair of audited plan and detail digests, for the stage just audited,
   ending with the current run. Bare and detail are separate. Replaying or
-  repeating an audit of unchanged text adds no result. Read prior history
+  repeating an audit of unchanged text adds no result, even when a context
+  change requires a new audit. Read prior history
   before saving the final report, so the current run enters once from memory
   even if its saved artifact has no sidecar or revision metadata.
 - **Historical evidence.** A historical artifact needs a trusted stage and
@@ -146,7 +155,9 @@ Settled by the owner: no pause or prompt, no model call, works headless.
 - **Revision status.** When an audited revision is stale or cannot be confirmed
   current at finalization, the trend shows the run with unavailable counts and
   excludes it from the window. The same rule applies to live results and to
-  saved results using their status at the time they were written.
+  saved results using their status at the time they were written. Audit-only
+  replay also requires the selected saved result's original coverage and
+  revision status to qualify before it can contribute to the window.
 - **History availability.** If enumeration fails, mark history unavailable and
   display the current run's evidence. If a historical completeness sidecar in
   an otherwise readable inventory cannot be read, mark history partial and
@@ -219,7 +230,11 @@ exit codes are unchanged.
 - A Markdown-only current run appears once, at the end. A failed history read
   still delivers the existing audit result and exit status.
 - An unsampled result does not select history. Audit-only replay shows the
-  selected saved audit's finding counts even when current checks differ.
+  selected saved audit's finding counts when both saved and live revision
+  status permit them, even when current checks differ. It cannot turn
+  unconfirmed saved evidence into an eligible row.
+- A context-only change does not add a trend row when the plan and detail
+  digests are unchanged.
 - An unreadable historical sidecar yields a partial-history indication in text
   and JSON while eligible readable rows remain in the series.
 - `converged` appears only when the run's own headline certifies it.
