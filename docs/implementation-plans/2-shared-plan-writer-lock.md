@@ -87,12 +87,15 @@ steps:
     preferences, execution, or other writes. Test refusal on a held destination
     marker in both modes. If run preflight can switch branches, named and
     picker routes hold the marker for the checkout Git will switch before
-    invoking Git. Before switching, establish the incoming branch's lesson
-    and archive destinations and take their applicable markers as well.
+    invoking Git. Before switching, establish the incoming branch's actual
+    plan checkout, lesson destination, and archive endpoints and take their
+    applicable markers. Resolve the incoming plan's symlink target even when
+    the selected path string stays the same.
     Refuse before switching if those destinations cannot be established or
     any required marker is held. Keep the branch, preferences and plan
     untouched on refusal. Test an incoming branch with a different lessons
-    destination and one with a different archive destination. At completion,
+    destination, one with a different archive destination, and one that
+    points the same selected path at a plan in a different checkout. At completion,
     use only a destination covered by preflight and still protected by its
     marker. If the plan reread changes the lessons destination, stop completion
     before the append and done-state write. Test a changed destination with a
@@ -134,10 +137,14 @@ steps:
     including when the invoking project root is nested within it. Keep that
     marker through rollback and exit. Test that a held outer checkout marker
     prevents even the first switch. Resolve publication and replacement
-    targets and acquire every applicable marker before branch disambiguation
-    can create or switch a branch or write a binding. A held publication
+    targets from the default-branch tree that will seed the new branch.
+    Acquire every applicable marker before branch disambiguation can create
+    or switch a branch or write a binding. If the incoming tree's targets
+    cannot be established and locked before the switch, refuse. A held publication
     marker leaves the original checkout, branch list and bindings intact.
-    Test this with a create that would otherwise disambiguate its branch.
+    Test this with a create that would otherwise disambiguate its branch
+    and whose default-branch collision or output differs from the invoking
+    branch.
     Keep worksheet output on its current path. Protect the split-proposal worksheet destination
     before a permitted overwrite of a Git-backed plan. Test a held archive
     destination marker before publication even for a plan with no detail bundle.
@@ -174,11 +181,13 @@ steps:
     and the checkout markers for all selected plans eligible for archival by
     mode, including optional duplicates, regardless of their initial status.
     After acquisition, reload ordinary archive candidates and classify their
-    current completion state. In either mode that archives duplicates,
-    recheck duplicate eligibility using current plan and manifest evidence
-    under the applicable markers. If the evidence changes, leave the
-    candidate in place. Test a candidate that ceases to be a duplicate after
-    discovery. A reopened plan stays in place, and a newly
+    current completion and manifest membership. In either mode that archives
+    duplicates, recheck duplicate eligibility from the current manifests and
+    plan paths that establish it, including evidence in other candidate roots.
+    Hold the applicable existing project and Git checkout markers for that
+    evidence through the rename. Refuse the affected move before writing if
+    eligibility changed or the required evidence cannot be held stable. Test
+    deregistration and a change in another root that alters duplicate eligibility. A reopened plan stays in place, and a newly
     completed plan can move only under its held checkout marker. Complete
     acquisition before commit preparation, manifest pruning, or any archive
     move. Make CLI lock dispatch treat report-only with duplicate archival
@@ -335,8 +344,9 @@ A locked outer checkout blocks a nested-view writer of the same plan, and the re
 - Both discovery views contend for the same existing marker when they resolve
   the same Git-backed plan, and the refused invocation leaves its artifacts
   untouched.
-- Sweep checks completion, duplicate eligibility and prune-candidate
-  absence using current state under the applicable markers.
+- Sweep checks completion and current manifest membership, duplicate
+  eligibility, and prune-candidate absence under the applicable markers.
+  Duplicate evidence stays protected through the move.
   It acquires those markers before touching plans, the manifest, or commit
   preparation files. Dry runs and report-only without duplicate
   archival remain read-only.
