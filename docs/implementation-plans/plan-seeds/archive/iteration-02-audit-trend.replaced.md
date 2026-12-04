@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-iteration-02-audit-trend.md`.
+> Preserved here for history; do not edit.
+
 # Trend after each audit
 
 ## Outcome

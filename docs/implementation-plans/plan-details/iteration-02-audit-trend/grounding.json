@@ -1,0 +1,15 @@
+{
+  "plan_slug": "iteration-02-audit-trend",
+  "grounded_at": "2026-12-04T16:20:10Z",
+  "plan_fingerprint": "b386058f19f8489b9d7f7580e7cd8b0fcf8a5eff9fb991d3a2f45c050fcd108e",
+  "code_fingerprint": {
+    "docs/how-to/pipeline/audit.md": "a364c8fe3d2f3322d3e429f5f226e883b71e43a9d71774a111c326bf90deba92",
+    "plan_tool/cli/completeness_cmd.py": "53ee9f6724e5010ed5acb60e33ee7db4e2f4af2d65695aa4e7f46a8dc879d8d9",
+    "plan_tool/cli/completeness_phases.py": "e882e458d8b627703adae4160dfe5d93f6818dc37fc6617bbcc48da2e39807a9",
+    "plan_tool/convergence_diagnosis.py": "5b4841635782b23f6d9ab1e9fe1740d4a832e76f333186c074e08fddcc3af4e9",
+    "tests/cli/test_completeness_cmd.py": "68304780a8022874827cecc36d6e8e850eefd3e764586024c0500e45abe49e62",
+    "tests/test_convergence_diagnosis.py": "2a14a9d02c05727b954af212743097cd1820366f9859595be9a24a95ff50b086"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}

@@ -1,0 +1,181 @@
+---
+format_version: 1
+title: Iteration 02 Audit Trend
+intent: Every `completeness-audit` run ends by showing findings by severity across
+  the plan's audited revisions and whether another run is worth making.
+status: planning
+priority: medium
+risk_profile: standard
+risk_profile_rationale: Risk declaration uses standard because --yes does not accept
+  model risk proposals.
+test_command: uv run pytest tests/ -q -n auto
+enforce_step_tests: true
+source_seed: docs/implementation-plans/plan-seeds/iteration-02-audit-trend.md
+steps:
+- id: 1
+  intent: Show how open findings change across audited revisions and whether the current
+    audit certifies a stop.
+  files:
+  - plan_tool/convergence_diagnosis.py
+  - tests/test_convergence_diagnosis.py
+  complexity: medium
+  change_type: feature
+  status: current
+  description: Build the revision trend beside the saved-report history reader. The
+    smallest proof is one ordinary completeness-audit with a saved final for an earlier
+    revision. Show both sets of severity counts, end with the current revision, and
+    report too-early when both results count and the current headline is still open.
+    Reuse the existing saved-review loader, final-role check, and within-report open-finding
+    rule. Add a trend-specific calculation because normalized history drops coverage
+    and the full revision identity, and the existing convergence summary collapses
+    by finding IDs. Use the sampled stage and captured plan and detail digests to
+    keep bare and detail histories separate. Keep the latest result for each revision,
+    let the current result replace its saved counterpart, and keep it last. Use the
+    same finding kinds as the final sidecar for saved and current counts. Mark incomplete
+    and budget-limited results and exclude them from the three-result threshold. When
+    evidence is missing, show unavailable counts where appropriate and never infer
+    a zero or count an unidentified revision. In particular, terminal plan-quota runs
+    can leave only a Markdown report, so use the existing evidence inventory to identify
+    those gaps where possible without scraping prose or changing the withholding rule.
+    Pick converged only from the current run's clean or advisory-only headline, then
+    too-early below three counted revisions, then open. Add unit tests for all three
+    outlooks, repeated and replayed revisions, equal counts on distinct revisions,
+    stage separation, and missing or incomplete evidence.
+- id: 2
+  intent: Give operators and scripts the same trend when an audit finishes.
+  files:
+  - plan_tool/cli/completeness_cmd.py
+  - plan_tool/cli/completeness_phases.py
+  - tests/cli/test_completeness_cmd.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Provides the stage-specific severity counts and outlook for both renderers.
+  description: Show the trend in the shared finalization path after the existing report
+    save attempt. Pass the current run's sampled revision, stage, coverage, final
+    finding set, and existing headline directly to the calculation. Share the final
+    sidecar's finding selection in the reporting phase so live and saved counts agree.
+    A disk reload alone misses audit-only reuse and runs whose sidecar is withheld
+    or cannot be written. Print the counts and outlook at the end of the human-readable
+    output and add them to the existing single --json payload. Preserve the current
+    Markdown and findings-sidecar writes, filename reservation, checkpoint lifecycle,
+    plan edits, and optional commit, including the reuse skip and terminal plan-quota
+    withholding. The trend adds no writes, model calls, prompts, per-round output,
+    or input to gates or exit codes. Keep edit_drift and the convergence command unchanged.
+    Extend the existing class-marked CLI integration coverage for iterate and non-iterate
+    runs in text and JSON, including replay, incomplete output, and unchanged halt
+    and --fail-on-findings results.
+- id: 3
+  intent: Help readers interpret the trend and decide whether to audit another revision.
+  files:
+  - docs/how-to/pipeline/audit.md
+  creates:
+  - changelog.d/completeness-audit-trend.md
+  complexity: low
+  change_type: non-code
+  depends_on:
+  - 2
+  description: Update the audit how-to with the text and JSON output, what counts
+    as a distinct revision, how incomplete or unavailable evidence appears, and what
+    the operator does for each outlook. Explain that counts alone cannot identify
+    a recurring finding. Add the changelog fragment and verify the guide against the
+    landed output and JSON keys.
+---
+# Iteration 02 Audit Trend
+
+## Overview
+
+One computation over saved final reports prints counts per audited revision and an outlook,
+and adds both to `--json`.
+
+This is part 2 of 5 in the ordered `iteration` group: 01 record every audit
+run, 02 trend after each audit, 03 graceful stop, 04 uncapped loops, 05
+recurring findings. It builds on 01.
+
+## Problem statement
+
+Real convergence work spans many separate invocations: in this repository's saved
+reports (measured 2026-12-04, approximate), 47 of 103 plans ran the bare-plan
+audit more than three times and 45 of 93 the detail-grounded audit. No command
+states the trend; `plan-tool convergence` reports `converging` for any series of
+three or more runs (`convergence_diagnosis.py:_series_verdict`).
+
+## Architecture
+
+Settled by the owner: no pause or prompt, no model call, works headless.
+
+- **Series.** One result per audited plan revision, for the stage just audited,
+  ending with the current run. Bare and detail are separate. Replaying or
+  repeating an audit of unchanged text adds no result.
+- **Counts.** Per result, open findings by severity, counting the same kinds of
+  finding for saved and current results.
+- **Incomplete or budget-limited results** are shown and marked, and do not count
+  toward the three-result window.
+- **Outlook**, first match wins:
+
+  | Value | When | What the operator does next |
+  | --- | --- | --- |
+  | `converged` | The run's own headline is `clean` or `advisory-only` | Stop |
+  | `too-early` | Fewer than three counted results | Apply fixes and audit the new revision |
+  | `open` | Anything else | Judge from the counts |
+
+- `converged` is taken from the run's headline and never recomputed.
+- The existing `edit_drift` advisory is left as it is.
+
+## Scope guardrails
+
+- No model call is added.
+- The trend gates nothing: no exit code, `--fail-on-findings` or
+  `has_blocking_findings` reads it.
+- No command waits for input.
+
+## Audit guardrails
+
+Do not ask for finding identity or a judgment of the outlook's accuracy.
+
+## Expected placement
+
+`plan_tool/convergence_diagnosis.py`, `cli/completeness_cmd.py`,
+`cli/completeness_phases.py`, `docs/how-to/pipeline/audit.md`.
+
+## References
+
+- `integrations/shared/DIRECTIVES.md` § "Trajectory, stopping, and the three
+  exits".
+- `plan_tool/convergence_diagnosis.py`: `load_report_history`.
+- `plan_tool/cli/completeness_cmd.py`: `finalize_completeness_run`.
+
+## Steps
+
+See the `steps:` block in the frontmatter.
+
+## Out of scope
+
+- Matching findings between results, new/recurring/resolved counts and a
+  `recurring` value (`iteration-05`).
+- Output inside a loop, loop stop rules, the `plan-tool convergence` verdict.
+
+## Risks
+
+- Counts alone cannot show that one finding is stuck.
+- Repeated audits of unchanged text never reach three results.
+
+## Testing
+
+Each outlook value is reachable; a run the tool itself does not certify never
+reads `converged`; repeats of one revision do not advance the series; gates and
+exit codes are unchanged.
+
+## Acceptance criteria
+
+- Every `completeness-audit` run ends with counts and an outlook, with or without
+  `--iterate` and `--json`.
+- `converged` appears only when the run's own headline certifies it.
+- A `changelog.d` fragment names the change.
+
+## Deferred
+
+- Recurring findings (`iteration-05`). Per-round output inside loops, after this
+  ships.
