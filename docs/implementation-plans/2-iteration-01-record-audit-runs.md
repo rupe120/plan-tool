@@ -31,9 +31,7 @@ steps:
     stdout carries only the payload from `_render_completeness_json`, whether or not a report
     file was saved. `quiet_presentation=True` alone does not deliver this: `_persist_and_present_report`
     suppresses printing only when `report_path` is set, so a reused audit under audit-only,
-    or a failed report write, falls through to the console summary or grouped report. Make
-    quiet presentation print nothing to stdout in those cases too, in audit-only and `--iterate`
-    runs, including the pre-apply checkpoint call. The saved-path `info` line and warnings
+    or a failed report write, falls through to the console summary or grouped report. Under `--json` only, print nothing to stdout in those cases too, in audit-only and `--iterate` runs, including the pre-apply checkpoint call made during a `--json` run. A run without `--json` keeps its current fallback output, even where a call already passes `quiet_presentation=True`. The saved-path `info` line and warnings
     go to stderr. Leave the payload fields, the `early_exit_code`/rc precedence, the `--commit`
     gate (`not args.json` stays) and the `--fail-on-findings` handling as they are. Confirm
     that `_emit_convergence_loop_advisories` writes only to stderr before running it under
