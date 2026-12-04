@@ -25,7 +25,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/shared-plan-writer-lock/01-after-detail-split-merge-completeness.md
-  status: current
+  status: done
   description: After detail, split, merge, or completeness-audit resolves the existing
     plan, acquire the existing marker for the Git worktree containing the actual resolved
     file before the command makes any plan or artifact write. Make split and merge
@@ -56,6 +56,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/shared-plan-writer-lock/02-explain-which-commands-share-plan.md
+  status: current
   description: Explain which commands share the plan checkout marker and why a nested
     discovery project can receive a refusal. Keep current retry and manual recovery
     guidance. Remove the narrow bug entry when its verification passes and retain
