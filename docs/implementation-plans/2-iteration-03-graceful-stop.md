@@ -159,7 +159,10 @@ steps:
   depends_on:
   - 2
   - 4
-  description: Make detail --iterate stop the entire authoring batch. A request at
+  description: Make detail --iterate stop the entire authoring batch. The existing
+    --detail-only mode participates because it enables an iterative tail.
+    Its one-shot bodies finish at their existing body boundaries and share
+    the same request with the tail. A request at
     a round or step boundary leaves the active body's durable write, pointer update,
     checkpoint bookkeeping, and eligible per-step commit intact. It skips remaining
     steps, deferred split authoring, and any automatic completeness audit that has
@@ -215,7 +218,8 @@ steps:
     split and merge when they write, including one-shot and structural-only
     --no-detail modes, so none can mutate the plan during a participating run.
     Acquire before stale cleanup or the first write and hold through exit.
-    Dry-run stays read-only. One-shot and --no-detail writes do not own a
+    Dry-run keeps its existing logging and never writes plan or detail content
+    or touches stop request state. One-shot and --no-detail writes do not own a
     stop request. Exercise an overlapping --no-detail writer. Test refusal of an overlapping command while an active request exists.
     Both commands check after validation and before their first rewrite or
     file migration. Split also checks at the end of each detail round and between replacement detail files. Merge's last pre-fold check is before the first downstream file move.
@@ -314,8 +318,9 @@ headless.
   boundary. The active command holds exclusive ownership before it clears a
   stale request, while it runs, and through exit. Reuse the repository mutation
   lock for participating command routes. All split and merge writers honor
-  that lock, including one-shot and structural-only writers. Dry-run is
-  read-only, and nonparticipating writers do not own a stop request.
+  that lock, including one-shot and structural-only writers. Dry-run
+  retains existing runtime logging, leaves plan and detail files untouched,
+  and has no request ownership. Nonparticipating writers do not own a request.
 - A request is consumed when honored and stays outside commit and cleanliness
   checks. It also stays outside backend mutation comparisons for participating
   runs so recoverable retries can reach the stop boundary. Actual partial
