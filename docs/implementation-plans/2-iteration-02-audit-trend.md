@@ -93,12 +93,14 @@ steps:
     Extend the existing class-marked CLI integration coverage for iterate and non-iterate
     runs in text and JSON, including replay, incomplete and mixed-revision output,
     a single current row on a terminal plan-quota stop, unsampled results,
-    quota stops both before and after a usable sample, unavailable or partial
+    quota stops both before and after a usable sample, mixed conforming and
+    malformed passes, unavailable or partial
     history, including an existing non-directory report
     location, replay with differing current checks
     or a revision that changes during replay, context-only edits,
     and unchanged next steps, halt, and --fail-on-findings results. A report error that already
-    ends the command keeps its existing behavior.
+    ends the command keeps its existing behavior, as do errors from the
+    earlier audit-reuse lookup.
 - id: 3
   intent: Help readers interpret the trend and decide whether to audit another revision.
   files:
@@ -112,7 +114,8 @@ steps:
   description: Update the audit how-to with the text and JSON output, what counts
     as a distinct revision and how incomplete, stale, or unavailable evidence
     appears, including partial versus unavailable history, the unavailable row
-    for an unsampled invocation, when an incomplete result shows counts, and why
+    for an unsampled invocation, when an incomplete result shows counts,
+    the boundary of the trend-history fallback, and why
     historical reports without attributable evidence
     do not appear as revision rows. Explain that the existing audit verdict
     determines the next action for too-early and open. Preserve its
@@ -165,7 +168,9 @@ The trend runs headless and adds no pause, prompt, or model call.
   when the revision is known. A usable sample is a conforming conceptual
   sample with findings evidence and can yield zero findings. An incomplete
   result with a usable sample and a current revision shows its available
-  counts but remains excluded from the threshold.
+  counts but remains excluded from the threshold. Once counts are available,
+  count the owning final's full finding set, including retained findings from
+  malformed passes. Apply this rule to fresh, saved, and replayed results.
 - **Revision status.** When an audited revision is stale or cannot be confirmed
   current at finalization, the trend shows the run with unavailable counts and
   excludes it from the window. Read qualification from the final result
@@ -175,7 +180,9 @@ The trend runs headless and adds no pause, prompt, or model call.
   confirm that an audit-only replay still matches disk, the current row
   shows unavailable counts and is excluded even if the selected final
   qualified when written.
-- **History availability.** An absent reports directory means empty history.
+- **History availability.** This policy applies to the trend's history read.
+  The earlier audit-reuse lookup keeps its existing error behavior. An absent
+  reports directory means empty history.
   If the reports location exists but cannot be enumerated, including when it
   is a file, mark history unavailable and
   display the current run's evidence. If a historical completeness sidecar in
@@ -247,7 +254,7 @@ exit codes are unchanged.
   ends the command retains its existing error and exit behavior.
 - A result whose audited revision cannot be confirmed current at finalization
   shows unavailable counts and does not advance the trend window.
-- A Markdown-only current run appears once, at the end. A failed history read
+- A Markdown-only current run appears once, at the end. A failed trend history read
   still delivers the existing audit result and exit status.
 - A quota stop before any usable sample shows unavailable counts in text
   and JSON, even when the sampled revision can be identified.
