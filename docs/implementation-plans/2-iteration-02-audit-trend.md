@@ -184,7 +184,7 @@ The trend runs headless and adds no pause, prompt, or model call.
   shows unavailable counts and is excluded even if the selected final
   qualified when written.
 - **History availability.** This policy applies to the trend's history read.
-  The earlier audit-reuse lookup keeps its existing error behavior. An absent
+  The earlier audit-reuse lookup and the separate console advisory reader keep their existing error behavior. An absent
   reports directory means empty history.
   If the reports location exists but cannot be enumerated, including when it
   is a file, mark history unavailable and
@@ -256,8 +256,8 @@ exit codes are unchanged.
 
 - The text trend follows the audit result and precedes any optional commit message.
 - Every `completeness-audit` invocation that returns an audit result shows the trend
-  and outlook, with or without `--iterate` and `--json`. A report error that already
-  ends the command retains its existing error and exit behavior.
+  and outlook, with or without `--iterate` and `--json`. Existing non-trend failures, including report, reuse, and console advisory
+  failures, keep their existing error and exit behavior.
 - A result whose audited revision cannot be confirmed current at finalization
   shows unavailable counts and does not advance the trend window.
 - A Markdown-only current run appears once, at the end. A failed trend history read

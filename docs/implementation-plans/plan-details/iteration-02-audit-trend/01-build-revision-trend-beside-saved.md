@@ -40,6 +40,8 @@ Produce an ordered series of open-finding counts by severity, ending with the cu
 
 ## Implementation
 
+Partial-history recovery applies to the trend reader only. Existing failure behavior in the separate console convergence advisory, reuse lookup, and report writer remains in force.
+
 For threshold eligibility, use the owning final's recorded qualification. Coverage diagnostics establish whether counts can be displayed and describe incomplete results. When readable legacy metadata disagrees, do not recalculate or override an authoritative recorded final status from the diagnostic coverage fields. The existing live freshness check still applies to audit-only replay.
 
 A readable final completeness sidecar can supply a historical row without a Markdown companion when its recorded evidence qualifies. The Markdown file supplies no trend inputs, consistent with the existing distinct-revision counter. Test a qualifying sidecar without a Markdown companion.

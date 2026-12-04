@@ -42,6 +42,8 @@ Every `completeness-audit` invocation that returns an audit result shows open fi
 
 ## Implementation
 
+Partial-history recovery applies to the trend reader only. Existing failure behavior in the separate console convergence advisory, reuse lookup, and report writer remains in force. Cover a fresh text audit that saves its final before a malformed historical sidecar triggers the pre-existing advisory failure. Preserve that failure and exit status.
+
 For threshold eligibility, use the owning final's recorded qualification. Coverage diagnostics establish whether counts can be displayed and describe incomplete results. When readable legacy metadata disagrees, do not recalculate or override an authoritative recorded final status from the diagnostic coverage fields. The existing live freshness check still applies to audit-only replay.
 
 The normalized top-level `SavedReview.audit_stage` establishes saved stage attribution. A nested stage alone is insufficient, and a conflicting nested stage invalidates attribution. Emit the text trend once with the audit result before attempting the optional commit. Both successful and failed commits keep their existing message and status. Cover successful, no-op, and failed commits in the CLI test and assert each existing commit message follows the trend.
