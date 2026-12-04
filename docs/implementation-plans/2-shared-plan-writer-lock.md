@@ -37,10 +37,12 @@ steps:
     four routes. Include single-step and all-step detail reconciliation,
     through fresh and reused reports, before log, report, or apply writes.
     Preserve split and merge's existing standalone non-Git --plans-dir
-    selection and destinations before lock acquisition. Use the same resolved
-    context in their automatic completeness tail so it cannot impose the
-    early Git checkout requirement. Test standalone split and merge with the
-    automatic audit enabled. Detail, split, and merge previews use the plan
+    selection and destinations before lock acquisition. Automatic completeness
+    tails from detail, split, and merge use the exact plan path and discovery
+    context selected by their parent, under its held markers. They cannot
+    rediscover or switch targets, or impose an early Git checkout requirement.
+    Test that a changed discovery view cannot redirect any tail and that
+    standalone non-Git split and merge complete their automatic audits. Detail, split, and merge previews use the plan
     checkout marker before writing a shared in-flight snapshot. Test that
     contended previews leave the active snapshot, plan, and details intact.
 - id: 2
@@ -81,7 +83,8 @@ acquisition when the resolved plan has no containing Git worktree. Split and
 merge and their automatic completeness tail still accept a standalone non-Git
 plans directory. Git-backed previews take the shared marker before diagnostic
 writes that update the per-plan in-flight snapshot. Detail reconciliation
-takes the same marker as ordinary detail authoring.
+takes the same marker as ordinary detail authoring. Nested completeness
+uses the parent's exact plan path and discovery context.
 
 ## Scope guardrails
 
@@ -138,6 +141,8 @@ linked worktrees.
   both discovery roots resolve the same plan. A refused command leaves the
   plan and its artifacts untouched, including an active in-flight snapshot.
   Preview logging still runs when the shared marker is available.
+- Automatic completeness audits stay on the same plan as their parent even
+  if another discovery view becomes preferred during the command.
 - Existing project locks still protect discovery-root state. Independent
   linked worktrees retain separate markers.
 - The originating bug entry is reconciled when the fix ships.
