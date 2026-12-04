@@ -34,11 +34,10 @@ steps:
     already call `resolve_plan_for_context`, including create reprocess, detail, split,
     merge, completeness audit, reconcile, Jira export, and scope edits. Add split
     and merge to the CLI lock dispatch because they currently have no lock callback.
-    Saved review walks and data-contract apply may fall back when the live plan
-    is missing. Before changing annotations or applying a saved finding, protect
-    the selected plan or saved plan artifact with the existing checkout marker.
-    A held marker ends the command before either write. Preserve missing-plan
-    recovery and cover both saved routes with refusal-before-write tests.
+    Saved review walks and data-contract apply must stop on checkout lock
+    refusal and retain their existing missing-plan and saved-evidence checks.
+    Test both routes with a live plan and eligible saved evidence, asserting
+    refusal before any annotation or contract edit.
     Preserve the existing detail and plan rewrites, orphan archiving, split and merge
     renames and rollback, report and sidecar replacement, and PID-checked marker removal.
     Run those writes only after the marker is held, and hold it through nested audits
@@ -90,7 +89,9 @@ steps:
     prepared output path and confirmed replacement paths meet. Pass the existing CLI
     lock lifetime to that boundary so it covers the destination and every Git-backed
     plan path the command will replace or move, including any later source-plan archive.
-    Validate the publication targets and replacement decision under the acquired markers
+    Cover both ends of any detail-bundle move, including when the source plan
+    remains in place. Test that a held bundle checkout marker in that case
+    prevents publication. Validate targets and replacement decisions under the markers
     before the first shared write. Preserve the stub overwrite and final plan rewrite,
     concept rewrites and eligible concept-sidecar removal, manifest rewrites, replacement
     archives and their source deletions and rollback, detail-bundle moves, source-chain
@@ -117,7 +118,10 @@ steps:
     duplicates. Completion changes between initial selection and final
     classification cannot introduce an unlocked archive target. Plain annotate
     also protects a Git-backed plan before writing its report, whether or not
-    source archival is requested. Keep annotate's existing output and overwrite
+    source archival is requested. Batch annotate must hold the markers for all
+    selected Git-backed plan sources before its first output or archive write.
+    A held marker for a later source must leave earlier sources and outputs
+    untouched. Keep annotate's existing output and overwrite
     rules and protect its source moves when requested. Preserve withdraw and
     sweep plan and detail moves, manifest changes and read-only modes. Test a
     held target marker at each write boundary, including plain annotate, and
