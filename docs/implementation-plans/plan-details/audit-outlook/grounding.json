@@ -1,0 +1,16 @@
+{
+  "plan_slug": "audit-outlook",
+  "grounded_at": "2026-12-04T13:35:22Z",
+  "plan_fingerprint": "01e8c2ad9d5d0f71affddc684adba5cd0264579b1f2affe49dae82acbd269af0",
+  "code_fingerprint": {
+    "DATA_CONTRACT.md": "d14ad18d453c22ef6ae6bc7aeeb74c11407cd84d462ca305efc16070f7ef5a83",
+    "docs/how-to/pipeline/audit.md": "dd2f0af4c8eadb5684af543f16483dd0d86f5f0922c3f5740676ceaa42be21d6",
+    "plan_tool/cli/completeness_cmd.py": "ffc6ae42a9ed8d5b851d64f4c9b72b56f63b9708c155a3710742d4e7d67dddcd",
+    "plan_tool/cli/completeness_phases.py": "9387dc7dfa1d42efaa56338e5b306a61ff37a4a76e20c5ab502fdcebf403b804",
+    "plan_tool/convergence_diagnosis.py": "5b4841635782b23f6d9ab1e9fe1740d4a832e76f333186c074e08fddcc3af4e9",
+    "tests/cli/test_completeness_cmd.py": "6e59160b4021eb7ae7c9b9cbe9c9a1e3ca9ad42493a37a67e679b44de3058fe1",
+    "tests/test_convergence_diagnosis.py": "2a14a9d02c05727b954af212743097cd1820366f9859595be9a24a95ff50b086"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}

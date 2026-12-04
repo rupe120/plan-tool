@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-audit-outlook.md`.
+> Preserved here for history; do not edit.
+
 # Audit outlook across runs
 
 ## Outcome
