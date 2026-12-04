@@ -109,6 +109,7 @@ steps:
   change_type: non-code
   depends_on:
   - 2
+  detail: docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md
   description: Update the audit how-to with the text and JSON output, what counts
     as a distinct revision and how incomplete, stale, or unavailable evidence appears,
     including partial versus unavailable history, the unavailable row for an unsampled
