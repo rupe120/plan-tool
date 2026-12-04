@@ -27,7 +27,7 @@ steps:
     owns the round boundary, but it cannot distinguish a stale file from a live request
     or carry a consumed request across nested loops. Give the outer command one in-memory
     stop state, clear its stale request before printing and flushing the path once to stderr
-    ahead of model work, and carry the
+    once the checkout and canonical slug are known, and carry the
     same state through its nested work. Honor a pending request after successful
     boundary bookkeeping even when a natural stop or direct successful return
     would follow. Keep failure outcomes distinct. Use the command''s canonical plan slug as
@@ -76,9 +76,11 @@ steps:
   depends_on:
   - 1
   description: Wire the request into create's post-publication convergence loop and
-    prove the headless path from step 1 through that owner. Make the path available
-    before the initial authoring work so requests made then are visible at the first
-    iteration boundary. Finish the active round and normal publication bookkeeping,
+    prove the headless path from step 1 through that owner. Make the path available before initial authoring. When the caller omits the
+    slug, let the existing suggestion finish and announce the path once the
+    canonical slug and checkout are known. An explicit slug makes the path
+    available before any create model call. Requests after announcement are
+    visible at the next supported boundary. Finish the active round and normal publication bookkeeping,
     report stop_requested, and print a continuation against the published plan, such
     as completeness-audit --iterate. The existing create collision route can archive
     and replace the plan, so a fresh create invocation is unsafe as the resume command.
@@ -86,7 +88,8 @@ steps:
     archive rollback, round rewrites, protected evidence and concept-file cleanup,
     and checkpoint finalization. The stop must leave the published plan and completed
     edits in place and must not trigger replacement or another model call. Cover an
-    early request, a request during a round, and an iteration-disabled run.
+    early request with an explicit slug, announcement after automatic naming, a
+    request during a round, and an iteration-disabled run.
 - id: 4
   intent: Stop a completeness audit at its next boundary while keeping completed work
     and reporting its actual status.
@@ -203,7 +206,8 @@ steps:
   - 6
   description: Update docs/ITERATION.md with a headless example that reads the flushed stderr announcement and touches the printed
     request path and waits for the command to exit. Use the existing headless command form, including --yes where applicable.
-    Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch, how to review deferred
+    Explain that explicit-slug create announces before model work and omitted-slug
+    create announces after naming. Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch, how to review deferred
     split targets on the saved plan,
     and the exit status including --fail-on-findings. Add a changelog fragment naming
     the feature. Verify the example and command guidance against the covered CLI behavior.
@@ -229,8 +233,10 @@ Settled by the owner: a graceful stop is available at any time and works
 headless.
 
 - The request is `.plan-tool/stop/<plan-slug>`, a path a caller can compute; the
-  command announces it once to flushed stderr before model work. JSON
-  stdout keeps its existing payload.
+  command announces it once to flushed stderr when the canonical slug and
+  checkout are known. With an explicit slug, create announces before model
+  work. When create suggests a slug, the suggestion finishes before the
+  announcement. JSON stdout keeps its existing payload.
 - It is honored at the next round boundary: the round in progress finishes, edits
   are kept, the summary and resume command print. Reason `stop_requested`; exit
   codes follow `time_budget_exceeded`.

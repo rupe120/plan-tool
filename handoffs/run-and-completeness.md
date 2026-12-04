@@ -856,11 +856,10 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
   It has 0 of 7 details, confirmed audit coverage, and four findings. The
   local plan addresses post-stop finalization, pre-rewrite structural stops,
   and deferred split handoff. The opening announcement on the omitted-slug
-  create route needs an owner decision before re-audit.
-- Recommendation: allow slug suggestion to finish on that route, announce
-  the canonical path as soon as the slug and checkout are known, and use an
-  explicit slug when a headless caller needs a request path before model work.
-  This keeps one stop file per plan and avoids a separate request protocol.
+  create route has the owner decision below.
+- Owner decision: allow slug suggestion to finish on omitted-slug create and
+  announce the canonical path once the slug and checkout are known. The
+  explicit-slug route provides a path before model work.
 
 ### Settled decisions (do not reopen)
 
