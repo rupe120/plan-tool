@@ -73,6 +73,7 @@ steps:
   - 1
   depends_on_notes:
     1: Provides the stage-specific severity counts and outlook for both renderers.
+  detail: docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md
   description: Read the prior trend history before attempting the final report save,
     so the current invocation enters the trend only from its in-memory result. Show
     the trend when finalization returns an audit result. Pass the current run's sampled
