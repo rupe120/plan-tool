@@ -48,7 +48,9 @@ steps:
     moves. Cover nested detail and archive checkouts and keep their markers
     through nested authoring and rollback. Jira export also protects the checkouts of any permitted story
     or companion output that can replace a Git-backed plan. Keep the existing
-    Jira ownership checks and refuse before either output changes. Test held
+    Jira ownership checks and take both output markers before either export
+    file changes or the command saves its epic or tag assignment. Test a
+    refusal that would otherwise persist a new assignment. Test held
     markers separately at the detail and Jira destinations.
     Run those writes only after the marker is held, and hold it through nested audits
     and final commits. In class-marked CLI integration tests, prove contention in
@@ -94,7 +96,10 @@ steps:
     use only a destination covered by preflight and still protected by its
     marker. If the plan reread changes the lessons destination, stop completion
     before the append and done-state write. Test a changed destination with a
-    held marker and verify the run records no completed step for that write. Plans in different checkouts
+    held marker and verify the run records no completed step for that write.
+    Apply the same destination check to both run --all halt appends. Test a
+    later step failing after an earlier step changes the lessons destination.
+    Run archival also protects the actual manifest it will edit. Plans in different checkouts
     that point at the same file contend on its marker. Test that a held checkout marker stops the picker and confirmed
     gate-writing routes before their writes, and that the marker stays held through
     a successful run's final write or commit.
@@ -121,7 +126,8 @@ steps:
     remains in place. Test that a held bundle checkout marker in that case
     prevents publication. Validate targets and replacement decisions under the markers
     before the first shared write. Preserve the stub overwrite and final plan rewrite,
-    concept rewrites and eligible concept-sidecar removal, manifest rewrites, replacement
+    concept rewrites, eligible concept-sidecar removal, and manifest rewrites
+    under the actual manifest's marker, along with replacement
     archives and their source deletions and rollback, detail-bundle moves, source-chain
     archival and normalized artifact cleanup. Before the branch collision gate
     can switch branches, acquire the marker for the checkout Git will switch,
@@ -153,7 +159,10 @@ steps:
     select paths outside the common resolver. Apply the checkout-switch rule
     to attach-branch re-home before a switch or binding write, keeping the
     marker through rollback. Test refusal before the first switch or binding
-    change. Cover both ends of each archive,
+    change. Sweep, withdraw, register, and deregister protect the actual
+    manifest they edit as well as their other applicable targets. Test
+    contention when different projects and plans use the same explicit
+    Git-backed manifest. Cover both ends of each archive,
     including a destination in a different checkout. Protect every Git checkout whose
     plan or plan artifacts the invocation can write, before its first write.
     For sweep, take the project marker for modes that can write project state,
@@ -242,7 +251,8 @@ the same plan** in `BUG_BACKLOG.md`. Remove its entry when the fix ships.
   project state, actual file targets and any checkout it will switch. Acquire
   the existing marker for the selected plan's Git worktree, the applicable
   project markers and the existing marker for each Git worktree containing a
-  write target. For a rename or archive, include both endpoints. For a switch,
+  write target, including the actual Git-backed manifest used for project
+  edits even if an explicit path lies outside the discovery root. For a rename or archive, include both endpoints. For a switch,
   include the checkout Git changes and resolve any branch-dependent targets
   before switching. Deduplicate markers and hold them through final writes,
   commits and rollback.
@@ -260,7 +270,7 @@ the same plan** in `BUG_BACKLOG.md`. Remove its entry when the fix ships.
   | 1 | Resolved-plan writers, detail output and moves, saved evidence, and Jira exports |
   | 2 | Named and picker runs, branch preflight, lessons, run archives, and gate writes |
   | 3 | Create branch changes, worksheet output, publication, and archives |
-  | 4 | Withdraw, sweep, annotate, lessons consolidation, roadmap HTML exports, and attach-branch re-home |
+  | 4 | Withdraw, sweep, annotate, lessons consolidation, roadmap HTML exports, manifest registration changes, and attach-branch re-home |
 
 - Git worktree identity is per checkout, including linked worktrees. Keep the
   settled marker format and manual recovery procedure.
