@@ -1,0 +1,226 @@
+---
+format_version: 1
+title: Shared Plan Writer Lock
+intent: Plan-tool writers that target the same plan in a Git worktree contend for
+  the same mutation marker before either can change the plan or its artifacts.
+status: planning
+priority: medium
+risk_profile: standard
+risk_profile_rationale: Risk declaration uses standard because --yes does not accept
+  model risk proposals.
+test_command: uv run pytest tests/ -q -n auto
+enforce_step_tests: true
+source_seed: docs/implementation-plans/plan-seeds/shared-plan-writer-lock.md
+steps:
+- id: 1
+  intent: Make writers agree on which marker protects a plan regardless of how they
+    discover it.
+  files:
+  - plan_tool/cli/app.py
+  - plan_tool/locator.py
+  - tests/cli/test_app_lock.py
+  complexity: high
+  change_type: feature
+  status: current
+  description: Make two `detail` invocations that resolve the same plan through the
+    outer Git checkout and a nested manifest contend for the checkout's existing marker.
+    Reuse the Git ancestor lookup and `repo_lock.py` marker directly. Add the resolved
+    plan's checkout to the CLI's existing lock lifetime because the discovery root
+    and plans directory can both miss the checkout that owns the selected file. Keep
+    discovery and output selection as they are, retain their current locks, and acquire
+    each actual marker once. Use the same resolved-target boundary for writers that
+    already call `resolve_plan_for_context`, including create reprocess, detail, split,
+    merge, completeness audit, reconcile, Jira export, and scope edits. Add split
+    and merge to the CLI lock dispatch because they currently have no lock callback.
+    Preserve the existing detail and plan rewrites, orphan archiving, split and merge
+    renames and rollback, report and sidecar replacement, and PID-checked marker removal.
+    Run those writes only after the marker is held, and hold it through nested audits
+    and final commits. In class-marked CLI integration tests, prove contention in
+    both directions with the same plan, refusal before any plan or artifact change,
+    successful writing after release, and independent linked worktrees. Cover split,
+    merge, and standalone completeness at their write boundaries. Use the existing
+    Python and Git support.
+- id: 2
+  intent: Protect writes from the interactive run picker and gate authoring as well
+    as named plan commands.
+  files:
+  - plan_tool/cli/app.py
+  - plan_tool/cli/context.py
+  - plan_tool/cli/run_cmd.py
+  - tests/cli/test_app_lock.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Provides the common marker acquisition and command lifetime.
+  description: Use the same checkout lock when `run` gets its path from the interactive
+    picker, which bypasses `resolve_plan_for_context`. Cover both an omitted name
+    and fallback after an unmatched name, and acquire the lock before the selected
+    run can write preferences, start execution, or enter the all-step sweep. Preserve
+    the preferences overwrite and existing plan and artifact writes under the acquired
+    lock. Also enable the shared resolved-target guard for `suggest-gates`, whose
+    confirmed `write_plan` path currently has no lock callback. Preserve its confirmation
+    and plan rewrite. Test that a held checkout marker stops the picker and confirmed
+    gate-writing routes before their writes, and that the marker stays held through
+    a successful run's final write or commit.
+- id: 3
+  intent: Prevent create from publishing or moving a plan while another writer holds
+    its checkout marker.
+  files:
+  - plan_tool/cli/authoring.py
+  - plan_tool/create.py
+  - tests/cli/test_app_lock.py
+  - tests/test_create.py
+  complexity: high
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Provides the shared checkout marker and keeps it held for the entire CLI invocation.
+  description: Lock fresh create at its actual publication targets. The early seed-selected
+    root lock still protects project state, but `_publish_create_plan` is where the
+    prepared output path and confirmed replacement paths meet. Pass the existing CLI
+    lock lifetime to that boundary so it covers the destination and every Git-backed
+    plan path the command will replace or move, including any later source-plan archive.
+    Validate the publication targets and replacement decision under the acquired markers
+    before the first shared write. Preserve the stub overwrite and final plan rewrite,
+    concept rewrites and eligible concept-sidecar removal, manifest rewrites, replacement
+    archives and their source deletions and rollback, detail-bundle moves, source-chain
+    archival and normalized artifact cleanup. Keep worksheet output and branch rollback
+    on their current paths. Test a held destination marker on fresh create, a held
+    replacement or source marker before any archive or publication, and reuse of the
+    marker through finalization. If a supported target cannot be covered with the
+    existing marker, surface that scope decision before changing the protocol.
+- id: 4
+  intent: Keep plan moves from racing with edits to the same plan.
+  files:
+  - plan_tool/cli/manifest.py
+  - plan_tool/cli/annotate_cmd.py
+  - tests/cli/test_app_lock.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Provides the shared checkout marker for the archive commands' resolved paths.
+  description: Apply the same guard to archive commands that select paths outside
+    `resolve_plan_for_context`. Use the plans selected for `withdraw`, the plans and
+    optional duplicates selected for an archiving `sweep`, and the expanded sources
+    for `annotate --archive`. Acquire their Git checkout markers before the archive
+    route starts writing. Preserve withdraw's plan and detail moves, header rewrite
+    and deregistration, sweep's plan and detail moves, duplicate renames and manifest
+    rewrites, and annotate's report and seed overwrite rules and opt-in source and
+    detail archival. Preserve the existing non-archiving modes and discovery-root
+    protection. Test each archive route with a held target marker and verify that
+    plans, archive destinations, and manifests or annotate outputs remain untouched.
+- id: 5
+  intent: Help operators understand cross-view refusals and close the tracked bug
+    once the fix ships.
+  files:
+  - docs/OPERATIONS.md
+  - BUG_BACKLOG.md
+  complexity: low
+  change_type: non-code
+  depends_on:
+  - 2
+  - 3
+  - 4
+  description: Update the repository mutation lock guidance to explain why a writer
+    can be refused through a different discovery view, how independent linked worktrees
+    remain separate, and when a separate project marker still applies. Keep the current
+    retry and manual recovery procedure. After the writer coverage passes, remove
+    the originating bug entry and verify the guidance against the CLI refusal and
+    marker paths.
+---
+# Shared Plan Writer Lock
+
+## Overview
+
+Part 03 graceful stop depends on this prerequisite. The plan's containing Git
+worktree supplies a lock identity shared by writers running through different
+discovery views.
+
+## Problem statement
+
+`locator.py:build_plan_tool_context` can select different manifest roots for the
+same plan file. The CLI acquires the selected root's marker, and
+`repo_lock.py:mutation_lock_path` gives a Git checkout and a nested
+manifest-only project different marker paths. A scratch checkout confirms the
+gap: the same plan resolves through both roots, both locks can be held
+simultaneously, and an outer lock blocks a direct `detail --dry-run` but
+allows the nested-root invocation through.
+
+Source bug: **Different discovery roots can hold separate locks while targeting
+the same plan** in `BUG_BACKLOG.md`. Remove its entry when the fix ships.
+
+## Architecture
+
+- Derive the common lock from the resolved plan file's containing Git
+  worktree. For publication or replacement, account for the worktrees of
+  the plan paths the command will write or move.
+- Use the existing exclusive mutation marker and CLI lock lifetime. Acquire
+  the common marker before the first plan or artifact mutation and hold it
+  through final writes and commits. Keep discovery-root locks wherever they
+  protect separate project state. Acquire any shared marker only once per
+  command.
+- Git worktree identity is per checkout, including linked worktrees. Keep the
+  settled marker format and manual recovery procedure.
+
+## Scope guardrails
+
+- Keep the selected manifest and discovery root authoritative for their
+  existing discovery and output responsibilities.
+- Reuse the existing marker and refusal. No waiting, stale-marker reclaim,
+  or persistent ownership record.
+- Apply the common lock only to Git-backed plan write targets. Keep existing
+  detection and lock behavior for other destinations.
+
+## Audit guardrails
+
+Judge whether overlapping supported CLI writers reach the same marker before
+mutating the shared plan or its artifacts. Preserve independent worktrees and
+the existing discovery-root protection.
+
+## Expected placement
+
+CLI mutation lock orchestration and the existing plan target resolution seam,
+with the marker mechanism owned by `plan_tool/repo_lock.py`. Document the
+operator-visible refusal in `docs/OPERATIONS.md`.
+
+## References
+
+- `plan_tool/locator.py:build_plan_tool_context` and `resolve_plan_for_context`.
+- `plan_tool/cli/app.py` repository lock lifetime.
+- `plan_tool/repo_lock.py:mutation_lock_path`.
+- `docs/OPERATIONS.md` and `docs/history/backlog-decisions.md`, repository mutation locking.
+
+## Steps
+
+See the `steps:` block in the frontmatter.
+
+## Out of scope
+
+Stop files and continuation guidance, plan discovery and selector precedence, lock recovery and cleanup policy, new lock types, non-Git-only cross-root locking, and writers outside plan-tool.
+
+## Risks
+
+A write route that locks only its discovery root can bypass a writer holding
+the shared marker. The smallest proof must cross those two entry routes and
+test refusal before any shared write.
+
+## Testing
+
+A locked outer checkout blocks a nested-view writer of the same plan, and the reverse direction also holds. Refusal occurs before any plan or artifact mutation. After release the writer proceeds. Independent worktrees still proceed separately.
+
+## Acceptance criteria
+
+- Both discovery views contend for the same existing marker when they resolve
+  the same Git-backed plan, and the refused invocation leaves its artifacts
+  untouched.
+- The current discovery-root lock and manual recovery contract still apply.
+- The originating bug entry is reconciled when the fix ships.
+
+## Deferred
+
+Part 03 consumes the shared writer guarantee after this prerequisite ships.

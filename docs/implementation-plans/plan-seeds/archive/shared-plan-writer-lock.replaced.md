@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-shared-plan-writer-lock.md`.
+> Preserved here for history; do not edit.
+
 # Shared mutation lock for plan writers
 
 ## Outcome
