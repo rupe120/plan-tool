@@ -12485,3 +12485,427 @@ class TestConceptualAuditFailureReceipts:
         assert saved.audit_coverage == plain_saved.audit_coverage
         assert "Audit result" in body(saved)  # the compared text is the real report
         assert body(saved) == body(plain_saved)
+
+
+@pytest.mark.integration
+class TestAuditTrendFinalization:
+    @pytest.fixture
+    def audit(self, registered_plan, monkeypatch, capsys):
+        from plan_tool import review
+        from plan_tool.cli import main
+
+        _prepare_clean_demo_plan(registered_plan)
+        path = registered_plan.plans_dir / "1-demo.md"
+        findings = [_rec("high", source="plan-correctness")]
+        coverage = _qualifying_producer_coverage()
+        samples = []
+
+        def sample(*args, budget_report, **kwargs):
+            samples.append(path.read_text())
+            budget_report.update(coverage)
+            return list(findings)
+
+        monkeypatch.setattr(review, "audit_plan_until_stable", sample)
+
+        def run(*flags, fresh=True, expected_rc=0):
+            assert main(registered_plan.argv(
+                "completeness-audit", "demo", "-y",
+                *(("--no-reuse-audit",) if fresh else ()), *flags,
+            )) == expected_rc
+            captured = capsys.readouterr()
+            if "--json" in flags:
+                return json.loads(captured.out)
+            return captured
+
+        return SimpleNamespace(
+            path=path, reports=plan_reports_dir(path), run=run,
+            findings=findings, coverage=coverage, samples=samples,
+        )
+
+    @pytest.mark.parametrize("iterate", [(), ("--iterate",)])
+    def test_audit_modes_present_one_final_trend_with_live_and_saved_count_parity(
+        self, audit, iterate,
+    ):
+        audit.run("--json", *iterate)
+        audit.path.write_text(audit.path.read_text() + "\nSecond revision.\n")
+        text = audit.run(*iterate, "--fail-on-findings", expected_rc=1)
+        assert text.out.count("Audit trend") == 1
+        result_end = "result    awaiting-human-action" if iterate else "Completeness report saved"
+        if iterate:
+            assert "Next steps:" in text.err
+        assert text.out.index(result_end) < text.out.index("Audit trend")
+        assert re.search(r"Prior .* — 1 high", text.out)
+        assert re.search(r"Current .* — 1 high", text.out)
+        assert "Outlook — too-early · 2 counted" in text.out
+        payload = audit.run("--json", *iterate, "--fail-on-findings", expected_rc=1)
+        trend = payload["audit_trend"]
+        assert trend["outlook"] == "too-early"
+        assert trend["counted_revisions"] == 2
+        assert len(trend["rows"]) == 2
+        assert trend["rows"][0]["revision"] != trend["rows"][1]["revision"]
+        saved = load_review(sorted(audit.reports.glob("*-completeness.json"))[-1])
+        from collections import Counter
+
+        assert trend["rows"][-1]["severity_counts"] == Counter(
+            finding.severity for finding in saved.recommendations
+        )
+        assert len(audit.samples) == 3
+
+    @pytest.mark.parametrize("sampled", [False, True])
+    @pytest.mark.parametrize("iterate", [(), ("--iterate",)])
+    def test_terminal_plan_quota_emits_one_current_row_before_or_after_usable_sample(
+        self, audit, sampled, iterate,
+    ):
+        audit.coverage.update(
+            early_stop_reason="plan-quota", cap=3, passes_used=2 if sampled else 1,
+            conforming_pass_count=int(sampled), failed_or_malformed_pass_count=1,
+        )
+        trend = audit.run("--json", *iterate)["audit_trend"]
+        assert trend["counted_revisions"] == 0
+        (row,) = trend["rows"]
+        assert row["severity_counts"] == ({"high": 1} if sampled else None)
+        assert row["incomplete"]
+        assert list(audit.reports.glob("*-completeness.md"))
+        sidecars = list(audit.reports.glob("*-completeness.json"))
+        assert len(sidecars) == int(bool(iterate))
+        assert all(load_review(path).is_pre_apply_checkpoint for path in sidecars)
+
+    @pytest.mark.parametrize("revision_moves", [False, True])
+    def test_incomplete_sample_counts_all_retained_findings_only_on_current_revision(
+        self, audit, monkeypatch, revision_moves,
+    ):
+        from plan_tool import review
+
+        audit.coverage.update(
+            cap=2, passes_used=2, budget_limited=True,
+            failed_or_malformed_pass_count=1,
+        )
+        audit.findings.append(_rec("low", source="plan-completeness"))
+        sample = review.audit_plan_until_stable
+
+        def sample_with_optional_edit(*args, **kwargs):
+            result = sample(*args, **kwargs)
+            if revision_moves:
+                audit.path.write_text(audit.path.read_text() + "\nChanged while sampling.\n")
+            return result
+
+        monkeypatch.setattr(review, "audit_plan_until_stable", sample_with_optional_edit)
+        payload = audit.run("--json")
+        (row,) = payload["audit_trend"]["rows"]
+        assert row["severity_counts"] == (
+            None if revision_moves else {"high": 1, "low": 1}
+        )
+        assert row["incomplete"] and row["budget_limited"] and not row["counted"]
+
+    @pytest.mark.parametrize("stage", ["bare", None, "detail"])
+    @pytest.mark.parametrize("revision_moves", [False, True])
+    def test_audit_only_replay_projects_saved_stage_counts_and_dispositions(
+        self, audit, monkeypatch, stage, revision_moves,
+    ):
+        import plan_tool.cli.completeness_cmd as cmd
+
+        audit.findings.append(_rec("low", source="plan-completeness"))
+        audit.run("--json")
+        (sidecar,) = audit.reports.glob("*-completeness.json")
+        data = json.loads(sidecar.read_text())
+        assert data["audit_stage"] == "bare"
+        data["audit_stage"] = stage
+        data["annotations"] = {
+            audit.findings[0].id: {"status": "applied", "note": ""}
+        }
+        sidecar.write_text(json.dumps(data))
+        resolve = cmd._resolve_audit_reuse
+
+        def resolve_then_edit(*args, **kwargs):
+            recs = resolve(*args, **kwargs)
+            assert recs is not None
+            if revision_moves:
+                audit.path.write_text(audit.path.read_text() + "\nChanged during replay.\n")
+            return recs
+
+        monkeypatch.setattr(cmd, "_resolve_audit_reuse", resolve_then_edit)
+        payload = audit.run(
+            "--json", "--reuse-audit-id", sidecar.stem, fresh=False,
+        )
+        assert len(audit.samples) == 1
+        assert list(audit.reports.glob("*-completeness.json")) == [sidecar]
+        (row,) = payload["audit_trend"]["rows"]
+        qualified = stage == "bare" and not revision_moves
+        assert row["severity_counts"] == ({"low": 1} if qualified else None)
+        assert row["counted"] == qualified
+        assert payload["has_blocking_findings"]
+        if stage != "bare":
+            assert payload["audit_trend"]["history_availability"] == "unavailable"
+
+    def test_history_availability_preserves_current_result_and_readable_rows(self, audit):
+        assert audit.run("--json")["audit_trend"]["history_availability"] == "empty"
+        audit.path.write_text(audit.path.read_text() + "\nAnother revision.\n")
+        (audit.reports / "20000101-000000-completeness.json").write_text("{")
+        trend = audit.run("--json")["audit_trend"]
+        assert trend["history_availability"] == "partial"
+        assert [row["severity_counts"] for row in trend["rows"]] == [{"high": 1}] * 2
+
+    def test_non_directory_report_location_preserves_current_result(self, audit):
+        audit.reports.parent.mkdir(parents=True, exist_ok=True)
+        audit.reports.write_text("a file occupies the reports directory")
+        trend = audit.run("--json")["audit_trend"]
+        assert trend["history_availability"] == "unavailable"
+        (row,) = trend["rows"]
+        assert row["severity_counts"] == {"high": 1}
+        assert audit.reports.is_file()
+
+    def test_unsampled_result_emits_only_unavailable_current_row(self, audit, monkeypatch):
+        from plan_tool.review_persistence import AuditInputSnapshot
+
+        audit.run("--json")
+        def fail_capture(*args, **kwargs):
+            raise OSError("capture unavailable")
+
+        monkeypatch.setattr(AuditInputSnapshot, "capture", fail_capture)
+        trend = audit.run("--json")["audit_trend"]
+        assert trend["history_availability"] == "unavailable"
+        assert trend["counted_revisions"] == 0
+        (row,) = trend["rows"]
+        assert row["revision"] is None
+        assert row["severity_counts"] is None
+        assert len(audit.samples) == 1
+
+    def test_iterative_replay_uses_new_final_qualification_for_same_revision(self, audit):
+        audit.run("--json")
+        (sidecar,) = audit.reports.glob("*-completeness.json")
+        data = json.loads(sidecar.read_text())
+        data["qualified_result"].update(
+            coverage="unconfirmed", headline="no-qualified-current-evidence",
+        )
+        sidecar.write_text(json.dumps(data))
+
+        payload = audit.run("--json", "--iterate", "--reuse-audit", fresh=False)
+        assert payload["qualified_result"]["coverage"] == "confirmed"
+        (row,) = payload["audit_trend"]["rows"]
+        assert row["counted"]
+        assert len(audit.samples) == 1
+        finals = sorted(
+            path for path in audit.reports.glob("*-completeness.json")
+            if load_review(path).is_pre_apply_checkpoint is False
+        )
+        assert len(finals) == 2
+        assert load_review(finals[-1]).qualified_result["coverage"] == "confirmed"
+
+        audit.path.write_text(audit.path.read_text() + "\nAfter replay.\n")
+        later = audit.run("--json")["audit_trend"]
+        assert later["rows"][0] == row
+        assert later["counted_revisions"] == 2
+
+    def test_third_revision_counts_when_saved_usable_sample_metadata_is_missing(self, audit):
+        for revision in range(3):
+            audit.path.write_text(audit.path.read_text() + f"\nRevision {revision}.\n")
+            result = audit.run("--json")["audit_trend"]
+        assert result["outlook"] == "open"
+        sidecar = sorted(audit.reports.glob("*-completeness.json"))[-1]
+        data = json.loads(sidecar.read_text())
+        assert data["audit_coverage"]["confirmation_kind"] is None
+        del data["audit_coverage"]
+        sidecar.write_text(json.dumps(data))
+
+        replay = audit.run("--json", "--reuse-audit-id", sidecar.stem, fresh=False)
+        assert replay["qualified_result"]["coverage"] == "unknown-legacy"
+        trend = replay["audit_trend"]
+        assert trend["counted_revisions"] == 3
+        assert trend["outlook"] == "open"
+        assert trend["rows"][-1]["severity_counts"] is None
+
+        audit.path.write_text(audit.path.read_text() + "\nFourth revision.\n")
+        trend = audit.run("--json")["audit_trend"]
+        assert trend["counted_revisions"] == 4
+        assert trend["rows"][-2]["counted"] and trend["rows"][-2]["severity_counts"] is None
+
+    def test_context_only_edit_keeps_one_row_for_unchanged_audited_digests(
+        self, audit, registered_plan,
+    ):
+        first = audit.run("--json")["audit_trend"]
+        (registered_plan.root / "context.md").write_text("Changed explanation context.\n")
+        second = audit.run("--json")["audit_trend"]
+        assert first == second
+        assert len(second["rows"]) == 1
+        assert len(audit.samples) == 2
+
+    def test_halt_keeps_existing_exit_and_report_while_showing_trend(
+        self, audit, monkeypatch,
+    ):
+        from plan_tool.cli import completeness_phases
+
+        monkeypatch.setattr(
+            completeness_phases, "_run_iterate_convergence_loop",
+            lambda *args, **kwargs: _IterateOutcome(
+                audit_recs=[], halt_reason="plan changed before apply",
+                early_exit_code=2, stop_reason="halted",
+            ),
+        )
+        payload = audit.run("--json", "--iterate", "--fail-on-findings", expected_rc=2)
+        assert payload["halt_reason"] == "plan changed before apply"
+        assert payload["early_exit_code"] == 2
+        assert len(payload["audit_trend"]["rows"]) == 1
+        (report,) = audit.reports.glob("*-completeness.md")
+        assert "## Halt" in report.read_text()
+
+    def test_malformed_history_still_fails_existing_text_advisory_after_report_save(
+        self, audit,
+    ):
+        audit.run("--json")
+        (sidecar,) = audit.reports.glob("*-completeness.json")
+        data = json.loads(sidecar.read_text())
+        data["sampler_state"] = {"lifecycle": []}
+        sidecar.write_text(json.dumps(data))
+        result = audit.run(expected_rc=1)
+        assert "unhashable type" in result.err
+        assert "Audit result" in result.out
+        assert "Audit trend" not in result.out
+        assert len(list(audit.reports.glob("*-completeness.md"))) == 2
+        assert len(list(audit.reports.glob("*-completeness.json"))) == 2
+
+    @pytest.mark.parametrize("error_at", ["writer", "reuse"])
+    def test_report_and_reuse_errors_keep_existing_command_behavior(
+        self, audit, monkeypatch, error_at,
+    ):
+        from plan_tool import completeness_report
+
+        def fail(*args, **kwargs):
+            raise ValueError("existing failure")
+
+        if error_at == "reuse":
+            monkeypatch.setattr(completeness_report, "resolve_reusable_audit", fail)
+        else:
+            monkeypatch.setattr(completeness_report, "write_completeness_report", fail)
+            payload = audit.run("--json")
+            assert payload["audit_trend"]["rows"][-1]["severity_counts"] == {"high": 1}
+        result = audit.run(fresh=error_at != "reuse", expected_rc=1)
+        assert "existing failure" in result.err
+        assert "Audit trend" not in result.out
+        assert not audit.reports.exists()
+
+    @pytest.mark.parametrize(
+        ("commit_status", "message"),
+        [("success", "committed completeness edits"),
+         ("noop", "nothing to commit"),
+         ("failure", "commit rejected")],
+    )
+    def test_audit_trend_precedes_every_existing_commit_outcome(
+        self, tmp_repo, monkeypatch, capsys, commit_status, message,
+    ):
+        from plan_tool.cli import completeness_cmd
+        from plan_tool.cli.gitcommit import CommitOutcome
+
+        TestCompletenessCommitFootprint._setup(tmp_repo, monkeypatch)
+        commit = completeness_cmd.commit_all
+        seen = []
+
+        def commit_after_trend(*args, **kwargs):
+            before = capsys.readouterr()
+            assert before.out.count("Audit trend") == 1
+            assert message not in before.out + before.err
+            seen.append(before.out)
+            if commit_status == "noop":
+                return CommitOutcome(0, "nothing", False)
+            if commit_status == "failure":
+                return CommitOutcome(1, message, False)
+            return commit(*args, **kwargs)
+
+        monkeypatch.setattr(completeness_cmd, "commit_all", commit_after_trend)
+        assert TestCompletenessCommitFootprint._run(tmp_repo) == (1 if commit_status == "failure" else 0)
+        assert len(seen) == 1
+        after = capsys.readouterr()
+        assert message in after.out + after.err
+
+    def test_audit_only_replay_uses_saved_counts_when_current_checks_change_the_headline(
+        self, audit, monkeypatch,
+    ):
+        from dataclasses import replace
+
+        from plan_tool.cli import completeness_cmd
+
+        audit.findings.clear()
+        saved_result = audit.run("--json")
+        assert saved_result["audit_trend"]["outlook"] == "converged"
+        (sidecar,) = audit.reports.glob("*-completeness.json")
+        checks = completeness_cmd._run_deterministic_checks
+
+        def current_checks(*args, **kwargs):
+            det = checks(*args, **kwargs)
+            return replace(det, data_contract_recs=[_rec("high", source="data-contract")])
+
+        monkeypatch.setattr(completeness_cmd, "_run_deterministic_checks", current_checks)
+        payload = audit.run(
+            "--json", "--reuse-audit-id", sidecar.stem, "--fail-on-findings",
+            fresh=False, expected_rc=1,
+        )
+        assert payload["qualified_result"]["headline"] == "awaiting-human-action"
+        trend = payload["audit_trend"]
+        assert trend["outlook"] == "too-early"
+        assert trend["rows"] == saved_result["audit_trend"]["rows"]
+        assert len(audit.samples) == 1
+        assert list(audit.reports.glob("*-completeness.md")) == [sidecar.with_suffix(".md")]
+
+    @pytest.mark.parametrize("parent", ["detail", "split", "merge"])
+    def test_authoring_tail_keeps_original_presentation(
+        self, audit, registered_plan, capsys, parent,
+    ):
+        from plan_tool.cli.app import build_parser
+        from plan_tool.cli.authoring import _run_completeness_tail
+
+        args = build_parser().parse_args(registered_plan.argv(
+            "completeness-audit", "demo", "-y", "--iterate", "--no-reuse-audit",
+        ))
+        outcome = _run_completeness_tail(args, what=parent)
+        captured = capsys.readouterr()
+        assert outcome.final_result.headline == "awaiting-human-action"
+        assert "result    awaiting-human-action" in captured.out
+        assert "Audit trend" not in captured.out
+        assert "Next steps:" not in captured.err
+
+    def test_finalization_reads_history_before_writing_the_final_report(self, audit, monkeypatch):
+        from plan_tool import completeness_report, convergence_diagnosis
+
+        events = []
+        read_history = convergence_diagnosis.load_audit_trend_history
+        write_report = completeness_report.write_completeness_report
+
+        def read(path):
+            events.append("history")
+            return read_history(path)
+
+        def write(*args, **kwargs):
+            assert not kwargs["is_pre_apply_checkpoint"]
+            events.append("final")
+            return write_report(*args, **kwargs)
+
+        monkeypatch.setattr(convergence_diagnosis, "load_audit_trend_history", read)
+        monkeypatch.setattr(completeness_report, "write_completeness_report", write)
+        audit.run("--json")
+        assert events == ["history", "final"]
+
+    def test_mixed_conforming_and_malformed_passes_count_all_retained_final_findings(
+        self, registered_plan, monkeypatch, capsys,
+    ):
+        from plan_tool import review
+        from plan_tool.cli import main
+
+        _prepare_clean_demo_plan(registered_plan)
+        conforming = (
+            "## Correctness findings\n\n- HIGH: [first] current correctness gap\n\n"
+            "## Completeness findings\n\n_(none)_\n"
+        )
+        malformed = "## Correctness findings\n\n- MEDIUM: [second] another gap\n"
+        replies = iter((conforming, malformed, malformed))
+        monkeypatch.setattr(
+            review, "shell_review_invoker", lambda _prompt: (0, next(replies))
+        )
+        assert main(registered_plan.argv(
+            "completeness-audit", "demo", "-y", "--no-reuse-audit", "--json",
+            "--audit-passes", "2",
+        )) == 0
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["coverage"]["conforming_pass_count"] == 1
+        assert payload["coverage"]["failed_or_malformed_pass_count"] == 1
+        assert payload["audit_trend"]["rows"][-1]["severity_counts"] == {
+            "high": 1, "medium": 1,
+        }

@@ -2984,6 +2984,7 @@ def _render_completeness_json(
     stop_reason: str | None = None,
     finalize_not_clean: bool | None = None,
     qualified_result=None,
+    audit_trend=None,
 ) -> int:
     """Emit the machine-readable ``--json`` payload and return the process
     rc. ``has_blocking`` is the ``_completeness_has_blocking_findings``
@@ -3172,6 +3173,8 @@ def _render_completeness_json(
         out["halt_reason"] = halt_reason
     if early_exit_code is not None:
         out["early_exit_code"] = early_exit_code
+    if audit_trend is not None:
+        out["audit_trend"] = dc.asdict(audit_trend)
     print(_json.dumps(out, indent=2, sort_keys=False))
     # The audit completed -- exit 0. ``has_blocking_findings`` in the
     # payload is what a headless caller gates on, not the process code.
@@ -3762,6 +3765,52 @@ def _render_grouped_report(
     return "\n".join(_g)
 
 
+def _completeness_sidecar_findings(
+    plan, path, plan_name, correctness_recs, conceptual_recs,
+    data_contract_recs, smell_recs,
+):
+    from plan_tool.granularity import GRANULARITY_SPLIT_SOURCE
+    from plan_tool.review import check_concept_coverage
+
+    concept_links = [
+        rec for rec in check_concept_coverage(plan, path, plan_name=plan_name)
+        if rec.source == "concept-coverage"
+    ]
+    mixed_splits = [
+        rec for rec in smell_recs
+        if rec.source == GRANULARITY_SPLIT_SOURCE and rec.severity == "medium"
+    ]
+    return concept_links, [
+        *correctness_recs, *conceptual_recs, *data_contract_recs,
+        *concept_links, *mixed_splits,
+    ]
+
+
+def _render_audit_trend(trend) -> None:
+    print("\nAudit trend")
+    for index, row in enumerate(trend.rows):
+        label = "Current" if index == len(trend.rows) - 1 else "Prior"
+        if row.revision is not None:
+            plan_digest, detail_digest = row.revision
+            label += f" ({plan_digest[:12]} / {detail_digest[:12]})"
+        if row.severity_counts is None:
+            counts = "counts unavailable"
+        else:
+            counts = ", ".join(
+                f"{count} {severity}" for severity, count in
+                sorted(row.severity_counts.items())
+            ) or "0 open findings"
+        status = " · incomplete" if row.incomplete else ""
+        if row.budget_limited:
+            status += " · budget-limited"
+        print(f"  {label} — {counts}{status}")
+    print(
+        f"  Outlook — {trend.outlook} · {trend.counted_revisions} counted "
+        f"revision(s) · history {trend.history_availability}",
+        flush=True,
+    )
+
+
 def _persist_and_present_report(
     plan,
     path: Path,
@@ -3790,6 +3839,7 @@ def _persist_and_present_report(
     audit_input_snapshot=None,
     audit_stage: Optional[str] = None,
     verdict=None,
+    sidecar_findings=None,
 ) -> Optional[Path]:
     """Persist the full report (every mode) and either print it (audit-
     only) or a concise summary (--iterate). ``verdict`` is the finalize
@@ -3869,17 +3919,12 @@ def _persist_and_present_report(
     )
     advisory_conceptual = conceptual_recs
     deferred_recs = list(outcome.deferred_recs.values())
-    # The final report needs a concept-specific non-appliable disposition,
-    # including in audit-only mode where the iterate outcome has no deferred
-    # collector. Re-run the pure reader here so the grouped report, JSON path,
-    # and saved artifact all use the same authoritative predicate.
-    from plan_tool.review import check_concept_coverage
-
-    concept_link_recs = [
-        rec
-        for rec in check_concept_coverage(plan, path, plan_name=args.name)
-        if rec.source == "concept-coverage"
-    ]
+    if sidecar_findings is None:
+        sidecar_findings = _completeness_sidecar_findings(
+            plan, path, args.name, correctness_recs, conceptual_recs,
+            data_contract_recs, smell_recs,
+        )
+    concept_link_recs, final_recs = sidecar_findings
     deferred_ids = {rec.id for rec in deferred_recs}
     deferred_recs.extend(
         rec for rec in concept_link_recs if rec.id not in deferred_ids
@@ -3892,24 +3937,7 @@ def _persist_and_present_report(
     round_number = None
     if not skip_sidecar_write:
         try:
-            # Preserve both conceptual axes and the replayable purity-split
-            # subset for saved readers; other structural smells stay advisory.
-            from plan_tool.granularity import GRANULARITY_SPLIT_SOURCE
-
-            sidecar_recs = None
-            if not withhold_final_findings_sidecar:
-                mixed_split_recs = [
-                    r for r in smell_recs
-                    if r.source == GRANULARITY_SPLIT_SOURCE
-                    and r.severity == "medium"
-                ]
-                sidecar_recs = (
-                    list(correctness_recs)
-                    + list(conceptual_recs)
-                    + list(data_contract_recs)
-                    + concept_link_recs
-                    + mixed_split_recs
-                )
+            sidecar_recs = None if withhold_final_findings_sidecar else final_recs
             # Keep the legacy combined fingerprint as report metadata. The
             # sampled audit revision below alone decides plan/detail freshness.
             plan_fp = compute_plan_fingerprint(path)

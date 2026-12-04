@@ -51,11 +51,13 @@ from plan_tool.cli.completeness_phases import (
     _REMAP_STOP_FOR_CONCEPTUAL_BAR,
     HALT_DRIFT_REASONS,
     _conceptual_bar_from_audit_recs,
+    _completeness_sidecar_findings,
     _coverage_input_from_reusable_audit,
     _effective_audit_passes,
     _finding_progress_label,
     _fmt_finding_counts,
     _persist_and_present_report,
+    _render_audit_trend,
     _render_completeness_json,
     _render_grouped_report,
     _resolve_plan_for_report,
@@ -95,7 +97,7 @@ def _print_stale_detail_preflight(plan, plan_path: Path) -> None:
         print(f"plan-tool: {warning}", file=sys.stderr)
 
 
-def _accept_reuse(ru, *, advisory_out=None, coverage_out=None) -> list:
+def _accept_reuse(ru, *, advisory_out=None, coverage_out=None, saved_out=None) -> list:
     """Announce reuse and return the saved correctness+conceptual union
     (correctness first, matching ``cmd_completeness``'s downstream axis
     split).
@@ -115,6 +117,8 @@ def _accept_reuse(ru, *, advisory_out=None, coverage_out=None) -> list:
         advisory_out[:] = [getattr(ru.saved, "audit_shape_advisory", None)]
     if coverage_out is not None:
         coverage_out[:] = [ru.audit_coverage]
+    if saved_out is not None:
+        saved_out[:] = [ru.saved]
     return recs
 
 
@@ -173,6 +177,7 @@ def _resolve_audit_reuse(
     drift_out=None,
     advisory_out=None,
     coverage_out=None,
+    saved_out=None,
     audit_input_snapshot=None,
 ) -> Optional[list]:
     """Map (flag state, freshness verdict, TTY) → reuse-or-fresh.
@@ -266,7 +271,7 @@ def _resolve_audit_reuse(
         # weak conformance evidence -- the operator asked for this exact
         # save on purpose.
         return _accept_reuse(
-            ru, advisory_out=advisory_out, coverage_out=coverage_out
+            ru, advisory_out=advisory_out, coverage_out=coverage_out, saved_out=saved_out
         )
 
     # reuse_flag is None (prompt). An explicit --audit-passes N means the
@@ -299,7 +304,7 @@ def _resolve_audit_reuse(
             _warn_audit_incomplete(reuse=True)
             return None
         return _accept_reuse(
-            ru, advisory_out=advisory_out, coverage_out=coverage_out
+            ru, advisory_out=advisory_out, coverage_out=coverage_out, saved_out=saved_out
         )
 
     # Interactive prompt, default Yes. ``builtins.input`` looked up at call
@@ -311,7 +316,7 @@ def _resolve_audit_reuse(
     ).strip().lower()
     if answer in ("", "y", "yes"):
         return _accept_reuse(
-            ru, advisory_out=advisory_out, coverage_out=coverage_out
+            ru, advisory_out=advisory_out, coverage_out=coverage_out, saved_out=saved_out
         )
     return None
 
@@ -395,6 +400,8 @@ def finalize_completeness_run(
     audit_stage: str,
     audit_input_snapshot=None,
     sampled_audit_stage: str | None = None,
+    reused_saved_audit=None,
+    show_audit_trend: bool = False,
 ) -> int:
     """Deterministic checks, conceptual audit reuse, report persist, and
     optional commit — shared tail for audit-only and ``--iterate`` runs.
@@ -593,8 +600,23 @@ def finalize_completeness_run(
         verdict=blocking_verdict,
     )
     skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
+    from plan_tool.convergence_diagnosis import (
+        AuditTrendEvidence,
+        build_audit_trend,
+        load_audit_trend_history,
+    )
+
+    prior_trend = load_audit_trend_history(path) if show_audit_trend else None
+    sidecar_coverage = None
+    sidecar_findings = None
     report_path = None
     try:
+        sidecar_coverage = _coverage_for_sidecar(selected_audit_coverage)
+        if show_audit_trend and not skip_sidecar_write:
+            sidecar_findings = _completeness_sidecar_findings(
+                plan, path, args.name, correctness_recs, conceptual_recs,
+                det.data_contract_recs, det.smell_recs,
+            )
         grouped_md = _render_grouped_report(plan, args, det, **grouped_options)
         embedded_grouped_md = _render_grouped_report(
             plan, args, det, **grouped_options, embedded=True,
@@ -616,7 +638,8 @@ def finalize_completeness_run(
             bundle_status=bundle_status,
             audit_shape_advisory=fresh_audit_advisory,
             audit_shape_advisory_display=audit_shape_advisory_display,
-            audit_coverage=_coverage_for_sidecar(selected_audit_coverage),
+            audit_coverage=sidecar_coverage,
+            sidecar_findings=sidecar_findings,
             audit_input_snapshot=audit_input_snapshot,
             audit_stage=sampled_audit_stage,
             verdict=blocking_verdict,
@@ -627,6 +650,27 @@ def finalize_completeness_run(
         if not args.json:
             raise
         warn(f"could not write completeness report: {exc}")
+
+    audit_trend = None
+    if prior_trend is not None:
+        if skip_sidecar_write and reused_saved_audit is not None:
+            evidence = AuditTrendEvidence.from_saved_final(reused_saved_audit)
+        else:
+            evidence = AuditTrendEvidence(
+                stage=None if skip_sidecar_write else sampled_audit_stage,
+                revision=_qualified_result.audit_revision,
+                coverage=sidecar_coverage,
+                qualification=_qualified_result.as_dict(),
+                findings=sidecar_findings[1] if sidecar_findings is not None else None,
+                # The ordinary completeness writer uses save_review's empty default.
+                annotations={},
+            )
+        audit_trend = build_audit_trend(
+            prior_trend,
+            evidence,
+            current_headline=_qualified_result.headline,
+            live_revision_current=_qualified_result.revision_status == "current",
+        )
 
     # After the persist above, so a ``--json`` run saves the same report.
     if args.json:
@@ -656,6 +700,7 @@ def finalize_completeness_run(
             stop_reason=outcome.stop_reason,
             finalize_not_clean=finalize_not_clean,
             qualified_result=_qualified_result,
+            audit_trend=audit_trend,
         )
         if outcome.early_exit_code is not None:
             return outcome.early_exit_code
@@ -668,6 +713,9 @@ def finalize_completeness_run(
         audit_coverage=selected_audit_coverage,
         audit_stage=audit_stage,
     )
+
+    if audit_trend is not None:
+        _render_audit_trend(audit_trend)
 
     if getattr(args, "commit", False) and not args.json and budget.enabled:
         from plan_tool.detail import _plan_slug as _detail_plan_slug
@@ -780,6 +828,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
 
     _print_stale_detail_preflight(plan, path)
 
+    reused_saved_audit = None
     if audit_input_snapshot is None:
         reused_audit_recs = None
         reused_audit_advisory = None
@@ -789,6 +838,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
         _drift_out = [False]
         _reused_advisory_out = [None]
         _reused_coverage_out = [None]
+        _reused_saved_out = [None]
         reused_audit_recs = _resolve_audit_reuse(
             plan,
             path,
@@ -797,10 +847,12 @@ def cmd_completeness(args: argparse.Namespace) -> int:
             drift_out=_drift_out,
             advisory_out=_reused_advisory_out,
             coverage_out=_reused_coverage_out,
+            saved_out=_reused_saved_out,
             audit_input_snapshot=audit_input_snapshot,
         )
         reused_audit_advisory = _reused_advisory_out[0]
         reused_audit_coverage = _reused_coverage_out[0]
+        reused_saved_audit = _reused_saved_out[0]
         code_drifted = _drift_out[0]
 
     from plan_tool.review import audit_detail_bundle_status
@@ -926,6 +978,10 @@ def cmd_completeness(args: argparse.Namespace) -> int:
             audit_stage=audit_stage,
             audit_input_snapshot=audit_input_snapshot,
             sampled_audit_stage=sampled_audit_stage,
+            reused_saved_audit=reused_saved_audit,
+            show_audit_trend=not isinstance(
+                getattr(args, "_next_steps_sink", None), list
+            ),
         )
         return _run_rc
     finally:
