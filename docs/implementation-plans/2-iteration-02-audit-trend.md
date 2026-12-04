@@ -51,9 +51,9 @@ steps:
     too-early below three counted revisions, then open. The outlook supplies
     context for the existing verdict's next action. Audit-only replay counts
     the selected saved audit's full finding set with its saved dispositions.
-    Its original coverage and revision status govern eligibility alongside
-    the current invocation's evidence. Replay cannot upgrade an originally
-    unconfirmed result.
+    Use the qualification on the final report that owns each row. An iterative
+    replay that produces a new final uses that final's qualification. An
+    audit-only replay that writes no final uses the selected saved report.
     Add unit tests for all three
     outlooks, repeated and replayed revisions, equal counts on distinct revisions,
     stage separation, mixed-revision finalization, and missing or incomplete evidence.
@@ -74,7 +74,8 @@ steps:
     Show the trend when finalization returns an audit result. Pass the current run's
     sampled revision, stage, coverage, revision status, final finding set, and
     existing headline directly to the calculation. For audit-only replay,
-    project counts and original qualification from the selected saved report.
+    project counts and qualification from the selected saved report. For an
+    iterative replay, use the new final's existing qualification.
     Current checks still drive
     the existing audit verdict. Share the final
     sidecar's finding selection in the reporting phase so live and saved counts agree.
@@ -110,7 +111,7 @@ steps:
     do not appear as revision rows. Explain that the existing audit verdict
     determines the next action for too-early and open. Preserve its
     distinction between retries and stops that require a correction first.
-    Explain the saved qualification used for audit-only replay.
+    Explain which final report supplies the qualification for each replay mode.
     Explain that counts alone cannot identify
     a recurring finding. Add the changelog fragment and verify the guide against the
     landed output and JSON keys.
@@ -154,10 +155,10 @@ Settled by the owner: no pause or prompt, no model call, works headless.
   toward the three-result window.
 - **Revision status.** When an audited revision is stale or cannot be confirmed
   current at finalization, the trend shows the run with unavailable counts and
-  excludes it from the window. The same rule applies to live results and to
-  saved results using their status at the time they were written. Audit-only
-  replay also requires the selected saved result's original coverage and
-  revision status to qualify before it can contribute to the window.
+  excludes it from the window. Read qualification from the final result
+  represented by the row. An iterative replay uses its new final result,
+  and audit-only reuse uses the selected saved final. Later history reads
+  use the status recorded on each final report.
 - **History availability.** If enumeration fails, mark history unavailable and
   display the current run's evidence. If a historical completeness sidecar in
   an otherwise readable inventory cannot be read, mark history partial and
@@ -230,9 +231,9 @@ exit codes are unchanged.
 - A Markdown-only current run appears once, at the end. A failed history read
   still delivers the existing audit result and exit status.
 - An unsampled result does not select history. Audit-only replay shows the
-  selected saved audit's finding counts when both saved and live revision
-  status permit them, even when current checks differ. It cannot turn
-  unconfirmed saved evidence into an eligible row.
+  selected final's counts and qualification. Iterative replay uses the new
+  final's qualification, both live and in later history, within the same
+  revision row.
 - A context-only change does not add a trend row when the plan and detail
   digests are unchanged.
 - An unreadable historical sidecar yields a partial-history indication in text

@@ -824,11 +824,9 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
   replay provenance seam. The latest finding is triggered by the correction
   that prevents saved replay evidence from gaining qualification. It exposes
   a conflict with the existing rule to preserve final report writes.
-- Before authoring details, settle whether the trend uses each final audit's
-  existing persisted qualification, including finals recorded after iterative
-  reuse, or requires provenance that survives a new final. The former keeps
-  Part 02 within its existing write boundary. The latter needs a separate
-  decision about extending persisted evidence.
+- Owner decision, 2026-12-04: use the qualification recorded on each final
+  report. An iterative replay uses its new final, and audit-only reuse uses
+  the selected saved final. The revision row is still deduplicated.
 - Use Codex for plan-tool executions and keep Parts 02–05 in order. Start
   each part only after the part it builds on ships.
 
