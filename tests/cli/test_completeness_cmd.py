@@ -8491,6 +8491,25 @@ class TestFinalizeCompletenessRun:
         assert "could not write completeness report" in captured.err
         assert not self._report_files(path, "md")
 
+    def test_json_preserves_result_when_grouped_markdown_cannot_render(
+        self, tmp_repo, capsys
+    ) -> None:
+        rec = dataclasses.replace(
+            _rec("high", source="plan-correctness"), body=42
+        )
+        path, run = self._json_run_setup(
+            tmp_repo,
+            outcome=_IterateOutcome(
+                audit_recs=[rec], budget=_qualifying_producer_coverage(),
+            ),
+        )
+
+        assert run(True) == 1
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["checks"]["plan_audit"][0]["body"] == 42
+        assert "could not write completeness report" in captured.err
+        assert not self._report_files(path, "md")
+
     @pytest.mark.parametrize("json_mode", [True, False], ids=["json", "non-json"])
     def test_pre_apply_checkpoint_failed_write_prints_fallback_only_without_json(
         self, tmp_repo, monkeypatch, capsys, json_mode

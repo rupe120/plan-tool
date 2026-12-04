@@ -26,12 +26,14 @@ from plan_tool.parser import (
     ValidationError,
     parse_plan,
 )
+from plan_tool.detail_artifacts import DetailFormatError
 from plan_tool.review import AUDIT_DEFAULT_DRY_ROUNDS
 from plan_tool.review_persistence import audit_coverage_qualifies_sample
 from plan_tool.style import (
     error,
     info,
     success,
+    warn,
 )
 
 from plan_tool.cli.context import _load_context, _resolve_iterative_budget
@@ -590,33 +592,42 @@ def finalize_completeness_run(
         qualified_result=_qualified_result,
         verdict=blocking_verdict,
     )
-    grouped_md = _render_grouped_report(plan, args, det, **grouped_options)
-    embedded_grouped_md = _render_grouped_report(
-        plan, args, det, **grouped_options, embedded=True,
-    )
     skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
-    report_path = _persist_and_present_report(
-        plan, path, args, ctx,
-        iterate_enabled=budget.enabled,
-        outcome=outcome,
-        correctness_recs=correctness_recs,
-        conceptual_recs=conceptual_recs,
-        grouped_md=grouped_md,
-        embedded_grouped_md=embedded_grouped_md,
-        smell_recs=det.smell_recs,
-        data_contract_recs=det.data_contract_recs,
-        data_contract_payloads=det.data_contract_payloads,
-        code_drifted=code_drifted,
-        skip_sidecar_write=skip_sidecar_write,
-        halt_reason=outcome.halt_reason,
-        bundle_status=bundle_status,
-        audit_shape_advisory=fresh_audit_advisory,
-        audit_shape_advisory_display=audit_shape_advisory_display,
-        audit_coverage=_coverage_for_sidecar(selected_audit_coverage),
-        audit_input_snapshot=audit_input_snapshot,
-        audit_stage=sampled_audit_stage,
-        verdict=blocking_verdict,
-    )
+    report_path = None
+    try:
+        grouped_md = _render_grouped_report(plan, args, det, **grouped_options)
+        embedded_grouped_md = _render_grouped_report(
+            plan, args, det, **grouped_options, embedded=True,
+        )
+        report_path = _persist_and_present_report(
+            plan, path, args, ctx,
+            iterate_enabled=budget.enabled,
+            outcome=outcome,
+            correctness_recs=correctness_recs,
+            conceptual_recs=conceptual_recs,
+            grouped_md=grouped_md,
+            embedded_grouped_md=embedded_grouped_md,
+            smell_recs=det.smell_recs,
+            data_contract_recs=det.data_contract_recs,
+            data_contract_payloads=det.data_contract_payloads,
+            code_drifted=code_drifted,
+            skip_sidecar_write=skip_sidecar_write,
+            halt_reason=outcome.halt_reason,
+            bundle_status=bundle_status,
+            audit_shape_advisory=fresh_audit_advisory,
+            audit_shape_advisory_display=audit_shape_advisory_display,
+            audit_coverage=_coverage_for_sidecar(selected_audit_coverage),
+            audit_input_snapshot=audit_input_snapshot,
+            audit_stage=sampled_audit_stage,
+            verdict=blocking_verdict,
+        )
+    except DetailFormatError:
+        raise
+    except Exception as exc:
+        if not args.json:
+            raise
+        warn(f"could not write completeness report: {exc}")
+
     # After the persist above, so a ``--json`` run saves the same report.
     if args.json:
         plan_mass_json = None
