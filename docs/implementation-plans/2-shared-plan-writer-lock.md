@@ -18,6 +18,7 @@ steps:
   - plan_tool/cli/context.py
   - plan_tool/cli/authoring.py
   - plan_tool/cli/completeness_cmd.py
+  - plan_tool/cli/reconcile.py
   - plan_tool/locator.py
   - tests/cli/test_app_lock.py
   complexity: medium
@@ -33,9 +34,14 @@ steps:
     writes and commits. Test bidirectional contention on the same plan through
     an outer Git checkout and a nested manifest, refusal before changes,
     advancement after release, and separate linked worktree markers. Cover all
-    four routes. Keep the current behavior of read-only modes and non-Git
-    checkouts, apart from scoped commands acquiring the shared marker through
-    a different detection view where they already acquire a mutation lock.
+    four routes. Include single-step and all-step detail reconciliation,
+    through fresh and reused reports, before log, report, or apply writes.
+    Preserve successful split and merge selection from a standalone non-Git
+    --plans-dir even when it lies outside the invocation project. The added
+    lock callback must not impose a new checkout requirement. Preserve the
+    existing contention refusal for detail previews and exempt split and
+    merge previews, which retain diagnostic logging but leave plan and detail
+    files untouched. Test these compatibility cases.
 - id: 2
   intent: Describe the refusal and reconcile the tracked bug when coverage ships.
   files:
@@ -70,7 +76,10 @@ Resolve the existing plan using the existing selector. Acquire the plan's
 actual Git worktree marker through the command's existing lock lifetime before
 any plan or artifact write. Hold it through command exit. Keep the selected
 project lock, acquire each effective marker once, and skip the extra
-acquisition when the resolved plan has no containing Git worktree.
+acquisition when the resolved plan has no containing Git worktree. Split and
+merge still accept a standalone non-Git plans directory. Their dry-run routes
+retain diagnostic logging without acquiring a mutation marker. Detail
+reconciliation takes the same marker as ordinary detail authoring.
 
 ## Scope guardrails
 
@@ -125,7 +134,8 @@ linked worktrees.
 
 - The four scoped commands contend for the existing Git worktree marker when
   both discovery roots resolve the same plan. A refused command leaves the
-  plan and its artifacts untouched.
+  plan and its artifacts untouched. Split and merge previews retain their
+  existing logging and leave the plan and details untouched.
 - Existing project locks still protect discovery-root state. Independent
   linked worktrees retain separate markers.
 - The originating bug entry is reconciled when the fix ships.
