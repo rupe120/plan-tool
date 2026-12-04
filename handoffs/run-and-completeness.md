@@ -794,20 +794,23 @@ revisions 1 and 2.
 | Seeds | `docs/implementation-plans/plan-seeds/iteration-0{1..5}-*.md` (PR #367, merged) |
 | Current part | 01, `--json` audit runs save a final report: `docs/implementation-plans/2-iteration-01-record-audit-runs.md` (plan PR #369, merged) |
 | Branch | `feat/iteration-01-record-audit-runs`, local and not pushed |
-| State | Paused by the user on 2026-12-04 during code review pass 1 |
+| State | Part 01 review converged locally. Publication awaits owner approval. |
 
 ### Part 01 progress
 
 - Both audit gates clean with confirmed coverage; both steps ran green under the tool.
 - `reconcile-code --all`: no findings.
-- Code review pass 1 (`/code-review high`, headless, report-only) writes `.tmp/iteration-01-record-audit-runs-code-review-1.md`. Untriaged.
+- Pass 1 reviewed `812a12d5a..07d400707`. The CLI help describes report persistence (`2f22c75ab`), and JSON survives a report encoding failure (`cb652ecdd`).
+- Codex pass 2 reviewed `812a12d5a..2f22c75ab`. JSON returns before reading console advisory history (`07689c8aa`). The terminal collision-prompt finding predates Part 01 and is tracked in `BUG_BACKLOG.md` (`83c17c268`).
+- Codex pass 3 reviewed `812a12d5a..07689c8aa`. Report preparation failures preserve the JSON payload and audit status (`c900b145d`). Regression tests cover malformed plan-mass history and fingerprint failures.
+- Codex pass 4 reviewed `812a12d5a..c900b145d`. The final report error handler now covers grouped Markdown rendering as well as persistence (`2058fc731`). Both CLI output modes refuse to run while the same checkout's repository mutation lock is held, refuting the reported concurrent write race through the CLI.
+- The session review and independent Codex pass 5 both reviewed `812a12d5a..2058fc731` and found no new in-scope issues. The full suite has 15,811 passed and 65 skipped.
 
 ### Next actions
 
-1. Triage review pass 1, then review until two consecutive clean or low-yield passes.
-2. Ask the user before pushing and opening the implementation PR.
-3. `plan-tool sweep` after the merge.
-4. Parts 02–05 in order. Run `create` and both audit gates for each only after the part it builds on has shipped.
+1. Get owner approval to push and open the implementation PR.
+2. Run `plan-tool --backend codex sweep` after the merge.
+3. Parts 02–05 in order. Use Codex for plan-tool executions. Run `create` and both audit gates for each only after the part it builds on has shipped.
 
 ### Settled decisions (do not reopen)
 
