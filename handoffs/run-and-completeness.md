@@ -792,9 +792,9 @@ revisions 1 and 2.
 | --- | --- |
 | Goal | `--iterate` loops with no default round cap, a graceful stop, headless operation, and a computed convergence outlook |
 | Seeds | `docs/implementation-plans/plan-seeds/iteration-0{1..5}-*.md` (PR #367, merged) |
-| Current part | 01, `--json` audit runs save a final report: `docs/implementation-plans/2-iteration-01-record-audit-runs.md` (plan PR #369, merged) |
-| Branch | `feat/iteration-01-record-audit-runs`, local and not pushed |
-| State | Part 01 implementation is merged and swept locally. Part 02 details are authored. The detail audit stopped at exit 2. |
+| Current part | 02, audit revision trends (plan PR #371, merged) |
+| Branch | `feat/iteration-02-audit-trend`, local |
+| State | Part 02 implementation is green and reviewed locally. Publication awaits owner approval. |
 
 ### Part 01 progress
 
@@ -814,7 +814,7 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
 ### Part 02 pickup
 
 - Codex creates and registers `docs/implementation-plans/2-iteration-02-audit-trend.md`
-  on `plan/iteration-02-audit-trend`. The plan branch and archive commit are local.
+  on `plan/iteration-02-audit-trend`. Plan PR #371 merges at `736b60de6`.
 - Codex authors all 3 of 3 run-grade detail files. Iterative audit command:
   `plan-tool --backend codex --model gpt-6.2-sol completeness-audit iteration-02-audit-trend --iterate --commit --audit-passes 1 -y`.
 - The latest detail-grounded report is `docs/implementation-plans/plan-details/iteration-02-audit-trend/reports/20261204-171051-completeness.md`.
@@ -826,10 +826,22 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
   introduced by earlier corrections. Pick up at execution under exit 2,
   with the known findings addressed in the plan and tests specified.
   The report does not certify convergence.
-- The Codex `run --all --commit` attempt exits before step 1 because the
-  plan and all three detail files are absent from `origin/main`. Publish
-  and merge the Part 02 plan PR before execution. The planning branch
-  remains local and publication needs the owner's approval.
+- Codex `run --all --commit` advances all three steps with full-suite
+  gates. The initial code reconciliation finds three CLI test gaps, fixed
+  in `00e5f7627`. The second full sweep reports zero findings for both code
+  steps in the saved `20261204-181023` and `20261204-181113` reconciliation
+  reports. Step 3 is non-code.
+- Code reviews identify non-file history entries, unreadable sidecar links,
+  and unrenderable saved revision digests. The fixes and red-to-green tests
+  land in `f8378e481` and `467c90b10`. The session review and final independent
+  Codex review of `736b60de6..467c90b10` find no new in-scope issues.
+  The full suite passes with 15,875 passed and 65 skipped. The JSON field
+  index update passes 206 data-contract tests.
+- The trend uses the existing sidecars, one in-memory calculation, and two
+  output formats. A separate pre-existing concept-link summary failure is
+  tracked in BUG_BACKLOG at `85c9eb981`.
+- Next, get owner approval to push and open the implementation PR. After it
+  merges, sweep Part 02 and start Part 03.
 - Owner decision, 2026-12-04: use the qualification recorded on each final
   report. An iterative replay uses its new final, and audit-only reuse uses
   the selected saved final. The revision row is still deduplicated.
