@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "plan_slug": "iteration-01-record-audit-runs",
+  "plan_path": "docs/implementation-plans/2-iteration-01-record-audit-runs.md",
+  "created_at": "2026-12-04T15:18:32Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "6b105feaf78e0131d0a3fee9e03ba85eef14bb646c22eec1b934d7ec23adc151",
+  "code_fingerprint": {
+    "DATA_CONTRACT.md": "6dc5398ad28b6e3ca0e7a6d66f3953b8afc88111ead0a927be10d1ff00139762",
+    "changelog.d/json-audit-runs-save-reports.md": "5b457a8201a930ee16972a3ca9f60884099a06b53cbe7fd16f99c92086c38a31",
+    "docs/GATES.md": "38ebd3df4bb99b82866e04eb6a8b05567dc2fa87a2580e4c1d158fdb9dec797f",
+    "docs/how-to/pipeline/audit.md": "a364c8fe3d2f3322d3e429f5f226e883b71e43a9d71774a111c326bf90deba92",
+    "plan_tool/cli/completeness_cmd.py": "664098dcc000889f491fb1cfc8586f6d226e8f42a5333aada8a65557dad4df9e",
+    "plan_tool/cli/completeness_phases.py": "6612dda4a0df6de0fe01409cee0333adcfd26216fa04cae95c5c161edb25d15f",
+    "tests/cli/test_completeness_cmd.py": "a713fd5be52e1fee1d3391259d5d3bd1f5f25fadd477f6fea3527705547e31c4"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 1 of 1 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}
