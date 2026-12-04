@@ -34,7 +34,8 @@ steps:
     Keep the latest result for each revision and order the retained historical
     results by their report time, oldest first. Let the current result replace
     its saved counterpart and always place it last. Use the
-    same finding kinds as the final sidecar for saved and current counts. Mark incomplete
+    same finding kinds and dispositions as the final sidecar for saved and
+    current counts, including when no sidecar is written. Mark incomplete
     and budget-limited results and exclude them from the three-result threshold.
     A saved or live result whose audited revision is not confirmed current at
     finalization shows unavailable counts and does not advance that threshold. When
@@ -80,11 +81,12 @@ steps:
     Show the trend when finalization returns an audit result. Pass the current run's
     sampled revision, stage, coverage, revision status, final finding set, and
     existing headline directly to the calculation. For audit-only replay,
-    project counts and qualification from the selected saved report. For an
+    project stage, counts and qualification from the selected saved report.
+    If its stage is absent, show only the unavailable current row. For an
     iterative replay, use the new final's existing qualification.
     Current checks still drive
     the existing audit verdict. Share the final
-    sidecar's finding selection in the reporting phase so live and saved counts agree.
+    sidecar's finding selection and dispositions so live and saved counts agree.
     A disk reload alone misses audit-only reuse and runs whose sidecar is withheld
     or cannot be written. Print the counts and outlook at the end of the human-readable
     output and add them to the existing single --json payload. Preserve the current
@@ -122,7 +124,8 @@ steps:
     do not appear as revision rows. Explain that the existing audit verdict
     determines the next action for too-early and open. Preserve its
     distinction between retries and stops that require a correction first.
-    Explain which final report supplies qualification for each replay mode
+    Explain which final report supplies qualification for each replay mode,
+    why a legacy replay without a recorded stage shows unavailable counts,
     and how a failed live freshness check affects the current replay row.
     Explain that counts alone cannot identify
     a recurring finding. Add the changelog fragment and verify the guide against the
@@ -164,7 +167,9 @@ The trend runs headless and adds no pause, prompt, or model call.
 - **Counts.** Per result, open findings by severity, counting the same kinds of
   finding for saved and current results. Audit-only replay counts the selected
   saved audit's full finding set with its saved dispositions. Fresh final
-  results use their own findings and dispositions.
+  results use the findings and dispositions the final sidecar would expose,
+  including when it is withheld. Findings without a saved disposition remain
+  open for this projection.
 - **Incomplete or budget-limited results** are shown and marked, and do not count
   toward the three-result window.
 - **Count availability.** A revision identifier alone does not establish
@@ -195,6 +200,7 @@ The trend runs headless and adds no pause, prompt, or model call.
   shows empty history. These states do not change the audit verdict or exit.
 - **Unsampled result.** When no sampled stage or revision is available, show
   only the current row with unavailable counts and count zero revisions.
+  For audit-only replay the selected final must supply the stage.
 - **Outlook**, first match wins:
 
   | Value | When | What the operator does next |
@@ -270,6 +276,8 @@ exit codes are unchanged.
   revision row.
 - An audit-only replay whose sampled revision changes before finalization
   shows unavailable counts and does not advance the window.
+- A replay of a saved final without a recorded stage shows only the unavailable
+  current row. A fresh result with a sidecar has the same counts live and in history.
 - A context-only change does not add a trend row when the plan and detail
   digests are unchanged.
 - An unreadable historical sidecar yields a partial-history indication in text
