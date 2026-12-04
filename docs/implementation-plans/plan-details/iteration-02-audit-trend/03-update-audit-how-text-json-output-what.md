@@ -38,6 +38,8 @@ The audit guide explains final qualification and saved reports. A revision trend
 
 ## Implementation
 
+Explain that the owning final's existing qualification determines threshold eligibility, including otherwise qualified rows with null `confirmation_kind`. Conflicting saved stage fields make a final unattributable, so history omits it and audit-only replay shows the unavailable current row.
+
 **Smallest proof.** Use the landed command test or its fixture with one eligible earlier revision and one distinct current revision in the same stage. Confirm that text and JSON show the same severity counts in order, with the current row last and an outlook of `too-early` when the current headline still calls for action. Use that result to ground the guide’s first example.
 
 **Foundational logic.** Explain how to read revision evidence and use the existing verdict to decide what to do next. Reuse the guide’s qualified-result instructions. One way is to place a short trend section after “Reading the final qualified result,” with a normal example first and a table for evidence exceptions.

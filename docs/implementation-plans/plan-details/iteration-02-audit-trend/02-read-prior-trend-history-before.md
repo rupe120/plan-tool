@@ -42,6 +42,8 @@ Every `completeness-audit` invocation that returns an audit result shows open fi
 
 ## Implementation
 
+Check that a qualified current row with null `confirmation_kind` advances the threshold. Audit-only replay of a final with conflicting saved stage fields shows only the unavailable current row, and preserves the original reuse decision.
+
 **Invocation boundary.** Compute and emit the trend only for a standalone `completeness-audit` invocation. The parent-owned completeness tails invoked by `detail`, `split`, and `merge` retain their existing presentation. Pass that distinction explicitly at the shared finalizer boundary.
 
 **Smallest proof.** Through the normal command, give a fresh audit one eligible prior final for a different revision of the same stage. With a current `awaiting-human-action` headline and usable evidence for both revisions, show the prior counts followed by exactly one current row and the `too-early` outlook. Verify that the final sidecar yields the same counts as the live row.

@@ -40,6 +40,8 @@ Produce an ordered series of open-finding counts by severity, ending with the cu
 
 ## Implementation
 
+A row that otherwise qualifies under its owning final's existing qualification can count with a null `confirmation_kind`. If a saved final's recorded stage fields disagree, it is unattributable and stays outside historical rows.
+
 **Smallest proof.** Model one ordinary `completeness-audit` finalization with a saved final for revision A and a current result for revision B in the same stage. Give each usable, confirmed evidence and make the current headline `awaiting-human-action`. The calculation must return both severity counts in A, B order, count two revisions, and return `too-early`. Prove this at the saved-reader and calculation boundary in this step. Step 2 drives the command end to end.
 
 **Foundational logic.** Select one final result per audited text revision and count its open findings by severity. One way is to project loaded finals and the current result into a small common row input, then calculate the series and outlook in one pass over those inputs. Using `ReportHistory` and its collapsed passes would discard evidence the calculation needs. Keep the result in memory.
