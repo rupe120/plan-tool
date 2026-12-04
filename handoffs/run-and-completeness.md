@@ -861,11 +861,9 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
   manifests or plans directories within one checkout. The checkout
   lock prevents concurrent mutation but cannot attribute a stale file
   to either plan across invocations.
-- Proposed scope: offer stop files when the checkout's standard plan
-  manifest can verify ownership of the selected plan and slug. Preserve
-  existing operation for alternate views without a verifiable owner,
-  warn, and leave the stop path untouched. A path or stored owner
-  protocol that supports all views needs a broader decision.
+- Owner decision: the checkout's standard manifest establishes stop-file
+  ownership. An alternate view may participate when it resolves to that
+  owner. If ownership cannot be verified, warn and leave the path untouched.
 - Automatic approval review rejected starting detail while the bare
   audit still had blocking findings. Part 03 remains at the bare gate.
 - Owner decision: allow slug suggestion to finish on omitted-slug create and

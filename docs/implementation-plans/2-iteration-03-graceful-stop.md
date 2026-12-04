@@ -36,7 +36,11 @@ steps:
     Apply the same policy when distinct plans in the resolved project share
     the request filename, including case-equivalent slugs, even when selected
     by exact filename. Test both
-    plans and confirm neither reads nor clears the shared path. Delete only that plan''s request at startup or when
+    plans and confirm neither reads nor clears the shared path. Use the
+    checkout''s standard manifest as the ownership source across discovery
+    views. An alternate view participates only if its resolved plan is the
+    same unique manifest owner. If ownership cannot be verified, warn and
+    leave the path untouched. Delete only that plan''s request at startup or when
     honoring it, and never follow a redirected stop directory or delete another plan''s
     request. Use the standard library and the existing resume formatter. The formatter
     may print an executable continuation only after validating the original
@@ -303,6 +307,11 @@ headless.
   work. When create suggests a slug, the suggestion finishes before the
   announcement. A legacy slug that cannot name a safe request file or aliases another
   plan's stop path, including by case, in the resolved project gets a warning and retains existing command behavior without stop participation.
+  The checkout's standard manifest is the ownership source across discovery
+  views. An alternate view can use the request only when its resolved plan
+  matches the single manifest owner. A new create may reserve a safe,
+  unused slug under the checkout lock when the standard manifest is readable.
+  If ownership cannot be established, warn and leave the request path untouched.
   JSON stdout keeps its existing payload.
 - It is honored at the next round boundary: the round in progress finishes, edits
   are kept, and the summary explains how to resume. Reason `stop_requested`; exit
@@ -412,6 +421,7 @@ a merge whose folded member occupies the merged body's canonical path.
 - Ambiguous plan selectors and pending step selections that would regenerate
   completed bodies receive manual guidance without an executable resume command.
 - Case-equivalent stop paths are not cleared or consumed by either plan.
+  Disjoint discovery views cannot claim the same path for different plans.
 - A `changelog.d` fragment names the change.
 
 ## Deferred
