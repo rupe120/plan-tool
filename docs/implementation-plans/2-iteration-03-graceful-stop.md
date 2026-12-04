@@ -26,7 +26,8 @@ steps:
     Step 3 exercises the headless create command and its retained edits. The existing time-budget decision already
     owns the round boundary, but it cannot distinguish a stale file from a live request
     or carry a consumed request across nested loops. Give the outer command one in-memory
-    stop state, clear its stale request before printing the path once, and carry the
+    stop state, clear its stale request before printing and flushing the path once to stderr
+    ahead of model work, and carry the
     same state through its nested work. Honor a pending request after successful
     boundary bookkeeping even when a natural stop or direct successful return
     would follow. Keep failure outcomes distinct. Use the command''s canonical plan slug as
@@ -39,6 +40,10 @@ steps:
   intent: Keep a stop request from blocking or entering a commit that saves the operator's
     edits.
   files:
+  - plan_tool/git_state.py
+  - plan_tool/shell.py
+  - tests/test_git_state.py
+  - tests/test_shell.py
   - plan_tool/cli/commit_footprint.py
   - plan_tool/cli/gitcommit.py
   - tests/cli/test_commit_footprint.py
@@ -53,7 +58,11 @@ steps:
     stop directory from cleanliness, staging, commit selection, and post-commit verification
     while preserving checks for every other path. Preserve the ignore writer's create-only
     behavior, its failed-write commit rollback and unlink, and normal staging of plan-owned
-    deletions. Git handling must not consume or remove a request. Use temporary Git
+    deletions. Git handling must not consume or remove a request. On participating batch
+    backend calls, a request appearing during a retryable attempt is operator
+    input and does not count as a backend edit. Keep the retry guard effective
+    for all real edits and preserve its behavior for other callers. Test the
+    stop request with and without a simultaneous partial edit. Use temporary Git
     repositories to verify both clean-tree and commit behavior with an existing ignore
     file, a pending request, and unrelated dirt.
 - id: 3
@@ -129,11 +138,14 @@ steps:
     tail's direct call to completeness otherwise loses the parent lifecycle. Keep
     the normal summary and residual commit, and print a resume command that preserves
     the written body and reaches unfinished work. Continue detail when bodies
-    remain. When only the automatic audit remains, including a stop during
+    remain, selecting only unfinished targets and preserving any overwrite
+    authorization for those targets. A forced batch must never resume already
+    completed targets. When only the automatic audit remains, including a stop during
     that audit, resume with standalone completeness-audit --iterate. Preserve existing authorized overwrites,
     orphan and collision archives, split migration and rollback, and checkpoint cleanup
     for work that ran. Skip those operations for work the stop bypasses. Cover an
-    in-round request, a request between steps or before the tail, and a request during
+    in-round request, a request between steps or before the tail, a forced batch with both
+    completed and pending replacements, and a request during
     the tail. Use the existing serial path because iterative detail already excludes
     concurrent jobs.
 - id: 6
@@ -182,9 +194,9 @@ steps:
   depends_on:
   - 3
   - 6
-  description: Update docs/ITERATION.md with a headless example that touches the printed
+  description: Update docs/ITERATION.md with a headless example that reads the flushed stderr announcement and touches the printed
     request path and waits for the command to exit. Use the existing headless command form, including --yes where applicable.
-    Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume,
+    Describe the supported commands, how long a stop can take, stale-file handling, what edits are kept, how to resume unfinished targets of a forced batch,
     and the exit status including --fail-on-findings. Add a changelog fragment naming
     the feature. Verify the example and command guidance against the covered CLI behavior.
 ---
@@ -209,7 +221,8 @@ Settled by the owner: a graceful stop is available at any time and works
 headless.
 
 - The request is `.plan-tool/stop/<plan-slug>`, a path a caller can compute; the
-  command also prints it.
+  command announces it once to flushed stderr before model work. JSON
+  stdout keeps its existing payload.
 - It is honored at the next round boundary: the round in progress finishes, edits
   are kept, the summary and resume command print. Reason `stop_requested`; exit
   codes follow `time_budget_exceeded`.
@@ -219,13 +232,17 @@ headless.
   When the request is honored, any remaining authoring or automatic audit belongs
   to a later invocation. Before a structural rewrite, continue with the
   original command. After publication, continue the resulting plan's
-  unfinished detail bodies. If only the completeness audit remains,
+  unfinished detail bodies using only the pending targets and their existing
+  overwrite authorization. If only the completeness audit remains,
   run the standalone iterative audit.
 - A request made after the path is printed is honored at the next successful
   boundary. The active command holds exclusive ownership before it clears a
   stale request, while it runs, and through exit. Reuse the repository mutation
   lock for participating command routes.
-- A request is consumed when honored, and never blocks or enters a commit.
+- A request is consumed when honored and stays outside commit and cleanliness
+  checks. It also stays outside backend mutation comparisons for participating
+  runs so recoverable retries can reach the stop boundary. Actual partial
+  backend writes still block retry.
 - Applies to `create`, `detail --iterate`, `completeness-audit --iterate`,
   `split` and `merge`.
 
