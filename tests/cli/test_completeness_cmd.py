@@ -8417,11 +8417,19 @@ class TestFinalizeCompletenessRun:
         assert commits == []
 
     @pytest.mark.parametrize("iterate", [False, True], ids=["audit-only", "iterate"])
+    @pytest.mark.parametrize(
+        "write_error",
+        [
+            OSError("disk full"),
+            UnicodeEncodeError("utf-8", "\ud800", 0, 1, "surrogates not allowed"),
+        ],
+        ids=["disk-error", "encoding-error"],
+    )
     def test_json_failed_report_write_keeps_stdout_payload_only(
-        self, tmp_repo, monkeypatch, capsys, iterate
+        self, tmp_repo, monkeypatch, capsys, iterate, write_error
     ) -> None:
         def fail_write(*_args, **_kwargs):
-            raise OSError("disk full")
+            raise write_error
 
         monkeypatch.setattr(
             "plan_tool.completeness_report.write_completeness_report", fail_write

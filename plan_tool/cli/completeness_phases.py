@@ -3887,6 +3887,7 @@ def _persist_and_present_report(
     # Conceptual correctness has its own report bucket, not loop-unreached gaps.
     open_findings: list = []
 
+    json_mode = getattr(args, "json", False)
     report_path = None
     round_number = None
     if not skip_sidecar_write:
@@ -4046,13 +4047,14 @@ def _persist_and_present_report(
                 ),
                 audit_stage_is_sampled=True,
             )
-        except OSError as exc:
+        except (OSError, UnicodeEncodeError) as exc:
+            if isinstance(exc, UnicodeEncodeError) and not json_mode:
+                raise
             warn(
                 f"could not write completeness report: {exc}"
             )
 
     # Under ``--json`` the caller's payload is the only thing allowed on stdout.
-    json_mode = getattr(args, "json", False)
     if (quiet_presentation or json_mode) and report_path is not None:
         try:
             display = report_path.resolve().relative_to(ctx.repo_root.resolve())
