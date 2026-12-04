@@ -3,7 +3,7 @@ format_version: 1
 title: Iteration 02 Audit Trend
 intent: Every `completeness-audit` run ends by showing findings by severity across
   the plan's audited revisions and whether another run is worth making.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -113,7 +113,7 @@ steps:
   depends_on:
   - 2
   detail: docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md
-  status: current
+  status: done
   description: Update the audit how-to with the text and JSON output, what counts
     as a distinct revision and how incomplete, stale, or unavailable evidence appears,
     including partial versus unavailable history, the unavailable row for an unsampled
