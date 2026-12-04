@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-iteration-01-record-audit-runs.md`.
+> Preserved here for history; do not edit.
+
 # Record every audit run
 
 ## Outcome
