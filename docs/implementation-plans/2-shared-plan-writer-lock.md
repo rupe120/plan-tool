@@ -43,9 +43,10 @@ steps:
     refusal before any annotation or contract edit.
     Preserve the existing detail and plan rewrites, orphan archiving, split and merge
     renames and rollback, report and sidecar replacement, and PID-checked marker removal.
-    Protect the actual checkout endpoints of split and merge detail moves and
-    orphan archives, including nested checkouts, through nested authoring and
-    rollback. Jira export also protects the checkouts of any permitted story
+    Apply the write-target rule below to ordinary detail outputs, replacements
+    and orphan archives, as well as both endpoints of split and merge detail
+    moves. Cover nested detail and archive checkouts and keep their markers
+    through nested authoring and rollback. Jira export also protects the checkouts of any permitted story
     or companion output that can replace a Git-backed plan. Keep the existing
     Jira ownership checks and refuse before either output changes. Test held
     markers separately at the detail and Jira destinations.
@@ -89,7 +90,11 @@ steps:
     Refuse before switching if those destinations cannot be established or
     any required marker is held. Keep the branch, preferences and plan
     untouched on refusal. Test an incoming branch with a different lessons
-    destination and one with a different archive destination. Plans in different checkouts
+    destination and one with a different archive destination. At completion,
+    use only a destination covered by preflight and still protected by its
+    marker. If the plan reread changes the lessons destination, stop completion
+    before the append and done-state write. Test a changed destination with a
+    held marker and verify the run records no completed step for that write. Plans in different checkouts
     that point at the same file contend on its marker. Test that a held checkout marker stops the picker and confirmed
     gate-writing routes before their writes, and that the marker stays held through
     a successful run's final write or commit.
@@ -145,7 +150,10 @@ steps:
   depends_on_notes:
     1: Provides the shared checkout marker for the archive commands' resolved paths.
   description: Apply the same guard to withdraw, sweep and annotate, which
-    select paths outside the common resolver. Cover both ends of each archive,
+    select paths outside the common resolver. Apply the checkout-switch rule
+    to attach-branch re-home before a switch or binding write, keeping the
+    marker through rollback. Test refusal before the first switch or binding
+    change. Cover both ends of each archive,
     including a destination in a different checkout. Protect every Git checkout whose
     plan or plan artifacts the invocation can write, before its first write.
     For sweep, take the project marker for modes that can write project state,
@@ -171,7 +179,10 @@ steps:
     and rewrite preparation on the same source contents, then check that
     snapshot against the file under the held markers before any rewrite.
     Refuse the batch before any rewrite if any selected file changed during
-    preparation. Preserve diff-only and project-level behavior. Test that a
+    preparation. Treat a selected file that is also a plan's lessons
+    destination as a shared target even when discovery labels it project or
+    general. Test refusal for a project-file alias. Preserve selection, labels
+    and diff-only behavior. Test that a
     held marker on a later target prevents all rewrites, different plan
     checkouts contend on a shared lessons file, and an intervening append
     survives a refused consolidation, including edits between duplicate
@@ -227,19 +238,30 @@ the same plan** in `BUG_BACKLOG.md`. Remove its entry when the fix ships.
 
 ## Architecture
 
-- Derive the common lock from the resolved plan file's containing Git
-  worktree. For publication or replacement, account for the worktrees of
-  both ends of every archive or move and any destination that can overwrite a
-  plan. Per-plan artifact rewrites also hold the owning plan's marker.
-  Run and consolidation share a Git-backed lessons destination marker even
-  when different plans reference the same file. A Git branch switch holds
-  the marker for the checkout it will change, including through rollback.
-- Use the existing exclusive mutation marker and CLI lock lifetime. Acquire
-  the common marker before the first plan or artifact mutation and hold it
-  through final writes and commits. Keep discovery-root locks wherever they
-  protect separate project state. Acquire any shared marker only once per
-  command. For state-dependent writes, initial discovery identifies potential
-  targets. The final decision uses current state under the applicable markers.
+- Before the first write, each mutating route identifies its plan, separate
+  project state, actual file targets and any checkout it will switch. Acquire
+  the existing marker for the selected plan's Git worktree, the applicable
+  project markers and the existing marker for each Git worktree containing a
+  write target. For a rename or archive, include both endpoints. For a switch,
+  include the checkout Git changes and resolve any branch-dependent targets
+  before switching. Deduplicate markers and hold them through final writes,
+  commits and rollback.
+- Initial discovery identifies potential targets. At each state-dependent
+  write, confirm the decision and destination under the held markers before
+  writing. Refuse the write when a changed target falls outside the held
+  markers or a decision no longer matches current state. A refusal before
+  execution leaves files and branches untouched. If execution has already
+  changed files, refusal at completion leaves the new target untouched and
+  does not mark the step complete.
+- Steps 1–4 apply this boundary to the supported write paths in scope.
+
+  | Step | Write paths |
+  | --- | --- |
+  | 1 | Resolved-plan writers, detail output and moves, saved evidence, and Jira exports |
+  | 2 | Named and picker runs, branch preflight, lessons, run archives, and gate writes |
+  | 3 | Create branch changes, worksheet output, publication, and archives |
+  | 4 | Withdraw, sweep, annotate, lessons consolidation, roadmap HTML exports, and attach-branch re-home |
+
 - Git worktree identity is per checkout, including linked worktrees. Keep the
   settled marker format and manual recovery procedure.
 
