@@ -91,7 +91,12 @@ steps:
     prove the headless path from step 1 through that owner. Make the path available before initial authoring. When the caller omits the
     slug, let the existing suggestion finish and announce the path once the
     canonical slug and checkout are known. An explicit slug makes the path
-    available before any create model call. Requests after announcement are
+    available before any create model call when ownership can be established.
+    A new create can reserve an unused slug only when it publishes through
+    the checkout standard manifest under the mutation lock. An alternate
+    publication route may participate only for an existing matching unique
+    standard-manifest owner. Verify that a new alternate-manifest create
+    never clears or announces a request path. Requests after announcement are
     visible at the next supported boundary. Finish the active round and normal publication bookkeeping,
     report stop_requested, and print a continuation against the published plan, such
     as completeness-audit --iterate. The existing create collision route can archive
@@ -137,7 +142,12 @@ steps:
     keep the final sample and normal terminal checkpoint cleanup. Do not
     advertise resuming a terminal sampler. Give guidance from the saved
     result for remaining audit work, or a fresh audit if the verdict needs one.
-    Cover both cases for standalone and parent-owned audits. Preserve completed
+    Cover both cases for standalone and parent-owned audits. If the caller
+    requested purity checks and the stop leaves them pending, retain the
+    completed conceptual sample and its coverage but report the whole audit
+    incomplete. Reflect that in the report, JSON and parent's resume advice.
+    Preserve the requested purity option in safe continuation guidance and
+    the existing budget-stop exit convention. Preserve completed
     findings and edits, and use the time-budget exit behavior, including exit 1 with
     --fail-on-findings. An unfinished sample must not qualify as a completed audit. Once a stop
     is honored, finalization uses only completed work and starts neither a
@@ -310,14 +320,18 @@ headless.
   The checkout's standard manifest is the ownership source across discovery
   views. An alternate view can use the request only when its resolved plan
   matches the single manifest owner. A new create may reserve a safe,
-  unused slug under the checkout lock when the standard manifest is readable.
+  unused slug under the checkout lock only when it will publish through the
+  readable standard manifest. A new plan in an alternate publication view
+  cannot reserve a path.
   If ownership cannot be established, warn and leave the request path untouched.
   JSON stdout keeps its existing payload.
 - It is honored at the next round boundary: the round in progress finishes, edits
   are kept, and the summary explains how to resume. Reason `stop_requested`; exit
   codes follow `time_budget_exceeded`. A successful audit that naturally
   finishes at the stop boundary keeps the verdict established by its
-  completed evidence.
+  completed evidence when all requested audit work is complete. If requested
+  purity work remains, preserve the conceptual evidence and report an
+  incomplete whole audit.
 - A stop ends the whole command at that successful boundary, even when the
   round would finish naturally. Actual failures retain their existing outcome.
   A merge fold and its first merged detail body form one unit once the fold starts.
@@ -422,6 +436,9 @@ a merge whose folded member occupies the merged body's canonical path.
   completed bodies receive manual guidance without an executable resume command.
 - Case-equivalent stop paths are not cleared or consumed by either plan.
   Disjoint discovery views cannot claim the same path for different plans.
+  A new alternate-manifest create does not claim a path.
+- A stop with requested purity work outstanding keeps the conceptual sample
+  and reports an incomplete whole audit in text and JSON.
 - A `changelog.d` fragment names the change.
 
 ## Deferred
