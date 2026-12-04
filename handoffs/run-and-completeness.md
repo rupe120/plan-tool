@@ -794,7 +794,7 @@ revisions 1 and 2.
 | Seeds | `docs/implementation-plans/plan-seeds/iteration-0{1..5}-*.md` (PR #367, merged) |
 | Current part | 01, `--json` audit runs save a final report: `docs/implementation-plans/2-iteration-01-record-audit-runs.md` (plan PR #369, merged) |
 | Branch | `feat/iteration-01-record-audit-runs`, local and not pushed |
-| State | Part 01 review converged locally. Publication awaits owner approval. |
+| State | Part 01 implementation is merged and swept locally. Part 02 is at the bare-plan gate. |
 
 ### Part 01 progress
 
@@ -808,9 +808,29 @@ revisions 1 and 2.
 
 ### Next actions
 
-1. Get owner approval to push and open the implementation PR.
-2. Run `plan-tool --backend codex sweep` after the merge.
-3. Parts 02–05 in order. Use Codex for plan-tool executions. Run `create` and both audit gates for each only after the part it builds on has shipped.
+Part 01 implementation PR #370 merges at `12e373cb5`. The targeted Codex-selected
+sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
+
+### Part 02 pickup
+
+- Codex creates and registers `docs/implementation-plans/2-iteration-02-audit-trend.md`
+  on `plan/iteration-02-audit-trend`. The plan branch and archive commit are local.
+- Bare gate command: `plan-tool --backend codex --model gpt-6.2-sol completeness-audit iteration-02-audit-trend --iterate --commit --audit-passes 1 -y`.
+  The seventh report is `docs/implementation-plans/plan-details/iteration-02-audit-trend/reports/20261204-163014-completeness.md`.
+  Detail coverage is **0 of 3**, audit coverage is confirmed, and the result
+  is awaiting human action with one HIGH conceptual correctness finding.
+- Passes 5–7 move from replay population and history readability, to replay
+  qualification plus text revision identity and guidance, to the remaining
+  replay provenance seam. The latest finding is triggered by the correction
+  that prevents saved replay evidence from gaining qualification. It exposes
+  a conflict with the existing rule to preserve final report writes.
+- Before authoring details, settle whether the trend uses each final audit's
+  existing persisted qualification, including finals recorded after iterative
+  reuse, or requires provenance that survives a new final. The former keeps
+  Part 02 within its existing write boundary. The latter needs a separate
+  decision about extending persisted evidence.
+- Use Codex for plan-tool executions and keep Parts 02–05 in order. Start
+  each part only after the part it builds on ships.
 
 ### Settled decisions (do not reopen)
 
