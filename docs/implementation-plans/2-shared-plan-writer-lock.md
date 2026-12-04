@@ -20,6 +20,9 @@ steps:
   - plan_tool/locator.py
   - plan_tool/cli/review_cmd.py
   - plan_tool/cli/data_contract_cmd.py
+  - plan_tool/cli/jira_cmd.py
+  - plan_tool/detail.py
+  - plan_tool/jira.py
   - tests/cli/test_app_lock.py
   complexity: high
   change_type: feature
@@ -40,6 +43,12 @@ steps:
     refusal before any annotation or contract edit.
     Preserve the existing detail and plan rewrites, orphan archiving, split and merge
     renames and rollback, report and sidecar replacement, and PID-checked marker removal.
+    Protect the actual checkout endpoints of split and merge detail moves and
+    orphan archives, including nested checkouts, through nested authoring and
+    rollback. Jira export also protects the checkouts of any permitted story
+    or companion output that can replace a Git-backed plan. Keep the existing
+    Jira ownership checks and refuse before either output changes. Test held
+    markers separately at the detail and Jira destinations.
     Run those writes only after the marker is held, and hold it through nested audits
     and final commits. In class-marked CLI integration tests, prove contention in
     both directions with the same plan, refusal before any plan or artifact change,
@@ -73,7 +82,10 @@ steps:
     marker, and hold both through lesson append. For single-step and all-step
     run --archive, acquire the markers for both archive endpoints before
     preferences, execution, or other writes. Test refusal on a held destination
-    marker in both modes. Plans in different checkouts
+    marker in both modes. If run preflight can switch branches, named and
+    picker routes hold the marker for the checkout Git will switch before
+    invoking Git. Verify that a held marker keeps the branch, preferences,
+    and plan untouched. Plans in different checkouts
     that point at the same file contend on its marker. Test that a held checkout marker stops the picker and confirmed
     gate-writing routes before their writes, and that the marker stays held through
     a successful run's final write or commit.
