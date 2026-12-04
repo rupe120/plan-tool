@@ -21,7 +21,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md
-  status: current
+  status: done
   description: Build the revision trend beside the saved-report history reader. The
     smallest proof is one ordinary completeness-audit with a saved final for an earlier
     revision. Show both sets of severity counts, end with the current revision, and
@@ -37,8 +37,8 @@ steps:
     place it last. Use the same finding kinds and dispositions as the final sidecar
     for saved and current counts, including when no sidecar is written. Mark incomplete
     and budget-limited results. Use the owning final's recorded qualification for
-    the three-result threshold, even if saved diagnostic coverage disagrees. A
-    saved or live result whose audited revision is not confirmed current at finalization
+    the three-result threshold, even if saved diagnostic coverage disagrees. A saved
+    or live result whose audited revision is not confirmed current at finalization
     shows unavailable counts and does not advance that threshold. When evidence is
     missing, show unavailable counts where appropriate and never infer a zero or count
     an unidentified revision. A historical Markdown-only artifact has no trusted stage
@@ -75,6 +75,7 @@ steps:
   depends_on_notes:
     1: Provides the stage-specific severity counts and outlook for both renderers.
   detail: docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md
+  status: current
   description: Read the prior trend history before attempting the final report save,
     so the current invocation enters the trend only from its in-memory result. Show
     the trend when finalization returns an audit result. Pass the current run's sampled
@@ -85,21 +86,22 @@ steps:
     qualification. Current checks still drive the existing audit verdict. Share the
     final sidecar's finding selection and dispositions so live and saved counts agree.
     A disk reload alone misses audit-only reuse and runs whose sidecar is withheld
-    or cannot be written. Print the counts and outlook after the human-readable audit result and before
-    any optional commit message and add them to the existing single --json payload. Preserve the current
-    Markdown and findings-sidecar writes, filename reservation, checkpoint lifecycle,
-    plan edits, and optional commit, including the reuse skip and terminal plan-quota
-    withholding. The trend adds no writes, model calls, prompts, per-round output,
-    or input to gates or exit codes. Keep edit_drift and the convergence command unchanged.
-    Extend the existing class-marked CLI integration coverage for iterate and non-iterate
-    runs in text and JSON, including replay, incomplete and mixed-revision output,
-    a single current row on a terminal plan-quota stop, unsampled results, quota stops
-    both before and after a usable sample, mixed conforming and malformed passes,
-    unavailable or partial history, including an existing non-directory report location,
-    replay with differing current checks or a revision that changes during replay,
-    context-only edits, and unchanged next steps, halt, and --fail-on-findings results.
-    A report error that already ends the command keeps its existing behavior, as do
-    errors from the earlier audit-reuse lookup.
+    or cannot be written. Print the counts and outlook after the human-readable audit
+    result and before any optional commit message and add them to the existing single
+    --json payload. Preserve the current Markdown and findings-sidecar writes, filename
+    reservation, checkpoint lifecycle, plan edits, and optional commit, including
+    the reuse skip and terminal plan-quota withholding. The trend adds no writes,
+    model calls, prompts, per-round output, or input to gates or exit codes. Keep
+    edit_drift and the convergence command unchanged. Extend the existing class-marked
+    CLI integration coverage for iterate and non-iterate runs in text and JSON, including
+    replay, incomplete and mixed-revision output, a single current row on a terminal
+    plan-quota stop, unsampled results, quota stops both before and after a usable
+    sample, mixed conforming and malformed passes, unavailable or partial history,
+    including an existing non-directory report location, replay with differing current
+    checks or a revision that changes during replay, context-only edits, and unchanged
+    next steps, halt, and --fail-on-findings results. A report error that already
+    ends the command keeps its existing behavior, as do errors from the earlier audit-reuse
+    lookup.
 - id: 3
   intent: Help readers interpret the trend and decide whether to audit another revision.
   files:
