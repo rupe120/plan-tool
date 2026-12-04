@@ -20,6 +20,7 @@ steps:
   - tests/test_convergence_diagnosis.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md
   status: current
   description: Build the revision trend beside the saved-report history reader. The
     smallest proof is one ordinary completeness-audit with a saved final for an earlier
@@ -28,42 +29,38 @@ steps:
     Reuse the existing saved-review loader, final-role check, and within-report open-finding
     rule. Add a trend-specific calculation because normalized history drops coverage
     and the full revision identity, and the existing convergence summary collapses
-    by finding IDs. Within the sampled stage, use the plan and detail digests
-    as the revision key, matching the existing audit round number's text identity.
-    Context-only changes can require a new audit but do not add a trend revision.
-    Keep the latest result for each revision and order the retained historical
-    results by their report time, oldest first. Let the current result replace
-    its saved counterpart and always place it last. Use the
-    same finding kinds and dispositions as the final sidecar for saved and
-    current counts, including when no sidecar is written. Mark incomplete
-    and budget-limited results and exclude them from the three-result threshold.
-    A saved or live result whose audited revision is not confirmed current at
-    finalization shows unavailable counts and does not advance that threshold. When
-    evidence is missing, show unavailable counts where appropriate and never infer
-    a zero or count an unidentified revision. A historical Markdown-only artifact
-    has no trusted stage or revision and stays outside the series and threshold.
-    A live terminal plan-quota run can still appear from the in-memory result.
-    Use the history from before the final report save and
-    append the current result from memory. Without a sampled stage and revision,
-    show only the current unavailable row and count zero revisions.
-    If history cannot be enumerated, mark it unavailable and use the current
-    result. If an enumerated historical completeness sidecar is unreadable,
-    mark history partial and retain the eligible readable rows. Distinguish
-    a missing reports directory from an existing location that cannot be
-    enumerated in the trend reader, preserving other readers' behavior.
-    Pick converged only from the current run's clean or advisory-only headline, then
-    too-early below three counted revisions, then open. The outlook supplies
-    context for the existing verdict's next action. Audit-only replay counts
-    the selected saved audit's full finding set with its saved dispositions.
-    Use the qualification on the final report that owns each row. An iterative
-    replay that produces a new final uses that final's qualification. An
-    audit-only replay that writes no final uses the selected saved report.
-    If the live freshness check fails, the current replay row shows
-    unavailable counts and is excluded from the threshold.
-    Add unit tests for all three
-    outlooks, repeated and replayed revisions, retained report order (history
-    A, B, A plus current C yields B, A, C), equal counts on distinct revisions,
-    stage separation, mixed-revision finalization, and missing or incomplete evidence.
+    by finding IDs. Within the sampled stage, use the plan and detail digests as the
+    revision key, matching the existing audit round number's text identity. Context-only
+    changes can require a new audit but do not add a trend revision. Keep the latest
+    result for each revision and order the retained historical results by their report
+    time, oldest first. Let the current result replace its saved counterpart and always
+    place it last. Use the same finding kinds and dispositions as the final sidecar
+    for saved and current counts, including when no sidecar is written. Mark incomplete
+    and budget-limited results and exclude them from the three-result threshold. A
+    saved or live result whose audited revision is not confirmed current at finalization
+    shows unavailable counts and does not advance that threshold. When evidence is
+    missing, show unavailable counts where appropriate and never infer a zero or count
+    an unidentified revision. A historical Markdown-only artifact has no trusted stage
+    or revision and stays outside the series and threshold. A live terminal plan-quota
+    run can still appear from the in-memory result. Use the history from before the
+    final report save and append the current result from memory. Without a sampled
+    stage and revision, show only the current unavailable row and count zero revisions.
+    If history cannot be enumerated, mark it unavailable and use the current result.
+    If an enumerated historical completeness sidecar is unreadable, mark history partial
+    and retain the eligible readable rows. Distinguish a missing reports directory
+    from an existing location that cannot be enumerated in the trend reader, preserving
+    other readers' behavior. Pick converged only from the current run's clean or advisory-only
+    headline, then too-early below three counted revisions, then open. The outlook
+    supplies context for the existing verdict's next action. Audit-only replay counts
+    the selected saved audit's full finding set with its saved dispositions. Use the
+    qualification on the final report that owns each row. An iterative replay that
+    produces a new final uses that final's qualification. An audit-only replay that
+    writes no final uses the selected saved report. If the live freshness check fails,
+    the current replay row shows unavailable counts and is excluded from the threshold.
+    Add unit tests for all three outlooks, repeated and replayed revisions, retained
+    report order (history A, B, A plus current C yields B, A, C), equal counts on
+    distinct revisions, stage separation, mixed-revision finalization, and missing
+    or incomplete evidence.
 - id: 2
   intent: Give operators and scripts the same trend when an audit finishes.
   files:
@@ -77,16 +74,14 @@ steps:
   depends_on_notes:
     1: Provides the stage-specific severity counts and outlook for both renderers.
   description: Read the prior trend history before attempting the final report save,
-    so the current invocation enters the trend only from its in-memory result.
-    Show the trend when finalization returns an audit result. Pass the current run's
-    sampled revision, stage, coverage, revision status, final finding set, and
-    existing headline directly to the calculation. For audit-only replay,
-    project stage, counts and qualification from the selected saved report.
-    If its stage is absent, show only the unavailable current row. For an
-    iterative replay, use the new final's existing qualification.
-    Current checks still drive
-    the existing audit verdict. Share the final
-    sidecar's finding selection and dispositions so live and saved counts agree.
+    so the current invocation enters the trend only from its in-memory result. Show
+    the trend when finalization returns an audit result. Pass the current run's sampled
+    revision, stage, coverage, revision status, final finding set, and existing headline
+    directly to the calculation. For audit-only replay, project stage, counts and
+    qualification from the selected saved report. If its stage is absent, show only
+    the unavailable current row. For an iterative replay, use the new final's existing
+    qualification. Current checks still drive the existing audit verdict. Share the
+    final sidecar's finding selection and dispositions so live and saved counts agree.
     A disk reload alone misses audit-only reuse and runs whose sidecar is withheld
     or cannot be written. Print the counts and outlook at the end of the human-readable
     output and add them to the existing single --json payload. Preserve the current
@@ -96,15 +91,13 @@ steps:
     or input to gates or exit codes. Keep edit_drift and the convergence command unchanged.
     Extend the existing class-marked CLI integration coverage for iterate and non-iterate
     runs in text and JSON, including replay, incomplete and mixed-revision output,
-    a single current row on a terminal plan-quota stop, unsampled results,
-    quota stops both before and after a usable sample, mixed conforming and
-    malformed passes, unavailable or partial
-    history, including an existing non-directory report
-    location, replay with differing current checks
-    or a revision that changes during replay, context-only edits,
-    and unchanged next steps, halt, and --fail-on-findings results. A report error that already
-    ends the command keeps its existing behavior, as do errors from the
-    earlier audit-reuse lookup.
+    a single current row on a terminal plan-quota stop, unsampled results, quota stops
+    both before and after a usable sample, mixed conforming and malformed passes,
+    unavailable or partial history, including an existing non-directory report location,
+    replay with differing current checks or a revision that changes during replay,
+    context-only edits, and unchanged next steps, halt, and --fail-on-findings results.
+    A report error that already ends the command keeps its existing behavior, as do
+    errors from the earlier audit-reuse lookup.
 - id: 3
   intent: Help readers interpret the trend and decide whether to audit another revision.
   files:
@@ -116,20 +109,17 @@ steps:
   depends_on:
   - 2
   description: Update the audit how-to with the text and JSON output, what counts
-    as a distinct revision and how incomplete, stale, or unavailable evidence
-    appears, including partial versus unavailable history, the unavailable row
-    for an unsampled invocation, when an incomplete result shows counts,
-    the boundary of the trend-history fallback, and why
-    historical reports without attributable evidence
-    do not appear as revision rows. Explain that the existing audit verdict
-    determines the next action for too-early and open. Preserve its
-    distinction between retries and stops that require a correction first.
-    Explain which final report supplies qualification for each replay mode,
-    why a legacy replay without a recorded stage shows unavailable counts,
-    and how a failed live freshness check affects the current replay row.
-    Explain that counts alone cannot identify
-    a recurring finding. Add the changelog fragment and verify the guide against the
-    landed output and JSON keys.
+    as a distinct revision and how incomplete, stale, or unavailable evidence appears,
+    including partial versus unavailable history, the unavailable row for an unsampled
+    invocation, when an incomplete result shows counts, the boundary of the trend-history
+    fallback, and why historical reports without attributable evidence do not appear
+    as revision rows. Explain that the existing audit verdict determines the next
+    action for too-early and open. Preserve its distinction between retries and stops
+    that require a correction first. Explain which final report supplies qualification
+    for each replay mode, why a legacy replay without a recorded stage shows unavailable
+    counts, and how a failed live freshness check affects the current replay row.
+    Explain that counts alone cannot identify a recurring finding. Add the changelog
+    fragment and verify the guide against the landed output and JSON keys.
 ---
 # Iteration 02 Audit Trend
 
