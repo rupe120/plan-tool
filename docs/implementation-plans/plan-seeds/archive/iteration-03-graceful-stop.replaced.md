@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-iteration-03-graceful-stop.md`.
+> Preserved here for history; do not edit.
+
 # Graceful stop
 
 ## Outcome

@@ -1,0 +1,27 @@
+{
+  "plan_slug": "iteration-03-graceful-stop",
+  "grounded_at": "2026-12-04T18:37:25Z",
+  "plan_fingerprint": "08ea0d32fbd116bb351588ed84ccf0fb61c78428ce369ec31ec2dc3a8fb965b9",
+  "code_fingerprint": {
+    "docs/ITERATION.md": "e0d653fb3828bc75bbd304a4d0c82716b03e26c566bb2c91c196fc3fc6987152",
+    "plan_tool/cli/authoring.py": "ed34eff4a5664883375d84b863c3c9eb131af356be1bc25fb6a2052bbbf70151",
+    "plan_tool/cli/commit_footprint.py": "1850ada05747e250fecbca0982ffbc5bd3a6315e165e6b84ebc4afac9eb35ed8",
+    "plan_tool/cli/completeness_cmd.py": "af4f994f7aa1fb3552bc014b0f63cad3d1ad6789e6b26efa764296144b46f628",
+    "plan_tool/cli/completeness_phases.py": "db72dc11432c4de9f584ab7806053817e1e0232a90ba6737684d2ce31dcd0194",
+    "plan_tool/cli/gitcommit.py": "1e5f70cf75257aa6d754e15514cd1ba0858559eca2d3a965998aecc5ad9012f2",
+    "plan_tool/convergence.py": "2399280ac70d66ba62885e6ea5507bfc96c07ab8fae0c7ad28ee87bcb602488f",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/detail.py": "dfbb78259bb8e98bc08f5c8904c770f194221d804f7dd9e0e305bb8d28615c77",
+    "plan_tool/review.py": "98009417f1d5a36f125114fe9acc88efce09b03c13882665c8c0ff767ddc1bc1",
+    "tests/cli/test_authoring_cmds.py": "4c070911c8b0ef2c6255b54205c69018d7cd76d4d273771153f8c1d856a15074",
+    "tests/cli/test_commit_footprint.py": "e79db8a030e7dc88c3ae36e9c7029a3bcc1bcfde31b22d42fee2b18114fe6528",
+    "tests/cli/test_completeness_cmd.py": "7ffdfa8bd2b92a6d39021eeaa0da1784f7b01b0660e0c3a8283e62a3e2b80c96",
+    "tests/cli/test_gitcommit.py": "272f86b5e6d080a22eff151f78ae10d9acf38958af0fb85f6d92612177a40768",
+    "tests/test_convergence.py": "00fc0421fb93284625910911c92417f4d08122daa03b60bc246f20819e4c0cbb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72",
+    "tests/test_detail.py": "778457bb36d8d0e03215fa2ad06d6b8a7b1911870bc54c76c981fb30ee0f83a5",
+    "tests/test_review.py": "474e39126e02dfef1c949808b1f908fb9bc657a80cf8a9fc91ebda2919d48396"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}
