@@ -40,6 +40,8 @@ Produce an ordered series of open-finding counts by severity, ending with the cu
 
 ## Implementation
 
+For threshold eligibility, use the owning final's recorded qualification. Coverage diagnostics establish whether counts can be displayed and describe incomplete results. When readable legacy metadata disagrees, do not recalculate or override an authoritative recorded final status from the diagnostic coverage fields. The existing live freshness check still applies to audit-only replay.
+
 A readable final completeness sidecar can supply a historical row without a Markdown companion when its recorded evidence qualifies. The Markdown file supplies no trend inputs, consistent with the existing distinct-revision counter. Test a qualifying sidecar without a Markdown companion.
 
 For equal recorded report times, use the sidecar filename in ascending lexical order as the secondary key. Use the same ordering to choose the latest final and to order the retained historical rows. Test that equal times with different filenames and findings select the same final regardless of inventory order.
@@ -83,7 +85,7 @@ Add these cases in `tests/test_convergence_diagnosis.py`. Every case must be gre
 
 ## Acceptance criteria
 
-- A malformed sidecar with a non-scalar version leaves readable rows intact and marks history partial.
+- A malformed sidecar with a list-valued sampler lifecycle leaves readable rows intact and marks history partial. The existing batch loader catches only ReviewLoadError, which does not cover that TypeError.
 
 - A final with an invalid timestamp cannot replace a dated historical final for the same revision.
 
