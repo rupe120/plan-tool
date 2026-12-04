@@ -254,6 +254,8 @@ exit codes are unchanged.
 
 ## Acceptance criteria
 
+- An attributable row with a recorded current, confirmed final counts toward the threshold even when missing usable-sample metadata makes its severity counts unavailable. Audit-only replay remains subject to the live freshness check.
+
 - The text trend follows the audit result and precedes any optional commit message.
 - Every `completeness-audit` invocation that returns an audit result shows the trend
   and outlook, with or without `--iterate` and `--json`. Existing non-trend failures, including report, reuse, and console advisory
