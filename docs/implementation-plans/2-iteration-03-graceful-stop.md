@@ -164,7 +164,11 @@ steps:
     Its one-shot bodies finish at their existing body boundaries and share
     the same request with the tail. A request at
     a round or step boundary leaves the active body's durable write, pointer update,
-    checkpoint bookkeeping, and eligible per-step commit intact. It skips remaining
+    checkpoint bookkeeping, and eligible per-step commit intact. Adopt an
+    unreferenced body and write its pointer only when its own target starts,
+    after the stop check. Test that a later target's adoptable body and unset
+    pointer are untouched when the batch stops after its first target.
+    It skips remaining
     steps, deferred split authoring, and any automatic completeness audit that has
     yet to start. An honored detail-round stop also ends optional lesson
     capture for that invocation before it can call the model. Keep the normal
@@ -173,8 +177,9 @@ steps:
     stop summary for explicit split review on the saved plan. A completeness
     audit can refresh findings but does not continue an unstarted split.
     Pass the same state through replacement authoring after both deferred
-    and in-round splits. Respect stops after a replacement round and
-    between replacement bodies. When a split is already published, resume
+    and in-round splits. Respect stops after each split publication before another split or
+    replacement body starts, after a replacement round, and between
+    replacement bodies. When a split is already published, resume
     only its unfinished bodies using the saved plan's current numbering.
     Test both split paths with a stop during the first replacement.
     Pass the same request into a tail audit that does start, since the
@@ -222,7 +227,8 @@ steps:
     or touches stop request state. One-shot and --no-detail writes do not own a
     stop request. Exercise an overlapping --no-detail writer. Test refusal of an overlapping command while an active request exists.
     Both commands check after validation and before their first rewrite or
-    file migration. Split also checks at the end of each detail round and between replacement detail files. Merge's last pre-fold check is before the first downstream file move.
+    file migration. Split also checks immediately after successful split publication before the first replacement
+    call, at the end of each detail round, and between replacement detail files. Merge's last pre-fold check is before the first downstream file move.
     Once that migration or the fold starts, complete the first merged detail body
     with every folded member as input, and preserve normal cleanup for completed
     work. This is one authoring unit. Check at its successful boundary before
@@ -294,6 +300,9 @@ headless.
 - A stop ends the whole command at that successful boundary, even when the
   round would finish naturally. Actual failures retain their existing outcome.
   A merge fold and its first merged detail body form one unit once the fold starts.
+  Successful split publication is a boundary before any later split or body
+  authoring, including splits published by detail. Pointer adoption belongs
+  to its detail target, after the target's stop check.
   When the request is honored, any remaining authoring or automatic audit belongs
   to a later invocation. Before a structural rewrite, continue with the
   original command. A create that produces only a split proposal keeps its
