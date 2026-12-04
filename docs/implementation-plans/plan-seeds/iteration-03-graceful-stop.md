@@ -28,17 +28,18 @@ headless.
 - It is honored at the next round boundary: the round in progress finishes, edits
   are kept, the summary and resume command print. Reason `stop_requested`; exit
   codes follow `time_budget_exceeded`.
-- It ends the whole command, including remaining `detail` steps.
-- A leftover request is cleared once, at command entry before any model call, so
-  a later request is honored even before the first loop or between steps.
-- The file is ignored runtime state: it never blocks a `--commit` gate and is
-  never committed.
+- It ends the whole command, including remaining `detail` steps and follow-on
+  audits.
+- A request made at any time after the path is printed is honored. One left over
+  from an earlier command is not.
+- A request is consumed when honored, and never blocks or enters a commit.
 - Applies to `create`, `detail --iterate`, `completeness-audit --iterate`,
   `split` and `merge`.
 
 ## In scope
 
-The stop decision, those loops, runtime-state patterns and `docs/ITERATION.md`.
+The stop decision, those loops, commit handling of the request and
+`docs/ITERATION.md`.
 
 ## Out of scope
 
@@ -75,9 +76,8 @@ Do not ask for interrupting a model call in progress.
 
 ## Testing
 
-With stubbed invokers and no terminal: a request during a round ends after it
-with edits kept; one made before the first loop or between `detail` steps is
-honored; a leftover is not; a pending file does not block `--commit`.
+A headless caller stops each listed command between rounds and between steps,
+keeps the edits, and no commit refuses on or includes the request.
 
 ## Acceptance criteria
 
@@ -95,5 +95,5 @@ File anything outside this fence in `BACKLOG.md` or `BUG_BACKLOG.md`.
 ## References
 
 - `plan_tool/convergence.py`: `should_continue`.
-- `plan_tool/cli/commit_footprint.py`: `RUNTIME_STATE_PATTERNS`.
+- `plan_tool/cli/commit_footprint.py`: what `--commit` includes.
 - `docs/ITERATION.md`.

@@ -31,7 +31,7 @@ Settled by the owner: no default round cap, no pause or prompt.
   `merge` follow these rules. No loop is left uncapped under the old rule.
 - `--max-stall-rounds 0` removes the guarantee, so the `no_progress` resume hint
   pairs it with an explicit cap.
-- The reconcile loop keeps its cap and old stall rule.
+- The reconcile loop is untouched.
 
 ## In scope
 
@@ -76,9 +76,8 @@ Do not ask for a new limit to replace the cap.
 
 ## Testing
 
-With stubbed invokers: each loop passes three rounds while the lowest count
-falls; an oscillating count ends with `no_progress`; an explicit cap stops as
-today; reconcile is unchanged.
+A loop that keeps improving passes three rounds, an oscillating one still ends,
+and an explicit cap behaves as today.
 
 ## Acceptance criteria
 

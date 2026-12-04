@@ -23,11 +23,8 @@ recurring findings. It depends on nothing.
 
 Settled by the owner on 2026-12-04: `--json` runs write report files.
 
-- Same report, same location, same conditions for withholding it as a run without
-  `--json`.
+- A `--json` run records exactly what the same run without `--json` records.
 - Stdout stays the JSON payload alone.
-- A failed report write does not change the payload or the exit code beyond what
-  the same failure does without `--json`.
 
 ## In scope
 
@@ -62,14 +59,13 @@ Do not ask for new report content.
 
 ## Risks
 
-- A caller that relies on `--json` leaving the tree untouched now sees new files,
-  which can fail a later clean-tree gate.
+- A caller sees a final report file that `--json` did not write before, which can
+  fail a later clean-tree gate.
 
 ## Testing
 
-With stubbed invokers: a `--json` run saves one report equal in findings to the
-run without `--json`; stdout parses as JSON; a withheld report stays withheld;
-exit code matches.
+A `--json` run leaves the same findings in the history as the same run without
+it, and its payload and exit code are unchanged.
 
 ## Acceptance criteria
 

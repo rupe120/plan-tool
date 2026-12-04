@@ -3,7 +3,7 @@
 ## Outcome
 
 Every `completeness-audit` run ends by showing findings by severity across the
-plan's audit runs and whether another run is worth making.
+plan's audited revisions and whether another run is worth making.
 
 ## Problem statement
 
@@ -15,7 +15,7 @@ three or more runs (`convergence_diagnosis.py:_series_verdict`).
 
 ## Overview
 
-One computation over saved final reports prints counts per run and an outlook,
+One computation over saved final reports prints counts per audited revision and an outlook,
 and adds both to `--json`.
 
 This is part 2 of 5 in the ordered `iteration` group: 01 record every audit
@@ -26,24 +26,22 @@ recurring findings. It builds on 01.
 
 Settled by the owner: no pause or prompt, no model call, works headless.
 
-- **Series.** The plan's saved final reports for the stage just audited, then the
-  current run, which is always the latest result. Bare and detail are separate.
-  Each report is one result; identical findings are not merged. A reused audit is
-  not added a second time.
-- **Counts.** Per result, open findings by severity where one is carried. Saved
-  and current results count the same finding kinds: those a saved report holds.
-  Open means not closed or deferred as that result records it.
+- **Series.** One result per audited plan revision, for the stage just audited,
+  ending with the current run. Bare and detail are separate. Replaying or
+  repeating an audit of unchanged text adds no result.
+- **Counts.** Per result, open findings by severity, counting the same kinds of
+  finding for saved and current results.
 - **Incomplete or budget-limited results** are shown and marked, and do not count
   toward the three-result window.
 - **Outlook**, first match wins:
 
   | Value | When | What the operator does next |
   | --- | --- | --- |
-  | `converged` | The run's own verdict certifies it: qualified, current, `has_blocking_findings` false | Stop |
-  | `too-early` | Fewer than three counted results | Run another |
+  | `converged` | The run's own headline is `clean` or `advisory-only` | Stop |
+  | `too-early` | Fewer than three counted results | Apply fixes and audit the new revision |
   | `open` | Anything else | Judge from the counts |
 
-- `converged` is taken from the run's verdict and never recomputed.
+- `converged` is taken from the run's headline and never recomputed.
 - The existing `edit_drift` advisory is left as it is.
 
 ## In scope
@@ -84,20 +82,19 @@ Do not ask for finding identity or a judgment of the outlook's accuracy.
 ## Risks
 
 - Counts alone cannot show that one finding is stuck.
+- Repeated audits of unchanged text never reach three results.
 
 ## Testing
 
-With fixture reports and stubbed invokers: each value; a run with an open
-blocker, a stale revision or a halt is not `converged`; one stage only; the
-current run is latest; a reused audit counts once; an incomplete result does not
-count; the outlook still prints when the end-of-run commit fails; exit codes and
-gates are unchanged.
+Each outlook value is reachable; a run the tool itself does not certify never
+reads `converged`; repeats of one revision do not advance the series; gates and
+exit codes are unchanged.
 
 ## Acceptance criteria
 
 - Every `completeness-audit` run ends with counts and an outlook, with or without
   `--iterate` and `--json`.
-- `converged` appears only when the run's own verdict certifies it.
+- `converged` appears only when the run's own headline certifies it.
 - A `changelog.d` fragment names the change.
 
 ## Deferred

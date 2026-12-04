@@ -20,8 +20,8 @@ recurring findings. It builds on 02.
 
 ## Architecture
 
-- **Same finding** means the same finding id (`review.py:_make_rec_id`, from
-  step, source and anchor). A reworded anchor reads as new. No new matcher.
+- **Same finding** means the same finding id (`review.py:_make_rec_id`). No new
+  matcher.
 - Matching is between adjacent counted results. Incomplete or budget-limited
   results mark nothing resolved.
 - A finding declined in an earlier report stays closed when the same id returns.
@@ -62,13 +62,13 @@ Do not ask for matching reworded findings.
 
 ## Risks
 
-- Reworded findings read as new, so `recurring` can under-report.
+- A finding given a new id reads as new, and a model can reuse an id for a
+  different finding, so `recurring` can under- or over-report.
 
 ## Testing
 
-With fixture reports: new, recurring and resolved counts by id; two findings on
-one step stay distinct; three identical audits read `recurring`; a declined id
-stays closed; an incomplete result resolves nothing.
+A finding that survives three revisions reads `recurring`, a declined one stays
+closed, and gates are unchanged.
 
 ## Acceptance criteria
 
