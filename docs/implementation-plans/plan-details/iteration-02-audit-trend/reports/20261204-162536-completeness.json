@@ -1,0 +1,132 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-02-audit-trend",
+  "plan_path": "docs/implementation-plans/2-iteration-02-audit-trend.md",
+  "created_at": "2026-12-04T16:25:36Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "18058677f0a638879683d38582d2129352cae723dc5f77bd05fe671ec7ba3c8c",
+  "code_fingerprint": {
+    "docs/how-to/pipeline/audit.md": "a364c8fe3d2f3322d3e429f5f226e883b71e43a9d71774a111c326bf90deba92",
+    "plan_tool/cli/completeness_cmd.py": "53ee9f6724e5010ed5acb60e33ee7db4e2f4af2d65695aa4e7f46a8dc879d8d9",
+    "plan_tool/cli/completeness_phases.py": "e882e458d8b627703adae4160dfe5d93f6818dc37fc6617bbcc48da2e39807a9",
+    "plan_tool/convergence_diagnosis.py": "5b4841635782b23f6d9ab1e9fe1740d4a832e76f333186c074e08fddcc3af4e9",
+    "tests/cli/test_completeness_cmd.py": "68304780a8022874827cecc36d6e8e850eefd3e764586024c0500e45abe49e62",
+    "tests/test_convergence_diagnosis.py": "2a14a9d02c05727b954af212743097cd1820366f9859595be9a24a95ff50b086"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md": "142203fc160b44d5793be887faae745d903650d7282bb5cad3845ff85c4fe138",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md": "a2179e9fd347e9e8f6863f8d7a6f2a6d259d56d39d8bcf9289285d2a92bcf3e9",
+    "docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md": "be656f1e9c5eface34afaf1d6e9bcaa116ac8d1ab0b8ff2150b3f577271f1c88"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 02 Audit Trend\n\n`iteration-02-audit-trend` \u00b7 generated 2026-12-04T16:25:35Z \u00b7 mode: iterate \u00b7 round 4 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `18058677f0a638879683d38582d2129352cae723dc5f77bd05fe671ec7ba3c8c`\n- **Detail bundle digest:** `bfd83faf6437fbb75a6e6258f77c2d14f68cb90a745f1225254b959ab2dbaf70`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 3 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.50\n- **Satellite ratio:** 0.33\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk iteration-02-audit-trend  # optional interactive review of the saved findings\n\n- MEDIUM `[unsampled-current-row]` [confidence: limited]: The trend has no defined series when finalization returns an audit result without a sampled stage or revision. `plan_tool/cli/completeness_cmd.py:classify_qualified_audit_result` can return `not-sampled` with a null revision. Architecture \u2192 Series selects history for \u201cthe stage just audited,\u201d step 1 (Build the revision trend beside the saved-report history reader) forbids counting an unidentified revision, and step 2 (Read the prior trend history before attempting the final report save) still requires output. The Acceptance criteria require a Markdown-only current run to appear once. A reader could use the plan\u2019s stage at finalization to select history, or show only an unavailable current row. The two choices can yield different outlooks.\n  ```\n  Every `completeness-audit` invocation that returns an audit result shows the trend\n  and outlook, with or without `--iterate` and `--json`. A report error that already\n  ends the command retains its existing error and exit behavior.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): An audit that finishes without establishing what it sampled needs a defined trend so unrelated history cannot determine its outlook.\n  - Fix: Define the unsampled result across Architecture, steps 1 and 2, step 3\u2019s guide, and the Acceptance criteria as one current row with unavailable counts, no stage-matched history, and zero counted revisions.\n- MEDIUM `[open-finding-count-parity]` [confidence: limited]: Open-finding counts can change when a replay replaces its saved counterpart without changing the findings. Architecture \u2192 Counts requires open findings, and step 1 (Build the revision trend beside the saved-report history reader) reuses the existing within-report rule. That rule reads annotations in `plan_tool/convergence_diagnosis.py:_is_resolved_in_run`, but step 2 (Read the prior trend history before attempting the final report save) shares only the finding selection, and `plan_tool/cli/completeness_cmd.py:_accept_reuse` returns recommendations without saved annotations. A declined finding can therefore be excluded from the saved row and counted as open in the in-memory replacement.\n  - Fix: Define whether a replay preserves the reused audit\u2019s finding dispositions or uses the dispositions of the current result, and align the saved and live count rules plus the replay acceptance check with that choice.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 02 Audit Trend\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `18058677f0a638879683d38582d2129352cae723dc5f77bd05fe671ec7ba3c8c`\n- **Detail bundle digest:** `bfd83faf6437fbb75a6e6258f77c2d14f68cb90a745f1225254b959ab2dbaf70`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 3 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close the 2 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit iteration-02-audit-trend --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-c03affca",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The trend has no defined series when finalization returns an audit result without a sampled stage or revision. `plan_too",
+      "body": "The trend has no defined series when finalization returns an audit result without a sampled stage or revision. `plan_tool/cli/completeness_cmd.py:classify_qualified_audit_result` can return `not-sampled` with a null revision. Architecture \u2192 Series selects history for \u201cthe stage just audited,\u201d step 1 (Build the revision trend beside the saved-report history reader) forbids counting an unidentified revision, and step 2 (Read the prior trend history before attempting the final report save) still requires output. The Acceptance criteria require a Markdown-only current run to appear once. A reader could use the plan\u2019s stage at finalization to select history, or show only an unavailable current row. The two choices can yield different outlooks.\n  ```\n  Every `completeness-audit` invocation that returns an audit result shows the trend\n  and outlook, with or without `--iterate` and `--json`. A report error that already\n  ends the command retains its existing error and exit behavior.\n  ```",
+      "suggested_action": "Define the unsampled result across Architecture, steps 1 and 2, step 3\u2019s guide, and the Acceptance criteria as one current row with unavailable counts, no stage-matched history, and zero counted revisions.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "unsampled-current-row",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "An audit that finishes without establishing what it sampled needs a defined trend so unrelated history cannot determine its outlook."
+    },
+    {
+      "id": "plan-plan-correctness-91b6e6b7",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Open-finding counts can change when a replay replaces its saved counterpart without changing the findings. Architecture ",
+      "body": "Open-finding counts can change when a replay replaces its saved counterpart without changing the findings. Architecture \u2192 Counts requires open findings, and step 1 (Build the revision trend beside the saved-report history reader) reuses the existing within-report rule. That rule reads annotations in `plan_tool/convergence_diagnosis.py:_is_resolved_in_run`, but step 2 (Read the prior trend history before attempting the final report save) shares only the finding selection, and `plan_tool/cli/completeness_cmd.py:_accept_reuse` returns recommendations without saved annotations. A declined finding can therefore be excluded from the saved row and counted as open in the in-memory replacement.",
+      "suggested_action": "Define whether a replay preserves the reused audit\u2019s finding dispositions or uses the dispositions of the current result, and align the saved and live count rules plus the replay acceptance check with that choice.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "open-finding-count-parity",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "18058677f0a638879683d38582d2129352cae723dc5f77bd05fe671ec7ba3c8c",
+      "detail_bundle_digest": "bfd83faf6437fbb75a6e6258f77c2d14f68cb90a745f1225254b959ab2dbaf70",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/01-build-revision-trend-beside-saved.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/02-read-prior-trend-history-before.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-02-audit-trend/03-update-audit-how-text-json-output-what.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "004b9446ab51a32f66acecdbe98df0fd08c0b937cea271f9c781386e624121c8",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 3,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.5,
+    "satellite_ratio": 0.3333333333333333,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
