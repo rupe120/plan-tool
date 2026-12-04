@@ -42,6 +42,8 @@ Every `completeness-audit` invocation that returns an audit result shows open fi
 
 ## Implementation
 
+**Invocation boundary.** Compute and emit the trend only for a standalone `completeness-audit` invocation. The parent-owned completeness tails invoked by `detail`, `split`, and `merge` retain their existing presentation. Pass that distinction explicitly at the shared finalizer boundary.
+
 **Smallest proof.** Through the normal command, give a fresh audit one eligible prior final for a different revision of the same stage. With a current `awaiting-human-action` headline and usable evidence for both revisions, show the prior counts followed by exactly one current row and the `too-early` outlook. Verify that the final sidecar yields the same counts as the live row.
 
 **Foundational logic.** Project prior saved finals and one in-memory current result into a single trend at finalization.
@@ -75,6 +77,8 @@ Extend the class-marked integration coverage in `tests/cli/test_completeness_cmd
 All tests for this step must be green before the step is complete.
 
 ## Acceptance criteria
+
+- The shared authoring tails keep their current text output without trend lines.
 
 - Iterate and audit-only results end with a text trend or include the equivalent trend in the single JSON payload. Each trend has exactly one current row, even when no final sidecar is written.
 - Fresh and iterative replay rows use the new final’s evidence. Audit-only replay rows use the selected final’s evidence and the live freshness check. The current invocation’s headline determines the outlook in every mode.
