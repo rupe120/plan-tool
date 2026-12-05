@@ -38,7 +38,7 @@ steps:
     is in Git and the marker actually acquired is not that worktree''s Git marker,
     including the project-local fallback taken when Git metadata cannot be read. The
     check reads the marker actually held, whether newly acquired or reused from the
-    early lock, not a path computed before acquisition. A refusal or filesystem error from this later acquisition reaches the existing create preparation recovery with its cause in the diagnostic. Under the marker and before creating directories or claiming the file, recheck that the destination is still inside the selected project, with the existing outside-project diagnostic. The existing marker resolution is trusted otherwise; validating a
+    early lock, not a path computed before acquisition. A refusal or filesystem error from this later acquisition reaches the existing create preparation recovery with its cause in the diagnostic. Under the marker and before creating directories or claiming the file, recheck that the destination is still inside the selected project, with the existing outside-project diagnostic, which takes precedence over a checkout-ownership refusal. A filesystem error from any new check before the claim reaches the same preparation recovery with its cause. The existing marker resolution is trusted otherwise; validating a
     hand-edited or corrupted `.git` pointer is out of scope. The existing early project
     lock stays unchanged and first: its refusals behave as today, and this publication
     check adds to it after preparation, so output-directory validation and approved
@@ -157,7 +157,7 @@ publication is unchanged.
   before the first plan write until exit.
 - The marker actually held is what gets checked, and a refusal from the
   publication acquisition attempts the existing preparation recovery.
-- A filesystem error while acquiring the marker, or a destination redirected
+- A filesystem error while acquiring the marker or running a pre-claim check, or a destination redirected
   outside the selected project after preparation, refuses with no plan or
   registration written.
 - A held or unverifiable marker, or a destination in a checkout other than the selected project's, refuses before any plan write or registration
