@@ -51,11 +51,17 @@ steps:
     any existing plan entry the invocation proposes to archive, even with
     replacement approval. This includes slug collisions and source-chain or
     normalized cleanup targets. Skip and report any such link first found
-    during post-publication cleanup. Parent directory resolution still supplies
-    the actual checkout identity. Test refusal before any mutation with an
+    during post-publication cleanup. Bind each checked target to its
+    resolved parent and held checkout identity. Revalidate both before
+    publication or an archive write. Refuse before publication on a changed
+    identity and report a skipped cleanup if first detected in cleanup.
+    Test an output parent redirected to a different checkout. Test refusal before any mutation with an
     approved symlink replacement and with a dangling publication destination.
-    After approved ordinary archival, require the destination entry to be
-    clear before the first plan write. A failed or skipped pre-publication
+    Check all entry types at the exact destination before the first archive
+    move. Only an approved ordinary replacement may occupy it. Test a
+    directory appearing at the destination while a different-prefix plan
+    is approved for replacement. After archival, require the destination
+    entry to be clear before the first plan write. A failed or skipped pre-publication
     archive of any approved slug collision stops create before writing the
     plan, even when the exact destination is free. Report earlier successful moves and leave
     their manifest removals in place. Remove a stored registration only when
@@ -114,10 +120,12 @@ Reject live and dangling final symlinks at the publication destination and
 at every plan entry selected for archival. Check the original directory
 entry before resolving the final component, then verify the applicable
 targets under their markers before any publication or archive move. Skip
-and report a symlink first discovered during cleanup. Resolve parent
-directories normally to find the owning checkout.
+and report a symlink first discovered during cleanup. Bind targets to their
+resolved parents and held checkout identities. Changed identity causes
+pre-publication refusal or a reported cleanup skip.
 
-Require the destination entry to be absent before the first plan write.
+Before any archive, the exact destination must be absent or an approved
+ordinary replacement. Require the entry to be absent at the first plan write.
 Any failed or skipped approved slug-collision archive stops publication.
 Report earlier successful moves and leave their manifest removals in place. A failed or skipped move
 retains its plan registration. Hold the markers through publication,
@@ -193,7 +201,9 @@ the plan and archive paths before and after a refused publication.
 - A held marker, unapproved new or changed target, or live or dangling
   final symlink at a publication or planned archive target causes refusal
   before publication or archive moves. Preserve all affected entries,
-  including links and referents.
+  including links and referents. An unexpected occupied destination of any
+  entry type or a changed target parent or checkout also refuses before
+  publication or archival.
 - If any approved slug-collision archive fails or is skipped, including
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
   removals. The failed move retains its plan registration.
