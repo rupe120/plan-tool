@@ -32,7 +32,12 @@ steps:
     every confirmed replacement path, including existing Git-backed source
     or provenance plans that the file-backed route will archive after
     publication. Establish and lock those paths before publishing the new
-    plan. Implicit source-chain approval follows the identities and contents
+    plan. Apply the same approval and marker rule to an existing plan that
+    normalized-source collision recovery would displace. If it cannot be
+    included in the authorized set, preserve it and refuse the conflicting
+    publication or cleanup before that plan is changed. Test the recovery
+    route with a held marker and with an unchecked existing plan.
+    Implicit source-chain approval follows the identities and contents
     read at source intake. Recheck them under the held markers before
     publication and refuse if a source plan changes. Post-publication archival
     uses only the authorized, checked source plan targets. Skip a target
@@ -52,7 +57,10 @@ steps:
     either at the same filename, refuse before any publication or archival.
     Recheck the full existing slug-collision set under the markers, including
     unprefixed and other numeric-prefix filenames. Refuse a new collision even
-    when the predicted destination stays empty. Preserve the current ways to
+    when the predicted destination stays empty. Treat a dangling symlink
+    as an occupied destination entry. Refuse before mutation when it lacks
+    replacement approval. Test that neither link nor absent referent changes.
+    Preserve the current ways to
     grant approval. Test these cases after the competing writer has released
     its marker. Reuse _lock_selected_plan_checkout and the CLI's
     marker deduplication and exit-time release. Keep project locking, non-Git behavior,
@@ -102,7 +110,8 @@ Source bug in `BUG_BACKLOG.md` is **Fresh create can publish or replace a plan u
 Pass the existing CLI lock callback from `plan_tool/cli/authoring.py:cmd_create` to the common prepared publication boundary in `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`. Use the prepared destination and confirmed replacement plan paths to acquire their checkout markers through the existing CLI lock lifetime before any plan write or replacement archive move. Reuse `plan_tool/cli/context.py:_lock_selected_plan_checkout` and the existing marker contract in `plan_tool/repo_lock.py:mutation_lock_path`.
 
 Include any Git-backed plan in the selected file-backed source chain that
-the invocation is authorized to archive after publication. Use the checked
+the invocation is authorized to archive after publication, including plans
+that normalized-source collision recovery could displace. Use the checked
 source targets throughout, except paths consumed by replacement or occupied
 by the new plan. Recheck the current slug-collision set and approvals under
 the held markers before the first mutation. Approval follows the observed
@@ -186,7 +195,9 @@ the plan and archive paths before and after a refused publication.
 - A held source-plan marker or an unconfirmed new or changed collision under the
   acquired markers leaves the source, destination, and archives untouched.
   This includes a source changed after intake or a collision at a different
-  priority prefix. Post-publication archive work leaves the new plan in place.
+  priority prefix or an unapproved dangling destination link.
+- Post-publication archive work leaves the new plan and any existing plan
+  outside the approved, locked target set in place.
 - Existing discovery-root locks and non-Git behavior remain supported.
 - Reconcile the originating bug entry when the fix ships.
 
