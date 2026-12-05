@@ -652,7 +652,8 @@ Durable re-open conditions for retired items are recorded in
     for the plan it publishes and any existing Git-backed plan it replaces.
   - **In scope:** Fresh CLI create publication, including replacement and
     both iterative and one-shot paths.
-  - **Out of scope:** Branch switching, worksheet outputs, independently
+  - **Out of scope:** Normalized artifact cleanup, branch switching,
+    worksheet outputs, independently
     located archive or manifest destinations, non-Git cross-root
     coordination, external filesystem races after path checks, and
     graceful-stop state, announcement, and continuation.
@@ -669,6 +670,20 @@ Durable re-open conditions for retired items are recorded in
     and preserve non-Git behavior and separate worktree markers.
   - **Stop / defer:** Leave other write destinations and branch transitions
     with the separate cross-checkout write issue. Do not add a marker type.
+
+### Normalized create cleanup can change an existing plan outside publication locking
+
+- **Files:** `plan_tool/cli/authoring.py:_archive_normalized_artifact` and
+  `plan_tool/create.py:file_backed_route_lifecycle`.
+- **Symptom:** the normalized file-backed route can archive an existing plan
+  occupying the normalized artifact path. Live or dangling symlinks also
+  need a defined cleanup outcome.
+- **Scope for follow-up:** determine when the prepared route can touch the
+  normalized path, what authorizes displacing an occupant, and when cleanup
+  must preserve it and report a skip. Leave direct create unaffected.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Evidence:** the create publication lock
+  `20261205-180828-completeness.md` report in its plan details.
 
 ### Branch switches and cross-checkout writes can bypass a plan's mutation marker
 
