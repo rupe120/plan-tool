@@ -39,7 +39,10 @@ steps:
     entry and any binding in place and report the uncertainty and paths
     for inspection. A confirmed acquisition permits retained-plan recovery
     if writing or closing later fails. Test confirmed and uncertain
-    interruption and a post-open failure. Test an interrupt before the claim
+    interruption and a post-open failure. Carry confirmed ownership through
+    publication, convergence and CLI exit. Test a detail-format refusal
+    after publication that keeps the plan and binding and reports its
+    original diagnostic. Test an interrupt before the claim
     while an intervening file exists.
     Preserve existing no-plan recovery attempts and report detected failures
     or outstanding state. On refusal, report the actual results of branch
@@ -102,7 +105,9 @@ exclusive first write to avoid truncating a file or following a link that
 appears after that check. A confirmed failed claim leaves the other entry
 intact and uses no-plan recovery. Record successful acquisition before stub
 writing. A later write or close failure reports this invocation's retained
-artifact and preserves its binding. When an interrupt leaves acquisition
+artifact and preserves its binding. Carry the confirmed acquisition result
+through later publication failures, convergence failures and CLI exit.
+Report the original failure, retaining the owned plan and binding. When an interrupt leaves acquisition
 unverifiable, preserve the entry and any binding and report the uncertain
 state for inspection. A no-plan refusal attempts existing
 recovery and reports detected failures or outstanding state. Binding
@@ -173,7 +178,8 @@ and an intervening entry at the first write.
   confirmed absence, a surviving binding, and an unverifiable result.
   Interruption before a known unstarted claim uses no-plan recovery.
   Failure after a confirmed claim reports the retained artifact and
-  preserves its binding. Uncertain acquisition preserves the entry and
+  preserves its binding, including a format refusal during convergence.
+  Preserve the original diagnostic. Uncertain acquisition preserves the entry and
   any binding and reports what the operator needs to inspect. Failure in one recovery
   action still allows the others to run and leaves the original failure visible.
 - The chosen marker follows the destination parent even when a final
