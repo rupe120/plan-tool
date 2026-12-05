@@ -67,6 +67,7 @@ steps:
   change_type: non-code
   depends_on:
   - 1
+  detail: docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md
   description: Describe contention for new-plan publication, add the required changelog
     fragment, and remove the narrowly scoped publication bug when its tests pass.
     Keep the replacement, archive and normalized cleanup follow-ups.
