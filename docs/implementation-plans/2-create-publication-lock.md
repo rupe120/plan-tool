@@ -15,6 +15,7 @@ steps:
   intent: Acquire the selected plan checkout marker before publishing a new plan.
   files:
   - plan_tool/cli/authoring.py
+  - plan_tool/cli/gitcommit.py
   - plan_tool/create.py
   - tests/test_create.py
   - tests/cli/test_app_lock.py
@@ -56,6 +57,11 @@ steps:
     any priority prefix. Skip a branch restore that could replace any
     such entry. Still attempt binding cleanup and report the skip. Test
     an ignored alternate-prefix collision tracked by the original branch.
+    Any branch restore on this recovery route must have Git refuse to
+    overwrite ignored files, including paths not observed by preflight.
+    Test an ignored entry arriving after a completed check followed by
+    interruption before the claim. Verify the entry survives, recovery
+    reports the Git refusal, and binding cleanup is attempted.
     Skip branch restoration whenever publication stops before the
     under-marker collision check finishes, including lock refusal and
     interruption during the check. In those no-plan cases, still attempt
@@ -131,7 +137,9 @@ cleanup independently. This applies to every observed collision path as
 well as the exact destination. If the under-marker check never completes,
 including lock refusal or interruption during the scan, skip and report
 branch restoration and attempt binding cleanup independently when no-plan
-recovery applies.
+recovery applies. When restoration runs, use Git's no-overwrite-ignore
+behavior so protection does not depend on seeing an intervening file
+before switching branches.
 
 The marker coordinates cooperating writers on this route. Independent
 filesystem changes can still occur. Apply the graceful-recovery rule in
@@ -186,6 +194,7 @@ and an intervening entry at the first write. Verify an ignored collision
 at another priority prefix survives branch recovery when the original
 branch tracks that path. Exercise held-marker refusal, interruption before
 the under-marker check completes, and collision found under the marker.
+Also interrupt after the check when an ignored entry arrives before claim.
 
 ## Acceptance criteria
 
@@ -206,7 +215,9 @@ the under-marker check completes, and collision found under the marker.
   at any priority prefix, including ignored files a restore could replace.
   A failure before the under-marker check completes skips branch
   restoration and reports that outcome and the original failure while
-  still attempting binding cleanup when no-plan recovery applies. Report the skipped restore.
+  still attempting binding cleanup when no-plan recovery applies. If a
+  restore runs, Git refuses to overwrite ignored intervening entries,
+  including entries that arrive after the check. Report the skipped restore.
 - The chosen marker follows the destination parent even when a final
   symlink disappears before the entry check. The existing preparation
   checks remain, and the under-marker recheck governs publication.
