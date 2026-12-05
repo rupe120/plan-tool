@@ -34,7 +34,8 @@ steps:
     Lock those plan paths before publication. Keep ordinary non-plan cleanup
     on its existing route. A separate provenance plan stays in place with
     a reported skip. A known separate plan at the normalized path blocks
-    publication. Do not introduce an approval route for either cleanup plan.
+    publication when the chosen route materializes the normalized artifact.
+    Direct create ignores the unused normalized path. Do not introduce an approval route for either cleanup plan.
     These cleanup rules apply only to entries not already handled as approved
     slug replacements. An independently approved slug replacement moves
     before publication, even when a provenance pointer names it. Test that
@@ -43,7 +44,9 @@ steps:
     to source, provenance and normalized paths at preflight and cleanup.
     Test a registered malformed plan and a valid unregistered plan.
     Capture the selected source plan's identity and contents at
-    intake. For interactive replacement, capture the observations used to
+    intake. If the selected source is implicitly approved as a slug collision,
+    the intake observation stays authoritative. Test a source changed between
+    intake and collision selection. For interactive replacement, capture the observations used to
     present the prompt before waiting for an answer. For explicit replacement
     approval, use the initial collision selection. Under the held markers,
     recheck those observations and the full slug collision set. Include live
@@ -59,7 +62,8 @@ steps:
     a live or dangling final symlink at the publication destination or at
     any existing plan entry the invocation proposes to archive, even with
     replacement approval. This includes slug collisions and source-chain or
-    normalized cleanup targets. Treat a dangling normalized-path link as a
+    normalized cleanup targets for a route that materializes that artifact.
+    Treat a dangling normalized-path link as a
     refused target at preflight even if its referent cannot be classified.
     Skip and report any such link first found
     during post-publication cleanup. Bind each checked target to its
@@ -150,11 +154,14 @@ Include the explicitly selected Git-backed source plan if its existing
 route archives it. Use the checked source target and skip it if replacement
 already moved it or the new plan occupies its former path. Preserve a
 separate provenance plan and report the skip. A known separate plan at the
-normalized path blocks publication. If first discovered during cleanup,
+normalized path blocks publication only when the selected route materializes
+the normalized artifact. If first discovered during cleanup,
 report a skip and retain both plans. Recheck the full slug-collision set and approvals under the
 held markers. Include matching dangling links in both scans. Approval
 follows the identity and contents observed during source intake, before the
 interactive prompt, or at selection for explicit replacement approval.
+Source intake is authoritative for implicit approval of a source that also
+matches a slug collision.
 
 Reject live and dangling final symlinks at the publication destination and
 at every plan entry selected for archival. Check the original directory
@@ -273,7 +280,8 @@ the plan and archive paths before and after a refused publication.
   archive fails or is skipped, including
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
   removals. The failed move retains its plan registration.
-- A known separate plan occupying the normalized path blocks publication.
+- A known separate plan occupying the normalized path blocks publication
+  for the route that materializes the normalized artifact.
   Cleanup skips separate provenance plans and late unchecked plan targets
   left after approved slug replacements,
   reports the skip, and preserves the published plan.
@@ -281,7 +289,8 @@ the plan and archive paths before and after a refused publication.
   After a source move in cleanup, removal failure preserves the published
   plan and stops further cleanup. Both outcomes identify the completed move
   and any registration left behind in the selected manifest.
-- A dangling normalized-path link refuses publication if known at preflight.
+- On the normalized route, a dangling normalized-path link refuses
+  publication if known at preflight.
   If first found during cleanup, it stays in place with a reported skip.
 - Existing discovery-root locks and non-Git behavior remain supported.
 - Reconcile the originating bug entry when the fix ships.
