@@ -654,7 +654,8 @@ Durable re-open conditions for retired items are recorded in
     both iterative and one-shot paths.
   - **Out of scope:** Branch switching, worksheet outputs, independently
     located archive or manifest destinations, non-Git cross-root
-    coordination, and graceful-stop state, announcement, and continuation.
+    coordination, external filesystem races after path checks, and
+    graceful-stop state, announcement, and continuation.
   - **Allowed behavior changes:** A held target marker can refuse plan
     publication before the plan write or any replacement archive move.
     Create refuses live or dangling final symlinks at publication and

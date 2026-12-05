@@ -56,7 +56,8 @@ steps:
     selected output directory before resolution and its initial resolved
     parent and checkout at output selection. Recheck that original directory
     under the acquired markers before any archive or plan write. Revalidate both before
-    publication or an archive write. Refuse before publication on a changed
+    publication or an archive write, within the cooperating-writer boundary
+    described below. Refuse before publication on a detected changed
     identity and report a skipped cleanup if first detected in cleanup.
     Test an output parent redirected to a different checkout. Test refusal before any mutation with an
     approved symlink replacement and with a dangling publication destination.
@@ -68,7 +69,8 @@ steps:
     the first stub write so an intervening entry cannot be followed or
     truncated. A lost claim is a no-plan refusal. Do not classify the
     intervening entry as this invocation's artifact. Use existing no-plan
-    branch and binding rollback and report any earlier moves. Test a
+    branch and binding rollback as a recovery attempt and report earlier
+    moves and any state that still needs attention. Test a
     regular file arriving after the last pre-write check. A failed or skipped pre-publication
     archive of any approved slug collision stops create before writing the
     plan, even when the exact destination is free. Report earlier successful moves and leave
@@ -111,6 +113,13 @@ Fresh create can write a plan or archive a replacement while an existing-plan wr
 Source bug in `BUG_BACKLOG.md` is **Fresh create can publish or replace a plan under a different worktree's lock**. Keep the entry while implementation is pending and remove it when the fix ships.
 
 ## Architecture
+
+The worktree marker coordinates cooperating plan-tool writers. The command
+checks for path changes before writes and handles those it detects.
+Independent filesystem changes can occur between a check and a write.
+The project rule in `CLAUDE.md` calls for an attempt at graceful recovery
+when a failure is detected. Report completed changes and any state that
+still needs attention.
 
 Pass the existing CLI lock callback from `plan_tool/cli/authoring.py:cmd_create` to the common prepared publication boundary in `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`. Use the prepared destination and confirmed replacement plan paths to acquire their checkout markers through the existing CLI lock lifetime before any plan write or replacement archive move. Reuse `plan_tool/cli/context.py:_lock_selected_plan_checkout` and the existing marker contract in `plan_tool/repo_lock.py:mutation_lock_path`.
 
@@ -167,8 +176,10 @@ selection, branch handling, and the existing checkout marker contract.
 
 Check that normal and iterative create share the pre-publication lock
 boundary and that a preflight refusal leaves plans and archives untouched.
-Later refusal stops further archive moves and writing and reports what
-already moved.
+Later refusal stops further archive moves and plan writing, attempts
+existing recovery as applicable, and reports what already moved. Judge
+contention between cooperating plan-tool writers and observed failures.
+Filesystem races after a path check fall outside the lock guarantee.
 
 ## Expected placement
 
@@ -196,7 +207,9 @@ See the `steps:` block in the frontmatter.
 
 Branch switching, worksheet outputs, independently located archive or
 manifest destinations, non-Git cross-root coordination, and graceful-stop
-state, announcement, and continuation.
+state, announcement, and continuation. Coordination with independent
+filesystem writers or protection against directory changes after a check
+is outside this plan.
 
 ## Risks
 
@@ -228,8 +241,8 @@ the plan and archive paths before and after a refused publication.
 - The first plan write refuses an intervening entry without overwriting
   it or treating it as a plan this invocation produced. The no-plan
   rollback runs and the failure reports any completed archive moves.
-  A publication lock refusal restores the original branch and binding state
-  through the existing no-plan rollback.
+  A publication lock refusal attempts the existing no-plan branch and
+  binding rollback and reports any state that still needs attention.
 - If a check fails after archival starts or any approved slug-collision
   archive fails or is skipped, including
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
