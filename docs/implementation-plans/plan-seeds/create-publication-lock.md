@@ -70,3 +70,18 @@ cross-checkout write backlog entry. Do not add a marker type.
 - `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`
 - `plan_tool/cli/context.py:_lock_selected_plan_checkout`
 - `plan_tool/repo_lock.py:mutation_lock_path`
+
+## Scope guardrails
+
+Protect the plan destination and confirmed replacement plans. Preserve
+selection, branch handling, and the existing checkout marker contract.
+
+## Audit guardrails
+
+Check that normal and iterative create share the pre-publication lock
+boundary and that a refusal leaves plans and replacement archives untouched.
+
+## Expected placement
+
+Pass the existing CLI lock callback from authoring to the common create
+publication boundary, where the prepared target paths are available.
