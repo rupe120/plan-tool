@@ -16,6 +16,8 @@ steps:
   files:
   - plan_tool/cli/authoring.py
   - plan_tool/cli/gitcommit.py
+  - plan_tool/cli/app.py
+  - plan_tool/repo_lock.py
   - plan_tool/create.py
   - tests/test_create.py
   - tests/cli/test_app_lock.py
@@ -31,7 +33,11 @@ steps:
     destination parent into publication. Compare the current parent and
     checkout against that selection before acquisition and under the marker,
     and confirm the destination remains inside the prepared project boundary.
-    Refuse a redirect found either before or after acquisition.
+    Refuse a redirect found either before or after acquisition. For a Git
+    destination, verify that acquisition actually holds its Git worktree
+    marker. A project-local fallback does not establish that ownership.
+    Refuse before writing when that marker cannot be resolved or confirmed.
+    Test a transient linked-worktree metadata read failure at acquisition.
     Refuse a detected change before writing or registration. Test a
     redirection to another checkout between acquisition and recheck.
     Test a final destination link that disappears between marker selection and
@@ -128,7 +134,9 @@ and write use the same resolved parent selected by preparation and passed
 to acquisition. Recheck containment in preparation's approved project
 boundary before acquiring the marker and again under it. If the
 recheck detects that the parent or checkout changed, refuse before writing
-or registering.
+or registering. The publication check uses the marker actually acquired.
+A Git destination requires its Git worktree marker. Refuse if metadata
+failure leaves that marker unverified or acquisition used a fallback.
 
 Recheck the existing slug collision set and the exact destination entry
 under the acquired marker before publishing. A new collision, including
@@ -219,6 +227,8 @@ Also interrupt after the check when an ignored entry arrives before claim.
 
 - One-shot and iterative new-plan publication take and hold the same Git
   worktree marker as an existing-plan writer through publication and exit.
+  A linked-worktree metadata failure that prevents confirming that marker
+  refuses before writing or registering.
 - Contention, a new same-slug collision, or an occupied destination refuses
   before publication or registration. A lost exclusive claim preserves
   the intervening entry and follows the no-plan recovery path. A failed
