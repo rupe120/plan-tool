@@ -85,3 +85,28 @@ boundary and that a refusal leaves plans and replacement archives untouched.
 
 Pass the existing CLI lock callback from authoring to the common create
 publication boundary, where the prepared target paths are available.
+
+## Risks
+
+Taking the marker after replacement starts can leave the old plan archived
+on refusal. Dropping the marker after the first write can leave convergence
+rounds exposed. Acquiring the same marker twice can cause self-refusal.
+
+## Testing
+
+Use real checkout markers and stub model work in regression tests. Check
+the plan and archive paths before and after a refused publication.
+
+## Acceptance criteria
+
+- Both fresh create modes acquire the prepared plan worktree's marker
+  before publication and retain it until exit.
+- A held marker on a confirmed replacement path prevents any publication
+  or replacement archive write.
+- Existing discovery-root locks and non-Git behavior remain supported.
+- Reconcile the originating bug entry when the fix ships.
+
+## Deferred
+
+Branch switching and independent artifact targets stay in the separate
+cross-checkout write bug entry.
