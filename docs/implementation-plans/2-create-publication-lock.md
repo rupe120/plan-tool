@@ -144,7 +144,9 @@ recovery applies only to an artifact this invocation created.
 Any failed or skipped approved slug-collision archive stops publication.
 A failed check after a successful move has the same outcome.
 Report earlier successful moves and leave their manifest removals in place. A failed or skipped move
-retains its plan registration. Hold the markers through publication,
+retains its plan registration. If the move succeeds and unregistering
+fails, stop publication and report both the move and the outstanding
+registration. Hold the markers through publication,
 rollback, subsequent iterations and exit. A lock refusal follows the
 existing no-plan branch and binding rollback.
 
@@ -232,6 +234,8 @@ the plan and archive paths before and after a refused publication.
   archive fails or is skipped, including
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
   removals. The failed move retains its plan registration.
+- A failed manifest removal after a successful move stops publication
+  and identifies the completed move and the registration left behind.
 - Cleanup leaves the new plan and late unchecked plan targets in place
   and reports any skipped work. Approved provenance archival can proceed
   once the authorized source itself has moved.
