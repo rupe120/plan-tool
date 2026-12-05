@@ -69,10 +69,14 @@ steps:
     the first plan write. If archival leaves the entry occupied, stop before
     the stub write. Keep earlier successful moves and manifest removals in
     place and report those moves. Remove a manifest entry only after
-    successfully archiving the entry that registration belongs to. Use the
-    pre-archive registration identity, without resolving the changed path
-    after the move. Test that a failed symlink archive preserves registration
-    for the surviving plan. Preserve existing recovery for a partial
+    successfully archiving the plan entry whose stored registration the move
+    invalidates. Keep stored manifest spelling distinct from resolved file
+    identity. Removing only an alias removes its own stored registration
+    when present and preserves a direct registration for the surviving
+    referent. Test both registrations and failure before removal.
+    Archive confirmed aliases before moving their confirmed referents,
+    preserving existing behavior for independently ordered targets. Test
+    a destination alias that sorts after its confirmed referent. Preserve existing recovery for a partial
     move within the failed archive. Test a prior successful archive followed
     by a failure, and verify create never writes through a remaining link.
     Preserve the current ways to
@@ -143,8 +147,10 @@ publication link before mutation. After any approved replacement archive,
 the destination entry must be absent before the first plan write. If a later
 archive failure blocks publication, report earlier successful moves and leave
 their manifest removals in place. Manifest removal follows the registration
-for the actual archived entry. Failed or skipped moves retain the surviving
-plan's registration. Preserve the
+invalidated by the actual archived entry, including a stored alias path
+when its referent survives. Failed or skipped moves retain the surviving
+plan's registration. Archive confirmed aliases while their referents still
+exist. Preserve the
 project lock, earlier preparation behavior, and output and replacement selection. Hold the target markers through publication, rollback, and subsequent iterations until exit. Refuse any plan write outside the checked targets.
 
 ## Input
@@ -224,7 +230,10 @@ the plan and archive paths before and after a refused publication.
   leaves a live link at the destination, create stops before the stub write
   and preserves its referent. An earlier successful archive and its manifest
   removal remain in place, and the failure reports that move. A failed
-  symlink archive leaves the surviving plan registered.
+  symlink archive leaves the surviving plan registered. Successful alias
+  archival clears the stored alias registration and preserves a direct
+  registration for the surviving referent. A destination alias that sorts
+  after its approved referent is still archived before the referent moves.
 - A known unchecked normalized-source collision blocks publication. If one
   first appears during cleanup, create reports skipped cleanup and keeps
   both the conflicting plan and the published plan.
