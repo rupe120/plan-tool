@@ -644,8 +644,8 @@ Durable re-open conditions for retired items are recorded in
 - **Symptom:** fresh create takes the project marker before it selects the
   plan destination and replacement candidates. A nested manifest root can
   select plan paths whose Git worktree uses a different marker.
-- **Approach:** plan from
-  `docs/implementation-plans/plan-seeds/create-publication-lock.md`.
+- **Approach:** plan-authored in
+  `docs/implementation-plans/2-create-publication-lock.md`.
 - **Route:** plan · **Readiness:** ready · **Tier:** experienced.
 - **Scope contract**
   - **Outcome:** Fresh CLI create holds the existing Git worktree marker
