@@ -58,8 +58,12 @@ steps:
     Recheck the full existing slug-collision set under the markers, including
     unprefixed and other numeric-prefix filenames. Refuse a new collision even
     when the predicted destination stays empty. Treat a dangling symlink
-    as an occupied destination entry. Refuse before mutation when it lacks
-    replacement approval. Test that neither link nor absent referent changes.
+    as an occupied destination entry. Refuse a dangling destination link
+    before mutation, including with blanket replacement approval. Existing
+    replacement archival must clear a live symlink at the destination before
+    the first plan write. If archival leaves the entry occupied, stop before
+    the stub write and use existing recovery for prior archive moves. Test
+    both cases and verify that create never writes through a remaining link.
     Preserve the current ways to
     grant approval. Test these cases after the competing writer has released
     its marker. Reuse _lock_selected_plan_checkout and the CLI's
@@ -119,7 +123,9 @@ plan identity and contents at source intake or replacement confirmation.
 
 A plan path can identify a symlink entry and a referent in different worktrees.
 Acquire both markers before publication when either location can be changed,
-including entry unlink, atomic replacement, and rollback. Preserve the
+including entry unlink, atomic replacement, and rollback. Refuse a dangling
+publication link before mutation. After any approved replacement archive,
+the destination entry must be absent before the first plan write. Preserve the
 project lock, earlier preparation behavior, and output and replacement selection. Hold the target markers through publication, rollback, and subsequent iterations until exit. Refuse any plan write outside the checked targets.
 
 ## Input
@@ -195,7 +201,9 @@ the plan and archive paths before and after a refused publication.
 - A held source-plan marker or an unconfirmed new or changed collision under the
   acquired markers leaves the source, destination, and archives untouched.
   This includes a source changed after intake or a collision at a different
-  priority prefix or an unapproved dangling destination link.
+  priority prefix or a dangling destination link. If existing archival
+  leaves a live link at the destination, create stops before the stub write
+  and preserves its referent.
 - Post-publication archive work leaves the new plan and any existing plan
   outside the approved, locked target set in place.
 - Existing discovery-root locks and non-Git behavior remain supported.
