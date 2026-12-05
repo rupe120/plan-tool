@@ -30,7 +30,9 @@ steps:
     create knows the publication targets, so pass the existing CLI checkout-lock callback
     to _publish_create_plan through create_plan. Use the prepared destination and
     every confirmed slug replacement path. Include the explicitly selected
-    Git-backed source plan if existing file-backed behavior archives it.
+    source plan if existing file-backed behavior archives it. Apply the same
+    entry checks to non-Git sources and retain their archival route without
+    acquiring a Git marker. Test a successful non-Git source archive.
     Lock those plan paths before publication. Keep ordinary non-plan cleanup
     on its existing route. A separate provenance plan stays in place with
     a reported skip.
@@ -93,6 +95,11 @@ steps:
     Test both cases. Preserve recovery within the failed archive.
     Test a prior successful archive followed by a failure at another
     priority prefix.
+    Keep each existing recovery attempt for a failed archive move. Report
+    each detected failure to restore the source, remove a leftover archive
+    copy, or remove a partial detail archive, with the recovery error and
+    affected paths. Test that a recovery failure reaches the operator when
+    publication stops.
     Reuse CLI marker deduplication and hold the markers through publication,
     rollback, convergence and exit. Preserve project locking, non-Git behavior,
     branch handling and destination selection. A publication lock refusal
@@ -145,8 +152,9 @@ Use this rule at preflight and cleanup. A registered malformed file still
 receives plan protection. An independently approved slug replacement follows
 the pre-publication archive flow even when the provenance also names it.
 
-Include the explicitly selected Git-backed source plan if its existing
-route archives it. Use the checked source target and skip it if replacement
+Include the explicitly selected source plan if its existing route archives
+it. A non-Git source uses the same checks and its existing archival route
+without a Git marker. Use the checked source target and skip it if replacement
 already moved it or the new plan occupies its former path. Preserve a
 separate provenance plan and report the skip. Recheck the full
 slug-collision set and approvals under the held markers. Include matching dangling links in both scans. Approval
@@ -282,7 +290,9 @@ the plan and archive paths before and after a refused publication.
   plan, branch and binding, stops further cleanup and returns exit 1 with
   registration recovery guidance. Both outcomes identify the completed move
   and any registration left behind in the selected manifest.
-- Existing discovery-root locks and non-Git behavior remain supported.
+- Existing discovery-root locks and non-Git behavior remain supported. An
+  eligible non-Git source passes the applicable entry checks and archives
+  through its existing route without a Git marker.
 - Reconcile the originating bug entry when the fix ships.
 
 ## Deferred
