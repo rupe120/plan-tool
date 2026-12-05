@@ -69,6 +69,10 @@ steps:
     or outstanding state. On refusal, report the actual results of branch
     restore and binding cleanup. If the removal return value is ambiguous,
     check whether the binding is absent, still present or unverifiable.
+    Remove only the candidate-branch binding this invocation installed.
+    Scope the removal to that value at the Git config operation, so a
+    different binding survives. Test a same-slug binding updated from a
+    separate linked worktree before recovery.
     Report those outcomes distinctly and test all three. Attempt each
     applicable recovery action independently. Preserve the original failure
     and report each recovery outcome even if another recovery action raises.
@@ -168,7 +172,9 @@ unverifiable, preserve the entry and any binding and report the uncertain
 state for inspection. A no-plan refusal attempts existing
 recovery and reports detected failures or outstanding state. Binding
 cleanup reports a confirmed absence, a surviving binding, or an
-unverifiable state based on the observed result. Attempt each applicable
+unverifiable state based on the observed result. Binding cleanup removes
+only this invocation's candidate-branch value. Preserve and report a
+different value written by another invocation in shared Git config. Attempt each applicable
 recovery action independently and report its outcome along with the original
 publication failure. If branch restoration could overwrite a known
 intervening entry, skip the restoration, report it, and attempt binding
@@ -255,6 +261,8 @@ Also interrupt after the check when an ignored entry arrives before claim.
   the intervening entry and follows the no-plan recovery path. A failed
   branch restore is reported as failed. Binding recovery distinguishes
   confirmed absence, a surviving binding, and an unverifiable result.
+  It preserves and reports a binding replaced by a same-slug create in
+  another linked worktree.
   Interruption before a known unstarted claim uses no-plan recovery.
   Failure after a confirmed claim reports the retained artifact and
   preserves its binding, including a format refusal during convergence.
