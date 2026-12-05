@@ -50,7 +50,10 @@ steps:
     check whether the binding is absent, still present or unverifiable.
     Report those outcomes distinctly and test all three. Attempt each
     applicable recovery action independently. Preserve the original failure
-    and report each recovery outcome even if another recovery action raises. Test that a failed restore is reported as
+    and report each recovery outcome even if another recovery action raises.
+    Skip a branch restore that could replace a known intervening entry.
+    Still attempt binding cleanup and report the skipped restore. Test an
+    ignored intervening file whose path exists on the original branch. Test that a failed restore is reported as
     failed while preserving the existing recovery calls. Leave approved replacement and source-archive
     behavior to their own work. Verify real worktree contention through a
     nested project, refusal before writing or registration, progress after
@@ -114,7 +117,9 @@ recovery and reports detected failures or outstanding state. Binding
 cleanup reports a confirmed absence, a surviving binding, or an
 unverifiable state based on the observed result. Attempt each applicable
 recovery action independently and report its outcome along with the original
-publication failure.
+publication failure. If branch restoration could overwrite a known
+intervening entry, skip the restoration, report it, and attempt binding
+cleanup independently.
 
 The marker coordinates cooperating writers on this route. Independent
 filesystem changes can still occur. Apply the graceful-recovery rule in
@@ -182,6 +187,8 @@ and an intervening entry at the first write.
   Preserve the original diagnostic. Uncertain acquisition preserves the entry and
   any binding and reports what the operator needs to inspect. Failure in one recovery
   action still allows the others to run and leaves the original failure visible.
+  Branch recovery preserves an intervening entry, including an ignored file
+  that a restore could replace. Report the skipped restore.
 - The chosen marker follows the destination parent even when a final
   symlink disappears before the entry check. The existing preparation
   checks remain, and the under-marker recheck governs publication.
