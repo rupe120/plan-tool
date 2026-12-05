@@ -34,9 +34,13 @@ steps:
     publication. Establish and lock those paths before publishing the new
     plan. Include existing plans exposed to normalized-source cleanup in the
     same authorization checks. Capture source-plan identities and contents at
-    intake and replacement identities and contents at confirmation. Under the
-    held markers, recheck those observations and the full existing slug
-    collision set, including other priority prefixes. Refuse changed or new
+    intake. For interactive replacement, capture the observations used to
+    present the prompt before waiting for an answer. For explicit replacement
+    approval, use the initial collision selection. Under the held markers,
+    recheck those observations and the full slug collision set. Include live
+    and dangling matching symlink entries at every priority prefix in both
+    scans, even when is_file is false. Test an edit during the prompt and
+    a dangling collision at a prefix different from the destination. Refuse changed or new
     unapproved targets before publication. Carry the checked plan identities
     through cleanup. Leave late unchecked targets in place and report skipped
     cleanup. Preserve the new plan, skip targets consumed by replacement, and
@@ -51,11 +55,13 @@ steps:
     the actual checkout identity. Test refusal before any mutation with an
     approved symlink replacement and with a dangling publication destination.
     After approved ordinary archival, require the destination entry to be
-    clear before the first plan write. If an archive failure blocks publication,
-    stop before writing the plan. Report earlier successful moves and leave
+    clear before the first plan write. A failed or skipped pre-publication
+    archive of any approved slug collision stops create before writing the
+    plan, even when the exact destination is free. Report earlier successful moves and leave
     their manifest removals in place. Remove a stored registration only when
     its plan entry actually moved. Preserve recovery within the failed archive.
-    Test a prior successful archive followed by a failure.
+    Test a prior successful archive followed by a failure at another
+    priority prefix.
     Reuse CLI marker deduplication and hold the markers through publication,
     rollback, convergence and exit. Preserve project locking, non-Git behavior,
     branch handling and destination selection. Test both create modes,
@@ -100,8 +106,9 @@ its separately approved provenance plan only when the source itself was
 moved. A known unchecked normalized-source collision blocks publication.
 One first discovered during cleanup is reported and skipped, with both
 plans retained. Recheck the full slug-collision set and approvals under the
-held markers. Approval follows the observed identity and contents at
-source intake or replacement confirmation.
+held markers. Include matching dangling links in both scans. Approval
+follows the identity and contents observed during source intake, before the
+interactive prompt, or at selection for explicit replacement approval.
 
 Reject live and dangling final symlinks at the publication destination and
 at every plan entry selected for archival. Check the original directory
@@ -111,8 +118,8 @@ and report a symlink first discovered during cleanup. Resolve parent
 directories normally to find the owning checkout.
 
 Require the destination entry to be absent before the first plan write.
-When an archive failure blocks publication, report earlier successful
-moves and leave their manifest removals in place. A failed or skipped move
+Any failed or skipped approved slug-collision archive stops publication.
+Report earlier successful moves and leave their manifest removals in place. A failed or skipped move
 retains its plan registration. Hold the markers through publication,
 rollback, subsequent iterations and exit.
 
@@ -187,8 +194,8 @@ the plan and archive paths before and after a refused publication.
   final symlink at a publication or planned archive target causes refusal
   before publication or archive moves. Preserve all affected entries,
   including links and referents.
-- If an archive failure blocks publication, create stops before the
-  stub write, reports earlier successful moves and keeps their manifest
+- If any approved slug-collision archive fails or is skipped, including
+  at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
   removals. The failed move retains its plan registration.
 - Cleanup leaves the new plan and late unchecked plan targets in place
   and reports any skipped work. Approved provenance archival can proceed
