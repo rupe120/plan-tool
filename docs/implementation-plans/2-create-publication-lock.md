@@ -26,6 +26,10 @@ steps:
     no collision is approved for replacement, take the marker for the worktree
     that contains the prepared destination's parent directory. Resolve the
     parent normally and do not follow the final entry when choosing its marker.
+    Bind publication and its recheck to the resolved parent used for
+    acquisition. Compare the parent and checkout again under the marker.
+    Refuse a detected change before writing or registration. Test a
+    redirection to another checkout between acquisition and recheck.
     Test a final destination link that disappears between marker selection and
     the entry check. Any successful write still holds the parent's marker. Use the existing CLI marker
     lifetime and deduplication. Acquire before the first plan write and hold
@@ -112,7 +116,10 @@ directory to the existing CLI checkout lock callback. Hold the marker through
 publication, any create iterations, and exit. A non-Git destination
 uses its existing project lock behavior. The final entry never selects
 the checkout. Keep the existing preparation checks. Only the recheck
-under the parent checkout marker authorizes publication.
+under the parent checkout marker authorizes publication. The recheck
+and write use the same resolved parent selected for acquisition. If the
+recheck detects that the parent or checkout changed, refuse before writing
+or registering.
 
 Recheck the existing slug collision set and the exact destination entry
 under the acquired marker before publishing. A new collision, including
@@ -220,7 +227,9 @@ Also interrupt after the check when an ignored entry arrives before claim.
   including entries that arrive after the check. Report the skipped restore.
 - The chosen marker follows the destination parent even when a final
   symlink disappears before the entry check. The existing preparation
-  checks remain, and the under-marker recheck governs publication.
+  checks remain, and the under-marker recheck governs publication. A parent
+  redirected to another checkout between acquisition and recheck causes
+  refusal before a write or registration.
 - Existing selection, project locking, and independent worktrees remain
   supported. The narrow bug entry is reconciled on shipment.
 
