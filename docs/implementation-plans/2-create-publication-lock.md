@@ -32,72 +32,35 @@ steps:
     every confirmed replacement path, including existing Git-backed source
     or provenance plans that the file-backed route will archive after
     publication. Establish and lock those paths before publishing the new
-    plan. Apply the same approval and marker rule to an existing plan that
-    normalized-source collision recovery would displace. If it cannot be
-    included in the authorized set and is known before publication, refuse
-    before any archive or publication write. If first discovered during
-    cleanup, report the skipped cleanup and preserve both the existing
-    plan and the published plan. Test the recovery
-    route with a held marker and with an unchecked existing plan.
-    Implicit source-chain approval follows the identities and contents
-    read at source intake. Recheck them under the held markers before
-    publication and refuse if a source plan changes. Post-publication archival
-    uses only the authorized, checked source plan targets. Skip a target
-    already consumed by replacement or now occupied by the newly published
-    plan. Successful replacement archival of the source satisfies the
-    source-archived prerequisite for its separate approved provenance
-    target only if the authorized source itself moved. Removing an alias
-    leaves that prerequisite unsatisfied while the source survives. Test that both archives complete while the new plan stays put. Test stale source intake and provenance overlapping the publication
-    destination. A provenance file that was absent at preflight and later
-    appears as a plan stays in place. Test that case and refusal with a held
-    source checkout marker. Verify source,
-    destination, and archives are untouched. For a final symlink, acquire the
-    marker for the checkout containing the directory entry as well as the
-    referent's checkout before any unlink, atomic replacement, or archive
-    move. Cover a held directory-entry marker in a cross-checkout replacement.
-    Acquire every required marker before the first archive or plan write.
-    Under those markers, recheck that current replacements still match the
-    user's authorization. Authorization covers the observed plan contents
-    and resolved identity at confirmation. If a competing publication changes
-    either at the same filename, refuse before any publication or archival.
-    Recheck the full existing slug-collision set under the markers, including
-    unprefixed and other numeric-prefix filenames. Refuse a new collision even
-    when the predicted destination stays empty. Treat a dangling symlink
-    as an occupied destination entry. Refuse a dangling destination link
-    before mutation, including with blanket replacement approval. Existing
-    replacement archival must clear a live symlink at the destination before
-    the first plan write. If archival leaves the entry occupied, stop before
-    the stub write. Keep earlier successful moves and manifest removals in
-    place and report those moves. Remove a manifest entry only after
-    successfully archiving the plan entry whose stored registration the move
-    invalidates. Keep stored manifest spelling distinct from resolved file
-    identity. Removing only an alias removes its own stored registration
-    when present and preserves a direct registration for the surviving
-    referent. Test both registrations and failure before removal.
-    Archive confirmed aliases before moving their confirmed referents,
-    preserving existing behavior for independently ordered targets. Test
-    a destination alias that sorts after its confirmed referent. Preserve existing recovery for a partial
-    move within the failed archive. Test a prior successful archive followed
-    by a failure, and verify create never writes through a remaining link.
-    Preserve the current ways to
-    grant approval. Test these cases after the competing writer has released
-    its marker. Reuse _lock_selected_plan_checkout and the CLI's
-    marker deduplication and exit-time release. Keep project locking, non-Git behavior,
-    branch handling, and preparation and selection unchanged. Make the initial writer
-    use the checked destination and refuse any plan write whose actual target falls
-    outside the checked paths, including if archiving a symlink changes where the
-    destination resolves. Preserve the existing replacement archive and detail-bundle
-    moves, source and bundle removals, temporary and partial archive cleanup, source
-    restoration, manifest removal and registration, detail-directory rename, plan
-    stub and final overwrites, concept sidecar replacement or clearing, convergence
-    rewrites, and recovery and finalization writes. A busy marker must prevent publication
-    from starting, and acquired markers must stay held through rollback, finalization,
-    and command exit. Add unit coverage for refusing an unchecked destination and
-    class-marked CLI integration tests with real markers and stubbed model work. Cover
-    one-shot and iterative create, destination and replacement contention, unchanged
-    plan and archive paths on refusal, successful retry with markers held during publication
-    and iteration, release on exit, same-marker deduplication, independent linked
-    worktrees, and the non-Git path.
+    plan. Include existing plans exposed to normalized-source cleanup in the
+    same authorization checks. Capture source-plan identities and contents at
+    intake and replacement identities and contents at confirmation. Under the
+    held markers, recheck those observations and the full existing slug
+    collision set, including other priority prefixes. Refuse changed or new
+    unapproved targets before publication. Carry the checked plan identities
+    through cleanup. Leave late unchecked targets in place and report skipped
+    cleanup. Preserve the new plan, skip targets consumed by replacement, and
+    permit approved provenance archival once the authorized source itself moves.
+    Before archival or publication, inspect the actual directory entries,
+    preserving their original paths before any final-link resolution. Refuse
+    a live or dangling final symlink at the publication destination or at
+    any existing plan entry the invocation proposes to archive, even with
+    replacement approval. This includes slug collisions and source-chain or
+    normalized cleanup targets. Skip and report any such link first found
+    during post-publication cleanup. Parent directory resolution still supplies
+    the actual checkout identity. Test refusal before any mutation with an
+    approved symlink replacement and with a dangling publication destination.
+    After approved ordinary archival, require the destination entry to be
+    clear before the first plan write. If an archive failure blocks publication,
+    stop before writing the plan. Report earlier successful moves and leave
+    their manifest removals in place. Remove a stored registration only when
+    its plan entry actually moved. Preserve recovery within the failed archive.
+    Test a prior successful archive followed by a failure.
+    Reuse CLI marker deduplication and hold the markers through publication,
+    rollback, convergence and exit. Preserve project locking, non-Git behavior,
+    branch handling and destination selection. Test both create modes,
+    contention on each prepared plan checkout, retry after release, held markers
+    through publication and iteration, deduplication and independent worktrees.
 - id: 2
   intent: The backlog shows which create lock gap is closed and which cross-checkout
     work remains.
@@ -134,24 +97,24 @@ that normalized-source collision recovery could displace. Use the checked
 source targets throughout, except paths consumed by replacement or occupied
 by the new plan. A source archived during replacement permits archival of
 its separately approved provenance plan only when the source itself was
-moved. An archived alias of a surviving source does not qualify. A known unchecked normalized-source
-collision blocks publication. One first discovered during cleanup is
-reported and skipped, with both plans retained. Recheck the current slug-collision set and approvals under
-the held markers before the first mutation. Approval follows the observed
-plan identity and contents at source intake or replacement confirmation.
+moved. A known unchecked normalized-source collision blocks publication.
+One first discovered during cleanup is reported and skipped, with both
+plans retained. Recheck the full slug-collision set and approvals under the
+held markers. Approval follows the observed identity and contents at
+source intake or replacement confirmation.
 
-A plan path can identify a symlink entry and a referent in different worktrees.
-Acquire both markers before publication when either location can be changed,
-including entry unlink, atomic replacement, and rollback. Refuse a dangling
-publication link before mutation. After any approved replacement archive,
-the destination entry must be absent before the first plan write. If a later
-archive failure blocks publication, report earlier successful moves and leave
-their manifest removals in place. Manifest removal follows the registration
-invalidated by the actual archived entry, including a stored alias path
-when its referent survives. Failed or skipped moves retain the surviving
-plan's registration. Archive confirmed aliases while their referents still
-exist. Preserve the
-project lock, earlier preparation behavior, and output and replacement selection. Hold the target markers through publication, rollback, and subsequent iterations until exit. Refuse any plan write outside the checked targets.
+Reject live and dangling final symlinks at the publication destination and
+at every plan entry selected for archival. Check the original directory
+entry before resolving the final component, then verify the applicable
+targets under their markers before any publication or archive move. Skip
+and report a symlink first discovered during cleanup. Resolve parent
+directories normally to find the owning checkout.
+
+Require the destination entry to be absent before the first plan write.
+When an archive failure blocks publication, report earlier successful
+moves and leave their manifest removals in place. A failed or skipped move
+retains its plan registration. Hold the markers through publication,
+rollback, subsequent iterations and exit.
 
 ## Input
 
@@ -220,32 +183,20 @@ the plan and archive paths before and after a refused publication.
 
 - Both fresh create modes acquire the prepared plan worktree's marker
   before publication and retain it until exit.
-- A held marker on a confirmed replacement path prevents any publication
-  or replacement archive write. For a cross-checkout symlink, contention
-  on the entry's checkout also leaves both the link and referent untouched.
-- A held source-plan marker or an unconfirmed new or changed collision under the
-  acquired markers leaves the source, destination, and archives untouched.
-  This includes a source changed after intake or a collision at a different
-  priority prefix or a dangling destination link. If existing archival
-  leaves a live link at the destination, create stops before the stub write
-  and preserves its referent. An earlier successful archive and its manifest
-  removal remain in place, and the failure reports that move. A failed
-  symlink archive leaves the surviving plan registered. Successful alias
-  archival clears the stored alias registration and preserves a direct
-  registration for the surviving referent. A destination alias that sorts
-  after its approved referent is still archived before the referent moves.
-- A known unchecked normalized-source collision blocks publication. If one
-  first appears during cleanup, create reports skipped cleanup and keeps
-  both the conflicting plan and the published plan.
-- Successful replacement archival of the source itself permits archival
-  of a separately approved provenance plan. Removing an alias alone does
-  not permit that archive while the source survives.
-- Post-publication archive work leaves the new plan and any existing plan
-  outside the approved, locked target set in place.
+- A held marker, unapproved new or changed target, or live or dangling
+  final symlink at a publication or planned archive target causes refusal
+  before publication or archive moves. Preserve all affected entries,
+  including links and referents.
+- If an archive failure blocks publication, create stops before the
+  stub write, reports earlier successful moves and keeps their manifest
+  removals. The failed move retains its plan registration.
+- Cleanup leaves the new plan and late unchecked plan targets in place
+  and reports any skipped work. Approved provenance archival can proceed
+  once the authorized source itself has moved.
 - Existing discovery-root locks and non-Git behavior remain supported.
 - Reconcile the originating bug entry when the fix ships.
 
 ## Deferred
 
-Branch switching and independent artifact targets stay in the separate
-cross-checkout write bug entry.
+Branch switching, independent artifact targets, and support for archiving
+symlinked plans stay in the separate cross-checkout write bug entry.

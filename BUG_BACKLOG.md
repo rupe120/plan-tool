@@ -657,7 +657,9 @@ Durable re-open conditions for retired items are recorded in
     coordination, and graceful-stop state, announcement, and continuation.
   - **Allowed behavior changes:** A held target marker can refuse plan
     publication before the plan write or any replacement archive move.
-    Earlier create preparation keeps its current behavior.
+    Create refuses live or dangling final symlinks at publication and
+    planned plan-archive targets before publication or archival. Earlier
+    create preparation keeps its current behavior.
   - **Allowed reorganization:** Reuse the existing CLI lock lifetime at the
     common prepared publication boundary. Keep output and replacement
     selection unchanged.
@@ -676,7 +678,8 @@ Durable re-open conditions for retired items are recorded in
   referent. Separate plans can also share a lessons destination.
 - **Scope for follow-up:** verify branch transitions and file targets outside the
   selected plan's checkout. Check archive endpoints and nested checkouts, external artifact
-  and export destinations, shared manifests and lessons, and the owners of
+  and export destinations, symlink-aware plan archival and recovery,
+  shared manifests and lessons, and the owners of
   evidence used for archive decisions. Preserve current destination and
   discovery behavior where the existing marker can protect those writes.
 - **Part 03 dependency:** resolve iterative create publication ownership
