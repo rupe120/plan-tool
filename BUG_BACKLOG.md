@@ -637,39 +637,48 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** direct.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced
 
-### Fresh create can publish or replace a plan under a different worktree's lock
+### New-plan publication can use a different lock from the target checkout
 
 - **Files:** `plan_tool/cli/authoring.py:cmd_create` and
-  `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`.
-- **Symptom:** fresh create takes the project marker before it selects the
-  plan destination and replacement candidates. A nested manifest root can
-  select plan paths whose Git worktree uses a different marker.
+  `plan_tool/create.py:_publish_create_plan`.
+- **Symptom:** a nested project can take its marker and publish a new plan
+  in a checkout whose worktree marker an existing-plan writer holds.
 - **Approach:** plan-authored in
   `docs/implementation-plans/2-create-publication-lock.md`.
 - **Route:** plan · **Readiness:** ready · **Tier:** experienced.
 - **Scope contract**
-  - **Outcome:** Fresh CLI create holds the existing Git worktree marker
-    for the plan it publishes and any existing Git-backed plan it replaces.
-  - **In scope:** Fresh CLI create publication, including replacement and
-    both iterative and one-shot paths.
-  - **Out of scope:** Normalized artifact cleanup, branch switching,
-    worksheet outputs, independently
-    located archive or manifest destinations, non-Git cross-root
-    coordination, external filesystem races after path checks, and
-    graceful-stop state, announcement, and continuation.
-  - **Allowed behavior changes:** A held target marker can refuse plan
-    publication before the plan write or any replacement archive move.
-    Create refuses live or dangling final symlinks at publication and
-    planned plan-archive targets before publication or archival. Earlier
-    create preparation keeps its current behavior.
-  - **Allowed reorganization:** Reuse the existing CLI lock lifetime at the
-    common prepared publication boundary. Keep output and replacement
-    selection unchanged.
-  - **Verification:** Refuse a held publication or replacement checkout
-    marker before publication or archive writes, proceed after release,
-    and preserve non-Git behavior and separate worktree markers.
-  - **Stop / defer:** Leave other write destinations and branch transitions
-    with the separate cross-checkout write issue. Do not add a marker type.
+  - **Outcome:** new-plan publication shares the destination worktree's
+    existing marker with existing-plan writers.
+  - **In scope:** one-shot and iterative fresh create with no approved
+    collision replacement.
+  - **Out of scope:** collision replacement, source archival, normalized
+    cleanup, branch switching changes, and stop requests.
+  - **Allowed behavior changes:** a held marker, new collision, or occupied
+    destination can refuse publication. Preserve entries created by another
+    writer.
+  - **Allowed reorganization:** reuse the existing CLI lock lifetime at
+    prepared publication.
+  - **Verification:** prove contention across discovery roots, refusal
+    without a plan write, progress after release, and linked-worktree and
+    non-Git compatibility.
+  - **Stop / defer:** report observed failures and attempt existing recovery.
+    Track archival separately.
+
+### Create replacement and source archives cross the publication lock boundary
+
+- **Symptom:** collision replacement and source-chain archival can move plans
+  in checkouts other than the one create holds. Partial detail copying or
+  deletion also needs recovery that preserves the complete copy and reports
+  what remains.
+- **Scope for follow-up:** determine archive target ownership, replacement
+  authorization, manifest cleanup, and operator-visible recovery. Include
+  source classification changes and symlinked plan entries.
+- **Part 03 dependency:** replacement creation remains outside stop-request
+  participation until ownership is established. Check whether these writers
+  can invalidate ownership claimed by new-plan creation.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+- **Evidence:** create publication lock report
+  `20261205-190747-completeness.md` in the plan details.
 
 ### Normalized create cleanup can change an existing plan outside publication locking
 
