@@ -32,7 +32,7 @@ steps:
     the checkout. Refuse, before any plan write or registration, when that
     checkout differs from the one containing the selected project (a nested
     checkout, a linked worktree, or a Git checkout beneath a non-Git project)
-    and name the owning checkout to run create from. A destination that the existing output-directory check already rejects as outside the project keeps that refusal and message. Refuse likewise when the destination is in Git and the marker actually acquired is not that worktree's Git marker, including the project-local fallback taken when Git metadata cannot be read, or when Git itself does not confirm the marker's directory as that worktree's Git directory (a `.git` file naming missing or foreign metadata). An output directory that does not exist yet is identified by its nearest existing ancestor and is still created by publication, under the marker. A manifest-only folder inside the selected checkout shares its
+    and name the owning checkout to run create from. A destination that the existing output-directory check already rejects as outside the project keeps that refusal and message. Refuse likewise when the destination is in Git and the marker actually acquired is not that worktree's Git marker, including the project-local fallback taken when Git metadata cannot be read. The existing marker resolution is trusted otherwise; validating a hand-edited or corrupted `.git` pointer is out of scope. The existing early project lock stays unchanged and first: its refusals behave as today, and this publication check adds to it after preparation, so output-directory validation and approved replacement keep their current behavior. An output directory that does not exist yet is identified by its nearest existing ancestor and is still created by publication, under the marker. A manifest-only folder inside the selected checkout shares its
     marker, and a non-Git destination keeps current behavior. Under the marker,
     confirm the parent still resolves to the same directory and checkout,
     recheck the slug collision set and the exact destination entry including a
@@ -74,12 +74,14 @@ checkout's marker. See the new-plan publication entry in `BUG_BACKLOG.md`.
 The Git checkout containing the selected project is the boundary. The prepared
 destination's parent directory identifies the receiving checkout. Publication
 proceeds only when the two are the same checkout and its own Git marker (not a
-fallback, and in a directory Git confirms as that worktree's) is held, or
+fallback) is held, or
 when the destination is outside Git. The collision and occupancy check that
 authorizes the write runs under the marker, and the first write is exclusive.
 That successful create, not the existence of a file at the path, establishes
 ownership.
-Refusals go through the recovery create already has. The marker coordinates
+Publication refusals go through the recovery create already has. The existing
+early project lock is unchanged: it still runs first, and this check is added
+after preparation. The marker coordinates
 cooperating plan-tool commands only.
 
 ## Scope guardrails
@@ -113,7 +115,8 @@ See the frontmatter.
 
 Approved collision replacement, source-chain archival, normalized artifact
 cleanup, other write targets, branch switching and restoration, binding
-cleanup, interrupt-time ownership reporting, existing-plan commands' lock
+cleanup, interrupt-time ownership reporting, validation of hand-edited or
+corrupted `.git` pointers, changes to the early project lock, existing-plan commands' lock
 fallback, and stop-request state.
 
 ## Risks
@@ -125,8 +128,8 @@ under the marker authorizes the write.
 
 Real markers, stubbed model calls: a held marker refuses and releasing it
 permits progress; nested manifest shares the marker; nested checkout, linked
-worktree inside the project, non-Git parent with a child checkout, a `.git`
-file naming missing metadata, and unverifiable or fallback marker refuse; an absent output directory publishes under the marker; a lost
+worktree inside the project, non-Git parent with a child checkout, and unverifiable
+or fallback marker refuse; an absent output directory publishes under the marker; a lost
 exclusive claim keeps the competing file and runs recovery;
 a new same-slug collision and an occupied destination refuse; non-Git
 publication is unchanged.
