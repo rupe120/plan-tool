@@ -35,7 +35,14 @@ steps:
     on its existing route. A separate provenance plan stays in place with
     a reported skip. A known separate plan at the normalized path blocks
     publication. Do not introduce an approval route for either cleanup plan.
-    Test both cases. Capture the selected source plan's identity and contents at
+    These cleanup rules apply only to entries not already handled as approved
+    slug replacements. An independently approved slug replacement moves
+    before publication, even when a provenance pointer names it. Test that
+    overlap. Classify a file as a plan when the selected manifest registers
+    it or the existing parser accepts it as a plan. Apply the classification
+    to source, provenance and normalized paths at preflight and cleanup.
+    Test a registered malformed plan and a valid unregistered plan.
+    Capture the selected source plan's identity and contents at
     intake. For interactive replacement, capture the observations used to
     present the prompt before waiting for an answer. For explicit replacement
     approval, use the initial collision selection. Under the held markers,
@@ -132,6 +139,12 @@ when a failure is detected. Report completed changes and any state that
 still needs attention.
 
 Pass the existing CLI lock callback from `plan_tool/cli/authoring.py:cmd_create` to the common prepared publication boundary in `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`. Use the prepared destination and confirmed replacement plan paths to acquire their checkout markers through the existing CLI lock lifetime before any plan write or replacement archive move. Reuse `plan_tool/cli/context.py:_lock_selected_plan_checkout` and the existing marker contract in `plan_tool/repo_lock.py:mutation_lock_path`.
+
+For source-chain and normalized cleanup, an entry is a plan if the selected
+manifest registers it or the existing parser accepts the file as a plan.
+Use this rule at preflight and cleanup. A registered malformed file still
+receives plan protection. An independently approved slug replacement follows
+the pre-publication archive flow even when the provenance also names it.
 
 Include the explicitly selected Git-backed source plan if its existing
 route archives it. Use the checked source target and skip it if replacement
@@ -261,7 +274,8 @@ the plan and archive paths before and after a refused publication.
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
   removals. The failed move retains its plan registration.
 - A known separate plan occupying the normalized path blocks publication.
-  Cleanup skips separate provenance plans and late unchecked plan targets,
+  Cleanup skips separate provenance plans and late unchecked plan targets
+  left after approved slug replacements,
   reports the skip, and preserves the published plan.
 - A failed manifest removal after a pre-publication move stops publication.
   After a source move in cleanup, removal failure preserves the published
