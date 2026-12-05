@@ -28,7 +28,8 @@ steps:
     Test a final destination link that disappears between marker selection and
     the entry check. Any successful write still holds the parent's marker. Use the existing CLI marker
     lifetime and deduplication. Acquire before the first plan write and hold
-    through publication, convergence, and exit. Under that marker recheck the
+    through publication, convergence, and exit. Keep preparation checks.
+    The under-marker recheck alone authorizes publication. Recheck the
     full slug collision set and exact destination entry, including a live or
     dangling final symlink. Refuse if a collision has appeared or the
     destination is occupied. Claim the destination exclusively on the first
@@ -90,7 +91,8 @@ At the common publication boundary, pass the prepared destination's parent
 directory to the existing CLI checkout lock callback. Hold the marker through
 publication, any create iterations, and exit. A non-Git destination
 uses its existing project lock behavior. The final entry never selects
-the checkout. Inspect it only after acquiring the parent checkout marker.
+the checkout. Keep the existing preparation checks. Only the recheck
+under the parent checkout marker authorizes publication.
 
 Recheck the existing slug collision set and the exact destination entry
 under the acquired marker before publishing. A new collision, including
@@ -175,7 +177,8 @@ and an intervening entry at the first write.
   any binding and reports what the operator needs to inspect. Failure in one recovery
   action still allows the others to run and leaves the original failure visible.
 - The chosen marker follows the destination parent even when a final
-  symlink disappears before the entry check.
+  symlink disappears before the entry check. The existing preparation
+  checks remain, and the under-marker recheck governs publication.
 - Existing selection, project locking, and independent worktrees remain
   supported. The narrow bug entry is reconciled on shipment.
 
