@@ -718,6 +718,26 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** shared writer-lock audit on 2026-12-04, including
   `docs/implementation-plans/plan-details/shared-plan-writer-lock/reports/20261204-210009-completeness.md`.
 
+### Create's recovery branch switch overwrites ignored files
+
+- **Symptom:** when create leaves no plan after a branch-collision switch,
+  `_rollback_branch_collision` restores the original branch with a plain
+  `git switch`. Git overwrites an ignored file by default when the target
+  branch tracks that path. Reproduced 2026-12-05 in a throwaway repository.
+- **Scope for follow-up:** pass `--no-overwrite-ignore` on recovery switches,
+  report a refused restore as failed (the current warning claims success
+  without checking), and keep binding cleanup independent of it.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+### Create recovery does not verify what it cleaned up
+
+- **Symptom:** the same recovery path clears a branch binding by slug without
+  checking that it still holds this run's value, and an interrupt during the
+  first write does not report whether the run owns the destination. Both are
+  from audit reading; neither is reproduced.
+- **Scope for follow-up:** reproduce each before designing a change.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
