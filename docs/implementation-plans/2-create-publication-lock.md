@@ -16,7 +16,7 @@ steps:
   intent: Acquire the selected plan checkout marker before publishing a new plan.
   files:
   - plan_tool/cli/authoring.py
-  - plan_tool/cli/gitcommit.py
+  
   - plan_tool/cli/app.py
   - plan_tool/repo_lock.py
   - plan_tool/create.py
@@ -38,9 +38,7 @@ steps:
     is in Git and the marker actually acquired is not that worktree''s Git marker,
     including the project-local fallback taken when Git metadata cannot be read. The
     check reads the marker actually held, whether newly acquired or reused from the
-    early lock, not a path computed before acquisition. A refusal from this later
-    acquisition reaches the existing create preparation recovery with its contention
-    diagnostic. The existing marker resolution is trusted otherwise; validating a
+    early lock, not a path computed before acquisition. A refusal or filesystem error from this later acquisition reaches the existing create preparation recovery with its cause in the diagnostic. Under the marker and before creating directories or claiming the file, recheck that the destination is still inside the selected project, with the existing outside-project diagnostic. The existing marker resolution is trusted otherwise; validating a
     hand-edited or corrupted `.git` pointer is out of scope. The existing early project
     lock stays unchanged and first: its refusals behave as today, and this publication
     check adds to it after preparation, so output-directory validation and approved
@@ -77,7 +75,9 @@ steps:
 ## Overview
 
 Fresh create publishes a new plan while holding the worktree marker of the
-checkout that receives it, in both one-shot and iterative modes.
+checkout that receives it, in both one-shot and iterative modes. The change
+sits in the CLI lock lifetime (`plan_tool/cli/app.py`) and the publication
+boundary (`plan_tool/create.py`).
 
 ## Problem statement
 
@@ -157,6 +157,9 @@ publication is unchanged.
   before the first plan write until exit.
 - The marker actually held is what gets checked, and a refusal from the
   publication acquisition attempts the existing preparation recovery.
+- A filesystem error while acquiring the marker, or a destination redirected
+  outside the selected project after preparation, refuses with no plan or
+  registration written.
 - A held or unverifiable marker, or a destination in a checkout other than the selected project's, refuses before any plan write or registration
   and names the cause. Destinations outside the project keep the existing
   refusal.
