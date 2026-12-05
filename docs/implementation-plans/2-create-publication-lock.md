@@ -61,16 +61,21 @@ steps:
     move. Only an approved ordinary replacement may occupy it. Test a
     directory appearing at the destination while a different-prefix plan
     is approved for replacement. After archival, require the destination
-    entry to be clear before the first plan write. A failed or skipped pre-publication
+    entry to be clear before the first plan write. Claim it exclusively on
+    the first stub write so an intervening entry cannot be followed or
+    truncated. Test an entry arriving after the last pre-write check. A failed or skipped pre-publication
     archive of any approved slug collision stops create before writing the
     plan, even when the exact destination is free. Report earlier successful moves and leave
-    their manifest removals in place. Remove a stored registration only when
+    their manifest removals in place. A failed target recheck or exclusive
+    claim after an earlier move has the same partial-failure outcome. Remove a stored registration only when
     its plan entry actually moved. Preserve recovery within the failed archive.
     Test a prior successful archive followed by a failure at another
     priority prefix.
     Reuse CLI marker deduplication and hold the markers through publication,
     rollback, convergence and exit. Preserve project locking, non-Git behavior,
-    branch handling and destination selection. Test both create modes,
+    branch handling and destination selection. A publication lock refusal
+    runs the existing no-plan branch and binding rollback before exit.
+    Test the restored checkout and binding on marker refusal. Test both create modes,
     contention on each prepared plan checkout, retry after release, held markers
     through publication and iteration, deduplication and independent worktrees.
 - id: 2
@@ -125,11 +130,14 @@ resolved parents and held checkout identities. Changed identity causes
 pre-publication refusal or a reported cleanup skip.
 
 Before any archive, the exact destination must be absent or an approved
-ordinary replacement. Require the entry to be absent at the first plan write.
+ordinary replacement. Claim the destination exclusively at the first plan write, refusing an
+intervening entry without overwriting it.
 Any failed or skipped approved slug-collision archive stops publication.
+A failed check after a successful move has the same outcome.
 Report earlier successful moves and leave their manifest removals in place. A failed or skipped move
 retains its plan registration. Hold the markers through publication,
-rollback, subsequent iterations and exit.
+rollback, subsequent iterations and exit. A lock refusal follows the
+existing no-plan branch and binding rollback.
 
 ## Input
 
@@ -147,7 +155,9 @@ selection, branch handling, and the existing checkout marker contract.
 ## Audit guardrails
 
 Check that normal and iterative create share the pre-publication lock
-boundary and that a refusal leaves plans and replacement archives untouched.
+boundary and that a preflight refusal leaves plans and archives untouched.
+Later refusal stops further archive moves and writing and reports what
+already moved.
 
 ## Expected placement
 
@@ -198,13 +208,17 @@ the plan and archive paths before and after a refused publication.
 
 - Both fresh create modes acquire the prepared plan worktree's marker
   before publication and retain it until exit.
-- A held marker, unapproved new or changed target, or live or dangling
+- At preflight, a held marker, unapproved new or changed target, or live or dangling
   final symlink at a publication or planned archive target causes refusal
   before publication or archive moves. Preserve all affected entries,
   including links and referents. An unexpected occupied destination of any
   entry type or a changed target parent or checkout also refuses before
   publication or archival.
-- If any approved slug-collision archive fails or is skipped, including
+- The first plan write refuses an intervening entry without overwriting it.
+  A publication lock refusal restores the original branch and binding state
+  through the existing no-plan rollback.
+- If a check fails after archival starts or any approved slug-collision
+  archive fails or is skipped, including
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
   removals. The failed move retains its plan registration.
 - Cleanup leaves the new plan and late unchecked plan targets in place
