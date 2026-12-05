@@ -1,8 +1,8 @@
 ---
 format_version: 1
 title: Lock new-plan publication
-intent: CLI create and existing-plan writers contend for the same Git worktree
-  marker when create publishes a new plan without replacing a collision.
+intent: Keep new-plan publication inside the chosen Git checkout and acquire
+  its existing worktree marker before writing.
 status: planning
 priority: medium
 risk_profile: standard
@@ -28,6 +28,12 @@ steps:
     no collision is approved for replacement, take the marker for the worktree
     that contains the prepared destination's parent directory. Resolve the
     parent normally and do not follow the final entry when choosing its marker.
+    Use the checkout containing the selected project as the command boundary.
+    A manifest-only folder in that checkout can share its marker. A nested
+    Git checkout or linked worktree is a separate project. Refuse publication
+    into it from the outer project before any plan write or registration,
+    and tell the operator to run create from the owning checkout. Test both
+    a nested manifest and a nested Git checkout.
     Bind publication and its recheck to the resolved parent used for
     acquisition. Carry preparation's approved project boundary and resolved
     destination parent into publication. Compare the current parent and
@@ -111,7 +117,9 @@ steps:
 ## Overview
 
 When fresh create publishes a new Git-backed plan without replacing a
-collision, it holds the checkout marker used by existing-plan writers.
+collision, it holds the selected project's Git worktree marker. A nested
+Git checkout is a separate project, even inside the selected project's
+directory tree.
 This applies to one-shot and iterative create.
 
 ## Problem statement
@@ -122,6 +130,13 @@ that owns the prepared plan destination. See the new-plan publication
 entry in `BUG_BACKLOG.md`.
 
 ## Architecture
+
+The Git checkout containing the selected project sets the boundary.
+A nested manifest-only directory can use its enclosing checkout's marker.
+A nested Git checkout or linked worktree owns its own plans. Fresh create
+refuses a prepared destination owned by a different checkout and tells the
+operator to run the command there. The command acquires no marker for that
+other checkout.
 
 Keep the current project lock and existing publication path selection.
 At the common publication boundary, pass the prepared destination's parent
@@ -168,8 +183,10 @@ recovery applies. When restoration runs, use Git's no-overwrite-ignore
 behavior so protection does not depend on seeing an intervening file
 before switching branches.
 
-The marker coordinates cooperating writers on this route. Independent
-filesystem changes can still occur. Apply the graceful-recovery rule in
+The marker coordinates writers that acquire the same Git worktree marker.
+Existing-plan commands retain their current behavior when Git metadata
+cannot be read. Their fallback lock does not establish exclusion against
+a verified Git marker. Independent filesystem changes can still occur. Apply the graceful-recovery rule in
 `CLAUDE.md`.
 
 ## Scope guardrails
@@ -204,7 +221,8 @@ See the frontmatter.
 
 Approved collision replacement, source-chain archival, normalized artifact
 cleanup, independently located artifact targets, branch switching changes,
-new lock types, and stop-request state and continuation.
+new lock types, existing-plan commands' lock fallback policy, and
+stop-request state and continuation.
 
 ## Risks
 
@@ -225,8 +243,11 @@ Also interrupt after the check when an ignored entry arrives before claim.
 
 ## Acceptance criteria
 
-- One-shot and iterative new-plan publication take and hold the same Git
-  worktree marker as an existing-plan writer through publication and exit.
+- One-shot and iterative new-plan publication take and hold the selected
+  project's Git worktree marker through publication and exit. A manifest-only
+  child shares that marker. Fresh create refuses a destination inside a
+  different nested Git checkout or linked worktree before writing or
+  registering, with guidance to run create from that checkout.
   A linked-worktree metadata failure that prevents confirming that marker
   refuses before writing or registering.
 - Contention, a new same-slug collision, or an occupied destination refuses

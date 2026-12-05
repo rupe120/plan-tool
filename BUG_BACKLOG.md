@@ -650,9 +650,12 @@ Durable re-open conditions for retired items are recorded in
   - **Outcome:** new-plan publication shares the destination worktree's
     existing marker with existing-plan writers.
   - **In scope:** one-shot and iterative fresh create with no approved
-    collision replacement.
+    collision replacement. Keep publication within the selected project's
+    Git checkout, including a nested manifest-only directory. Refuse a
+    destination owned by a separate nested checkout or linked worktree.
   - **Out of scope:** collision replacement, source archival, normalized
-    cleanup, branch switching changes, and stop requests.
+    cleanup, branch switching changes, existing-plan lock fallback policy,
+    and stop requests.
   - **Allowed behavior changes:** a held marker, new collision, or occupied
     destination can refuse publication. Preserve entries created by another
     writer.
