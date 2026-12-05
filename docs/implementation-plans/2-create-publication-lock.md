@@ -34,15 +34,19 @@ steps:
     publication. Establish and lock those paths before publishing the new
     plan. Apply the same approval and marker rule to an existing plan that
     normalized-source collision recovery would displace. If it cannot be
-    included in the authorized set, preserve it and refuse the conflicting
-    publication or cleanup before that plan is changed. Test the recovery
+    included in the authorized set and is known before publication, refuse
+    before any archive or publication write. If first discovered during
+    cleanup, report the skipped cleanup and preserve both the existing
+    plan and the published plan. Test the recovery
     route with a held marker and with an unchecked existing plan.
     Implicit source-chain approval follows the identities and contents
     read at source intake. Recheck them under the held markers before
     publication and refuse if a source plan changes. Post-publication archival
     uses only the authorized, checked source plan targets. Skip a target
     already consumed by replacement or now occupied by the newly published
-    plan. Test stale source intake and provenance overlapping the publication
+    plan. Successful replacement archival of the source satisfies the
+    source-archived prerequisite for its separate approved provenance
+    target. Test that both archives complete while the new plan stays put. Test stale source intake and provenance overlapping the publication
     destination. A provenance file that was absent at preflight and later
     appears as a plan stays in place. Test that case and refusal with a held
     source checkout marker. Verify source,
@@ -62,8 +66,10 @@ steps:
     before mutation, including with blanket replacement approval. Existing
     replacement archival must clear a live symlink at the destination before
     the first plan write. If archival leaves the entry occupied, stop before
-    the stub write and use existing recovery for prior archive moves. Test
-    both cases and verify that create never writes through a remaining link.
+    the stub write. Keep earlier successful moves and manifest removals in
+    place and report those moves. Preserve existing recovery for a partial
+    move within the failed archive. Test a prior successful archive followed
+    by a failure, and verify create never writes through a remaining link.
     Preserve the current ways to
     grant approval. Test these cases after the competing writer has released
     its marker. Reuse _lock_selected_plan_checkout and the CLI's
@@ -117,7 +123,10 @@ Include any Git-backed plan in the selected file-backed source chain that
 the invocation is authorized to archive after publication, including plans
 that normalized-source collision recovery could displace. Use the checked
 source targets throughout, except paths consumed by replacement or occupied
-by the new plan. Recheck the current slug-collision set and approvals under
+by the new plan. A source archived during replacement permits archival of
+its separately approved provenance plan. A known unchecked normalized-source
+collision blocks publication. One first discovered during cleanup is
+reported and skipped, with both plans retained. Recheck the current slug-collision set and approvals under
 the held markers before the first mutation. Approval follows the observed
 plan identity and contents at source intake or replacement confirmation.
 
@@ -125,7 +134,9 @@ A plan path can identify a symlink entry and a referent in different worktrees.
 Acquire both markers before publication when either location can be changed,
 including entry unlink, atomic replacement, and rollback. Refuse a dangling
 publication link before mutation. After any approved replacement archive,
-the destination entry must be absent before the first plan write. Preserve the
+the destination entry must be absent before the first plan write. If a later
+archive failure blocks publication, report earlier successful moves and leave
+their manifest removals in place. Preserve the
 project lock, earlier preparation behavior, and output and replacement selection. Hold the target markers through publication, rollback, and subsequent iterations until exit. Refuse any plan write outside the checked targets.
 
 ## Input
@@ -203,7 +214,13 @@ the plan and archive paths before and after a refused publication.
   This includes a source changed after intake or a collision at a different
   priority prefix or a dangling destination link. If existing archival
   leaves a live link at the destination, create stops before the stub write
-  and preserves its referent.
+  and preserves its referent. An earlier successful archive and its manifest
+  removal remain in place, and the failure reports that move.
+- A known unchecked normalized-source collision blocks publication. If one
+  first appears during cleanup, create reports skipped cleanup and keeps
+  both the conflicting plan and the published plan.
+- Successful replacement archival of the source permits archival of a
+  separately approved provenance plan.
 - Post-publication archive work leaves the new plan and any existing plan
   outside the approved, locked target set in place.
 - Existing discovery-root locks and non-Git behavior remain supported.
