@@ -32,11 +32,13 @@ steps:
     full slug collision set and exact destination entry, including a live or
     dangling final symlink. Refuse if a collision has appeared or the
     destination is occupied. Claim the destination exclusively on the first
-    write. Any failure or interruption before a successful claim follows
-    no-plan recovery. Retained-plan recovery requires evidence that this
-    invocation acquired the destination. Successful exclusive open is the
-    boundary, even if writing or closing the stub later fails. Test a
-    post-open failure with a retained partial plan and preserved binding. Test an interrupt before the claim
+    write. A confirmed failed claim follows no-plan recovery. Record
+    successful acquisition before writing the stub. If interrupted while
+    acquiring the entry and ownership cannot be established, leave the
+    entry and any binding in place and report the uncertainty and paths
+    for inspection. A confirmed acquisition permits retained-plan recovery
+    if writing or closing later fails. Test confirmed and uncertain
+    interruption and a post-open failure. Test an interrupt before the claim
     while an intervening file exists.
     Preserve existing no-plan recovery attempts and report detected failures
     or outstanding state. On refusal, report the actual results of branch
@@ -95,11 +97,12 @@ under the acquired marker before publishing. A new collision, including
 a different priority prefix or a matching live or dangling link, causes
 refusal. Any occupied exact destination also causes refusal. Use an
 exclusive first write to avoid truncating a file or following a link that
-appears after that check. A failed claim or interruption before acquisition
-leaves the other entry intact and uses no-plan recovery. Retained-plan
-recovery requires evidence that this invocation successfully opened the
-destination exclusively. A later write or close failure reports the
-retained artifact and preserves its binding. A no-plan refusal attempts existing
+appears after that check. A confirmed failed claim leaves the other entry
+intact and uses no-plan recovery. Record successful acquisition before stub
+writing. A later write or close failure reports this invocation's retained
+artifact and preserves its binding. When an interrupt leaves acquisition
+unverifiable, preserve the entry and any binding and report the uncertain
+state for inspection. A no-plan refusal attempts existing
 recovery and reports detected failures or outstanding state. Binding
 cleanup reports a confirmed absence, a surviving binding, or an
 unverifiable state based on the observed result. Attempt each applicable
@@ -166,8 +169,10 @@ and an intervening entry at the first write.
   the intervening entry and follows the no-plan recovery path. A failed
   branch restore is reported as failed. Binding recovery distinguishes
   confirmed absence, a surviving binding, and an unverifiable result.
-  Pre-claim interruption also uses no-plan recovery. Failure after the
-  exclusive open reports the retained artifact and preserves its binding. Failure in one recovery
+  Interruption before a known unstarted claim uses no-plan recovery.
+  Failure after a confirmed claim reports the retained artifact and
+  preserves its binding. Uncertain acquisition preserves the entry and
+  any binding and reports what the operator needs to inspect. Failure in one recovery
   action still allows the others to run and leaves the original failure visible.
 - The chosen marker follows the destination parent even when a final
   symlink disappears before the entry check.
