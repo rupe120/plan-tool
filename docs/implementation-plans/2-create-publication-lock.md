@@ -35,7 +35,9 @@ steps:
     write. A lost claim is a no-plan refusal and preserves the winner.
     Preserve existing no-plan recovery attempts and report detected failures
     or outstanding state. On refusal, report the actual results of branch
-    restore and binding cleanup. Test that a failed restore is reported as
+    restore and binding cleanup. If the removal return value is ambiguous,
+    check whether the binding is absent, still present or unverifiable.
+    Report those outcomes distinctly and test all three. Test that a failed restore is reported as
     failed while preserving the existing recovery calls. Leave approved replacement and source-archive
     behavior to their own work. Verify real worktree contention through a
     nested project, refusal before writing or registration, progress after
@@ -88,7 +90,9 @@ refusal. Any occupied exact destination also causes refusal. Use an
 exclusive first write to avoid truncating a file or following a link that
 appears after that check. A failed claim leaves the other entry intact and
 does not trigger retained-plan recovery. A no-plan refusal attempts existing
-recovery and reports detected failures or outstanding state.
+recovery and reports detected failures or outstanding state. Binding
+cleanup reports a confirmed absence, a surviving binding, or an
+unverifiable state based on the observed result.
 
 The marker coordinates cooperating writers on this route. Independent
 filesystem changes can still occur. Apply the graceful-recovery rule in
@@ -148,7 +152,8 @@ and an intervening entry at the first write.
 - Contention, a new same-slug collision, or an occupied destination refuses
   before publication or registration. A lost exclusive claim preserves
   the intervening entry and follows the no-plan recovery path. A failed
-  branch restore or binding cleanup is reported as a failure.
+  branch restore is reported as failed. Binding recovery distinguishes
+  confirmed absence, a surviving binding, and an unverifiable result.
 - The chosen marker follows the destination parent even when a final
   symlink disappears before the entry check.
 - Existing selection, project locking, and independent worktrees remain
