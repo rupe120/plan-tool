@@ -23,7 +23,10 @@ steps:
   status: current
   description: At the common prepared fresh-create publication boundary, when
     no collision is approved for replacement, take the marker for the worktree
-    that contains the prepared plan destination. Use the existing CLI marker
+    that contains the prepared destination's parent directory. Resolve the
+    parent normally and do not follow the final entry when choosing its marker.
+    Test a final destination link that disappears between marker selection and
+    the entry check. Any successful write still holds the parent's marker. Use the existing CLI marker
     lifetime and deduplication. Acquire before the first plan write and hold
     through publication, convergence, and exit. Under that marker recheck the
     full slug collision set and exact destination entry, including a live or
@@ -31,7 +34,9 @@ steps:
     destination is occupied. Claim the destination exclusively on the first
     write. A lost claim is a no-plan refusal and preserves the winner.
     Preserve existing no-plan recovery attempts and report detected failures
-    or outstanding state. Leave approved replacement and source-archive
+    or outstanding state. On refusal, report the actual results of branch
+    restore and binding cleanup. Test that a failed restore is reported as
+    failed while preserving the existing recovery calls. Leave approved replacement and source-archive
     behavior to their own work. Verify real worktree contention through a
     nested project, refusal before writing or registration, progress after
     release, one-shot and iterative coverage, separate linked worktrees and
@@ -70,10 +75,11 @@ entry in `BUG_BACKLOG.md`.
 ## Architecture
 
 Keep the current project lock and existing publication path selection.
-At the common publication boundary, pass the prepared new-plan destination
-to the existing CLI checkout lock callback. Hold the marker through
+At the common publication boundary, pass the prepared destination's parent
+directory to the existing CLI checkout lock callback. Hold the marker through
 publication, any create iterations, and exit. A non-Git destination
-uses its existing project lock behavior.
+uses its existing project lock behavior. The final entry never selects
+the checkout. Inspect it only after acquiring the parent checkout marker.
 
 Recheck the existing slug collision set and the exact destination entry
 under the acquired marker before publishing. A new collision, including
@@ -141,7 +147,10 @@ and an intervening entry at the first write.
   worktree marker as an existing-plan writer through publication and exit.
 - Contention, a new same-slug collision, or an occupied destination refuses
   before publication or registration. A lost exclusive claim preserves
-  the intervening entry and follows the no-plan recovery path.
+  the intervening entry and follows the no-plan recovery path. A failed
+  branch restore or binding cleanup is reported as a failure.
+- The chosen marker follows the destination parent even when a final
+  symlink disappears before the entry check.
 - Existing selection, project locking, and independent worktrees remain
   supported. The narrow bug entry is reconciled on shipment.
 
