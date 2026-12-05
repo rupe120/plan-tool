@@ -134,8 +134,8 @@ The worktree marker coordinates cooperating plan-tool writers. The command
 checks for path changes before writes and handles those it detects.
 Independent filesystem changes can occur between a check and a write.
 The project rule in `CLAUDE.md` calls for an attempt at graceful recovery
-when a failure is detected. Report completed changes and any state that
-still needs attention.
+when a failure is detected. Report completed changes and identify plan
+and detail paths where detected recovery failures need attention.
 
 Pass the existing CLI lock callback from `plan_tool/cli/authoring.py:cmd_create` to the common prepared publication boundary in `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`. Use the prepared destination and confirmed replacement plan paths to acquire their checkout markers through the existing CLI lock lifetime before any plan write or replacement archive move. Reuse `plan_tool/cli/context.py:_lock_selected_plan_checkout` and the existing marker contract in `plan_tool/repo_lock.py:mutation_lock_path`.
 
@@ -178,7 +178,9 @@ fails, stop publication and report both the move and the outstanding
 registration. After publication, apply registration removal only to the
 explicitly selected source plan actually archived and only in the selected
 manifest. On failure keep the published plan, stop further cleanup, and
-report the move and outstanding registration. Hold the markers through publication,
+report the move and outstanding registration. Return exit 1 for incomplete
+cleanup, with recovery guidance for the stale registration. Preserve the
+new plan's branch and binding. Hold the markers through publication,
 rollback, subsequent iterations and exit. A lock refusal follows the
 existing no-plan branch and binding rollback. Report restoration and
 binding cleanup according to the result of each attempt.
@@ -270,13 +272,15 @@ the plan and archive paths before and after a refused publication.
 - If a check fails after archival starts or any approved slug-collision
   archive fails or is skipped, including
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
-  removals. The failed move retains its plan registration.
+  removals. The failed move retains its plan registration. Any detected
+  recovery failure identifies the plan and detail paths needing attention.
 - Source-chain archival skips separate provenance plans and late unchecked
   plan targets left after approved slug replacements, reports the skip, and
   preserves the published plan.
 - A failed manifest removal after a pre-publication move stops publication.
   After a source move in cleanup, removal failure preserves the published
-  plan and stops further cleanup. Both outcomes identify the completed move
+  plan, branch and binding, stops further cleanup and returns exit 1 with
+  registration recovery guidance. Both outcomes identify the completed move
   and any registration left behind in the selected manifest.
 - Existing discovery-root locks and non-Git behavior remain supported.
 - Reconcile the originating bug entry when the fix ships.
