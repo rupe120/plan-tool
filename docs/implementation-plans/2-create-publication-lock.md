@@ -46,7 +46,8 @@ steps:
     already consumed by replacement or now occupied by the newly published
     plan. Successful replacement archival of the source satisfies the
     source-archived prerequisite for its separate approved provenance
-    target. Test that both archives complete while the new plan stays put. Test stale source intake and provenance overlapping the publication
+    target only if the authorized source itself moved. Removing an alias
+    leaves that prerequisite unsatisfied while the source survives. Test that both archives complete while the new plan stays put. Test stale source intake and provenance overlapping the publication
     destination. A provenance file that was absent at preflight and later
     appears as a plan stays in place. Test that case and refusal with a held
     source checkout marker. Verify source,
@@ -67,7 +68,11 @@ steps:
     replacement archival must clear a live symlink at the destination before
     the first plan write. If archival leaves the entry occupied, stop before
     the stub write. Keep earlier successful moves and manifest removals in
-    place and report those moves. Preserve existing recovery for a partial
+    place and report those moves. Remove a manifest entry only after
+    successfully archiving the entry that registration belongs to. Use the
+    pre-archive registration identity, without resolving the changed path
+    after the move. Test that a failed symlink archive preserves registration
+    for the surviving plan. Preserve existing recovery for a partial
     move within the failed archive. Test a prior successful archive followed
     by a failure, and verify create never writes through a remaining link.
     Preserve the current ways to
@@ -124,7 +129,8 @@ the invocation is authorized to archive after publication, including plans
 that normalized-source collision recovery could displace. Use the checked
 source targets throughout, except paths consumed by replacement or occupied
 by the new plan. A source archived during replacement permits archival of
-its separately approved provenance plan. A known unchecked normalized-source
+its separately approved provenance plan only when the source itself was
+moved. An archived alias of a surviving source does not qualify. A known unchecked normalized-source
 collision blocks publication. One first discovered during cleanup is
 reported and skipped, with both plans retained. Recheck the current slug-collision set and approvals under
 the held markers before the first mutation. Approval follows the observed
@@ -136,7 +142,9 @@ including entry unlink, atomic replacement, and rollback. Refuse a dangling
 publication link before mutation. After any approved replacement archive,
 the destination entry must be absent before the first plan write. If a later
 archive failure blocks publication, report earlier successful moves and leave
-their manifest removals in place. Preserve the
+their manifest removals in place. Manifest removal follows the registration
+for the actual archived entry. Failed or skipped moves retain the surviving
+plan's registration. Preserve the
 project lock, earlier preparation behavior, and output and replacement selection. Hold the target markers through publication, rollback, and subsequent iterations until exit. Refuse any plan write outside the checked targets.
 
 ## Input
@@ -215,12 +223,14 @@ the plan and archive paths before and after a refused publication.
   priority prefix or a dangling destination link. If existing archival
   leaves a live link at the destination, create stops before the stub write
   and preserves its referent. An earlier successful archive and its manifest
-  removal remain in place, and the failure reports that move.
+  removal remain in place, and the failure reports that move. A failed
+  symlink archive leaves the surviving plan registered.
 - A known unchecked normalized-source collision blocks publication. If one
   first appears during cleanup, create reports skipped cleanup and keeps
   both the conflicting plan and the published plan.
-- Successful replacement archival of the source permits archival of a
-  separately approved provenance plan.
+- Successful replacement archival of the source itself permits archival
+  of a separately approved provenance plan. Removing an alias alone does
+  not permit that archive while the source survives.
 - Post-publication archive work leaves the new plan and any existing plan
   outside the approved, locked target set in place.
 - Existing discovery-root locks and non-Git behavior remain supported.
