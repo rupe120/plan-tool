@@ -43,8 +43,10 @@ steps:
     it or the existing parser accepts it as a plan. Apply the classification
     to the selected source and provenance paths at preflight and cleanup.
     Test a registered malformed plan and a valid unregistered plan.
-    Capture the selected source plan's identity and contents at
-    intake. If the selected source is implicitly approved as a slug collision,
+    Bind approval to the selected source identity and contents from the
+    same intake read that supplies create's input. A later observation
+    cannot replace that baseline. Test a source change between that read
+    and a later observation. If the selected source is implicitly approved as a slug collision,
     the intake observation stays authoritative. Test a source changed between
     intake and collision selection. For interactive replacement, capture the observations used to
     present the prompt before waiting for an answer. For explicit replacement
@@ -95,7 +97,10 @@ steps:
     Test both cases. Preserve recovery within the failed archive.
     Test a prior successful archive followed by a failure at another
     priority prefix.
-    Keep each existing recovery attempt for a failed archive move. Report
+    Attempt recovery after a failed archive move. If deletion of the
+    original detail bundle may have partially succeeded, retain the complete
+    archive copy and report where it is. Verify partial deletion preserves
+    that copy. Report
     each detected failure to restore the source, remove a leftover archive
     copy, or remove a partial detail archive, with the recovery error and
     affected paths. Test that a recovery failure reaches the operator when
@@ -142,7 +147,9 @@ checks for path changes before writes and handles those it detects.
 Independent filesystem changes can occur between a check and a write.
 The project rule in `CLAUDE.md` calls for an attempt at graceful recovery
 when a failure is detected. Report completed changes and identify plan
-and detail paths where detected recovery failures need attention.
+and detail paths where detected recovery failures need attention. Keep
+and report the complete archived detail copy if the original may have
+been partially deleted.
 
 Pass the existing CLI lock callback from `plan_tool/cli/authoring.py:cmd_create` to the common prepared publication boundary in `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`. Use the prepared destination and confirmed replacement plan paths to acquire their checkout markers through the existing CLI lock lifetime before any plan write or replacement archive move. Reuse `plan_tool/cli/context.py:_lock_selected_plan_checkout` and the existing marker contract in `plan_tool/repo_lock.py:mutation_lock_path`.
 
@@ -160,8 +167,9 @@ separate provenance plan and report the skip. Recheck the full
 slug-collision set and approvals under the held markers. Include matching dangling links in both scans. Approval
 follows the identity and contents observed during source intake, before the
 interactive prompt, or at selection for explicit replacement approval.
-Source intake is authoritative for implicit approval of a source that also
-matches a slug collision.
+The source identity and contents from the read that supplies create's
+input are authoritative for source archival approval, including when that
+source also matches a slug collision.
 
 Reject live and dangling final symlinks at the publication destination and
 at every plan entry selected for archival. Check the original directory
@@ -282,6 +290,8 @@ the plan and archive paths before and after a refused publication.
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
   removals. The failed move retains its plan registration. Any detected
   recovery failure identifies the plan and detail paths needing attention.
+  If original detail deletion may have been partial, the complete archive
+  copy is retained and its path reported.
 - Source-chain archival skips separate provenance plans and late unchecked
   plan targets left after approved slug replacements, reports the skip, and
   preserves the published plan.
