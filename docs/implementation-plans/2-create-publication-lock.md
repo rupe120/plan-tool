@@ -32,8 +32,11 @@ steps:
     every confirmed replacement path, including existing Git-backed source
     or provenance plans that the file-backed route will archive after
     publication. Establish and lock those paths before publishing the new
-    plan. Include existing plans exposed to normalized-source cleanup in the
-    same authorization checks. Capture source-plan identities and contents at
+    plan. Source selection does not authorize archival of a separate plan
+    occupying its normalized path. A known occupant of that kind blocks
+    publication unless separately authorized as a replacement and included
+    in its checked targets. Keep ordinary non-plan cleanup on its existing
+    route. Test the unapproved plan at normalization's path. Capture source-plan identities and contents at
     intake. For interactive replacement, capture the observations used to
     present the prompt before waiting for an answer. For explicit replacement
     approval, use the initial collision selection. Under the held markers,
@@ -76,7 +79,11 @@ steps:
     plan, even when the exact destination is free. Report earlier successful moves and leave
     their manifest removals in place. A failed target recheck or exclusive
     claim after an earlier move has the same partial-failure outcome. Remove a stored registration only when
-    its plan entry actually moved. Preserve recovery within the failed archive.
+    its plan entry actually moved. Use collision selection's registration
+    identity to identify matching stored entries, including noncanonical
+    relative spelling such as ./plans/demo.md. A genuinely unregistered
+    plan needs no removal. A known entry left behind is a removal failure.
+    Test both cases. Preserve recovery within the failed archive.
     Test a prior successful archive followed by a failure at another
     priority prefix.
     Reuse CLI marker deduplication and hold the markers through publication,
@@ -129,7 +136,8 @@ that normalized-source collision recovery could displace. Use the checked
 source targets throughout, except paths consumed by replacement or occupied
 by the new plan. A source archived during replacement permits archival of
 its separately approved provenance plan only when the source itself was
-moved. A known unchecked normalized-source collision blocks publication.
+moved. Selecting the source gives no approval to archive a separate plan
+at the normalized path. A known unchecked plan there blocks publication.
 One first discovered during cleanup is reported and skipped, with both
 plans retained. Recheck the full slug-collision set and approvals under the
 held markers. Include matching dangling links in both scans. Approval
@@ -153,7 +161,8 @@ recovery applies only to an artifact this invocation created.
 Any failed or skipped approved slug-collision archive stops publication.
 A failed check after a successful move has the same outcome.
 Report earlier successful moves and leave their manifest removals in place. A failed or skipped move
-retains its plan registration. If the move succeeds and unregistering
+retains its plan registration. Registration cleanup recognizes the stored entries that
+collision selection recognized. If the move succeeds and unregistering
 fails, stop publication and report both the move and the outstanding
 registration. Hold the markers through publication,
 rollback, subsequent iterations and exit. A lock refusal follows the
@@ -247,6 +256,9 @@ the plan and archive paths before and after a refused publication.
   archive fails or is skipped, including
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
   removals. The failed move retains its plan registration.
+- A known plan occupying the normalized path needs separate replacement
+  approval before publication. Selecting a source provides no approval
+  to archive that other plan.
 - A failed manifest removal after a successful move stops publication
   and identifies the completed move and the registration left behind.
 - Cleanup leaves the new plan and late unchecked plan targets in place
