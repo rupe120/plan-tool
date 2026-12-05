@@ -36,7 +36,11 @@ from plan_tool.style import (
     warn,
 )
 
-from plan_tool.cli.context import _load_context, _resolve_iterative_budget
+from plan_tool.cli.context import (
+    _load_context,
+    _lock_selected_plan_checkout,
+    _resolve_iterative_budget,
+)
 from plan_tool.cli.gitcommit import commit_all, working_tree_dirty
 from plan_tool.cli.parser import Handler, make_yes_parent
 from plan_tool.cli.reconcile import _print_grouped_drift_files
@@ -778,8 +782,13 @@ def cmd_completeness(args: argparse.Namespace) -> int:
 
     See ``docs/reference/contracts/process.md`` for this audit's plan-subject boundary.
     """
-    ctx = _load_context(args)
-    path = resolve_plan_for_context(ctx, args.name)
+    selected_plan = getattr(args, "_selected_plan", None)
+    if selected_plan is None:
+        ctx = _load_context(args)
+        path = resolve_plan_for_context(ctx, args.name)
+        _lock_selected_plan_checkout(args, path)
+    else:
+        ctx, path = selected_plan
 
     try:
         plan = parse_plan(path)

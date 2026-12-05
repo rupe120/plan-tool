@@ -4847,10 +4847,11 @@ class TestIterateFlagsDetail:
                 )
             ]
 
-        def fake_tail(args, *, what: str):
+        def fake_tail(args, *, what: str, selection):
             tail["iterate"] = args.iterate
             tail["detail_only"] = args.detail_only
             tail["what"] = what
+            tail["plan_path"] = selection[1]
             return []
 
         monkeypatch.setattr(
@@ -4869,7 +4870,12 @@ class TestIterateFlagsDetail:
 
         assert rc == 0
         assert captured["budget"].enabled is False
-        assert tail == {"iterate": True, "detail_only": True, "what": "detail"}
+        assert tail == {
+            "iterate": True,
+            "detail_only": True,
+            "what": "detail",
+            "plan_path": captured["plan_path"],
+        }
 
     def test_max_iterations_propagates(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

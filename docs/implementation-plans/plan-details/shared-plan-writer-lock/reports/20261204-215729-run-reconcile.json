@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "plan_slug": "shared-plan-writer-lock",
+  "plan_path": "docs/implementation-plans/2-shared-plan-writer-lock.md",
+  "created_at": "2026-12-04T21:57:29Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "27b2e59174e76bf4cdf287d599d4ec47e2bdeeb4924c9639380ff29746810812",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "7ea522e316844ffb120f5eb51c8d05db1b8ae4ff89fcbef6c8d0d2c3d4684875",
+    "docs/OPERATIONS.md": "67027541bec5b14e96f8e310b16572aa31516fc8c2db702f534fa672d334959f",
+    "plan_tool/cli/app.py": "7a6f4b126f6676dac15a8f5d8017a1825f5ac2cad0ff02545fda9a48c46e21ab",
+    "plan_tool/cli/authoring.py": "001ab75adc93c4d3ab76cbd305769bf6fdb98d36ee3daab0f1f63f965245413a",
+    "plan_tool/cli/completeness_cmd.py": "7e11bbd0230a03aee81f8442adbb114a41a362f9cfd2084efd9d37e835dafaf6",
+    "plan_tool/cli/context.py": "63d528aab3d80137160e992ba9fabfcc033fef4ed810948bd7e53f8c81c29eb9",
+    "plan_tool/cli/reconcile.py": "353928331e16ef79842915496d8fe22e077bebad1396e9e1ede6d26589fc0b2c",
+    "plan_tool/locator.py": "cc0a38c823f4151cdf5479f0f6d1f35bb8844b051582f8b254d8c56ba73894c0",
+    "tests/cli/test_app_lock.py": "121b2fe711827245951756da0411d9341f4b228a51490b287b732d783171d5cb"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 1 of 1 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}
