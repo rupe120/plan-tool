@@ -29,8 +29,11 @@ steps:
     marker is held, then retrying after release. The existing project lock runs before
     create knows the publication targets, so pass the existing CLI checkout-lock callback
     to _publish_create_plan through create_plan. Use the prepared destination and
-    every confirmed replacement path, and acquire all required Git markers before
-    the first archive or plan write. Reuse _lock_selected_plan_checkout and the CLI's
+    every confirmed replacement path. For a final symlink, acquire the
+    marker for the checkout containing the directory entry as well as the
+    referent's checkout before any unlink, atomic replacement, or archive
+    move. Cover a held directory-entry marker in a cross-checkout replacement.
+    Acquire every required marker before the first archive or plan write. Reuse _lock_selected_plan_checkout and the CLI's
     marker deduplication and exit-time release. Keep project locking, non-Git behavior,
     branch handling, and preparation and selection unchanged. Make the initial writer
     use the checked destination and refuse any plan write whose actual target falls
@@ -77,7 +80,10 @@ Source bug in `BUG_BACKLOG.md` is **Fresh create can publish or replace a plan u
 
 Pass the existing CLI lock callback from `plan_tool/cli/authoring.py:cmd_create` to the common prepared publication boundary in `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`. Use the prepared destination and confirmed replacement plan paths to acquire their checkout markers through the existing CLI lock lifetime before any plan write or replacement archive move. Reuse `plan_tool/cli/context.py:_lock_selected_plan_checkout` and the existing marker contract in `plan_tool/repo_lock.py:mutation_lock_path`.
 
-Preserve the project lock, earlier preparation behavior, and output and replacement selection. Hold the target markers through publication, rollback, and subsequent iterations until exit. Refuse any plan write outside the checked targets.
+A plan path can identify a symlink entry and a referent in different worktrees.
+Acquire both markers before publication when either location can be changed,
+including entry unlink, atomic replacement, and rollback. Preserve the
+project lock, earlier preparation behavior, and output and replacement selection. Hold the target markers through publication, rollback, and subsequent iterations until exit. Refuse any plan write outside the checked targets.
 
 ## Input
 
@@ -147,7 +153,8 @@ the plan and archive paths before and after a refused publication.
 - Both fresh create modes acquire the prepared plan worktree's marker
   before publication and retain it until exit.
 - A held marker on a confirmed replacement path prevents any publication
-  or replacement archive write.
+  or replacement archive write. For a cross-checkout symlink, contention
+  on the entry's checkout also leaves both the link and referent untouched.
 - Existing discovery-root locks and non-Git behavior remain supported.
 - Reconcile the originating bug entry when the fix ships.
 
