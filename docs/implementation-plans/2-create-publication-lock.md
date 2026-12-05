@@ -29,14 +29,13 @@ steps:
     marker is held, then retrying after release. The existing project lock runs before
     create knows the publication targets, so pass the existing CLI checkout-lock callback
     to _publish_create_plan through create_plan. Use the prepared destination and
-    every confirmed replacement path, including existing Git-backed source
-    or provenance plans that the file-backed route will archive after
-    publication. Establish and lock those paths before publishing the new
-    plan. Source selection does not authorize archival of a separate plan
-    occupying its normalized path. A known occupant of that kind blocks
-    publication unless separately authorized as a replacement and included
-    in its checked targets. Keep ordinary non-plan cleanup on its existing
-    route. Test the unapproved plan at normalization's path. Capture source-plan identities and contents at
+    every confirmed slug replacement path. Include the explicitly selected
+    Git-backed source plan if existing file-backed behavior archives it.
+    Lock those plan paths before publication. Keep ordinary non-plan cleanup
+    on its existing route. A separate provenance plan stays in place with
+    a reported skip. A known separate plan at the normalized path blocks
+    publication. Do not introduce an approval route for either cleanup plan.
+    Test both cases. Capture the selected source plan's identity and contents at
     intake. For interactive replacement, capture the observations used to
     present the prompt before waiting for an answer. For explicit replacement
     approval, use the initial collision selection. Under the held markers,
@@ -46,11 +45,8 @@ steps:
     a dangling collision at a prefix different from the destination. Refuse changed or new
     unapproved targets before publication. Carry the checked plan identities
     through cleanup. Leave late unchecked targets in place and report skipped
-    cleanup. Preserve the new plan, skip targets consumed by replacement, and
-    permit approved provenance archival once the authorized source itself moves.
-    A provenance pointer does not authorize archiving a separate plan.
-    If the plan is outside the separately approved replacement set, keep
-    it in place and report the skipped archival.
+    cleanup. Preserve the new plan and skip the selected source if its
+    entry was already consumed by slug replacement.
     Before archival or publication, inspect the actual directory entries,
     preserving their original paths before any final-link resolution. Refuse
     a live or dangling final symlink at the publication destination or at
@@ -95,6 +91,8 @@ steps:
     rollback, convergence and exit. Preserve project locking, non-Git behavior,
     branch handling and destination selection. A publication lock refusal
     runs the existing no-plan branch and binding rollback before exit.
+    Report the actual outcome of each rollback operation on marker refusal
+    and a lost destination claim. Test a failed rollback operation.
     Test the restored checkout and binding on marker refusal. Test both create modes,
     contention on each prepared plan checkout, retry after release, held markers
     through publication and iteration, deduplication and independent worktrees.
@@ -135,17 +133,12 @@ still needs attention.
 
 Pass the existing CLI lock callback from `plan_tool/cli/authoring.py:cmd_create` to the common prepared publication boundary in `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`. Use the prepared destination and confirmed replacement plan paths to acquire their checkout markers through the existing CLI lock lifetime before any plan write or replacement archive move. Reuse `plan_tool/cli/context.py:_lock_selected_plan_checkout` and the existing marker contract in `plan_tool/repo_lock.py:mutation_lock_path`.
 
-Include any Git-backed plan in the selected file-backed source chain that
-the invocation is authorized to archive after publication, including plans
-that normalized-source collision recovery could displace. Use the checked
-source targets throughout, except paths consumed by replacement or occupied
-by the new plan. A source archived during replacement permits archival of
-its provenance plan only when the source itself moved and that plan
-has separate replacement approval. Preserve and report a skipped provenance
-plan when the pointer is the only authority. Selecting the source gives no approval to archive a separate plan
-at the normalized path. A known unchecked plan there blocks publication.
-One first discovered during cleanup is reported and skipped, with both
-plans retained. Recheck the full slug-collision set and approvals under the
+Include the explicitly selected Git-backed source plan if its existing
+route archives it. Use the checked source target and skip it if replacement
+already moved it or the new plan occupies its former path. Preserve a
+separate provenance plan and report the skip. A known separate plan at the
+normalized path blocks publication. If first discovered during cleanup,
+report a skip and retain both plans. Recheck the full slug-collision set and approvals under the
 held markers. Include matching dangling links in both scans. Approval
 follows the identity and contents observed during source intake, before the
 interactive prompt, or at selection for explicit replacement approval.
@@ -171,9 +164,13 @@ Report earlier successful moves and leave their manifest removals in place. A fa
 retains its plan registration. Registration cleanup recognizes the stored entries that
 collision selection recognized. If the move succeeds and unregistering
 fails, stop publication and report both the move and the outstanding
-registration. Hold the markers through publication,
+registration. After publication, apply registration removal only to the
+explicitly selected source plan actually archived and only in the selected
+manifest. On failure keep the published plan, stop further cleanup, and
+report the move and outstanding registration. Hold the markers through publication,
 rollback, subsequent iterations and exit. A lock refusal follows the
-existing no-plan branch and binding rollback.
+existing no-plan branch and binding rollback. Report restoration and
+binding cleanup according to the result of each attempt.
 
 ## Input
 
@@ -263,18 +260,15 @@ the plan and archive paths before and after a refused publication.
   archive fails or is skipped, including
   at another priority prefix, create stops before the stub write, reports earlier successful moves and keeps their manifest
   removals. The failed move retains its plan registration.
-- A known plan occupying the normalized path needs separate replacement
-  approval before publication. Selecting a source provides no approval
-  to archive that other plan.
-- A failed manifest removal after a successful move stops publication
-  and identifies the completed move and the registration left behind.
-- Cleanup leaves the new plan and late unchecked plan targets in place
-  and reports any skipped work. Approved provenance archival can proceed
-  once the authorized source itself has moved and the provenance plan has
-  separate replacement approval. A provenance pointer alone leaves the plan
-  in place with a reported skip. A dangling normalized-path link refuses
-  publication if known at preflight and stays in place with a reported skip
-  if first found during cleanup.
+- A known separate plan occupying the normalized path blocks publication.
+  Cleanup skips separate provenance plans and late unchecked plan targets,
+  reports the skip, and preserves the published plan.
+- A failed manifest removal after a pre-publication move stops publication.
+  After a source move in cleanup, removal failure preserves the published
+  plan and stops further cleanup. Both outcomes identify the completed move
+  and any registration left behind in the selected manifest.
+- A dangling normalized-path link refuses publication if known at preflight.
+  If first found during cleanup, it stays in place with a reported skip.
 - Existing discovery-root locks and non-Git behavior remain supported.
 - Reconcile the originating bug entry when the fix ships.
 
