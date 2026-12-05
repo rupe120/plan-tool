@@ -32,8 +32,13 @@ steps:
     every confirmed replacement path, including existing Git-backed source
     or provenance plans that the file-backed route will archive after
     publication. Establish and lock those paths before publishing the new
-    plan. Post-publication archival uses only the authorized, checked source
-    plan targets. A provenance file that was absent at preflight and later
+    plan. Implicit source-chain approval follows the identities and contents
+    read at source intake. Recheck them under the held markers before
+    publication and refuse if a source plan changes. Post-publication archival
+    uses only the authorized, checked source plan targets. Skip a target
+    already consumed by replacement or now occupied by the newly published
+    plan. Test stale source intake and provenance overlapping the publication
+    destination. A provenance file that was absent at preflight and later
     appears as a plan stays in place. Test that case and refusal with a held
     source checkout marker. Verify source,
     destination, and archives are untouched. For a final symlink, acquire the
@@ -45,9 +50,11 @@ steps:
     user's authorization. Authorization covers the observed plan contents
     and resolved identity at confirmation. If a competing publication changes
     either at the same filename, refuse before any publication or archival.
-    Apply the same rule to an initially empty destination that becomes occupied.
-    Preserve the current ways to grant approval. Test both cases after the
-    competing writer has released its marker. Reuse _lock_selected_plan_checkout and the CLI's
+    Recheck the full existing slug-collision set under the markers, including
+    unprefixed and other numeric-prefix filenames. Refuse a new collision even
+    when the predicted destination stays empty. Preserve the current ways to
+    grant approval. Test these cases after the competing writer has released
+    its marker. Reuse _lock_selected_plan_checkout and the CLI's
     marker deduplication and exit-time release. Keep project locking, non-Git behavior,
     branch handling, and preparation and selection unchanged. Make the initial writer
     use the checked destination and refuse any plan write whose actual target falls
@@ -96,9 +103,10 @@ Pass the existing CLI lock callback from `plan_tool/cli/authoring.py:cmd_create`
 
 Include any Git-backed plan in the selected file-backed source chain that
 the invocation is authorized to archive after publication. Use the checked
-source targets throughout. Recheck the current destination and replacement
-approval under the held markers before the first mutation. Approval follows
-the observed plan identity and contents at confirmation.
+source targets throughout, except paths consumed by replacement or occupied
+by the new plan. Recheck the current slug-collision set and approvals under
+the held markers before the first mutation. Approval follows the observed
+plan identity and contents at source intake or replacement confirmation.
 
 A plan path can identify a symlink entry and a referent in different worktrees.
 Acquire both markers before publication when either location can be changed,
@@ -177,6 +185,8 @@ the plan and archive paths before and after a refused publication.
   on the entry's checkout also leaves both the link and referent untouched.
 - A held source-plan marker or an unconfirmed new or changed collision under the
   acquired markers leaves the source, destination, and archives untouched.
+  This includes a source changed after intake or a collision at a different
+  priority prefix. Post-publication archive work leaves the new plan in place.
 - Existing discovery-root locks and non-Git behavior remain supported.
 - Reconcile the originating bug entry when the fix ships.
 
