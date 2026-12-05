@@ -637,6 +637,36 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** direct.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced
 
+### Fresh create can publish or replace a plan under a different worktree's lock
+
+- **Files:** `plan_tool/cli/authoring.py:cmd_create` and
+  `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`.
+- **Symptom:** fresh create takes the project marker before it selects the
+  plan destination and replacement candidates. A nested manifest root can
+  select plan paths whose Git worktree uses a different marker.
+- **Approach:** plan from
+  `docs/implementation-plans/plan-seeds/create-publication-lock.md`.
+- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
+- **Scope contract**
+  - **Outcome:** Fresh CLI create holds the existing Git worktree marker
+    for the plan it publishes and any existing Git-backed plan it replaces.
+  - **In scope:** Fresh CLI create publication, including replacement and
+    both iterative and one-shot paths.
+  - **Out of scope:** Branch switching, worksheet outputs, independently
+    located archive or manifest destinations, non-Git cross-root
+    coordination, and graceful-stop state, announcement, and continuation.
+  - **Allowed behavior changes:** A held target marker can refuse plan
+    publication before the plan write or any replacement archive move.
+    Earlier create preparation keeps its current behavior.
+  - **Allowed reorganization:** Reuse the existing CLI lock lifetime at the
+    common prepared publication boundary. Keep output and replacement
+    selection unchanged.
+  - **Verification:** Refuse a held publication or replacement checkout
+    marker before publication or archive writes, proceed after release,
+    and preserve non-Git behavior and separate worktree markers.
+  - **Stop / defer:** Leave other write destinations and branch transitions
+    with the separate cross-checkout write issue. Do not add a marker type.
+
 ### Branch switches and cross-checkout writes can bypass a plan's mutation marker
 
 - **Symptom:** a command can change a different checkout from the one it
@@ -644,9 +674,8 @@ Durable re-open conditions for retired items are recorded in
   displace a checkout's marker, and atomic replacement of a manifest
   symlink changes its directory entry in a different checkout from the
   referent. Separate plans can also share a lessons destination.
-- **Scope for follow-up:** verify branch transitions and fresh create
-  publication separately from file targets outside the selected plan's
-  checkout. Check archive endpoints and nested checkouts, external artifact
+- **Scope for follow-up:** verify branch transitions and file targets outside the
+  selected plan's checkout. Check archive endpoints and nested checkouts, external artifact
   and export destinations, shared manifests and lessons, and the owners of
   evidence used for archive decisions. Preserve current destination and
   discovery behavior where the existing marker can protect those writes.

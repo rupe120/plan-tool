@@ -1,0 +1,72 @@
+# Lock fresh create publication
+
+## Outcome
+
+Fresh CLI create holds the existing Git worktree marker for the plan it
+publishes and any existing Git-backed plan it replaces. An existing-plan
+writer and create contend when they target the same checkout through
+different discovery roots.
+
+## Problem statement
+
+`cmd_create` holds the chosen project marker before `_prepare_create_plan`
+selects output and replacement paths. In a nested manifest-only project that
+marker differs from the outer Git checkout's marker. `_publish_create_plan`
+archives replacement plans and writes the prepared plan using those later
+paths. Part 03 needs this publication exclusion before it can rely on the
+checkout marker for stop-request ownership.
+
+Source bug: **Fresh create can publish or replace a plan under a different
+worktree's lock** in `BUG_BACKLOG.md`. Keep the entry while implementation
+is pending and remove it when the fix ships.
+
+## Architecture
+
+Use the prepared destination and confirmed replacement plan paths to acquire
+their checkout markers through the existing CLI lock lifetime before
+publication starts. Preserve the project lock. Keep the markers through
+publication, rollback, and subsequent iterations. If publication would
+write a plan outside the checked targets, refuse that write.
+
+## In scope
+
+Fresh CLI create publication, including replacement and both iterative and
+one-shot paths. The plan destination and the existing plans it can replace
+supply the worktree identities.
+
+## Out of scope
+
+Branch switching, worksheet outputs, independently located archive or
+manifest destinations, non-Git cross-root coordination, and graceful-stop
+state, announcement, and continuation.
+
+## Allowed behavior changes
+
+A held target marker can refuse plan publication before the plan write or
+any replacement archive move. Earlier create preparation keeps its current
+behavior.
+
+## Allowed reorganization
+
+Reuse the existing CLI lock lifetime at the common prepared publication
+boundary. Keep output and replacement selection unchanged.
+
+## Verification
+
+Exercise fresh create from a nested discovery root. Hold the marker for the
+new destination or an existing replacement plan and verify refusal before
+publication or replacement archive writes. Release it and verify progress
+under the marker through publication and create iterations. Confirm the
+unchanged non-Git path and independent worktrees.
+
+## Stop / defer
+
+Defer other write destinations and branch transitions to the existing
+cross-checkout write backlog entry. Do not add a marker type.
+
+## References
+
+- `plan_tool/cli/authoring.py:cmd_create`
+- `plan_tool/create.py:_prepare_create_plan` and `_publish_create_plan`
+- `plan_tool/cli/context.py:_lock_selected_plan_checkout`
+- `plan_tool/repo_lock.py:mutation_lock_path`
