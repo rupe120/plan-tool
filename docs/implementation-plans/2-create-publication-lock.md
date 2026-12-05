@@ -48,12 +48,17 @@ steps:
     through cleanup. Leave late unchecked targets in place and report skipped
     cleanup. Preserve the new plan, skip targets consumed by replacement, and
     permit approved provenance archival once the authorized source itself moves.
+    A provenance pointer does not authorize archiving a separate plan.
+    If the plan is outside the separately approved replacement set, keep
+    it in place and report the skipped archival.
     Before archival or publication, inspect the actual directory entries,
     preserving their original paths before any final-link resolution. Refuse
     a live or dangling final symlink at the publication destination or at
     any existing plan entry the invocation proposes to archive, even with
     replacement approval. This includes slug collisions and source-chain or
-    normalized cleanup targets. Skip and report any such link first found
+    normalized cleanup targets. Treat a dangling normalized-path link as a
+    refused target at preflight even if its referent cannot be classified.
+    Skip and report any such link first found
     during post-publication cleanup. Bind each checked target to its
     resolved parent and held checkout identity. Record the original
     selected output directory before resolution and its initial resolved
@@ -135,8 +140,9 @@ the invocation is authorized to archive after publication, including plans
 that normalized-source collision recovery could displace. Use the checked
 source targets throughout, except paths consumed by replacement or occupied
 by the new plan. A source archived during replacement permits archival of
-its separately approved provenance plan only when the source itself was
-moved. Selecting the source gives no approval to archive a separate plan
+its provenance plan only when the source itself moved and that plan
+has separate replacement approval. Preserve and report a skipped provenance
+plan when the pointer is the only authority. Selecting the source gives no approval to archive a separate plan
 at the normalized path. A known unchecked plan there blocks publication.
 One first discovered during cleanup is reported and skipped, with both
 plans retained. Recheck the full slug-collision set and approvals under the
@@ -148,7 +154,8 @@ Reject live and dangling final symlinks at the publication destination and
 at every plan entry selected for archival. Check the original directory
 entry before resolving the final component, then verify the applicable
 targets under their markers before any publication or archive move. Skip
-and report a symlink first discovered during cleanup. Bind targets to their
+and report a symlink first discovered during cleanup. A dangling normalized
+link triggers these rules regardless of referent classification. Bind targets to their
 resolved parents and held checkout identities. Check the original output
 directory selection against the identity observed at selection. Changed identity causes
 pre-publication refusal or a reported cleanup skip.
@@ -263,7 +270,11 @@ the plan and archive paths before and after a refused publication.
   and identifies the completed move and the registration left behind.
 - Cleanup leaves the new plan and late unchecked plan targets in place
   and reports any skipped work. Approved provenance archival can proceed
-  once the authorized source itself has moved.
+  once the authorized source itself has moved and the provenance plan has
+  separate replacement approval. A provenance pointer alone leaves the plan
+  in place with a reported skip. A dangling normalized-path link refuses
+  publication if known at preflight and stays in place with a reported skip
+  if first found during cleanup.
 - Existing discovery-root locks and non-Git behavior remain supported.
 - Reconcile the originating bug entry when the fix ships.
 
