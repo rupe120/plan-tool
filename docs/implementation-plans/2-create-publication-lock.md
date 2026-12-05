@@ -27,7 +27,11 @@ steps:
     that contains the prepared destination's parent directory. Resolve the
     parent normally and do not follow the final entry when choosing its marker.
     Bind publication and its recheck to the resolved parent used for
-    acquisition. Compare the parent and checkout again under the marker.
+    acquisition. Carry preparation's approved project boundary and resolved
+    destination parent into publication. Compare the current parent and
+    checkout against that selection before acquisition and under the marker,
+    and confirm the destination remains inside the prepared project boundary.
+    Refuse a redirect found either before or after acquisition.
     Refuse a detected change before writing or registration. Test a
     redirection to another checkout between acquisition and recheck.
     Test a final destination link that disappears between marker selection and
@@ -66,8 +70,11 @@ steps:
     Test an ignored entry arriving after a completed check followed by
     interruption before the claim. Verify the entry survives, recovery
     reports the Git refusal, and binding cleanup is attempted.
-    Skip branch restoration whenever publication stops before the
-    under-marker collision check finishes, including lock refusal and
+    Apply publication-specific recovery starting when the prepared destination
+    is handed to publication. Earlier failures, including iteration budget
+    refusal before destination selection, keep existing preparation recovery.
+    Within publication, skip branch restoration when the
+    under-marker collision check has not finished, including lock refusal and
     interruption during the check. In those no-plan cases, still attempt
     binding cleanup and report the skip and original diagnostic. Test both
     failure paths with an ignored same-slug entry tracked by the original
@@ -117,7 +124,9 @@ publication, any create iterations, and exit. A non-Git destination
 uses its existing project lock behavior. The final entry never selects
 the checkout. Keep the existing preparation checks. Only the recheck
 under the parent checkout marker authorizes publication. The recheck
-and write use the same resolved parent selected for acquisition. If the
+and write use the same resolved parent selected by preparation and passed
+to acquisition. Recheck containment in preparation's approved project
+boundary before acquiring the marker and again under it. If the
 recheck detects that the parent or checkout changed, refuse before writing
 or registering.
 
@@ -141,7 +150,10 @@ recovery action independently and report its outcome along with the original
 publication failure. If branch restoration could overwrite a known
 intervening entry, skip the restoration, report it, and attempt binding
 cleanup independently. This applies to every observed collision path as
-well as the exact destination. If the under-marker check never completes,
+well as the exact destination. This publication recovery policy starts
+when publication receives the prepared destination. Earlier failures retain
+their existing preparation recovery and original branch restoration attempt.
+If publication starts and the under-marker check never completes,
 including lock refusal or interruption during the scan, skip and report
 branch restoration and attempt binding cleanup independently when no-plan
 recovery applies. When restoration runs, use Git's no-overwrite-ignore
@@ -228,8 +240,11 @@ Also interrupt after the check when an ignored entry arrives before claim.
 - The chosen marker follows the destination parent even when a final
   symlink disappears before the entry check. The existing preparation
   checks remain, and the under-marker recheck governs publication. A parent
-  redirected to another checkout between acquisition and recheck causes
-  refusal before a write or registration.
+  redirected outside the prepared project before marker selection, or to
+  another checkout before the locked recheck, causes refusal before a
+  write or registration.
+- A failure before destination selection keeps the existing preparation
+  recovery, including the original branch restoration attempt.
 - Existing selection, project locking, and independent worktrees remain
   supported. The narrow bug entry is reconciled on shipment.
 
