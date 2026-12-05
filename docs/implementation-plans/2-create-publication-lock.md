@@ -55,7 +55,11 @@ steps:
     exact destination and every newly observed same-slug collision at
     any priority prefix. Skip a branch restore that could replace any
     such entry. Still attempt binding cleanup and report the skip. Test
-    an ignored alternate-prefix collision tracked by the original branch. Test that a failed restore is reported as
+    an ignored alternate-prefix collision tracked by the original branch.
+    If the target marker refuses, skip branch restoration because the
+    destination has not been checked under the marker. Still attempt binding
+    cleanup and report the skipped restore. Test with a held target marker
+    and an ignored same-slug entry tracked by the original branch. Test that a failed restore is reported as
     failed while preserving the existing recovery calls. Leave approved replacement and source-archive
     behavior to their own work. Verify real worktree contention through a
     nested project, refusal before writing or registration, progress after
@@ -122,7 +126,9 @@ recovery action independently and report its outcome along with the original
 publication failure. If branch restoration could overwrite a known
 intervening entry, skip the restoration, report it, and attempt binding
 cleanup independently. This applies to every observed collision path as
-well as the exact destination.
+well as the exact destination. A refused target marker leaves the
+destination unchecked, so recovery skips branch restoration, reports the
+skip, and independently attempts binding cleanup.
 
 The marker coordinates cooperating writers on this route. Independent
 filesystem changes can still occur. Apply the graceful-recovery rule in
@@ -175,7 +181,8 @@ before publication or registration and releasing it permits progress.
 Cover separate linked worktrees, non-Git destinations, new slug collisions,
 and an intervening entry at the first write. Verify an ignored collision
 at another priority prefix survives branch recovery when the original
-branch tracks that path.
+branch tracks that path. Exercise both a held-marker refusal and a
+collision found under an acquired marker.
 
 ## Acceptance criteria
 
@@ -193,7 +200,9 @@ branch tracks that path.
   any binding and reports what the operator needs to inspect. Failure in one recovery
   action still allows the others to run and leaves the original failure visible.
   Branch recovery preserves all observed collisions and intervening entries
-  at any priority prefix, including ignored files a restore could replace. Report the skipped restore.
+  at any priority prefix, including ignored files a restore could replace.
+  A held-marker refusal skips branch restoration and reports that outcome
+  while still attempting binding cleanup. Report the skipped restore.
 - The chosen marker follows the destination parent even when a final
   symlink disappears before the entry check. The existing preparation
   checks remain, and the under-marker recheck governs publication.
