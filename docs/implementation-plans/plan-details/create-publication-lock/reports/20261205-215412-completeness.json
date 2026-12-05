@@ -1,0 +1,106 @@
+{
+  "version": 4,
+  "plan_slug": "create-publication-lock",
+  "plan_path": "docs/implementation-plans/2-create-publication-lock.md",
+  "created_at": "2026-12-05T21:54:12Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "6ab35bdbb6dfb108ede7abed3604bb9fe0a6ac3dfc36f1619a159bff3bfd975c",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "9b97e64f87e73e4eff37f020dcf6262c83e6533c1820d660956900a39d93adf7",
+    "docs/OPERATIONS.md": "67027541bec5b14e96f8e310b16572aa31516fc8c2db702f534fa672d334959f",
+    "plan_tool/cli/authoring.py": "001ab75adc93c4d3ab76cbd305769bf6fdb98d36ee3daab0f1f63f965245413a",
+    "plan_tool/cli/gitcommit.py": "1e5f70cf75257aa6d754e15514cd1ba0858559eca2d3a965998aecc5ad9012f2",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "tests/cli/test_app_lock.py": "121b2fe711827245951756da0411d9341f4b228a51490b287b732d783171d5cb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/create-publication-lock/01-common-prepared-fresh-create.md": "eb268a1455bd3181043d32c26ada0fb1a8c254df2dd24ef6358507913ecc89e1",
+    "docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md": "9908c3b7b7355ae5bfe480bbb04c5ddee2522d0e5b56bc9639cda1b532f27557"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Lock new-plan publication\n\n`create-publication-lock` \u00b7 generated 2026-12-05T21:54:12Z \u00b7 mode: iterate \u00b7 round 40 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `6ab35bdbb6dfb108ede7abed3604bb9fe0a6ac3dfc36f1619a159bff3bfd975c`\n- **Detail bundle digest:** `63f438afc470b77c60db910316f0aa24f6d5b99be45c118f5581b2a14e9eb472`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 2 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.00\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk create-publication-lock  # optional interactive review of the saved findings\n\n- HIGH `[acquired-marker-identity]` [confidence: limited]: Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) can pass the parent and checkout recheck while holding the wrong marker. At HEAD, `plan_tool/locator.py:_controlling_git_repo` identifies a linked worktree by its `.git` entry, but `plan_tool/repo_lock.py:mutation_lock_path` falls back to a project-local marker if reading that entry fails. `plan_tool/cli/app.py:main` also resolves the marker for deduplication separately from acquisition. A transient read failure can therefore leave create holding the fallback marker while an existing-plan writer holds the real worktree marker. Architecture and the first and third Acceptance criteria check the parent and checkout, and Testing covers separate linked worktrees, but none requires verifying which marker create actually holds. First Acceptance criterion:\n\n  ```\n  One-shot and iterative new-plan publication take and hold the same Git\n  worktree marker as an existing-plan writer through publication and exit.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Create can publish while an existing-plan writer holds the destination worktree\u2019s marker, even when the destination parent and checkout still match preparation.\n  - Fix: Make the publication check confirm that create actually holds the destination worktree\u2019s marker, refuse before writing or registering if that cannot be confirmed, and verify the refusal when linked-worktree marker resolution fails during acquisition.\n\n## Suggested next steps\n\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Lock new-plan publication\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `6ab35bdbb6dfb108ede7abed3604bb9fe0a6ac3dfc36f1619a159bff3bfd975c`\n- **Detail bundle digest:** `63f438afc470b77c60db910316f0aa24f6d5b99be45c118f5581b2a14e9eb472`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 2 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close the 1 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-04ce1917",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) can pass the parent and checkout reche",
+      "body": "Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) can pass the parent and checkout recheck while holding the wrong marker. At HEAD, `plan_tool/locator.py:_controlling_git_repo` identifies a linked worktree by its `.git` entry, but `plan_tool/repo_lock.py:mutation_lock_path` falls back to a project-local marker if reading that entry fails. `plan_tool/cli/app.py:main` also resolves the marker for deduplication separately from acquisition. A transient read failure can therefore leave create holding the fallback marker while an existing-plan writer holds the real worktree marker. Architecture and the first and third Acceptance criteria check the parent and checkout, and Testing covers separate linked worktrees, but none requires verifying which marker create actually holds. First Acceptance criterion:\n\n  ```\n  One-shot and iterative new-plan publication take and hold the same Git\n  worktree marker as an existing-plan writer through publication and exit.\n  ```",
+      "suggested_action": "Make the publication check confirm that create actually holds the destination worktree\u2019s marker, refuse before writing or registering if that cannot be confirmed, and verify the refusal when linked-worktree marker resolution fails during acquisition.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "acquired-marker-identity",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Create can publish while an existing-plan writer holds the destination worktree\u2019s marker, even when the destination parent and checkout still match preparation."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "6ab35bdbb6dfb108ede7abed3604bb9fe0a6ac3dfc36f1619a159bff3bfd975c",
+      "detail_bundle_digest": "63f438afc470b77c60db910316f0aa24f6d5b99be45c118f5581b2a14e9eb472",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/01-common-prepared-fresh-create.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "14266e3a4227ac12705b9386478ce84230fc92e3ffbe1cf0224ec7b3e9fb41d1",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 2,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.0,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
