@@ -51,8 +51,7 @@ steps:
     the file exclusively. A refusal uses the existing preparation recovery and keeps
     its original diagnostic. Only a successful exclusive create makes the file this
     run''s own. A lost claim leaves the competing entry intact, never reports it as
-    this run''s artifact, and follows the preparation recovery; a failure after a
-    successful claim keeps the written plan and its binding. Hold the marker through
+    this run''s artifact, and follows the preparation recovery; a failure after a successful claim, including a detail-format refusal during convergence, keeps the written plan and its binding with its original diagnostic. Hold the marker through
     publication, create iterations and exit. Leave recovery behavior, branch handling
     and approved replacement unchanged. Test with real markers and stubbed model calls.'
 - id: 2
@@ -165,7 +164,10 @@ publication is unchanged.
   refusal.
 - A same-slug collision or occupied destination found under the marker refuses
   and leaves the other entry intact. A lost exclusive claim does the same and
-  follows the preparation recovery.
+  follows the preparation recovery. Preservation is promised through the
+  publication refusal; what the recovery branch switch can overwrite is
+  tracked in `BUG_BACKLOG.md`.
+
 - Fresh create publishes into a not-yet-existing output directory inside the
   selected checkout while holding its marker.
 - Nested manifest-only projects and non-Git publication keep working.
