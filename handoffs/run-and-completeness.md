@@ -918,3 +918,19 @@ same explicit completeness audit on the full bundle. Keep the plan PR
 and execution PR separate. Before resuming Part 03, check deferred writers
 against the claimed stop-request ownership. The narrowed publication plan
 does not establish that property by itself.
+
+### Publication lock: narrowed, awaiting plan PR (2026-12-05)
+
+Replaces the pickup above.
+
+- Owner decision: narrow the plan to the checkout check and lock. Recovery
+  safety has its own `BUG_BACKLOG.md` entries; the ignored-file overwrite by a
+  plain `git switch` is reproduced.
+- Both steps have run-grade details. Neither gate is certified clean. The last
+  bare round (47) and detail round (50) had two findings each; all four are
+  applied and not re-audited. Marker identity recurred across four bare rounds.
+- `run --all --commit` refuses until the plan and details are on `origin/main`.
+- Next: owner approves push and plan PR (200 of its 210 files are audit
+  reports; it carries the `CLAUDE.md` rule `6d34adb93`, which needs
+  architect-tier review). After merge, branch from main, run with Codex, then
+  `reconcile-code --all` and `/code-review high`.
