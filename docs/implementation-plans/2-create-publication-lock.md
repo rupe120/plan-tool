@@ -52,7 +52,10 @@ steps:
     replacement approval. This includes slug collisions and source-chain or
     normalized cleanup targets. Skip and report any such link first found
     during post-publication cleanup. Bind each checked target to its
-    resolved parent and held checkout identity. Revalidate both before
+    resolved parent and held checkout identity. Record the original
+    selected output directory before resolution and its initial resolved
+    parent and checkout at output selection. Recheck that original directory
+    under the acquired markers before any archive or plan write. Revalidate both before
     publication or an archive write. Refuse before publication on a changed
     identity and report a skipped cleanup if first detected in cleanup.
     Test an output parent redirected to a different checkout. Test refusal before any mutation with an
@@ -63,7 +66,10 @@ steps:
     is approved for replacement. After archival, require the destination
     entry to be clear before the first plan write. Claim it exclusively on
     the first stub write so an intervening entry cannot be followed or
-    truncated. Test an entry arriving after the last pre-write check. A failed or skipped pre-publication
+    truncated. A lost claim is a no-plan refusal. Do not classify the
+    intervening entry as this invocation's artifact. Use existing no-plan
+    branch and binding rollback and report any earlier moves. Test a
+    regular file arriving after the last pre-write check. A failed or skipped pre-publication
     archive of any approved slug collision stops create before writing the
     plan, even when the exact destination is free. Report earlier successful moves and leave
     their manifest removals in place. A failed target recheck or exclusive
@@ -126,12 +132,15 @@ at every plan entry selected for archival. Check the original directory
 entry before resolving the final component, then verify the applicable
 targets under their markers before any publication or archive move. Skip
 and report a symlink first discovered during cleanup. Bind targets to their
-resolved parents and held checkout identities. Changed identity causes
+resolved parents and held checkout identities. Check the original output
+directory selection against the identity observed at selection. Changed identity causes
 pre-publication refusal or a reported cleanup skip.
 
 Before any archive, the exact destination must be absent or an approved
 ordinary replacement. Claim the destination exclusively at the first plan write, refusing an
-intervening entry without overwriting it.
+intervening entry without overwriting it. A lost claim is a no-plan
+refusal with the same rollback and partial-move reporting. Retained-plan
+recovery applies only to an artifact this invocation created.
 Any failed or skipped approved slug-collision archive stops publication.
 A failed check after a successful move has the same outcome.
 Report earlier successful moves and leave their manifest removals in place. A failed or skipped move
@@ -214,7 +223,9 @@ the plan and archive paths before and after a refused publication.
   including links and referents. An unexpected occupied destination of any
   entry type or a changed target parent or checkout also refuses before
   publication or archival.
-- The first plan write refuses an intervening entry without overwriting it.
+- The first plan write refuses an intervening entry without overwriting
+  it or treating it as a plan this invocation produced. The no-plan
+  rollback runs and the failure reports any completed archive moves.
   A publication lock refusal restores the original branch and binding state
   through the existing no-plan rollback.
 - If a check fails after archival starts or any approved slug-collision
