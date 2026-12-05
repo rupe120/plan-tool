@@ -32,12 +32,17 @@ steps:
     full slug collision set and exact destination entry, including a live or
     dangling final symlink. Refuse if a collision has appeared or the
     destination is occupied. Claim the destination exclusively on the first
-    write. A lost claim is a no-plan refusal and preserves the winner.
+    write. Any failure or interruption before a successful claim follows
+    no-plan recovery. Retained-plan recovery requires evidence that this
+    invocation acquired the destination. Test an interrupt before the claim
+    while an intervening file exists.
     Preserve existing no-plan recovery attempts and report detected failures
     or outstanding state. On refusal, report the actual results of branch
     restore and binding cleanup. If the removal return value is ambiguous,
     check whether the binding is absent, still present or unverifiable.
-    Report those outcomes distinctly and test all three. Test that a failed restore is reported as
+    Report those outcomes distinctly and test all three. Attempt each
+    applicable recovery action independently. Preserve the original failure
+    and report each recovery outcome even if another recovery action raises. Test that a failed restore is reported as
     failed while preserving the existing recovery calls. Leave approved replacement and source-archive
     behavior to their own work. Verify real worktree contention through a
     nested project, refusal before writing or registration, progress after
@@ -88,11 +93,14 @@ under the acquired marker before publishing. A new collision, including
 a different priority prefix or a matching live or dangling link, causes
 refusal. Any occupied exact destination also causes refusal. Use an
 exclusive first write to avoid truncating a file or following a link that
-appears after that check. A failed claim leaves the other entry intact and
-does not trigger retained-plan recovery. A no-plan refusal attempts existing
+appears after that check. A failed claim or interruption before acquisition
+leaves the other entry intact and uses no-plan recovery. Retained-plan
+recovery requires evidence that this invocation acquired the destination. A no-plan refusal attempts existing
 recovery and reports detected failures or outstanding state. Binding
 cleanup reports a confirmed absence, a surviving binding, or an
-unverifiable state based on the observed result.
+unverifiable state based on the observed result. Attempt each applicable
+recovery action independently and report its outcome along with the original
+publication failure.
 
 The marker coordinates cooperating writers on this route. Independent
 filesystem changes can still occur. Apply the graceful-recovery rule in
@@ -154,6 +162,8 @@ and an intervening entry at the first write.
   the intervening entry and follows the no-plan recovery path. A failed
   branch restore is reported as failed. Binding recovery distinguishes
   confirmed absence, a surviving binding, and an unverifiable result.
+  Pre-claim interruption also uses no-plan recovery. Failure in one recovery
+  action still allows the others to run and leaves the original failure visible.
 - The chosen marker follows the destination parent even when a final
   symlink disappears before the entry check.
 - Existing selection, project locking, and independent worktrees remain
