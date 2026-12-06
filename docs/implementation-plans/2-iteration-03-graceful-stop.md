@@ -179,6 +179,7 @@ steps:
   depends_on:
   - 3
   - 6
+  detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-headless-example-docs-iteration-md-that.md
   description: Add a headless example to docs/ITERATION.md that touches `.plan-tool/stop`
     and waits for the command to exit, using the existing headless form with --yes
     where applicable. Describe the supported commands, the announcement once the lock
