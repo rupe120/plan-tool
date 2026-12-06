@@ -1,0 +1,203 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-03-graceful-stop",
+  "plan_path": "docs/implementation-plans/2-iteration-03-graceful-stop.md",
+  "created_at": "2026-12-06T19:21:31Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "b379d186742aba8c666aafc6871dde82b26c10793eb8ee89420403231312ec2c",
+  "code_fingerprint": {
+    "docs/ITERATION.md": "e0d653fb3828bc75bbd304a4d0c82716b03e26c566bb2c91c196fc3fc6987152",
+    "plan_tool/cli/app.py": "efa8002b9edd8ace81d363e93a94f2373416bc47af30e2a0dfec2d82abaed0ab",
+    "plan_tool/cli/authoring.py": "3eeae8ec8a7e20a41473c572a7292940778ffc63c978b058ec7bcd14231476ee",
+    "plan_tool/cli/commit_footprint.py": "1850ada05747e250fecbca0982ffbc5bd3a6315e165e6b84ebc4afac9eb35ed8",
+    "plan_tool/cli/completeness_cmd.py": "7e11bbd0230a03aee81f8442adbb114a41a362f9cfd2084efd9d37e835dafaf6",
+    "plan_tool/cli/completeness_phases.py": "db72dc11432c4de9f584ab7806053817e1e0232a90ba6737684d2ce31dcd0194",
+    "plan_tool/cli/gitcommit.py": "1e5f70cf75257aa6d754e15514cd1ba0858559eca2d3a965998aecc5ad9012f2",
+    "plan_tool/convergence.py": "2399280ac70d66ba62885e6ea5507bfc96c07ab8fae0c7ad28ee87bcb602488f",
+    "plan_tool/create.py": "d12591991d34ae8cdef09d5ea46b418839e3de3955bf10b7c878122ff61cf955",
+    "plan_tool/detail.py": "dfbb78259bb8e98bc08f5c8904c770f194221d804f7dd9e0e305bb8d28615c77",
+    "plan_tool/git_state.py": "f3996cfe6c690772ade16c0d9bd2c8708272a2881281114a738c2ff8c5095ed4",
+    "plan_tool/review.py": "98009417f1d5a36f125114fe9acc88efce09b03c13882665c8c0ff767ddc1bc1",
+    "plan_tool/shell.py": "8f7d1e02144c9515d9b8c8159a985e16956fa9c28b5781284c27b24707a97955",
+    "tests/cli/test_authoring_cmds.py": "4c070911c8b0ef2c6255b54205c69018d7cd76d4d273771153f8c1d856a15074",
+    "tests/cli/test_commit_footprint.py": "e79db8a030e7dc88c3ae36e9c7029a3bcc1bcfde31b22d42fee2b18114fe6528",
+    "tests/cli/test_completeness_cmd.py": "7ffdfa8bd2b92a6d39021eeaa0da1784f7b01b0660e0c3a8283e62a3e2b80c96",
+    "tests/cli/test_gitcommit.py": "272f86b5e6d080a22eff151f78ae10d9acf38958af0fb85f6d92612177a40768",
+    "tests/test_convergence.py": "00fc0421fb93284625910911c92417f4d08122daa03b60bc246f20819e4c0cbb",
+    "tests/test_create.py": "564dc6f7fd8b0b72edca3dd46bc45dab1df01c62eb261a0546dc2c217b4fd69a",
+    "tests/test_detail.py": "778457bb36d8d0e03215fa2ad06d6b8a7b1911870bc54c76c981fb30ee0f83a5",
+    "tests/test_git_state.py": "fc6cb5797ec6c5f7d0548a3d9bee5e1a6b1dc6c19d6ad469399562cf35339c27",
+    "tests/test_review.py": "474e39126e02dfef1c949808b1f908fb9bc657a80cf8a9fc91ebda2919d48396",
+    "tests/test_shell.py": "3b26cd2a60c39e716c2438d2f3c25cabd36aa75ae6dafacdffb4b2714fdb5583"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/01-put-shared-request-handling-convergence.md": "ec743896e2fcfcbbf1db0d3105f98d9d912e190e5fa74d044cdf49d89f2af2e9",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-exclude-reserved-plan-tool-stop-path.md": "24d39f8bc9c9961bd8d68a807c7919ef73042bd6a0115b0f3989b4b49d120948",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-iterating-create-prove.md": "1f32b36d8977d89545b92b967075e64a02f39b67e0791a7773697eebc21a2862",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-request-whole-iterative-audit.md": "693034feca709e5fce792310124ae7437e5c866b911fa8e43c0f55b5703385ea",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-detail-only-its.md": "81cdd911e6544826c954ead9eb8c56891ab6159351fb9bd3ea6990c9dbddad4c",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-request-through-split-merge.md": "5344c9731f3b41a066fb16638f7b264bf1ce29cfc8e4e542aa7c95dadab9eb04",
+    "docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-headless-example-docs-iteration-md-that.md": "0a21161d7ed281803f83b3659c4f50e39c5124340aa8ec67e7ec6166547c9f18"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 03 Graceful Stop\n\n`iteration-03-graceful-stop` \u00b7 generated 2026-12-06T19:21:30Z \u00b7 mode: iterate \u00b7 round 22 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `4b28e020045ab35b781d773890b07ab57c9b926adcbce7dd216c25ea8a066dc6`\n- **Detail bundle digest:** `4cb9c8526ac78e8df4aeecf5f818f660f3b15130f8b2f0b5a33ad809f3f9c5a9`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 7 (+0 vs. first audit)\n- **Detail-bundle size:** 88762 bytes (+88762 vs. first audit)\n- **Keystone fan-out:** 0.33\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- HIGH `[stop-path-git-eligibility]` [confidence: limited]: Step 2 (`Keep .plan-tool/stop out of Git bookkeeping`) gives a path already staged at startup two different treatments. Architecture, **One request per checkout**, makes it ordinary Git dirt. Step 2, **Implementation** and **Tests**, tells commit selection to ignore the staged path and preserve its index entry while eligible edits land. At HEAD, `plan_tool/cli/gitcommit.py:_commit_footprint()` can select a staged path through the `.plan-tool` directory. Preserving an index entry without ever committing it is a separate policy from leaving ordinary Git checks in force. Step 1, **Deferred**, assigns eligibility to step 2, but steps 3 (`Honor graceful stop in iterating create`), 4 (`Honor one stop request across the iterative completeness audit`), 5 (`Stop the detail batch at a safe boundary`), and 6 (`Honor graceful stop across split and merge`) do not say that startup, preflight, commits, and retry checks use the same eligibility decision. Step 7, **Implementation**, documents the Architecture rule.\n\n  Architecture, **One request per checkout**:\n\n  ```\n  A tracked or staged `.plan-tool/stop` is not stop support: the command warns, leaves the file and index entry alone, and runs without stop support while ordinary Git checks keep applying to it.\n  ```\n\n  Step 2, **Tests**, `test_commit_selection_leaves_pre_staged_stop_alone`:\n\n  ```\n  A staged request neither triggers a commit by itself nor enters a commit with eligible edits.\n  ```\n  - Fix: Make the Architecture rule authoritative for a path already tracked or staged at startup, distinguish that case from an eligible request arriving during a save, and specify and test which treatment startup, preflight, commit selection, and retry use in each case.\n- HIGH `[non-git-stop-lock]` [confidence: limited]: Standalone audit and detail can initialize stop handling without acquiring the project-root lock outside Git. Steps 4 (`Honor one stop request across the iterative completeness audit`) and 5 (`Stop the detail batch at a safe boundary`) rely on `plan_tool/cli/context.py:_lock_selected_plan_checkout()`, which acquires a lock only when `plan_tool/locator.py:_controlling_git_repo()` finds a `.git` ancestor. Step 1, **Input** and **Implementation**, requires the caller to hold the lock before clearing or consuming anything. Steps 3 and 6 specify the project-root fallback for their own commands, and step 7 documents that fallback for all participants. Without an explicit route in steps 4 and 5, those commands can either leave non-Git callers without stop support or touch the request without the required lock.\n\n  Scope guardrails:\n\n  ```\n  - Only a command holding the mutation lock clears or consumes the request.\n  ```\n  - Fix: Require standalone iterative audit and participating detail to acquire the selected project root\u2019s existing mutation lock outside Git before starting request handling, and cover contention and a successful stop for both commands in non-Git tests.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[request-path-ready-at-announcement]` [confidence: limited]: The stop announcement can name a path whose parent directory does not exist. Step 1 (`Put the shared request handling in convergence.py`), **Implementation**, treats an absent entry as no request and proceeds to announce it without requiring the parent to be ready. Step 3 (`Honor graceful stop in iterating create`), **Implementation**, announces before authoring and supports projects nested below the checkout root. At HEAD, `plan_tool/repo_lock.py:mutation_lock_path()` places the Git lock under `.git`, and `plan_tool/run_log.py:RunLogWriter.start()` writes under the selected project root. Neither establishes checkout-root `.plan-tool` for a nested project. Step 7 (`Document how to stop and resume a headless iteration`), **Implementation** and **Tests**, tells callers to `touch` the announced path, which fails in that checkout even after the caller follows the documented order.\n  - Fix: Require the eligible request path to be ready for `touch` before announcing it, and verify the documented sequence with a nested project whose Git checkout root starts without `.plan-tool`.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-9501840d]` [confidence: limited]: The plan's `## Acceptance criteria` names `stop_requested`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-99bba23e]` [confidence: limited]: The plan's `## Acceptance criteria` names `time_budget_exceeded`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files first (design gaps; not auto-applied under #85), then 1 conceptual-completeness gap(s).\n- `plan-tool completeness-audit iteration-03-graceful-stop --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 03 Graceful Stop\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `4b28e020045ab35b781d773890b07ab57c9b926adcbce7dd216c25ea8a066dc6`\n- **Detail bundle digest:** `4cb9c8526ac78e8df4aeecf5f818f660f3b15130f8b2f0b5a33ad809f3f9c5a9`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[request-path-ready-at-announcement]` [confidence: limited]: The stop announcement can name a path whose parent directory does not exist. Step 1 (`Put the shared request handling in convergence.py`), **Implementation**, treats an absent entry as no request and proceeds to announce it without requiring the parent to be ready. Step 3 (`Honor graceful stop in iterating create`), **Implementation**, announces before authoring and supports projects nested below the checkout root. At HEAD, `plan_tool/repo_lock.py:mutation_lock_path()` places the Git lock under `.git`, and `plan_tool/run_log.py:RunLogWriter.start()` writes under the selected project root. Neither establishes checkout-root `.plan-tool` for a nested project. Step 7 (`Document how to stop and resume a headless iteration`), **Implementation** and **Tests**, tells callers to `touch` the announced path, which fails in that checkout even after the caller follows the documented order.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `stop_requested`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `time_budget_exceeded`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files first (design gaps; not auto-applied under #85), then 1 conceptual-completeness gap(s).\n- `plan-tool completeness-audit iteration-03-graceful-stop --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-1643aadc",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 2 (`Keep .plan-tool/stop out of Git bookkeeping`) gives a path already staged at startup two different treatments. ",
+      "body": "Step 2 (`Keep .plan-tool/stop out of Git bookkeeping`) gives a path already staged at startup two different treatments. Architecture, **One request per checkout**, makes it ordinary Git dirt. Step 2, **Implementation** and **Tests**, tells commit selection to ignore the staged path and preserve its index entry while eligible edits land. At HEAD, `plan_tool/cli/gitcommit.py:_commit_footprint()` can select a staged path through the `.plan-tool` directory. Preserving an index entry without ever committing it is a separate policy from leaving ordinary Git checks in force. Step 1, **Deferred**, assigns eligibility to step 2, but steps 3 (`Honor graceful stop in iterating create`), 4 (`Honor one stop request across the iterative completeness audit`), 5 (`Stop the detail batch at a safe boundary`), and 6 (`Honor graceful stop across split and merge`) do not say that startup, preflight, commits, and retry checks use the same eligibility decision. Step 7, **Implementation**, documents the Architecture rule.\n\n  Architecture, **One request per checkout**:\n\n  ```\n  A tracked or staged `.plan-tool/stop` is not stop support: the command warns, leaves the file and index entry alone, and runs without stop support while ordinary Git checks keep applying to it.\n  ```\n\n  Step 2, **Tests**, `test_commit_selection_leaves_pre_staged_stop_alone`:\n\n  ```\n  A staged request neither triggers a commit by itself nor enters a commit with eligible edits.\n  ```",
+      "suggested_action": "Make the Architecture rule authoritative for a path already tracked or staged at startup, distinguish that case from an eligible request arriving during a save, and specify and test which treatment startup, preflight, commit selection, and retry use in each case.",
+      "impact": "high",
+      "complexity": "medium",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "stop-path-git-eligibility",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-d70348b5",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Standalone audit and detail can initialize stop handling without acquiring the project-root lock outside Git. Steps 4 (`",
+      "body": "Standalone audit and detail can initialize stop handling without acquiring the project-root lock outside Git. Steps 4 (`Honor one stop request across the iterative completeness audit`) and 5 (`Stop the detail batch at a safe boundary`) rely on `plan_tool/cli/context.py:_lock_selected_plan_checkout()`, which acquires a lock only when `plan_tool/locator.py:_controlling_git_repo()` finds a `.git` ancestor. Step 1, **Input** and **Implementation**, requires the caller to hold the lock before clearing or consuming anything. Steps 3 and 6 specify the project-root fallback for their own commands, and step 7 documents that fallback for all participants. Without an explicit route in steps 4 and 5, those commands can either leave non-Git callers without stop support or touch the request without the required lock.\n\n  Scope guardrails:\n\n  ```\n  - Only a command holding the mutation lock clears or consumes the request.\n  ```",
+      "suggested_action": "Require standalone iterative audit and participating detail to acquire the selected project root\u2019s existing mutation lock outside Git before starting request handling, and cover contention and a successful stop for both commands in non-Git tests.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "non-git-stop-lock",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-d18397c4",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The stop announcement can name a path whose parent directory does not exist. Step 1 (`Put the shared request handling in",
+      "body": "The stop announcement can name a path whose parent directory does not exist. Step 1 (`Put the shared request handling in convergence.py`), **Implementation**, treats an absent entry as no request and proceeds to announce it without requiring the parent to be ready. Step 3 (`Honor graceful stop in iterating create`), **Implementation**, announces before authoring and supports projects nested below the checkout root. At HEAD, `plan_tool/repo_lock.py:mutation_lock_path()` places the Git lock under `.git`, and `plan_tool/run_log.py:RunLogWriter.start()` writes under the selected project root. Neither establishes checkout-root `.plan-tool` for a nested project. Step 7 (`Document how to stop and resume a headless iteration`), **Implementation** and **Tests**, tells callers to `touch` the announced path, which fails in that checkout even after the caller follows the documented order.",
+      "suggested_action": "Require the eligible request path to be ready for `touch` before announcing it, and verify the documented sequence with a nested project whose Git checkout root starts without `.plan-tool`.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "request-path-ready-at-announcement",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "4b28e020045ab35b781d773890b07ab57c9b926adcbce7dd216c25ea8a066dc6",
+      "detail_bundle_digest": "4cb9c8526ac78e8df4aeecf5f818f660f3b15130f8b2f0b5a33ad809f3f9c5a9",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/01-put-shared-request-handling-convergence.md",
+          "state": "present",
+          "digest": "ec743896e2fcfcbbf1db0d3105f98d9d912e190e5fa74d044cdf49d89f2af2e9"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-exclude-reserved-plan-tool-stop-path.md",
+          "state": "present",
+          "digest": "24d39f8bc9c9961bd8d68a807c7919ef73042bd6a0115b0f3989b4b49d120948"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-iterating-create-prove.md",
+          "state": "present",
+          "digest": "1f32b36d8977d89545b92b967075e64a02f39b67e0791a7773697eebc21a2862"
+        },
+        {
+          "step_id": 4,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-request-whole-iterative-audit.md",
+          "state": "present",
+          "digest": "693034feca709e5fce792310124ae7437e5c866b911fa8e43c0f55b5703385ea"
+        },
+        {
+          "step_id": 5,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-detail-only-its.md",
+          "state": "present",
+          "digest": "81cdd911e6544826c954ead9eb8c56891ab6159351fb9bd3ea6990c9dbddad4c"
+        },
+        {
+          "step_id": 6,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-request-through-split-merge.md",
+          "state": "present",
+          "digest": "5344c9731f3b41a066fb16638f7b264bf1ce29cfc8e4e542aa7c95dadab9eb04"
+        },
+        {
+          "step_id": 7,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-headless-example-docs-iteration-md-that.md",
+          "state": "present",
+          "digest": "0a21161d7ed281803f83b3659c4f50e39c5124340aa8ec67e7ec6166547c9f18"
+        }
+      ],
+      "source_seed_digest": "111f8130028edda152c209b0dd3e54fff2eef3a868313eaf3fd7ec930edda7c7",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 7,
+    "detail_bundle_bytes": 88762,
+    "keystone_fan_out": 0.3333333333333333,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}
