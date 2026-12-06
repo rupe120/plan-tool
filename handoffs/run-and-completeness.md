@@ -934,3 +934,30 @@ Replaces the pickup above.
   reports; it carries the `CLAUDE.md` rule `6d34adb93`, which needs
   architect-tier review). After merge, branch from main, run with Codex, then
   `reconcile-code --all` and `/code-review high`.
+
+### Publication lock: implemented, awaiting push (2026-12-06)
+
+Replaces the "awaiting plan PR" section above. Plan PR #375 merged; the
+implementation is on `feat/create-publication-lock`, local only.
+
+- `run --all --commit` (Codex): both steps green under the tool.
+- `reconcile-code --all`: two high findings, both about path predicates that
+  swallow `OSError` and that this branch did not change. Filed in
+  `BUG_BACKLOG.md` ("collision scan and artifact classification treat
+  unreadable entries as absent"); report kept as evidence.
+- `/code-review high`, two rounds, none important. Fixed: a busy publication
+  marker exits 2 on every route and logs the same rc; a retained plan after a
+  detail-format error is announced; a directory created while waiting for the
+  marker no longer refuses; the marker diagnostic names what was acquired;
+  `DetailFormatError.artifact` is declared. Each fix is pinned and was checked
+  by mutation.
+- Declined: the `held.path != requested` branch in `cli/app.py` is reachable
+  when Git metadata becomes unreadable between prediction and acquisition; the
+  private `_controlling_git_repo` import has no rule against it.
+- Deferred to `BUG_BACKLOG.md`: the interrupt window between the exclusive open
+  and the ownership record; recovery's branch switch overwriting ignored files.
+- Full suite: 15,938 passed, 65 skipped.
+- Implementation PR #376 is open (pushed 2026-12-06). The PR
+  description names `changelog.d/create-publication-lock.md`. Then resume
+  Part 03 (`plan/iteration-03-graceful-stop`) after checking deferred writers
+  against stop-request ownership.

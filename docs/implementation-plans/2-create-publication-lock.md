@@ -3,7 +3,7 @@ format_version: 1
 title: Lock new-plan publication
 intent: Keep new-plan publication inside the chosen Git checkout and acquire its existing
   worktree marker before writing.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: This change reuses the existing CLI marker at one publication
@@ -16,7 +16,6 @@ steps:
   intent: Acquire the selected plan checkout marker before publishing a new plan.
   files:
   - plan_tool/cli/authoring.py
-  
   - plan_tool/cli/app.py
   - plan_tool/repo_lock.py
   - plan_tool/create.py
@@ -25,7 +24,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/create-publication-lock/01-common-prepared-fresh-create.md
-  status: current
+  status: done
   description: 'At the common prepared fresh-create publication boundary, when no
     collision is approved for replacement, take the existing worktree marker for the
     checkout that contains the prepared destination''s parent directory, through the
@@ -38,22 +37,31 @@ steps:
     is in Git and the marker actually acquired is not that worktree''s Git marker,
     including the project-local fallback taken when Git metadata cannot be read. The
     check reads the marker actually held, whether newly acquired or reused from the
-    early lock, not a path computed before acquisition. A refusal or filesystem error from this later acquisition reaches the existing create preparation recovery with its cause in the diagnostic. Under the marker and before creating directories or claiming the file, recheck that the destination is still inside the selected project, with the existing outside-project diagnostic, which takes precedence over a checkout-ownership refusal. A filesystem error from any new check before the claim reaches the same preparation recovery with its cause. The existing marker resolution is trusted otherwise; validating a
-    hand-edited or corrupted `.git` pointer is out of scope. The existing early project
-    lock stays unchanged and first: its refusals behave as today, and this publication
-    check adds to it after preparation, so output-directory validation and approved
-    replacement keep their current behavior. An output directory that does not exist
-    yet is identified by its nearest existing ancestor and is still created by publication,
-    under the marker. A manifest-only folder inside the selected checkout shares its
-    marker, and a non-Git destination keeps current behavior. Under the marker, confirm
-    the parent still resolves to the same directory and checkout, recheck the slug
-    collision set and the exact destination entry including a dangling link, and create
-    the file exclusively. A refusal uses the existing preparation recovery and keeps
-    its original diagnostic. Only a successful exclusive create makes the file this
-    run''s own. A lost claim leaves the competing entry intact, never reports it as
-    this run''s artifact, and follows the preparation recovery; a failure after a successful claim, including a detail-format refusal during convergence, keeps the written plan and its binding with its original diagnostic. Hold the marker through
-    publication, create iterations and exit. Leave recovery behavior, branch handling
-    and approved replacement unchanged. Test with real markers and stubbed model calls.'
+    early lock, not a path computed before acquisition. A refusal or filesystem error
+    from this later acquisition reaches the existing create preparation recovery with
+    its cause in the diagnostic. Under the marker and before creating directories
+    or claiming the file, recheck that the destination is still inside the selected
+    project, with the existing outside-project diagnostic, which takes precedence
+    over a checkout-ownership refusal. A filesystem error from any new check before
+    the claim reaches the same preparation recovery with its cause. The existing marker
+    resolution is trusted otherwise; validating a hand-edited or corrupted `.git`
+    pointer is out of scope. The existing early project lock stays unchanged and first:
+    its refusals behave as today, and this publication check adds to it after preparation,
+    so output-directory validation and approved replacement keep their current behavior.
+    An output directory that does not exist yet is identified by its nearest existing
+    ancestor and is still created by publication, under the marker. A manifest-only
+    folder inside the selected checkout shares its marker, and a non-Git destination
+    keeps current behavior. Under the marker, confirm the parent still resolves to
+    the same directory and checkout, recheck the slug collision set and the exact
+    destination entry including a dangling link, and create the file exclusively.
+    A refusal uses the existing preparation recovery and keeps its original diagnostic.
+    Only a successful exclusive create makes the file this run''s own. A lost claim
+    leaves the competing entry intact, never reports it as this run''s artifact, and
+    follows the preparation recovery; a failure after a successful claim, including
+    a detail-format refusal during convergence, keeps the written plan and its binding
+    with its original diagnostic. Hold the marker through publication, create iterations
+    and exit. Leave recovery behavior, branch handling and approved replacement unchanged.
+    Test with real markers and stubbed model calls.'
 - id: 2
   intent: Describe the new-plan lock and reconcile the narrow backlog entry.
   files:
@@ -65,6 +73,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md
+  status: done
   description: Describe contention for new-plan publication, add the required changelog
     fragment, and remove the narrowly scoped publication bug when its tests pass.
     Keep the replacement, archive and normalized cleanup follow-ups.

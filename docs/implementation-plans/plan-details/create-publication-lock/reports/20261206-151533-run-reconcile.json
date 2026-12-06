@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "plan_slug": "create-publication-lock",
+  "plan_path": "docs/implementation-plans/2-create-publication-lock.md",
+  "created_at": "2026-12-06T15:15:33Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "73aa5c4336e4f2cf04cd5f1e93141e2a50de6ec5bb056340fbb78ab2b5b209c8",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "b1e9fe4d8c4a75b3fce9ce858c367b8ce80110e60ae6f57b3040f26071953598",
+    "changelog.d/create-publication-lock.md": "3a528819beefcc1efe92319538728938ff31fea0fa8049887b4526feb7d51aab",
+    "docs/OPERATIONS.md": "b0fe0ae3d12bf6c4bfa4f32000809f82ad6e2a2bee076ed76f4783f0ab44a527",
+    "plan_tool/cli/app.py": "efa8002b9edd8ace81d363e93a94f2373416bc47af30e2a0dfec2d82abaed0ab",
+    "plan_tool/cli/authoring.py": "066bff38c2856e670f8d5393a063b98eb6acbf969d3c1fc213fa80e730fd3cd0",
+    "plan_tool/create.py": "d4e80ab2ce2c38c250a09721c8a2b8df97ec1e3515edf0beac8fdf4e83e50aa4",
+    "plan_tool/repo_lock.py": "2e9e3895a91907ac16ba068b2ffe0b996dfff52aa9bd680e5d261d8b5b167cbc",
+    "tests/cli/test_app_lock.py": "0d7bbde1d4cbdced9ee2508a74b9e7f18221333e0236aef8778c889ba7fdfa56",
+    "tests/test_create.py": "149f9e1b8c91f2d644722160173bac72d89b4e19688a00ba272b601ea14505fd"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 2 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 1 of 1 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: selected-step drift was reported in 2 finding(s).",
+  "recommendations": [
+    {
+      "id": "step1-run-reconcile-adee1670",
+      "source": "run-reconcile",
+      "severity": "high",
+      "step_id": 1,
+      "title": "`plan_tool/create.py:_check_fresh_publication()` and `find_collisions()` (step 1 \u201cLock fresh plan publication in its own",
+      "body": "`plan_tool/create.py:_check_fresh_publication()` and `find_collisions()` (step 1 \u201cLock fresh plan publication in its owning checkout\u201d) use path predicates that convert filesystem errors into `False` on Python 3.14, which the package supports. Checkout discovery can mistake unreadable `.git` metadata for absence, and the collision scan can skip an unreadable matching entry. The existing recovery handler receives no cause from either check.",
+      "suggested_action": "make `plan_tool/create.py:_check_fresh_publication()` and its fresh collision scan use filesystem probes that distinguish missing entries from I/O errors, and cover both errors in `tests/cli/test_app_lock.py:test_fresh_create_recovers_from_pre_claim_io_errors()`",
+      "impact": "high",
+      "complexity": "high",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": null,
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step1-run-reconcile-e2e561bf",
+      "source": "run-reconcile",
+      "severity": "high",
+      "step_id": 1,
+      "title": "`plan_tool/create.py:_publish_create_plan()` and `create_plan()` (step 1 \u201cLock fresh plan publication in its owning chec",
+      "body": "`plan_tool/create.py:_publish_create_plan()` and `create_plan()` (step 1 \u201cLock fresh plan publication in its owning checkout\u201d) depend on `_classify_created_artifact()` to recover ownership after an exclusive claim. If the artifact becomes inaccessible, its `is_file()` probe can raise or return false, allowing `plan_tool/cli/authoring.py:cmd_create()` to roll back the binding and potentially replace the original diagnostic with the inspection error.",
+      "suggested_action": "carry confirmed ownership through `plan_tool/create.py:_publish_create_plan()` and `create_plan()`, make artifact inspection best-effort, and test that an inspection failure preserves the binding and original diagnostic in `tests/cli/test_app_lock.py:test_fresh_create_recovers_according_to_exclusive_claim_ownership()`",
+      "impact": "high",
+      "complexity": "high",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": null,
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {}
+}

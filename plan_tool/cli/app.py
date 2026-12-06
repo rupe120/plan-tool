@@ -117,7 +117,12 @@ from plan_tool.run_log import (
     RunLogWriter,
     in_flight_path,
 )
-from plan_tool.repo_lock import RepoMutationLockError, mutation_lock_path, repo_mutation_lock
+from plan_tool.repo_lock import (
+    RepoMutationLock,
+    RepoMutationLockError,
+    mutation_lock_path,
+    repo_mutation_lock,
+)
 from plan_tool.schema import Plan, StepStatus
 from plan_tool.shell import EXEC_NOT_FOUND_EXIT
 from plan_tool.style import (
@@ -749,13 +754,19 @@ def main(argv: Optional[list[str]] = None) -> int:
     try:
         with ExitStack() as locks:
             if _requires_repo_mutation_lock(args):
-                locked_markers: set[Path] = set()
+                locked_markers: dict[Path, RepoMutationLock] = {}
 
-                def lock_repo_root(root: Path) -> None:
-                    marker = mutation_lock_path(root).resolve()
-                    if marker not in locked_markers:
-                        locks.enter_context(repo_mutation_lock(root, command=args.command))
-                        locked_markers.add(marker)
+                def lock_repo_root(root: Path) -> RepoMutationLock:
+                    requested = mutation_lock_path(root)
+                    marker = requested.resolve()
+                    held = locked_markers.get(marker)
+                    if held is None:
+                        held = locks.enter_context(repo_mutation_lock(root, command=args.command))
+                        assert held is not None
+                        locked_markers[marker] = held
+                        if held.path != requested:
+                            locked_markers[held.path.resolve()] = held
+                    return held
 
                 args._lock_repo_root = lock_repo_root
                 if args.command in {"init", "roadmap"} or (

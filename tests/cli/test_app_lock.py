@@ -820,3 +820,308 @@ def test_existing_plan_writer_keeps_discovery_and_checkout_markers_through_final
     assert main(argv) == 0
     assert {"log start", "audit", "report", "commit", "log end"} <= set(events)
     assert all(not marker.exists() for marker in markers)
+
+
+@pytest.fixture
+def fresh_create(monkeypatch):
+    from plan_tool import create
+    from plan_tool.branch_binding import set_binding
+    from plan_tool.locator import _controlling_git_repo
+    from plan_tool.run_log import RunLogWriter
+
+    results = []
+    run_end = RunLogWriter.run_end
+
+    def end(self, **kwargs):
+        results.append(kwargs["result"])
+        return run_end(self, **kwargs)
+
+    def gate(args, *, repo_root, slug, registered_slugs):
+        if _controlling_git_repo(repo_root) is not None:
+            set_binding(repo_root, slug, "plan/demo-2")
+            args._branch_collision_rollback = (None, slug, "plan/demo-2")
+
+    def stubbed_create(slug, **kwargs):
+        return create.create_plan(
+            slug, **kwargs,
+            claude_invoker=lambda _prompt: dumps([
+                {"description": "Build it", "intent": "Deliver behavior"}
+            ]),
+            allow_placeholder_body=True,
+            offer_intents=False,
+        )
+
+    monkeypatch.setattr(RunLogWriter, "run_end", end)
+    monkeypatch.setattr(authoring, "_create_branch_collision_gate", gate)
+    monkeypatch.setattr(authoring, "create_plan", stubbed_create)
+
+    def invoke(project, output, *, iterate=False):
+        return main([
+            "--repo-root", str(project), "create", "demo", "--from", "Build a thing",
+            "--output-dir", str(output), "-y", "--no-distill", "--no-synthesize-body",
+            "--no-fetch-docs", "--iterate" if iterate else "--no-iterate",
+        ])
+
+    return invoke, results
+
+
+def _init_create_checkout(root):
+    from subprocess import run
+
+    run(["git", "init", "-q", str(root)], check=True)
+
+
+def _add_create_worktree(root, linked):
+    from subprocess import run
+
+    run([
+        "git", "-C", str(root), "-c", "user.name=Test", "-c",
+        "user.email=test@example.com", "commit", "--allow-empty", "-qm", "Initial",
+    ], check=True)
+    run(["git", "-C", str(root), "worktree", "add", "-q", "--detach", str(linked)], check=True)
+
+
+@pytest.mark.parametrize("manifest_only", [True, False])
+def test_fresh_create_contends_across_discovery_roots_and_holds_marker_until_exit(
+    tmp_path, monkeypatch, capsys, fresh_create, manifest_only,
+):
+    from plan_tool import create
+    from plan_tool.branch_binding import get_binding
+    from plan_tool.run_log import RunLogWriter
+
+    invoke, results = fresh_create
+    checkout = tmp_path.resolve()
+    _init_create_checkout(checkout)
+    project = checkout / "project" if manifest_only else checkout
+    project.mkdir(exist_ok=True)
+    if manifest_only:
+        _write_manifest(project, project / "unrelated.md").write_text(dumps({"plans": []}))
+    output = project / "new" / "plans"
+    marker = mutation_lock_path(checkout)
+    events = []
+    ended = []
+    run_end_busy = RunLogWriter.run_end
+
+    def record_run_end(self, **kwargs):
+        ended.append((kwargs.get("rc"), kwargs.get("outcome")))
+        return run_end_busy(self, **kwargs)
+
+    monkeypatch.setattr(RunLogWriter, "run_end", record_run_end)
+
+    with repo_mutation_lock(checkout, command="detail"):
+        assert invoke(project, output, iterate=True) == 2
+        if manifest_only:
+            # The late publication refusal logs the same rc as it exits with.
+            assert ended[-1] == (2, "refused")
+        assert "repository mutation lock already exists" in capsys.readouterr().err
+        assert not output.exists()
+        assert get_binding(project, "demo") is None
+        if manifest_only:
+            assert results[-1]["plan_path"] is None
+
+    def observe(event, operation):
+        def check(*args, **kwargs):
+            assert marker.is_file()
+            events.append(event)
+            return operation(*args, **kwargs)
+        return check
+
+    def iteration(request):
+        assert request.budget.enabled
+        assert request.plan_path.is_file()
+
+    monkeypatch.setattr(create, "write_new_plan", observe("write", create.write_new_plan))
+    monkeypatch.setattr(create, "append_to_manifest", observe("register", create.append_to_manifest))
+    monkeypatch.setattr(create, "_converge_create_plan", observe("iteration", iteration))
+    monkeypatch.setattr(RunLogWriter, "run_end", observe("exit", RunLogWriter.run_end))
+    assert invoke(project, output, iterate=True) == 0
+    assert events == ["write", "register", "iteration", "exit"]
+    assert (output / "2-demo.md").is_file()
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize("kind", ["nested", "linked", "under-non-git"])
+def test_fresh_create_refuses_other_owning_checkouts(tmp_path, capsys, fresh_create, kind):
+    invoke, _ = fresh_create
+    project = tmp_path.resolve()
+    owner = project / "other"
+    if kind != "under-non-git":
+        _init_create_checkout(project)
+    if kind == "linked":
+        _add_create_worktree(project, owner)
+    else:
+        _init_create_checkout(owner)
+
+    assert invoke(project, owner / "plans") == 1
+    assert f"belongs to checkout {owner}; run create from there" in capsys.readouterr().err
+    assert not (owner / "plans").exists()
+    assert not (project / ".plan-tool" / "plans.json").exists()
+
+
+@pytest.mark.parametrize("early_reuse", [True, False])
+@pytest.mark.parametrize("unreadable", [True, False])
+def test_fresh_create_verifies_the_actual_held_git_marker(
+    tmp_path, monkeypatch, capsys, fresh_create, early_reuse, unreadable,
+):
+    from plan_tool import repo_lock
+    from plan_tool.cli import app
+
+    invoke, _ = fresh_create
+    root = tmp_path.resolve()
+    _init_create_checkout(root)
+    checkout = root / "linked"
+    _add_create_worktree(root, checkout)
+    project = checkout if early_reuse else checkout / "project"
+    project.mkdir(exist_ok=True)
+    git_marker = mutation_lock_path(checkout)
+    fallback = checkout / ".plan-tool" / "mutation.lock"
+    if unreadable:
+        read_text = Path.read_text
+
+        def deny_git_pointer(path, *args, **kwargs):
+            if path == checkout / ".git":
+                raise PermissionError("unreadable git metadata")
+            return read_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", deny_git_pointer)
+    else:
+        monkeypatch.setattr(
+            repo_lock, "mutation_lock_path",
+            lambda path: fallback if path == checkout else mutation_lock_path(path),
+        )
+        monkeypatch.setattr(
+            app, "mutation_lock_path",
+            lambda path: git_marker if path == checkout else mutation_lock_path(path),
+        )
+
+    assert invoke(project, project / "plans") == 1
+    assert f"requires the Git worktree mutation marker for {checkout}" in capsys.readouterr().err
+    assert not (project / "plans").exists()
+    assert not (project / ".plan-tool" / "plans.json").exists()
+    assert not fallback.exists()
+    assert not git_marker.exists()
+
+
+@pytest.mark.parametrize("kind", ["outside", "linked", "non-git"])
+def test_fresh_create_preserves_output_validation_and_supported_destinations(
+    tmp_path, capsys, fresh_create, kind,
+):
+    invoke, _ = fresh_create
+    checkout = tmp_path.resolve()
+    project = checkout / "project"
+    if kind == "linked":
+        _init_create_checkout(checkout)
+        _add_create_worktree(checkout, project)
+    else:
+        project.mkdir()
+    output = checkout / "plans" if kind == "outside" else project / "missing" / "plans"
+    rc = invoke(project, output)
+    if kind == "outside":
+        assert rc == 1
+        assert f"output dir {output} is not inside repo root {project}" in capsys.readouterr().err
+        assert not output.exists()
+    else:
+        assert rc == 0
+        assert (output / "2-demo.md").is_file()
+
+
+@pytest.mark.parametrize("failure", ["scan", "path", "marker"])
+def test_fresh_create_recovers_from_pre_claim_io_errors(
+    tmp_path, monkeypatch, capsys, fresh_create, failure,
+):
+    from plan_tool import create, repo_lock
+    from plan_tool.branch_binding import get_binding
+
+    invoke, results = fresh_create
+    checkout = tmp_path.resolve()
+    _init_create_checkout(checkout)
+    project = checkout / "project"
+    project.mkdir()
+    output = project / "plans"
+    marker = mutation_lock_path(checkout)
+    acquire = repo_lock.acquire_repo_mutation_lock
+    collisions = create.find_collisions
+    parent_snapshot = create._publication_parent
+
+    def fail_acquire(root, **kwargs):
+        if root == checkout:
+            raise OSError("marker I/O failed")
+        return acquire(root, **kwargs)
+
+    def fail_scan(*args, **kwargs):
+        if marker.exists():
+            raise PermissionError("scan permission denied")
+        return collisions(*args, **kwargs)
+
+    def fail_path(parent):
+        if marker.exists():
+            raise PermissionError("path permission denied")
+        return parent_snapshot(parent)
+
+    target, name, replacement, diagnostic = {
+        "scan": (create, "find_collisions", fail_scan, "scan permission denied"),
+        "path": (create, "_publication_parent", fail_path, "path permission denied"),
+        "marker": (repo_lock, "acquire_repo_mutation_lock", fail_acquire, "marker I/O failed"),
+    }[failure]
+    monkeypatch.setattr(target, name, replacement)
+
+    assert invoke(project, output) == 1
+    assert diagnostic in capsys.readouterr().err
+    assert get_binding(project, "demo") is None
+    assert results[-1]["plan_path"] is None
+    assert not output.exists()
+    assert not (project / ".plan-tool" / "plans.json").exists()
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize("failure", ["lost-claim", "serialization", "detail-format"])
+def test_fresh_create_recovers_according_to_exclusive_claim_ownership(
+    tmp_path, monkeypatch, capsys, fresh_create, failure,
+):
+    from plan_tool import create
+    from plan_tool.branch_binding import get_binding
+    from plan_tool.detail_artifacts import DetailFormatError
+
+    invoke, results = fresh_create
+    project = tmp_path.resolve()
+    _init_create_checkout(project)
+    output = project / "plans"
+    destination = output / "2-demo.md"
+    write = create.write_new_plan
+
+    def race(*args, **kwargs):
+        output.mkdir()
+        destination.write_text("competitor")
+        return write(*args, **kwargs)
+
+    def fail_serialization(*args, **kwargs):
+        raise OSError("serialization failed")
+
+    def fail_iteration(request):
+        assert mutation_lock_path(project).is_file()
+        raise DetailFormatError("detail declares an unsupported version")
+
+    name, replacement, diagnostic, rc = {
+        "lost-claim": ("write_new_plan", race, "File exists", 1),
+        "serialization": ("write_plan", fail_serialization, "serialization failed", 1),
+        "detail-format": ("_converge_create_plan", fail_iteration,
+                          "detail declares an unsupported version", 1),
+    }[failure]
+    monkeypatch.setattr(create, name, replacement)
+
+    assert invoke(project, output, iterate=True) == rc
+    err = capsys.readouterr().err
+    assert diagnostic in err
+    # The operator is told the kept plan and binding were not rolled back.
+    assert ("create retained" in err) == (failure == "detail-format")
+    result = results[-1]
+    if failure == "lost-claim":
+        assert result["plan_path"] is None
+        assert get_binding(project, "demo") is None
+        assert destination.read_text() == "competitor"
+    else:
+        assert result["plan_path"] == "plans/2-demo.md"
+        assert result["manifest_updated"] == (failure == "detail-format")
+        assert get_binding(project, "demo") == "plan/demo-2"
+        assert destination.is_file()
+    assert not mutation_lock_path(project).exists()

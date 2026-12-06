@@ -637,36 +637,6 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** direct.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced
 
-### New-plan publication can use a different lock from the target checkout
-
-- **Files:** `plan_tool/cli/authoring.py:cmd_create` and
-  `plan_tool/create.py:_publish_create_plan`.
-- **Symptom:** a nested project can take its marker and publish a new plan
-  in a checkout whose worktree marker an existing-plan writer holds.
-- **Approach:** plan-authored in
-  `docs/implementation-plans/2-create-publication-lock.md`.
-- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
-- **Scope contract**
-  - **Outcome:** new-plan publication shares the destination worktree's
-    existing marker with existing-plan writers.
-  - **In scope:** one-shot and iterative fresh create with no approved
-    collision replacement. Keep publication within the selected project's
-    Git checkout, including a nested manifest-only directory. Refuse a
-    destination owned by a separate nested checkout or linked worktree.
-  - **Out of scope:** collision replacement, source archival, normalized
-    cleanup, branch switching changes, existing-plan lock fallback policy,
-    and stop requests.
-  - **Allowed behavior changes:** a held marker, new collision, or occupied
-    destination can refuse publication. Preserve entries created by another
-    writer.
-  - **Allowed reorganization:** reuse the existing CLI lock lifetime at
-    prepared publication.
-  - **Verification:** prove contention across discovery roots, refusal
-    without a plan write, progress after release, and linked-worktree and
-    non-Git compatibility.
-  - **Stop / defer:** report observed failures and attempt existing recovery.
-    Track archival separately.
-
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans
@@ -732,11 +702,27 @@ Durable re-open conditions for retired items are recorded in
 ### Create recovery does not verify what it cleaned up
 
 - **Symptom:** the same recovery path clears a branch binding by slug without
-  checking that it still holds this run's value, and an interrupt during the
-  first write does not report whether the run owns the destination. Both are
-  from audit reading; neither is reproduced.
+  checking that it still holds this run's value, and an interrupt between the
+  exclusive open and the ownership record leaves an unreported empty stub and
+  rolls back the binding. Both are from audit reading; neither is reproduced.
 - **Scope for follow-up:** reproduce each before designing a change.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+
+### Create's collision scan and artifact classification treat unreadable entries as absent
+
+- **Symptom:** `find_collisions` (`is_dir`, `is_file`) and
+  `_classify_created_artifact` (`is_file`), and `_controlling_git_repo` (`.git`
+  `exists`, on the publication guard's critical path) use path predicates that return
+  `False` on an `OSError` under Python 3.14. A same-slug entry that cannot be
+  inspected reads as no collision, and a claimed plan that cannot be inspected
+  reads as no artifact, so recovery can clear its binding. Neither predicate
+  changed in the create-publication-lock branch; every caller shares them.
+- **Scope for follow-up:** decide per caller whether an inspection error refuses
+  or is tolerated, then use a probe that distinguishes missing from unreadable.
+  Reproduce an unreadable entry first.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Evidence:** `run-reconcile` report `20261206-151533` in the create
+  publication lock plan details.
 
 ## RISK
 
