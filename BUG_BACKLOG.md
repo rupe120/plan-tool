@@ -708,6 +708,21 @@ Durable re-open conditions for retired items are recorded in
 - **Scope for follow-up:** reproduce each before designing a change.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 
+### Create's collision scan and artifact classification treat unreadable entries as absent
+
+- **Symptom:** `find_collisions` (`is_dir`, `is_file`) and
+  `_classify_created_artifact` (`is_file`) use path predicates that return
+  `False` on an `OSError` under Python 3.14. A same-slug entry that cannot be
+  inspected reads as no collision, and a claimed plan that cannot be inspected
+  reads as no artifact, so recovery can clear its binding. Neither predicate
+  changed in the create-publication-lock branch; every caller shares them.
+- **Scope for follow-up:** decide per caller whether an inspection error refuses
+  or is tolerated, then use a probe that distinguishes missing from unreadable.
+  Reproduce an unreadable entry first.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Evidence:** `run-reconcile` report `20261206-151533` in the create
+  publication lock plan details.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
