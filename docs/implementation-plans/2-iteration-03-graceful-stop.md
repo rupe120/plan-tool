@@ -154,6 +154,7 @@ steps:
   change_type: feature
   depends_on:
   - 5
+  detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-request-through-split-merge.md
   description: Carry the request through split and merge with detail authoring enabled.
     Every split and merge write route, including one-shot and --no-detail, holds the
     mutation lock through exit (outside Git, the selected project root's lock), so
