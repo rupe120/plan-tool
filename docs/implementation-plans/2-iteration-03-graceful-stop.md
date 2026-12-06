@@ -67,12 +67,12 @@ steps:
   depends_on:
   - 1
   description: Wire the request into iterating create and prove the headless path
-    from step 1 through it. Create announces the path once it holds the project mutation lock and has settled its root, which is before authoring begins. With an omitted slug the existing slug suggestion runs first, so a request made before the announcement is cleared as stale.
+    from step 1 through it. Create announces the path once it holds the request root's mutation lock, which is before authoring begins. With an omitted slug the existing slug suggestion runs first, so a request made before the announcement is cleared as stale.
     A request during authoring or a round is honored at the next boundary; the active
     round and normal publication bookkeeping finish, the reason is stop_requested,
     and the continuation targets the published plan (completeness-audit --iterate),
     never a fresh create, whose collision route can archive and replace the plan.
-    A request during classification that yields a split proposal finishes the proposal
+    A request during classification that yields a split proposal is honored when the proposal completes: it is consumed, the reason is stop_requested, and the proposal finishes
     with its normal seed-carving guidance. Create
     --no-iterate and --reprocess neither announce nor touch request state.
 - id: 4
@@ -92,7 +92,7 @@ steps:
   description: Use one request for the whole iterative audit, standalone or supplied
     by a parent authoring command. The sampler checks between passes; a request finishes
     the current pass, saves it, retains a resumable checkpoint, and returns without
-    another pass or the apply loop. A request during an apply round takes effect after that round; during a running purity scan it takes effect after the current per-step check. A sampler continuation keeps the backend, model and sampling
+    another pass or the apply loop. A request during an apply round takes effect after that round; during a running purity scan it takes effect after the current per-step check. A saved sampler pass counts as resumable only after its checkpoint save is confirmed; a failed save reports the stop without a resume command. A sampler continuation keeps the backend, model and sampling
     settings needed to reopen the checkpoint, plus --no-reuse-audit so an older
     final does not block restoration; a sampler that finished naturally gets normal
     terminal cleanup and guidance from its saved result instead. An unfinished sample
@@ -199,7 +199,7 @@ headless.
   participating command per checkout, so the lock holder is the only command
   that can honor it. After acquiring the lock, the command clears a stale
   request, then announces the path once to flushed stderr.
-  A symlink or directory at the path is never followed. The request root is the checkout that contains the selected project (the project root outside Git); every participant uses that root for the request, its Git exclusion and its guidance, and create settles it when it takes its project lock. A tracked or staged `.plan-tool/stop` is not stop support: the command warns, leaves the file and index entry alone, and runs without stop support while ordinary Git checks keep applying to it. JSON stdout keeps its payload.
+  A symlink or directory at the path is never followed. The request root is the checkout that contains the selected project (the project root outside Git), and the lock that admits one command is that same root's lock for every participant, create included, which takes the checkout's marker before it announces; every participant uses that root for the request, its Git exclusion and its guidance, and create settles it when it takes its project lock. A tracked or staged `.plan-tool/stop` is not stop support: the command warns, leaves the file and index entry alone, and runs without stop support while ordinary Git checks keep applying to it. JSON stdout keeps its payload.
 - **Honored at the next successful boundary.** The round in progress
   finishes, edits are kept, the request is consumed, and the summary explains
   how to resume. Reason `stop_requested`; exit codes follow
@@ -243,6 +243,7 @@ See the `steps:` block in the frontmatter.
 ## Out of scope
 
 - Round caps and other stop rules (`iteration-04`).
+- A symlinked `.plan-tool` directory or other redirected parent of the request path; only the request's own final entry is guarded.
 - Signal handling, a new subcommand, interrupting a model call.
 - The reconcile loop.
 - Deliberately not per-plan request files or manifest-based ownership: the
