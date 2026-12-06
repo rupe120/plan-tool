@@ -20,17 +20,19 @@ steps:
   - tests/test_convergence.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/01-put-shared-request-handling-convergence.md
   status: current
-  description: 'Put the shared request handling in convergence.py, standard library
+  description: Put the shared request handling in convergence.py, standard library
     only. A participating command, once it holds the repository mutation lock, clears
     a stale `.plan-tool/stop`, announces the path once to flushed stderr, and carries
     one in-memory stop state through its nested work. A pending request is honored
-    and consumed after successful boundary bookkeeping, even when a natural stop
-    would follow; failure outcomes stay distinct. A symlink or directory at the path is never followed or deleted; the command
-    warns and runs without stop support. Build continuation output on the existing
-    resume formatter under the continuation-safety rule. Prove stale, fresh, repeated-boundary
-    and redirected-path cases in a temporary directory at a simulated round boundary.
-    Existing callers of should_continue, including reconcile, keep their current behavior.'
+    and consumed after successful boundary bookkeeping, even when a natural stop would
+    follow; failure outcomes stay distinct. A symlink or directory at the path is
+    never followed or deleted; the command warns and runs without stop support. Build
+    continuation output on the existing resume formatter under the continuation-safety
+    rule. Prove stale, fresh, repeated-boundary and redirected-path cases in a temporary
+    directory at a simulated round boundary. Existing callers of should_continue,
+    including reconcile, keep their current behavior.
 - id: 2
   intent: Keep a stop request from blocking or entering a commit that saves the operator's
     edits.
@@ -67,14 +69,17 @@ steps:
   depends_on:
   - 1
   description: Wire the request into iterating create and prove the headless path
-    from step 1 through it. Create announces the path once it holds the request root's mutation lock, which is before authoring begins. With an omitted slug the existing slug suggestion runs first, so a request made before the announcement is cleared as stale.
-    A request during authoring or a round is honored at the next boundary; the active
-    round and normal publication bookkeeping finish, the reason is stop_requested,
+    from step 1 through it. Create announces the path once it holds the request root's
+    mutation lock, which is before authoring begins. With an omitted slug the existing
+    slug suggestion runs first, so a request made before the announcement is cleared
+    as stale. A request during authoring or a round is honored at the next boundary;
+    the active round and normal publication bookkeeping finish, the reason is stop_requested,
     and the continuation targets the published plan (completeness-audit --iterate),
     never a fresh create, whose collision route can archive and replace the plan.
-    A request during classification that yields a split proposal is honored when the proposal completes; it is consumed, the reason is stop_requested, and the proposal finishes
-    with its normal seed-carving guidance. Create
-    --no-iterate and --reprocess neither announce nor touch request state.
+    A request during classification that yields a split proposal is honored when the
+    proposal completes; it is consumed, the reason is stop_requested, and the proposal
+    finishes with its normal seed-carving guidance. Create --no-iterate and --reprocess
+    neither announce nor touch request state.
 - id: 4
   intent: Stop a completeness audit at its next boundary while keeping completed work
     and reporting its actual status.
@@ -92,15 +97,18 @@ steps:
   description: Use one request for the whole iterative audit, standalone or supplied
     by a parent authoring command. The sampler checks between passes; a request finishes
     the current pass, saves it, retains a resumable checkpoint, and returns without
-    another pass or the apply loop. A request during an apply round takes effect after that round; during a running purity scan it takes effect after the current per-step check. A saved sampler pass counts as resumable only after its checkpoint save is confirmed; a failed save reports the stop without a resume command. A sampler continuation keeps the backend, model and sampling
-    settings needed to reopen the checkpoint, plus --no-reuse-audit so an older
-    final does not block restoration; a sampler that finished naturally gets normal
-    terminal cleanup and guidance from its saved result instead. An unfinished sample
-    never qualifies as a completed audit; pending requested purity checks keep the
-    conceptual sample but report the whole audit incomplete in text, JSON and parent
-    advice. When all requested work finished, keep the evidence's verdict. Once honored,
-    finalization starts neither a purity scan nor fallback sampling. One-shot audits
-    are unchanged.
+    another pass or the apply loop. A request during an apply round takes effect after
+    that round; during a running purity scan it takes effect after the current per-step
+    check. A saved sampler pass counts as resumable only after its checkpoint save
+    is confirmed; a failed save reports the stop without a resume command. A sampler
+    continuation keeps the backend, model and sampling settings needed to reopen the
+    checkpoint, plus --no-reuse-audit so an older final does not block restoration;
+    a sampler that finished naturally gets normal terminal cleanup and guidance from
+    its saved result instead. An unfinished sample never qualifies as a completed
+    audit; pending requested purity checks keep the conceptual sample but report the
+    whole audit incomplete in text, JSON and parent advice. When all requested work
+    finished, keep the evidence's verdict. Once honored, finalization starts neither
+    a purity scan nor fallback sampling. One-shot audits are unchanged.
 - id: 5
   intent: Let detail keep completed bodies and commits while leaving the remaining
     steps for a later invocation.
@@ -114,8 +122,8 @@ steps:
   depends_on:
   - 2
   - 4
-  description: Make detail --iterate, and --detail-only with its iterative tail,
-    stop the whole batch at a round or step boundary. The active body's write, pointer
+  description: Make detail --iterate, and --detail-only with its iterative tail, stop
+    the whole batch at a round or step boundary. The active body's write, pointer
     update, checkpoint bookkeeping and per-step commit complete; pointer adoption
     belongs to its own target, after that target's stop check. Remaining steps, deferred
     splits, unstarted lesson capture and an unstarted automatic audit are skipped;
@@ -123,8 +131,12 @@ steps:
     Split publication is a boundary before another split or replacement body; after
     one, resume only unfinished bodies in the saved plan's numbering. Pending deferred
     splits are listed in the summary for explicit review. Continuations select only
-    unfinished targets and carry forward overwrite authorization and --no-completeness, so the whole-plan audit waits for the remaining bodies. A forced batch never resumes completed targets; each pending replacement gets its own detail --step N --force --no-completeness continuation (with --no-iterate for an original --detail-only run), followed by one standalone audit only if the original run enabled it. When only an enabled, unstarted audit remains, resume
-    with completeness-audit --iterate.
+    unfinished targets and carry forward overwrite authorization and --no-completeness,
+    so the whole-plan audit waits for the remaining bodies. A forced batch never resumes
+    completed targets; each pending replacement gets its own detail --step N --force
+    --no-completeness continuation (with --no-iterate for an original --detail-only
+    run), followed by one standalone audit only if the original run enabled it. When
+    only an enabled, unstarted audit remains, resume with completeness-audit --iterate.
 - id: 6
   intent: Let split and merge stop cleanly while preserving the new plan structure
     and the material needed to finish it.
@@ -138,18 +150,18 @@ steps:
   change_type: feature
   depends_on:
   - 5
-  description: Carry the request through split and merge with detail authoring
-    enabled. Every split and merge write route, including one-shot and --no-detail,
-    holds the mutation lock through exit (outside Git, the selected project root's
-    lock), so an overlapping writer is refused during a participating run, and a
-    stop honored in the automatic audit tail is the parent's result; only participating runs touch request state, and dry-run
-    never does. Both commands check after validation and before the first rewrite
-    or file move. Split also checks after publication, at each detail-round end,
-    and between replacement bodies. Once merge's fold starts, the fold and the first
-    merged body, authored with every folded member as input, form one unit checked
-    at its successful end. Before the rewrite, resume the original command; after
-    it, continue detail for unfinished bodies or the standalone audit as in step
-    5, and never replay the structural command.
+  description: Carry the request through split and merge with detail authoring enabled.
+    Every split and merge write route, including one-shot and --no-detail, holds the
+    mutation lock through exit (outside Git, the selected project root's lock), so
+    an overlapping writer is refused during a participating run, and a stop honored
+    in the automatic audit tail is the parent's result; only participating runs touch
+    request state, and dry-run never does. Both commands check after validation and
+    before the first rewrite or file move. Split also checks after publication, at
+    each detail-round end, and between replacement bodies. Once merge's fold starts,
+    the fold and the first merged body, authored with every folded member as input,
+    form one unit checked at its successful end. Before the rewrite, resume the original
+    command; after it, continue detail for unfinished bodies or the standalone audit
+    as in step 5, and never replay the structural command.
 - id: 7
   intent: Show operators how to request a stop and continue from the work the command
     saves.
@@ -164,9 +176,9 @@ steps:
   - 6
   description: Add a headless example to docs/ITERATION.md that touches `.plan-tool/stop`
     and waits for the command to exit, using the existing headless form with --yes
-    where applicable. Describe the supported commands, the announcement once the lock is held,
-    how long a stop can take, stale-request clearing, what edits are kept, how to
-    check plan and step selection before resuming, manual continuation guidance,
+    where applicable. Describe the supported commands, the announcement once the lock
+    is held, how long a stop can take, stale-request clearing, what edits are kept,
+    how to check plan and step selection before resuming, manual continuation guidance,
     forced-batch and sampler continuations, deferred split review, and exit status
     including --fail-on-findings. Add a changelog fragment naming the feature. Verify
     the example against the covered CLI behavior.
