@@ -93,8 +93,7 @@ steps:
   description: Use one request for the whole iterative audit, standalone or supplied
     by a parent authoring command. The sampler checks between passes; a request finishes
     the current pass, saves it, retains a resumable checkpoint, and returns without
-    another pass or the apply loop. A request during an apply round takes effect
-    after that round. A sampler continuation keeps the backend, model and sampling
+    another pass or the apply loop. A request during an apply round takes effect after that round; during a running purity scan it takes effect after the current per-step check. A sampler continuation keeps the backend, model and sampling
     settings needed to reopen the checkpoint, plus --no-reuse-audit so an older
     final does not block restoration; a sampler that finished naturally gets normal
     terminal cleanup and guidance from its saved result instead. An unfinished sample
@@ -125,11 +124,7 @@ steps:
     Split publication is a boundary before another split or replacement body; after
     one, resume only unfinished bodies in the saved plan's numbering. Pending deferred
     splits are listed in the summary for explicit review. Continuations select only
-    unfinished targets and carry forward overwrite authorization and an original
-    --no-completeness. A forced batch never resumes completed targets; each pending
-    replacement gets its own detail --step N --force continuation (with --no-iterate
-    for an original --detail-only run), followed by the standalone audit only if
-    the original run enabled it. When only an enabled, unstarted audit remains, resume
+    unfinished targets and carry forward overwrite authorization and --no-completeness, so the whole-plan audit waits for the remaining bodies. A forced batch never resumes completed targets; each pending replacement gets its own detail --step N --force --no-completeness continuation (with --no-iterate for an original --detail-only run), followed by one standalone audit only if the original run enabled it. When only an enabled, unstarted audit remains, resume
     with completeness-audit --iterate.
 - id: 6
   intent: Let split and merge stop cleanly while preserving the new plan structure
@@ -204,14 +199,12 @@ headless.
   participating command per checkout, so the lock holder is the only command
   that can honor it. After acquiring the lock, the command clears a stale
   request, then announces the path once to flushed stderr at command start.
-  A symlink or directory at the path is never followed. JSON stdout keeps
-  its payload.
+  A symlink or directory at the path is never followed. The request root is the checkout that contains the selected project (the project root outside Git); every participant uses that root for the request, its Git exclusion and its guidance, and create settles it before any model call, slug generation included. A tracked or staged `.plan-tool/stop` is not stop support: the command warns, leaves the file and index entry alone, and runs without stop support while ordinary Git checks keep applying to it. JSON stdout keeps its payload.
 - **Honored at the next successful boundary.** The round in progress
   finishes, edits are kept, the request is consumed, and the summary explains
   how to resume. Reason `stop_requested`; exit codes follow
   `time_budget_exceeded`, including exit 1 with `--fail-on-findings`. A stop ends the whole command even when the round
-  would finish naturally; actual failures keep their outcome. Remaining
-  authoring or automatic audit belongs to a later invocation.
+  would finish naturally; actual failures keep their outcome. A stop during a running purity scan ends the scan after its current per-step check; completed checks and the conceptual sample are kept and the remaining checks are reported as outstanding. Remaining authoring or automatic audit belongs to a later invocation.
 - **Out of Git's way.** The request stays outside commit and cleanliness
   checks and outside backend mutation comparisons for participating runs.
 - **Participants:** iterative `create`, `detail --iterate` and
@@ -222,8 +215,7 @@ headless.
 - **Continuation safety.** Print a runnable continuation only when the
   existing command resolves to the same plan and checkout and selects only
   unfinished work. Otherwise give the plan path, checkout and pending targets
-  or audit as manual guidance. This applies to every route: original
-  structural commands, sampler checkpoints and forced replacements.
+  or audit as manual guidance. This applies to every route: original structural commands, sampler checkpoints and forced replacements. Every targeted detail continuation carries `--no-completeness`, so no whole-plan audit runs before the remaining bodies exist; when the original run enabled the audit, offer one standalone `completeness-audit --iterate` after all pending bodies succeed.
 
 ## Scope guardrails
 
