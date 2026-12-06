@@ -216,7 +216,7 @@ headless.
   a caller computes without knowing the plan. The mutation lock admits one
   participating command per checkout, so the lock holder is the only command
   that can honor it. After acquiring the lock, the command clears a stale
-  request, then announces the path once to flushed stderr.
+  request, then announces the path once to flushed stderr, creating `.plan-tool` at the request root first when absent so a caller can touch it. Outside Git, standalone audit and detail take the selected project root's mutation lock before request handling.
   A symlink or directory at the path is never followed. The request root is the checkout that contains the selected project (the project root outside Git), and the lock that admits one command is that same root's lock for every participant, create included, which takes the checkout's marker before it announces; every participant uses that root for the request, its Git exclusion and its guidance, and create settles it when it takes its project lock. A tracked or staged `.plan-tool/stop` is not stop support: the command warns, leaves the file and index entry alone, and runs without stop support while ordinary Git checks keep applying to it. JSON stdout keeps its payload.
 - **Honored at the next successful boundary.** The round in progress
   finishes, edits are kept, the request is consumed, and the summary explains
