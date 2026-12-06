@@ -25,7 +25,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from plan_tool.locator import slug_from_filename
 from plan_tool.schema import Plan, Step
@@ -233,6 +233,8 @@ class DetailFormatError(Exception):
     def __init__(self, message: str, *, path: Optional[Path] = None) -> None:
         super().__init__(message)
         self.path = path
+        # Set by fresh create when a claimed plan is retained after this error.
+        self.artifact: Any = None
 
 
 def render_detail_format_version_marker(version: int = DETAIL_FORMAT_VERSION) -> str:

@@ -10762,7 +10762,10 @@ def _check_fresh_publication(
         or not held.uses_git_marker
         or held.path.resolve() != mutation_lock_path(checkout).resolve()
     ):
-        raise CreateError(f"create requires the Git worktree mutation marker for {checkout}")
+        raise CreateError(
+            f"create requires the Git worktree mutation marker for {checkout}; "
+            f"acquired {held.path if held is not None else 'no marker'}"
+        )
 
     check_collision(parent, slug, manifest_path=prepared.manifest_path, repo_root=repo_root)
     try:
@@ -12061,9 +12064,7 @@ def create_plan(
     prepared = prepared_or_split
     with ExitStack() as publication_locks:
         def lock_checkout(checkout: Path) -> RepoMutationLock:
-            held = publication_locks.enter_context(repo_mutation_lock(checkout, command="create"))
-            assert held is not None
-            return held
+            return publication_locks.enter_context(repo_mutation_lock(checkout, command="create"))
 
         published = _publish_create_plan(
             slug, prepared=prepared, repo_root=repo_root,

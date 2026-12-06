@@ -901,7 +901,7 @@ def test_fresh_create_contends_across_discovery_roots_and_holds_marker_until_exi
     events = []
 
     with repo_mutation_lock(checkout, command="detail"):
-        assert invoke(project, output, iterate=True) == (1 if manifest_only else 2)
+        assert invoke(project, output, iterate=True) == 2
         assert "repository mutation lock already exists" in capsys.readouterr().err
         assert not output.exists()
         assert get_binding(project, "demo") is None

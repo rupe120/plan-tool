@@ -702,8 +702,8 @@ Durable re-open conditions for retired items are recorded in
 ### Create recovery does not verify what it cleaned up
 
 - **Symptom:** the same recovery path clears a branch binding by slug without
-  checking that it still holds this run's value, and an interrupt during the
-  first write does not report whether the run owns the destination. Both are
+  checking that it still holds this run's value, and an interrupt between the exclusive open and the
+  ownership record leaves an unreported empty stub and rolls back the binding. Both are
   from audit reading; neither is reproduced.
 - **Scope for follow-up:** reproduce each before designing a change.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
@@ -711,7 +711,8 @@ Durable re-open conditions for retired items are recorded in
 ### Create's collision scan and artifact classification treat unreadable entries as absent
 
 - **Symptom:** `find_collisions` (`is_dir`, `is_file`) and
-  `_classify_created_artifact` (`is_file`) use path predicates that return
+  `_classify_created_artifact` (`is_file`), and `_controlling_git_repo` (`.git`
+  `exists`, on the publication guard's critical path) use path predicates that return
   `False` on an `OSError` under Python 3.14. A same-slug entry that cannot be
   inspected reads as no collision, and a claimed plan that cannot be inspected
   reads as no artifact, so recovery can clear its binding. Neither predicate

@@ -81,6 +81,7 @@ def _resolve_prompt_mode(args=None) -> str:
 
     return resolve_experiment_arm(PROMPT_MODE_EXPERIMENT, args)
 
+from plan_tool.repo_lock import RepoMutationLockError
 from plan_tool.canonical import read_canonical_provenance
 from plan_tool.cli.console import (
     _print_detail_summary,
@@ -1053,7 +1054,8 @@ def cmd_create(args: argparse.Namespace) -> int:
             artifact = getattr(exc, "artifact", None)
             if artifact is None:
                 _rollback_branch_collision(args, repo_root)
-            return 1
+            # A busy marker exits 2 on every route, as app.main does.
+            return 2 if isinstance(exc.__cause__, RepoMutationLockError) else 1
 
         # Record the written plan before any reporting, so an interrupt during
         # the reporting below still leaves a run_end that names it.
