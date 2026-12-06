@@ -69,6 +69,7 @@ steps:
   change_type: feature
   depends_on:
   - 1
+  detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-iterating-create-prove.md
   description: Wire the request into iterating create and prove the headless path
     from step 1 through it. Create announces the path once it holds the request root's
     mutation lock, which is before authoring begins. With an omitted slug the existing
