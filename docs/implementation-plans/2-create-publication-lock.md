@@ -3,7 +3,7 @@ format_version: 1
 title: Lock new-plan publication
 intent: Keep new-plan publication inside the chosen Git checkout and acquire its existing
   worktree marker before writing.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: This change reuses the existing CLI marker at one publication
@@ -73,7 +73,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md
-  status: current
+  status: done
   description: Describe contention for new-plan publication, add the required changelog
     fragment, and remove the narrowly scoped publication bug when its tests pass.
     Keep the replacement, archive and normalized cleanup follow-ups.
