@@ -220,8 +220,7 @@ headless.
   A symlink or directory at the path is never followed. The request root is the checkout that contains the selected project (the project root outside Git), and the lock that admits one command is that same root's lock for every participant, create included, which takes the checkout's marker before it announces; every participant uses that root for the request, its Git exclusion and its guidance, and create settles it when it takes its project lock. A tracked or staged `.plan-tool/stop` is not stop support: the command warns, leaves the file and index entry alone, and runs without stop support while ordinary Git checks keep applying to it. JSON stdout keeps its payload.
 - **Honored at the next successful boundary.** The round in progress
   finishes, edits are kept, the request is consumed, and the summary explains
-  how to resume. Reason `stop_requested`; exit codes follow
-  `time_budget_exceeded`, including exit 1 with `--fail-on-findings`. A stop ends the whole command even when the round
+  how to resume. Reason `stop_requested`; exit codes follow `time_budget_exceeded`: an honored stop is not clean-eligible, so it exits 1 under `--fail-on-findings` even when the evidence is clean and 0 without it, and the evidence verdict is reported separately in text, JSON and parent guidance. A stop ends the whole command even when the round
   would finish naturally; actual failures keep their outcome. A stop during a running purity scan ends the scan after its current per-step check; completed checks and the conceptual sample are kept and the remaining checks are reported as outstanding. When the automatic audit tail of detail, split or merge honors the request, its stop outcome is the parent's result: reason `stop_requested`, the same exit codes and the audit's saved continuation. Remaining authoring or automatic audit belongs to a later invocation.
 - **Out of Git's way.** The request stays outside commit and cleanliness
   checks and outside backend mutation comparisons for participating runs.
@@ -273,6 +272,7 @@ See the `steps:` block in the frontmatter.
 ## Risks
 
 - A round can take many minutes, so the stop is not immediate.
+- A request posted after a command's last boundary check, during its final save or commit, is not honored and is cleared as stale at the next participating startup; `docs/ITERATION.md` states this timing.
 - A request is not addressed to a particular run. One created with no
   participating command active, or while a non-participating command holds
   the lock, is cleared as stale at the next participating command's startup
