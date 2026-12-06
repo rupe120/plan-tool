@@ -125,6 +125,7 @@ steps:
   depends_on:
   - 2
   - 4
+  detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-detail-only-its.md
   description: Make detail --iterate, and --detail-only with its iterative tail, stop
     the whole batch at a round or step boundary. The active body's write, pointer
     update, checkpoint bookkeeping and per-step commit complete; pointer adoption
