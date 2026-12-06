@@ -47,6 +47,7 @@ steps:
   - tests/cli/test_gitcommit.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-exclude-reserved-plan-tool-stop-path.md
   description: Exclude the reserved `.plan-tool/stop` path from clean-tree checks,
     staging, commit selection and post-commit verification, including a request created
     during staging or after the last per-step commit, while keeping those checks for
