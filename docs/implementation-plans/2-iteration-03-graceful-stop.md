@@ -72,7 +72,7 @@ steps:
     round and normal publication bookkeeping finish, the reason is stop_requested,
     and the continuation targets the published plan (completeness-audit --iterate),
     never a fresh create, whose collision route can archive and replace the plan.
-    A request during classification that yields a split proposal is honored when the proposal completes: it is consumed, the reason is stop_requested, and the proposal finishes
+    A request during classification that yields a split proposal is honored when the proposal completes; it is consumed, the reason is stop_requested, and the proposal finishes
     with its normal seed-carving guidance. Create
     --no-iterate and --reprocess neither announce nor touch request state.
 - id: 4
