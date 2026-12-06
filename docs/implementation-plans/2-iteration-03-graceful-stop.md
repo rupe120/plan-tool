@@ -67,8 +67,7 @@ steps:
   depends_on:
   - 1
   description: Wire the request into iterating create and prove the headless path
-    from step 1 through it. Create already holds the project mutation lock from command
-    start, so explicit-slug and omitted-slug runs announce the path before any model call.
+    from step 1 through it. Create announces the path once it holds the project mutation lock and has settled its root, which is before authoring begins. With an omitted slug the existing slug suggestion runs first, so a request made before the announcement is cleared as stale.
     A request during authoring or a round is honored at the next boundary; the active
     round and normal publication bookkeeping finish, the reason is stop_requested,
     and the continuation targets the published plan (completeness-audit --iterate),
@@ -164,7 +163,7 @@ steps:
   - 6
   description: Add a headless example to docs/ITERATION.md that touches `.plan-tool/stop`
     and waits for the command to exit, using the existing headless form with --yes
-    where applicable. Describe the supported commands, the start-of-command announcement,
+    where applicable. Describe the supported commands, the announcement once the lock is held,
     how long a stop can take, stale-request clearing, what edits are kept, how to
     check plan and step selection before resuming, manual continuation guidance,
     forced-batch and sampler continuations, deferred split review, and exit status
@@ -198,8 +197,8 @@ headless.
   a caller computes without knowing the plan. The mutation lock admits one
   participating command per checkout, so the lock holder is the only command
   that can honor it. After acquiring the lock, the command clears a stale
-  request, then announces the path once to flushed stderr at command start.
-  A symlink or directory at the path is never followed. The request root is the checkout that contains the selected project (the project root outside Git); every participant uses that root for the request, its Git exclusion and its guidance, and create settles it before any model call, slug generation included. A tracked or staged `.plan-tool/stop` is not stop support: the command warns, leaves the file and index entry alone, and runs without stop support while ordinary Git checks keep applying to it. JSON stdout keeps its payload.
+  request, then announces the path once to flushed stderr.
+  A symlink or directory at the path is never followed. The request root is the checkout that contains the selected project (the project root outside Git); every participant uses that root for the request, its Git exclusion and its guidance, and create settles it when it takes its project lock. A tracked or staged `.plan-tool/stop` is not stop support: the command warns, leaves the file and index entry alone, and runs without stop support while ordinary Git checks keep applying to it. JSON stdout keeps its payload.
 - **Honored at the next successful boundary.** The round in progress
   finishes, edits are kept, the request is consumed, and the summary explains
   how to resume. Reason `stop_requested`; exit codes follow
@@ -214,8 +213,7 @@ headless.
   participate.
 - **Continuation safety.** Print a runnable continuation only when the
   existing command resolves to the same plan and checkout and selects only
-  unfinished work. Otherwise give the plan path, checkout and pending targets
-  or audit as manual guidance. This applies to every route: original structural commands, sampler checkpoints and forced replacements. Every targeted detail continuation carries `--no-completeness`, so no whole-plan audit runs before the remaining bodies exist; when the original run enabled the audit, offer one standalone `completeness-audit --iterate` after all pending bodies succeed.
+  unfinished work. Otherwise give the plan path, checkout and pending targets or audit as manual guidance. A detail body saved with unfinished quality rounds is reported as such and gets manual guidance, never a `--force` continuation that would replace it, unless the operator authorized that replacement. This applies to every route: original structural commands, sampler checkpoints and forced replacements. A continuation keeps the originally requested `--purity`, and manual guidance names any purity checks still outstanding. Every targeted detail continuation carries `--no-completeness`, so no whole-plan audit runs before the remaining bodies exist; when the original run enabled the audit, offer one standalone `completeness-audit --iterate` after all pending bodies succeed.
 
 ## Scope guardrails
 
@@ -272,8 +270,8 @@ the lock.
 
 - A request ends each listed command cleanly, without a signal or prompt,
   with reason `stop_requested` and the `time_budget_exceeded` exit codes.
-- Each participating command announces the request path at start; a stale
-  request is cleared then, and an honored one is consumed.
+- Each participating command announces the request path once it holds the
+  lock; a stale request is cleared then, and an honored one is consumed.
 - Ambiguous selectors and pending selections that would regenerate completed
   bodies receive manual guidance without an executable resume command.
 - A stop with requested purity work outstanding keeps the conceptual sample
