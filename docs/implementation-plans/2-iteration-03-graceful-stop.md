@@ -140,8 +140,9 @@ steps:
   - 5
   description: Carry the request through split and merge with detail authoring
     enabled. Every split and merge write route, including one-shot and --no-detail,
-    holds the mutation lock through exit, so an overlapping writer is refused during
-    a participating run; only participating runs touch request state, and dry-run
+    holds the mutation lock through exit (outside Git, the selected project root's
+    lock), so an overlapping writer is refused during a participating run, and a
+    stop honored in the automatic audit tail is the parent's result; only participating runs touch request state, and dry-run
     never does. Both commands check after validation and before the first rewrite
     or file move. Split also checks after publication, at each detail-round end,
     and between replacement bodies. Once merge's fold starts, the fold and the first
@@ -203,7 +204,7 @@ headless.
   finishes, edits are kept, the request is consumed, and the summary explains
   how to resume. Reason `stop_requested`; exit codes follow
   `time_budget_exceeded`, including exit 1 with `--fail-on-findings`. A stop ends the whole command even when the round
-  would finish naturally; actual failures keep their outcome. A stop during a running purity scan ends the scan after its current per-step check; completed checks and the conceptual sample are kept and the remaining checks are reported as outstanding. Remaining authoring or automatic audit belongs to a later invocation.
+  would finish naturally; actual failures keep their outcome. A stop during a running purity scan ends the scan after its current per-step check; completed checks and the conceptual sample are kept and the remaining checks are reported as outstanding. When the automatic audit tail of detail, split or merge honors the request, its stop outcome is the parent's result: reason `stop_requested`, the same exit codes and the audit's saved continuation. Remaining authoring or automatic audit belongs to a later invocation.
 - **Out of Git's way.** The request stays outside commit and cleanliness
   checks and outside backend mutation comparisons for participating runs.
 - **Participants:** iterative `create`, `detail --iterate` and
@@ -213,7 +214,7 @@ headless.
   participate.
 - **Continuation safety.** Print a runnable continuation only when the
   existing command resolves to the same plan and checkout and selects only
-  unfinished work. Otherwise give the plan path, checkout and pending targets or audit as manual guidance. A detail body saved with unfinished quality rounds is reported as such and gets manual guidance, never a `--force` continuation that would replace it, unless the operator authorized that replacement. This applies to every route: original structural commands, sampler checkpoints and forced replacements. A continuation keeps the originally requested `--purity`, and manual guidance names any purity checks still outstanding. Every targeted detail continuation carries `--no-completeness`, so no whole-plan audit runs before the remaining bodies exist; when the original run enabled the audit, offer one standalone `completeness-audit --iterate` after all pending bodies succeed.
+  unfinished work. Otherwise give the plan path, checkout and pending targets or audit as manual guidance. A detail body saved with unfinished quality rounds is reported as such and gets manual guidance, never a `--force` continuation that would replace it, unless the operator authorized that replacement. This applies to every route: original structural commands, sampler checkpoints and forced replacements. A continuation keeps the originally requested `--purity`, and manual guidance names any purity checks still outstanding. Every targeted detail continuation carries `--no-completeness` (with `--no-iterate` for an original `--detail-only` batch, ordinary or forced, since `--detail-only` rejects `--no-completeness`; overwrite authorization is carried only for forced targets), so no whole-plan audit runs before the remaining bodies exist; when the original run enabled the audit, offer one standalone `completeness-audit --iterate` after all pending bodies succeed.
 
 ## Scope guardrails
 
