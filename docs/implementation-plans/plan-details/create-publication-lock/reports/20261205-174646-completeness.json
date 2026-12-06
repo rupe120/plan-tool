@@ -1,0 +1,140 @@
+{
+  "version": 4,
+  "plan_slug": "create-publication-lock",
+  "plan_path": "docs/implementation-plans/2-create-publication-lock.md",
+  "created_at": "2026-12-05T17:46:46Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "c1f9304ecf0678d202c56a1f2010790219a4a29e2915e0b9c8ca856fdad2b54f",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "89c315fdbe8a313e43264c0cb8296bcb99dd24ff95514e31b42e4ec108867618",
+    "plan_tool/cli/authoring.py": "001ab75adc93c4d3ab76cbd305769bf6fdb98d36ee3daab0f1f63f965245413a",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "tests/cli/test_app_lock.py": "121b2fe711827245951756da0411d9341f4b228a51490b287b732d783171d5cb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/create-publication-lock/01-lock-selected-plan-paths-before-fresh.md": "6479e91fb62740a925e409a55b8ef3f2fd390727cc7041caf4b88e9344afd560",
+    "docs/implementation-plans/plan-details/create-publication-lock/02-remove-fresh-create-publication-lock.md": "686b3e39bd9cfd499f985616e5bc7e065c4baa9f0dabcb3c503f6354f2897565"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Create Publication Lock\n\n`create-publication-lock` \u00b7 generated 2026-12-05T17:46:45Z \u00b7 mode: iterate \u00b7 round 11 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `c1f9304ecf0678d202c56a1f2010790219a4a29e2915e0b9c8ca856fdad2b54f`\n- **Detail bundle digest:** `219d2d90748a12ca0c35b4f88ecadf818e27b6848847d565b6c08142f172c70b`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 3\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 2 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.00\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk create-publication-lock  # optional interactive review of the saved findings\n\n- HIGH `[slug-collision-entry-coverage]` [confidence: limited]: Step 1 (\u201cLock the selected plan paths before fresh create publishes\u201d) requires the full slug collision set to be checked, including final symlinks at other priority prefixes. `plan_tool/create.py:find_collisions` filters entries with `Path.is_file()`, which drops dangling symlinks before the plan\u2019s proposed entry checks can see them. A dangling `1-demo.md` can therefore escape both scans when create publishes `2-demo.md`. This gap affects the Architecture collision and symlink rules, step 1\u2019s collision recheck and symlink tests, and the refusal criterion in Acceptance criteria. Step 1 states:\n\n  ```\n  Refuse a live or dangling final symlink at the publication destination or at any existing plan entry the invocation proposes to archive, even with replacement approval. This includes slug collisions and source-chain or normalized cleanup targets.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A dangling symlink at any name that occupies the requested slug must cause refusal before create writes a plan or starts an archive move, even when the new plan uses a different priority prefix.\n  - Fix: Define the initial and locked slug scans to include matching live and dangling symlink entries, and verify that a dangling entry at a different priority prefix causes refusal with all entries intact.\n- HIGH `[replacement-approval-snapshot]` [confidence: limited]: Step 1 (\u201cLock the selected plan paths before fresh create publishes\u201d) leaves it unclear whether replacement approval binds to the file shown in the prompt or to whichever file occupies that path when the operator answers. `plan_tool/create.py:_prepare_create_plan` selects collisions before `_decide_replace_collisions` displays their paths and waits for approval. If an existing-plan writer replaces a listed file while the prompt is open, a snapshot first taken after the answer can bless the changed file, which then passes the locked recheck. This affects Architecture\u2019s approval rule, step 1\u2019s capture and recheck, and the changed-target criterion in Acceptance criteria. Step 1 states:\n\n  ```\n  Capture source-plan identities and contents at intake and replacement identities and contents at confirmation.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Replacement approval must apply to the plan the operator was asked to replace. A change while the prompt is open must require fresh approval or cause refusal before any move.\n  - Fix: Bind interactive approval to the observations used to present the replacement choice and explicit replacement approval to the initial selection, then test that a change during the prompt cannot pass the locked recheck.\n- MEDIUM `[replacement-archive-failure-policy]` [confidence: limited]: Step 1 (\u201cLock the selected plan paths before fresh create publishes\u201d) leaves the outcome of a failed archive at a different priority prefix open. Architecture, step 1, and Acceptance criteria all condition the stop on whether the failure \u201cblocks publication,\u201d while the separate destination-clear rule only decides whether the exact output path is available. `plan_tool/create.py:_publish_create_plan` currently collects skips and continues, so one implementation could publish beside a surviving approved collision while another could stop after reporting the same failed move. Acceptance criteria states:\n\n  ```\n  - If an archive failure blocks publication, create stops before the\n    stub write, reports earlier successful moves and keeps their manifest\n    removals. The failed move retains its plan registration.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Create needs one defined outcome when an approved replacement cannot be archived but the new plan\u2019s exact output path is clear.\n  - Fix: Specify that a failed pre-publication move of any approved slug collision stops create before the stub write, and use a different-priority collision in the partial-failure test to distinguish this rule from the destination-clear check.\n\n## Suggested next steps\n\n- Close 3 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Create Publication Lock\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `c1f9304ecf0678d202c56a1f2010790219a4a29e2915e0b9c8ca856fdad2b54f`\n- **Detail bundle digest:** `219d2d90748a12ca0c35b4f88ecadf818e27b6848847d565b6c08142f172c70b`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 2 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close the 3 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-fc036811",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 1 (\u201cLock the selected plan paths before fresh create publishes\u201d) requires the full slug collision set to be checked",
+      "body": "Step 1 (\u201cLock the selected plan paths before fresh create publishes\u201d) requires the full slug collision set to be checked, including final symlinks at other priority prefixes. `plan_tool/create.py:find_collisions` filters entries with `Path.is_file()`, which drops dangling symlinks before the plan\u2019s proposed entry checks can see them. A dangling `1-demo.md` can therefore escape both scans when create publishes `2-demo.md`. This gap affects the Architecture collision and symlink rules, step 1\u2019s collision recheck and symlink tests, and the refusal criterion in Acceptance criteria. Step 1 states:\n\n  ```\n  Refuse a live or dangling final symlink at the publication destination or at any existing plan entry the invocation proposes to archive, even with replacement approval. This includes slug collisions and source-chain or normalized cleanup targets.\n  ```",
+      "suggested_action": "Define the initial and locked slug scans to include matching live and dangling symlink entries, and verify that a dangling entry at a different priority prefix causes refusal with all entries intact.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "slug-collision-entry-coverage",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A dangling symlink at any name that occupies the requested slug must cause refusal before create writes a plan or starts an archive move, even when the new plan uses a different priority prefix."
+    },
+    {
+      "id": "plan-plan-correctness-c1e370ba",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 1 (\u201cLock the selected plan paths before fresh create publishes\u201d) leaves it unclear whether replacement approval bin",
+      "body": "Step 1 (\u201cLock the selected plan paths before fresh create publishes\u201d) leaves it unclear whether replacement approval binds to the file shown in the prompt or to whichever file occupies that path when the operator answers. `plan_tool/create.py:_prepare_create_plan` selects collisions before `_decide_replace_collisions` displays their paths and waits for approval. If an existing-plan writer replaces a listed file while the prompt is open, a snapshot first taken after the answer can bless the changed file, which then passes the locked recheck. This affects Architecture\u2019s approval rule, step 1\u2019s capture and recheck, and the changed-target criterion in Acceptance criteria. Step 1 states:\n\n  ```\n  Capture source-plan identities and contents at intake and replacement identities and contents at confirmation.\n  ```",
+      "suggested_action": "Bind interactive approval to the observations used to present the replacement choice and explicit replacement approval to the initial selection, then test that a change during the prompt cannot pass the locked recheck.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "replacement-approval-snapshot",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Replacement approval must apply to the plan the operator was asked to replace. A change while the prompt is open must require fresh approval or cause refusal before any move."
+    },
+    {
+      "id": "plan-plan-correctness-7e2eba3b",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1 (\u201cLock the selected plan paths before fresh create publishes\u201d) leaves the outcome of a failed archive at a differ",
+      "body": "Step 1 (\u201cLock the selected plan paths before fresh create publishes\u201d) leaves the outcome of a failed archive at a different priority prefix open. Architecture, step 1, and Acceptance criteria all condition the stop on whether the failure \u201cblocks publication,\u201d while the separate destination-clear rule only decides whether the exact output path is available. `plan_tool/create.py:_publish_create_plan` currently collects skips and continues, so one implementation could publish beside a surviving approved collision while another could stop after reporting the same failed move. Acceptance criteria states:\n\n  ```\n  - If an archive failure blocks publication, create stops before the\n    stub write, reports earlier successful moves and keeps their manifest\n    removals. The failed move retains its plan registration.\n  ```",
+      "suggested_action": "Specify that a failed pre-publication move of any approved slug collision stops create before the stub write, and use a different-priority collision in the partial-failure test to distinguish this rule from the destination-clear check.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "replacement-archive-failure-policy",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Create needs one defined outcome when an approved replacement cannot be archived but the new plan\u2019s exact output path is clear."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "c1f9304ecf0678d202c56a1f2010790219a4a29e2915e0b9c8ca856fdad2b54f",
+      "detail_bundle_digest": "219d2d90748a12ca0c35b4f88ecadf818e27b6848847d565b6c08142f172c70b",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/01-lock-selected-plan-paths-before-fresh.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/02-remove-fresh-create-publication-lock.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "14266e3a4227ac12705b9386478ce84230fc92e3ffbe1cf0224ec7b3e9fb41d1",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 2,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.0,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}

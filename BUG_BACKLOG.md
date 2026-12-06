@@ -637,6 +637,66 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** direct.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced
 
+### New-plan publication can use a different lock from the target checkout
+
+- **Files:** `plan_tool/cli/authoring.py:cmd_create` and
+  `plan_tool/create.py:_publish_create_plan`.
+- **Symptom:** a nested project can take its marker and publish a new plan
+  in a checkout whose worktree marker an existing-plan writer holds.
+- **Approach:** plan-authored in
+  `docs/implementation-plans/2-create-publication-lock.md`.
+- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
+- **Scope contract**
+  - **Outcome:** new-plan publication shares the destination worktree's
+    existing marker with existing-plan writers.
+  - **In scope:** one-shot and iterative fresh create with no approved
+    collision replacement. Keep publication within the selected project's
+    Git checkout, including a nested manifest-only directory. Refuse a
+    destination owned by a separate nested checkout or linked worktree.
+  - **Out of scope:** collision replacement, source archival, normalized
+    cleanup, branch switching changes, existing-plan lock fallback policy,
+    and stop requests.
+  - **Allowed behavior changes:** a held marker, new collision, or occupied
+    destination can refuse publication. Preserve entries created by another
+    writer.
+  - **Allowed reorganization:** reuse the existing CLI lock lifetime at
+    prepared publication.
+  - **Verification:** prove contention across discovery roots, refusal
+    without a plan write, progress after release, and linked-worktree and
+    non-Git compatibility.
+  - **Stop / defer:** report observed failures and attempt existing recovery.
+    Track archival separately.
+
+### Create replacement and source archives cross the publication lock boundary
+
+- **Symptom:** collision replacement and source-chain archival can move plans
+  in checkouts other than the one create holds. Partial detail copying or
+  deletion also needs recovery that preserves the complete copy and reports
+  what remains.
+- **Scope for follow-up:** determine archive target ownership, replacement
+  authorization, manifest cleanup, and operator-visible recovery. Include
+  source classification changes and symlinked plan entries.
+- **Part 03 dependency:** replacement creation remains outside stop-request
+  participation until ownership is established. Check whether these writers
+  can invalidate ownership claimed by new-plan creation.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+- **Evidence:** create publication lock report
+  `20261205-190747-completeness.md` in the plan details.
+
+### Normalized create cleanup can change an existing plan outside publication locking
+
+- **Files:** `plan_tool/cli/authoring.py:_archive_normalized_artifact` and
+  `plan_tool/create.py:file_backed_route_lifecycle`.
+- **Symptom:** the normalized file-backed route can archive an existing plan
+  occupying the normalized artifact path. Live or dangling symlinks also
+  need a defined cleanup outcome.
+- **Scope for follow-up:** determine when the prepared route can touch the
+  normalized path, what authorizes displacing an occupant, and when cleanup
+  must preserve it and report a skip. Leave direct create unaffected.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Evidence:** the create publication lock
+  `20261205-180828-completeness.md` report in its plan details.
+
 ### Branch switches and cross-checkout writes can bypass a plan's mutation marker
 
 - **Symptom:** a command can change a different checkout from the one it
@@ -644,10 +704,10 @@ Durable re-open conditions for retired items are recorded in
   displace a checkout's marker, and atomic replacement of a manifest
   symlink changes its directory entry in a different checkout from the
   referent. Separate plans can also share a lessons destination.
-- **Scope for follow-up:** verify branch transitions and fresh create
-  publication separately from file targets outside the selected plan's
-  checkout. Check archive endpoints and nested checkouts, external artifact
-  and export destinations, shared manifests and lessons, and the owners of
+- **Scope for follow-up:** verify branch transitions and file targets outside the
+  selected plan's checkout. Check archive endpoints and nested checkouts, external artifact
+  and export destinations, symlink-aware plan archival and recovery,
+  shared manifests and lessons, and the owners of
   evidence used for archive decisions. Preserve current destination and
   discovery behavior where the existing marker can protect those writes.
 - **Part 03 dependency:** resolve iterative create publication ownership
@@ -657,6 +717,26 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
 - **Evidence:** shared writer-lock audit on 2026-12-04, including
   `docs/implementation-plans/plan-details/shared-plan-writer-lock/reports/20261204-210009-completeness.md`.
+
+### Create's recovery branch switch overwrites ignored files
+
+- **Symptom:** when create leaves no plan after a branch-collision switch,
+  `_rollback_branch_collision` restores the original branch with a plain
+  `git switch`. Git overwrites an ignored file by default when the target
+  branch tracks that path. Reproduced 2026-12-05 in a throwaway repository.
+- **Scope for follow-up:** pass `--no-overwrite-ignore` on recovery switches,
+  report a refused restore as failed (the current warning claims success
+  without checking), and keep binding cleanup independent of it.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+### Create recovery does not verify what it cleaned up
+
+- **Symptom:** the same recovery path clears a branch binding by slug without
+  checking that it still holds this run's value, and an interrupt during the
+  first write does not report whether the run owns the destination. Both are
+  from audit reading; neither is reproduced.
+- **Scope for follow-up:** reproduce each before designing a change.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 
 ## RISK
 

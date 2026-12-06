@@ -1,0 +1,130 @@
+{
+  "version": 4,
+  "plan_slug": "create-publication-lock",
+  "plan_path": "docs/implementation-plans/2-create-publication-lock.md",
+  "created_at": "2026-12-05T23:30:11Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "54b834ddca2a435294743243179ea126200535408f617171f0424dfbe6350ceb",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "b3e570d3ca5da6ebaed8d260a4cabf96d488d057cdc6148242ecafff708497fa",
+    "docs/OPERATIONS.md": "67027541bec5b14e96f8e310b16572aa31516fc8c2db702f534fa672d334959f",
+    "plan_tool/cli/app.py": "7a6f4b126f6676dac15a8f5d8017a1825f5ac2cad0ff02545fda9a48c46e21ab",
+    "plan_tool/cli/authoring.py": "001ab75adc93c4d3ab76cbd305769bf6fdb98d36ee3daab0f1f63f965245413a",
+    "plan_tool/cli/gitcommit.py": "1e5f70cf75257aa6d754e15514cd1ba0858559eca2d3a965998aecc5ad9012f2",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/repo_lock.py": "e7c994ab7b51bb5e2cfa751e6636436abddc77c0e1bd2d6a38162d4c85d6a6df",
+    "tests/cli/test_app_lock.py": "121b2fe711827245951756da0411d9341f4b228a51490b287b732d783171d5cb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/create-publication-lock/01-common-prepared-fresh-create.md": "eb268a1455bd3181043d32c26ada0fb1a8c254df2dd24ef6358507913ecc89e1",
+    "docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md": "9908c3b7b7355ae5bfe480bbb04c5ddee2522d0e5b56bc9639cda1b532f27557"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Lock new-plan publication\n\n`create-publication-lock` \u00b7 generated 2026-12-05T23:30:11Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk create-publication-lock  # optional interactive review of the saved findings\n\n- HIGH `[verified-worktree-marker]` [confidence: limited]: Fresh create can acquire a fallback marker even when it cannot verify the destination\u2019s Git worktree marker. Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) routes acquisition through the existing callback. `plan_tool/locator.py:_controlling_git_repo` treats an existing `.git` entry as sufficient to identify a checkout, and `plan_tool/repo_lock.py:mutation_lock_path` falls back to `.plan-tool/mutation.lock` when it cannot read or recognize a Git file. `plan_tool/cli/app.py:main` can acquire that fallback and return successfully, leaving Architecture and the refusal acceptance criterion without a route that distinguishes verified acquisition from fallback acquisition.\n\n  ```\n  Refuse likewise when the destination is in Git and its worktree marker cannot be resolved and acquired.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Fresh create can publish after taking a fallback lock while the receiving checkout\u2019s own marker remains unverified.\n  - Fix: Require fresh publication to establish that the acquired marker belongs to the receiving Git worktree, and pin refusal when a Git file cannot establish that marker.\n- HIGH `[exclusive-claim-ownership]` [confidence: limited]: Fresh create\u2019s recovery decision can mistake another writer\u2019s file for the current invocation\u2019s plan. Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) makes a refused claim use preparation recovery and a successful claim retain the plan and binding. In `plan_tool/create.py:_publish_create_plan`, the broad error handlers call `_classify_created_artifact` based on what exists at the target path. If another writer creates the file after the occupancy check and exclusive creation raises `FileExistsError`, that classification can attach the other writer\u2019s file as a retained artifact, causing `plan_tool/cli/authoring.py:cmd_create` to skip preparation recovery. This breaks the distinction that Architecture and the occupied-destination acceptance criterion rely on.\n\n  ```\n  A refusal uses the existing preparation recovery and keeps its original diagnostic.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A refused publication can report another writer\u2019s plan as its own and skip the recovery for an invocation that wrote nothing.\n  - Fix: Make successful exclusive creation the ownership boundary for retained-plan reporting and binding retention, and verify that losing the claim preserves the competing entry and follows the existing refusal recovery.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[missing-publication-parent]` [confidence: limited]: Fresh create has no stated acceptance case for an output directory that does not exist yet. `plan_tool/create.py:validate_output_dir_in_repo` accepts a missing directory inside the project, and `write_new_plan` creates it. Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) requires the parent to be confirmed as the same directory under the marker, while Architecture, Testing, and Acceptance criteria leave open whether an ordinary first create can still make that directory.\n  - Fix: Add an acceptance criterion that fresh create can publish into a previously absent output directory inside the selected Git checkout while holding that checkout\u2019s marker before the first plan write.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Lock new-plan publication\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 2 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[missing-publication-parent]` [confidence: limited]: Fresh create has no stated acceptance case for an output directory that does not exist yet. `plan_tool/create.py:validate_output_dir_in_repo` accepts a missing directory inside the project, and `write_new_plan` creates it. Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) requires the parent to be confirmed as the same directory under the marker, while Architecture, Testing, and Acceptance criteria leave open whether an ordinary first create can still make that directory.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-d4f3fd0c",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Fresh create can acquire a fallback marker even when it cannot verify the destination\u2019s Git worktree marker. Step 1 (`Ac",
+      "body": "Fresh create can acquire a fallback marker even when it cannot verify the destination\u2019s Git worktree marker. Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) routes acquisition through the existing callback. `plan_tool/locator.py:_controlling_git_repo` treats an existing `.git` entry as sufficient to identify a checkout, and `plan_tool/repo_lock.py:mutation_lock_path` falls back to `.plan-tool/mutation.lock` when it cannot read or recognize a Git file. `plan_tool/cli/app.py:main` can acquire that fallback and return successfully, leaving Architecture and the refusal acceptance criterion without a route that distinguishes verified acquisition from fallback acquisition.\n\n```\nRefuse likewise when the destination is in Git and its worktree marker cannot be resolved and acquired.\n```",
+      "suggested_action": "Require fresh publication to establish that the acquired marker belongs to the receiving Git worktree, and pin refusal when a Git file cannot establish that marker.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "verified-worktree-marker",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Fresh create can publish after taking a fallback lock while the receiving checkout\u2019s own marker remains unverified."
+    },
+    {
+      "id": "plan-plan-correctness-1d154362",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Fresh create\u2019s recovery decision can mistake another writer\u2019s file for the current invocation\u2019s plan. Step 1 (`Acquire t",
+      "body": "Fresh create\u2019s recovery decision can mistake another writer\u2019s file for the current invocation\u2019s plan. Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) makes a refused claim use preparation recovery and a successful claim retain the plan and binding. In `plan_tool/create.py:_publish_create_plan`, the broad error handlers call `_classify_created_artifact` based on what exists at the target path. If another writer creates the file after the occupancy check and exclusive creation raises `FileExistsError`, that classification can attach the other writer\u2019s file as a retained artifact, causing `plan_tool/cli/authoring.py:cmd_create` to skip preparation recovery. This breaks the distinction that Architecture and the occupied-destination acceptance criterion rely on.\n\n```\nA refusal uses the existing preparation recovery and keeps its original diagnostic.\n```",
+      "suggested_action": "Make successful exclusive creation the ownership boundary for retained-plan reporting and binding retention, and verify that losing the claim preserves the competing entry and follows the existing refusal recovery.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "exclusive-claim-ownership",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A refused publication can report another writer\u2019s plan as its own and skip the recovery for an invocation that wrote nothing."
+    },
+    {
+      "id": "plan-plan-completeness-aa8b4295",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Fresh create has no stated acceptance case for an output directory that does not exist yet. `plan_tool/create.py:validat",
+      "body": "Fresh create has no stated acceptance case for an output directory that does not exist yet. `plan_tool/create.py:validate_output_dir_in_repo` accepts a missing directory inside the project, and `write_new_plan` creates it. Step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) requires the parent to be confirmed as the same directory under the marker, while Architecture, Testing, and Acceptance criteria leave open whether an ordinary first create can still make that directory.",
+      "suggested_action": "Add an acceptance criterion that fresh create can publish into a previously absent output directory inside the selected Git checkout while holding that checkout\u2019s marker before the first plan write.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "missing-publication-parent",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "54b834ddca2a435294743243179ea126200535408f617171f0424dfbe6350ceb",
+    "detail_bundle_digest": "63f438afc470b77c60db910316f0aa24f6d5b99be45c118f5581b2a14e9eb472",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/01-common-prepared-fresh-create.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "14266e3a4227ac12705b9386478ce84230fc92e3ffbe1cf0224ec7b3e9fb41d1",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}

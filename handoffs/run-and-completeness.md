@@ -864,3 +864,73 @@ Owner decisions from 2026-12-03 and 2026-12-04:
 - The seeds' review fixes were applied but the edited seeds were not re-reviewed.
 - Per-round output inside loops is in none of the five parts; it is deferred until part 02 ships.
 - `plan-tool convergence` reporting `converging` for any three runs is filed in `BUG_BACKLOG.md` and is out of scope here.
+
+## Iteration Part 03 and new-plan publication locking
+
+*Opened 2026-12-05.*
+
+| Item | Current state |
+| --- | --- |
+| Merged prerequisites | Part 02 implementation PR #372, shared existing-plan lock plan PR #373, and implementation PR #374. The last confirmed `origin/main` merge is `475c82107`. |
+| Active branch | `plan/create-publication-lock`, audited head `57c0aec00`. The next commit records this handoff. No plan PR is open. |
+| Active plan | `docs/implementation-plans/2-create-publication-lock.md`, two steps, zero detail files. |
+| Latest audit | Codex `gpt-6.2-sol` through plan-tool. Round 43, current revision, confirmed coverage, one blocking finding and no deterministic findings. |
+| Report | `docs/implementation-plans/plan-details/create-publication-lock/reports/20261205-225903-completeness.md` |
+| Part 03 | `plan/iteration-03-graceful-stop` is a separate local branch. Resume it after publication locking ships and its participating create routes have a verified ownership boundary. |
+
+### Settled scope
+
+New-plan publication without approved collision replacement uses the
+existing marker for the selected project's Git checkout. A nested
+manifest-only directory can share the enclosing checkout. A nested Git
+checkout or linked worktree is a separate project. Refuse publication into
+it from the outer project and point the operator to the owning checkout.
+The plan keeps the current fallback policy of existing-plan commands. It
+does not claim exclusion against a command running under a fallback marker.
+
+The graceful-recovery rule is in `CLAUDE.md`, commit `6d34adb93`. On a
+detected failure, attempt appropriate recovery and report what changed and
+what still needs attention. This project rule is local and needs
+architect-tier review before merge. Replacement, source archival, normalized
+cleanup, and other cross-checkout writes have separate entries in
+`BUG_BACKLOG.md`.
+
+### Pickup
+
+Round 43 cleared the binding-recovery issue addressed in `6fd6b0da4`.
+The remaining finding, `git-destination-from-non-git-project`, concerns a
+non-Git umbrella project whose chosen output lies inside a child Git
+checkout. Apply the settled boundary consistently in Step 1, Overview,
+Architecture, Testing, and Acceptance criteria. Refuse before any plan
+write or registration and direct the operator to select the child's
+checkout. Preserve ordinary non-Git publication. This is a plan edit
+still pending at the switching point.
+
+Commit the change and run the bare audit again:
+
+```sh
+plan-tool --backend codex --model gpt-6.2-sol completeness-audit create-publication-lock --iterate --commit --audit-passes 1 -y < /dev/null
+```
+
+Once the bare gate clears, author both detail files with Codex using
+`detail create-publication-lock --commit --no-completeness -y`. Run the
+same explicit completeness audit on the full bundle. Keep the plan PR
+and execution PR separate. Before resuming Part 03, check deferred writers
+against the claimed stop-request ownership. The narrowed publication plan
+does not establish that property by itself.
+
+### Publication lock: narrowed, awaiting plan PR (2026-12-05)
+
+Replaces the pickup above.
+
+- Owner decision: narrow the plan to the checkout check and lock. Recovery
+  safety has its own `BUG_BACKLOG.md` entries; the ignored-file overwrite by a
+  plain `git switch` is reproduced.
+- Both steps have run-grade details. Neither gate is certified clean. The last
+  bare round (47) and detail round (50) had two findings each; all four are
+  applied and not re-audited. Marker identity recurred across four bare rounds.
+- Plan PR #375 is open (pushed 2026-12-05). `run --all --commit` refuses until it merges.
+- Next: owner approves push and plan PR (200 of its 210 files are audit
+  reports; it carries the `CLAUDE.md` rule `6d34adb93`, which needs
+  architect-tier review). After merge, branch from main, run with Codex, then
+  `reconcile-code --all` and `/code-review high`.

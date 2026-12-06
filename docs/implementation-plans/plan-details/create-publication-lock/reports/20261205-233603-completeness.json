@@ -1,0 +1,126 @@
+{
+  "version": 4,
+  "plan_slug": "create-publication-lock",
+  "plan_path": "docs/implementation-plans/2-create-publication-lock.md",
+  "created_at": "2026-12-05T23:36:03Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "50dab9b927773706e448c2a90e1342b70d6af0ef6cc2bfd825e4bb36394f0bc6",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "b3e570d3ca5da6ebaed8d260a4cabf96d488d057cdc6148242ecafff708497fa",
+    "docs/OPERATIONS.md": "67027541bec5b14e96f8e310b16572aa31516fc8c2db702f534fa672d334959f",
+    "plan_tool/cli/app.py": "7a6f4b126f6676dac15a8f5d8017a1825f5ac2cad0ff02545fda9a48c46e21ab",
+    "plan_tool/cli/authoring.py": "001ab75adc93c4d3ab76cbd305769bf6fdb98d36ee3daab0f1f63f965245413a",
+    "plan_tool/cli/gitcommit.py": "1e5f70cf75257aa6d754e15514cd1ba0858559eca2d3a965998aecc5ad9012f2",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/repo_lock.py": "e7c994ab7b51bb5e2cfa751e6636436abddc77c0e1bd2d6a38162d4c85d6a6df",
+    "tests/cli/test_app_lock.py": "121b2fe711827245951756da0411d9341f4b228a51490b287b732d783171d5cb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/create-publication-lock/01-common-prepared-fresh-create.md": "3d11128aa6fd4ecec243cbbc8d3219dffb0436b56ed780fc9e72cd3079037874",
+    "docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md": "88c95acd26677867717e78480499bc3409a67aa9c540f845cc075876f2b16064"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Lock new-plan publication\n\n`create-publication-lock` \u00b7 generated 2026-12-05T23:36:02Z \u00b7 mode: iterate \u00b7 round 48 \u00b7 loop stopped: manual_fix_blocking_findings after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `78de915a3ab13b5cb910bfb65fd3f3309f587d87f204763ab59f55468b4ebc58`\n- **Detail bundle digest:** `ddcbbd307ca74460fbd00e92a24d66b8e9a95ca6823034e73e64f2e54371ac0a`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 3 (0 missing-concept-link, 3 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 2 (+0 vs. first audit)\n- **Detail-bundle size:** 23473 bytes (+23473 vs. first audit)\n- **Keystone fan-out:** 0.00\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- HIGH `[prepared-parent-containment]` [confidence: limited]: The fresh publication check can accept a parent directory that has moved outside the selected project while staying in the same checkout. `plan_tool/create.py:_prepare_create_plan` checks project containment before model work, and `resolve_output_dir` stores a resolved pathname. If a component of that path becomes a symlink to a sibling directory before publication starts, step 1 (*Lock fresh plan publication in its owning checkout*) can resolve the new parent, acquire the correct Git marker, and see the same parent on both sides of acquisition. Step 1\u2019s Implementation items 1, 2, and 4 and its changed-parent test currently cover initial containment and changes across acquisition. The plan\u2019s Architecture, Testing, and outside-project acceptance criterion rely on that boundary, but `write_new_plan` can write the stub before `append_to_manifest` rejects the escaped path.\n  ```\n  Destinations outside the project keep the existing\n  refusal.\n  ```\n  - Fix: Require the fresh publication check to revalidate project containment under the marker before creating directories or claiming the file, preserve the existing outside-project diagnostic, and test a same-checkout redirect after preparation validation but before publication starts.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[publication-marker-io-failure]` [confidence: limited]: The late marker acquisition has a recovery route for contention but leaves filesystem errors uncovered. In `plan_tool/repo_lock.py:acquire_repo_mutation_lock`, a permission error from creating the marker directory or opening the marker propagates as `OSError`; the create call in `plan_tool/cli/authoring.py:cmd_create` catches `FileExistsError` and `CreateError`. Step 1 (*Lock fresh plan publication in its owning checkout*) covers busy markers and returned fallbacks in Implementation item 3, Tests, and Acceptance criteria, but neither case exercises an acquisition that raises before returning a marker. That leaves a late acquisition failure able to skip the preparation recovery promised by Architecture and the second plan acceptance criterion.\n  - Fix: Route filesystem errors from the late marker acquisition through the existing preparation recovery, preserve the cause in the diagnostic, and test that the refusal leaves the plan and registration unwritten.\n\n## Deferred \u2014 structural diagnostics (resolve directly)\n\n_Structural diagnostics. `apply_finding` edits plan/detail prose; it cannot create a file, rewrite `step.files`, author a missing detail file, or write lessons \u2014 so dispatching these only returns NOT-APPLICABLE. Resolve them directly (fix the declared path, run `plan-tool detail`, author the lessons file)._\n\n- MEDIUM `[step1-orphaned-deliverable-3a679e19]` [confidence: limited]: Step 1 declares `plan_tool/cli/app.py`, but no other in-scope step or plan claim (`## Acceptance criteria` / `## Overview`) consumes it, and the step defers its own wiring (`## Deferred` / `## Out of scope`). A deliverable nothing consumes lands dead on arrival. Confirm it is needed now, or move it to the step that wires it in.\n- MEDIUM `[step1-orphaned-deliverable-c78b9e6e]` [confidence: limited]: Step 1 declares `plan_tool/cli/gitcommit.py`, but no other in-scope step or plan claim (`## Acceptance criteria` / `## Overview`) consumes it, and the step defers its own wiring (`## Deferred` / `## Out of scope`). A deliverable nothing consumes lands dead on arrival. Confirm it is needed now, or move it to the step that wires it in.\n- MEDIUM `[step1-orphaned-deliverable-51a4c444]` [confidence: limited]: Step 1 declares `plan_tool/create.py`, but no other in-scope step or plan claim (`## Acceptance criteria` / `## Overview`) consumes it, and the step defers its own wiring (`## Deferred` / `## Out of scope`). A deliverable nothing consumes lands dead on arrival. Confirm it is needed now, or move it to the step that wires it in.\n\n## Suggested next steps\n\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files first (design gaps; not auto-applied under #85), then 1 conceptual-completeness gap(s).\n- Resolve 3 structural diagnostic(s) directly \u2014 see each finding's suggested fix above.\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 5 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Lock new-plan publication\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `78de915a3ab13b5cb910bfb65fd3f3309f587d87f204763ab59f55468b4ebc58`\n- **Detail bundle digest:** `ddcbbd307ca74460fbd00e92a24d66b8e9a95ca6823034e73e64f2e54371ac0a`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[publication-marker-io-failure]` [confidence: limited]: The late marker acquisition has a recovery route for contention but leaves filesystem errors uncovered. In `plan_tool/repo_lock.py:acquire_repo_mutation_lock`, a permission error from creating the marker directory or opening the marker propagates as `OSError`; the create call in `plan_tool/cli/authoring.py:cmd_create` catches `FileExistsError` and `CreateError`. Step 1 (*Lock fresh plan publication in its owning checkout*) covers busy markers and returned fallbacks in Implementation item 3, Tests, and Acceptance criteria, but neither case exercises an acquisition that raises before returning a marker. That leaves a late acquisition failure able to skip the preparation recovery promised by Architecture and the second plan acceptance criterion.\n\n### Self-consistency\n\n_Blocking-capable plan-internal consistency findings (a medium+ finding here blocks, unlike the advisory smells above): claims the plan makes that its own steps don't deliver, or deliverables no step consumes, including signed-off concepts with neither an explicit committed owner nor a valid structured deferral, plus a plan or step declaring no `intent`._\n\n- MEDIUM [confidence: limited]: Step 1 declares `plan_tool/cli/app.py`, but no other in-scope step or plan claim (`## Acceptance criteria` / `## Overview`) consumes it, and the step defers its own wiring (`## Deferred` / `## Out of scope`). A deliverable nothing consumes lands dead on arrival. Confirm it is needed now, or move it to the step that wires it in.\n- MEDIUM [confidence: limited]: Step 1 declares `plan_tool/cli/gitcommit.py`, but no other in-scope step or plan claim (`## Acceptance criteria` / `## Overview`) consumes it, and the step defers its own wiring (`## Deferred` / `## Out of scope`). A deliverable nothing consumes lands dead on arrival. Confirm it is needed now, or move it to the step that wires it in.\n- MEDIUM [confidence: limited]: Step 1 declares `plan_tool/create.py`, but no other in-scope step or plan claim (`## Acceptance criteria` / `## Overview`) consumes it, and the step defers its own wiring (`## Deferred` / `## Out of scope`). A deliverable nothing consumes lands dead on arrival. Confirm it is needed now, or move it to the step that wires it in.\n\n### Suggested next steps\n\n- Close the 3 blocking self-consistency finding(s) above (orphaned-deliverable) \u2014 make a session-directed edit to the plan. No apply verb targets them.\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files first (design gaps; not auto-applied under #85), then 1 conceptual-completeness gap(s).\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 5 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-b5a4d65d",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "The fresh publication check can accept a parent directory that has moved outside the selected project while staying in t",
+      "body": "The fresh publication check can accept a parent directory that has moved outside the selected project while staying in the same checkout. `plan_tool/create.py:_prepare_create_plan` checks project containment before model work, and `resolve_output_dir` stores a resolved pathname. If a component of that path becomes a symlink to a sibling directory before publication starts, step 1 (*Lock fresh plan publication in its owning checkout*) can resolve the new parent, acquire the correct Git marker, and see the same parent on both sides of acquisition. Step 1\u2019s Implementation items 1, 2, and 4 and its changed-parent test currently cover initial containment and changes across acquisition. The plan\u2019s Architecture, Testing, and outside-project acceptance criterion rely on that boundary, but `write_new_plan` can write the stub before `append_to_manifest` rejects the escaped path.\n  ```\n  Destinations outside the project keep the existing\n  refusal.\n  ```",
+      "suggested_action": "Require the fresh publication check to revalidate project containment under the marker before creating directories or claiming the file, preserve the existing outside-project diagnostic, and test a same-checkout redirect after preparation validation but before publication starts.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "prepared-parent-containment",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-df0da830",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The late marker acquisition has a recovery route for contention but leaves filesystem errors uncovered. In `plan_tool/re",
+      "body": "The late marker acquisition has a recovery route for contention but leaves filesystem errors uncovered. In `plan_tool/repo_lock.py:acquire_repo_mutation_lock`, a permission error from creating the marker directory or opening the marker propagates as `OSError`; the create call in `plan_tool/cli/authoring.py:cmd_create` catches `FileExistsError` and `CreateError`. Step 1 (*Lock fresh plan publication in its owning checkout*) covers busy markers and returned fallbacks in Implementation item 3, Tests, and Acceptance criteria, but neither case exercises an acquisition that raises before returning a marker. That leaves a late acquisition failure able to skip the preparation recovery promised by Architecture and the second plan acceptance criterion.",
+      "suggested_action": "Route filesystem errors from the late marker acquisition through the existing preparation recovery, preserve the cause in the diagnostic, and test that the refusal leaves the plan and registration unwritten.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "publication-marker-io-failure",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "78de915a3ab13b5cb910bfb65fd3f3309f587d87f204763ab59f55468b4ebc58",
+      "detail_bundle_digest": "ddcbbd307ca74460fbd00e92a24d66b8e9a95ca6823034e73e64f2e54371ac0a",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/01-common-prepared-fresh-create.md",
+          "state": "present",
+          "digest": "3d11128aa6fd4ecec243cbbc8d3219dffb0436b56ed780fc9e72cd3079037874"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md",
+          "state": "present",
+          "digest": "88c95acd26677867717e78480499bc3409a67aa9c540f845cc075876f2b16064"
+        }
+      ],
+      "source_seed_digest": "14266e3a4227ac12705b9386478ce84230fc92e3ffbe1cf0224ec7b3e9fb41d1",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 2,
+    "detail_bundle_bytes": 23473,
+    "keystone_fan_out": 0.0,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}
