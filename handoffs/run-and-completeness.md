@@ -929,7 +929,7 @@ Replaces the pickup above.
 - Both steps have run-grade details. Neither gate is certified clean. The last
   bare round (47) and detail round (50) had two findings each; all four are
   applied and not re-audited. Marker identity recurred across four bare rounds.
-- `run --all --commit` refuses until the plan and details are on `origin/main`.
+- Plan PR #375 is open (pushed 2026-12-05). `run --all --commit` refuses until it merges.
 - Next: owner approves push and plan PR (200 of its 210 files are audit
   reports; it carries the `CLAUDE.md` rule `6d34adb93`, which needs
   architect-tier review). After merge, branch from main, run with Codex, then
