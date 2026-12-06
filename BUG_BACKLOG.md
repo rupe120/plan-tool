@@ -637,36 +637,6 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** direct.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced
 
-### New-plan publication can use a different lock from the target checkout
-
-- **Files:** `plan_tool/cli/authoring.py:cmd_create` and
-  `plan_tool/create.py:_publish_create_plan`.
-- **Symptom:** a nested project can take its marker and publish a new plan
-  in a checkout whose worktree marker an existing-plan writer holds.
-- **Approach:** plan-authored in
-  `docs/implementation-plans/2-create-publication-lock.md`.
-- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
-- **Scope contract**
-  - **Outcome:** new-plan publication shares the destination worktree's
-    existing marker with existing-plan writers.
-  - **In scope:** one-shot and iterative fresh create with no approved
-    collision replacement. Keep publication within the selected project's
-    Git checkout, including a nested manifest-only directory. Refuse a
-    destination owned by a separate nested checkout or linked worktree.
-  - **Out of scope:** collision replacement, source archival, normalized
-    cleanup, branch switching changes, existing-plan lock fallback policy,
-    and stop requests.
-  - **Allowed behavior changes:** a held marker, new collision, or occupied
-    destination can refuse publication. Preserve entries created by another
-    writer.
-  - **Allowed reorganization:** reuse the existing CLI lock lifetime at
-    prepared publication.
-  - **Verification:** prove contention across discovery roots, refusal
-    without a plan write, progress after release, and linked-worktree and
-    non-Git compatibility.
-  - **Stop / defer:** report observed failures and attempt existing recovery.
-    Track archival separately.
-
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans

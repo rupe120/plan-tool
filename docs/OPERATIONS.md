@@ -194,6 +194,19 @@ plan-tool detail my-plan --no-resume # force fresh Claude calls
   marker even during their automatic audit and can proceed if only the
   separate discovery-root marker is busy.
 
+  After preparation, one-shot and iterative `plan-tool create` runs without
+  approved collision replacement use the prepared destination's parent to
+  identify the receiving Git worktree. Within the selected project's Git
+  checkout, create shares that worktree's Git marker with existing-plan
+  writers, including when create starts in a nested manifest-only project.
+  It holds the marker from before the first plan write through registration,
+  any create iterations, and command exit.
+
+  A busy receiving marker or failure to verify that create holds the
+  required Git worktree marker stops publication before the plan is written
+  or registered. If the output directory belongs to another checkout, run
+  create from the owning checkout named in the diagnostic.
+
   Retry after the holder exits. If a crash leaves
   the marker behind, stop all writers for that checkout and inspect the
   interrupted work before removing the marker at the path in the diagnostic.
