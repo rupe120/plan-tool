@@ -1009,3 +1009,26 @@ implementation is on `feat/create-publication-lock`, local only.
   per-checkout request file may meet the intent without that machinery. That
   would reopen the 2026-12-04 owner decision that the standard manifest
   establishes stop-file ownership.
+
+### Part 03 simplified and authored, awaiting plan PR (2026-12-06)
+
+Replaces the "resumed" section above. The owner chose to simplify (2026-12-06).
+
+- Design: one `.plan-tool/stop` per checkout, owned by the holder of that
+  checkout's mutation lock, replacing per-plan slug paths and manifest-based
+  ownership. This reopens the 2026-12-04 manifest-ownership decision by owner
+  choice; the plan's Out of scope records it.
+- The plan is 2,423 words (was 3,742), seven steps, all with run-grade details.
+- Neither gate is certified. Bare rounds after the simplification found 4, 3, 3
+  and 4 findings; detail rounds found 3, 2, 2 and 3. All were applied except
+  the redirected `.plan-tool` parent, which is declared out of scope. The last
+  three detail findings (eligibility order, bookkeeping before consume, retry
+  opt-in) were applied as one rule each and not re-audited.
+- Behavior decisions made in the plan: create announces once it holds the
+  checkout lock (after an omitted-slug suggestion, so an earlier request is
+  cleared as stale); a tracked or staged `.plan-tool/stop` disables stop
+  support with a warning; an honored stop exits 1 under `--fail-on-findings`
+  even when the evidence is clean.
+- Next: owner approves push and plan PR. After it merges, branch from main,
+  `run --all --commit` with Codex, then `reconcile-code --all` and
+  `/code-review high`.
