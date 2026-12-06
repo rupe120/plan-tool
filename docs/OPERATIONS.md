@@ -177,9 +177,37 @@ plan-tool detail my-plan --no-resume # force fresh Claude calls
 
 #### Caveats
 
-- **Repository mutation lock.** Concurrent mutating CLI commands for the same
-  checkout, including `detail`, contend for one lock marker. An existing
-  marker blocks the command. Retry after the holder exits. If a crash leaves
+- **Repository mutation lock.** When `detail`, `split`, `merge`, or
+  `completeness-audit` select the same Git-backed plan, they share the lock
+  marker of the Git worktree containing that file. If the marker is already
+  held, the competing command refuses before changing the plan or its
+  artifacts. Independent linked worktrees have separate markers.
+
+  For example, run `plan-tool detail demo --all` from the outer checkout and
+  `plan-tool completeness-audit demo` from a nested manifest-only project. If
+  both select the same `demo` plan file, both need the outer worktree's marker.
+  The refusal can therefore show a path in the outer checkout even when the
+  command starts in the nested project.
+
+  `detail` and standalone `completeness-audit` also lock their discovery root
+  when it has a separate marker. `split` and `merge` use the plan checkout
+  marker even during their automatic audit and can proceed if only the
+  separate discovery-root marker is busy.
+
+  After preparation, one-shot and iterative `plan-tool create` runs without
+  approved collision replacement use the prepared destination's parent to
+  identify the receiving Git worktree. Within the selected project's Git
+  checkout, create shares that worktree's Git marker with existing-plan
+  writers, including when create starts in a nested manifest-only project.
+  It holds the marker from before the first plan write through registration,
+  any create iterations, and command exit.
+
+  A busy receiving marker or failure to verify that create holds the
+  required Git worktree marker stops publication before the plan is written
+  or registered. If the output directory belongs to another checkout, run
+  create from the owning checkout named in the diagnostic.
+
+  Retry after the holder exits. If a crash leaves
   the marker behind, stop all writers for that checkout and inspect the
   interrupted work before removing the marker at the path in the diagnostic.
   Older versions can still reclaim markers automatically.

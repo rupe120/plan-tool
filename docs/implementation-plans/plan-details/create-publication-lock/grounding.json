@@ -1,0 +1,21 @@
+{
+  "plan_slug": "create-publication-lock",
+  "grounded_at": "2026-12-05T23:35:24Z",
+  "plan_fingerprint": "50dab9b927773706e448c2a90e1342b70d6af0ef6cc2bfd825e4bb36394f0bc6",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "b3e570d3ca5da6ebaed8d260a4cabf96d488d057cdc6148242ecafff708497fa",
+    "docs/OPERATIONS.md": "67027541bec5b14e96f8e310b16572aa31516fc8c2db702f534fa672d334959f",
+    "plan_tool/cli/app.py": "7a6f4b126f6676dac15a8f5d8017a1825f5ac2cad0ff02545fda9a48c46e21ab",
+    "plan_tool/cli/authoring.py": "001ab75adc93c4d3ab76cbd305769bf6fdb98d36ee3daab0f1f63f965245413a",
+    "plan_tool/cli/gitcommit.py": "1e5f70cf75257aa6d754e15514cd1ba0858559eca2d3a965998aecc5ad9012f2",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "plan_tool/repo_lock.py": "e7c994ab7b51bb5e2cfa751e6636436abddc77c0e1bd2d6a38162d4c85d6a6df",
+    "tests/cli/test_app_lock.py": "121b2fe711827245951756da0411d9341f4b228a51490b287b732d783171d5cb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+  },
+  "step_authoring_fingerprints": {
+    "1": "566348af0598a839ab46b392d196051ed0db1dd02fcf220778035b7b7bdd6415",
+    "2": "1b030c929bcd5b7a06557bbc4ece3061d4beb8a0f0c24d69db6e313239795af9"
+  },
+  "schema_version": 1
+}

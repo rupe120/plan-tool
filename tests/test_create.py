@@ -243,6 +243,10 @@ def test_create_plan_signature_is_exact() -> None:
         ("distill", inspect.Parameter.KEYWORD_ONLY, False, "bool"),
         ("skip_prose_reproposal", inspect.Parameter.KEYWORD_ONLY, True, "bool"),
         ("run_logger", inspect.Parameter.KEYWORD_ONLY, None, "Optional[RunLoggerLike]"),
+        (
+            "lock_repo_root", inspect.Parameter.KEYWORD_ONLY, None,
+            "Optional[Callable[[Path], RepoMutationLock]]",
+        ),
     ]
     assert signature.return_annotation == "CreateResult"
 
@@ -5821,8 +5825,11 @@ class TestCreatePlanPublication:
         monkeypatch.setattr(create_module, "synchronize_concepts", sync)
         monkeypatch.setattr(create_module, "append_to_manifest", append)
 
+        def unexpected_lock(_root):
+            pytest.fail("approved replacement reached the fresh-publication lock")
+
         published = create_module._publish_create_plan(
-            "demo", prepared=prepared, repo_root=repo_root
+            "demo", prepared=prepared, repo_root=repo_root, lock_repo_root=unexpected_lock,
         )
 
         assert events == [
@@ -5905,6 +5912,163 @@ class TestCreatePlanFinalization:
             replaced_manifest_entries=[],
         )
         return prepared, published
+
+    @pytest.mark.parametrize("change", ["directory", "checkout", "outside", "outside-checkout"])
+    def test_fresh_publication_refuses_a_changed_parent_or_checkout(
+        self, tmp_path, change,
+    ):
+        from contextlib import ExitStack
+
+        from plan_tool.repo_lock import repo_mutation_lock
+
+        checkout = tmp_path.resolve()
+        (checkout / ".git").mkdir()
+        project = checkout / "project"
+        project.mkdir()
+        prepared, _ = self._handoffs(project)
+        destination = prepared.predicted_plan_path
+        destination.unlink()
+        parent = destination.parent
+        redirected = project / "other" if change == "directory" else checkout / "other"
+        if change != "checkout":
+            redirected.mkdir()
+        if change == "outside-checkout":
+            (redirected / ".git").mkdir()
+
+        with ExitStack() as stack:
+            def lock(root):
+                assert root == checkout
+                marker = stack.enter_context(repo_mutation_lock(root, command="create"))
+                if change == "checkout":
+                    (parent / ".git").mkdir()
+                else:
+                    parent.rmdir()
+                    parent.symlink_to(redirected, target_is_directory=True)
+                return marker
+
+            diagnostic = {
+                "directory": "output directory changed",
+                "checkout": f"belongs to checkout {parent}",
+                "outside": "is not inside repo root",
+                "outside-checkout": "is not inside repo root",
+            }[change]
+            with pytest.raises(CreateError, match=diagnostic) as failure:
+                create_module._publish_create_plan(
+                    "demo", prepared=prepared, repo_root=project, lock_repo_root=lock,
+                )
+            assert failure.value.artifact is None
+        assert not destination.exists()
+        assert not prepared.manifest_path.exists()
+
+    def test_fresh_publication_accepts_a_directory_created_while_waiting_for_the_marker(
+        self, tmp_path,
+    ):
+        # A concurrent first create may make the output directory while this run
+        # waits; the nearest existing ancestor then changes but the destination
+        # parent and checkout do not, so publication proceeds.
+        from contextlib import ExitStack
+
+        from plan_tool.repo_lock import repo_mutation_lock
+
+        checkout = tmp_path.resolve()
+        (checkout / ".git").mkdir()
+        project = checkout / "project"
+        project.mkdir()
+        prepared, _ = self._handoffs(project)
+        prepared.predicted_plan_path.unlink()
+        parent = prepared.predicted_plan_path.parent
+        parent.rmdir()
+
+        with ExitStack() as stack:
+            def lock(root):
+                marker = stack.enter_context(repo_mutation_lock(root, command="create"))
+                parent.mkdir()
+                return marker
+
+            create_module._check_fresh_publication("demo", prepared, project, lock)
+
+    @pytest.mark.parametrize("entry", ["demo.md", "19-demo.md", "exact-directory", "dangling"])
+    def test_fresh_publication_rechecks_slug_and_exact_entry_under_marker(
+        self, tmp_path, entry,
+    ):
+        from contextlib import ExitStack
+
+        from plan_tool.repo_lock import repo_mutation_lock
+
+        root = tmp_path.resolve()
+        (root / ".git").mkdir()
+        prepared, _ = self._handoffs(root)
+        destination = prepared.predicted_plan_path
+        destination.unlink()
+        foreign = root / "foreign"
+        (foreign / ".git").mkdir(parents=True)
+        if entry == "dangling":
+            destination.symlink_to(foreign / "missing.md")
+
+        with ExitStack() as stack:
+            def lock(checkout):
+                assert checkout == root
+                marker = stack.enter_context(repo_mutation_lock(checkout, command="create"))
+                if entry == "exact-directory":
+                    destination.mkdir()
+                elif entry != "dangling":
+                    (prepared.output_dir / entry).write_text("other plan")
+                return marker
+
+            with pytest.raises(FileExistsError, match="already exists"):
+                create_module._publish_create_plan(
+                    "demo", prepared=prepared, repo_root=root, lock_repo_root=lock,
+                )
+        assert not prepared.manifest_path.exists()
+        if entry == "dangling":
+            assert destination.readlink() == foreign / "missing.md"
+        elif entry == "exact-directory":
+            assert destination.is_dir()
+        else:
+            assert (prepared.output_dir / entry).read_text() == "other plan"
+
+    def test_fresh_publication_lost_claim_preserves_the_competing_entry(
+        self, tmp_path, monkeypatch,
+    ):
+        prepared, _ = self._handoffs(tmp_path)
+        destination = prepared.predicted_plan_path
+        destination.unlink()
+        write = create_module.write_new_plan
+
+        def race(*args, **kwargs):
+            destination.write_text("competing plan")
+            return write(*args, **kwargs)
+
+        monkeypatch.setattr(create_module, "write_new_plan", race)
+        with pytest.raises(FileExistsError) as failure:
+            create_module._publish_create_plan("demo", prepared=prepared, repo_root=tmp_path)
+        assert getattr(failure.value, "artifact", None) is None
+        assert destination.read_text() == "competing plan"
+        assert not prepared.manifest_path.exists()
+
+    def test_direct_create_holds_the_git_marker_through_convergence(self, tmp_path, monkeypatch):
+        from plan_tool.repo_lock import mutation_lock_path, repo_mutation_lock
+
+        root = tmp_path.resolve()
+        (root / ".git").mkdir()
+        prepared, _ = self._handoffs(root)
+        destination = prepared.predicted_plan_path
+        destination.unlink()
+        marker = mutation_lock_path(root)
+
+        def converge(request):
+            assert marker.is_file()
+            assert request.plan_path == destination
+            assert prepared.manifest_path.is_file()
+
+        monkeypatch.setattr(create_module, "_prepare_create_plan", lambda *a, **kw: prepared)
+        monkeypatch.setattr(create_module, "_converge_create_plan", converge)
+        with repo_mutation_lock(root, command="detail"):
+            with pytest.raises(CreateError, match="repository mutation lock already exists"):
+                create_plan("demo", repo_root=root)
+            assert not destination.exists()
+        assert create_plan("demo", repo_root=root).plan_path == destination
+        assert not marker.exists()
 
     def test_create_plan_runs_prepare_publish_converge_finalize_in_order(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

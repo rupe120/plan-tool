@@ -22,6 +22,14 @@ class RepoMutationLock:
     command: str
     pid: int
 
+    @property
+    def uses_git_marker(self) -> bool:
+        return self.path != _project_local_marker(self.repo_root)
+
+
+def _project_local_marker(repo_root: Path) -> Path:
+    return repo_root / ".plan-tool" / "mutation.lock"
+
 
 def _read_lock(path: Path) -> dict:
     try:
@@ -47,7 +55,7 @@ def mutation_lock_path(repo_root: Path) -> Path:
             if not resolved.is_absolute():
                 resolved = (repo_root / resolved).resolve()
             return resolved / "plan-tool-mutation.lock"
-    return repo_root / ".plan-tool" / "mutation.lock"
+    return _project_local_marker(repo_root)
 
 
 def acquire_repo_mutation_lock(

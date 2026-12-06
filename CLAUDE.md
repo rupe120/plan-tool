@@ -547,6 +547,15 @@ plan-audit.md's bare-step restatement (`### Restated` / `### Fix`, parsed by `_s
 
 ## Architecture
 
+**Promise an attempt at graceful recovery.** Define which actors a guard
+coordinates and which failures it can detect. On a detected failure, stop
+further writes where possible, attempt the existing recovery, and report
+completed changes and any state that still needs attention. Promise full
+restoration or atomicity only when the implementation provides and verifies
+that specific guarantee. A worktree marker coordinates cooperating
+plan-tool commands. Independent filesystem operations can still change
+paths during a run.
+
 **Do not reach for parallel processing to optimize this tool — with one carve-out (below).** The real axis is **not** serial-vs-parallel; it is **shared mutable state + concurrent merge-back** (the expensive, discouraged shape) vs. **fully-segregated process-level parallelism with no shared store and no live merge** (the acceptable shape). Judge every parallelism proposal on that axis, not on whether it's "concurrent."
 
 *The discouraged shape — in-process fan-out over a shared substrate.* Concurrency here is the single heaviest source of accidental complexity in an already dense codebase, and the app is deliberately **serial by default**. Every such surface that exists (`detail --jobs N` / `parallel-detail-authoring`) drags in a stack of machinery that has to be kept correct forever, and nearly all of it exists to make concurrent workers safe against **one shared substrate**: a `ThreadPoolExecutor` dispatch, per-worker **isolated git worktrees** off HEAD sharing one object store/index (→ the clean-tree gate, the "can't check out the same branch twice" rule), a process-global rate-limit prompt lock, B1-style per-worker **failure isolation**, and a **serial deterministic-order replay tail** merging workers back onto one canonical plan/manifest/run-log. That is a large, permanent tax for a **pure wall-clock** win that buys **no token savings and no correctness** — the calls were already independent, they just finish sooner. **This is discouraged, not forbidden — treat it as a last resort, not a first reach.** When something is too slow, exhaust **cutting work** first: skip unchanged units (fingerprint/cache gates), spend no Claude on the no-drift path, tighten prompts, or remove redundant re-parses/re-builds — a deterministic serial speedup, not a concurrent one. Only once those are genuinely spent, and a hotspot is still serial-bound and hurting, does in-process fan-out come back onto the table — as a deliberate, justified exception. Treat the existing `--jobs`/shared-worktree machinery as **maintain-by-default, extend-only-as-a-last-resort**: keep it working, prefer not to add new concurrency, new `--jobs` surfaces, or new parallel fan-outs, and don't port the `ThreadPoolExecutor`/replay-tail pattern to another phase on a whim — but the door stays open when the case is real and made explicitly.

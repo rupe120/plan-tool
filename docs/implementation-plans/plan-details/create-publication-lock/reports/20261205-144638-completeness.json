@@ -1,0 +1,108 @@
+{
+  "version": 4,
+  "plan_slug": "create-publication-lock",
+  "plan_path": "docs/implementation-plans/2-create-publication-lock.md",
+  "created_at": "2026-12-05T14:46:38Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "47c515a9a7d46f063081f627f6746cc39c7ea6c54d9f48d84f2068316d90212d",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "7a491f22f901f069556fc4246636276ac45bdcf9a86e5fc3a5d1e0827c00dc8e",
+    "plan_tool/cli/authoring.py": "001ab75adc93c4d3ab76cbd305769bf6fdb98d36ee3daab0f1f63f965245413a",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "tests/cli/test_app_lock.py": "121b2fe711827245951756da0411d9341f4b228a51490b287b732d783171d5cb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/create-publication-lock/01-lock-selected-plan-paths-before-fresh.md": "6479e91fb62740a925e409a55b8ef3f2fd390727cc7041caf4b88e9344afd560",
+    "docs/implementation-plans/plan-details/create-publication-lock/02-remove-fresh-create-publication-lock.md": "686b3e39bd9cfd499f985616e5bc7e065c4baa9f0dabcb3c503f6354f2897565"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Create Publication Lock\n\n`create-publication-lock` \u00b7 generated 2026-12-05T14:46:38Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk create-publication-lock  # optional interactive review of the saved findings\n\n- HIGH `[destination-entry-authorization]` [confidence: limited]: A dangling symlink at the prepared destination can bypass replacement approval. Step 1 (`Lock the selected plan paths before fresh create publishes`) and Architecture require checked write targets, but `plan_tool/create.py:find_collisions` filters with `is_file()`, so both collision scans can report an empty set while the destination entry exists. `plan_tool/create.py:write_new_plan` follows that link on its stub write and can create the absent referent even when both checkout markers are held. This leaves an approval gap in the Acceptance criteria for unconfirmed collisions and in Testing, which checks refusal against existing plan files. Acceptance criteria:\n\n  ```\n  - A held source-plan marker or an unconfirmed new or changed collision under the\n    acquired markers leaves the source, destination, and archives untouched.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): An occupied destination can pass both collision checks without approval and send publication to a different path.\n  - Fix: Define an occupied destination to include a dangling link, require refusal before any plan or archive mutation when the entry lacks approval, and cover that outcome in step 1 and the refusal criteria.\n- HIGH `[normalized-plan-replacement]` [confidence: limited]: The normalized file-backed route can archive an existing plan outside the prepublication approval and lock check. Step 1 (`Lock the selected plan paths before fresh create publishes`) and Architecture cover the destination, slug collisions, and the selected source and provenance plans. After publication, `plan_tool/cli/authoring.py:cmd_create` can also call `_archive_normalized_artifact`, which archives an existing `<source-stem>.distilled.md` on a name collision. That file can be a Git-backed plan, including a symlink to another checkout, and the route can archive it and remove its entry while a writer holds that checkout\u2019s marker. This bypasses the Audit guardrails, Testing, and the replacement-marker Acceptance criterion:\n\n  ```\n  - A held marker on a confirmed replacement path prevents any publication\n    or replacement archive write. For a cross-checkout symlink, contention\n    on the entry's checkout also leaves both the link and referent untouched.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Fresh create can publish and then displace an existing Git-backed plan through its normalized-source flow without checking replacement approval or contending with an existing writer.\n  - Fix: Cover existing plans that normalized-source collision recovery could displace under the same prepublication approval and marker rule, require the recovery route to preserve any plan outside that checked set, and include this route in refusal verification.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[step1-granularity-split-2e7cebc0]` [confidence: limited]: Step 1 \"Lock the selected plan paths before fresh create publishes. Prove the fix by running create from a nested manifest-only project while the outer checkout's marker is held, then retrying after release. The existing project lock runs before create knows the publication targets, so pass the existing CLI checkout-lock callback to _publish_create_plan through create_plan. Use the prepared destination and every confirmed replacement path, including existing Git-backed source or provenance plans that the file-backed route will archive after publication. Establish and lock those paths before publishing the new plan. Implicit source-chain approval follows the identities and contents read at source intake. Recheck them under the held markers before publication and refuse if a source plan changes. Post-publication archival uses only the authorized, checked source plan targets. Skip a target already consumed by replacement or now occupied by the newly published plan. Test stale source intake and provenance overlapping the publication destination. A provenance file that was absent at preflight and later appears as a plan stays in place. Test that case and refusal with a held source checkout marker. Verify source, destination, and archives are untouched. For a final symlink, acquire the marker for the checkout containing the directory entry as well as the referent's checkout before any unlink, atomic replacement, or archive move. Cover a held directory-entry marker in a cross-checkout replacement. Acquire every required marker before the first archive or plan write. Under those markers, recheck that current replacements still match the user's authorization. Authorization covers the observed plan contents and resolved identity at confirmation. If a competing publication changes either at the same filename, refuse before any publication or archival. Recheck the full existing slug-collision set under the markers, including unprefixed and other numeric-prefix filenames. Refuse a new collision even when the predicted destination stays empty. Preserve the current ways to grant approval. Test these cases after the competing writer has released its marker. Reuse _lock_selected_plan_checkout and the CLI's marker deduplication and exit-time release. Keep project locking, non-Git behavior, branch handling, and preparation and selection unchanged. Make the initial writer use the checked destination and refuse any plan write whose actual target falls outside the checked paths, including if archiving a symlink changes where the destination resolves. Preserve the existing replacement archive and detail-bundle moves, source and bundle removals, temporary and partial archive cleanup, source restoration, manifest removal and registration, detail-directory rename, plan stub and final overwrites, concept sidecar replacement or clearing, convergence rewrites, and recovery and finalization writes. A busy marker must prevent publication from starting, and acquired markers must stay held through rollback, finalization, and command exit. Add unit coverage for refusing an unchecked destination and class-marked CLI integration tests with real markers and stubbed model work. Cover one-shot and iterative create, destination and replacement contention, unchanged plan and archive paths on refusal, successful retry with markers held during publication and iteration, release on exit, same-marker deduplication, independent linked worktrees, and the non-Git path.\" carries refactor verb(s) ['move', 'rename'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Create Publication Lock\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 2 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: Step 1 \"Lock the selected plan paths before fresh create publishes. Prove the fix by running create from a nested manifest-only project while the outer checkout's marker is held, then retrying after release. The existing project lock runs before create knows the publication targets, so pass the existing CLI checkout-lock callback to _publish_create_plan through create_plan. Use the prepared destination and every confirmed replacement path, including existing Git-backed source or provenance plans that the file-backed route will archive after publication. Establish and lock those paths before publishing the new plan. Implicit source-chain approval follows the identities and contents read at source intake. Recheck them under the held markers before publication and refuse if a source plan changes. Post-publication archival uses only the authorized, checked source plan targets. Skip a target already consumed by replacement or now occupied by the newly published plan. Test stale source intake and provenance overlapping the publication destination. A provenance file that was absent at preflight and later appears as a plan stays in place. Test that case and refusal with a held source checkout marker. Verify source, destination, and archives are untouched. For a final symlink, acquire the marker for the checkout containing the directory entry as well as the referent's checkout before any unlink, atomic replacement, or archive move. Cover a held directory-entry marker in a cross-checkout replacement. Acquire every required marker before the first archive or plan write. Under those markers, recheck that current replacements still match the user's authorization. Authorization covers the observed plan contents and resolved identity at confirmation. If a competing publication changes either at the same filename, refuse before any publication or archival. Recheck the full existing slug-collision set under the markers, including unprefixed and other numeric-prefix filenames. Refuse a new collision even when the predicted destination stays empty. Preserve the current ways to grant approval. Test these cases after the competing writer has released its marker. Reuse _lock_selected_plan_checkout and the CLI's marker deduplication and exit-time release. Keep project locking, non-Git behavior, branch handling, and preparation and selection unchanged. Make the initial writer use the checked destination and refuse any plan write whose actual target falls outside the checked paths, including if archiving a symlink changes where the destination resolves. Preserve the existing replacement archive and detail-bundle moves, source and bundle removals, temporary and partial archive cleanup, source restoration, manifest removal and registration, detail-directory rename, plan stub and final overwrites, concept sidecar replacement or clearing, convergence rewrites, and recovery and finalization writes. A busy marker must prevent publication from starting, and acquired markers must stay held through rollback, finalization, and command exit. Add unit coverage for refusing an unchecked destination and class-marked CLI integration tests with real markers and stubbed model work. Cover one-shot and iterative create, destination and replacement contention, unchanged plan and archive paths on refusal, successful retry with markers held during publication and iteration, release on exit, same-marker deduplication, independent linked worktrees, and the non-Git path.\" carries refactor verb(s) ['move', 'rename'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-8668ebe2",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "A dangling symlink at the prepared destination can bypass replacement approval. Step 1 (`Lock the selected plan paths be",
+      "body": "A dangling symlink at the prepared destination can bypass replacement approval. Step 1 (`Lock the selected plan paths before fresh create publishes`) and Architecture require checked write targets, but `plan_tool/create.py:find_collisions` filters with `is_file()`, so both collision scans can report an empty set while the destination entry exists. `plan_tool/create.py:write_new_plan` follows that link on its stub write and can create the absent referent even when both checkout markers are held. This leaves an approval gap in the Acceptance criteria for unconfirmed collisions and in Testing, which checks refusal against existing plan files. Acceptance criteria:\n\n  ```\n  - A held source-plan marker or an unconfirmed new or changed collision under the\n    acquired markers leaves the source, destination, and archives untouched.\n  ```",
+      "suggested_action": "Define an occupied destination to include a dangling link, require refusal before any plan or archive mutation when the entry lacks approval, and cover that outcome in step 1 and the refusal criteria.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "destination-entry-authorization",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "An occupied destination can pass both collision checks without approval and send publication to a different path."
+    },
+    {
+      "id": "plan-plan-correctness-26d5fa9f",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "The normalized file-backed route can archive an existing plan outside the prepublication approval and lock check. Step 1",
+      "body": "The normalized file-backed route can archive an existing plan outside the prepublication approval and lock check. Step 1 (`Lock the selected plan paths before fresh create publishes`) and Architecture cover the destination, slug collisions, and the selected source and provenance plans. After publication, `plan_tool/cli/authoring.py:cmd_create` can also call `_archive_normalized_artifact`, which archives an existing `<source-stem>.distilled.md` on a name collision. That file can be a Git-backed plan, including a symlink to another checkout, and the route can archive it and remove its entry while a writer holds that checkout\u2019s marker. This bypasses the Audit guardrails, Testing, and the replacement-marker Acceptance criterion:\n\n  ```\n  - A held marker on a confirmed replacement path prevents any publication\n    or replacement archive write. For a cross-checkout symlink, contention\n    on the entry's checkout also leaves both the link and referent untouched.\n  ```",
+      "suggested_action": "Cover existing plans that normalized-source collision recovery could displace under the same prepublication approval and marker rule, require the recovery route to preserve any plan outside that checked set, and include this route in refusal verification.",
+      "impact": "high",
+      "complexity": "medium",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "normalized-plan-replacement",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Fresh create can publish and then displace an existing Git-backed plan through its normalized-source flow without checking replacement approval or contending with an existing writer."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "47c515a9a7d46f063081f627f6746cc39c7ea6c54d9f48d84f2068316d90212d",
+    "detail_bundle_digest": "219d2d90748a12ca0c35b4f88ecadf818e27b6848847d565b6c08142f172c70b",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/01-lock-selected-plan-paths-before-fresh.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/02-remove-fresh-create-publication-lock.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "14266e3a4227ac12705b9386478ce84230fc92e3ffbe1cf0224ec7b3e9fb41d1",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}

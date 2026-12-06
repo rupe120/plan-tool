@@ -81,6 +81,7 @@ def _resolve_prompt_mode(args=None) -> str:
 
     return resolve_experiment_arm(PROMPT_MODE_EXPERIMENT, args)
 
+from plan_tool.repo_lock import RepoMutationLockError
 from plan_tool.canonical import read_canonical_provenance
 from plan_tool.cli.console import (
     _print_detail_summary,
@@ -92,6 +93,7 @@ from plan_tool.cli.console import (
 from plan_tool.cli.context import (
     _load_context,
     _lock_command_repo,
+    _lock_selected_plan_checkout,
     _resolve_cmd_repo_root,
     _resolve_iterative_budget,
 )
@@ -142,6 +144,7 @@ from plan_tool.detail_artifacts import DetailFormatError
 from plan_tool.fingerprint import compute_code_fingerprint
 from plan_tool.grounding import write_grounding
 from plan_tool.locator import (
+    PlanToolContext,
     find_umbrella_root,
     load_manifest_plan_paths,
     record_known_root,
@@ -1039,6 +1042,7 @@ def cmd_create(args: argparse.Namespace) -> int:
                 capture_scenarios=True,
                 arm=arm,
                 run_logger=logger,
+                lock_repo_root=getattr(args, "_lock_repo_root", None),
             )
         except FileExistsError as exc:
             error(str(exc))
@@ -1050,6 +1054,11 @@ def cmd_create(args: argparse.Namespace) -> int:
             artifact = getattr(exc, "artifact", None)
             if artifact is None:
                 _rollback_branch_collision(args, repo_root)
+            # A busy marker exits 2 on every route, as app.main does.
+            if isinstance(exc.__cause__, RepoMutationLockError):
+                rc = 2
+                outcome = "refused"
+                return 2
             return 1
 
         # Record the written plan before any reporting, so an interrupt during
@@ -1286,12 +1295,17 @@ def cmd_create(args: argparse.Namespace) -> int:
         else:
             _report_retained_create_artifact(artifact)
         raise SystemExit(130)
-    except Exception:
+    except Exception as exc:
         # An unexpected author failure after a disambiguating switch must not
         # strand the developer on the candidate branch with an orphan binding;
         # roll back best-effort, then re-raise so the original failure (and rc)
         # is surfaced unchanged.
-        _rollback_branch_collision(args, repo_root)
+        _record_retained_artifact(exc)
+        artifact = getattr(exc, "artifact", None)
+        if artifact is None:
+            _rollback_branch_collision(args, repo_root)
+        else:
+            _report_retained_create_artifact(artifact)
         raise
     finally:
         # ``run_end`` computes duration from the writer's own monotonic
@@ -1698,6 +1712,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
 
     ctx = _load_context(args)
     path = resolve_plan_for_context(ctx, args.name)
+    _lock_selected_plan_checkout(args, path)
 
     # ``--reconcile`` switches detail into a read-only audit path. It
     # has no authoring semantics, so reject combinations that only
@@ -2055,7 +2070,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
             and getattr(args, "auto_completeness", True)
         ):
             completeness_tail = _coerce_completeness_tail_outcome(
-                _run_completeness_tail(args, what="detail")
+                _run_completeness_tail(args, what="detail", selection=(ctx, path))
             )
 
         # Suggest the next command only when detail actually wrote
@@ -2380,7 +2395,8 @@ def _authoring_guidance(
 
 
 def _run_completeness_tail(
-    args: argparse.Namespace, *, what: str
+    args: argparse.Namespace, *, what: str,
+    selection: tuple[PlanToolContext, Path] | None = None,
 ) -> _CompletenessTailOutcome:
     """Audit the authored bundle; iteration repairs deterministic findings only.
 
@@ -2403,6 +2419,7 @@ def _run_completeness_tail(
         file=sys.stderr,
     )
     completeness_args = argparse.Namespace(**vars(args))
+    completeness_args._selected_plan = selection
     completeness_args.json = False
     # Nested tail: the parent (detail/split) owns the run log, so the
     # completeness iterate loop must NOT open a second one under the same
@@ -2454,8 +2471,9 @@ def cmd_split(args: argparse.Namespace) -> int:
     Iteration repairs deterministic findings; conceptual gaps need judged edits.
     Code-canonical reconciliation remains a separate pre-execution action.
     """
-    ctx = _load_context(args)
+    ctx = _load_context(args, lock_discovery=False)
     path = resolve_plan_for_context(ctx, args.name)
+    _lock_selected_plan_checkout(args, path)
 
     titles = list(getattr(args, "into", None) or [])
     if sum(1 for t in titles if t.strip()) < 2:
@@ -2565,7 +2583,7 @@ def cmd_split(args: argparse.Namespace) -> int:
         completeness_tail: _CompletenessTailOutcome | None = None
         if rc == 0 and author_details and getattr(args, "auto_completeness", True):
             completeness_tail = _coerce_completeness_tail_outcome(
-                _run_completeness_tail(args, what="split")
+                _run_completeness_tail(args, what="split", selection=(ctx, path))
             )
 
         if rc == 0 and not author_details:
@@ -2623,8 +2641,9 @@ def cmd_merge(args: argparse.Namespace) -> int:
     Iteration repairs deterministic findings; conceptual gaps need judged edits.
     Code-canonical reconciliation remains a separate pre-execution action.
     """
-    ctx = _load_context(args)
+    ctx = _load_context(args, lock_discovery=False)
     path = resolve_plan_for_context(ctx, args.name)
+    _lock_selected_plan_checkout(args, path)
 
     ids = list(getattr(args, "steps", None) or [])
     # ``len(set(...)) < 2`` rejects both a single id and a duplicated one
@@ -2755,7 +2774,7 @@ def cmd_merge(args: argparse.Namespace) -> int:
         completeness_tail: _CompletenessTailOutcome | None = None
         if rc == 0 and author_details and getattr(args, "auto_completeness", True):
             completeness_tail = _coerce_completeness_tail_outcome(
-                _run_completeness_tail(args, what="merge")
+                _run_completeness_tail(args, what="merge", selection=(ctx, path))
             )
 
         if rc == 0 and not author_details:

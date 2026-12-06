@@ -23,18 +23,22 @@ from plan_tool.convergence import (
 from plan_tool.create import CreateError
 from plan_tool.locator import (
     PlanToolContext,
+    _controlling_git_repo,
     build_plan_tool_context,
     find_repo_root_from_cwd,
     resolve_repo_root,
 )
 
 
-def _load_context(args: argparse.Namespace) -> PlanToolContext:
+def _load_context(
+    args: argparse.Namespace, *, lock_discovery: bool = True
+) -> PlanToolContext:
+    # Structural authoring keeps standalone directory discovery before locking its plan.
     return build_plan_tool_context(
         args.plans_dir,
         manifest_path=args.manifest,
         repo_root_override=args.repo_root,
-        lock_repo_root=getattr(args, "_lock_repo_root", None),
+        lock_repo_root=getattr(args, "_lock_repo_root", None) if lock_discovery else None,
     )
 
 
@@ -42,6 +46,12 @@ def _lock_command_repo(args: argparse.Namespace, repo_root: Path) -> None:
     lock_repo_root = getattr(args, "_lock_repo_root", None)
     if lock_repo_root is not None:
         lock_repo_root(repo_root)
+
+
+def _lock_selected_plan_checkout(args: argparse.Namespace, path: Path) -> None:
+    checkout = _controlling_git_repo(path)
+    if checkout is not None:
+        _lock_command_repo(args, checkout)
 
 
 def _resolve_cmd_repo_root(args: argparse.Namespace) -> Path:

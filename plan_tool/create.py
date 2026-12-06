@@ -27,6 +27,7 @@ import sys
 import time
 import uuid
 import copy
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -130,7 +131,7 @@ from plan_tool.distill_thresholds import (
     DISTILL_SKIP_BELOW_BYTES,
 )
 from plan_tool.detail_artifacts import DetailFormatError
-from plan_tool.locator import default_manifest_path
+from plan_tool.locator import _controlling_git_repo, default_manifest_path
 from plan_tool.parser import (
     BodySection,
     ParseError,
@@ -185,6 +186,12 @@ from plan_tool.intent_proposal import (
     review_intent_drafts,
 )
 from plan_tool.launcher import apply_finding, revert_apply_if_parse_broken
+from plan_tool.repo_lock import (
+    RepoMutationLock,
+    RepoMutationLockError,
+    mutation_lock_path,
+    repo_mutation_lock,
+)
 from plan_tool.review import (
     FileCheck,
     FileExistence,
@@ -8203,6 +8210,7 @@ def write_new_plan(
     supplied_guardrails: Optional[dict[str, str]] = None,
     direct_source_authority: Optional[_DirectSourceAuthority] = None,
     normalized_preparation_sections: Optional[dict[str, Optional[str]]] = None,
+    on_claim: Optional[Callable[[], None]] = None,
 ) -> Path:
     """Write ``plan`` to ``<output_dir>/<prefix>-<slug>.md``.
 
@@ -8212,6 +8220,8 @@ def write_new_plan(
 
     Seeds a minimal stub file and calls ``write_plan``, routing the initial
     serialization through the same code path used for every subsequent edit.
+    Supplying ``on_claim`` makes the stub creation exclusive and signals ownership
+    before writing any bytes.
 
     ``references`` populates the body's ``References`` section with a
     bulleted list of links. ``references_body`` is an explicit complete
@@ -8242,7 +8252,12 @@ def write_new_plan(
             or normalized_preparation_sections is not None
         ),
     )
-    path.write_text(stub, encoding="utf-8")
+    if on_claim is None:
+        path.write_text(stub, encoding="utf-8")
+    else:
+        with path.open("x", encoding="utf-8") as stream:
+            on_claim()
+            stream.write(stub)
     # create owns this file during synchronous construction (it just wrote
     # the stub above) — the compare-and-swap guard is for concurrent
     # *external* edits to an existing plan, not create's own two-step
@@ -10699,11 +10714,74 @@ def _created_artifact_error(message: str, artifact: _CreatedArtifact) -> CreateE
     return CreateError(message + guidance, artifact=artifact)
 
 
+def _publication_parent(parent: Path) -> tuple[Path, Path, int, int]:
+    resolved = parent.resolve()
+    ancestor = resolved
+    while True:
+        try:
+            identity = ancestor.stat()
+        except FileNotFoundError:
+            if ancestor == ancestor.parent:
+                raise
+            ancestor = ancestor.parent
+        else:
+            return resolved, ancestor, identity.st_dev, identity.st_ino
+
+
+def _check_fresh_publication(
+    slug: str,
+    prepared: PreparedCreatePlan,
+    repo_root: Path,
+    lock_repo_root: Optional[Callable[[Path], RepoMutationLock]],
+) -> None:
+    destination = prepared.predicted_plan_path
+    parent = destination.parent
+    validate_output_dir_in_repo(parent, repo_root)
+    before = _publication_parent(parent)
+    checkout = _controlling_git_repo(before[1])
+    project_checkout = _controlling_git_repo(repo_root)
+    if checkout is not None and checkout != project_checkout:
+        raise CreateError(f"output directory belongs to checkout {checkout}; run create from there")
+
+    held = (
+        lock_repo_root(checkout)
+        if checkout is not None and lock_repo_root is not None else None
+    )
+
+    validate_output_dir_in_repo(parent, repo_root)
+    after = _publication_parent(parent)
+    current_checkout = _controlling_git_repo(after[1])
+    if current_checkout is not None and current_checkout != _controlling_git_repo(repo_root):
+        raise CreateError(
+            f"output directory belongs to checkout {current_checkout}; run create from there"
+        )
+    if after[0] != before[0] or current_checkout != checkout:
+        raise CreateError(f"output directory changed during create preparation: {parent}")
+    if checkout is not None and (
+        held is None
+        or not held.uses_git_marker
+        or held.path.resolve() != mutation_lock_path(checkout).resolve()
+    ):
+        raise CreateError(
+            f"create requires the Git worktree mutation marker for {checkout}; "
+            f"acquired {held.path if held is not None else 'no marker'}"
+        )
+
+    check_collision(parent, slug, manifest_path=prepared.manifest_path, repo_root=repo_root)
+    try:
+        destination.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        raise FileExistsError(f"plan destination already exists: {destination}")
+
+
 def _publish_create_plan(
     slug: str,
     *,
     prepared: PreparedCreatePlan,
     repo_root: Path,
+    lock_repo_root: Optional[Callable[[Path], RepoMutationLock]] = None,
 ) -> _PublishedCreatePlan:
     """Publish one prepared plan and return its durable handoff state."""
     plan = prepared.plan
@@ -10729,7 +10807,20 @@ def _publish_create_plan(
                 replaced_manifest_entries.append(str(rel))
 
     plan_path = prepared.predicted_plan_path
+    claimed = False
+
+    def record_claim() -> None:
+        nonlocal claimed
+        claimed = True
+
+    def retained_artifact() -> Optional[_CreatedArtifact]:
+        if claimed or prepared.should_replace:
+            return _classify_created_artifact(plan_path, manifest_path, repo_root)
+        return None
+
     try:
+        if not prepared.should_replace:
+            _check_fresh_publication(slug, prepared, repo_root, lock_repo_root)
         plan_path = write_new_plan(
             output_dir,
             slug,
@@ -10741,6 +10832,7 @@ def _publish_create_plan(
             supplied_guardrails=prepared.supplied_guardrails,
             direct_source_authority=prepared.direct_source_authority,
             normalized_preparation_sections=prepared.normalized_preparation_sections,
+            on_claim=None if prepared.should_replace else record_claim,
         )
         try:
             parsed_plan = parse_plan(plan_path)
@@ -10821,19 +10913,26 @@ def _publish_create_plan(
             replaced_manifest_entries=replaced_manifest_entries,
         )
     except KeyboardInterrupt:
-        artifact = _classify_created_artifact(plan_path, manifest_path, repo_root)
+        artifact = retained_artifact()
         if artifact is not None:
             raise _CreateInterrupted(artifact) from None
         raise
     except CreateError as exc:
         if exc.artifact is not None:
             raise
-        artifact = _classify_created_artifact(plan_path, manifest_path, repo_root)
+        artifact = retained_artifact()
         if artifact is not None:
             raise _created_artifact_error(str(exc), artifact) from exc
         raise
     except Exception as exc:
-        artifact = _classify_created_artifact(plan_path, manifest_path, repo_root)
+        if (
+            not prepared.should_replace
+            and not claimed
+            and isinstance(exc, (OSError, RepoMutationLockError))
+            and not isinstance(exc, FileExistsError)
+        ):
+            raise CreateError(str(exc)) from exc
+        artifact = retained_artifact()
         if artifact is not None:
             raise _created_artifact_error(
                 f"create failed after writing its target: {exc}", artifact
@@ -11794,6 +11893,7 @@ def create_plan(
     distill: bool = False,
     skip_prose_reproposal: bool = True,
     run_logger: Optional[RunLoggerLike] = None,
+    lock_repo_root: Optional[Callable[[Path], RepoMutationLock]] = None,
 ) -> CreateResult:
     """End-to-end wizard. Returns the created plan path and manifest status.
 
@@ -11962,93 +12062,104 @@ def create_plan(
         return prepared_or_split
 
     prepared = prepared_or_split
-    published = _publish_create_plan(slug, prepared=prepared, repo_root=repo_root)
+    with ExitStack() as publication_locks:
+        def lock_checkout(checkout: Path) -> RepoMutationLock:
+            return publication_locks.enter_context(repo_mutation_lock(checkout, command="create"))
 
-    def restore_protected_evidence_after_failure() -> None:
-        try:
-            _restore_materialized_evidence_and_sync_concepts(
-                published.plan_path,
-                prepared.normalized_preparation_sections,
-                published.concept_tree,
-                saved_concepts=prepared.saved_concepts,
-            )
-        except Exception as exc:
-            warn(
-                f"could not restore protected evidence in retained plan "
-                f"{published.plan_path}: {exc}; inspect and repair it in place"
-            )
+        published = _publish_create_plan(
+            slug, prepared=prepared, repo_root=repo_root,
+            lock_repo_root=lock_repo_root or lock_checkout,
+        )
 
-    try:
-        if prepared.direct_source_authority is None:
-            iteration_stage_failure = _converge_create_plan(
-                _CreatePlanConvergence(
-                    plan_path=published.plan_path,
-                    repo_root=repo_root,
-                    slug=slug,
-                    output_dir=prepared.output_dir,
-                    from_description=prepared.continuation.from_description,
-                    roadmap_citation_block=prepared.continuation.roadmap_citation_block,
-                    input_fn=prepared.continuation.input_fn,
-                    claude_invoker=claude_invoker,
-                    foundational_invoker=foundational_invoker,
-                    capture_scenarios=capture_scenarios,
-                    arm=arm,
-                    budget=budget,
-                    allow_drift=allow_drift,
-                    auto_reconcile_on_drift=auto_reconcile_on_drift,
-                    collision_sidecar=collision_sidecar,
-                    triage=triage,
-                    include_info=include_info,
-                    skip_prose_reproposal=skip_prose_reproposal,
-                    run_logger=run_logger,
-                    plan_fingerprint=published.plan_fingerprint,
-                    preserve_selected_roadmap_references=bool(
-                        prepared.roadmap_research_targets
-                    ),
+        def restore_protected_evidence_after_failure() -> None:
+            try:
+                _restore_materialized_evidence_and_sync_concepts(
+                    published.plan_path,
+                    prepared.normalized_preparation_sections,
+                    published.concept_tree,
+                    saved_concepts=prepared.saved_concepts,
                 )
+            except Exception as exc:
+                warn(
+                    f"could not restore protected evidence in retained plan "
+                    f"{published.plan_path}: {exc}; inspect and repair it in place"
+                )
+
+        try:
+            if prepared.direct_source_authority is None:
+                iteration_stage_failure = _converge_create_plan(
+                    _CreatePlanConvergence(
+                        plan_path=published.plan_path,
+                        repo_root=repo_root,
+                        slug=slug,
+                        output_dir=prepared.output_dir,
+                        from_description=prepared.continuation.from_description,
+                        roadmap_citation_block=prepared.continuation.roadmap_citation_block,
+                        input_fn=prepared.continuation.input_fn,
+                        claude_invoker=claude_invoker,
+                        foundational_invoker=foundational_invoker,
+                        capture_scenarios=capture_scenarios,
+                        arm=arm,
+                        budget=budget,
+                        allow_drift=allow_drift,
+                        auto_reconcile_on_drift=auto_reconcile_on_drift,
+                        collision_sidecar=collision_sidecar,
+                        triage=triage,
+                        include_info=include_info,
+                        skip_prose_reproposal=skip_prose_reproposal,
+                        run_logger=run_logger,
+                        plan_fingerprint=published.plan_fingerprint,
+                        preserve_selected_roadmap_references=bool(
+                            prepared.roadmap_research_targets
+                        ),
+                    )
+                )
+            else:
+                iteration_stage_failure = None
+            result = _finalize_create_plan(
+                slug,
+                prepared=prepared,
+                published=published,
+                iteration_stage_failure=iteration_stage_failure,
+                repo_root=repo_root,
+                budget=budget,
+                run_logger=run_logger,
             )
-        else:
-            iteration_stage_failure = None
-        result = _finalize_create_plan(
-            slug,
-            prepared=prepared,
-            published=published,
-            iteration_stage_failure=iteration_stage_failure,
-            repo_root=repo_root,
-            budget=budget,
-            run_logger=run_logger,
-        )
-        _record_selected_file_backed_route(result, run_logger)
-        return result
-    except KeyboardInterrupt:
-        restore_protected_evidence_after_failure()
-        artifact = _classify_created_artifact(
-            published.plan_path, prepared.manifest_path, repo_root
-        )
-        if artifact is not None:
-            raise _CreateInterrupted(artifact) from None
-        raise
-    except CreateError as exc:
-        restore_protected_evidence_after_failure()
-        if exc.artifact is not None:
+            _record_selected_file_backed_route(result, run_logger)
+            return result
+        except KeyboardInterrupt:
+            restore_protected_evidence_after_failure()
+            artifact = _classify_created_artifact(
+                published.plan_path, prepared.manifest_path, repo_root
+            )
+            if artifact is not None:
+                raise _CreateInterrupted(artifact) from None
             raise
-        artifact = _classify_created_artifact(
-            published.plan_path, prepared.manifest_path, repo_root
-        )
-        if artifact is not None:
-            raise _created_artifact_error(str(exc), artifact) from exc
-        raise
-    except DetailFormatError:
-        restore_protected_evidence_after_failure()
-        raise
-    except Exception as exc:
-        restore_protected_evidence_after_failure()
-        artifact = _classify_created_artifact(
-            published.plan_path, prepared.manifest_path, repo_root
-        )
-        if artifact is not None:
-            raise _created_artifact_error(f"create finalization failed: {exc}", artifact) from exc
-        raise
+        except CreateError as exc:
+            restore_protected_evidence_after_failure()
+            if exc.artifact is not None:
+                raise
+            artifact = _classify_created_artifact(
+                published.plan_path, prepared.manifest_path, repo_root
+            )
+            if artifact is not None:
+                raise _created_artifact_error(str(exc), artifact) from exc
+            raise
+        except DetailFormatError as exc:
+            restore_protected_evidence_after_failure()
+            if not prepared.should_replace:
+                exc.artifact = _classify_created_artifact(
+                    published.plan_path, prepared.manifest_path, repo_root
+                )
+            raise
+        except Exception as exc:
+            restore_protected_evidence_after_failure()
+            artifact = _classify_created_artifact(
+                published.plan_path, prepared.manifest_path, repo_root
+            )
+            if artifact is not None:
+                raise _created_artifact_error(f"create finalization failed: {exc}", artifact) from exc
+            raise
 
 
 # --- checkpoint helpers ---

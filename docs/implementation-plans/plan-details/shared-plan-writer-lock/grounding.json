@@ -1,0 +1,21 @@
+{
+  "plan_slug": "shared-plan-writer-lock",
+  "grounded_at": "2026-12-04T21:16:43Z",
+  "plan_fingerprint": "23b9114c796b89ac3a06bd99a1aac88d06444a9ada82f46dfb76216ffeb9058f",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "478610e306551f0cdbb521975659a2253807d5a92aa7265291431ab7ba0af07c",
+    "docs/OPERATIONS.md": "58054f400247d3f4a91df928bbec991dc459039596d14ae942b32a495fbed8bc",
+    "plan_tool/cli/app.py": "4d8a86ac9d11c66c1a03961f3cbe497b9d2aa9cdbc78b84b6b4bbec05e5ee2d5",
+    "plan_tool/cli/authoring.py": "ed34eff4a5664883375d84b863c3c9eb131af356be1bc25fb6a2052bbbf70151",
+    "plan_tool/cli/completeness_cmd.py": "af4f994f7aa1fb3552bc014b0f63cad3d1ad6789e6b26efa764296144b46f628",
+    "plan_tool/cli/context.py": "076e334f4ec11dc48bbce65fb717eb84cbbd306e51346314a572cde4bc4faa3c",
+    "plan_tool/cli/reconcile.py": "353928331e16ef79842915496d8fe22e077bebad1396e9e1ede6d26589fc0b2c",
+    "plan_tool/locator.py": "cc0a38c823f4151cdf5479f0f6d1f35bb8844b051582f8b254d8c56ba73894c0",
+    "tests/cli/test_app_lock.py": "97ad9b5f9f32ac594761472d30e04252e633b29aeae1194b2cf90c8e91658557"
+  },
+  "step_authoring_fingerprints": {
+    "1": "bf96128c25fff93f017d8dd1ca4010f9a63583d53c0d2154c1a4a64f7dc7bd63",
+    "2": "3426f5d9d4eb1a6e402b775a7af2632134f1eb20a0a17485dc7bf87dfecc3613"
+  },
+  "schema_version": 1
+}

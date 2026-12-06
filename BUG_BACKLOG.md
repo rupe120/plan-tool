@@ -637,29 +637,92 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** direct.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced
 
-### Different discovery roots can hold separate locks while targeting the same plan
+### Create replacement and source archives cross the publication lock boundary
 
-- **Files:** `plan_tool/locator.py:build_plan_tool_context`,
-  `plan_tool/cli/app.py` repository lock lifetime, and
-  `plan_tool/repo_lock.py:mutation_lock_path`.
-- **Symptom:** an outer Git checkout and a nested manifest-only project can
-  resolve the same plan file while holding separate mutation markers.
-  Verified 2026-12-04 in a scratch checkout. With the outer lock held,
-  `detail --dry-run` was refused through the outer root and completed through
-  the nested root. The resolver selected the same file through both roots.
-- **Fix:** make the existing lock for the plan's containing Git worktree
-  common to writers through both discovery roots.
-- **Approach:** plan. Scope seed
-  `docs/implementation-plans/plan-seeds/shared-plan-writer-lock.md`.
-- **Route:** plan · **Readiness:** ready · **Tier:** experienced
-- **Scope contract**
-  - **Outcome:** Plan-tool writers that target the same plan in a Git worktree contend for the same mutation marker before either can change the plan or its artifacts.
-  - **In scope:** The lock identity and lifetime for Git-backed plan writers, including create publication, detail, split, merge, and completeness audit writes. Retain discovery-root locks for their own project state.
-  - **Out of scope:** Stop files and continuation guidance, plan discovery and selector precedence, lock recovery and cleanup policy, new lock types, non-Git-only cross-root locking, and writers outside plan-tool.
-  - **Allowed behavior changes:** A competing writer to the same Git worktree can receive the existing lock refusal, even through a different discovery view. Independent Git worktrees retain separate markers.
-  - **Allowed reorganization:** None beyond wiring the existing mutation marker through the resolved plan write boundary.
-  - **Verification:** A locked outer checkout blocks a nested-view writer of the same plan, and the reverse direction also holds. Refusal occurs before any plan or artifact mutation. After release the writer proceeds. Independent worktrees still proceed separately.
-  - **Stop / defer:** File adjacent defects separately. If a supported write route cannot be covered with the existing Git worktree marker, surface that scope decision before expanding the lock protocol.
+- **Symptom:** collision replacement and source-chain archival can move plans
+  in checkouts other than the one create holds. Partial detail copying or
+  deletion also needs recovery that preserves the complete copy and reports
+  what remains.
+- **Scope for follow-up:** determine archive target ownership, replacement
+  authorization, manifest cleanup, and operator-visible recovery. Include
+  source classification changes and symlinked plan entries.
+- **Part 03 dependency:** replacement creation remains outside stop-request
+  participation until ownership is established. Check whether these writers
+  can invalidate ownership claimed by new-plan creation.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+- **Evidence:** create publication lock report
+  `20261205-190747-completeness.md` in the plan details.
+
+### Normalized create cleanup can change an existing plan outside publication locking
+
+- **Files:** `plan_tool/cli/authoring.py:_archive_normalized_artifact` and
+  `plan_tool/create.py:file_backed_route_lifecycle`.
+- **Symptom:** the normalized file-backed route can archive an existing plan
+  occupying the normalized artifact path. Live or dangling symlinks also
+  need a defined cleanup outcome.
+- **Scope for follow-up:** determine when the prepared route can touch the
+  normalized path, what authorizes displacing an occupant, and when cleanup
+  must preserve it and report a skip. Leave direct create unaffected.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Evidence:** the create publication lock
+  `20261205-180828-completeness.md` report in its plan details.
+
+### Branch switches and cross-checkout writes can bypass a plan's mutation marker
+
+- **Symptom:** a command can change a different checkout from the one it
+  locked. A switch can retarget the selected plan, an archive move can
+  displace a checkout's marker, and atomic replacement of a manifest
+  symlink changes its directory entry in a different checkout from the
+  referent. Separate plans can also share a lessons destination.
+- **Scope for follow-up:** verify branch transitions and file targets outside the
+  selected plan's checkout. Check archive endpoints and nested checkouts, external artifact
+  and export destinations, symlink-aware plan archival and recovery,
+  shared manifests and lessons, and the owners of
+  evidence used for archive decisions. Preserve current destination and
+  discovery behavior where the existing marker can protect those writes.
+- **Part 03 dependency:** resolve iterative create publication ownership
+  before claiming graceful-stop exclusion for that route. Confirm any
+  additional deferred writers that can invalidate participating commands'
+  ownership before resuming Part 03.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+- **Evidence:** shared writer-lock audit on 2026-12-04, including
+  `docs/implementation-plans/plan-details/shared-plan-writer-lock/reports/20261204-210009-completeness.md`.
+
+### Create's recovery branch switch overwrites ignored files
+
+- **Symptom:** when create leaves no plan after a branch-collision switch,
+  `_rollback_branch_collision` restores the original branch with a plain
+  `git switch`. Git overwrites an ignored file by default when the target
+  branch tracks that path. Reproduced 2026-12-05 in a throwaway repository.
+- **Scope for follow-up:** pass `--no-overwrite-ignore` on recovery switches,
+  report a refused restore as failed (the current warning claims success
+  without checking), and keep binding cleanup independent of it.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+### Create recovery does not verify what it cleaned up
+
+- **Symptom:** the same recovery path clears a branch binding by slug without
+  checking that it still holds this run's value, and an interrupt between the
+  exclusive open and the ownership record leaves an unreported empty stub and
+  rolls back the binding. Both are from audit reading; neither is reproduced.
+- **Scope for follow-up:** reproduce each before designing a change.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+
+### Create's collision scan and artifact classification treat unreadable entries as absent
+
+- **Symptom:** `find_collisions` (`is_dir`, `is_file`) and
+  `_classify_created_artifact` (`is_file`), and `_controlling_git_repo` (`.git`
+  `exists`, on the publication guard's critical path) use path predicates that return
+  `False` on an `OSError` under Python 3.14. A same-slug entry that cannot be
+  inspected reads as no collision, and a claimed plan that cannot be inspected
+  reads as no artifact, so recovery can clear its binding. Neither predicate
+  changed in the create-publication-lock branch; every caller shares them.
+- **Scope for follow-up:** decide per caller whether an inspection error refuses
+  or is tolerated, then use a probe that distinguishes missing from unreadable.
+  Reproduce an unreadable entry first.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Evidence:** `run-reconcile` report `20261206-151533` in the create
+  publication lock plan details.
 
 ## RISK
 

@@ -1,0 +1,91 @@
+{
+  "version": 4,
+  "plan_slug": "create-publication-lock",
+  "plan_path": "docs/implementation-plans/2-create-publication-lock.md",
+  "created_at": "2026-12-05T19:33:44Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "13b3df95d1537259512cedb22a10583f25ffb1776adce72723baf9cdcf9df237",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "9b97e64f87e73e4eff37f020dcf6262c83e6533c1820d660956900a39d93adf7",
+    "docs/OPERATIONS.md": "67027541bec5b14e96f8e310b16572aa31516fc8c2db702f534fa672d334959f",
+    "plan_tool/cli/authoring.py": "001ab75adc93c4d3ab76cbd305769bf6fdb98d36ee3daab0f1f63f965245413a",
+    "plan_tool/create.py": "8b835b9a9e06e5b2d2e134207b5cf6f99711dd03a36ef00cd5fd2c7fecfd02cc",
+    "tests/cli/test_app_lock.py": "121b2fe711827245951756da0411d9341f4b228a51490b287b732d783171d5cb",
+    "tests/test_create.py": "3a3b5674f443d4f6b8cff101cdda7b1269d99a283b0b906ebb226d8fbcdd2d72"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/create-publication-lock/01-common-prepared-fresh-create.md": "eb268a1455bd3181043d32c26ada0fb1a8c254df2dd24ef6358507913ecc89e1",
+    "docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md": "9908c3b7b7355ae5bfe480bbb04c5ddee2522d0e5b56bc9639cda1b532f27557"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Lock new-plan publication\n\n`create-publication-lock` \u00b7 generated 2026-12-05T19:33:44Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk create-publication-lock  # optional interactive review of the saved findings\n\n- HIGH `[intervening-entry-branch-recovery]` [confidence: limited]: Branch recovery in step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) can overwrite an ignored file that arrives after the collision check and before an interrupt prevents the exclusive claim. Architecture skips restoration when the check is unfinished or a conflict is already known, but neither rule covers a completed scan followed by an unstarted claim, and Testing only names an alternate-prefix collision found by the scan. At HEAD, `plan_tool/cli/authoring.py:_rollback_branch_collision` calls `plan_tool/cli/gitcommit.py:checkout_existing_branch`, which runs plain `git switch` and can replace an ignored file tracked on the original branch. The exclusive claim never runs in this case, so it cannot detect or protect the new entry. Acceptance criteria promise:\n\n  ```\n  Branch recovery preserves all observed collisions and intervening entries\n  at any priority prefix, including ignored files a restore could replace.\n  ```\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A new-plan attempt can refuse before writing and still erase an intervening file while restoring the original branch.\n  - Fix: Require any branch restore during new-plan recovery to preserve ignored intervening entries even when they appear after the completed check, and verify that an interruption before the claim preserves such an entry while still attempting binding cleanup.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Lock new-plan publication\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 2 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit create-publication-lock --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-c48fea39",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Branch recovery in step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) can overwrite an ig",
+      "body": "Branch recovery in step 1 (`Acquire the selected plan checkout marker before publishing a new plan`) can overwrite an ignored file that arrives after the collision check and before an interrupt prevents the exclusive claim. Architecture skips restoration when the check is unfinished or a conflict is already known, but neither rule covers a completed scan followed by an unstarted claim, and Testing only names an alternate-prefix collision found by the scan. At HEAD, `plan_tool/cli/authoring.py:_rollback_branch_collision` calls `plan_tool/cli/gitcommit.py:checkout_existing_branch`, which runs plain `git switch` and can replace an ignored file tracked on the original branch. The exclusive claim never runs in this case, so it cannot detect or protect the new entry. Acceptance criteria promise:\n\n  ```\n  Branch recovery preserves all observed collisions and intervening entries\n  at any priority prefix, including ignored files a restore could replace.\n  ```",
+      "suggested_action": "Require any branch restore during new-plan recovery to preserve ignored intervening entries even when they appear after the completed check, and verify that an interruption before the claim preserves such an entry while still attempting binding cleanup.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "intervening-entry-branch-recovery",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A new-plan attempt can refuse before writing and still erase an intervening file while restoring the original branch."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "13b3df95d1537259512cedb22a10583f25ffb1776adce72723baf9cdcf9df237",
+    "detail_bundle_digest": "63f438afc470b77c60db910316f0aa24f6d5b99be45c118f5581b2a14e9eb472",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/01-common-prepared-fresh-create.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/create-publication-lock/02-describe-contention-new-plan.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "14266e3a4227ac12705b9386478ce84230fc92e3ffbe1cf0224ec7b3e9fb41d1",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}
