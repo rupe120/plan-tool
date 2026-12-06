@@ -957,7 +957,7 @@ implementation is on `feat/create-publication-lock`, local only.
 - Deferred to `BUG_BACKLOG.md`: the interrupt window between the exclusive open
   and the ownership record; recovery's branch switch overwriting ignored files.
 - Full suite: 15,938 passed, 65 skipped.
-- Next: owner approval to push and open the implementation PR. The PR
+- Implementation PR #376 is open (pushed 2026-12-06). The PR
   description names `changelog.d/create-publication-lock.md`. Then resume
   Part 03 (`plan/iteration-03-graceful-stop`) after checking deferred writers
   against stop-request ownership.
