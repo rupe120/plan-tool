@@ -987,3 +987,25 @@ implementation is on `feat/create-publication-lock`, local only.
   description names `changelog.d/create-publication-lock.md`. Then resume
   Part 03 (`plan/iteration-03-graceful-stop`) after checking deferred writers
   against stop-request ownership.
+
+### Part 03 resumed on current main (2026-12-06)
+
+- `plan/iteration-03-graceful-stop` now includes `origin/main` (merge
+  `d8f900474`; local only). The shared existing-plan lock (#374) and the
+  create publication lock (#376) are both on main.
+- Deferred-writer check against stop-request ownership: nothing on main reads,
+  writes or deletes `.plan-tool/stop`, and every participating command holds
+  its checkout's marker for its whole run. The deferred writers (replacement,
+  source archival, normalized cleanup, recovery branch switch) can change which
+  plan a slug refers to in another checkout, not the request file. Part 03
+  already guards that by verifying ownership before announcing and by
+  validating the plan before printing a continuation.
+- Open question for the owner, before any more audit rounds: the plan is
+  3,742 words and seven steps, up from 1,711 in 22 commits and 34 saved audit
+  reports. Most of the growth is request-path ownership (slug safety, case
+  aliases, unique manifest owner, alternate-view reservation, announce after
+  naming), which already produced two prerequisite plans. With the shared lock
+  merged, only one participating command can run per checkout, so a single
+  per-checkout request file may meet the intent without that machinery. That
+  would reopen the 2026-12-04 owner decision that the standard manifest
+  establishes stop-file ownership.
