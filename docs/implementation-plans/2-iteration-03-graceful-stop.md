@@ -96,6 +96,7 @@ steps:
   depends_on:
   - 1
   - 2
+  detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-request-whole-iterative-audit.md
   description: Use one request for the whole iterative audit, standalone or supplied
     by a parent authoring command. The sampler checks between passes; a request finishes
     the current pass, saves it, retains a resumable checkpoint, and returns without
