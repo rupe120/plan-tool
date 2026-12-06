@@ -702,9 +702,9 @@ Durable re-open conditions for retired items are recorded in
 ### Create recovery does not verify what it cleaned up
 
 - **Symptom:** the same recovery path clears a branch binding by slug without
-  checking that it still holds this run's value, and an interrupt between the exclusive open and the
-  ownership record leaves an unreported empty stub and rolls back the binding. Both are
-  from audit reading; neither is reproduced.
+  checking that it still holds this run's value, and an interrupt between the
+  exclusive open and the ownership record leaves an unreported empty stub and
+  rolls back the binding. Both are from audit reading; neither is reproduced.
 - **Scope for follow-up:** reproduce each before designing a change.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 

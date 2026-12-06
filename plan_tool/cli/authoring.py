@@ -1055,7 +1055,11 @@ def cmd_create(args: argparse.Namespace) -> int:
             if artifact is None:
                 _rollback_branch_collision(args, repo_root)
             # A busy marker exits 2 on every route, as app.main does.
-            return 2 if isinstance(exc.__cause__, RepoMutationLockError) else 1
+            if isinstance(exc.__cause__, RepoMutationLockError):
+                rc = 2
+                outcome = "refused"
+                return 2
+            return 1
 
         # Record the written plan before any reporting, so an interrupt during
         # the reporting below still leaves a run_end that names it.
@@ -1297,8 +1301,11 @@ def cmd_create(args: argparse.Namespace) -> int:
         # roll back best-effort, then re-raise so the original failure (and rc)
         # is surfaced unchanged.
         _record_retained_artifact(exc)
-        if getattr(exc, "artifact", None) is None:
+        artifact = getattr(exc, "artifact", None)
+        if artifact is None:
             _rollback_branch_collision(args, repo_root)
+        else:
+            _report_retained_create_artifact(artifact)
         raise
     finally:
         # ``run_end`` computes duration from the writer's own monotonic

@@ -5960,6 +5960,33 @@ class TestCreatePlanFinalization:
         assert not destination.exists()
         assert not prepared.manifest_path.exists()
 
+    def test_fresh_publication_accepts_a_directory_created_while_waiting_for_the_marker(
+        self, tmp_path,
+    ):
+        # A concurrent first create may make the output directory while this run
+        # waits; the nearest existing ancestor then changes but the destination
+        # parent and checkout do not, so publication proceeds.
+        from contextlib import ExitStack
+
+        from plan_tool.repo_lock import repo_mutation_lock
+
+        checkout = tmp_path.resolve()
+        (checkout / ".git").mkdir()
+        project = checkout / "project"
+        project.mkdir()
+        prepared, _ = self._handoffs(project)
+        prepared.predicted_plan_path.unlink()
+        parent = prepared.predicted_plan_path.parent
+        parent.rmdir()
+
+        with ExitStack() as stack:
+            def lock(root):
+                marker = stack.enter_context(repo_mutation_lock(root, command="create"))
+                parent.mkdir()
+                return marker
+
+            create_module._check_fresh_publication("demo", prepared, project, lock)
+
     @pytest.mark.parametrize("entry", ["demo.md", "19-demo.md", "exact-directory", "dangling"])
     def test_fresh_publication_rechecks_slug_and_exact_entry_under_marker(
         self, tmp_path, entry,

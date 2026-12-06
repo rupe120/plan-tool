@@ -10755,7 +10755,7 @@ def _check_fresh_publication(
         raise CreateError(
             f"output directory belongs to checkout {current_checkout}; run create from there"
         )
-    if after != before or current_checkout != checkout:
+    if after[0] != before[0] or current_checkout != checkout:
         raise CreateError(f"output directory changed during create preparation: {parent}")
     if checkout is not None and (
         held is None

@@ -899,9 +899,20 @@ def test_fresh_create_contends_across_discovery_roots_and_holds_marker_until_exi
     output = project / "new" / "plans"
     marker = mutation_lock_path(checkout)
     events = []
+    ended = []
+    run_end_busy = RunLogWriter.run_end
+
+    def record_run_end(self, **kwargs):
+        ended.append((kwargs.get("rc"), kwargs.get("outcome")))
+        return run_end_busy(self, **kwargs)
+
+    monkeypatch.setattr(RunLogWriter, "run_end", record_run_end)
 
     with repo_mutation_lock(checkout, command="detail"):
         assert invoke(project, output, iterate=True) == 2
+        if manifest_only:
+            # The late publication refusal logs the same rc as it exits with.
+            assert ended[-1] == (2, "refused")
         assert "repository mutation lock already exists" in capsys.readouterr().err
         assert not output.exists()
         assert get_binding(project, "demo") is None
@@ -1099,7 +1110,10 @@ def test_fresh_create_recovers_according_to_exclusive_claim_ownership(
     monkeypatch.setattr(create, name, replacement)
 
     assert invoke(project, output, iterate=True) == rc
-    assert diagnostic in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert diagnostic in err
+    # The operator is told the kept plan and binding were not rolled back.
+    assert ("create retained" in err) == (failure == "detail-format")
     result = results[-1]
     if failure == "lost-claim":
         assert result["plan_path"] is None
