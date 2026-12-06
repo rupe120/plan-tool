@@ -1041,6 +1041,7 @@ def cmd_create(args: argparse.Namespace) -> int:
                 capture_scenarios=True,
                 arm=arm,
                 run_logger=logger,
+                lock_repo_root=getattr(args, "_lock_repo_root", None),
             )
         except FileExistsError as exc:
             error(str(exc))
@@ -1288,12 +1289,14 @@ def cmd_create(args: argparse.Namespace) -> int:
         else:
             _report_retained_create_artifact(artifact)
         raise SystemExit(130)
-    except Exception:
+    except Exception as exc:
         # An unexpected author failure after a disambiguating switch must not
         # strand the developer on the candidate branch with an orphan binding;
         # roll back best-effort, then re-raise so the original failure (and rc)
         # is surfaced unchanged.
-        _rollback_branch_collision(args, repo_root)
+        _record_retained_artifact(exc)
+        if getattr(exc, "artifact", None) is None:
+            _rollback_branch_collision(args, repo_root)
         raise
     finally:
         # ``run_end`` computes duration from the writer's own monotonic
