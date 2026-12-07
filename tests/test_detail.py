@@ -17229,3 +17229,65 @@ def test_results_after_a_split_drop_unwritten_results_numbered_before_the_renumb
     )
     assert before in kept
     assert stale_skip not in kept
+
+
+@pytest.mark.parametrize("author_details", [True, False])
+def test_a_split_replacement_keeping_the_title_never_adopts_the_original_body(
+    tmp_path: Path, author_details: bool,
+) -> None:
+    # The original body describes the whole step. A first replacement with the
+    # same title lands on the same filename and used to adopt it, whether it was
+    # authored by the split itself or by a later `detail`.
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    original = _GOOD_BODY + "\nORIGINAL BODY\n"
+    generate_detail(
+        plan_path, repo_root=tmp_path, step_id=1, force=False,
+        invoker=lambda _p: original, prompt_fn=lambda _m: "n",
+    )
+    original_path = tmp_path / parse_plan(plan_path).step_by_id(1).detail
+    fresh = _GOOD_BODY + "\nREPLACEMENT BODY\n"
+
+    split_step(
+        plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
+        repo_root=tmp_path, author_details=author_details,
+        invoker=lambda _p: fresh, prompt_fn=lambda _m: "n",
+    )
+    if not author_details:
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1, force=False,
+            invoker=lambda _p: fresh, prompt_fn=lambda _m: "n",
+        )
+
+    body = (tmp_path / parse_plan(plan_path).step_by_id(1).detail).read_text()
+    assert "REPLACEMENT BODY" in body and "ORIGINAL BODY" not in body
+    archived = list((original_path.parent / "archive").glob(f"{original_path.stem}*.md"))
+    assert len(archived) == 1 and "ORIGINAL BODY" in archived[0].read_text()
+
+
+def test_a_failed_split_write_restores_the_original_body(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    generate_detail(
+        plan_path, repo_root=tmp_path, step_id=1, force=False,
+        invoker=lambda _p: _GOOD_BODY, prompt_fn=lambda _m: "n",
+    )
+    pointer = parse_plan(plan_path).step_by_id(1).detail
+    before = plan_path.read_bytes()
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(detail_module, "write_plan", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        detail_module.split_step(
+            plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
+            repo_root=tmp_path, author_details=False,
+        )
+
+    assert (tmp_path / pointer).is_file()
+    assert plan_path.read_bytes() == before

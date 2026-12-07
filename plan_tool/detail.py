@@ -5796,8 +5796,8 @@ def _migrate_downstream_details_after_split(
 
     Renames run high→low id so a step never clobbers the file of the next
     one up. Best-effort per step: a missing/odd-named source file just
-    repoints the pointer without a move. The split target's own (now-stale)
-    file is left for the orphan sweep when its refactor half is re-authored.
+    repoints the pointer without a move. The split target's own body is
+    :func:`_migrate_and_write_split`'s to retire.
     """
     # Downstream = new ids above the last replacement (target_id + shift).
     # High→low avoids a rename clobbering the next step's not-yet-moved file.
@@ -5887,6 +5887,16 @@ def _migrate_and_write_split(
     journal = _migrate_downstream_details_after_split(
         new_steps, repo_root=repo_root, target_id=target_id, shift=shift
     )
+    # The split step's body describes work no replacement owns whole. Left in
+    # place, a replacement keeping its title would adopt it as its own.
+    target = next((step for step in plan.steps if step.id == target_id), None)
+    if target is not None and target.detail:
+        stale = repo_root / target.detail
+        archived = _archive_orphan_file(stale)
+        if archived is not None:
+            journal.append(_DetailMigration(target, target.detail, stale, archived))
+        elif stale.is_file():
+            warn(f"could not archive {stale}; a replacement step may adopt it")
     try:
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
     except Exception:
@@ -6946,6 +6956,26 @@ def _archive_existing_detail(output_path: Path) -> Optional[Path]:
     return dest
 
 
+def _archive_orphan_file(path: Path) -> Optional[Path]:
+    """Move a stranded detail body to ``archive/<name>``; ``None`` if it stays put.
+
+    A name already archived gets a UTC timestamp suffix instead of being clobbered.
+    """
+    if not path.is_file():
+        return None
+    archive_dir = path.parent / "archive"
+    try:
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        dest = archive_dir / path.name
+        if dest.exists():
+            ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            dest = archive_dir / f"{path.stem}.{ts}.md"
+        path.rename(dest)
+    except OSError:
+        return None
+    return dest
+
+
 def _archive_orphan_details(
     output_path: Path, step_id: int
 ) -> list[Path]:
@@ -6975,24 +7005,13 @@ def _archive_orphan_details(
     plan_dir = output_path.parent
     if not plan_dir.is_dir():
         return []
-    archive_dir = plan_dir / "archive"
-    prefix = f"{step_id:02d}-"
     moved: list[Path] = []
-    for sibling in plan_dir.glob(f"{prefix}*.md"):
+    for sibling in plan_dir.glob(f"{step_id:02d}-*.md"):
         if sibling.name == output_path.name:
             continue
-        if not sibling.is_file():
-            continue
-        try:
-            archive_dir.mkdir(parents=True, exist_ok=True)
-            dest = archive_dir / sibling.name
-            if dest.exists():
-                ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-                dest = archive_dir / f"{sibling.stem}.{ts}.md"
-            sibling.rename(dest)
+        dest = _archive_orphan_file(sibling)
+        if dest is not None:
             moved.append(dest)
-        except OSError:
-            continue
     return moved
 
 

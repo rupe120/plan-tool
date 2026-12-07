@@ -713,21 +713,6 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** `run-reconcile` report `20261206-151533` in the create
   publication lock plan details.
 
-### A split whose first replacement keeps the original title adopts the original body
-
-- **Symptom:** `split_step` authors each replacement with `force=False`, and an
-  unreferenced body at the replacement's canonical path is adopted instead of
-  rewritten. Reproduced 2026-12-07 with a throwaway test: a plan whose step 1
-  has a body, split into `["Mixed step", "Second half"]`, ends with step 1
-  pointing at the old body's text. The graceful-stop continuation can adopt it
-  the same way. Predates the graceful-stop plan.
-- **Scope for follow-up:** retire or archive the original body when the split
-  publishes, then cover a same-title replacement in `tests/test_detail.py` and
-  the split CLI tests.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Evidence:** `run-reconcile` report `20261207-032637` in the graceful-stop
-  plan details, step 6.
-
 ### Graceful stop: reported edge cases that were not reproduced
 
 - **Symptom:** three `reconcile-code` findings were set aside, none reproduced.
