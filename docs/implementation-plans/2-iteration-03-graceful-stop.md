@@ -3,7 +3,7 @@ format_version: 1
 title: Iteration 03 Graceful Stop
 intent: The operator or a headless caller can end a running `--iterate` loop cleanly,
   keeping its edits.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -185,7 +185,7 @@ steps:
   - 3
   - 6
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-headless-example-docs-iteration-md-that.md
-  status: current
+  status: done
   description: Add a headless example to docs/ITERATION.md that touches `.plan-tool/stop`
     and waits for the command to exit, using the existing headless form with --yes
     where applicable. Describe the supported commands, the announcement once the lock
