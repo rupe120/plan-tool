@@ -3,7 +3,7 @@ format_version: 1
 title: Iteration 05 Recurring Findings
 intent: The audit trend says which findings are new, recurring or resolved, and flags
   a blocking finding that keeps coming back.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -105,7 +105,7 @@ steps:
   depends_on_notes:
     3: The shipped text and JSON output supply the examples and field names.
   detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md
-  status: current
+  status: done
   description: Update the audit how-to's text example, outlook table, and JSON field
     reference to match the shipped output. Explain exact-ID matching, adjacent counted
     revisions, unavailable comparisons, the incomplete-evidence boundary and the skipped
