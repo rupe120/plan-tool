@@ -99,6 +99,7 @@ steps:
   - 1
   depends_on_notes:
     1: Supplies the new stop policy and bounded resume command.
+  detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/04-update-completeness-repair-loop-show.md
   description: Update the completeness repair loop to show an iteration number without
     a denominator when uncapped and to explain the lowest-count stall and bounded
     resume command. Keep conceptual sampling and --audit-passes, final disposition
