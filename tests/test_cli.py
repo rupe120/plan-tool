@@ -4847,7 +4847,7 @@ class TestIterateFlagsDetail:
                 )
             ]
 
-        def fake_tail(args, *, what: str, selection):
+        def fake_tail(args, *, what: str, selection, stop_request=None):
             tail["iterate"] = args.iterate
             tail["detail_only"] = args.detail_only
             tail["what"] = what
