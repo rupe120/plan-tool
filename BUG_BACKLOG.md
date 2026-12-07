@@ -816,6 +816,19 @@ Durable re-open conditions for retired items are recorded in
   whose survivor path another step names.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
+### Some review-walk dispatches mark a finding by the wrong outcome
+
+- **Symptom:** three cases found by code review, read from the code. A nested
+  detail-reconcile walk shares `WalkState`, so the outer finding is marked by the
+  last sub-finding's `apply_skip` / `apply_failed`. Failed or no-op `detail` and
+  `detail-reconcile` dispatches (`review_actions.py`), including the non-TTY "NOT
+  applied" branch, set neither flag and are recorded `applied`. A
+  `BLOCKED-STRUCTURAL` split that did land would be recorded `not-applied` (no
+  CLI caller passes `allow_split` today).
+- **Scope for follow-up:** set the flags from what actually landed on each branch,
+  and test each against the recorded annotation.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step

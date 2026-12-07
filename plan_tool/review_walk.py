@@ -821,11 +821,13 @@ def _auto_apply(
     """
     output_fn("  (apply-all) auto-applying")
     msg: Optional[str] = None
+    # Reset for every finding, dispatchable or not: a previous one's outcome
+    # must not decide this one's mark.
+    state.apply_skip = False
+    state.apply_failed = False
     if action_fn is not None and is_dispatchable(
         rec, extra_apply_sources=extra_apply_sources
     ):
-        state.apply_skip = False
-        state.apply_failed = False
         try:
             msg = action_fn(rec)
         except (DetailFormatError, UnsupportedPlanFormatVersionError):
