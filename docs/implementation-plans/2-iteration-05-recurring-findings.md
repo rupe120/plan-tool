@@ -20,6 +20,7 @@ steps:
   - tests/test_convergence_diagnosis.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md
   status: current
   description: 'Extend the existing iteration-02 trend in build_audit_trend. Use three
     counted revisions at the same stage as the proof: keep one blocking finding ID
@@ -27,15 +28,18 @@ steps:
     ID on the third. The third row reports one recurring and one resolved finding,
     and the outlook reads recurring. Compare adjacent counted results by their stored
     Recommendation.id and count each ID once per change category. Treat the first
-    usable counted row as the baseline with its open IDs marked new. Rows without usable findings evidence cannot establish a comparison, and an incomplete or budget-limited result on either side of a comparison can neither resolve an ID nor establish one as new; both counts read unavailable for it. Preserve revision selection and counted-revision
-    totals. Use is_blocking_finding with classify_finding_domain and require the same
-    ID to be open and blocking in each of the last three counted results. Keep converged
-    first, then recurring, then too-early and open. Add unit tests for the proof,
-    equal severity totals with changing IDs, the bare and detail blocking bars, incomplete
-    and budget-limited evidence, and outlook precedence. The trend builder already
-    has the findings and stage it needs, so this adds only derived trend fields and
-    uses the existing IDs, history loader, and blocking rule directly. No new runtime
-    dependency is needed.'
+    usable counted row as the baseline with its open IDs marked new. Rows without
+    usable findings evidence cannot establish a comparison, and an incomplete or budget-limited
+    result on either side of a comparison can neither resolve an ID nor establish
+    one as new; both counts read unavailable for it. Preserve revision selection and
+    counted-revision totals. Use is_blocking_finding with classify_finding_domain
+    and require the same ID to be open and blocking in each of the last three counted
+    results. Keep converged first, then recurring, then too-early and open. Add unit
+    tests for the proof, equal severity totals with changing IDs, the bare and detail
+    blocking bars, incomplete and budget-limited evidence, and outlook precedence.
+    The trend builder already has the findings and stage it needs, so this adds only
+    derived trend fields and uses the existing IDs, history loader, and blocking rule
+    directly. No new runtime dependency is needed.'
 - id: 2
   intent: Keep a deliberate decline closed when the same finding returns in the trend.
   files:
@@ -51,13 +55,16 @@ steps:
   description: Carry deliberate declines forward by exact ID within the same stage's
     trend history. Reuse _is_decline_close to recognize the saved decision, then use
     it when calculating later open findings, change counts, and the recurring outlook.
-    A decline in a report still on disk applies even if a newer final for that revision omits the annotation, from that report's creation time forward, with no decision time stored, so a decline added later to an earlier report also covers an older final replayed by an audit-only run; a decline whose report was replaced is still counted by the invocation that replaces it and not by the next.
-    The existing _is_resolved_in_run helper handles one report and also recognizes
-    applied findings, so using its result as a lasting closure would suppress IDs
-    that can legitimately return. Add unit tests for a declined ID returning, a decline
-    on a superseded final, an applied ID returning, a drift skip, and stage isolation.
-    Keep the carry-forward in memory and leave saved annotations, advisory matching,
-    and audit decisions alone.
+    A decline in a report still on disk applies even if a newer final for that revision
+    omits the annotation, from that report's creation time forward, with no decision
+    time stored, so a decline added later to an earlier report also covers an older
+    final replayed by an audit-only run; a decline whose report was replaced is still
+    counted by the invocation that replaces it and not by the next. The existing _is_resolved_in_run
+    helper handles one report and also recognizes applied findings, so using its result
+    as a lasting closure would suppress IDs that can legitimately return. Add unit
+    tests for a declined ID returning, a decline on a superseded final, an applied
+    ID returning, a drift skip, and stage isolation. Keep the carry-forward in memory
+    and leave saved annotations, advisory matching, and audit decisions alone.
 - id: 3
   intent: Make finding movement and persistent blockers visible in the audit result.
   files:
@@ -95,8 +102,12 @@ steps:
   description: Update the audit how-to's text example, outlook table, and JSON field
     reference to match the shipped output. Explain exact-ID matching, adjacent counted
     revisions, unavailable comparisons, the incomplete and budget-limited resolution
-    boundary, and how a decline affects only the trend. Say that a decline is read from reports still on disk and applies from its report's creation time, and that new and resolved read unavailable when either result in a comparison is incomplete. Note that an ID change can make a finding read as new and that ID reuse can make different findings read as recurring. Add the changelog fragment and verify the example and field descriptions
-    against the CLI test output.
+    boundary, and how a decline affects only the trend. Say that a decline is read
+    from reports still on disk and applies from its report's creation time, and that
+    new and resolved read unavailable when either result in a comparison is incomplete.
+    Note that an ID change can make a finding read as new and that ID reuse can make
+    different findings read as recurring. Add the changelog fragment and verify the
+    example and field descriptions against the CLI test output.
 ---
 # Iteration 05 Recurring Findings
 
