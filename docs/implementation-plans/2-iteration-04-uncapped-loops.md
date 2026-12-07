@@ -125,6 +125,7 @@ steps:
   - 2
   - 3
   - 4
+  detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/05-make-new-budget-default-create-detail.md
   description: Make the new budget the default for create, detail --iterate, completeness-audit
     --iterate, split, and merge at their existing CLI budget boundaries. Update both
     argument parent groups to explain the optional cap and the lowest-count stall
