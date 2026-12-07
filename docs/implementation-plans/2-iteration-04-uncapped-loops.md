@@ -160,6 +160,7 @@ steps:
   depends_on_notes:
     5: Provides the final parser defaults and help text used to regenerate the reference
       pages.
+  detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/06-update-live-guides-regenerate-five-cli.md
   description: Update the live guides and regenerate the five CLI reference pages
     from argparse. Explain the absent default cap, no complexity scaling, the two-round
     lowest-count stall rule, and the loss of that guarantee with --max-stall-rounds
