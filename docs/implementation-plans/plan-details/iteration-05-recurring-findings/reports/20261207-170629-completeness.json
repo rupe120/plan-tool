@@ -1,0 +1,176 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-05-recurring-findings",
+  "plan_path": "docs/implementation-plans/2-iteration-05-recurring-findings.md",
+  "created_at": "2026-12-07T17:06:29Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "1d9b6d0a5878c8f8ce4ebbc5ac64aa1bcf2b177d39e0c02514530e88571d242a",
+  "code_fingerprint": {
+    "docs/how-to/pipeline/audit.md": "b72e601b63efe29fd2f89970ab2dad2d7178122d06340869420892db5e4d0088",
+    "plan_tool/cli/completeness_phases.py": "e8b948828722d74717657d58be91a50b5f6078419cdd6c4f8e786701b045f1d5",
+    "plan_tool/convergence_diagnosis.py": "2c7cbea4d6184e1a861592d54ed8f4643c6e38c2602669e3ef4682dce3fce755",
+    "tests/cli/test_completeness_cmd.py": "ea13e805a46707ec8ffe4093b99c1a21a0434d93c764a6461cf1c9edc7a5a080",
+    "tests/test_convergence_diagnosis.py": "6ea163dceccc10d4d1592ce7f70bc8429fec20bbe88729e7fbe021b6d4218575"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md": "89a99b35038a4bb8e478aeddf7c6a4326e66a06bbc4b3c1dd2db486b7db1c01d",
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md": "b762fe363c05a367eddf245fb4fcb6a5f64ba4eb5593c98b5f25dfe33e9502e1",
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/03-show-three-change-counts-existing.md": "0d9ed240e08012efcce604e91c7261fd9317ad2d98581237507932278accdc08",
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md": "fa7b9f7495add05acfd81578010b7da950b4c7908b23df1e48401512b9da081c"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 05 Recurring Findings\n\n`iteration-05-recurring-findings` \u00b7 generated 2026-12-07T17:06:28Z \u00b7 mode: iterate \u00b7 round 3 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `a943e029e4c376b2324cffa1dce6f61691c076d7a1c238079762241e09f7943e`\n- **Detail bundle digest:** `28f4fa14b861d29d03a2dcd7f1cdba13408e6201752acc47fa14cc357a25d380`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 2 (0 missing-concept-link, 2 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 4 (+0 vs. first audit)\n- **Detail-bundle size:** 39006 bytes (+39006 vs. first audit)\n- **Keystone fan-out:** 0.33\n- **Satellite ratio:** 0.25\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- HIGH `[counted-comparison-eligibility]` [confidence: limited]: Budget-limited audits cannot supply the mixed-availability comparison required by step 3 (Show finding changes in the completeness-audit trend). Step 1 (Track finding IDs across counted audit revisions), Implementation and Tests, says \u201cUncounted rows do not participate,\u201d while step 3\u2019s Tests require \u201ca comparison with usable shared findings but unavailable new and resolved counts.\u201d At HEAD, `completeness_cmd.py:classify_qualified_audit_result` leaves budget-limited and nonqualifying samples unconfirmed, and `convergence_diagnosis.py:_audit_trend_row` counts only confirmed revisions. A budget-limited middle revision with observed findings therefore gets skipped between two complete counted revisions. A counted saved row with missing sample metadata can block a comparison, but it supplies no finding set for the mixed-availability proof. This leaves Architecture\u2019s comparison rule, step 1\u2019s endpoint and baseline tests, step 3\u2019s CLI parity test, and step 4 (Document recurring findings in the audit trend), Implementation and Acceptance criteria, describing behavior that the ordinary CLI path cannot demonstrate.\n  - Fix: Preserve the existing counted-revision rule and make Architecture and steps 1, 3, and 4 explicit about which displayed rows can supply comparisons, when an uncounted budget-limited row is skipped, and which evidence the CLI can actually use to prove unavailable counts.\n- MEDIUM `[decline-replay-cutoff]` [confidence: limited]: An audit-only replay with an invalid report timestamp has no defined decline cutoff. Step 2 (Carry deliberate declines forward by exact finding ID), Implementation and Tests, requires using the replayed report\u2019s `created_at`, and Architecture and step 4 (Document recurring findings in the audit trend), Implementation and Acceptance criteria, describe the same time boundary. At HEAD, `review_persistence.py:load_review` requires a string without validating it as a timestamp, while `completeness_cmd.py:finalize_completeness_run` takes replay evidence directly from the selected report, bypassing the timestamp filter in `convergence_diagnosis.py:load_audit_trend_history`. The design leaves open whether an untimed replay inherits later declines or keeps the ID open. That choice can change the counts and outlook in both step 3 output formats.\n  - Fix: Specify that replay evidence with no valid creation time uses only its own saved dispositions, without applying time-bounded declines from other reports, and cover that case in step 2\u2019s replay test and step 4\u2019s guide.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[step1-granularity-merge-2ca8604e]` [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/convergence_diagnosis.py', 'tests/test_convergence_diagnosis.py']).\n\n## Deferred \u2014 structural diagnostics (resolve directly)\n\n_Structural diagnostics. `apply_finding` edits plan/detail prose; it cannot create a file, rewrite `step.files`, author a missing detail file, or write lessons \u2014 so dispatching these only returns NOT-APPLICABLE. Resolve them directly (fix the declared path, run `plan-tool detail`, author the lessons file)._\n\n- MEDIUM `[data-contract-input-recommendation-id]` [confidence: limited]: docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md:## Input cites `Recommendation.id`, but `Recommendation.id` lacks a matching HEAD code-location anchor.\n- MEDIUM `[data-contract-input-savedreview-annotations]` [confidence: limited]: docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md:## Input cites `SavedReview.annotations`, but `SavedReview.annotations` lacks a matching HEAD code-location anchor.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- Resolve 2 structural diagnostic(s) directly:\n    \u2022 Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.\n    \u2022 Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.\n- `plan-tool completeness-audit iteration-05-recurring-findings --iterate` \u2014 4 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 05 Recurring Findings\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `a943e029e4c376b2324cffa1dce6f61691c076d7a1c238079762241e09f7943e`\n- **Detail bundle digest:** `28f4fa14b861d29d03a2dcd7f1cdba13408e6201752acc47fa14cc357a25d380`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Data contract\n\n_Persisted data shapes in code and `DATA_CONTRACT.md` have drifted. Update the named contract section before treating the plan as complete._\n\n- MEDIUM `[data-contract-input-recommendation-id]` [confidence: limited]: docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md:## Input cites `Recommendation.id`, but `Recommendation.id` lacks a matching HEAD code-location anchor.\n- MEDIUM `[data-contract-input-savedreview-annotations]` [confidence: limited]: docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md:## Input cites `SavedReview.annotations`, but `SavedReview.annotations` lacks a matching HEAD code-location anchor.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/convergence_diagnosis.py', 'tests/test_convergence_diagnosis.py']).\n\n### Suggested next steps\n\n- `plan-tool reconcile-plan-walk iteration-05-recurring-findings` \u2014 interactively review the finding(s) the iterate loop left open.\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit iteration-05-recurring-findings --iterate` \u2014 4 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-6acc4c63",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Budget-limited audits cannot supply the mixed-availability comparison required by step 3 (Show finding changes in the co",
+      "body": "Budget-limited audits cannot supply the mixed-availability comparison required by step 3 (Show finding changes in the completeness-audit trend). Step 1 (Track finding IDs across counted audit revisions), Implementation and Tests, says \u201cUncounted rows do not participate,\u201d while step 3\u2019s Tests require \u201ca comparison with usable shared findings but unavailable new and resolved counts.\u201d At HEAD, `completeness_cmd.py:classify_qualified_audit_result` leaves budget-limited and nonqualifying samples unconfirmed, and `convergence_diagnosis.py:_audit_trend_row` counts only confirmed revisions. A budget-limited middle revision with observed findings therefore gets skipped between two complete counted revisions. A counted saved row with missing sample metadata can block a comparison, but it supplies no finding set for the mixed-availability proof. This leaves Architecture\u2019s comparison rule, step 1\u2019s endpoint and baseline tests, step 3\u2019s CLI parity test, and step 4 (Document recurring findings in the audit trend), Implementation and Acceptance criteria, describing behavior that the ordinary CLI path cannot demonstrate.",
+      "suggested_action": "Preserve the existing counted-revision rule and make Architecture and steps 1, 3, and 4 explicit about which displayed rows can supply comparisons, when an uncounted budget-limited row is skipped, and which evidence the CLI can actually use to prove unavailable counts.",
+      "impact": "high",
+      "complexity": "medium",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "counted-comparison-eligibility",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-f0f1e307",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "An audit-only replay with an invalid report timestamp has no defined decline cutoff. Step 2 (Carry deliberate declines f",
+      "body": "An audit-only replay with an invalid report timestamp has no defined decline cutoff. Step 2 (Carry deliberate declines forward by exact finding ID), Implementation and Tests, requires using the replayed report\u2019s `created_at`, and Architecture and step 4 (Document recurring findings in the audit trend), Implementation and Acceptance criteria, describe the same time boundary. At HEAD, `review_persistence.py:load_review` requires a string without validating it as a timestamp, while `completeness_cmd.py:finalize_completeness_run` takes replay evidence directly from the selected report, bypassing the timestamp filter in `convergence_diagnosis.py:load_audit_trend_history`. The design leaves open whether an untimed replay inherits later declines or keeps the ID open. That choice can change the counts and outlook in both step 3 output formats.",
+      "suggested_action": "Specify that replay evidence with no valid creation time uses only its own saved dispositions, without applying time-bounded declines from other reports, and cover that case in step 2\u2019s replay test and step 4\u2019s guide.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "decline-replay-cutoff",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step1-data-contract-0c6d8ed6",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 1,
+      "title": "Stale Input contract reference `Recommendation.id`",
+      "body": "docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md:## Input cites `Recommendation.id`, but `Recommendation.id` lacks a matching HEAD code-location anchor.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-recommendation-id",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step2-data-contract-c3f2409b",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 2,
+      "title": "Stale Input contract reference `SavedReview.annotations`",
+      "body": "docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md:## Input cites `SavedReview.annotations`, but `SavedReview.annotations` lacks a matching HEAD code-location anchor.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-savedreview-annotations",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "a943e029e4c376b2324cffa1dce6f61691c076d7a1c238079762241e09f7943e",
+      "detail_bundle_digest": "28f4fa14b861d29d03a2dcd7f1cdba13408e6201752acc47fa14cc357a25d380",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md",
+          "state": "present",
+          "digest": "89a99b35038a4bb8e478aeddf7c6a4326e66a06bbc4b3c1dd2db486b7db1c01d"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md",
+          "state": "present",
+          "digest": "b762fe363c05a367eddf245fb4fcb6a5f64ba4eb5593c98b5f25dfe33e9502e1"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/03-show-three-change-counts-existing.md",
+          "state": "present",
+          "digest": "0d9ed240e08012efcce604e91c7261fd9317ad2d98581237507932278accdc08"
+        },
+        {
+          "step_id": 4,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md",
+          "state": "present",
+          "digest": "fa7b9f7495add05acfd81578010b7da950b4c7908b23df1e48401512b9da081c"
+        }
+      ],
+      "source_seed_digest": "04ac76645ffa44a3027e5d2d704d2ffaf3b45d306c48fe9e74c7c2ba73d0548d",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 4,
+    "detail_bundle_bytes": 39006,
+    "keystone_fan_out": 0.3333333333333333,
+    "satellite_ratio": 0.25,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}

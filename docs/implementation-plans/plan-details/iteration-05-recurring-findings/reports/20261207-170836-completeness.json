@@ -1,0 +1,140 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-05-recurring-findings",
+  "plan_path": "docs/implementation-plans/2-iteration-05-recurring-findings.md",
+  "created_at": "2026-12-07T17:08:36Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "22b92eaf88c8b0b06a3f2a2e4d3a826eaaa1165fc2ddab887303448c12e911ca",
+  "code_fingerprint": {
+    "docs/how-to/pipeline/audit.md": "b72e601b63efe29fd2f89970ab2dad2d7178122d06340869420892db5e4d0088",
+    "plan_tool/cli/completeness_phases.py": "e8b948828722d74717657d58be91a50b5f6078419cdd6c4f8e786701b045f1d5",
+    "plan_tool/convergence_diagnosis.py": "2c7cbea4d6184e1a861592d54ed8f4643c6e38c2602669e3ef4682dce3fce755",
+    "tests/cli/test_completeness_cmd.py": "ea13e805a46707ec8ffe4093b99c1a21a0434d93c764a6461cf1c9edc7a5a080",
+    "tests/test_convergence_diagnosis.py": "6ea163dceccc10d4d1592ce7f70bc8429fec20bbe88729e7fbe021b6d4218575"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md": "bb1ea55f6647e7b2e4f33100bf3ee272253ce1f71d851f775600312d7c902ea4",
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md": "986c3a45a974203d2f482f75bf31ed1c03dd8122c954d00c4a24b2aa6dda717e",
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/03-show-three-change-counts-existing.md": "0d9ed240e08012efcce604e91c7261fd9317ad2d98581237507932278accdc08",
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md": "dca31428e86abb40ba1a34151de77413dab328e3df4156036ab39aebbc8b86e9"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 05 Recurring Findings\n\n`iteration-05-recurring-findings` \u00b7 generated 2026-12-07T17:08:35Z \u00b7 mode: iterate \u00b7 round 4 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `40eb3b2be394f920426288efc356d11596a5c836ea54f4e3fe4eb8493932d84a`\n- **Detail bundle digest:** `1ec74e06cd59f529a3d87d13e5ce277d0e5f89d905eae07f7a046377a5b49753`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 4 (+0 vs. first audit)\n- **Detail-bundle size:** 39787 bytes (+39787 vs. first audit)\n- **Keystone fan-out:** 0.33\n- **Satellite ratio:** 0.25\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[counted-comparison-eligibility]` [confidence: limited]: Budget-limited saved results have conflicting eligibility rules. Architecture says \u201cA budget-limited or unconfirmed result is not a counted row and is skipped,\u201d while step 1 (Track finding IDs across counted audit revisions), Implementation, says \u201cKeep revision selection, row order, severity totals, and counted-revision totals as defined by the existing trend.\u201d At HEAD, `convergence_diagnosis.py:_audit_trend_row` derives `counted` from recorded qualification and `budget_limited` separately from coverage diagnostics. The audit guide\u2019s \u201cWhen counts are available\u201d section explicitly gives recorded qualification precedence when those fields disagree. A saved final marked `confirmed` with budget-limited diagnostics can therefore occupy a slot in the existing count, while step 1\u2019s Implementation, Tests, and Acceptance criteria and step 4\u2019s Implementation and Acceptance criteria require it to be skipped. That choice changes which rows supply movement counts and the three-result outlook. Step 3 (Show finding changes in the completeness-audit trend), Tests, also needs to name its mixed-availability fixture. `completeness_cmd.py:classify_qualified_audit_result` leaves a fresh run with nonqualifying coverage unconfirmed, while the existing missing-metadata replay fixture has no usable findings for that comparison.\n  - Fix: Keep recorded qualification authoritative for counted eligibility and use diagnostics to limit what a counted row can prove, then align Architecture and steps 1, 3, and 4 with that rule and use a readable saved final with confirmed qualification, a conforming pass, and incomplete diagnostics for the mixed-availability CLI proof.\n- MEDIUM `[replay-comparison-order]` [confidence: limited]: Audit-only replay can report a finding as new by comparing a newer saved result to an older one. `completeness_report.py:resolve_reusable_audit` supports pinning an older final when its audited revision matches the working tree, and `convergence_diagnosis.py:build_audit_trend` appends that replay as the current display row after retained history. Step 1 (Track finding IDs across counted audit revisions), Implementation, says \u201cNew IDs are open only in the later result, recurring IDs are open in both, and resolved IDs are open only in the earlier result,\u201d while step 2 (Carry deliberate declines forward by exact finding ID), Implementation, says \u201cA decline originating in Thursday\u2019s report cannot close that Wednesday replay, even though the current row appears last.\u201d With complete evidence, following display order makes the ID look new on Wednesday after its Thursday decline and can let Thursday contribute to the last-three outlook for the Wednesday replay. Architecture\u2019s adjacency and outlook rules and step 4\u2019s matching, row comparison, and outlook guidance leave the replay window unspecified.\n  - Fix: Keep the replay row last in the display and define its comparison and recurrence window using counted evidence through the replayed final\u2019s saved position, with explicit behavior for an untimed replay and a test and guide example covering a newer retained final.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[step1-granularity-merge-2ca8604e]` [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/convergence_diagnosis.py', 'tests/test_convergence_diagnosis.py']).\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit iteration-05-recurring-findings --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 05 Recurring Findings\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `40eb3b2be394f920426288efc356d11596a5c836ea54f4e3fe4eb8493932d84a`\n- **Detail bundle digest:** `1ec74e06cd59f529a3d87d13e5ce277d0e5f89d905eae07f7a046377a5b49753`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/convergence_diagnosis.py', 'tests/test_convergence_diagnosis.py']).\n\n### Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit iteration-05-recurring-findings --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-6acc4c63",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Budget-limited saved results have conflicting eligibility rules. Architecture says \u201cA budget-limited or unconfirmed resu",
+      "body": "Budget-limited saved results have conflicting eligibility rules. Architecture says \u201cA budget-limited or unconfirmed result is not a counted row and is skipped,\u201d while step 1 (Track finding IDs across counted audit revisions), Implementation, says \u201cKeep revision selection, row order, severity totals, and counted-revision totals as defined by the existing trend.\u201d At HEAD, `convergence_diagnosis.py:_audit_trend_row` derives `counted` from recorded qualification and `budget_limited` separately from coverage diagnostics. The audit guide\u2019s \u201cWhen counts are available\u201d section explicitly gives recorded qualification precedence when those fields disagree. A saved final marked `confirmed` with budget-limited diagnostics can therefore occupy a slot in the existing count, while step 1\u2019s Implementation, Tests, and Acceptance criteria and step 4\u2019s Implementation and Acceptance criteria require it to be skipped. That choice changes which rows supply movement counts and the three-result outlook. Step 3 (Show finding changes in the completeness-audit trend), Tests, also needs to name its mixed-availability fixture. `completeness_cmd.py:classify_qualified_audit_result` leaves a fresh run with nonqualifying coverage unconfirmed, while the existing missing-metadata replay fixture has no usable findings for that comparison.",
+      "suggested_action": "Keep recorded qualification authoritative for counted eligibility and use diagnostics to limit what a counted row can prove, then align Architecture and steps 1, 3, and 4 with that rule and use a readable saved final with confirmed qualification, a conforming pass, and incomplete diagnostics for the mixed-availability CLI proof.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "counted-comparison-eligibility",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-6beff6cf",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Audit-only replay can report a finding as new by comparing a newer saved result to an older one. `completeness_report.py",
+      "body": "Audit-only replay can report a finding as new by comparing a newer saved result to an older one. `completeness_report.py:resolve_reusable_audit` supports pinning an older final when its audited revision matches the working tree, and `convergence_diagnosis.py:build_audit_trend` appends that replay as the current display row after retained history. Step 1 (Track finding IDs across counted audit revisions), Implementation, says \u201cNew IDs are open only in the later result, recurring IDs are open in both, and resolved IDs are open only in the earlier result,\u201d while step 2 (Carry deliberate declines forward by exact finding ID), Implementation, says \u201cA decline originating in Thursday\u2019s report cannot close that Wednesday replay, even though the current row appears last.\u201d With complete evidence, following display order makes the ID look new on Wednesday after its Thursday decline and can let Thursday contribute to the last-three outlook for the Wednesday replay. Architecture\u2019s adjacency and outlook rules and step 4\u2019s matching, row comparison, and outlook guidance leave the replay window unspecified.",
+      "suggested_action": "Keep the replay row last in the display and define its comparison and recurrence window using counted evidence through the replayed final\u2019s saved position, with explicit behavior for an untimed replay and a test and guide example covering a newer retained final.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "replay-comparison-order",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "40eb3b2be394f920426288efc356d11596a5c836ea54f4e3fe4eb8493932d84a",
+      "detail_bundle_digest": "1ec74e06cd59f529a3d87d13e5ce277d0e5f89d905eae07f7a046377a5b49753",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md",
+          "state": "present",
+          "digest": "bb1ea55f6647e7b2e4f33100bf3ee272253ce1f71d851f775600312d7c902ea4"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md",
+          "state": "present",
+          "digest": "986c3a45a974203d2f482f75bf31ed1c03dd8122c954d00c4a24b2aa6dda717e"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/03-show-three-change-counts-existing.md",
+          "state": "present",
+          "digest": "0d9ed240e08012efcce604e91c7261fd9317ad2d98581237507932278accdc08"
+        },
+        {
+          "step_id": 4,
+          "resolution": "pointer",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md",
+          "state": "present",
+          "digest": "dca31428e86abb40ba1a34151de77413dab328e3df4156036ab39aebbc8b86e9"
+        }
+      ],
+      "source_seed_digest": "04ac76645ffa44a3027e5d2d704d2ffaf3b45d306c48fe9e74c7c2ba73d0548d",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 4,
+    "detail_bundle_bytes": 39787,
+    "keystone_fan_out": 0.3333333333333333,
+    "satellite_ratio": 0.25,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}

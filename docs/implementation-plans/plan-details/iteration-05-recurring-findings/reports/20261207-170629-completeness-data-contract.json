@@ -1,0 +1,28 @@
+{
+  "kind": "data-contract",
+  "payloads": {
+    "step1-data-contract-0c6d8ed6": {
+      "code_anchor": null,
+      "field_or_key": "id",
+      "location": "docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": "Recommendation",
+      "path": "docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md",
+      "reason": "`Recommendation.id` lacks a matching HEAD code-location anchor",
+      "step_id": 1,
+      "target": "plan-detail"
+    },
+    "step2-data-contract-c3f2409b": {
+      "code_anchor": null,
+      "field_or_key": "annotations",
+      "location": "docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": "SavedReview",
+      "path": "docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md",
+      "reason": "`SavedReview.annotations` lacks a matching HEAD code-location anchor",
+      "step_id": 2,
+      "target": "plan-detail"
+    }
+  },
+  "review_id": "20261207-170629-completeness"
+}

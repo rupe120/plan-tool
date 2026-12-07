@@ -1,0 +1,144 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-05-recurring-findings",
+  "plan_path": "docs/implementation-plans/2-iteration-05-recurring-findings.md",
+  "created_at": "2026-12-07T16:59:17Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "82a266f5ee4cf91d6e51b5f829f4dca0325f90868e96156689f1cfeef3b289c9",
+  "code_fingerprint": {
+    "docs/how-to/pipeline/audit.md": "b72e601b63efe29fd2f89970ab2dad2d7178122d06340869420892db5e4d0088",
+    "plan_tool/cli/completeness_phases.py": "e8b948828722d74717657d58be91a50b5f6078419cdd6c4f8e786701b045f1d5",
+    "plan_tool/convergence_diagnosis.py": "2c7cbea4d6184e1a861592d54ed8f4643c6e38c2602669e3ef4682dce3fce755",
+    "tests/cli/test_completeness_cmd.py": "ea13e805a46707ec8ffe4093b99c1a21a0434d93c764a6461cf1c9edc7a5a080",
+    "tests/test_convergence_diagnosis.py": "6ea163dceccc10d4d1592ce7f70bc8429fec20bbe88729e7fbe021b6d4218575"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md": "849864f6ead6fe8392056df19e400a9ce3bb3490dafe260ee956e1eea454e2c9",
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md": "2c5e0cb282737d4728682f5ceaa12256b32df0718e3e00831817eda2e3663666",
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/03-show-three-change-counts-existing.md": "1659d8c32a7097be39246f5690da6253c702a3a1e176e6a23c3c8a3a7b3ab893",
+    "docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md": "9086a056b741c5a42efcedfa07ced3cb658b0421f3d27c86a79202fcf43c1909"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 05 Recurring Findings\n\n`iteration-05-recurring-findings` \u00b7 generated 2026-12-07T16:59:17Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 3\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk iteration-05-recurring-findings  # optional interactive review of the saved findings\n\n- HIGH `[decline-evidence-retention]` [confidence: limited]: Decline carry-forward can forget a decision after the report containing it is replaced. Architecture says \u201cA finding declined in an earlier report stays closed when the same id returns.\u201d Step 2 (`Carry deliberate declines forward by exact ID within the same stage's trend history`) says \u201cAn earlier decline still applies if a newer final represents that revision and omits the annotation.\u201d Step 3 (`Show the three change counts in the existing completeness-audit text trend`) also says \u201cPreserve the existing report and sidecar writes and any replacement of their contents.\u201d\n  ```\n  Keep the carry-forward in memory and leave saved annotations, advisory matching, and audit decisions alone.\n  ```\n  `review_persistence.py:_timestamp_filename` and `save_review` allow completeness finals for the same plan and second to replace the same sidecar. `completeness_report.py:write_completeness_report` writes an ordinary final without annotations. `cli/completeness_cmd.py:finalize_completeness_run` can read the decline before the replacement, but `convergence_diagnosis.py:load_audit_trend_history` has no source for it on the next invocation. Step 4 (`Update the audit how-to's text example, outlook table, and JSON field reference`) inherits the same limit when it describes decline carry-forward.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): The plan promises that a decline stays closed across audits even though ordinary report replacement can erase the only record of the decision.\n  - Fix: Resolve the scope conflict across Architecture and steps 2\u20134 by stating whether carry-forward requires a still-readable decision record or must survive its replacement, and make the verification and documentation match that decision.\n- MEDIUM `[decline-effective-order]` [confidence: limited]: Decline carry-forward leaves the effective time of a replayed row undecided. Step 2 (`Carry deliberate declines forward by exact ID within the same stage's trend history`) states:\n  ```\n  Apply the decline only from its recorded point forward.\n  ```\n  `convergence_diagnosis.py:build_audit_trend` displays the current row last, while `cli/completeness_cmd.py:finalize_completeness_run` can fill that row from an older saved final on audit-only replay. A decline recorded after that final can therefore close the replayed finding if \u201cforward\u201d follows display order, or leave it open if \u201cforward\u201d follows the saved evidence time. That choice affects Architecture\u2019s carry-forward rule, step 1 (`Extend the existing iteration-02 trend in build_audit_trend`) change counts and recurrence, step 3 (`Show the three change counts in the existing completeness-audit text trend`) output, and step 4 (`Update the audit how-to's text example, outlook table, and JSON field reference`) guidance.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): The trend needs one rule for whether an older audit replay reflects decline decisions made after the evidence it displays.\n  - Fix: Define the decline cutoff for an audit-only replay, including how a replayed final relates to declines saved after it, and use that rule consistently in change counts, recurrence, and operator guidance.\n- MEDIUM `[new-finding-evidence]` [confidence: limited]: The meaning of `new` is undecided when the preceding counted result has usable but incomplete evidence. Step 1 (`Extend the existing iteration-02 trend in build_audit_trend`) states:\n  ```\n  Rows without usable findings evidence cannot establish a comparison, and incomplete or budget-limited results cannot resolve an ID.\n  ```\n  `convergence_diagnosis.py:_audit_trend_row` allows a row to be counted and show findings while marked incomplete. If that row omits an ID seen on the next counted row, the Architecture\u2019s adjacent comparison can label the ID new based on the observed sets or leave newness unavailable because the earlier omission is inconclusive. The Acceptance criteria promise the count, step 3 (`Show the three change counts in the existing completeness-audit text trend`) distinguishes unavailable from zero, and step 4 (`Update the audit how-to's text example, outlook table, and JSON field reference`) explains how to read it.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Readers need to know whether `new` reports a change in observed findings or requires reliable evidence that the finding was absent from the preceding revision.\n  - Fix: Define whether omission from an incomplete or budget-limited predecessor can establish `new`, and apply that definition to the count, its unavailable state, and the operator example.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[step1-granularity-merge-2ca8604e]` [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/convergence_diagnosis.py', 'tests/test_convergence_diagnosis.py']).\n\n## Suggested next steps\n\n- `plan-tool completeness-audit iteration-05-recurring-findings --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 05 Recurring Findings\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 4 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/convergence_diagnosis.py', 'tests/test_convergence_diagnosis.py']).\n\n### Suggested next steps\n\n- `plan-tool completeness-audit iteration-05-recurring-findings --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-26a451bc",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Decline carry-forward can forget a decision after the report containing it is replaced. Architecture says \u201cA finding dec",
+      "body": "Decline carry-forward can forget a decision after the report containing it is replaced. Architecture says \u201cA finding declined in an earlier report stays closed when the same id returns.\u201d Step 2 (`Carry deliberate declines forward by exact ID within the same stage's trend history`) says \u201cAn earlier decline still applies if a newer final represents that revision and omits the annotation.\u201d Step 3 (`Show the three change counts in the existing completeness-audit text trend`) also says \u201cPreserve the existing report and sidecar writes and any replacement of their contents.\u201d\n  ```\n  Keep the carry-forward in memory and leave saved annotations, advisory matching, and audit decisions alone.\n  ```\n  `review_persistence.py:_timestamp_filename` and `save_review` allow completeness finals for the same plan and second to replace the same sidecar. `completeness_report.py:write_completeness_report` writes an ordinary final without annotations. `cli/completeness_cmd.py:finalize_completeness_run` can read the decline before the replacement, but `convergence_diagnosis.py:load_audit_trend_history` has no source for it on the next invocation. Step 4 (`Update the audit how-to's text example, outlook table, and JSON field reference`) inherits the same limit when it describes decline carry-forward.",
+      "suggested_action": "Resolve the scope conflict across Architecture and steps 2\u20134 by stating whether carry-forward requires a still-readable decision record or must survive its replacement, and make the verification and documentation match that decision.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "decline-evidence-retention",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "The plan promises that a decline stays closed across audits even though ordinary report replacement can erase the only record of the decision."
+    },
+    {
+      "id": "plan-plan-correctness-126db10f",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Decline carry-forward leaves the effective time of a replayed row undecided. Step 2 (`Carry deliberate declines forward ",
+      "body": "Decline carry-forward leaves the effective time of a replayed row undecided. Step 2 (`Carry deliberate declines forward by exact ID within the same stage's trend history`) states:\n  ```\n  Apply the decline only from its recorded point forward.\n  ```\n  `convergence_diagnosis.py:build_audit_trend` displays the current row last, while `cli/completeness_cmd.py:finalize_completeness_run` can fill that row from an older saved final on audit-only replay. A decline recorded after that final can therefore close the replayed finding if \u201cforward\u201d follows display order, or leave it open if \u201cforward\u201d follows the saved evidence time. That choice affects Architecture\u2019s carry-forward rule, step 1 (`Extend the existing iteration-02 trend in build_audit_trend`) change counts and recurrence, step 3 (`Show the three change counts in the existing completeness-audit text trend`) output, and step 4 (`Update the audit how-to's text example, outlook table, and JSON field reference`) guidance.",
+      "suggested_action": "Define the decline cutoff for an audit-only replay, including how a replayed final relates to declines saved after it, and use that rule consistently in change counts, recurrence, and operator guidance.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "decline-effective-order",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "The trend needs one rule for whether an older audit replay reflects decline decisions made after the evidence it displays."
+    },
+    {
+      "id": "plan-plan-correctness-d4b61e52",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The meaning of `new` is undecided when the preceding counted result has usable but incomplete evidence. Step 1 (`Extend ",
+      "body": "The meaning of `new` is undecided when the preceding counted result has usable but incomplete evidence. Step 1 (`Extend the existing iteration-02 trend in build_audit_trend`) states:\n  ```\n  Rows without usable findings evidence cannot establish a comparison, and incomplete or budget-limited results cannot resolve an ID.\n  ```\n  `convergence_diagnosis.py:_audit_trend_row` allows a row to be counted and show findings while marked incomplete. If that row omits an ID seen on the next counted row, the Architecture\u2019s adjacent comparison can label the ID new based on the observed sets or leave newness unavailable because the earlier omission is inconclusive. The Acceptance criteria promise the count, step 3 (`Show the three change counts in the existing completeness-audit text trend`) distinguishes unavailable from zero, and step 4 (`Update the audit how-to's text example, outlook table, and JSON field reference`) explains how to read it.",
+      "suggested_action": "Define whether omission from an incomplete or budget-limited predecessor can establish `new`, and apply that definition to the count, its unavailable state, and the operator example.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "new-finding-evidence",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "Readers need to know whether `new` reports a change in observed findings or requires reliable evidence that the finding was absent from the preceding revision."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "82a266f5ee4cf91d6e51b5f829f4dca0325f90868e96156689f1cfeef3b289c9",
+    "detail_bundle_digest": "dadaf0f7c714566e75f9c7c1793cc485b2a7e2cb3d4b5755996eda8703f6b12c",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 3,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/03-show-three-change-counts-existing.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 4,
+        "resolution": "canonical",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "04ac76645ffa44a3027e5d2d704d2ffaf3b45d306c48fe9e74c7c2ba73d0548d",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}
