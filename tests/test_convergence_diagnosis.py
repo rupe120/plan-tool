@@ -4091,6 +4091,26 @@ def test_three_counted_revisions_report_recurring_and_resolved_ids(tmp_path, hea
     assert trend.outlook == outlook
 
 
+@pytest.mark.parametrize("with_real_blocker, outlook", [(False, "open"), (True, "recurring")])
+def test_an_advisory_mixed_step_split_never_makes_recurring(tmp_path, with_real_blocker, outlook):
+    # The audit gate keeps medium granularity-split findings advisory, so one that
+    # stays open across three counted results is not a persistent blocker; a real
+    # blocker beside it still is.
+    import dataclasses
+
+    from plan_tool.granularity import GRANULARITY_SPLIT_SOURCE
+
+    split = dataclasses.replace(_correctness_rec("split"), source=GRANULARITY_SPLIT_SOURCE)
+    findings = [split, _correctness_rec("real")] if with_real_blocker else [split]
+    _save_trend(tmp_path, 1, _trend_evidence(findings=findings))
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=findings))
+
+    trend = _trend(tmp_path, _trend_evidence("C", findings=findings))
+
+    assert trend.counted_revisions == 3
+    assert trend.outlook == outlook
+
+
 def test_equal_severity_totals_with_different_ids_report_turnover(tmp_path):
     for day, digest in enumerate("AB", 1):
         _save_trend(tmp_path, day, _trend_evidence(digest, findings=[_correctness_rec(digest)]))

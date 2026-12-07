@@ -689,9 +689,11 @@ outlook. The audit determines the report findings, current verdict, and
 | Outlook | When it appears |
 | --- | --- |
 | `converged` | The current headline is `clean` or `advisory-only`. |
-| `recurring` | Otherwise, the same ID is open and blocking under the stage's rules on each of the last three counted results. Each result must supply usable findings evidence. |
+| `recurring` | Otherwise, the same ID is open and blocking under the stage's rules on each of the last three counted results. Each result must supply usable findings evidence. It reads the trend's own finding set, so a medium mixed-step split (advisory at the gate) never counts as blocking, and a gate blocker outside that set (a missing intent, an orphaned deliverable, a suppression shape) cannot read as recurring. |
 | `too-early` | Otherwise, fewer than three revisions count. |
 | `open` | Otherwise, three or more revisions count. |
+
+`recurring` looks at the last three counted results only: a current result that is not counted (for example a budget-limited one) takes no part, so a blocker that was open on the last three counted results can still read `recurring` after a later uncounted result omits it. An audit-only replay of an older final uses history through its own position, so its streak can include a result the table does not display; the counted-revision total shows only the displayed rows.
 
 Follow the current audit verdict and its next-step guidance for every outlook.
 Retry after a transient stop or run a fresh audit when the verdict
