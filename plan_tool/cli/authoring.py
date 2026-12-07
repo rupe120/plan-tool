@@ -231,6 +231,7 @@ from plan_tool.branch_ownership import branch_owner
 from plan_tool.cli.gitcommit import (
     branch_exists,
     checkout_existing_branch,
+    restore_branch,
     create_and_checkout_branch,
     current_branch,
     default_branch,
@@ -641,11 +642,8 @@ def _create_branch_collision_gate(
         # The first switch already left ``invocation`` for ``base`` — restore
         # it so a failed create never strands the developer on the default
         # branch with no plan.
-        checkout_existing_branch(repo_root, invocation)  # best-effort
-        error(
-            f"{tail2 or f'failed to create branch {candidate}'}; "
-            f"restored branch {invocation}"
-        )
+        restored = restore_branch(repo_root, invocation)
+        error(f"{restored}\n{tail2 or f'failed to create branch {candidate}'}")
         return 1
 
     # Bind the new plan to its disambiguated branch so ``expected_branch`` /
@@ -676,12 +674,10 @@ def _rollback_branch_collision(args: argparse.Namespace, repo_root: Path) -> Non
         return
     invocation, slug, candidate = ctx
     clear_binding(repo_root, slug)
-    if invocation:
-        checkout_existing_branch(repo_root, invocation)  # best-effort
+    restored = restore_branch(repo_root, invocation)
     warn(
-        f"no plan was created; cleared binding {slug} and restored branch "
-        f"{invocation}; left empty branch {candidate} — remove it manually "
-        f"if unwanted."
+        f"no plan was created; cleared binding {slug}; left empty branch "
+        f"{candidate} — remove it manually if unwanted; {restored}"
     )
     # Consume the context so a retry / later path doesn't double-roll-back.
     args._branch_collision_rollback = None

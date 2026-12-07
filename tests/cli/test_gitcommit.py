@@ -1539,3 +1539,72 @@ def test_a_failed_git_add_does_not_leave_the_stop_request_staged(
     assert outcome.rc != 0 and not outcome.committed
     assert _git(tmp_path, "ls-files", "--", ".plan-tool/stop").stdout == b""
     assert request.read_text() == "stop\n"
+
+
+def _branch_tracking_a_file_ignored_elsewhere(root: Path) -> Path:
+    """Branch ``keep`` tracks ``notes.txt``; the current branch ignores a new one."""
+    _init_git_repo(root)
+    (root / "notes.txt").write_text("tracked\n")
+    _git(root, "add", "notes.txt")
+    _git(root, "commit", "-qm", "track notes")
+    _git(root, "branch", "keep")
+    _git(root, "rm", "-q", "notes.txt")
+    (root / ".gitignore").write_text("notes.txt\n")
+    _git(root, "add", ".gitignore")
+    _git(root, "commit", "-qm", "ignore notes")
+    notes = root / "notes.txt"
+    notes.write_text("only copy\n")
+    return notes
+
+
+def test_switching_back_never_overwrites_an_ignored_file(tmp_path: Path) -> None:
+    # A plain `git switch` replaces an ignored file when the target branch tracks
+    # that path; every switch the tool makes must refuse instead.
+    from plan_tool.cli.gitcommit import checkout_existing_branch
+
+    notes = _branch_tracking_a_file_ignored_elsewhere(tmp_path)
+    rc, tail = checkout_existing_branch(tmp_path, "keep")
+
+    assert rc != 0 and "notes.txt" in tail
+    assert notes.read_text() == "only copy\n"
+
+
+
+def test_restore_branch_reports_where_head_ended_up(tmp_path: Path) -> None:
+    # Every arm names the state the developer is actually left in.
+    from plan_tool.cli.gitcommit import current_branch, restore_branch
+
+    notes = _branch_tracking_a_file_ignored_elsewhere(tmp_path)
+    start = current_branch(tmp_path)
+
+    assert restore_branch(tmp_path, start) == f"still on branch {start}"
+    refused = restore_branch(tmp_path, "keep")
+    assert refused.startswith(f"could not restore branch keep; now on {start}: ")
+    assert notes.read_text() == "only copy\n"
+
+    detached = restore_branch(tmp_path, None)
+    assert detached.endswith(f"now on {start}") and "was detached" in detached
+
+    notes.unlink()
+    assert restore_branch(tmp_path, "keep") == "restored branch keep"
+    assert current_branch(tmp_path) == "keep"
+
+
+def test_restore_branch_reads_head_not_the_exit_code_when_a_hook_fails(tmp_path: Path) -> None:
+    # A failing post-checkout hook exits non-zero after HEAD already moved.
+    from plan_tool.cli.gitcommit import current_branch, restore_branch
+
+    _init_git_repo(tmp_path)
+    (tmp_path / "a.txt").write_text("a\n")
+    _git(tmp_path, "add", "a.txt")
+    _git(tmp_path, "commit", "-qm", "a")
+    _git(tmp_path, "branch", "keep")
+    hook = tmp_path / ".git" / "hooks" / "post-checkout"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+
+    phrase = restore_branch(tmp_path, "keep")
+
+    assert current_branch(tmp_path) == "keep"
+    assert phrase == "restored branch keep (git reported: git exit 1)"

@@ -688,20 +688,9 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** shared writer-lock audit on 2026-12-04, including
   `docs/implementation-plans/plan-details/shared-plan-writer-lock/reports/20261204-210009-completeness.md`.
 
-### Create's recovery branch switch overwrites ignored files
-
-- **Symptom:** when create leaves no plan after a branch-collision switch,
-  `_rollback_branch_collision` restores the original branch with a plain
-  `git switch`. Git overwrites an ignored file by default when the target
-  branch tracks that path. Reproduced 2026-12-05 in a throwaway repository.
-- **Scope for follow-up:** pass `--no-overwrite-ignore` on recovery switches,
-  report a refused restore as failed (the current warning claims success
-  without checking), and keep binding cleanup independent of it.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ### Create recovery does not verify what it cleaned up
 
-- **Symptom:** the same recovery path clears a branch binding by slug without
+- **Symptom:** create's no-plan recovery (`_rollback_branch_collision`) clears a branch binding by slug without
   checking that it still holds this run's value, and an interrupt between the
   exclusive open and the ownership record leaves an unreported empty stub and
   rolls back the binding. Both are from audit reading; neither is reproduced.
@@ -817,6 +806,25 @@ Durable re-open conditions for retired items are recorded in
   example a non-empty `halt_reason` or a distinct status), check every reader of
   the field and `DATA_CONTRACT.md`, and test a downgraded apply against the trend.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+
+### Branch-switch failure handling trusts Git's text and exit code
+
+- **Symptom:** several places read a switch's outcome from something other than where
+  HEAD ended up. `run --switch-branch` matches `already checked out` to print its
+  `worktree remove` guidance, but Git 2.42 and later say `is already used by
+  worktree at`, so the user gets the raw fatal; the same command returns 2 on a
+  failing `post-checkout` hook although HEAD moved; and the create branch gate
+  treats a non-zero switch to the default branch as "did not move", leaving the
+  developer there. `git switch -c` in the create gate and in the `attach-branch`
+  re-home has the same blind spot: a failing hook reports "not created" after the
+  branch exists and HEAD moved, so the new branch is never named (a later create
+  picks `-3`; a later attach never binds). Separately, a failed `attach-branch`
+  re-home from a detached HEAD names no starting commit. Found by code review; not
+  reproduced here.
+- **Scope for follow-up:** confirm the Git message on the installed version, decide
+  each outcome by `current_branch` (as `restore_branch` does), and record the
+  starting commit where HEAD was detached.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
 ## RISK
 

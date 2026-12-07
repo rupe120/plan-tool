@@ -628,21 +628,44 @@ def create_and_checkout_branch(repo_root: Path, name: str) -> "tuple[int, str]":
 
 
 def checkout_existing_branch(repo_root: Path, name: str) -> "tuple[int, str]":
-    """Switch to the existing branch ``name`` (plain ``git switch``).
+    """Switch to the existing branch ``name``, never overwriting ignored files.
 
+    Git replaces an ignored file by default when the target branch tracks that
+    path; ``--no-overwrite-ignore`` makes it refuse instead.
     Returns ``(rc, stderr-tail)`` and never raises. The switch verb, distinct
     from ``create_and_checkout_branch``'s create verb: the bound branch already
     exists when the run guard wants to switch to it, so ``switch -c`` would
     error "branch already exists".
     """
     proc = subprocess.run(
-        ["git", "switch", "--quiet", name],
+        ["git", "switch", "--quiet", "--no-overwrite-ignore", name],
         cwd=repo_root,
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
     )
     return proc.returncode, proc.stderr.strip()
+
+
+def restore_branch(repo_root: Path, name: "str | None") -> str:
+    """Best-effort return to ``name``; the phrase says where HEAD ended up.
+
+    Git's own output goes last, so a multi-line refusal never splits a sentence.
+    """
+    here = current_branch(repo_root)
+    if name is None:
+        return (
+            "no starting branch to restore (HEAD was detached); "
+            f"now on {here or 'a detached HEAD'}"
+        )
+    if here == name:
+        return f"still on branch {name}"
+    rc, tail = checkout_existing_branch(repo_root, name)
+    tail = tail or f"git exit {rc}"  # a silent hook still says why
+    now = current_branch(repo_root)
+    if now == name:  # a failing post-checkout hook exits non-zero after HEAD moved
+        return f"restored branch {name}" + (f" (git reported: {tail})" if rc else "")
+    return f"could not restore branch {name}; now on {now or 'a detached HEAD'}: {tail}"
 
 
 @dataclass(frozen=True)

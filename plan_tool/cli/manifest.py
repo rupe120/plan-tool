@@ -30,6 +30,7 @@ from plan_tool.cli.context import _load_context
 from plan_tool.cli.gitcommit import (
     branch_exists,
     checkout_existing_branch,
+    restore_branch,
     commit_all,
     create_and_checkout_branch,
     current_branch,
@@ -508,15 +509,12 @@ def cmd_attach_branch(args: argparse.Namespace) -> int:
         # The colliding name is a registered plan's convention name but not a
         # local branch — nothing to carry; create rehome from current HEAD.
         rc, tail = create_and_checkout_branch(ctx.repo_root, rehome)
-        tail = tail or f"no local {branch} to carry from"
 
     if rc != 0:
         # The ``elif`` create can fail after its switch already moved off
         # ``invocation``; best-effort-restore so the developer is never
         # stranded on the colliding branch. No binding persisted.
-        if invocation and invocation != current_branch(ctx.repo_root):
-            checkout_existing_branch(ctx.repo_root, invocation)
-        error(f"{tail}; restored branch {invocation}")
+        error(f"{restore_branch(ctx.repo_root, invocation)}\n{tail or f'git exit {rc}'}")
         return 2
 
     try:

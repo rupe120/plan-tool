@@ -669,6 +669,14 @@ class TestAttachBranch:
             "create_and_checkout_branch",
             lambda r, name: (1, "create failed"),
         )
+        # Stubbed here, not underneath: the helper resolves git itself, so an
+        # unstubbed call could switch the checkout the temp dir happens to sit in.
+        restored_to = []
+        monkeypatch.setattr(
+            manifest_mod,
+            "restore_branch",
+            lambda _root, name: restored_to.append(name) or f"restored branch {name}",
+        )
         set_b = _Recorder()
         monkeypatch.setattr(manifest_mod, "set_binding", set_b)
         rc = manifest_mod.cmd_attach_branch(
@@ -676,7 +684,8 @@ class TestAttachBranch:
         )
         assert rc == 2
         assert not set_b.called
-        assert "create failed" in capsys.readouterr().err
+        assert restored_to == ["main"]
+        assert "restored branch main\ncreate failed" in capsys.readouterr().err
 
     def test_attach_remote_only_collision_warns_and_binds(
         self, registered_plan, monkeypatch, capsys
