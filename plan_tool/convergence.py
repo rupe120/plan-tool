@@ -71,16 +71,18 @@ def loop_resume_command(
     ``base`` is the command up to its target (``plan-tool detail demo --step 1``);
     ``loop_flags`` are the flags a command needs for its loop to run at all
     (``--iterate`` where ``--iterate`` defaults off, plus ``--force`` where a
-    written body is skipped without it). The enlarged value comes from the
-    effective budget, never a fixed number that may equal the one that just ran out.
+    written body is skipped without it). Deadline and round-cap hints enlarge
+    the exhausted limit. A stall retry sets an explicit round cap.
     """
-    stop_flag = {
-        "deadline_exceeded": (
+    stop_flag = ""
+    if reason == "deadline_exceeded":
+        stop_flag = (
             f"--iteration-budget {larger_iteration_budget_seconds(budget.budget_seconds)}"
-        ),
-        "max_iterations": f"--max-iterations {larger_max_iterations(budget.max_iterations)}",
-        "no_progress": "--max-stall-rounds 0",
-    }.get(reason, "")
+        )
+    elif reason == "max_iterations" and budget.max_iterations is not None:
+        stop_flag = f"--max-iterations {larger_max_iterations(budget.max_iterations)}"
+    elif reason == "no_progress":
+        stop_flag = f"--max-stall-rounds 0 --max-iterations {DEFAULT_MAX_ITERATIONS + 1}"
     return " ".join(part for part in (base, loop_flags, stop_flag) if part)
 
 
@@ -337,7 +339,8 @@ def is_blocking_finding(
 class IterativeBudget:
     """Configuration for one iteration loop.
 
-    ``max_iterations`` caps the number of claude-invocation rounds.
+    ``max_iterations`` caps the number of claude-invocation rounds, or is
+    ``None`` for an uncapped loop.
     ``budget_seconds`` is a *debounced no-progress deadline*, not a cap
     on total loop wall-clock: it fires only once ``budget_seconds``
     have elapsed since the last recorded unit of forward progress
@@ -371,9 +374,11 @@ class IterativeBudget:
     once that streak hits the threshold, regardless of whether the IDs
     line up. ``0`` disables the check (legacy behavior); the default
     ``2`` means "two consecutive rounds with no net progress -> stop".
+    ``track_lowest_open_count`` compares against the lowest count since the
+    initial scan instead of comparing against the previous round.
     """
 
-    max_iterations: int = DEFAULT_MAX_ITERATIONS
+    max_iterations: int | None = DEFAULT_MAX_ITERATIONS
     budget_seconds: int = DEFAULT_ITERATION_BUDGET_SECONDS
     enabled: bool = True
     max_stall_rounds: int = DEFAULT_MAX_STALL_ROUNDS
@@ -383,9 +388,10 @@ class IterativeBudget:
     # measures TOTAL op wall-clock, surviving the per-step budget rebuilds
     # ``detail`` does. ``None`` falls back to per-loop ``started_at``.
     op_started_at: float | None = None
+    track_lowest_open_count: bool = False
 
     def __post_init__(self) -> None:
-        if self.max_iterations < 0:
+        if self.max_iterations is not None and self.max_iterations < 0:
             raise ValueError(
                 f"max_iterations must be >= 0, got {self.max_iterations}"
             )
@@ -446,14 +452,9 @@ class ConvergenceState:
     # advisory nit/info-only rounds. Defaults True so callers that
     # don't update this field keep the pre-existing behavior.
     has_blocking_findings: bool = True
-    # Count of consecutive rounds whose open-finding count did NOT
-    # strictly shrink versus the prior round. Advanced by
-    # ``record_iteration`` (reset to 0 on any net reduction, and on the
-    # seed roll where ``previous_finding_ids`` is still empty so the
-    # first real comparison isn't pre-charged). ``should_continue``
-    # reads it for the ``"no_progress"`` stop. See
-    # ``IterativeBudget.max_stall_rounds``.
+    # Consecutive rounds without a strict reduction against the selected baseline.
     stall_rounds: int = 0
+    lowest_open_count: int | None = None
 
 
 def finding_set_delta(
@@ -511,7 +512,7 @@ def should_continue(
     strings the test suite asserts against:
 
       - ``"disabled"`` -- budget.enabled is False (--no-iterate)
-      - ``"max_iterations"`` -- state.iteration >= budget.max_iterations and
+      - ``"max_iterations"`` -- the configured round cap is reached and
         the latest scan still has open findings
       - ``"deadline_exceeded"`` -- wall-clock past
         ``last_activity_at + budget_seconds`` (debounced -- the timer
@@ -548,7 +549,8 @@ def should_continue(
         return False, "disabled"
     if state.iteration > 0 and not state.current_finding_ids:
         return False, "converged"
-    if state.iteration >= state.budget.max_iterations:
+    max_iterations = state.budget.max_iterations
+    if max_iterations is not None and state.iteration >= max_iterations:
         return False, "max_iterations"
     if (now_fn() - state.last_activity_at) >= state.budget.budget_seconds:
         return False, "deadline_exceeded"
@@ -606,17 +608,21 @@ def record_iteration(
 
     Also maintains ``stall_rounds`` for the ``"no_progress"`` stop:
     a round counts as a stall when the new open-finding set is
-    non-empty and did not strictly shrink versus the prior round. The
-    seed roll (previous set still empty) and any round that converges
-    to empty reset the streak to 0, so neither pre-charges the stall
-    counter.
+    non-empty and did not strictly shrink versus the selected baseline.
+    A seed roll without a baseline and a clean round reset the streak.
     """
     prev = state.current_finding_ids
     curr = frozenset(finding_ids)
     state.previous_finding_ids = prev
     state.current_finding_ids = curr
     state.iteration += 1
-    if prev and curr and len(curr) >= len(prev):
+    open_count = len(curr)
+    baseline = len(prev) if prev else None
+    if state.budget.track_lowest_open_count:
+        if state.lowest_open_count is not None:
+            baseline = state.lowest_open_count
+        state.lowest_open_count = open_count if baseline is None else min(baseline, open_count)
+    if curr and baseline is not None and open_count >= baseline:
         state.stall_rounds += 1
     else:
         state.stall_rounds = 0
