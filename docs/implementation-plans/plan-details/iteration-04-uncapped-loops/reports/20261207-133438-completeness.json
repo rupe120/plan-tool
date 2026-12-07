@@ -1,0 +1,181 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-04-uncapped-loops",
+  "plan_path": "docs/implementation-plans/2-iteration-04-uncapped-loops.md",
+  "created_at": "2026-12-07T13:34:38Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "9abe62b73fa3a413ee36670b34d1b2cbf462b69684a1304897c2cf7bf99755ee",
+  "code_fingerprint": {
+    "RUNBOOK.md": "fe255bbaf431e716acd265b41173aa1f0a5ad74a395e607b3754f7202ed04132",
+    "docs/ITERATION.md": "56fbffc0b825d408f3ff49ebb03e09f532ec585fd60c54560b4010ae8533c3fd",
+    "docs/cli/completeness-audit.md": "7f1047c6a959489f25bd5bdeeb9325818c32d48138f214527da7d7ca1b4232f8",
+    "docs/cli/create.md": "9f8460b7415bae47fed691ae7ec4f1bb9833d2f740c4e0d7fbdf71ab30bba2bb",
+    "docs/cli/detail.md": "7e2382ace498c34097c49f71d1669e791957c6bcbd60585a0904ab5ae6a9bc37",
+    "docs/cli/merge.md": "4534dfcaeca57eb49c1de248fb505ad3217006a1e8e11a427eeb51fce8377b9c",
+    "docs/cli/split.md": "1995a273bd6d967ad7bb0fb599ab1ced8d96753384a9d3a44bab76e6301b1273",
+    "docs/how-to/common-workflows.md": "95cf5ff37e5048e0c5a7335c70824244ef10b578b0cf2aad4616812191572406",
+    "docs/how-to/pipeline/audit.md": "fdf931bf8be0bd33f338819926931d7159ac20e845a544580e162da53f0ed63c",
+    "docs/how-to/pipeline/detail.md": "490feb4176dfccc6a102e0023ffb50a3c2a8a02883e35585b7f7e1b9c19d875c",
+    "plan_tool/cli/authoring.py": "8dc3479a1db84dc844e5ef425cf0c60515cf6821f690528f9ff209e02e62cf63",
+    "plan_tool/cli/completeness_cmd.py": "e0ecb1451836eb35bd71ac61ad38d8a9a3f2ebf1a3f3d3bedb1a54400dde6a5a",
+    "plan_tool/cli/completeness_phases.py": "0ed3b090ba43c8e167418650bff2d4aa5cedff8b45108f8bf4cefa5c9ee0641f",
+    "plan_tool/cli/context.py": "63d528aab3d80137160e992ba9fabfcc033fef4ed810948bd7e53f8c81c29eb9",
+    "plan_tool/convergence.py": "8ce418cd6e1b60475dea38a5b443efa04a1f8bbe87841fb7cd35c824fdbef87e",
+    "plan_tool/create.py": "711b48860091111517e2d461b78c3f4bcb0bd45b3f563f81b5c8bc5ba00cd144",
+    "plan_tool/detail.py": "878fbcfddba44b71b55e7223a5e1b175d4a6938e64c599159455d5fef8e1ce1f",
+    "tests/cli/test_authoring_cmds.py": "c258ed9c51e7f435dde07ea8c530fb83e1d1728c441d192b04ccbe80e85f2c04",
+    "tests/cli/test_completeness_cmd.py": "acbfb3b1f3c62cc545834241eaa300ecd35d0da05984c9ce6f427b6041ddcb07",
+    "tests/cli/test_context_helpers.py": "d3dc7d59beb5ae28e34f011e274301ddfd6218f2e229135a9a277ddf2da58a55",
+    "tests/test_cli.py": "50a7cefb7889de871f63857cb2bc7fb957aed5f39468a4f605f43ce2570f3c69",
+    "tests/test_convergence.py": "8a3a4a4495cac32f17d30b1c496c09d43ab2e83b700882c39d28433df99c861a",
+    "tests/test_create.py": "fffca858324e97fe2c9b1d52d8649b590f34c83e56bffabd5f381cead0a59372",
+    "tests/test_detail.py": "ad54f8d4b19ea88858a80690a3bc787dec2012491f9eba46aa992b1c33630652"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/01-opt-uncapped-budget-existing.md": "839a184ea0a35af5ecc458e10ecb28f839f693c8ec09c6f0fccae8b13cc9acd5",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/02-use-supplied-budget-directly-detail.md": "0e70fdefaadf7afd7e8f1cba0680027b93ef50b3edb8eac820784abc7c36eef3",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/03-carry-supplied-budget-through-create.md": "14054e9e65f5a4e7e4b033f2dae798becaf55d24a7ea1428d02191633eb8ed98",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/04-update-completeness-repair-loop-show.md": "b288bf082b7b3a05794d2c021fce58b7c139c381c79f9dc9e0214550272241bc",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/05-make-new-budget-default-create-detail.md": "3ba01dc79f3c9da52ef7cbbddde1db1ca3d7bb032ec1c188ecf88e08701ed33c",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/06-update-live-guides-regenerate-five-cli.md": "b1998def86dedcd779454233f2002a625bc14925667132c74a87df374fd744f1"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 04 Uncapped Loops\n\n`iteration-04-uncapped-loops` \u00b7 generated 2026-12-07T13:34:38Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[create-graceful-stop-retry]` [confidence: limited]: Step 3 (`Honor the supplied budget in create\u2019s repair loop`) changes the retry policy when plan selection fails. Plan Architecture says, \u201cCreate's loop-ending hints keep their current base command, `plan-tool create <slug>`, and change only the stop flag; its graceful-stop continuation keeps its separate audit command.\u201d Step 3 Implementation says, \u201cWhen verification fails, identify the saved plan and checkout and tell the operator to select that plan manually for `completeness-audit --iterate`, with the bounded retry options `--max-stall-rounds 0` and a positive `--max-iterations` value.\u201d Step 3\u2019s ambiguous-target test and acceptance criterion enforce the difference. At HEAD, `plan_tool/create.py:_create_stop_continuation()` and `plan_tool/convergence.py:stop_continuation()` already provide the saved plan, checkout, and pending audit work when verification fails. Whether the tool can verify the target determines how the operator selects the plan. It gives no evidence that the next audit should disable stall protection.\n  - Fix: Keep the existing manual selection guidance for graceful stop in step 3\u2019s implementation, test, and acceptance criterion, and reserve the paired budget flags for `no_progress` as specified in Architecture and step 1.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[saved-stall-retry-guidance]` [confidence: limited]: Step 4 (`Show uncapped completeness rounds and explain stalls`) specifies the paired retry flags in the live stop banner but leaves the saved report\u2019s retry advice unchanged. When eligible findings remain unreached, `plan_tool/completeness_report.py:build_report_md()` calls `suggested_next_steps()`, which offers `completeness-audit <name> --iterate --max-iterations N` without the stall override. A reader following that report can hit the same two-round stall despite setting a higher cap. Step 4\u2019s Implementation, Tests, and Acceptance criteria cover the banner and retained findings but leave this second repair command unaddressed.\n  - Fix: Apply Architecture\u2019s paired-flag rule to the saved report\u2019s retry advice for a stall, and have step 4 verify it alongside the live banner while preserving ordinary re-audit and manual-review guidance.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit iteration-04-uncapped-loops --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 04 Uncapped Loops\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Data contract\n\n_Persisted data shapes in code and `DATA_CONTRACT.md` have drifted. Update the named contract section before treating the plan as complete._\n\n- MEDIUM `[data-contract-input-plan-tool-convergence-py:convergencestate-current-finding-ids]` [confidence: limited]: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/01-opt-uncapped-budget-existing.md:## Input cites `plan_tool/convergence.py:ConvergenceState.current_finding_ids`, but code anchor `plan_tool/convergence.py:ConvergenceState.current_finding_ids` does not resolve in HEAD.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[saved-stall-retry-guidance]` [confidence: limited]: Step 4 (`Show uncapped completeness rounds and explain stalls`) specifies the paired retry flags in the live stop banner but leaves the saved report\u2019s retry advice unchanged. When eligible findings remain unreached, `plan_tool/completeness_report.py:build_report_md()` calls `suggested_next_steps()`, which offers `completeness-audit <name> --iterate --max-iterations N` without the stall override. A reader following that report can hit the same two-round stall despite setting a higher cap. Step 4\u2019s Implementation, Tests, and Acceptance criteria cover the banner and retained findings but leave this second repair command unaddressed.\n\n### Suggested next steps\n\n- `plan-tool reconcile-plan-walk iteration-04-uncapped-loops` \u2014 interactively review the finding(s) the iterate loop left open.\n- `plan-tool completeness-audit iteration-04-uncapped-loops --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-5de5fa38",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 3 (`Honor the supplied budget in create\u2019s repair loop`) changes the retry policy when plan selection fails. Plan Ar",
+      "body": "Step 3 (`Honor the supplied budget in create\u2019s repair loop`) changes the retry policy when plan selection fails. Plan Architecture says, \u201cCreate's loop-ending hints keep their current base command, `plan-tool create <slug>`, and change only the stop flag; its graceful-stop continuation keeps its separate audit command.\u201d Step 3 Implementation says, \u201cWhen verification fails, identify the saved plan and checkout and tell the operator to select that plan manually for `completeness-audit --iterate`, with the bounded retry options `--max-stall-rounds 0` and a positive `--max-iterations` value.\u201d Step 3\u2019s ambiguous-target test and acceptance criterion enforce the difference. At HEAD, `plan_tool/create.py:_create_stop_continuation()` and `plan_tool/convergence.py:stop_continuation()` already provide the saved plan, checkout, and pending audit work when verification fails. Whether the tool can verify the target determines how the operator selects the plan. It gives no evidence that the next audit should disable stall protection.",
+      "suggested_action": "Keep the existing manual selection guidance for graceful stop in step 3\u2019s implementation, test, and acceptance criterion, and reserve the paired budget flags for `no_progress` as specified in Architecture and step 1.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "create-graceful-stop-retry",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-b6326a5d",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 4 (`Show uncapped completeness rounds and explain stalls`) specifies the paired retry flags in the live stop banner",
+      "body": "Step 4 (`Show uncapped completeness rounds and explain stalls`) specifies the paired retry flags in the live stop banner but leaves the saved report\u2019s retry advice unchanged. When eligible findings remain unreached, `plan_tool/completeness_report.py:build_report_md()` calls `suggested_next_steps()`, which offers `completeness-audit <name> --iterate --max-iterations N` without the stall override. A reader following that report can hit the same two-round stall despite setting a higher cap. Step 4\u2019s Implementation, Tests, and Acceptance criteria cover the banner and retained findings but leave this second repair command unaddressed.",
+      "suggested_action": "Apply Architecture\u2019s paired-flag rule to the saved report\u2019s retry advice for a stall, and have step 4 verify it alongside the live banner while preserving ordinary re-audit and manual-review guidance.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "saved-stall-retry-guidance",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step1-data-contract-368b33d7",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 1,
+      "title": "Stale Input contract reference `plan_tool/convergence.py:ConvergenceState.current_finding_ids`",
+      "body": "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/01-opt-uncapped-budget-existing.md:## Input cites `plan_tool/convergence.py:ConvergenceState.current_finding_ids`, but code anchor `plan_tool/convergence.py:ConvergenceState.current_finding_ids` does not resolve in HEAD.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-plan-tool-convergence-py:convergencestate-current-finding-ids",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "817b2feed9780257ddd62f4194d729ef22f9ed59c3a80c919f37755d9dcd9532",
+    "detail_bundle_digest": "f6fca8955a8b753df6e2d940a7bb7c2bb463edb33678c97e21e0e4a9c920be81",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/01-opt-uncapped-budget-existing.md",
+        "state": "present",
+        "digest": "839a184ea0a35af5ecc458e10ecb28f839f693c8ec09c6f0fccae8b13cc9acd5"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/02-use-supplied-budget-directly-detail.md",
+        "state": "present",
+        "digest": "0e70fdefaadf7afd7e8f1cba0680027b93ef50b3edb8eac820784abc7c36eef3"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/03-carry-supplied-budget-through-create.md",
+        "state": "present",
+        "digest": "14054e9e65f5a4e7e4b033f2dae798becaf55d24a7ea1428d02191633eb8ed98"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/04-update-completeness-repair-loop-show.md",
+        "state": "present",
+        "digest": "b288bf082b7b3a05794d2c021fce58b7c139c381c79f9dc9e0214550272241bc"
+      },
+      {
+        "step_id": 5,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/05-make-new-budget-default-create-detail.md",
+        "state": "present",
+        "digest": "3ba01dc79f3c9da52ef7cbbddde1db1ca3d7bb032ec1c188ecf88e08701ed33c"
+      },
+      {
+        "step_id": 6,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/06-update-live-guides-regenerate-five-cli.md",
+        "state": "present",
+        "digest": "b1998def86dedcd779454233f2002a625bc14925667132c74a87df374fd744f1"
+      }
+    ],
+    "source_seed_digest": "1221f65582781dbfa19886e96b4f827bc1ec9966df9867c12ce6db897a1e0c07",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}
