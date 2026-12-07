@@ -1,7 +1,7 @@
 {
   "plan_slug": "iteration-04-uncapped-loops",
-  "grounded_at": "2026-12-07T13:14:48Z",
-  "plan_fingerprint": "2cf8f902cac4600e7779d690e3c7f73b479778d10ab38407c36052ec4a41c69f",
+  "grounded_at": "2026-12-07T13:33:18Z",
+  "plan_fingerprint": "9abe62b73fa3a413ee36670b34d1b2cbf462b69684a1304897c2cf7bf99755ee",
   "code_fingerprint": {
     "RUNBOOK.md": "fe255bbaf431e716acd265b41173aa1f0a5ad74a395e607b3754f7202ed04132",
     "docs/ITERATION.md": "56fbffc0b825d408f3ff49ebb03e09f532ec585fd60c54560b4010ae8533c3fd",
@@ -28,6 +28,13 @@
     "tests/test_create.py": "fffca858324e97fe2c9b1d52d8649b590f34c83e56bffabd5f381cead0a59372",
     "tests/test_detail.py": "ad54f8d4b19ea88858a80690a3bc787dec2012491f9eba46aa992b1c33630652"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "a15608f292d3f20f7523794779fe8a0475b8c986a071f4c01444adf99de83de9",
+    "2": "81f7898306a4e875f3d05dc5553c55c968c9a8da054ea889d3c3af4981368e35",
+    "3": "f50e85543a9a6483770fb8f301a421373287604298cc44be5714619a50d42d67",
+    "4": "62ed707bcb9b67c312c6e84bfe1a5db587296386f24332d3f9d5ba64f5dfc23d",
+    "5": "4d03a818db62055403dd25a7430b6ea626e3aa17e52b41401c3ca11f2eccf53e",
+    "6": "c0a3762c5f13783b6ed9816aba4ad7e4cd98604596e276d5269f28ac1e5b5b76"
+  },
   "schema_version": 1
 }
