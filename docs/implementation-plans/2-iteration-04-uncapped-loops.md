@@ -30,7 +30,7 @@ steps:
     and keep the capped, previous-round policy for reconcile. Count from the initial
     scan without charging it as a stall. With the default stall setting, every reset
     requires a strictly lower nonnegative count, so even oscillating counts eventually
-    stop. Preserve explicit positive caps, their stop reason and larger-cap hint,
+    stop. Stop guidance consults the round cap only for the max_iterations reason, so an uncapped budget still produces its stall, deadline, time-budget and graceful-stop hints. Preserve explicit positive caps, their stop reason and larger-cap hint,
     and the existing precedence of other stops. Pair --max-stall-rounds 0 in the no_progress
     hint with a positive explicit cap. Add unmarked unit tests for improving, flat,
     and oscillating counts, explicit caps, both hint forms, disabled stall detection,
@@ -70,9 +70,7 @@ steps:
   depends_on_notes:
     1: Supplies the new stop policy and the flags for a bounded continuation.
   description: Carry the supplied budget through create's existing post-publication
-    repair loop and handle no_progress in its stop guidance. Reuse the existing published-plan
-    selection checks for any runnable continuation, and give manual guidance with
-    the two budget flags when selection cannot be verified. Preserve the explicit max_iterations reason and hint; the loop-ending hints keep their current `plan-tool create <slug>` base command. Keep plan rewrites, collision archival, checkpoint
+    repair loop and handle no_progress in its stop guidance. Reuse the existing published-plan selection checks for the graceful-stop continuation only, giving manual guidance with the two budget flags when selection cannot be verified; the loop-ending hints print their current command without that check. Preserve the explicit max_iterations reason and hint; the loop-ending hints keep their current `plan-tool create <slug>` base command. Keep plan rewrites, collision archival, checkpoint
     and manifest writes, protected-evidence restoration, and stop-request consumption
     on their current paths. Use stubbed backend integration coverage for improving
     beyond round three and stopping on a stall without another repair call.
