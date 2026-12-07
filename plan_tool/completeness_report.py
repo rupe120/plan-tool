@@ -1306,9 +1306,14 @@ def suggested_next_steps(
                 f"directly:\n{body}"
             )
     if open_findings:
+        # A saved report is committed and read in other clones, so it carries no
+        # machine-local selectors.
+        command = (
+            f"plan-tool completeness-audit {plan_name} --iterate "
+            "--max-iterations N --max-stall-rounds 0"
+        )
         steps.append(
-            f"`plan-tool completeness-audit {plan_name} --iterate "
-            f"--max-iterations N` — {len(open_findings)} eligible finding(s) "
+            f"`{command}` — {len(open_findings)} eligible finding(s) "
             f"weren't reached before the loop stopped."
         )
     next_command, next_description = next_stage_command(

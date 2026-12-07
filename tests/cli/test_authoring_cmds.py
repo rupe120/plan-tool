@@ -7553,3 +7553,35 @@ def test_a_refused_branch_restore_is_reported_and_the_binding_is_still_cleared(
     assert "restored branch keep" not in err.replace("could not restore branch keep", "")
     assert get_binding(tmp_path, "demo") is None
     assert notes.read_text() == "only copy\n"
+
+
+def test_a_stopped_detail_run_prints_commands_with_the_flags_it_was_started_with(
+    detail_stop_repo, monkeypatch, capsys,
+):
+    # End to end through main(): the continuation must not quietly switch the
+    # model or drop the operator's cap and triage choice.
+    import shutil
+
+    from plan_tool.cli import app
+
+    repo = detail_stop_repo
+    # The backend preflight needs its binary on PATH; CI has none.
+    monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
+    _use_real_detail_with_fake_body(monkeypatch, lambda batch: batch.request.path.touch())
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
+    argv = [
+        "--backend", "claude", "--model", "chosen-model",
+        *repo.argv("detail", "demo", "--iterate", "--max-iterations", "4", "--no-triage"),
+    ]
+
+    assert main(argv) == 0
+
+    output = capsys.readouterr()
+    resumes = [
+        line.strip() for line in (output.out + output.err).splitlines()
+        if line.strip().startswith("plan-tool ") and " detail demo " in line
+    ]
+    assert resumes, output.out + output.err
+    for line in resumes:
+        assert "--model chosen-model" in line and "--backend claude" in line
+        assert "--max-iterations 4" in line and "--no-triage" in line

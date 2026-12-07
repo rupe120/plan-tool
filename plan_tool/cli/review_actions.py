@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from plan_tool.review import CarriedFinding
     from plan_tool.scope_guard import ReconcileScopeGuard
 
+from plan_tool.convergence import with_invocation_flags
 from plan_tool.fingerprint import compute_code_fingerprint
 from plan_tool.launcher import LauncherError
 from plan_tool.locator import PlanToolContext
@@ -356,7 +357,9 @@ def _build_review_action_fn(
             # Don't let the saved findings become a silent orphan — warn
             # loudly with the exact resume command so the operator sees
             # unapplied work instead of a one-line note buried in output.
-            resume = f"plan-tool reconcile-plan-walk {plan_name} --id {sub_saved_path.stem}"
+            resume = with_invocation_flags(
+                f"plan-tool reconcile-plan-walk {plan_name} --id {sub_saved_path.stem}"
+            )
             warn(
                 f"detail-reconcile on step {step_id} saved "
                 f"{len(sub_recs)} finding(s) to {sub_saved_path} but the "

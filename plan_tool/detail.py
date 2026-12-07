@@ -51,7 +51,9 @@ from plan_tool.convergence import (
     ConvergenceState,
     IterativeBudget,
     StopRequest,
+    LIMIT_FLAGS,
     loop_resume_command,
+    with_invocation_flags,
     record_iteration,
     should_continue,
     touch,
@@ -4029,13 +4031,12 @@ def _converge_run_grade_step_detail(
                         resume_flags = "--iterate --force"
                         if open_count > 0:
                             hints.append(
-                                f"  plan-tool reconcile-plan-walk "
-                                f"{plan_slug_for_iter}   "
+                                f"  {with_invocation_flags(f'plan-tool reconcile-plan-walk {plan_slug_for_iter}')}   "
                                 f"# interactively review the "
                                 f"{open_count} open finding(s)"
                             )
                             hints.append(
-                                f"  {resume_base} {resume_flags}   "
+                                f"  {with_invocation_flags(f'{resume_base} {resume_flags}', skip=LIMIT_FLAGS)}   "
                                 f"# re-author this step's detail "
                                 f"from scratch, with the quality loop"
                             )

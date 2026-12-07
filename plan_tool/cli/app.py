@@ -39,6 +39,7 @@ from plan_tool.claude_errors import (
 from plan_tool.crash import save_crash_traceback
 from plan_tool.convergence import (
     ConvergenceState,
+    invocation_flags,
     DEFAULT_ITERATION_BUDGET_SECONDS,
     DEFAULT_MAX_ITERATIONS,
     DEFAULT_MAX_STALL_ROUNDS,
@@ -618,6 +619,49 @@ def _misplaced_top_level_flag_hint(unrecognized: list[str]) -> str:
     )
 
 
+def _printed_command_flags(
+    args: argparse.Namespace,
+) -> tuple[list[tuple[str, ...]], list[tuple[str, ...]]]:
+    """The flags this invocation set away from their defaults, selectors first."""
+    selectors = [
+        (flag, str(Path(value).resolve()) if flag in {"--repo-root", "--manifest", "--plans-dir"} else str(value))
+        for flag, value in (
+            ("--repo-root", getattr(args, "repo_root", None)),
+            ("--manifest", getattr(args, "manifest", None)),
+            # create publishes through the manifest and never reads --plans-dir.
+            ("--plans-dir", None if args.command == "create" else getattr(args, "plans_dir", None)),
+            ("--backend", getattr(args, "backend", None)),
+            ("--model", getattr(args, "model", None)),
+        )
+        if value
+    ]
+    if args.command not in {"create", "detail", "completeness-audit", "split", "merge"}:
+        return selectors, []  # other commands' defaults differ; they set no loop flags
+    loop: list[tuple[str, ...]] = [
+        (flag,)
+        for flag, dest, default in (
+            ("--yes", "yes", False),
+            ("--include-info", "include_info", False),
+            ("--allow-drift", "allow_drift", False),
+            ("--no-triage", "triage", True),
+            ("--no-auto-reconcile-on-drift", "auto_reconcile_on_drift", True),
+            ("--no-collision-sidecar", "collision_sidecar", True),
+        )
+        if getattr(args, dest, default) != default
+    ]
+    loop += [
+        (flag, str(getattr(args, dest)))
+        for flag, dest, default in (
+            ("--max-iterations", "max_iterations", None),
+            ("--iteration-budget", "iteration_budget", DEFAULT_ITERATION_BUDGET_SECONDS),
+            ("--time-budget", "time_budget", None),
+            ("--max-stall-rounds", "max_stall_rounds", DEFAULT_MAX_STALL_ROUNDS),
+        )
+        if getattr(args, dest, default) not in (None, default)
+    ]
+    return selectors, loop
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     from plan_tool import cli
 
@@ -776,7 +820,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                     args.command == "jira" and (args.name == "config" or args.lint)
                 ):
                     lock_repo_root(repo_root)
-            return dispatch[args.command](args)
+            with invocation_flags(*_printed_command_flags(args)):
+                return dispatch[args.command](args)
     except (RepoMutationLockError, PlansCheckoutError) as exc:
         error(str(exc))
         return 2

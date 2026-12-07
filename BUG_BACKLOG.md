@@ -736,46 +736,6 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** `run-reconcile` reports `20261207-031939` through
   `20261207-032637` in the graceful-stop plan details.
 
-### Graceful-stop continuations drop the original run's apply-policy flags
-
-- **Symptom:** the printed audit continuation carries only `--purity`,
-  `--commit`, `--json` and `--fail-on-findings` (plus sampler settings), and the
-  detail continuation carries only `--commit` and the recovery flag, so
-  `--include-info`, `--no-triage`, `--max-iterations`, `--allow-drift`, the
-  detail continuation's `--yes`, and the global `--backend` and `--model` (only
-  a confirmed sampler checkpoint carries them) are lost. A resumed run can edit the plan under
-  different rules than the one that stopped, and a headless caller can meet a
-  confirmation the original run never showed. Found by code review of the
-  graceful-stop branch, read from the builders in
-  `completeness_cmd._audit_stop_command` and
-  `authoring._detail_stop_continuations`; not run.
-- **Scope for follow-up:** decide which flags a continuation must carry, apply
-  the same set in the audit, detail and create builders, and test each flag.
-- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
-
-### Loop-ending hints print commands that can re-select or replace the plan
-
-- **Symptom:** `create`'s `max_iterations`, `deadline_exceeded` and `no_progress`
-  hints print `plan-tool create <slug>` (`create.py`, via `loop_resume_command`),
-  which re-enters authoring, where `_decide_replace_collisions` can offer to
-  archive the plan just published. `detail`'s hints build `plan-tool detail <slug>
-  --step N` from the slug and step number alone, so a plan selected through a
-  non-default `--repo-root`, `--manifest` or `--plans-dir` can resolve to another
-  plan when the hint is copied. The saved completeness report's retry advice
-  (`completeness_report.suggested_next_steps`) offers `--max-iterations N` without
-  the stall override, so a raised cap can still hit the two-round stall. A
-  deadline, time-budget or stop hint also drops the caller's own
-  `--max-iterations`, which now means an uncapped retry where an omitted cap
-  used to fall back to three rounds (`convergence.loop_resume_command`; fixing it
-  there would also change the reconcile loop's hints). All are today's
-  behavior. Found by completeness
-  audit of the uncapped-loops plan, read from the code; not run.
-- **Scope for follow-up:** decide whether these hints reuse the validated
-  continuation builders the graceful-stop work added (an audit command for create,
-  a selector-carrying detail command) or fall back to manual guidance, then apply
-  one rule to every loop-ending hint.
-- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
-
 ### Branch-switch failure handling trusts Git's text and exit code
 
 - **Symptom:** several places read a switch's outcome from something other than where

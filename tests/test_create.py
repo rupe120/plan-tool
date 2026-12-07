@@ -14957,7 +14957,7 @@ class TestCreatePlanIterationLoop:
         assert f"iteration loop stopped: {reason}" in stderr
         if reason == "no_progress":
             assert re.search(
-                r"^  plan-tool create demo --max-stall-rounds 0 --max-iterations [1-9]\d*\s+#",
+                r"^  plan-tool completeness-audit demo --iterate --max-stall-rounds 0 --max-iterations [1-9]\d*\s+#",
                 stderr,
                 re.MULTILINE,
             )
@@ -15003,7 +15003,7 @@ class TestCreatePlanIterationLoop:
         err = capsys.readouterr().err
         assert "iteration loop stopped: max_iterations" in err
         assert "iteration=2 · open_findings=1" in err
-        hint = re.search(r"^  plan-tool create demo --max-iterations (\d+)\s+#", err, re.MULTILINE)
+        hint = re.search(r"^  plan-tool completeness-audit demo --iterate --max-iterations (\d+)\s+#", err, re.MULTILINE)
         assert hint is not None and int(hint[1]) > 2
 
     def test_create_plan_stops_on_deadline_exceeded(
@@ -15106,7 +15106,7 @@ class TestCreatePlanIterationLoop:
             ),
         )
         err = capsys.readouterr().err
-        assert "plan-tool create demo --iteration-budget 4242" in err
+        assert "plan-tool completeness-audit demo --iterate --iteration-budget 4242" in err
         assert seen == [0]
         assert "wall-clock" not in err
 
