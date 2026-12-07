@@ -12333,20 +12333,12 @@ class TestRunGradeAuditPersistence:
     ) -> None:
         from plan_tool import review
         from plan_tool.cli import main
-        from plan_tool.cli import completeness_cmd
         from plan_tool.launcher import ApplyFindingResult
         from plan_tool.review_persistence import load_review, plan_reports_dir
 
         plan_path = registered_plan.plans_dir / "1-demo.md"
         _prepare_clean_demo_plan(registered_plan)
         reports = plan_reports_dir(plan_path)
-        monkeypatch.setattr(
-            completeness_cmd, "_resolve_iterative_budget",
-            lambda args: IterativeBudget(
-                enabled=True, max_iterations=None, max_stall_rounds=2,
-                track_lowest_open_count=True,
-            ),
-        )
         conceptual = Recommendation(
             id="conceptual", source="plan-correctness", severity="high",
             step_id=None, title="Conceptual gap", body="Review the conceptual gap",
@@ -13117,6 +13109,38 @@ class TestAuditTrendFinalization:
         assert payload["audit_trend"]["rows"][-1]["severity_counts"] == {
             "high": 1, "medium": 1,
         }
+
+
+@pytest.mark.integration
+class TestCompletenessRepairBudget:
+    @pytest.mark.parametrize("cap", [None, 3, 0])
+    def test_iterate_passes_selected_budget_to_repair_loop(
+        self, registered_plan, monkeypatch, capsys, cap,
+    ):
+        from plan_tool.cli import completeness_phases, main
+
+        budgets = []
+
+        def capture_budget(plan, path, ctx, args, budget, **kwargs):
+            budgets.append(budget)
+            return _IterateOutcome(audit_recs=[])
+
+        monkeypatch.setattr(
+            completeness_phases, "_run_iterate_convergence_loop", capture_budget
+        )
+        cap_args = [] if cap is None else ["--max-iterations", str(cap)]
+        rc = main(registered_plan.argv("completeness-audit", "demo", "--iterate", *cap_args))
+        if cap == 0:
+            assert rc == 2
+            assert "--max-iterations must be >= 1" in capsys.readouterr().err
+            assert budgets == []
+            return
+
+        assert rc == 0
+        (budget,) = budgets
+        assert budget.enabled is True
+        assert budget.max_iterations == cap
+        assert budget.track_lowest_open_count is True
 
 
 @pytest.mark.integration

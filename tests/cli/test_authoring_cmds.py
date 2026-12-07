@@ -497,6 +497,7 @@ class TestCmdCreateFileBackedRoutes:
         assert worksheet.exists() is (route is FileBackedSourceRoute.SPLIT)
 
 
+@pytest.mark.integration
 class TestCmdCreateRouteArtifacts:
     def test_cmd_create_reports_replaced_archives_through_shared_helper(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
@@ -611,6 +612,7 @@ class TestCmdCreateRouteArtifacts:
         normalized = archive / "seed.distilled.replaced.md"
         assert normalized.is_file()
         assert "Normalized artifact." in normalized.read_text(encoding="utf-8")
+        assert not (tmp_repo.root / "seed.distilled.md").exists()
 
     def test_cmd_create_normalized_archive_rotates_stale_artifact(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
@@ -2045,6 +2047,7 @@ class TestSplitParseContract:
         assert args.auto_completeness is False
 
 
+@pytest.mark.integration
 class TestSplitCmd:
     def test_fewer_than_two_titles_rejected(
         self, registered_plan, capsys: pytest.CaptureFixture[str]
@@ -2083,19 +2086,22 @@ class TestSplitCmd:
         assert events[-1]["rc"] == 130
         assert events[-1]["error"] == "interrupted"
 
+    @pytest.mark.parametrize("cap", [None, 3, 0])
     def test_clean_split_authors_and_runs_completeness_tail(
-        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch, capsys, cap
     ) -> None:
-        import plan_tool.cli.app as app
+        from plan_tool.cli import completeness_phases
         import plan_tool.cli.authoring as authoring
         from plan_tool.detail import DetailResult, SplitResult
 
+        monkeypatch.delenv("PLAN_TOOL_TIME_BUDGET", raising=False)
         calls: dict[str, object] = {}
 
         def fake_split_step(plan_path, *, target_id, new_titles, repo_root, **kw):
             calls["target_id"] = target_id
             calls["new_titles"] = list(new_titles)
             calls["author_details"] = kw.get("author_details")
+            calls["detail_budget"] = kw["budget"]
             return SplitResult(
                 target_id=target_id,
                 original_title="Only step",
@@ -2116,22 +2122,36 @@ class TestSplitCmd:
             )
 
         monkeypatch.setattr(authoring, "split_step", fake_split_step)
+
+        def capture_repair_budget(plan, path, ctx, args, budget, **kwargs):
+            calls["audit_budget"] = budget
+            return completeness_phases._IterateOutcome(audit_recs=[])
+
         monkeypatch.setattr(
-            app, "cmd_completeness", lambda _a: calls.__setitem__("tail", True) or 0
+            completeness_phases, "_run_iterate_convergence_loop", capture_repair_budget
         )
+        cap_args = [] if cap is None else ["--max-iterations", str(cap)]
 
         rc = main(
             registered_plan.argv(
                 "split", "demo", "--step", "1",
-                "--into", "Extract validator", "--into", "Wire it in",
+                "--into", "Extract validator", "--into", "Wire it in", *cap_args,
             )
         )
+        if cap == 0:
+            assert rc == 2
+            assert "--max-iterations must be >= 1" in capsys.readouterr().err
+            assert calls == {}
+            return
         assert rc == 0
         assert calls["target_id"] == 1
         assert calls["new_titles"] == ["Extract validator", "Wire it in"]
         assert calls["author_details"] is True
-        # The clean split ran the conceptual completeness tail.
-        assert calls.get("tail") is True
+        assert calls["detail_budget"] == calls["audit_budget"]
+        budget = calls["detail_budget"]
+        assert budget.enabled is True
+        assert budget.max_iterations == cap
+        assert budget.track_lowest_open_count is True
 
     def test_no_completeness_skips_tail(
         self,
@@ -2333,6 +2353,7 @@ class TestMergeParseContract:
         assert args.auto_completeness is False
 
 
+@pytest.mark.integration
 class TestMergeCmd:
     def test_fewer_than_two_ids_rejected(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch,
@@ -2528,19 +2549,22 @@ class TestMergeCmd:
         assert rc2 == 0
         assert order == ["merge"]
 
+    @pytest.mark.parametrize("cap", [None, 3, 0])
     def test_clean_merge_authors_and_runs_completeness_tail(
-        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch, capsys, cap
     ) -> None:
-        import plan_tool.cli.app as app
+        from plan_tool.cli import completeness_phases
         import plan_tool.cli.authoring as authoring
         from plan_tool.detail import DetailResult, MergeResult
 
+        monkeypatch.delenv("PLAN_TOOL_TIME_BUDGET", raising=False)
         calls: dict[str, object] = {}
 
         def fake_merge_steps(plan_path, *, merge_ids, title, repo_root, **kw):
             calls["merge_ids"] = list(merge_ids)
             calls["title"] = title
             calls["author_details"] = kw.get("author_details")
+            calls["detail_budget"] = kw["budget"]
             return MergeResult(
                 merged_id=3,
                 merged_title="Merged",
@@ -2556,18 +2580,33 @@ class TestMergeCmd:
             )
 
         monkeypatch.setattr(authoring, "merge_steps", fake_merge_steps)
+
+        def capture_repair_budget(plan, path, ctx, args, budget, **kwargs):
+            calls["audit_budget"] = budget
+            return completeness_phases._IterateOutcome(audit_recs=[])
+
         monkeypatch.setattr(
-            app, "cmd_completeness", lambda _a: calls.__setitem__("tail", True) or 0
+            completeness_phases, "_run_iterate_convergence_loop", capture_repair_budget
         )
+        cap_args = [] if cap is None else ["--max-iterations", str(cap)]
 
         rc = main(
-            registered_plan.argv("merge", "demo", "--steps", "3", "--steps", "4")
+            registered_plan.argv("merge", "demo", "--steps", "3", "--steps", "4", *cap_args)
         )
+        if cap == 0:
+            assert rc == 2
+            assert "--max-iterations must be >= 1" in capsys.readouterr().err
+            assert calls == {}
+            return
         assert rc == 0
         assert calls["merge_ids"] == [3, 4]
         assert calls["title"] is None
         assert calls["author_details"] is True
-        assert calls.get("tail") is True
+        assert calls["detail_budget"] == calls["audit_budget"]
+        budget = calls["detail_budget"]
+        assert budget.enabled is True
+        assert budget.max_iterations == cap
+        assert budget.track_lowest_open_count is True
 
     def test_no_completeness_skips_tail(
         self,

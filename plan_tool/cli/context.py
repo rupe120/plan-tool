@@ -81,7 +81,9 @@ def _resolve_cmd_repo_root(args: argparse.Namespace) -> Path:
         return Path.cwd().resolve()
 
 
-def _resolve_iterative_budget(args: argparse.Namespace) -> IterativeBudget:
+def _resolve_iterative_budget(
+    args: argparse.Namespace, *, track_lowest_open_count: bool = False
+) -> IterativeBudget:
     """Translate ``--iterate``/``--max-iterations``/``--iteration-budget`` into a budget.
 
     Centralizes validation so ``cmd_create`` / ``cmd_detail`` / ``cmd_run`` all get
@@ -91,9 +93,11 @@ def _resolve_iterative_budget(args: argparse.Namespace) -> IterativeBudget:
     (``cmd_create``) or 2 (``cmd_detail`` / ``cmd_run``).
     """
     enabled = bool(getattr(args, "iterate", False))
-    max_iterations = int(
-        getattr(args, "max_iterations", DEFAULT_MAX_ITERATIONS)
-    )
+    max_iterations = getattr(args, "max_iterations", None)
+    if max_iterations is not None:
+        max_iterations = int(max_iterations)
+    elif not track_lowest_open_count:
+        max_iterations = DEFAULT_MAX_ITERATIONS
     budget_seconds = int(
         getattr(args, "iteration_budget", DEFAULT_ITERATION_BUDGET_SECONDS)
     )
@@ -101,7 +105,7 @@ def _resolve_iterative_budget(args: argparse.Namespace) -> IterativeBudget:
         getattr(args, "max_stall_rounds", DEFAULT_MAX_STALL_ROUNDS)
     )
     hard_budget_seconds = _resolve_time_budget_seconds(args)
-    if max_iterations < 1:
+    if max_iterations is not None and max_iterations < 1:
         raise CreateError(
             f"--max-iterations must be >= 1 (got {max_iterations})"
         )
@@ -125,6 +129,7 @@ def _resolve_iterative_budget(args: argparse.Namespace) -> IterativeBudget:
         max_stall_rounds=max_stall_rounds,
         hard_budget_seconds=hard_budget_seconds,
         op_started_at=op_started_at,
+        track_lowest_open_count=track_lowest_open_count,
     )
 
 
