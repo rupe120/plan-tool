@@ -51,9 +51,7 @@ steps:
     1: Supplies the uncapped budget and bounded stall hint.
   description: Use the supplied budget directly in the detail-quality loop and remove
     _scaled_detail_budget_for_step. Show the round number when uncapped and retain
-    capped and final-scan labels when a limit is supplied. Use the bounded no_progress
-    hint on the existing detail continuation path and say that --force replaces and
-    reauthors the current body. Preserve detail writes, forced replacement, archive
+    capped and final-scan labels when a limit is supplied. Use the bounded no_progress hint on the existing detail continuation path, with its current command form, and say that --force replaces and reauthors the current body. Preserve detail writes, forced replacement, archive
     and orphan cleanup, apply rollback, cache refresh, and split and merge migration
     and archival behavior. Replace tests for complexity scaling with a check that
     an explicit cap of 3 applies even to a low-complexity step. Use the existing class-marked
@@ -152,7 +150,7 @@ steps:
   description: Update the live guides and regenerate the five CLI reference pages
     from argparse. Explain the absent default cap, no complexity scaling, the two-round
     lowest-count stall rule, and the loss of that guarantee with --max-stall-rounds
-    0. Tell unattended operators how to set --max-iterations or --time-budget. Say that graceful stop can be unavailable and the stall rule still bounds the run. Keep reconcile and conceptual sampling documented under their existing limits. Add
+    0. Tell unattended operators how to set --max-iterations or --time-budget. Say that graceful stop can be unavailable and the stall rule still bounds the run, and that the open total a banner shows can include findings outside the stall count. Keep reconcile and conceptual sampling documented under their existing limits. Add
     a changelog fragment and run the generated-reference drift check.
 ---
 # Iteration 04 Uncapped Loops
@@ -177,8 +175,7 @@ Settled by the owner: no default round cap, no pause or prompt.
 
 - `--max-iterations N` stays as an opt-in limit with today's reason and hint.
   Per-complexity scaling is removed.
-- The stall stop counts rounds without a **new lowest** open count. Default 2,
-  reason `no_progress`.
+- The stall stop counts rounds without a **new lowest** open count. Default 2, reason `no_progress`. Each loop keeps the count it already uses for convergence and compares it with its own lowest; the open total a stop banner shows can include findings outside that count (deferred or conceptual ones), and the docs say so.
 - `create`, `detail --iterate`, `completeness-audit --iterate`, `split` and
   `merge` follow these rules. No loop is left uncapped under the old rule.
 - `--max-stall-rounds 0` removes the guarantee, so the `no_progress` resume hint
@@ -220,6 +217,7 @@ See the `steps:` block in the frontmatter.
   stops.
 - Per-round trend output.
 - Refusing or prompting an uncapped run because graceful stop is unavailable (owner decision: no pause or prompt).
+- Changing the command a loop-ending hint prints: create's hint reruns authoring (which can offer to archive the published plan) and detail's omits the selector flags. Both are today's behavior and are filed in `BUG_BACKLOG.md`; this plan changes only the stop flag in them.
 
 ## Risks
 

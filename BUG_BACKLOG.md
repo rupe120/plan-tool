@@ -779,6 +779,22 @@ Durable re-open conditions for retired items are recorded in
   the same set in the audit, detail and create builders, and test each flag.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 
+### Loop-ending hints print commands that can re-select or replace the plan
+
+- **Symptom:** `create`'s `max_iterations`, `deadline_exceeded` and `no_progress`
+  hints print `plan-tool create <slug>` (`create.py`, via `loop_resume_command`),
+  which re-enters authoring, where `_decide_replace_collisions` can offer to
+  archive the plan just published. `detail`'s hints build `plan-tool detail <slug>
+  --step N` from the slug and step number alone, so a plan selected through a
+  non-default `--repo-root`, `--manifest` or `--plans-dir` can resolve to another
+  plan when the hint is copied. Both are today's behavior. Found by completeness
+  audit of the uncapped-loops plan, read from the code; not run.
+- **Scope for follow-up:** decide whether these hints reuse the validated
+  continuation builders the graceful-stop work added (an audit command for create,
+  a selector-carrying detail command) or fall back to manual guidance, then apply
+  one rule to every loop-ending hint.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
