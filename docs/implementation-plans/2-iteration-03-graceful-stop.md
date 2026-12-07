@@ -129,7 +129,7 @@ steps:
   - 2
   - 4
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-detail-only-its.md
-  status: current
+  status: done
   description: Make detail --iterate, and --detail-only with its iterative tail, stop
     the whole batch at a round or step boundary. The active body's write, pointer
     update, checkpoint bookkeeping and per-step commit complete; pointer adoption
@@ -159,6 +159,7 @@ steps:
   depends_on:
   - 5
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-request-through-split-merge.md
+  status: current
   description: Carry the request through split and merge with detail authoring enabled.
     Every split and merge write route, including one-shot and --no-detail, holds the
     mutation lock through exit (outside Git, the selected project root's lock), so
