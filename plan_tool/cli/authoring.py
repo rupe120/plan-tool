@@ -1270,7 +1270,7 @@ def cmd_create(args: argparse.Namespace) -> int:
             next_steps.insert(
                 0,
                 (
-                    f"plan-tool completeness-audit {args.slug} --iterate",
+                    with_invocation_flags(f"plan-tool completeness-audit {args.slug} --iterate"),
                     "continue the published normalized plan in place",
                 ),
             )

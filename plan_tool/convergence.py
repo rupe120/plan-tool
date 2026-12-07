@@ -79,25 +79,36 @@ def invocation_flags(
         _invocation.reset(token)
 
 
-def with_invocation_flags(command: str) -> str:
+def with_invocation_flags(
+    command: str, *, loop_flags: bool = True, skip: frozenset[str] = frozenset()
+) -> str:
     """Give a printed ``plan-tool`` command the settings the operator started with.
 
     Backend, model and selector flags go before the subcommand; loop flags go
     after it, only for subcommands that accept them. A flag the command already
-    sets wins, and anything that is not a ``plan-tool`` command is returned as is.
+    sets wins, and anything that is not a ``plan-tool`` command is returned as is,
+    as is one that does not parse (a quote in a hand-registered plan name).
+    ``skip`` names selector flags the caller decides for itself.
     """
     selectors, loop = _invocation.get()
     if not (selectors or loop) or not command.startswith("plan-tool "):
         return command
-    tokens = shlex.split(command)[1:]
+    try:
+        tokens = shlex.split(command)[1:]
+    except ValueError:
+        return command
     present = set(tokens)
-    head = [part for group in selectors if group[0] not in present for part in group]
+    head = [
+        part for group in selectors
+        if group[0] not in present and group[0] not in skip for part in group
+    ]
     index = 0
     while index < len(tokens) and tokens[index] in _SELECTOR_FLAGS:
         index += 2
     tail: list[str] = []
-    if index < len(tokens) and tokens[index] in _LOOP_COMMANDS:
-        if "-y" in present:
+    if loop_flags and index < len(tokens) and tokens[index] in _LOOP_COMMANDS:
+        # A ``create`` re-run with --yes answers "replace?" with no and refuses.
+        if "-y" in present or tokens[index] == "create":
             present.add("--yes")
         tail = [part for group in loop if group[0] not in present for part in group]
     if not (head or tail):
@@ -124,7 +135,9 @@ def loop_resume_command(
     elif reason == "max_iterations" and budget.max_iterations is not None:
         stop_flag = f"--max-iterations {larger_max_iterations(budget.max_iterations)}"
     elif reason == "no_progress":
-        stop_flag = f"--max-stall-rounds 0 --max-iterations {DEFAULT_MAX_ITERATIONS + 1}"
+        # Keep a cap the operator chose; otherwise pair the lifted stall limit with one.
+        cap = budget.max_iterations or DEFAULT_MAX_ITERATIONS + 1
+        stop_flag = f"--max-stall-rounds 0 --max-iterations {cap}"
     return with_invocation_flags(
         " ".join(part for part in (base, loop_flags, stop_flag) if part)
     )

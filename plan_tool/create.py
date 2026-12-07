@@ -8304,16 +8304,16 @@ def _open_findings_hints(
     if open_count <= 0:
         return []
     completeness = (
-        f"  plan-tool completeness {slug}  "
+        f"  {with_invocation_flags(f'plan-tool completeness-audit {slug} --iterate')}  "
         "# continue refining in place (keeps applied edits, drives open "
         "findings down)"
     )
     review = (
-        f"  plan-tool reconcile-plan-walk {slug}   "
+        f"  {with_invocation_flags(f'plan-tool reconcile-plan-walk {slug}')}   "
         f"# interactively review the {open_count} open finding(s)"
     )
     detail = (
-        f"  plan-tool detail {slug}        "
+        f"  {with_invocation_flags(f'plan-tool detail {slug}')}        "
         "# author detail files (resolves 'needs detail' findings)"
     )
     if variant == "stage_failure":

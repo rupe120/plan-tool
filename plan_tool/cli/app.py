@@ -628,12 +628,15 @@ def _printed_command_flags(
         for flag, value in (
             ("--repo-root", getattr(args, "repo_root", None)),
             ("--manifest", getattr(args, "manifest", None)),
-            ("--plans-dir", getattr(args, "plans_dir", None)),
+            # create publishes through the manifest and never reads --plans-dir.
+            ("--plans-dir", None if args.command == "create" else getattr(args, "plans_dir", None)),
             ("--backend", getattr(args, "backend", None)),
             ("--model", getattr(args, "model", None)),
         )
         if value
     ]
+    if args.command not in {"create", "detail", "completeness-audit", "split", "merge"}:
+        return selectors, []  # other commands' defaults differ; they set no loop flags
     loop: list[tuple[str, ...]] = [
         (flag,)
         for flag, dest, default in (
@@ -650,9 +653,9 @@ def _printed_command_flags(
         (flag, str(getattr(args, dest)))
         for flag, dest, default in (
             ("--max-iterations", "max_iterations", None),
-            ("--iteration-budget", "iteration_budget", 1800),
+            ("--iteration-budget", "iteration_budget", DEFAULT_ITERATION_BUDGET_SECONDS),
             ("--time-budget", "time_budget", None),
-            ("--max-stall-rounds", "max_stall_rounds", 2),
+            ("--max-stall-rounds", "max_stall_rounds", DEFAULT_MAX_STALL_ROUNDS),
         )
         if getattr(args, dest, default) not in (None, default)
     ]

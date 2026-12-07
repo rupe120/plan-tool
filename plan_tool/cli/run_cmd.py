@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
+from plan_tool.convergence import with_invocation_flags
 from plan_tool.backend import get_active_backend
 from plan_tool.branch_ownership import (
     Tier,
@@ -157,7 +158,10 @@ def _build_run_resume_command(
         argv.append("--dry-run")
     if getattr(args, "allow_missing_parent", False):
         argv.append("--allow-missing-parent")
-    return shlex.join(argv)
+    # Backend and model are decided above (a switched backend drops --model).
+    return with_invocation_flags(
+        shlex.join(argv), skip=frozenset({"--backend", "--model"})
+    )
 
 
 def _warn_missing_step_detail(

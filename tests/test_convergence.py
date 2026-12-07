@@ -1637,3 +1637,53 @@ def test_the_cli_records_only_the_flags_that_were_passed(tmp_path, monkeypatch):
         ("--yes",), ("--include-info",), ("--no-triage",),
         ("--max-iterations", "4"), ("--iteration-budget", "60"),
     ]
+
+
+@pytest.mark.parametrize("variant", ["marginal", "stage_failure"])
+def test_every_command_in_creates_open_findings_banner_parses(variant):
+    # The banner once told the operator to run `plan-tool completeness`, which
+    # does not exist; parse each printed command with the real parser.
+    import shlex
+
+    from plan_tool.cli import build_parser
+    from plan_tool.convergence import invocation_flags
+    from plan_tool.create import _open_findings_hints
+
+    with invocation_flags([("--model", "m1")], [("--no-triage",)]):
+        lines = _open_findings_hints("demo", 2, variant=variant)
+    assert lines
+    for line in lines:
+        command = line.split("#", 1)[0].strip()
+        parsed = build_parser().parse_args(shlex.split(command)[1:])
+        assert parsed.model == "m1", command
+
+
+@pytest.mark.parametrize(("chosen", "expected"), [(None, 4), (20, 20)])
+def test_a_stall_retry_keeps_the_round_cap_the_operator_chose(chosen, expected):
+    from plan_tool.convergence import IterativeBudget, loop_resume_command
+
+    command = loop_resume_command(
+        "plan-tool detail demo", "no_progress", IterativeBudget(max_iterations=chosen),
+    )
+    assert command.endswith(f"--max-stall-rounds 0 --max-iterations {expected}")
+
+
+def test_a_create_rerun_never_carries_yes_and_an_odd_name_is_left_alone():
+    from plan_tool.convergence import invocation_flags, with_invocation_flags
+
+    with invocation_flags([("--model", "m1")], [("--yes",), ("--no-triage",)]):
+        # --yes would answer the replace prompt with "no" and refuse the re-run.
+        assert with_invocation_flags("plan-tool create demo") == (
+            "plan-tool --model m1 create demo --no-triage"
+        )
+        assert with_invocation_flags("plan-tool detail bob's-plan") == "plan-tool detail bob's-plan"
+
+
+def test_create_does_not_record_a_plans_dir_it_never_reads(tmp_path):
+    from plan_tool.cli import app, build_parser
+
+    parser = build_parser()
+    for command, recorded in (("create", False), ("detail", True)):
+        args = parser.parse_args(["--plans-dir", str(tmp_path), command, "demo"])
+        flags = [group[0] for group in app._printed_command_flags(args)[0]]
+        assert ("--plans-dir" in flags) is recorded
