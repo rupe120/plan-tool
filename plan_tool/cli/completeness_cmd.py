@@ -430,7 +430,9 @@ def _audit_stop_command(path, ctx, args, budget, checkout: Path, *, sampler_iden
             "--audit-dry-rounds", str(sampler_identity["dry_rounds"]),
         ))
     for flag in ("purity", "commit", "json", "fail_on_findings"):
-        if getattr(args, flag, False):
+        if getattr(args, flag, False) or (
+            flag == "commit" and getattr(args, "_original_commit", False)
+        ):
             argv.append("--" + flag.replace("_", "-"))
     safe = _audit_selection_is_safe(path, ctx, args, checkout)
     return stop_continuation(

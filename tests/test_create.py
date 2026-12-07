@@ -26057,7 +26057,10 @@ class TestCreateGracefulStop:
         )
         assert result.stop_reason is None
         assert request.is_file()
-        assert "create stopped: stop_requested" not in capsys.readouterr().err
+        stderr = capsys.readouterr().err
+        assert "create stopped: stop_requested" not in stderr
+        # The skip is announced once, not silent.
+        assert stderr.count("graceful stop request not honored") == 1
 
     def _run_stopped_round(self, checkout, monkeypatch, capsys, *, fail_save):
         request = checkout / ".plan-tool" / "stop"

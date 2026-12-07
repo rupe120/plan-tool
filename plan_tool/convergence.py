@@ -95,7 +95,6 @@ class StopRequest:
     _enabled: bool = True
     _requested: bool = False
     _consumed: bool = False
-    _unlink_failed: bool = False
 
     @classmethod
     def start(cls, root: Path, *, eligible: bool) -> StopRequest:
@@ -135,11 +134,11 @@ class StopRequest:
             return STOP_REQUESTED
         requested = self._requested
         removed = self._remove_request()
-        # A stop observed at a boundary is honored even when deleting the file
-        # fails (that disables stop support); only an invalid entry is not.
-        self._consumed = (self._enabled and (self._requested or removed)) or (
-            requested and self._unlink_failed
-        )
+        # A stop latched at a boundary is honored whatever then happens to the
+        # file (it may not delete, or may be replaced, which disables further
+        # support): the work already stopped. Without a latch only a stale
+        # request this call removed counts.
+        self._consumed = requested or (self._enabled and removed)
         return STOP_REQUESTED if self._consumed else None
 
     def _regular_request_exists(self) -> bool:
@@ -165,7 +164,6 @@ class StopRequest:
         except FileNotFoundError:
             return False
         except OSError as exc:
-            self._unlink_failed = True
             self._disable(str(exc))
             return False
         return True

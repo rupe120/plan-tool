@@ -11051,6 +11051,7 @@ def _converge_create_plan(
     stage_failure: Optional[str] = None
     # A failed apply keeps its own outcome: no stop is honored after one.
     apply_failed = False
+    stop_ignored_warned = False
 
     from plan_tool.drift_detection import iteration_session
 
@@ -11064,12 +11065,15 @@ def _converge_create_plan(
         file_to_step=_file_to_step,
     ) as _iter_lock:
             while True:
-                if (
-                    convergence.stop_request is not None
-                    and not apply_failed
-                    and convergence.stop_request.observe()
-                ):
-                    return STOP_REQUESTED
+                if convergence.stop_request is not None and convergence.stop_request.observe():
+                    if not apply_failed:
+                        return STOP_REQUESTED
+                    if not stop_ignored_warned:
+                        warn(
+                            "graceful stop request not honored: an earlier apply failed; "
+                            "the request stays pending"
+                        )
+                        stop_ignored_warned = True
                 cont, reason = should_continue(state)
                 if not cont:
                     if budget.enabled:

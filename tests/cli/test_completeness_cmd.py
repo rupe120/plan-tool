@@ -13201,6 +13201,26 @@ class TestGracefulCompletenessStop:
             assert "iteration 1 done" in out.err
             assert "Round edit 2." in path.read_text()
 
+    def test_a_tail_stop_continuation_keeps_the_parents_commit_request(
+        self, tmp_path, monkeypatch,
+    ):
+        # detail, split and merge clear commit on the tail's copy of the args (the
+        # parent owns the one commit); the printed audit resume must still ask
+        # for it, as the parent's own continuation does.
+        from plan_tool.cli import completeness_cmd
+        from plan_tool.convergence import IterativeBudget
+
+        plan = tmp_path / "plans" / "1-demo.md"
+        ctx = SimpleNamespace(plans_dir=None, entries=[], repo_root=tmp_path)
+        args = SimpleNamespace(name="demo", manifest=None, commit=False, _original_commit=True)
+        monkeypatch.setattr(
+            completeness_cmd, "resolve_registered_plan", lambda *a, **k: plan,
+        )
+        command = completeness_cmd._audit_stop_command(
+            plan, ctx, args, IterativeBudget(), tmp_path,
+        )
+        assert command.startswith("plan-tool") and " --commit" in command
+
     @pytest.mark.parametrize("selector", ["same-plan", "ambiguous", "other-plan"])
     def test_stop_continuation_is_runnable_only_when_its_selector_reaches_the_sampled_plan(
         self, tmp_path, monkeypatch, selector,

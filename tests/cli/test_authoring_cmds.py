@@ -7448,3 +7448,29 @@ def test_detail_stop_still_prints_guidance_when_removing_the_request_fails(
     output = capsys.readouterr()
     assert "detail stopped" in output.out + output.err
     assert "Next steps in order" in output.out + output.err
+
+
+def test_detail_stop_before_the_tail_is_recorded_in_the_run_log(
+    detail_stop_repo, monkeypatch,
+):
+    # stderr says the batch stopped; the run log must say the same, as the
+    # create, split and merge logs do and as detail's own in-tail route does.
+    from plan_tool.cli import app
+    from plan_tool.run_log import RunLogWriter
+
+    repo = detail_stop_repo
+    ended: list[dict] = []
+    run_end = RunLogWriter.run_end
+
+    def record(self, **kwargs):
+        ended.append(kwargs)
+        return run_end(self, **kwargs)
+
+    monkeypatch.setattr(RunLogWriter, "run_end", record)
+    _use_real_detail_with_fake_body(monkeypatch, lambda batch: batch.request.path.touch())
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
+    assert main(repo.argv("detail", "demo", "--iterate")) == 0
+    assert any(
+        "stop_requested" in str(call.get("stop_reason", "")) + str(call.get("result", ""))
+        for call in ended
+    ), ended

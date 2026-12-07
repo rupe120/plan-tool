@@ -1399,18 +1399,19 @@ class TestLoopResumeCommand:
         assert _scaled_detail_budget_for_step(step, built).max_iterations == built.max_iterations
 
 
-def test_a_latched_request_replaced_by_an_invalid_entry_stops_nothing(tmp_path):
-    # A stop observed at one boundary must not survive its own disabling: when
-    # the entry becomes a directory before consumption, support is off for the
-    # rest of the invocation and later boundaries see no request.
+def test_a_latched_request_replaced_by_an_invalid_entry_is_still_honored_once(tmp_path):
+    # The boundary latched a real regular file and the work already stopped, so
+    # the command reports the stop even though the entry became a directory
+    # before consumption. Support is disabled for any later boundary.
     path = tmp_path / ".plan-tool" / "stop"
     stop = StopRequest.start(tmp_path, eligible=True)
     path.touch()
     assert stop.observe()
     path.unlink()
     path.mkdir()
-    assert stop.consume() is None
-    assert not stop.observe()
+    assert stop.consume() == "stop_requested"
+    assert stop.consumed
+    assert path.is_dir()  # the replacement entry is never touched
 
 
 @pytest.mark.parametrize(

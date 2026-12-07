@@ -2358,6 +2358,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
             # The stop was honored at a boundary even if consuming the file failed
             # (that disables stop support), so the operator still gets the guidance.
             batch_stop.request.consume()
+            stop_reason = STOP_REQUESTED
             info(f"detail stopped · {STOP_REQUESTED}")
             _print_next_steps(
                 "Next steps in order:",
@@ -2596,6 +2597,8 @@ def _run_completeness_tail(
     # The caller (detail/split) owns the single end-of-run commit when
     # ``--commit`` is set; the tail must not commit too or the run would
     # produce two commits and the caller's would capture nothing.
+    # Kept so a stop's printed audit continuation still asks for the commit.
+    completeness_args._original_commit = bool(getattr(args, "commit", False))
     completeness_args.commit = False
     # Sink for the audit's disposition next-steps: the finalize step fills
     # this instead of printing its own block, so the caller renders one

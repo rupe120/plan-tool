@@ -1507,3 +1507,35 @@ def test_working_tree_dirty_keeps_honoring_show_untracked_files(
         )
     (tmp_path / "scratch.txt").write_text("untracked\n")
     assert working_tree_dirty(tmp_path) is expected_dirty
+
+
+def test_a_failed_git_add_does_not_leave_the_stop_request_staged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # `git add -A` can stage the request and then fail (index lock, hook). The
+    # early return must still unstage it, or the next command sees a staged
+    # request, disables graceful stop, and counts it as dirt the operator caused.
+    _init_git_repo(tmp_path)
+    state = tmp_path / ".plan-tool"
+    state.mkdir()
+    (state / ".gitignore").write_text("logs/\n")
+    manifest = state / "plans.json"
+    manifest.write_text("initial\n")
+    _commit_initial(tmp_path)
+    manifest.write_text("updated\n")
+    request = state / "stop"
+    real_run = subprocess.run
+
+    def stage_request_then_fail(argv, *args, **kwargs):
+        if argv[:3] == ["git", "add", "-A"]:
+            request.write_text("stop\n")
+            real_run(argv, *args, **kwargs)
+            return subprocess.CompletedProcess(argv, 1, "", "fatal: index.lock exists")
+        return real_run(argv, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", stage_request_then_fail)
+    outcome = commit_all(tmp_path, "save", [state, request])
+
+    assert outcome.rc != 0 and not outcome.committed
+    assert _git(tmp_path, "ls-files", "--", ".plan-tool/stop").stdout == b""
+    assert request.read_text() == "stop\n"

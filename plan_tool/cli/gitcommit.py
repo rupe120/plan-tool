@@ -319,6 +319,14 @@ def _commit_footprint(
     if not entries:
         return nothing
 
+    # An eligible request is operator input: unstage it, so no selection or
+    # commit below can hold it. A directory occupying the name is ordinary content.
+    stop_absolute = repo_root.resolve() / STOP_REQUEST_PATH
+    def unstage_request() -> "subprocess.CompletedProcess[str] | None":
+        if exclude_stop and (stop_absolute.is_symlink() or not stop_absolute.is_dir()):
+            return _git_literal(repo_root, "reset", "-q", "--", STOP_REQUEST_PATH)
+        return None
+
     # Pathspecs go through stdin, NUL-separated: a step touching thousands of
     # files would otherwise exceed the argv length limit.
     for mode, group in (("-A", stage_all), ("-u", stage_tracked)):
@@ -329,15 +337,12 @@ def _commit_footprint(
                 input="\0".join(group),
             )
             if add.returncode != 0:
+                unstage_request()  # a failed add must not leave the request staged
                 return CommitOutcome(add.returncode, add.stderr.strip(), False)
 
-    # An eligible request is operator input: unstage it, so no selection or
-    # commit below can hold it. A directory occupying the name is ordinary content.
-    stop_absolute = repo_root.resolve() / STOP_REQUEST_PATH
-    if exclude_stop and (stop_absolute.is_symlink() or not stop_absolute.is_dir()):
-        unstage = _git_literal(repo_root, "reset", "-q", "--", STOP_REQUEST_PATH)
-        if unstage.returncode != 0:
-            return CommitOutcome(unstage.returncode, unstage.stderr.strip(), False)
+    unstage = unstage_request()
+    if unstage is not None and unstage.returncode != 0:
+        return CommitOutcome(unstage.returncode, unstage.stderr.strip(), False)
 
     # Only entries with a staged change: an entry git knows nothing about
     # (empty directory, only ignored files) would fail ``commit -- <pathspec>``.
