@@ -2153,7 +2153,6 @@ def _run_iterate_convergence_loop(
                         ):
                             emit_coverage_unconfirmed(_audit_budget)
                 if stop_request is not None and stop_request.observe():
-                    stop_request.consume()
                     return _IterateOutcome(
                         stop_reason=STOP_REQUESTED,
                         audit_recs=_audit_recs,
@@ -2292,7 +2291,6 @@ def _run_iterate_convergence_loop(
                 )
                 while True:
                     if stop_request is not None and stop_request.observe():
-                        stop_request.consume()
                         _loop_stop_reason = STOP_REQUESTED
                         break
                     cont, reason = should_continue(state)

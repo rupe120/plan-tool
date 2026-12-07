@@ -82,6 +82,7 @@ def _resolve_prompt_mode(args=None) -> str:
 
     return resolve_experiment_arm(PROMPT_MODE_EXPERIMENT, args)
 
+from plan_tool.shell import stop_aware_batch_retry
 from plan_tool.repo_lock import RepoMutationLockError
 from plan_tool.canonical import read_canonical_provenance
 from plan_tool.cli.console import (
@@ -1703,6 +1704,8 @@ def _stop_selection_is_safe(
 ) -> bool:
     checkout = batch.request.path.parent.parent
     try:
+        # The batch may have changed the manifest; the emitted command reads it fresh.
+        ctx = _load_context(args, lock_discovery=False)
         selected = (
             resolve_plan_for_context(ctx, args.name) if ctx.plans_dir is not None
             else resolve_registered_plan(ctx.entries, args.name, require_unique=True)
@@ -1713,7 +1716,7 @@ def _stop_selection_is_safe(
             and (_controlling_git_repo(selected) or ctx.repo_root.resolve()) == checkout
             and selected.resolve().is_relative_to(checkout)
         )
-    except (OSError, ValueError):
+    except (ManifestError, OSError, ValueError):
         return False
 
 
@@ -2642,6 +2645,11 @@ def _start_detail_stop(
         request = StopRequest(request_root / STOP_REQUEST_PATH, _enabled=False)
     else:
         request = StopRequest.start(request_root, eligible=eligible)
+        scope = getattr(args, "_command_scope", None)
+        if eligible and checkout is not None and scope is not None:
+            # A request created during a retryable backend attempt is operator
+            # input, not a partial edit; every backend call below inherits this.
+            scope(stop_aware_batch_retry())
     return DetailBatchStop(request, force=force)
 
 

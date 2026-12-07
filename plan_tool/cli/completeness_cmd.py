@@ -23,7 +23,13 @@ from plan_tool.create import CreateError
 from plan_tool.review_persistence import AuditInputError
 
 
-from plan_tool.locator import _controlling_git_repo, resolve_plan_for_context
+from plan_tool.locator import (
+    ManifestError,
+    PlansCheckoutError,
+    _controlling_git_repo,
+    resolve_plan_for_context,
+    resolve_registered_plan,
+)
 from plan_tool.pathutil import literal_path
 from plan_tool.parser import (
     ParseError,
@@ -391,6 +397,21 @@ def _emit_convergence_loop_advisories(
         print(line, file=sys.stderr)
 
 
+def _audit_selection_is_safe(path, ctx, args, checkout: Path) -> bool:
+    """True when the emitted selector reaches the sampled plan in its checkout."""
+    try:
+        selected = (
+            resolve_plan_for_context(ctx, args.name) if ctx.plans_dir is not None
+            else resolve_registered_plan(ctx.entries, args.name, require_unique=True)
+        )
+        return (
+            selected.resolve() == path.resolve()
+            and (_controlling_git_repo(selected) or ctx.repo_root.resolve()) == checkout
+        )
+    except (ManifestError, OSError, PlansCheckoutError, ValueError):
+        return False
+
+
 def _audit_stop_command(path, ctx, args, budget, checkout: Path, *, sampler_identity=None) -> str:
     argv = ["plan-tool", "--repo-root", str(ctx.repo_root.resolve())]
     if getattr(ctx, "plans_dir", None) is not None:
@@ -411,9 +432,17 @@ def _audit_stop_command(path, ctx, args, budget, checkout: Path, *, sampler_iden
     for flag in ("purity", "commit", "json", "fail_on_findings"):
         if getattr(args, flag, False):
             argv.append("--" + flag.replace("_", "-"))
+    safe = _audit_selection_is_safe(path, ctx, args, checkout)
     return stop_continuation(
-        path, checkout, "completeness audit", budget, safe_base=shlex.join(argv),
+        path, checkout, "completeness audit", budget,
+        safe_base=shlex.join(argv) if safe else None,
     )
+
+
+def _consume_honored_stop(outcome, stop_request: "StopRequest | None") -> None:
+    """Consume a latched stop only after the report and commit succeeded."""
+    if stop_request is not None and outcome.stop_reason == STOP_REQUESTED:
+        stop_request.consume()
 
 
 def finalize_completeness_run(
@@ -461,7 +490,6 @@ def finalize_completeness_run(
     if not stop_honored and stop_request is not None and stop_request.observe():
         stop_honored = True
         if outcome.early_exit_code is None:
-            stop_request.consume()
             outcome.stop_reason = STOP_REQUESTED
     purity_requested = getattr(args, "purity", False)
     purity_pending = (
@@ -489,7 +517,6 @@ def finalize_completeness_run(
     if not stop_honored and stop_request is not None and stop_request.observe():
         stop_honored = True
         if outcome.early_exit_code is None:
-            stop_request.consume()
             outcome.stop_reason = STOP_REQUESTED
     evidence_stop_reason = (
         None if outcome.stop_reason == STOP_REQUESTED else outcome.stop_reason
@@ -791,6 +818,7 @@ def finalize_completeness_run(
             qualified_result=_qualified_result,
             audit_trend=audit_trend,
         )
+        _consume_honored_stop(outcome, stop_request)
         if outcome.early_exit_code is not None:
             return outcome.early_exit_code
         return rc
@@ -823,6 +851,7 @@ def finalize_completeness_run(
         else:
             info("--commit: nothing to commit (no edits inside the plan footprint)")
 
+    _consume_honored_stop(outcome, stop_request)
     if outcome.early_exit_code is not None:
         return outcome.early_exit_code
 

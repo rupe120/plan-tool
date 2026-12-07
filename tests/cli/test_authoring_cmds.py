@@ -7359,3 +7359,62 @@ def test_structural_parent_returns_the_started_audits_stop_result(
     assert "reconcile-plan" not in output.err
     reports = plan_reports_dir(repo.plans[0]).glob("*-completeness.md")
     assert any("stop_requested" in report.read_text() for report in reports)
+
+
+@pytest.mark.parametrize("case", ["git", "non-git", "staged-request", "unverifiable"])
+def test_start_detail_stop_opts_backend_calls_into_stop_aware_retry_only_when_eligible(
+    detail_stop_repo, monkeypatch, case,
+):
+    # detail, split and merge share this start, so one parametrized test covers
+    # every participating command's backend calls. A request alone must not read
+    # as a partial edit; a Git checkout whose stop path is already staged, or
+    # whose eligibility cannot be read, gets no opt-in.
+    import argparse
+    import subprocess
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    from plan_tool import shell
+    from plan_tool.cli import authoring
+
+    repo = detail_stop_repo
+    if case == "staged-request":
+        stop = repo.root / ".plan-tool" / "stop"
+        stop.write_text("")
+        subprocess.run(["git", "add", "-f", ".plan-tool/stop"], cwd=repo.root, check=True)
+    ctx = SimpleNamespace(repo_root=repo.root)
+    if case == "unverifiable":
+        monkeypatch.setattr(
+            "plan_tool.git_state.stop_path_untracked_or_none", lambda checkout: None,
+        )
+    checkout = None if case == "non-git" else repo.root.resolve()
+    with ExitStack() as scope:
+        args = argparse.Namespace(
+            _lock_repo_root=lambda root: None, _command_scope=scope.enter_context,
+        )
+        monkeypatch.setattr(authoring, "_lock_command_repo", lambda *a, **k: None)
+        assert authoring._start_detail_stop(args, ctx, checkout) is not None
+        assert shell._stop_aware_batch_retry.get() is (case == "git")
+    assert shell._stop_aware_batch_retry.get() is False
+
+
+def test_detail_stop_guidance_rereads_a_manifest_changed_during_the_batch(
+    detail_stop_repo, monkeypatch,
+):
+    # The continuation is validated against the manifest the emitted command
+    # will read, not the entries loaded before authoring: a plan registered under
+    # the same name mid-batch makes the selector ambiguous, so guidance is manual.
+    from plan_tool.cli import authoring, build_parser
+    from plan_tool.cli.context import _load_context
+    from plan_tool.convergence import StopRequest
+    from plan_tool.detail import DetailBatchStop
+
+    repo = detail_stop_repo
+    args = build_parser().parse_args(repo.argv("detail", "demo", "--iterate"))
+    ctx = _load_context(args)
+    batch = DetailBatchStop(StopRequest(repo.root / ".plan-tool" / "stop"), pending={2: False})
+    monkeypatch.setattr(authoring, "detail_regeneration_targets", lambda *a: set())
+    assert authoring._stop_selection_is_safe(args, ctx, repo.plans[0], batch)
+    repo.add_plan("2-demo")
+    repo.write_manifest()
+    assert not authoring._stop_selection_is_safe(args, ctx, repo.plans[0], batch)

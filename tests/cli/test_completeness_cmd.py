@@ -13193,6 +13193,71 @@ class TestGracefulCompletenessStop:
             assert "iteration 1 done" in out.err
             assert "Round edit 2." in path.read_text()
 
+    @pytest.mark.parametrize("selector", ["same-plan", "ambiguous", "other-plan"])
+    def test_stop_continuation_is_runnable_only_when_its_selector_reaches_the_sampled_plan(
+        self, tmp_path, monkeypatch, selector,
+    ):
+        from plan_tool.cli import completeness_cmd
+        from plan_tool.convergence import IterativeBudget
+
+        plan = tmp_path / "plans" / "1-demo.md"
+        ctx = SimpleNamespace(plans_dir=None, entries=[], repo_root=tmp_path)
+        args = SimpleNamespace(name="demo", manifest=None)
+
+        def resolve(_entries, _name, *, require_unique):
+            if selector == "ambiguous":
+                raise ValueError("more than one plan is registered as demo")
+            return plan if selector == "same-plan" else tmp_path / "plans" / "2-demo.md"
+
+        monkeypatch.setattr(completeness_cmd, "resolve_registered_plan", resolve)
+        command = completeness_cmd._audit_stop_command(
+            plan, ctx, args, IterativeBudget(), tmp_path,
+        )
+        assert command.startswith("plan-tool") == (selector == "same-plan"), command
+        if selector != "same-plan":
+            assert command.startswith(f"Resume manually in {tmp_path} for plan {plan}")
+
+    def test_failed_commit_after_an_honored_stop_leaves_the_request_pending(
+        self, registered_plan, monkeypatch, capsys,
+    ):
+        # The stop is consumed only after the report and the commit succeed, so a
+        # failure there keeps its outcome and the operator's request survives.
+        from plan_tool import detail, launcher, review
+        from plan_tool.cli import completeness_cmd, main
+        from plan_tool.cli.gitcommit import CommitOutcome
+
+        repo = registered_plan
+        path = self._prepare(repo)
+        _attach_minimal_detail(repo, path)
+        finding = dataclasses.replace(_rec("medium", source="body-completeness"), id="first")
+        monkeypatch.setattr(review, "collect_deterministic_findings", lambda *_a, **_kw: [finding])
+        monkeypatch.setattr(review, "shell_review_invoker", lambda _: (0, self._DRY_REPLY))
+        monkeypatch.setattr(detail, "_cached_purity_findings", lambda *_a, **_kw: [])
+        monkeypatch.setattr(
+            completeness_cmd, "commit_all",
+            lambda *_a, **_kw: CommitOutcome(1, "hook rejected the commit", False),
+        )
+        monkeypatch.setattr(completeness_cmd, "working_tree_dirty", lambda _root: False)
+
+        def apply(plan_path, **_kwargs):
+            original = plan_path.read_text()
+            self._request_path(repo).touch()
+            plan_path.write_text(original + "\nRound edit.\n")
+            return launcher.ApplyFindingResult(
+                step_id=None, exit_code=0, verdict="APPLIED", summary="fixed",
+                diff_text="", pre_snapshot={plan_path: original}, stdout="",
+                introduced_findings=(),
+            )
+
+        monkeypatch.setattr(launcher, "apply_finding", apply)
+        rc = main(repo.argv(
+            "completeness-audit", "demo", "--iterate", "--no-reuse-audit",
+            "--audit-passes", "1", "--commit",
+        ))
+        assert rc == 1
+        assert self._request_path(repo).is_file()
+        assert "hook rejected the commit" in capsys.readouterr().err
+
     def test_one_shot_audit_leaves_request_untouched(self, registered_plan, monkeypatch, capsys):
         from plan_tool import review
         from plan_tool.cli import main
