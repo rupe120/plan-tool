@@ -10897,6 +10897,108 @@ class TestAuditSamplerCheckpoints:
     _write_plan = TestCheckPlanAudit._write_plan
     _sections = staticmethod(TestAuditPlanUntilStable._sections)
 
+    def test_sampler_stop_saves_current_pass_and_restores_at_next_pass(self, tmp_path):
+        from plan_tool.convergence import StopRequest
+        from plan_tool.parser import parse_plan
+        from plan_tool.review import audit_plan_until_stable
+
+        path = self._write_plan(tmp_path)
+        plan = parse_plan(path)
+        request = StopRequest.start(tmp_path, eligible=True)
+        coverage = {}
+        calls = []
+
+        def invoke(prompt):
+            calls.append(prompt)
+            request.path.touch()
+            return 0, self._sections("saved-gap")
+
+        findings = audit_plan_until_stable(
+            plan, path, repo_root=tmp_path, invoker=invoke, max_passes=3,
+            budget_report=coverage, stop_request=request,
+        )
+        assert len(calls) == coverage["passes_used"] == 1
+        assert coverage["sampler_unfinished"] and coverage["sampler_resume_identity"]
+        assert [rec.body for rec in findings] == ["gap about saved-gap"]
+
+        resumed = []
+        restored_coverage = {}
+        findings = audit_plan_until_stable(
+            plan, path, repo_root=tmp_path, max_passes=3,
+            invoker=lambda prompt: (calls.append(prompt) or 0, _conceptual_reply()),
+            resumed_out=resumed, budget_report=restored_coverage,
+        )
+        assert resumed == [True]
+        assert len(calls) == restored_coverage["passes_used"] == 2
+        assert [rec.body for rec in findings] == ["gap about saved-gap"]
+
+    def test_sampler_stop_with_failed_current_save_omits_resume(
+        self, tmp_path, monkeypatch, capsys,
+    ):
+        from plan_tool import review
+        from plan_tool.convergence import StopRequest
+        from plan_tool.parser import parse_plan
+        from plan_tool.review_persistence import load_sampler_checkpoint
+
+        path = self._write_plan(tmp_path)
+        request = StopRequest.start(tmp_path, eligible=True)
+        coverage = {}
+        calls = 0
+        save = review._save_sampler_checkpoint
+
+        def invoke(_prompt):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                request.path.touch()
+            return 0, self._sections(f"gap-{calls}")
+
+        def save_first_only(**kwargs):
+            if calls > 1:
+                raise OSError("disk full")
+            return save(**kwargs)
+
+        monkeypatch.setattr(review, "_save_sampler_checkpoint", save_first_only)
+        review.audit_plan_until_stable(
+            parse_plan(path), path, repo_root=tmp_path, invoker=invoke, max_passes=3,
+            budget_report=coverage, stop_request=request,
+        )
+        assert calls == coverage["passes_used"] == 2
+        assert coverage["sampler_unfinished"]
+        assert coverage["sampler_resume_identity"] is None
+        assert load_sampler_checkpoint(path).review.sampler_state["passes"] == 1
+        assert "disk full" in capsys.readouterr().err
+
+    def test_sampler_stop_on_natural_finish_keeps_terminal_cleanup(self, tmp_path):
+        from plan_tool.convergence import StopRequest
+        from plan_tool.parser import parse_plan
+        from plan_tool.review import audit_plan_until_stable
+        from plan_tool.review_persistence import sampler_checkpoint_path
+
+        path = self._write_plan(tmp_path)
+        request = StopRequest.start(tmp_path, eligible=True)
+        coverage = {}
+        calls = 0
+
+        def invoke(_prompt):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return 0, self._sections("first-gap")
+            assert sampler_checkpoint_path(path).exists()
+            request.path.touch()
+            return 0, _conceptual_reply()
+
+        findings = audit_plan_until_stable(
+            parse_plan(path), path, repo_root=tmp_path, invoker=invoke, max_passes=3,
+            budget_report=coverage, stop_request=request,
+        )
+        assert coverage["confirmation_kind"] == "confirmed-dry"
+        assert calls == 2
+        assert not coverage.get("sampler_unfinished")
+        assert not sampler_checkpoint_path(path).exists()
+        assert [rec.body for rec in findings] == ["gap about first-gap"]
+
     @pytest.mark.parametrize("rule", ["current", "missing", "previous"])
     def test_sampler_resume_requires_matching_counting_rule(
         self, tmp_path: Path, rule: str,

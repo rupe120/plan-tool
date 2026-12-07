@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import shlex
 import sys
-from dataclasses import dataclass
+from contextlib import ExitStack
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Optional
 
@@ -12,13 +14,16 @@ from plan_tool.convergence import (
     DEFAULT_ITERATION_BUDGET_SECONDS,
     DEFAULT_MAX_ITERATIONS,
     DEFAULT_MAX_STALL_ROUNDS,
+    STOP_REQUESTED,
+    StopRequest,
     is_blocking,
+    stop_continuation,
 )
 from plan_tool.create import CreateError
 from plan_tool.review_persistence import AuditInputError
 
 
-from plan_tool.locator import resolve_plan_for_context
+from plan_tool.locator import _controlling_git_repo, resolve_plan_for_context
 from plan_tool.pathutil import literal_path
 from plan_tool.parser import (
     ParseError,
@@ -60,6 +65,7 @@ from plan_tool.cli.completeness_phases import (
     _effective_audit_passes,
     _finding_progress_label,
     _fmt_finding_counts,
+    _has_pending_purity,
     _persist_and_present_report,
     _render_audit_trend,
     _render_completeness_json,
@@ -385,6 +391,31 @@ def _emit_convergence_loop_advisories(
         print(line, file=sys.stderr)
 
 
+def _audit_stop_command(path, ctx, args, budget, checkout: Path, *, sampler_identity=None) -> str:
+    argv = ["plan-tool", "--repo-root", str(ctx.repo_root.resolve())]
+    if getattr(ctx, "plans_dir", None) is not None:
+        argv.extend(("--plans-dir", str(ctx.plans_dir.resolve())))
+    elif getattr(args, "manifest", None) is not None:
+        argv.extend(("--manifest", str(Path(args.manifest).resolve())))
+    if sampler_identity is not None:
+        argv.extend(("--backend", sampler_identity["backend_name"]))
+        if sampler_identity["resolved_model"] is not None:
+            argv.extend(("--model", sampler_identity["resolved_model"]))
+    argv.extend(("completeness-audit", args.name, "--iterate", "--yes"))
+    if sampler_identity is not None:
+        argv.extend((
+            "--no-reuse-audit",
+            "--audit-passes", str(sampler_identity["max_passes"]),
+            "--audit-dry-rounds", str(sampler_identity["dry_rounds"]),
+        ))
+    for flag in ("purity", "commit", "json", "fail_on_findings"):
+        if getattr(args, flag, False):
+            argv.append("--" + flag.replace("_", "-"))
+    return stop_continuation(
+        path, checkout, "completeness audit", budget, safe_base=shlex.join(argv),
+    )
+
+
 def finalize_completeness_run(
     plan,
     path: Path,
@@ -406,6 +437,7 @@ def finalize_completeness_run(
     sampled_audit_stage: str | None = None,
     reused_saved_audit=None,
     show_audit_trend: bool = False,
+    stop_request: StopRequest | None = None,
 ) -> int:
     """Deterministic checks, conceptual audit reuse, report persist, and
     optional commit — shared tail for audit-only and ``--iterate`` runs.
@@ -425,6 +457,17 @@ def finalize_completeness_run(
     )
     sampled_audit_stage = outcome.audit_stage or sampled_audit_stage
 
+    stop_honored = outcome.stop_reason == STOP_REQUESTED
+    if not stop_honored and stop_request is not None and stop_request.observe():
+        stop_honored = True
+        if outcome.early_exit_code is None:
+            stop_request.consume()
+            outcome.stop_reason = STOP_REQUESTED
+    purity_requested = getattr(args, "purity", False)
+    purity_pending = (
+        stop_honored and purity_requested and _has_pending_purity(plan, ctx.repo_root)
+    )
+
     # The main audit runs the per-step MIXED-STEP purity pass (claude) only
     # under ``--purity``; the pre-apply checkpoint never does, so the pass
     # fires at most once per audit even under ``--iterate``.
@@ -435,13 +478,22 @@ def finalize_completeness_run(
     try:
         det = _run_deterministic_checks(
             plan, path, ctx, plan_name=args.name, quiet=budget.enabled,
-            run_purity=(
-                (getattr(args, "purity", False))
-            ),
+            run_purity=purity_requested and not stop_honored,
+            **({"stop_request": stop_request} if stop_request is not None else {}),
         )
     finally:
         if run_logger is not None:
             run_logger.uninstall_call_end_sink()
+
+    purity_pending = purity_pending or det.purity_pending
+    if not stop_honored and stop_request is not None and stop_request.observe():
+        stop_honored = True
+        if outcome.early_exit_code is None:
+            stop_request.consume()
+            outcome.stop_reason = STOP_REQUESTED
+    evidence_stop_reason = (
+        None if outcome.stop_reason == STOP_REQUESTED else outcome.stop_reason
+    )
 
     _noniter_budget: dict = {}
     fresh_audit_advisory = None
@@ -455,6 +507,10 @@ def finalize_completeness_run(
         selected_audit_coverage = _coverage_input_from_reusable_audit(
             reused_audit_coverage
         )
+    elif stop_honored:
+        audit_recs = []
+        selected_audit_coverage = {}
+        outcome.sampler_unfinished = True
     else:
         captured_advisory: list = []
         resumed_from_checkpoint: list[bool] = []
@@ -483,17 +539,14 @@ def finalize_completeness_run(
     # ``bundle_status``/``audit_stage`` are refreshed post-loop in
     # ``cmd_completeness``, and reusing the frozen ``outcome`` value here
     # would silently gate this report/JSON on the stale pre-loop stage.
-    # ``audit_incomplete`` is stage-independent (pure function of
-    # ``selected_audit_coverage``), so it always reproduces ``outcome``'s
-    # value when the loop ran; only warn here for the non-iterate path --
-    # the iterate loop already warns once internally when it computes this.
     result_audit_stage = sampled_audit_stage or audit_stage
     conceptual_bar_blocking_ids, audit_incomplete = _conceptual_bar_from_audit_recs(
         audit_recs,
         audit_stage=result_audit_stage,
         coverage=selected_audit_coverage,
     )
-    if outcome.audit_recs is None:
+    audit_incomplete = audit_incomplete or outcome.sampler_unfinished or purity_pending
+    if outcome.audit_recs is None and not stop_honored:
         _warn_if_audit_incomplete(
             selected_audit_coverage, reuse=reused_audit_recs is not None
         )
@@ -518,10 +571,10 @@ def finalize_completeness_run(
     finalize_not_clean = not _completeness_finalize_is_clean(
         audit_incomplete=audit_incomplete,
         has_blocking=has_blocking,
-        stop_reason=outcome.stop_reason,
+        stop_reason=evidence_stop_reason,
     )
     _qualified_result = classify_qualified_audit_result(
-        audit_completed=audit_input_snapshot is not None,
+        audit_completed=audit_input_snapshot is not None and not outcome.sampler_unfinished,
         audit_capture=audit_input_snapshot,
         audit_stage=sampled_audit_stage,
         coverage=selected_audit_coverage,
@@ -538,13 +591,41 @@ def finalize_completeness_run(
             else None
         ),
         has_blocking=has_blocking,
-        stop_reason=outcome.stop_reason,
+        stop_reason=evidence_stop_reason,
         deferred_recs=outcome.deferred_recs.values(),
         conceptual_bar_blocking_ids=conceptual_bar_blocking_ids,
         result_bearing_findings=_has_result_bearing_findings(det, audit_recs),
         finalize_clean=not finalize_not_clean,
     )
+    if purity_pending and _qualified_result.audit_revision is not None:
+        _qualified_result = replace(
+            _qualified_result,
+            headline=QUALIFIED_RESULT_NO_EVIDENCE,
+            coverage="unconfirmed",
+        )
     outcome.qualified_result = _qualified_result
+    checkout = stop_request.path.parent.parent if stop_request else ctx.repo_root
+    if outcome.sampler_unfinished:
+        identity = outcome.sampler_resume_identity
+        outcome.stop_detail = "Audit incomplete. Conceptual sampling stopped before its terminal pass."
+        outcome.stop_next_steps = []
+        if identity is not None:
+            outcome.stop_next_steps.append((
+                _audit_stop_command(path, ctx, args, budget, checkout, sampler_identity=identity),
+                "resume conceptual sampling from the saved pass",
+            ))
+        else:
+            outcome.stop_detail += " No resumable sampler checkpoint was confirmed."
+        if purity_pending:
+            outcome.stop_detail += " Requested purity checks are pending."
+    elif purity_pending:
+        outcome.stop_detail = "Audit incomplete. Requested purity checks are pending."
+        if outcome.early_exit_code is None:
+            outcome.stop_next_steps = [(
+                _audit_stop_command(path, ctx, args, budget, checkout),
+                "finish the requested purity checks",
+            )]
+
     # Trust follows the gate: an unqualified result, or an empty set with an
     # unclean stop, reads as incomplete (it keeps the ids it computed). The
     # gate's ids are () on an incomplete audit; the verdict names the stage
@@ -561,7 +642,7 @@ def finalize_completeness_run(
         blocking_deterministic,
         untrusted_cause=_verdict_untrusted_cause(
             audit_incomplete=audit_incomplete,
-            stop_reason=outcome.stop_reason,
+            stop_reason=evidence_stop_reason,
             qualified_headline=_qualified_result.headline,
             revision_status=_qualified_result.revision_status,
             coverage_status=_qualified_result.coverage,
@@ -602,6 +683,8 @@ def finalize_completeness_run(
         resumed_from_sampler_checkpoint=outcome.resumed_from_sampler_checkpoint,
         qualified_result=_qualified_result,
         verdict=blocking_verdict,
+        stop_detail=outcome.stop_detail,
+        stop_next_steps=outcome.stop_next_steps,
     )
     skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
     from plan_tool.convergence_diagnosis import (
@@ -702,6 +785,8 @@ def finalize_completeness_run(
             audit_incomplete=audit_incomplete,
             conceptual_bar_blocking_ids=conceptual_bar_blocking_ids,
             stop_reason=outcome.stop_reason,
+            stop_detail=outcome.stop_detail,
+            stop_next_steps=outcome.stop_next_steps,
             finalize_not_clean=finalize_not_clean,
             qualified_result=_qualified_result,
             audit_trend=audit_trend,
@@ -741,11 +826,7 @@ def finalize_completeness_run(
     if outcome.early_exit_code is not None:
         return outcome.early_exit_code
 
-    if getattr(args, "fail_on_findings", False) and not _completeness_finalize_is_clean(
-        audit_incomplete=audit_incomplete,
-        has_blocking=has_blocking,
-        stop_reason=outcome.stop_reason,
-    ):
+    if getattr(args, "fail_on_findings", False) and finalize_not_clean:
         return 1
     return 0
 
@@ -789,6 +870,22 @@ def cmd_completeness(args: argparse.Namespace) -> int:
         _lock_selected_plan_checkout(args, path)
     else:
         ctx, path = selected_plan
+
+    stop_request = None
+    if getattr(args, "iterate", False):
+        stop_request = getattr(args, "_stop_request", None)
+        lock_checkout = getattr(args, "_lock_repo_root", None)
+        if stop_request is None and lock_checkout is not None:
+            from plan_tool.git_state import stop_path_untracked_or_none
+
+            checkout = _controlling_git_repo(path)
+            request_root = checkout or ctx.repo_root.resolve()
+            lock_checkout(request_root)
+            eligible = checkout is None or stop_path_untracked_or_none(checkout)
+            if eligible is None:
+                warn(f"graceful stop disabled in {request_root}: could not verify Git eligibility")
+            else:
+                stop_request = StopRequest.start(request_root, eligible=eligible)
 
     try:
         plan = parse_plan(path)
@@ -937,7 +1034,12 @@ def cmd_completeness(args: argparse.Namespace) -> int:
     # tokens for the whole tail. rc is the command's real rc (finalize's),
     # not the loop's — a halt surfaces as rc=2 from finalize either way.
     _run_rc = 1
+    backend_scope = ExitStack()
     try:
+        if stop_request is not None:
+            from plan_tool.shell import stop_aware_batch_retry
+
+            backend_scope.enter_context(stop_aware_batch_retry())
         if budget.enabled:
             outcome = completeness_phases._run_iterate_convergence_loop(
                 plan, path, ctx, args, budget,
@@ -951,6 +1053,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
                 reused_audit_coverage=reused_audit_coverage,
                 run_logger=_iter_run_logger,
                 code_drifted=code_drifted,
+                stop_request=stop_request,
             )
             if outcome.plan is not None:
                 plan = outcome.plan
@@ -988,12 +1091,14 @@ def cmd_completeness(args: argparse.Namespace) -> int:
             audit_input_snapshot=audit_input_snapshot,
             sampled_audit_stage=sampled_audit_stage,
             reused_saved_audit=reused_saved_audit,
+            stop_request=stop_request,
             show_audit_trend=not isinstance(
                 getattr(args, "_next_steps_sink", None), list
             ),
         )
         return _run_rc
     finally:
+        backend_scope.close()
         if _iter_run_logger is not None:
             _iter_run_logger.run_end(
                 outcome=("success" if _run_rc == 0 else "error"),
