@@ -124,6 +124,7 @@ from plan_tool.convergence import (
     IterativeBudget,
     StopRequest,
     finding_set_delta,
+    LIMIT_FLAGS,
     loop_resume_command,
     with_invocation_flags,
     record_iteration,
@@ -8304,7 +8305,7 @@ def _open_findings_hints(
     if open_count <= 0:
         return []
     completeness = (
-        f"  {with_invocation_flags(f'plan-tool completeness-audit {slug} --iterate')}  "
+        f"  {with_invocation_flags(f'plan-tool completeness-audit {slug} --iterate', skip=LIMIT_FLAGS)}  "
         "# continue refining in place (keeps applied edits, drives open "
         "findings down)"
     )

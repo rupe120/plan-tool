@@ -51,6 +51,7 @@ from plan_tool.convergence import (
     ConvergenceState,
     IterativeBudget,
     StopRequest,
+    LIMIT_FLAGS,
     loop_resume_command,
     with_invocation_flags,
     record_iteration,
@@ -4035,7 +4036,7 @@ def _converge_run_grade_step_detail(
                                 f"{open_count} open finding(s)"
                             )
                             hints.append(
-                                f"  {with_invocation_flags(f'{resume_base} {resume_flags}')}   "
+                                f"  {with_invocation_flags(f'{resume_base} {resume_flags}', skip=LIMIT_FLAGS)}   "
                                 f"# re-author this step's detail "
                                 f"from scratch, with the quality loop"
                             )

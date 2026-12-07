@@ -1687,3 +1687,15 @@ def test_create_does_not_record_a_plans_dir_it_never_reads(tmp_path):
         args = parser.parse_args(["--plans-dir", str(tmp_path), command, "demo"])
         flags = [group[0] for group in app._printed_command_flags(args)[0]]
         assert ("--plans-dir" in flags) is recorded
+
+
+def test_a_plain_retry_line_does_not_carry_the_limit_that_just_ran_out():
+    # Copying it would stop at the same cap; the reason-specific line below it
+    # carries the enlarged value instead.
+    from plan_tool.convergence import LIMIT_FLAGS, invocation_flags, with_invocation_flags
+
+    loop = [("--max-iterations", "3"), ("--iteration-budget", "60"), ("--no-triage",)]
+    with invocation_flags([], loop):
+        assert with_invocation_flags("plan-tool detail demo --iterate", skip=LIMIT_FLAGS) == (
+            "plan-tool detail demo --iterate --no-triage"
+        )

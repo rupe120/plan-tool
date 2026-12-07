@@ -2281,7 +2281,7 @@ def _iterate_reconcile_loop(
                                 f"plan-tool: time budget reached — reconcile "
                                 f"stopped cleanly for step {step_id} "
                                 f"(applied passes are durable). Re-run "
-                                f"`{with_invocation_flags(f'plan-tool detail {args.name} --reconcile', loop_flags=False)}` "
+                                f"`{with_invocation_flags(f'plan-tool detail {args.name} --step {step_id} --reconcile', loop_flags=False)}` "
                                 f"to continue.",
                                 file=sys.stderr,
                             )

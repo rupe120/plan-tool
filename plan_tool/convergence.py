@@ -67,6 +67,10 @@ _invocation: ContextVar[tuple[tuple[tuple[str, ...], ...], tuple[tuple[str, ...]
 )
 
 
+# For a plain retry line: carrying the limit that just ran out would stop it again.
+LIMIT_FLAGS = frozenset({"--max-iterations", "--iteration-budget", "--time-budget"})
+
+
 @contextlib.contextmanager
 def invocation_flags(
     selectors: Iterable[tuple[str, ...]], loop: Iterable[tuple[str, ...]]
@@ -88,7 +92,7 @@ def with_invocation_flags(
     after it, only for subcommands that accept them. A flag the command already
     sets wins, and anything that is not a ``plan-tool`` command is returned as is,
     as is one that does not parse (a quote in a hand-registered plan name).
-    ``skip`` names selector flags the caller decides for itself.
+    ``skip`` names flags the caller decides for itself.
     """
     selectors, loop = _invocation.get()
     if not (selectors or loop) or not command.startswith("plan-tool "):
@@ -110,7 +114,10 @@ def with_invocation_flags(
         # A ``create`` re-run with --yes answers "replace?" with no and refuses.
         if "-y" in present or tokens[index] == "create":
             present.add("--yes")
-        tail = [part for group in loop if group[0] not in present for part in group]
+        tail = [
+            part for group in loop
+            if group[0] not in present and group[0] not in skip for part in group
+        ]
     if not (head or tail):
         return command
     return shlex.join(["plan-tool", *head, *tokens, *tail])

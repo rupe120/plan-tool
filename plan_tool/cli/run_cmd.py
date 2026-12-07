@@ -1632,8 +1632,7 @@ def _cmd_run_sweep(
         if args.max_steps is not None and steps_run >= args.max_steps:
             print(
                 f"sweep capped at --max-steps {args.max_steps}; "
-                f"stopping. Re-run `plan-tool run {args.name}"
-                f" --all` "
+                f"stopping. Re-run `{_build_run_resume_command(args, args.name)}` "
                 f"to continue.",
                 file=sys.stderr,
             )
