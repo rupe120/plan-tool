@@ -13284,7 +13284,9 @@ class TestGracefulCompletenessStop:
         assert "stop_reason" not in json.loads(out.out)
 
 
-    def _stop_during_purity(self, repo, monkeypatch, capsys, *, boundary, reply):
+    def _stop_during_purity(
+        self, repo, monkeypatch, capsys, *, boundary, reply, fail_on_findings=False,
+    ):
         from plan_tool import detail, review
         from plan_tool.cli import build_parser
         from plan_tool.cli.completeness_cmd import cmd_completeness
@@ -13328,13 +13330,15 @@ class TestGracefulCompletenessStop:
         args = build_parser().parse_args(repo.argv(
             "completeness-audit", "demo", "--iterate", "--audit-passes", "1",
             "--purity", "--json", "--no-reuse-audit",
+            *(["--fail-on-findings"] if fail_on_findings else []),
         ))
         args._blocking_verdict_sink = []
         args._final_qualified_result_sink = []
         args._next_steps_sink = []
         with repo_mutation_lock(repo.root, command="detail"):
             args._stop_request = StopRequest.start(repo.root, eligible=True)
-            assert cmd_completeness(args) == 0
+            # An honored stop exits 1 under --fail-on-findings even on clean evidence.
+            assert cmd_completeness(args) == (1 if fail_on_findings else 0)
         report_dir = plan_reports_dir(path)
         [saved] = [
             file for file in report_dir.glob("*-completeness.json")
@@ -13370,6 +13374,19 @@ class TestGracefulCompletenessStop:
         )
         assert any(rec.anchor == "current-gap" for rec in saved.recommendations)
         assert [rec.step_id for rec in saved.recommendations if rec.source == "granularity-split"] == calls
+
+    def test_honored_stop_on_clean_evidence_exits_1_under_fail_on_findings(
+        self, registered_plan, monkeypatch, capsys,
+    ):
+        # The exit code follows the time-budget convention while the evidence
+        # verdict stays "clean": the two are reported separately.
+        _, _, payload, _, saved = self._stop_during_purity(
+            registered_plan, monkeypatch, capsys,
+            boundary=2, reply=self._DRY_REPLY, fail_on_findings=True,
+        )
+        assert payload["stop_reason"] == "stop_requested"
+        assert payload["qualified_result"]["headline"] == "clean"
+        assert not payload["has_blocking_findings"]
 
     @pytest.mark.parametrize("blocking", [False, True])
     def test_stop_after_all_requested_work_preserves_evidence_verdict(

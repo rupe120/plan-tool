@@ -25949,6 +25949,37 @@ class TestCreateGracefulStop:
     ):
         self._run_stopped_round(checkout, monkeypatch, capsys, fail_save=True)
 
+    def test_failed_apply_with_pending_request_is_not_reported_as_a_stop(
+        self, checkout, monkeypatch, capsys,
+    ):
+        # A backend that posts a request and then exits nonzero has a failed
+        # unit: create keeps that outcome, leaves the request pending, and never
+        # reports stop_requested for the run.
+        request = checkout / ".plan-tool" / "stop"
+        counter = {"n": 0}
+        findings = iter([[_rec("A")], []])
+
+        def apply(*args, **kwargs):
+            request.touch()
+            return _ApplyFindingResult(
+                step_id=None, exit_code=1, verdict="ERROR", summary="backend failed",
+                diff_text="", pre_snapshot={}, stdout="",
+            )
+
+        monkeypatch.setattr(
+            create_module, "collect_deterministic_findings", lambda *a, **k: next(findings),
+        )
+        monkeypatch.setattr(create_module, "apply_finding", apply)
+        result = create_plan(
+            "demo", repo_root=checkout, from_description="Build a thing",
+            yes=True, claude_invoker=_iter_invoker(counter),
+            skip_prose_reproposal=False, fetch_docs=False,
+            budget=_IterativeBudget(enabled=True, max_iterations=3),
+        )
+        assert result.stop_reason is None
+        assert request.is_file()
+        assert "create stopped: stop_requested" not in capsys.readouterr().err
+
     def _run_stopped_round(self, checkout, monkeypatch, capsys, *, fail_save):
         request = checkout / ".plan-tool" / "stop"
         counter = {"n": 0}

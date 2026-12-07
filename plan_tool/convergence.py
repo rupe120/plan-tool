@@ -117,6 +117,8 @@ class StopRequest:
         """Latch a stop at a successful inner boundary without consuming it."""
         if self._consumed:
             return True
+        if not self._enabled:
+            return False
         if not self._requested:
             self._requested = self._regular_request_exists()
         return self._requested
@@ -158,6 +160,7 @@ class StopRequest:
 
     def _disable(self, reason: str) -> None:
         self._enabled = False
+        self._requested = False
         print(
             f"Warning: graceful stop disabled for {self.path}: {reason}",
             file=sys.stderr,

@@ -4110,6 +4110,7 @@ def _persist_and_present_report(
                 is_pre_apply_checkpoint=is_pre_apply_checkpoint,
                 verdict=verdict,
                 round_number=round_number,
+                stop_next_steps=outcome.stop_next_steps,
             )
             plan_mass_payload = None
             if plan_mass_snapshot is not None:

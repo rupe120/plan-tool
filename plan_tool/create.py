@@ -11049,6 +11049,8 @@ def _converge_create_plan(
     # published plan remains usable, so the CLI records an incomplete
     # iteration and exits 0; cli/authoring.py reads this result field.
     stage_failure: Optional[str] = None
+    # A failed apply keeps its own outcome: no stop is honored after one.
+    apply_failed = False
 
     from plan_tool.drift_detection import iteration_session
 
@@ -11062,7 +11064,11 @@ def _converge_create_plan(
         file_to_step=_file_to_step,
     ) as _iter_lock:
             while True:
-                if convergence.stop_request is not None and convergence.stop_request.observe():
+                if (
+                    convergence.stop_request is not None
+                    and not apply_failed
+                    and convergence.stop_request.observe()
+                ):
                     return STOP_REQUESTED
                 cont, reason = should_continue(state)
                 if not cont:
@@ -11263,6 +11269,8 @@ def _converge_create_plan(
                         )
                         parse_halted = True
                         break
+                    if apply_result.exit_code != 0:
+                        apply_failed = True
                     if apply_result.verdict == "APPLIED":
                         applied_sources.add(rec.source)
                     # Mark dispatched regardless of verdict: tokens were spent,
@@ -11704,6 +11712,7 @@ def _converge_create_plan(
         stage_failure is None
         and not drift_halted
         and not parse_halted
+        and not apply_failed
         and convergence.stop_request is not None
         and convergence.stop_request.observe()
     ):

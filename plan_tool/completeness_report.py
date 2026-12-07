@@ -2002,6 +2002,7 @@ def build_report_md(
     is_pre_apply_checkpoint: bool = False,
     verdict=ABSENT_BLOCKING_VERDICT,
     round_number: Optional[int] = None,
+    stop_next_steps: Optional[list[tuple[str, str]]] = None,
 ) -> str:
     """Assemble the full markdown completeness report.
 
@@ -2294,6 +2295,10 @@ def build_report_md(
         is_pre_apply_checkpoint=is_pre_apply_checkpoint,
         verdict=verdict,
     )
+    if stop_next_steps is not None:
+        # An honored stop supplies its own disposition, an empty list included
+        # (a failed checkpoint save): a generic re-audit would skip the checkpoint.
+        next_steps = [f"`{command}` — {description}." for command, description in stop_next_steps]
     lines.append("## Suggested next steps")
     lines.append("")
     for step in next_steps:

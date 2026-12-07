@@ -624,6 +624,9 @@ def finalize_completeness_run(
         result_bearing_findings=_has_result_bearing_findings(det, audit_recs),
         finalize_clean=not finalize_not_clean,
     )
+    # An honored stop is never clean-eligible for the exit code (the same rule as
+    # a time-budget stop), while the evidence verdict above stays unchanged.
+    exit_not_clean = finalize_not_clean or outcome.stop_reason == STOP_REQUESTED
     if purity_pending and _qualified_result.audit_revision is not None:
         _qualified_result = replace(
             _qualified_result,
@@ -814,7 +817,7 @@ def finalize_completeness_run(
             stop_reason=outcome.stop_reason,
             stop_detail=outcome.stop_detail,
             stop_next_steps=outcome.stop_next_steps,
-            finalize_not_clean=finalize_not_clean,
+            finalize_not_clean=exit_not_clean,
             qualified_result=_qualified_result,
             audit_trend=audit_trend,
         )
@@ -855,7 +858,7 @@ def finalize_completeness_run(
     if outcome.early_exit_code is not None:
         return outcome.early_exit_code
 
-    if getattr(args, "fail_on_findings", False) and finalize_not_clean:
+    if getattr(args, "fail_on_findings", False) and exit_not_clean:
         return 1
     return 0
 

@@ -1397,3 +1397,17 @@ class TestLoopResumeCommand:
         step = Step(id=1, title="t", complexity=Complexity(complexity))
         assert built.max_iterations > cap
         assert _scaled_detail_budget_for_step(step, built).max_iterations == built.max_iterations
+
+
+def test_a_latched_request_replaced_by_an_invalid_entry_stops_nothing(tmp_path):
+    # A stop observed at one boundary must not survive its own disabling: when
+    # the entry becomes a directory before consumption, support is off for the
+    # rest of the invocation and later boundaries see no request.
+    path = tmp_path / ".plan-tool" / "stop"
+    stop = StopRequest.start(tmp_path, eligible=True)
+    path.touch()
+    assert stop.observe()
+    path.unlink()
+    path.mkdir()
+    assert stop.consume() is None
+    assert not stop.observe()
