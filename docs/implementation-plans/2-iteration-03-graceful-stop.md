@@ -21,7 +21,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/01-put-shared-request-handling-convergence.md
-  status: current
+  status: done
   description: Put the shared request handling in convergence.py, standard library
     only. A participating command, once it holds the repository mutation lock, clears
     a stale `.plan-tool/stop`, announces the path once to flushed stderr, and carries
@@ -48,6 +48,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-exclude-reserved-plan-tool-stop-path.md
+  status: current
   description: Exclude the reserved `.plan-tool/stop` path from clean-tree checks,
     staging, commit selection and post-commit verification, including a request created
     during staging or after the last per-step commit, while keeping those checks for
