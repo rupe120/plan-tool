@@ -628,21 +628,31 @@ def create_and_checkout_branch(repo_root: Path, name: str) -> "tuple[int, str]":
 
 
 def checkout_existing_branch(repo_root: Path, name: str) -> "tuple[int, str]":
-    """Switch to the existing branch ``name`` (plain ``git switch``).
+    """Switch to the existing branch ``name``, never overwriting ignored files.
 
+    Git replaces an ignored file by default when the target branch tracks that
+    path; ``--no-overwrite-ignore`` makes it refuse instead.
     Returns ``(rc, stderr-tail)`` and never raises. The switch verb, distinct
     from ``create_and_checkout_branch``'s create verb: the bound branch already
     exists when the run guard wants to switch to it, so ``switch -c`` would
     error "branch already exists".
     """
     proc = subprocess.run(
-        ["git", "switch", "--quiet", name],
+        ["git", "switch", "--quiet", "--no-overwrite-ignore", name],
         cwd=repo_root,
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
     )
     return proc.returncode, proc.stderr.strip()
+
+
+def restore_branch(repo_root: Path, name: str) -> str:
+    """Best-effort switch back to ``name``; the phrase says whether it happened."""
+    rc, tail = checkout_existing_branch(repo_root, name)
+    if rc == 0:
+        return f"restored branch {name}"
+    return f"could not restore branch {name}: {tail}"
 
 
 @dataclass(frozen=True)

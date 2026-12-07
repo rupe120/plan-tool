@@ -30,6 +30,7 @@ from plan_tool.cli.context import _load_context
 from plan_tool.cli.gitcommit import (
     branch_exists,
     checkout_existing_branch,
+    restore_branch,
     commit_all,
     create_and_checkout_branch,
     current_branch,
@@ -515,8 +516,10 @@ def cmd_attach_branch(args: argparse.Namespace) -> int:
         # ``invocation``; best-effort-restore so the developer is never
         # stranded on the colliding branch. No binding persisted.
         if invocation and invocation != current_branch(ctx.repo_root):
-            checkout_existing_branch(ctx.repo_root, invocation)
-        error(f"{tail}; restored branch {invocation}")
+            restored = restore_branch(ctx.repo_root, invocation)
+        else:
+            restored = f"still on branch {invocation}"
+        error(f"{tail}; {restored}")
         return 2
 
     try:

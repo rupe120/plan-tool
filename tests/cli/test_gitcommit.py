@@ -1539,3 +1539,53 @@ def test_a_failed_git_add_does_not_leave_the_stop_request_staged(
     assert outcome.rc != 0 and not outcome.committed
     assert _git(tmp_path, "ls-files", "--", ".plan-tool/stop").stdout == b""
     assert request.read_text() == "stop\n"
+
+
+def _branch_tracking_a_file_ignored_elsewhere(root: Path) -> Path:
+    """Branch ``keep`` tracks ``notes.txt``; the current branch ignores a new one."""
+    _init_git_repo(root)
+    (root / "notes.txt").write_text("tracked\n")
+    _git(root, "add", "notes.txt")
+    _git(root, "commit", "-qm", "track notes")
+    _git(root, "branch", "keep")
+    _git(root, "rm", "-q", "notes.txt")
+    (root / ".gitignore").write_text("notes.txt\n")
+    _git(root, "add", ".gitignore")
+    _git(root, "commit", "-qm", "ignore notes")
+    notes = root / "notes.txt"
+    notes.write_text("only copy\n")
+    return notes
+
+
+def test_switching_back_never_overwrites_an_ignored_file(tmp_path: Path) -> None:
+    # A plain `git switch` replaces an ignored file when the target branch tracks
+    # that path; every switch the tool makes must refuse instead.
+    from plan_tool.cli.gitcommit import checkout_existing_branch
+
+    notes = _branch_tracking_a_file_ignored_elsewhere(tmp_path)
+    rc, tail = checkout_existing_branch(tmp_path, "keep")
+
+    assert rc != 0 and "notes.txt" in tail
+    assert notes.read_text() == "only copy\n"
+
+
+def test_a_refused_restore_is_reported_and_the_binding_is_still_cleared(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from types import SimpleNamespace
+
+    from plan_tool.branch_binding import get_binding, set_binding
+    from plan_tool.cli import authoring
+
+    notes = _branch_tracking_a_file_ignored_elsewhere(tmp_path)
+    current = _git(tmp_path, "branch", "--show-current").stdout.decode().strip()
+    set_binding(tmp_path, "demo", current)
+    args = SimpleNamespace(_branch_collision_rollback=("keep", "demo", current))
+
+    authoring._rollback_branch_collision(args, tmp_path)
+
+    err = capsys.readouterr().err
+    assert "could not restore branch keep" in err
+    assert "restored branch keep" not in err
+    assert get_binding(tmp_path, "demo") is None
+    assert notes.read_text() == "only copy\n"
