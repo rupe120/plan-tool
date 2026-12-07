@@ -74,6 +74,7 @@ from plan_tool.convergence import (
     loop_resume_command,
     record_iteration,
     should_continue,
+    stop_next_step_bullet,
     touch,
 )
 from plan_tool.parser import (
@@ -3824,7 +3825,7 @@ def _render_grouped_report(
         ]
     if stop_next_steps is not None:
         _next_steps = [
-            f"- `{command}` — {description}."
+            stop_next_step_bullet(command, description)
             for command, description in stop_next_steps
         ]
     if stop_detail is not None:

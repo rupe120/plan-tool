@@ -7418,3 +7418,33 @@ def test_detail_stop_guidance_rereads_a_manifest_changed_during_the_batch(
     repo.add_plan("2-demo")
     repo.write_manifest()
     assert not authoring._stop_selection_is_safe(args, ctx, repo.plans[0], batch)
+
+
+def test_detail_stop_still_prints_guidance_when_removing_the_request_fails(
+    detail_stop_repo, monkeypatch, capsys,
+):
+    # The stop was honored at a boundary and the audit tail skipped; if deleting
+    # the request then fails (which disables stop support) the operator must
+    # still be told what remains, not left with only a warning.
+    from plan_tool.cli import app
+    from plan_tool.convergence import StopRequest
+
+    repo = detail_stop_repo
+    _use_real_detail_with_fake_body(monkeypatch, lambda batch: batch.request.path.touch())
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
+
+    remove = StopRequest._remove_request
+    calls = []
+
+    def denied(self):
+        calls.append(1)
+        if len(calls) == 1:  # the startup clear succeeds; consuming the request fails
+            return remove(self)
+        self._disable("permission denied")
+        return False
+
+    monkeypatch.setattr(StopRequest, "_remove_request", denied)
+    assert main(repo.argv("detail", "demo", "--iterate")) == 0
+    output = capsys.readouterr()
+    assert "detail stopped" in output.out + output.err
+    assert "Next steps in order" in output.out + output.err

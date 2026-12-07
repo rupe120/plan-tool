@@ -13083,7 +13083,10 @@ class TestGracefulCompletenessStop:
         assert payload["qualified_result"]["audit_revision"] is None
         assert "Requested purity checks are pending" in payload["stop_detail"]
         assert not list(plan_reports_dir(path).glob("*-completeness.json"))
-        assert bool(payload["next_steps"]) is not save_fails
+        assert payload["next_steps"]
+        commands = [step["command"] for step in payload["next_steps"]]
+        # A failed checkpoint save leaves manual guidance only: no runnable resume.
+        assert all(command.startswith("Resume manually") for command in commands) is save_fails
         if save_fails:
             assert "No resumable sampler checkpoint was confirmed" in payload["stop_detail"]
 

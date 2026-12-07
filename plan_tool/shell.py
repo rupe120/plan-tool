@@ -327,6 +327,11 @@ def get_active_notifier() -> Optional["SupportsNotice"]:
 _stop_aware_batch_retry = contextvars.ContextVar("stop_aware_batch_retry", default=False)
 
 
+def stop_aware_batch_retry_active() -> bool:
+    """True inside a participating command's stop-aware retry scope."""
+    return _stop_aware_batch_retry.get()
+
+
 @contextlib.contextmanager
 def stop_aware_batch_retry():
     """Opt the enclosing command's batch calls into stop-aware retry evidence."""

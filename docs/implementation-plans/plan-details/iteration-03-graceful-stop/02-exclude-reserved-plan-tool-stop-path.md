@@ -85,7 +85,7 @@ All listed cases and the existing tests in the four affected test modules must b
 - A request created during staging stays outside the staged and committed changes. Selected ordinary edits reach `HEAD`. A request already tracked or staged at startup is ordinary Git dirt.
 - A request created after the last per-step commit neither fails verification nor produces a residual commit on its own. Ordinary in-scope dirt still counts.
 - Existing ignore files retain their bytes. A failed bootstrap commit rolls back only its generated ignore file and staged entry. Every Git path leaves the request on disk.
-- A participating batch call can retry a retryable failure accompanied only by a request. A simultaneous new ordinary edit blocks retry. Nonparticipating batch and streaming callers keep their existing retry behavior.
+- A participating batch call can retry a retryable failure accompanied only by a request. A simultaneous new ordinary edit blocks retry. The streaming `plan_tool/launcher.py:shell_invoker()` (used by `apply_finding`) takes the same exclusion inside the opt-in scope. Nonparticipating batch and streaming callers keep their existing retry behavior.
 
 ## References
 
@@ -103,4 +103,4 @@ All listed cases and the existing tests in the four affected test modules must b
 ## Deferred
 
 - Request lifecycle and command participation — Step 1 owns the lifecycle. The command-wiring steps supply participation at their existing invocation boundaries.
-- Other Git evidence and retry consumers — `plan_tool/launcher.py:shell_invoker()` and its test-authoring readers, `plan_tool/cli/run_cmd.py:_step_footprint()` and its `--accept` use of `plan_tool/cli/gitcommit.py:unexpected_dirty_paths()`, and `plan_tool/scenario_capture.py:working_tree_dirty()` retain their existing evidence rules. Commit selection still enforces the reserved-path exception when a caller supplies a candidate path.
+- Other Git evidence and retry consumers — the test-authoring readers in `plan_tool/launcher.py`, `plan_tool/cli/run_cmd.py:_step_footprint()` and its `--accept` use of `plan_tool/cli/gitcommit.py:unexpected_dirty_paths()`, and `plan_tool/scenario_capture.py:working_tree_dirty()` retain their existing evidence rules. Commit selection still enforces the reserved-path exception when a caller supplies a candidate path.

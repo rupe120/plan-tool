@@ -152,6 +152,7 @@ from plan_tool.grounding import write_grounding
 from plan_tool.locator import (
     ManifestError,
     PlanToolContext,
+    PlansCheckoutError,
     _controlling_git_repo,
     find_umbrella_root,
     load_manifest_plan_paths,
@@ -1716,7 +1717,7 @@ def _stop_selection_is_safe(
             and (_controlling_git_repo(selected) or ctx.repo_root.resolve()) == checkout
             and selected.resolve().is_relative_to(checkout)
         )
-    except (ManifestError, OSError, ValueError):
+    except (ManifestError, OSError, PlansCheckoutError, ValueError):
         return False
 
 
@@ -2348,13 +2349,14 @@ def cmd_detail(args: argparse.Namespace) -> int:
                         error(res.describe(label))
                         rc = 1
         if rc == 0 and stopped_before_tail:
-            stop_reason = batch_stop.request.consume()
-            if stop_reason == STOP_REQUESTED:
-                info(f"detail stopped · {stop_reason}")
-                _print_next_steps(
-                    "Next steps in order:",
-                    _detail_stop_continuations(args, ctx, path, batch_stop),
-                )
+            # The stop was honored at a boundary even if consuming the file failed
+            # (that disables stop support), so the operator still gets the guidance.
+            batch_stop.request.consume()
+            info(f"detail stopped · {STOP_REQUESTED}")
+            _print_next_steps(
+                "Next steps in order:",
+                _detail_stop_continuations(args, ctx, path, batch_stop),
+            )
         elif rc == 0 and stopped_in_tail:
             stop_reason = completeness_tail.stop_reason
             rc = completeness_tail.rc
@@ -2618,7 +2620,7 @@ def _run_completeness_tail(
             file=sys.stderr,
         )
     # The audit consumes its own request after reaching its saved disposition.
-    stop_honored = audit_rc is not None and stop_request is not None and stop_request._consumed
+    stop_honored = audit_rc is not None and stop_request is not None and stop_request.consumed
     return _CompletenessTailOutcome(
         next_steps,
         final_results[0] if len(final_results) == 1 else None,
@@ -2666,7 +2668,7 @@ def _structural_authoring_tail(
         batch.request.consume()
         try:
             resume_ctx = _load_context(args, lock_discovery=False)
-        except (ManifestError, OSError, ValueError):
+        except (ManifestError, OSError, PlansCheckoutError, ValueError):
             batch.selection_known = False
             resume_ctx = ctx
         if resume_ctx.repo_root.resolve() != ctx.repo_root.resolve():

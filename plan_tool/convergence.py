@@ -113,6 +113,11 @@ class StopRequest:
             print(f"Graceful stop request path: {state.path}", file=sys.stderr, flush=True)
         return state
 
+    @property
+    def consumed(self) -> bool:
+        """True once the owner honored and removed the request."""
+        return self._consumed
+
     def observe(self) -> bool:
         """Latch a stop at a successful inner boundary without consuming it."""
         if self._consumed:
@@ -181,6 +186,17 @@ def stop_continuation(
     if safe_base:
         return loop_resume_command(safe_base, STOP_REQUESTED, budget, loop_flags=loop_flags)
     return f"Resume manually in {checkout} for plan {plan_path}. Pending work: {pending_work}"
+
+
+MANUAL_RESUME_PREFIX = "Resume manually"
+
+
+def stop_next_step_bullet(command: str, description: str) -> str:
+    """One report bullet for a stop continuation; manual guidance is not a command."""
+    note = description.rstrip(".")
+    if command.startswith(MANUAL_RESUME_PREFIX):
+        return f"- {command.rstrip('.')} — {note}."
+    return f"- `{command}` — {note}."
 
 
 MARGINAL_OVERLAP_THRESHOLD = 0.5

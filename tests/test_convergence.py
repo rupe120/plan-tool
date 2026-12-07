@@ -1411,3 +1411,25 @@ def test_a_latched_request_replaced_by_an_invalid_entry_stops_nothing(tmp_path):
     path.mkdir()
     assert stop.consume() is None
     assert not stop.observe()
+
+
+@pytest.mark.parametrize(
+    ("command", "description", "expected"),
+    [
+        ("plan-tool detail p --step 2", "resume body 2", "- `plan-tool detail p --step 2` — resume body 2."),
+        ("plan-tool detail p --step 2", "resume body 2.", "- `plan-tool detail p --step 2` — resume body 2."),
+        (
+            "Resume manually in /repo for plan /repo/p.md.",
+            "Verify plan selection.",
+            "- Resume manually in /repo for plan /repo/p.md — Verify plan selection.",
+        ),
+    ],
+)
+def test_manual_resume_guidance_is_plain_text_and_never_double_punctuated(
+    command, description, expected,
+):
+    # A manual line is guidance, not something to paste, so it is not backticked;
+    # a description that already ends in a period is not given a second one.
+    from plan_tool.convergence import stop_next_step_bullet
+
+    assert stop_next_step_bullet(command, description) == expected

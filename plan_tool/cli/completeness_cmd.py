@@ -646,6 +646,10 @@ def finalize_completeness_run(
             ))
         else:
             outcome.stop_detail += " No resumable sampler checkpoint was confirmed."
+            outcome.stop_next_steps.append((
+                stop_continuation(path, checkout, "conceptual sampling", budget),
+                "run a fresh audit; the stopped pass was not saved",
+            ))
         if purity_pending:
             outcome.stop_detail += " Requested purity checks are pending."
     elif purity_pending:

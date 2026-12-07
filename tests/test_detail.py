@@ -15516,6 +15516,26 @@ class TestMergeSteps:
             self._CONCEPT_B,
         ]
 
+    def test_merged_body_prompt_names_every_folded_member_even_without_a_detail_file(
+        self, tmp_path: Path
+    ) -> None:
+        # Undetailed members still reach the merged body's prompt: a stopped merge
+        # resumes with every folded member as input, not only those with bodies.
+        plan_path = _build_merge_plan(tmp_path)
+        prompts: list[str] = []
+
+        def invoke(prompt: str) -> str:
+            prompts.append(prompt)
+            return _GOOD_BODY
+
+        merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path,
+            invoker=invoke, prompt_fn=lambda _m: "n",
+        )
+        joined = "\n".join(prompts)
+        assert "Original member 2 — Build core" in joined
+        assert "Original member 3 — Add feature" in joined
+
     def test_rejects_fewer_than_two_ids(self, tmp_path: Path) -> None:
         plan_path = _build_merge_plan(tmp_path)
         with pytest.raises(DetailError, match="at least two"):
@@ -17186,3 +17206,22 @@ def test_failed_merged_body_keeps_failure_with_pending_stop(tmp_path, detail_bat
     assert not detail_batch_stop.request._requested
     assert detail_batch_stop.request.path.is_file()
     assert parse_plan(path).step_by_id(2).detail is None
+
+
+def test_results_after_a_split_drop_unwritten_results_numbered_before_the_renumber(tmp_path):
+    # A result for a step at or past the split point carries a pre-renumber id;
+    # keeping it would report a failure or skip under the wrong step and flip the
+    # command's rc, so the renumbered region is rebuilt from disk only.
+    from plan_tool.detail import DetailResult, _detail_results_after_split
+
+    plan_path = tmp_path / "3-split.md"
+    plan_path.write_text(_SPLIT_PLAN_PENDING, encoding="utf-8")
+    before = DetailResult(step_id=1, output_path=tmp_path / "a.md", written=True)
+    stale_skip = DetailResult(
+        step_id=5, output_path=tmp_path / "b.md", written=False, skipped_reason="declined",
+    )
+    kept = _detail_results_after_split(
+        [before, stale_skip], [], {3}, plan_path, tmp_path,
+    )
+    assert before in kept
+    assert stale_skip not in kept

@@ -31,6 +31,7 @@ from plan_tool.audit_shapes import (
     is_advisory_emitter_eligible,
     is_well_formed_audit_shape_advisory,
 )
+from plan_tool.convergence import stop_next_step_bullet
 from plan_tool.detail_artifacts import (
     DetailFormatError,
     derive_detail_path,
@@ -2298,7 +2299,10 @@ def build_report_md(
     if stop_next_steps is not None:
         # An honored stop supplies its own disposition, an empty list included
         # (a failed checkpoint save): a generic re-audit would skip the checkpoint.
-        next_steps = [f"`{command}` — {description}." for command, description in stop_next_steps]
+        next_steps = [
+            stop_next_step_bullet(command, description)[2:]
+            for command, description in stop_next_steps
+        ]
     lines.append("## Suggested next steps")
     lines.append("")
     for step in next_steps:

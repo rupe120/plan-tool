@@ -4639,9 +4639,7 @@ def _detail_results_after_split(
     }
     minimum_split_id = min(split_ids)
     rebuilt_results = [
-        result for result in results
-        if result.step_id < minimum_split_id
-        or (not result.written and "already exists" not in (result.skipped_reason or ""))
+        result for result in results if result.step_id < minimum_split_id
     ]
     for step in parse_plan(plan_path).steps:
         if step.id < minimum_split_id or not step.detail:
