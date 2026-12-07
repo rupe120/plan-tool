@@ -1,0 +1,40 @@
+{
+  "plan_slug": "iteration-04-uncapped-loops",
+  "grounded_at": "2026-12-07T13:33:18Z",
+  "plan_fingerprint": "9abe62b73fa3a413ee36670b34d1b2cbf462b69684a1304897c2cf7bf99755ee",
+  "code_fingerprint": {
+    "RUNBOOK.md": "fe255bbaf431e716acd265b41173aa1f0a5ad74a395e607b3754f7202ed04132",
+    "docs/ITERATION.md": "56fbffc0b825d408f3ff49ebb03e09f532ec585fd60c54560b4010ae8533c3fd",
+    "docs/cli/completeness-audit.md": "7f1047c6a959489f25bd5bdeeb9325818c32d48138f214527da7d7ca1b4232f8",
+    "docs/cli/create.md": "9f8460b7415bae47fed691ae7ec4f1bb9833d2f740c4e0d7fbdf71ab30bba2bb",
+    "docs/cli/detail.md": "7e2382ace498c34097c49f71d1669e791957c6bcbd60585a0904ab5ae6a9bc37",
+    "docs/cli/merge.md": "4534dfcaeca57eb49c1de248fb505ad3217006a1e8e11a427eeb51fce8377b9c",
+    "docs/cli/split.md": "1995a273bd6d967ad7bb0fb599ab1ced8d96753384a9d3a44bab76e6301b1273",
+    "docs/how-to/common-workflows.md": "95cf5ff37e5048e0c5a7335c70824244ef10b578b0cf2aad4616812191572406",
+    "docs/how-to/pipeline/audit.md": "fdf931bf8be0bd33f338819926931d7159ac20e845a544580e162da53f0ed63c",
+    "docs/how-to/pipeline/detail.md": "490feb4176dfccc6a102e0023ffb50a3c2a8a02883e35585b7f7e1b9c19d875c",
+    "plan_tool/cli/authoring.py": "8dc3479a1db84dc844e5ef425cf0c60515cf6821f690528f9ff209e02e62cf63",
+    "plan_tool/cli/completeness_cmd.py": "e0ecb1451836eb35bd71ac61ad38d8a9a3f2ebf1a3f3d3bedb1a54400dde6a5a",
+    "plan_tool/cli/completeness_phases.py": "0ed3b090ba43c8e167418650bff2d4aa5cedff8b45108f8bf4cefa5c9ee0641f",
+    "plan_tool/cli/context.py": "63d528aab3d80137160e992ba9fabfcc033fef4ed810948bd7e53f8c81c29eb9",
+    "plan_tool/convergence.py": "8ce418cd6e1b60475dea38a5b443efa04a1f8bbe87841fb7cd35c824fdbef87e",
+    "plan_tool/create.py": "711b48860091111517e2d461b78c3f4bcb0bd45b3f563f81b5c8bc5ba00cd144",
+    "plan_tool/detail.py": "878fbcfddba44b71b55e7223a5e1b175d4a6938e64c599159455d5fef8e1ce1f",
+    "tests/cli/test_authoring_cmds.py": "c258ed9c51e7f435dde07ea8c530fb83e1d1728c441d192b04ccbe80e85f2c04",
+    "tests/cli/test_completeness_cmd.py": "acbfb3b1f3c62cc545834241eaa300ecd35d0da05984c9ce6f427b6041ddcb07",
+    "tests/cli/test_context_helpers.py": "d3dc7d59beb5ae28e34f011e274301ddfd6218f2e229135a9a277ddf2da58a55",
+    "tests/test_cli.py": "50a7cefb7889de871f63857cb2bc7fb957aed5f39468a4f605f43ce2570f3c69",
+    "tests/test_convergence.py": "8a3a4a4495cac32f17d30b1c496c09d43ab2e83b700882c39d28433df99c861a",
+    "tests/test_create.py": "fffca858324e97fe2c9b1d52d8649b590f34c83e56bffabd5f381cead0a59372",
+    "tests/test_detail.py": "ad54f8d4b19ea88858a80690a3bc787dec2012491f9eba46aa992b1c33630652"
+  },
+  "step_authoring_fingerprints": {
+    "1": "a15608f292d3f20f7523794779fe8a0475b8c986a071f4c01444adf99de83de9",
+    "2": "81f7898306a4e875f3d05dc5553c55c968c9a8da054ea889d3c3af4981368e35",
+    "3": "f50e85543a9a6483770fb8f301a421373287604298cc44be5714619a50d42d67",
+    "4": "62ed707bcb9b67c312c6e84bfe1a5db587296386f24332d3f9d5ba64f5dfc23d",
+    "5": "4d03a818db62055403dd25a7430b6ea626e3aa17e52b41401c3ca11f2eccf53e",
+    "6": "c0a3762c5f13783b6ed9816aba4ad7e4cd98604596e276d5269f28ac1e5b5b76"
+  },
+  "schema_version": 1
+}
