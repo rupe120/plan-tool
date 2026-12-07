@@ -25,6 +25,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import json
+import os
 import re
 import sys
 import time
@@ -5841,7 +5842,7 @@ def _migrate_downstream_details_after_split(
 
 
 def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
-    """Undo an applied downstream migration LIFO.
+    """Undo an applied split migration (downstream renames, target archive) LIFO.
 
     Best-effort per entry, mirroring ``scope_out._rollback``: one failed undo
     must not abort the rest, since the caller re-raises the original error. A
@@ -5881,16 +5882,24 @@ def _split_target_bodies(
     if target is None:
         return []
     canonical = derive_detail_path(plan_path, plan, target)
-    folder = canonical.parent.resolve()
-    named = {(repo_root / step.detail).resolve() for step in new_steps if step.detail}
-    bodies: dict[Path, Path] = {}
+    if not canonical.parent.is_dir():
+        return []
+    named = [
+        path for step in new_steps if step.detail
+        if (path := repo_root / step.detail).is_file()
+    ]
+    # By file identity, not spelling: a case-insensitive filesystem reaches one
+    # body through two names. The pointer comes first so its spelling is kept.
+    bodies: list[Path] = []
     for path in ((repo_root / target.detail) if target.detail else None, canonical):
         if path is None or not path.is_file():
             continue
-        resolved = path.resolve()
-        if resolved.parent == folder and resolved not in named:
-            bodies.setdefault(resolved, path)
-    return list(bodies.values())
+        if not os.path.samefile(path.parent, canonical.parent):
+            continue
+        if any(os.path.samefile(path, other) for other in (*named, *bodies)):
+            continue
+        bodies.append(path)
+    return bodies
 
 
 def _migrate_and_write_split(
@@ -5925,7 +5934,10 @@ def _migrate_and_write_split(
         archived = _archive_orphan_file(stale)
         if archived is None:
             _rollback_detail_migration(journal)
-            raise OSError(f"could not archive the split step's detail body {stale}")
+            raise DetailError(
+                f"could not archive the split step's detail body {stale}; the plan is "
+                f"unchanged — check that {stale.parent / 'archive'} is a writable folder"
+            )
         journal.append(_DetailMigration(target, target.detail, stale, archived))
         tool(f"archived the split step's detail body to {archived}")
     try:

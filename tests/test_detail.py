@@ -17356,9 +17356,28 @@ def test_a_split_stops_before_publishing_when_the_body_cannot_be_archived(
     (folder / "archive").write_text("a file where the archive folder goes\n")
     before = plan_path.read_bytes()
 
-    with pytest.raises(OSError, match="could not archive"):
+    with pytest.raises(DetailError, match="could not archive"):
         split_step(plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
                    repo_root=tmp_path, author_details=False)
 
     assert plan_path.read_bytes() == before
     assert (folder / "01-mixed-step.md").is_file()
+
+
+def test_a_split_archives_one_body_once_however_its_pointer_is_spelled(tmp_path: Path) -> None:
+    # On a case-insensitive filesystem the pointer and the canonical name are one
+    # file; treating them as two archived it once, failed on the second and
+    # rolled back, so the split could never succeed.
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "split"
+    folder.mkdir(parents=True)
+    (folder / "01-mixed-step.md").write_text("body\n")
+    update_step_detail_field(plan_path, 1, "plan-details/split/01-Mixed-step.md")
+
+    split_step(plan_path, target_id=1, new_titles=["A", "B"], repo_root=tmp_path,
+               author_details=False)
+
+    assert not (folder / "01-mixed-step.md").exists()
+    assert len(list((folder / "archive").iterdir())) == 1

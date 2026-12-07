@@ -811,6 +811,22 @@ Durable re-open conditions for retired items are recorded in
   starting commit where HEAD was detached.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
+### A merge or a leftover checkpoint can still give a step an older body
+
+- **Symptom:** two routes of the adoption problem that splitting no longer has.
+  (1) `merge_steps` publishes the merged plan before it authors the combined body
+  and archives the members' bodies afterwards, so an interrupt or failure leaves
+  member 1's body at the survivor's canonical path, where the next `detail`
+  adopts it (`MergeBridgeResult` tells the operator to run `detail`). (2) A step
+  with no `files`/`creates` whose authoring ended in "plan frontmatter update
+  failed" keeps its `detail-step-NN` checkpoint; after a split, a replacement with
+  the same title hashes the same and a non-TTY `detail` writes the old body back.
+  Found by code review of the split fix, read from the code; not reproduced.
+- **Scope for follow-up:** reproduce each; archive member bodies when the merge
+  publishes, and discard the target's checkpoint when a split publishes. Also
+  consider listing the bodies a split will archive in `split --dry-run`.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
