@@ -1300,6 +1300,10 @@ def cmd_create(args: argparse.Namespace) -> int:
         # strand the developer on the candidate branch with an orphan binding;
         # roll back best-effort, then re-raise so the original failure (and rc)
         # is surfaced unchanged.
+        if isinstance(exc, RepoMutationLockError):
+            # app.main exits 2 for a busy marker; the run log agrees.
+            rc = 2
+            outcome = "refused"
         _record_retained_artifact(exc)
         artifact = getattr(exc, "artifact", None)
         if artifact is None:
