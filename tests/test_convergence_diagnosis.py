@@ -70,6 +70,7 @@ from plan_tool.review_persistence import (
     save_review,
     save_sampler_checkpoint,
     sampler_checkpoint_path,
+    update_annotation,
 )
 
 
@@ -3958,6 +3959,119 @@ def test_unprintable_saved_digest_does_not_enter_trend_rows(tmp_path):
 
 def _trend_changes(trend):
     return [(row.new_count, row.recurring_count, row.resolved_count) for row in trend.rows]
+
+
+def test_returning_declined_id_stays_closed_from_source_report_forward(tmp_path):
+    declined = _correctness_rec("declined")
+    other = replace(declined, id="other")
+    for day, revision in enumerate("ABCD", 1):
+        annotations = {declined.id: Annotation(status="skip")} if revision == "B" else {}
+        _save_trend(tmp_path, day, _trend_evidence(
+            revision, findings=[declined], annotations=annotations,
+        ))
+
+    trend = _trend(tmp_path, _trend_evidence("E", findings=[declined, other]))
+
+    assert [row.severity_counts for row in trend.rows] == [
+        {"medium": 1}, {}, {}, {}, {"medium": 1},
+    ]
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 0, 1), (0, 0, 0), (0, 0, 0), (1, 0, 0)]
+    assert trend.outlook == "open"
+
+
+def test_decline_on_superseded_final_survives_revision_selection(tmp_path):
+    finding = _correctness_rec("declined")
+    _save_trend(tmp_path, 1, _trend_evidence(
+        findings=[finding], annotations={finding.id: Annotation(status="skip")},
+    ))
+    _save_trend(tmp_path, 2, _trend_evidence(findings=[finding, _correctness_rec("other")]))
+
+    trend = _trend(tmp_path, _trend_evidence("B", findings=[finding]))
+
+    assert [row.revision[0] for row in trend.rows] == ["A", "B"]
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}, {}]
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 0, 1)]
+
+
+@pytest.mark.parametrize("untimed", [False, True])
+def test_audit_only_replay_uses_report_creation_time_for_declines(tmp_path, untimed):
+    early = _correctness_rec("early")
+    late = _correctness_rec("late", severity="high")
+    applied = _correctness_rec("applied", severity="critical")
+    source = _save_trend(tmp_path, 1, _trend_evidence(findings=[early]))
+    selected = _save_trend(tmp_path, 2, _trend_evidence(
+        "B", findings=[early, late, applied], annotations={applied.id: Annotation(status="applied")},
+    ))
+    _save_trend(tmp_path, 3, _trend_evidence(
+        "C", findings=[late], annotations={late.id: Annotation(status="skip")},
+    ))
+    update_annotation(source, early.id, Annotation(status="skip"))
+    if untimed:
+        _rewrite_role_payload(selected, created_at="invalid")
+
+    trend = _trend(tmp_path, AuditTrendEvidence.from_saved_final(load_review(selected)))
+
+    assert trend.rows[-1].severity_counts == ({"medium": 1, "high": 1} if untimed else {"high": 1})
+    assert _trend_changes(trend)[-1] == ((None, None, None) if untimed else (1, 0, 0))
+
+
+def test_replaced_report_decline_lasts_for_the_captured_invocation_only(tmp_path):
+    finding = _correctness_rec("declined")
+    original = _save_trend(tmp_path, 1, _trend_evidence(
+        findings=[finding], annotations={finding.id: Annotation(status="skip")},
+    ))
+    captured = load_audit_trend_history(_plan_abs(tmp_path))
+    current = _trend_evidence(findings=[finding])
+    assert _save_trend(tmp_path, 1, current) == original
+
+    replacing = build_audit_trend(
+        captured, current, current_headline="awaiting-human-action", live_revision_current=True,
+    )
+    next_trend = _trend(tmp_path, current)
+
+    assert replacing.rows[-1].severity_counts == {}
+    assert _trend_changes(replacing) == [(0, 0, 0)]
+    assert next_trend.rows[-1].severity_counts == {"medium": 1}
+    assert _trend_changes(next_trend) == [(1, 0, 0)]
+
+
+def test_applied_id_can_return_as_new(tmp_path):
+    finding = _correctness_rec("applied")
+    _save_trend(tmp_path, 1, _trend_evidence(
+        findings=[finding], annotations={finding.id: Annotation(status="applied")},
+    ))
+
+    trend = _trend(tmp_path, _trend_evidence("B", findings=[finding]))
+
+    assert [row.severity_counts for row in trend.rows] == [{}, {"medium": 1}]
+    assert _trend_changes(trend) == [(0, 0, 0), (1, 0, 0)]
+
+
+def test_drift_skip_leaves_id_open_for_recurrence(tmp_path):
+    finding = _correctness_rec("drift")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[finding]))
+    _save_trend(tmp_path, 2, _trend_evidence(
+        "B", findings=[finding], annotations={finding.id: Annotation(status="skip", halt_reason="drift")},
+    ))
+
+    trend = _trend(tmp_path, _trend_evidence("C", findings=[finding]))
+
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}] * 3
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 1, 0), (0, 1, 0)]
+    assert trend.outlook == "recurring"
+
+
+def test_decline_carry_forward_is_isolated_by_audit_stage(tmp_path):
+    finding = _correctness_rec("declined")
+    _save_trend(tmp_path, 1, _trend_evidence(
+        findings=[finding], annotations={finding.id: Annotation(status="skip")},
+    ))
+    _save_trend(tmp_path, 2, _trend_evidence("B", stage=STAGE_DETAIL, findings=[finding]))
+
+    trend = _trend(tmp_path, _trend_evidence("C", stage=STAGE_DETAIL, findings=[finding]))
+
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}] * 2
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 1, 0)]
 
 
 @pytest.mark.parametrize("headline, outlook", [

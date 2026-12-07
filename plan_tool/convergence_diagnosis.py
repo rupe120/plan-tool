@@ -842,7 +842,8 @@ def _audit_trend_row(
     revision: tuple[str, str] | None,
     *,
     fresh: bool,
-) -> AuditTrendRow:
+    decline_times: Mapping[str, datetime],
+) -> tuple[AuditTrendRow, list[Recommendation] | None]:
     qualification = evidence.qualification or {}
     current = (
         revision is not None
@@ -852,52 +853,57 @@ def _audit_trend_row(
     coverage = normalize_audit_coverage(evidence.coverage) or {}
     budget_limited = coverage.get("budget_limited") is True
     counted = current and qualification.get("coverage") == "confirmed"
-    counts = None
+    open_findings = None
     if (
         current
         and coverage.get("conforming_pass_count", 0) > 0
         and evidence.findings is not None
     ):
-        counts = dict(Counter(
-            rec.severity
-            for rec in evidence.findings
-            if not _is_resolved_in_run(evidence.annotations.get(rec.id))
-        ))
+        position = evidence.replay_position
+        created_at = position[0] if position is not None else None
+        open_findings = []
+        for rec in evidence.findings:
+            if _is_resolved_in_run(evidence.annotations.get(rec.id)):
+                continue
+            declined_at = decline_times.get(rec.id)
+            if declined_at is not None and (
+                position is None or (created_at is not None and declined_at <= created_at)
+            ):
+                continue
+            open_findings.append(rec)
+    counts = (
+        dict(Counter(rec.severity for rec in open_findings))
+        if open_findings is not None else None
+    )
     incomplete = (
         counts is None
         or not counted
         or not audit_coverage_qualifies_sample(coverage)
         or budget_limited
     )
-    return AuditTrendRow(revision, counts, counted, incomplete, budget_limited)
+    return AuditTrendRow(revision, counts, counted, incomplete, budget_limited), open_findings
 
 
 def _derive_audit_trend_changes(
-    results: Iterable[tuple[AuditTrendEvidence, AuditTrendRow]],
+    results: Iterable[tuple[AuditTrendRow, list[Recommendation] | None]],
+    *,
+    stage: str | None,
 ) -> tuple[tuple[AuditTrendRow, ...], bool]:
     rows = []
     blocking_window: deque[set[str]] = deque(maxlen=3)
     baseline_found = False
     previous_ids: set[str] | None = None
     previous_complete = False
-    for evidence, row in results:
+    for row, open_findings in results:
         if row.counted:
             open_ids = None
             blocking_ids = set()
-            if (
-                row.severity_counts is not None
-                and evidence.findings is not None
-                and evidence.stage is not None
-            ):
-                open_findings = [
-                    rec for rec in evidence.findings
-                    if not _is_resolved_in_run(evidence.annotations.get(rec.id))
-                ]
+            if open_findings is not None and stage is not None:
                 open_ids = {rec.id for rec in open_findings}
                 blocking_ids = {
                     rec.id for rec in open_findings
                     if is_blocking_finding(
-                        rec, stage=evidence.stage, classify_domain=classify_finding_domain,
+                        rec, stage=stage, classify_domain=classify_finding_domain,
                     )
                 }
                 if not baseline_found:
@@ -929,15 +935,22 @@ def build_audit_trend(
 ) -> AuditTrend:
     """Use the evidence owner's qualification and the invocation's headline."""
     current_revision = _audit_trend_revision(current)
-    current_row = _audit_trend_row(current, current_revision, fresh=live_revision_current)
     retained: dict[tuple[str, str], AuditTrendEvidence] = {}
     before_replay: dict[tuple[str, str], AuditTrendEvidence] = {}
+    decline_times: dict[str, datetime] = {}
     availability = "unavailable"
     if current_revision is not None:
         for review in history.finals:
             if review.audit_stage != current.stage:
                 continue
             evidence = AuditTrendEvidence.from_saved_final(review)
+            created_at = evidence.replay_position[0] if evidence.replay_position else None
+            if created_at is not None:
+                for finding_id, annotation in evidence.annotations.items():
+                    if _is_decline_close(annotation):
+                        decline_times[finding_id] = min(
+                            created_at, decline_times.get(finding_id, created_at)
+                        )
             revision = _audit_trend_revision(evidence)
             if revision is not None and revision != current_revision:
                 retained.pop(revision, None)
@@ -957,19 +970,24 @@ def build_audit_trend(
 
     def prior_results(selected: Mapping[tuple[str, str], AuditTrendEvidence]):
         return tuple(
-            (evidence, _audit_trend_row(evidence, revision, fresh=True))
+            _audit_trend_row(evidence, revision, fresh=True, decline_times=decline_times)
             for revision, evidence in selected.items()
         )
 
-    current_result = (current, current_row)
+    current_result = _audit_trend_row(
+        current, current_revision, fresh=live_revision_current, decline_times=decline_times,
+    )
     if current.replay_position is None:
-        rows, recurring = _derive_audit_trend_changes(prior_results(retained) + (current_result,))
+        rows, recurring = _derive_audit_trend_changes(
+            prior_results(retained) + (current_result,), stage=current.stage,
+        )
     else:
-        prior_rows, _ = _derive_audit_trend_changes(prior_results(retained))
+        prior_rows, _ = _derive_audit_trend_changes(prior_results(retained), stage=current.stage)
+        current_row, _ = current_result
         recurring = False
         if current.replay_position[0] is not None:
             replay_rows, recurring = _derive_audit_trend_changes(
-                prior_results(before_replay) + (current_result,)
+                prior_results(before_replay) + (current_result,), stage=current.stage,
             )
             current_row = replay_rows[-1]
         rows = prior_rows + (current_row,)

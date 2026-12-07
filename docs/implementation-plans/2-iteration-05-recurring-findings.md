@@ -54,7 +54,7 @@ steps:
     1: The exact-ID comparison supplies the trend's open-finding counts and recurring
       outlook.
   detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md
-  status: current
+  status: done
   description: Carry deliberate declines forward by exact ID within the same stage's
     trend history. Reuse _is_decline_close to recognize the saved decision, then use
     it when calculating later open findings, change counts, and the recurring outlook.
@@ -81,6 +81,7 @@ steps:
     2: The completed trend calculation supplies change counts and outlook with carried
       declines applied.
   detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/03-show-three-change-counts-existing.md
+  status: current
   description: Show the three change counts in the existing completeness-audit text
     trend and use the current dataclass serialization to expose them as additive fields
     under audit_trend in --json. Distinguish unavailable comparisons from zero changes
