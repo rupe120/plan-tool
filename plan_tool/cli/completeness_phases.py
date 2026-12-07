@@ -76,6 +76,7 @@ from plan_tool.convergence import (
     should_continue,
     stop_next_step_bullet,
     touch,
+    with_invocation_flags,
 )
 from plan_tool.parser import (
     ParseError,
@@ -2310,7 +2311,7 @@ def _run_iterate_convergence_loop(
                         hints: list[str] = []
                         if open_count > 0:
                             hints.append(
-                                f"  plan-tool reconcile-plan-walk {args.name}   "
+                                f"  {with_invocation_flags(f'plan-tool reconcile-plan-walk {args.name}')}   "
                                 f"# interactively review the {open_count} open finding(s)"
                             )
                             # Tailor the remedy lines to what the open
@@ -2354,10 +2355,14 @@ def _run_iterate_convergence_loop(
                                     if r.source
                                     not in DETAIL_LEVEL_DIAGNOSTIC_SOURCES
                                 ]
+                            _author = f"plan-tool detail {args.name}"
                             for _line in diagnostic_remedies(
                                 _open_diag, args.name
                             ):
-                                hints.append(f"  {_line}")
+                                # Wrapped here only: the saved report stays selector-free.
+                                hints.append("  " + _line.replace(
+                                    f"`{_author}`", f"`{with_invocation_flags(_author)}`"
+                                ))
                         # ``completeness-audit`` defaults --iterate off.
                         _resume = f"plan-tool completeness-audit {args.name}"
                         if reason == "deadline_exceeded":

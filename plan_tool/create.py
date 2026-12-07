@@ -124,7 +124,9 @@ from plan_tool.convergence import (
     IterativeBudget,
     StopRequest,
     finding_set_delta,
+    LIMIT_FLAGS,
     loop_resume_command,
+    with_invocation_flags,
     record_iteration,
     should_continue,
     stop_continuation,
@@ -8303,16 +8305,16 @@ def _open_findings_hints(
     if open_count <= 0:
         return []
     completeness = (
-        f"  plan-tool completeness {slug}  "
+        f"  {with_invocation_flags(f'plan-tool completeness-audit {slug} --iterate', skip=LIMIT_FLAGS)}  "
         "# continue refining in place (keeps applied edits, drives open "
         "findings down)"
     )
     review = (
-        f"  plan-tool reconcile-plan-walk {slug}   "
+        f"  {with_invocation_flags(f'plan-tool reconcile-plan-walk {slug}')}   "
         f"# interactively review the {open_count} open finding(s)"
     )
     detail = (
-        f"  plan-tool detail {slug}        "
+        f"  {with_invocation_flags(f'plan-tool detail {slug}')}        "
         "# author detail files (resolves 'needs detail' findings)"
     )
     if variant == "stage_failure":
@@ -11095,22 +11097,22 @@ def _converge_create_plan(
                         )
                         if reason == "deadline_exceeded":
                             hints.append(
-                                f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
+                                f"  {loop_resume_command(f'plan-tool completeness-audit {slug}', reason, state.budget, loop_flags='--iterate')}   "
                                 f"# resume with a longer no-progress deadline"
                             )
                         elif reason == "max_iterations":
                             hints.append(
-                                f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
+                                f"  {loop_resume_command(f'plan-tool completeness-audit {slug}', reason, state.budget, loop_flags='--iterate')}   "
                                 f"# resume with a larger iteration cap"
                             )
                         elif reason == "no_progress":
                             hints.append(
-                                f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
+                                f"  {loop_resume_command(f'plan-tool completeness-audit {slug}', reason, state.budget, loop_flags='--iterate')}   "
                                 f"# retry with a round cap and no stall limit"
                             )
                         elif reason == "time_budget_exceeded":
                             hints.append(
-                                f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
+                                f"  {loop_resume_command(f'plan-tool completeness-audit {slug}', reason, state.budget, loop_flags='--iterate')}   "
                                 f"# time budget reached — stopped cleanly at a "
                                 f"round boundary (authored steps are durable). "
                                 f"Re-run to continue, or raise --time-budget."
@@ -11672,7 +11674,7 @@ def _converge_create_plan(
                         *_open_findings_hints(
                             slug, open_count, variant="stage_failure"
                         ),
-                        f"  plan-tool create {slug}        "
+                        f"  {with_invocation_flags(f'plan-tool create {slug}')}        "
                         "# re-run from cached stages -- NOTE: rebuilds the body "
                         "from the seed, discarding applied edits",
                         f"  plan-tool status {slug}        "

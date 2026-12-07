@@ -32,6 +32,7 @@ from plan_tool.convergence import (
     ConvergenceState,
     IterativeBudget,
     is_blocking_impact,
+    with_invocation_flags,
     record_iteration,
     should_continue,
     touch,
@@ -2280,8 +2281,8 @@ def _iterate_reconcile_loop(
                                 f"plan-tool: time budget reached — reconcile "
                                 f"stopped cleanly for step {step_id} "
                                 f"(applied passes are durable). Re-run "
-                                f"`plan-tool detail {args.name} --reconcile "
-                                f"--iterate` to continue, or raise --time-budget.",
+                                f"`{with_invocation_flags(f'plan-tool detail {args.name} --step {step_id} --reconcile', loop_flags=False)}` "
+                                f"to continue.",
                                 file=sys.stderr,
                             )
                     _emit_scope_guard_plan(

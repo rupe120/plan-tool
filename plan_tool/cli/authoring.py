@@ -114,6 +114,7 @@ from plan_tool.convergence import (
     DEFAULT_MAX_STALL_ROUNDS,
     STOP_REQUESTED,
     StopRequest,
+    with_invocation_flags,
 )
 from plan_tool.create import (
     DEFAULT_OUTPUT_DIR,
@@ -1269,7 +1270,7 @@ def cmd_create(args: argparse.Namespace) -> int:
             next_steps.insert(
                 0,
                 (
-                    f"plan-tool completeness-audit {args.slug} --iterate",
+                    with_invocation_flags(f"plan-tool completeness-audit {args.slug} --iterate"),
                     "continue the published normalized plan in place",
                 ),
             )
@@ -1793,7 +1794,7 @@ def _detail_stop_continuations(
             argv.append("--commit")
         ids = ", ".join(map(str, sorted(selected_ids)))
         work = f"finish detail for step {target_id}" if len(selected_ids) == 1 else f"finish details for steps {ids}"
-        steps.append((shlex.join(argv), work))
+        steps.append((with_invocation_flags(shlex.join(argv)), work))
         implicit = set()
         for step_id in selected_ids:
             pending.pop(step_id)
@@ -1808,7 +1809,7 @@ def _detail_stop_continuations(
             "run after all unfinished bodies and required manual work are complete"
             if batch.pending else "run the pending completeness audit"
         )
-        steps.append((shlex.join(argv), description))
+        steps.append((with_invocation_flags(shlex.join(argv)), description))
     return steps
 
 

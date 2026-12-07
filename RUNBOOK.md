@@ -3516,8 +3516,9 @@ Fix in this order:
    `completeness-audit` retry also needs `--iterate`, and `detail` needs
    `--force` to rewrite a written body. Check the printed hint
    against the saved plan, checkout, step selection, and any intended
-   replacements before using it. A `create` retry starts authoring and can
-   offer to archive the published plan. See the [shared stop reasons](docs/ITERATION.md#how-the-loop-terminates).
+   replacements before using it. The hint carries the backend, model,
+   selector and loop flags you passed, and `create`'s loop hints resume through
+   `completeness-audit --iterate`, which repairs the published plan. See the [shared stop reasons](docs/ITERATION.md#how-the-loop-terminates).
 3. **Fall back to one-shot** if the loop is thrashing rather than
    converging: re-run with `--no-iterate` and hand-edit the surviving
    findings.
