@@ -1068,3 +1068,29 @@ implementation is on `feat/iteration-03-graceful-stop`, local only.
 - Implementation PR #378 is open (pushed 2026-12-07); the description names
   `changelog.d/iteration-graceful-stop.md`. Then Part 04 (uncapped loops), which
   builds on this plan's stop state.
+
+### Part 04 planned, plan PR open (2026-12-07)
+
+Replaces the "implemented, awaiting push" section above for Part 03: PR #378
+merged. Part 04 is `plan/iteration-04-uncapped-loops`.
+
+- The three shipped plans (shared lock, publication lock, graceful stop) were
+  archived by `plan-tool sweep --commit` in their own commit.
+- `docs/implementation-plans/2-iteration-04-uncapped-loops.md`: six steps, all
+  with run-grade details, from the Part 04 seed (archived). The design is the
+  seed's: no default round cap, an explicit `--max-iterations` stays opt-in with
+  today's hint, per-complexity scaling removed, and a stall rule that counts
+  rounds without a new lowest open count (default 2, `no_progress`), which
+  guarantees termination.
+- Gates are not certified. Bare rounds found 2, 3 and 2 findings, all applied;
+  the bare loop ended on that trend. Detail rounds found 3, 2 and 1; the last
+  was `advisory-only` (no correctness findings) and its one docs finding is
+  applied but not re-audited.
+- Settled in the plan: the stall rule, not Part 03's stop request, guarantees an
+  uncapped loop ends; where stop is unavailable the loop still runs and Part 03's
+  warning is the notice, with no new refusal or prompt.
+- Filed in `BUG_BACKLOG.md`: loop-ending hints print commands that can re-select
+  or replace the plan (create's reruns authoring; detail's omits selector flags;
+  the saved report's retry advice lacks the stall override).
+- Next: after the plan PR merges, branch from main, `run --all --commit` with
+  Codex, then `reconcile-code --all` and `/code-review high`, and open the PR.

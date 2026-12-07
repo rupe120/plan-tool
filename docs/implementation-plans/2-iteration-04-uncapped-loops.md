@@ -164,7 +164,7 @@ steps:
   description: Update the live guides and regenerate the five CLI reference pages
     from argparse. Explain the absent default cap, no complexity scaling, the two-round
     lowest-count stall rule, and the loss of that guarantee with --max-stall-rounds
-    0. Tell unattended operators how to set --max-iterations or --time-budget. Say
+    0. Tell unattended operators how to set --max-iterations or --time-budget, and that the round cap applies per repair loop while a completeness tail started by detail, split or merge begins its own elapsed-time budget. Say
     that graceful stop can be unavailable and the stall rule still bounds the run,
     and that the open total a banner shows can include findings outside the stall
     count. Keep reconcile and conceptual sampling documented under their existing
