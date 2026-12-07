@@ -1,0 +1,40 @@
+{
+  "plan_slug": "iteration-03-graceful-stop",
+  "grounded_at": "2026-12-06T19:20:16Z",
+  "plan_fingerprint": "b379d186742aba8c666aafc6871dde82b26c10793eb8ee89420403231312ec2c",
+  "code_fingerprint": {
+    "docs/ITERATION.md": "e0d653fb3828bc75bbd304a4d0c82716b03e26c566bb2c91c196fc3fc6987152",
+    "plan_tool/cli/app.py": "efa8002b9edd8ace81d363e93a94f2373416bc47af30e2a0dfec2d82abaed0ab",
+    "plan_tool/cli/authoring.py": "3eeae8ec8a7e20a41473c572a7292940778ffc63c978b058ec7bcd14231476ee",
+    "plan_tool/cli/commit_footprint.py": "1850ada05747e250fecbca0982ffbc5bd3a6315e165e6b84ebc4afac9eb35ed8",
+    "plan_tool/cli/completeness_cmd.py": "7e11bbd0230a03aee81f8442adbb114a41a362f9cfd2084efd9d37e835dafaf6",
+    "plan_tool/cli/completeness_phases.py": "db72dc11432c4de9f584ab7806053817e1e0232a90ba6737684d2ce31dcd0194",
+    "plan_tool/cli/gitcommit.py": "1e5f70cf75257aa6d754e15514cd1ba0858559eca2d3a965998aecc5ad9012f2",
+    "plan_tool/convergence.py": "2399280ac70d66ba62885e6ea5507bfc96c07ab8fae0c7ad28ee87bcb602488f",
+    "plan_tool/create.py": "d12591991d34ae8cdef09d5ea46b418839e3de3955bf10b7c878122ff61cf955",
+    "plan_tool/detail.py": "dfbb78259bb8e98bc08f5c8904c770f194221d804f7dd9e0e305bb8d28615c77",
+    "plan_tool/git_state.py": "f3996cfe6c690772ade16c0d9bd2c8708272a2881281114a738c2ff8c5095ed4",
+    "plan_tool/review.py": "98009417f1d5a36f125114fe9acc88efce09b03c13882665c8c0ff767ddc1bc1",
+    "plan_tool/shell.py": "8f7d1e02144c9515d9b8c8159a985e16956fa9c28b5781284c27b24707a97955",
+    "tests/cli/test_authoring_cmds.py": "4c070911c8b0ef2c6255b54205c69018d7cd76d4d273771153f8c1d856a15074",
+    "tests/cli/test_commit_footprint.py": "e79db8a030e7dc88c3ae36e9c7029a3bcc1bcfde31b22d42fee2b18114fe6528",
+    "tests/cli/test_completeness_cmd.py": "7ffdfa8bd2b92a6d39021eeaa0da1784f7b01b0660e0c3a8283e62a3e2b80c96",
+    "tests/cli/test_gitcommit.py": "272f86b5e6d080a22eff151f78ae10d9acf38958af0fb85f6d92612177a40768",
+    "tests/test_convergence.py": "00fc0421fb93284625910911c92417f4d08122daa03b60bc246f20819e4c0cbb",
+    "tests/test_create.py": "564dc6f7fd8b0b72edca3dd46bc45dab1df01c62eb261a0546dc2c217b4fd69a",
+    "tests/test_detail.py": "778457bb36d8d0e03215fa2ad06d6b8a7b1911870bc54c76c981fb30ee0f83a5",
+    "tests/test_git_state.py": "fc6cb5797ec6c5f7d0548a3d9bee5e1a6b1dc6c19d6ad469399562cf35339c27",
+    "tests/test_review.py": "474e39126e02dfef1c949808b1f908fb9bc657a80cf8a9fc91ebda2919d48396",
+    "tests/test_shell.py": "3b26cd2a60c39e716c2438d2f3c25cabd36aa75ae6dafacdffb4b2714fdb5583"
+  },
+  "step_authoring_fingerprints": {
+    "1": "328eb5c4ccdfeaed6178c29739dba34be8a0d3ed27e931cfc88072eea940ad4a",
+    "2": "d2228e9a4cd7c7cfd950716394f817b19d18e886415220287726f99d46981576",
+    "3": "8f432c5c5ebf0d4e88dcc7448aea08ab229b870ce2437884b607254c6ed3b105",
+    "4": "44e9df83751389b7210f1f706e1d1177eb2d9df034439dfa37abbdf844397489",
+    "5": "a9ee22607986d0c5caa5157caea52e41915995d76f9fdf9d1c4cf55b05be5852",
+    "6": "f6626b44e50d976ba67ac77cecfa9c39e56ec171c3be0c96b4b5367f22d6af39",
+    "7": "8057306cf6c54897c6aebfc74b01b9438c6b682953c17e7d401df468469091e5"
+  },
+  "schema_version": 1
+}

@@ -792,9 +792,9 @@ revisions 1 and 2.
 | --- | --- |
 | Goal | `--iterate` loops with no default round cap, a graceful stop, headless operation, and a computed convergence outlook |
 | Seeds | `docs/implementation-plans/plan-seeds/iteration-0{1..5}-*.md` (PR #367, merged) |
-| Current part | 02, audit revision trends (plan PR #371, merged) |
-| Branch | `feat/iteration-02-audit-trend`, local |
-| State | Part 02 implementation is green and reviewed locally. Publication awaits owner approval. |
+| Current part | 03, graceful iteration stop |
+| Branch | `plan/iteration-03-graceful-stop`, local |
+| State | Part 02 is merged and archived locally. Part 03 is at the bare-plan audit. |
 
 ### Part 01 progress
 
@@ -840,13 +840,39 @@ sweep commits the archive as `2b4aa1696` on `plan/iteration-02-audit-trend`.
 - The trend uses the existing sidecars, one in-memory calculation, and two
   output formats. A separate pre-existing concept-link summary failure is
   tracked in BUG_BACKLOG at `85c9eb981`.
-- Next, get owner approval to push and open the implementation PR. After it
-  merges, sweep Part 02 and start Part 03.
+- Implementation PR #372 merges at `4b41f5ceb`. The Codex-selected sweep
+  archives Part 02 at `9f4e60dbf` on the Part 03 planning branch.
 - Owner decision, 2026-12-04: use the qualification recorded on each final
   report. An iterative replay uses its new final, and audit-only reuse uses
   the selected saved final. The revision row is still deduplicated.
 - Use Codex for plan-tool executions and keep Parts 02–05 in order. Start
   each part only after the part it builds on ships.
+
+### Part 03 pickup
+
+- Codex creates and registers `docs/implementation-plans/2-iteration-03-graceful-stop.md`.
+  The bare-plan audit uses `--iterate --commit --audit-passes 1` with Codex.
+- The latest report is `docs/implementation-plans/plan-details/iteration-03-graceful-stop/reports/20261204-195816-completeness.md`.
+  It has 0 of 7 details, confirmed audit coverage, and two HIGH findings.
+  The local plan correction addresses alternate publication by requiring
+  the same standard-manifest destination before announcing or clearing.
+- The unresolved structural finding is checkout lock identity across
+  discovery roots. The owner-approved standard manifest identifies a stop
+  path, but two supported discovery roots can still mutate the same plan
+  under different checkout locks. Reports 15–17 trace this from colliding
+  discovery views through publication and to overlapping writers. The owner
+  approves scoping a separate prerequisite in
+  `docs/implementation-plans/plan-seeds/shared-plan-writer-lock.md`, with
+  a matching bug entry. A scratch Git checkout reproduces simultaneous
+  markers for two views of the same plan. The prerequisite reuses the
+  existing marker for the resolved plan's Git worktree. Part 03 remains at
+  the bare gate until the prerequisite ships.
+- Owner decision: the checkout's standard manifest establishes stop-file
+  ownership. An alternate view may participate when it resolves to that
+  owner. If ownership cannot be verified, warn and leave the path untouched.
+- Owner decision: allow slug suggestion to finish on omitted-slug create and
+  announce the canonical path once the slug and checkout are known. The
+  explicit-slug route provides a path before model work.
 
 ### Settled decisions (do not reopen)
 
@@ -961,3 +987,48 @@ implementation is on `feat/create-publication-lock`, local only.
   description names `changelog.d/create-publication-lock.md`. Then resume
   Part 03 (`plan/iteration-03-graceful-stop`) after checking deferred writers
   against stop-request ownership.
+
+### Part 03 resumed on current main (2026-12-06)
+
+- `plan/iteration-03-graceful-stop` now includes `origin/main` (merge
+  `d8f900474`; local only). The shared existing-plan lock (#374) and the
+  create publication lock (#376) are both on main.
+- Deferred-writer check against stop-request ownership: nothing on main reads,
+  writes or deletes `.plan-tool/stop`, and every participating command holds
+  its checkout's marker for its whole run. The deferred writers (replacement,
+  source archival, normalized cleanup, recovery branch switch) can change which
+  plan a slug refers to in another checkout, not the request file. Part 03
+  already guards that by verifying ownership before announcing and by
+  validating the plan before printing a continuation.
+- Open question for the owner, before any more audit rounds: the plan is
+  3,742 words and seven steps, up from 1,711 in 22 commits and 34 saved audit
+  reports. Most of the growth is request-path ownership (slug safety, case
+  aliases, unique manifest owner, alternate-view reservation, announce after
+  naming), which already produced two prerequisite plans. With the shared lock
+  merged, only one participating command can run per checkout, so a single
+  per-checkout request file may meet the intent without that machinery. That
+  would reopen the 2026-12-04 owner decision that the standard manifest
+  establishes stop-file ownership.
+
+### Part 03 simplified and authored, awaiting plan PR (2026-12-06)
+
+Replaces the "resumed" section above. The owner chose to simplify (2026-12-06).
+
+- Design: one `.plan-tool/stop` per checkout, owned by the holder of that
+  checkout's mutation lock, replacing per-plan slug paths and manifest-based
+  ownership. This reopens the 2026-12-04 manifest-ownership decision by owner
+  choice; the plan's Out of scope records it.
+- The plan is 2,423 words (was 3,742), seven steps, all with run-grade details.
+- Neither gate is certified. Bare rounds after the simplification found 4, 3, 3
+  and 4 findings; detail rounds found 3, 2, 2 and 3. All were applied except
+  the redirected `.plan-tool` parent, which is declared out of scope. The last
+  three detail findings (eligibility order, bookkeeping before consume, retry
+  opt-in) were applied as one rule each and not re-audited.
+- Behavior decisions made in the plan: create announces once it holds the
+  checkout lock (after an omitted-slug suggestion, so an earlier request is
+  cleared as stale); a tracked or staged `.plan-tool/stop` disables stop
+  support with a warning; an honored stop exits 1 under `--fail-on-findings`
+  even when the evidence is clean.
+- Plan PR #377 is open (pushed 2026-12-06). After it merges, branch from main,
+  `run --all --commit` with Codex, then `reconcile-code --all` and
+  `/code-review high`.
