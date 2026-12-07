@@ -751,6 +751,10 @@ Durable re-open conditions for retired items are recorded in
   and unstages it before the commit, so the index holds it briefly under the
   checkout's mutation lock; excluding it by pathspec magic conflicts with the
   literal-pathspec protection and makes `git add` reject the path as ignored.
+  Round 5 of the review added two cosmetic cases: a `detail` stop that wrote
+  nothing prints a "pending" audit the run would not have started, and
+  `create` warns about a request skipped after a failed apply only on the
+  loop-top route, not after the loop.
 - **Scope for follow-up:** reproduce each before changing anything. (2) needs
   deliberate index surgery during a run; (3) has no reader of the index in the
   window.
@@ -763,8 +767,9 @@ Durable re-open conditions for retired items are recorded in
 - **Symptom:** the printed audit continuation carries only `--purity`,
   `--commit`, `--json` and `--fail-on-findings` (plus sampler settings), and the
   detail continuation carries only `--commit` and the recovery flag, so
-  `--include-info`, `--no-triage`, `--max-iterations`, `--allow-drift` and the
-  detail continuation's `--yes` are lost. A resumed run can edit the plan under
+  `--include-info`, `--no-triage`, `--max-iterations`, `--allow-drift`, the
+  detail continuation's `--yes`, and the global `--backend` and `--model` (only
+  a confirmed sampler checkpoint carries them) are lost. A resumed run can edit the plan under
   different rules than the one that stopped, and a headless caller can meet a
   confirmation the original run never showed. Found by code review of the
   graceful-stop branch, read from the builders in

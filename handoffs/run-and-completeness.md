@@ -1032,3 +1032,39 @@ Replaces the "resumed" section above. The owner chose to simplify (2026-12-06).
 - Plan PR #377 is open (pushed 2026-12-06). After it merges, branch from main,
   `run --all --commit` with Codex, then `reconcile-code --all` and
   `/code-review high`.
+
+### Part 03 implemented, awaiting push (2026-12-07)
+
+Replaces the "simplified and authored" section above. Plan PR #377 merged; the
+implementation is on `feat/iteration-03-graceful-stop`, local only.
+
+- `run --all --commit` (Codex): steps 1 and 7 green under the tool. Steps 2 to 5
+  each stopped on a test failure and were hand-fixed then certified with
+  `--accept` (a stale lock assertion, a stale fake signature, an unstaged-request
+  design that conflicted with literal pathspecs).
+- `reconcile-code --all`: 16 findings across six steps. Fixed: retry opt-in for
+  detail, split and merge; consume a stop only after bookkeeping; continuation
+  selector validation; the latch; a failed apply; the exit code on an honored
+  stop; the saved report's next steps. Filed in `BUG_BACKLOG.md`: a same-title
+  split keeps the original body (reproduced, predates this branch), plus three
+  edge cases not reproduced.
+- `/code-review high`, five rounds. Round 1 had two important findings
+  (stale split results, streaming retry guard), round 2 none, rounds 3 and 4 one
+  each (verdict overwritten by a latched stop; `--commit` dropped from a tail
+  resume), round 5 none confirmed as a regression. The `StopRequest.consume`
+  region produced findings in rounds 1, 3 and 4 from different cases, so it was
+  fixed as a class: a stop latched at a real boundary is honored whatever
+  happens to the file. The loop is not certified converged; it ended on the
+  rule that findings had become design extensions.
+- Declined with reason: the transient index entry in `_commit_footprint`; a
+  create loop that ended naturally still reporting a stop (the plan says a stop
+  ends the whole command); the JSON `stop_reason` showing `stop_requested` over
+  the loop's own reason (the plan reports it as the command termination, and the
+  verdict keeps the loop's reason); merge's prompt context (step 6 requires every
+  folded member as input, pinned by a test).
+- Filed: continuations drop the original run's flags, backend and model
+  (`BUG_BACKLOG.md`).
+- Full suite: 16,087 passed, 65 skipped. Each fix was checked by mutation.
+- Next: owner approves push and the implementation PR; the description names
+  `changelog.d/iteration-graceful-stop.md`. Then Part 04 (uncapped loops), which
+  builds on this plan's stop state.
