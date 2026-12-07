@@ -40,6 +40,8 @@ Detail authoring can complete more than three repair rounds when findings keep f
 
 - `plan_tool/detail.py` — Remove complexity scaling, use the supplied budget in the quality loop, and update round labels and stall guidance.
 - `tests/test_detail.py` — Replace the scaling checks with an explicit-cap regression and cover uncapped rounds and graceful stopping through the existing integration class.
+- `plan_tool/convergence.py` — Update the scaling rationale in `larger_max_iterations`'s docstring: the helper no longer scales a default-valued cap.
+- `tests/test_convergence.py` — Replace `TestLoopResumeCommand.test_the_hinted_cap_survives_detail_complexity_scaling`, which imports the deleted helper, with a check that the hinted cap is larger than the cap that ended the loop; keep the larger-cap hint assertion.
 
 ## Implementation
 
@@ -63,7 +65,7 @@ Use `tests/test_detail.py:TestGenerateDetailIterationLoop`, which already has a 
 - `test_uncapped_detail_honors_graceful_stop_after_a_repair_round` — Request a stop during a round that leaves actionable work open. Reuse the `detail_batch_stop` fixture and assert that the round finishes, the next round never starts, and the written body, plan pointer, and pending-work state survive.
 - `TestIterationPrefix` — Add a numbered uncapped scan case and retain the existing one-shot, capped, and terminal-scan checks.
 
-Run `uv run pytest tests/test_detail.py -q` to cover existing detail writes, forced replacement, archive and orphan cleanup, parse-broken apply rollback, purity cache refresh, and split and merge migration and archival.
+Run `uv run pytest tests/test_detail.py tests/test_convergence.py -q` to cover existing detail writes, forced replacement, archive and orphan cleanup, parse-broken apply rollback, purity cache refresh, and split and merge migration and archival.
 
 ## Acceptance criteria
 

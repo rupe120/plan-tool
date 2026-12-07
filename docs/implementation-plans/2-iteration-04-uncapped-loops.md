@@ -45,7 +45,10 @@ steps:
     a hidden complexity cap.
   files:
   - plan_tool/detail.py
+  - plan_tool/convergence.py
   - tests/test_detail.py
+  - tests/test_convergence.py
+
   complexity: medium
   change_type: feature
   depends_on:
@@ -59,9 +62,7 @@ steps:
     hint on the existing detail continuation path, with its current command form,
     and say that --force replaces and reauthors the current body. Preserve detail
     writes, forced replacement, archive and orphan cleanup, apply rollback, cache
-    refresh, and split and merge migration and archival behavior. Replace tests for
-    complexity scaling with a check that an explicit cap of 3 applies even to a low-complexity
-    step. Use the existing class-marked integration seam with a stubbed backend to
+    refresh, and split and merge migration and archival behavior. Replace the tests for complexity scaling in `tests/test_detail.py` and `tests/test_convergence.py` (the hinted-cap-survives-scaling case) with a check that an explicit cap of 3 applies even to a low-complexity step, keeping the larger-cap hint check; update the scaling rationale in `larger_max_iterations`'s docstring. Use the existing class-marked integration seam with a stubbed backend to
     prove that the loop can pass round three, stops on an oscillation, and still honors
     a graceful stop at a round boundary.
 - id: 3
@@ -79,8 +80,7 @@ steps:
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/03-carry-supplied-budget-through-create.md
   description: Carry the supplied budget through create's existing post-publication
     repair loop and handle no_progress in its stop guidance. Reuse the existing published-plan
-    selection checks for the graceful-stop continuation only, giving manual guidance
-    with the two budget flags when selection cannot be verified; the loop-ending hints
+    selection checks for the graceful-stop continuation only, giving the existing manual guidance (saved plan, checkout and pending audit) when selection cannot be verified; the loop-ending hints
     print their current command without that check. Preserve the explicit max_iterations
     reason and hint; the loop-ending hints keep their current `plan-tool create <slug>`
     base command. Keep plan rewrites, collision archival, checkpoint and manifest
