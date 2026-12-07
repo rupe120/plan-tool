@@ -13094,6 +13094,7 @@ class TestGracefulCompletenessStop:
         self, registered_plan, monkeypatch, capsys,
     ):
         import shlex
+        import shutil
 
         from plan_tool import review
         from plan_tool.cli import main
@@ -13111,6 +13112,8 @@ class TestGracefulCompletenessStop:
             return 0, self._FINDING_REPLY
 
         monkeypatch.setattr(review, "shell_review_invoker", invoke_and_stop)
+        # The backend preflight needs its binary on PATH; CI has no `codex`.
+        monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
         backend = ["--backend", "codex", "--model", "gpt-6.2-sol"]
         assert main(backend + repo.argv(
             "completeness-audit", "demo", "--iterate", "--no-reuse-audit",
