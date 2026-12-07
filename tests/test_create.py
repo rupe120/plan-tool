@@ -14887,6 +14887,11 @@ class TestCreatePlanIterationLoop:
         [
             pytest.param((4, 3, 2, 1, 0), "converged", 10, id="four-improving-repairs"),
             pytest.param((1, 1, 1), "no_progress", 2, id="stall-before-another-repair"),
+            # Only the lowest-count rule stops this: the last 3 is below the
+            # previous round's 4 but is not a new low.
+            pytest.param(
+                (3, 4, 3), "no_progress", 7, id="oscillation-stops-on-the-lowest-count-rule",
+            ),
         ],
     )
     def test_uncapped_create_repairs_while_findings_reach_new_lows(
@@ -14937,7 +14942,9 @@ class TestCreatePlanIterationLoop:
             from_description="build a thing",
             input_fn=_queue_input(_basic_metadata_answers()),
             claude_invoker=_iter_invoker(counter),
-            budget=_IterativeBudget(enabled=True, max_iterations=None),
+            budget=_IterativeBudget(
+                enabled=True, max_iterations=None, track_lowest_open_count=True,
+            ),
             skip_prose_reproposal=False,
         )
 
@@ -26168,7 +26175,9 @@ class TestCreateGracefulStop:
                 "demo", repo_root=checkout, from_description="Build a thing",
                 yes=True, claude_invoker=_iter_invoker(counter),
                 skip_prose_reproposal=False, fetch_docs=False,
-                budget=_IterativeBudget(enabled=True, max_iterations=None),
+                budget=_IterativeBudget(
+                    enabled=True, max_iterations=None, track_lowest_open_count=True,
+                ),
             )
 
         if fail_save:
