@@ -83,7 +83,7 @@ steps:
   depends_on_notes:
     1: Supplies the new stop policy and the flags for a bounded continuation.
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/03-carry-supplied-budget-through-create.md
-  status: current
+  status: done
   description: Carry the supplied budget through create's existing post-publication
     repair loop and handle no_progress in its stop guidance. Reuse the existing published-plan
     selection checks for the graceful-stop continuation only, giving the existing
@@ -108,6 +108,7 @@ steps:
   depends_on_notes:
     1: Supplies the new stop policy and bounded resume command.
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/04-update-completeness-repair-loop-show.md
+  status: current
   description: Update the completeness repair loop to show an iteration number without
     a denominator when uncapped and to explain the lowest-count stall and bounded
     resume command. Keep conceptual sampling and --audit-passes, final disposition
