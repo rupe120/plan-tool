@@ -81,7 +81,7 @@ steps:
     2: The completed trend calculation supplies change counts and outlook with carried
       declines applied.
   detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/03-show-three-change-counts-existing.md
-  status: current
+  status: done
   description: Show the three change counts in the existing completeness-audit text
     trend and use the current dataclass serialization to expose them as additive fields
     under audit_trend in --json. Distinguish unavailable comparisons from zero changes
@@ -105,6 +105,7 @@ steps:
   depends_on_notes:
     3: The shipped text and JSON output supply the examples and field names.
   detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md
+  status: current
   description: Update the audit how-to's text example, outlook table, and JSON field
     reference to match the shipped output. Explain exact-ID matching, adjacent counted
     revisions, unavailable comparisons, the incomplete-evidence boundary and the skipped
