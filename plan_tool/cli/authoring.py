@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -111,6 +112,8 @@ from plan_tool.convergence import (
     DEFAULT_ITERATION_BUDGET_SECONDS,
     DEFAULT_MAX_ITERATIONS,
     DEFAULT_MAX_STALL_ROUNDS,
+    STOP_REQUESTED,
+    StopRequest,
 )
 from plan_tool.create import (
     DEFAULT_OUTPUT_DIR,
@@ -133,7 +136,9 @@ from plan_tool.create import (
 )
 from plan_tool.fileio import durable_create_text
 from plan_tool.detail import (
+    DetailBatchStop,
     DetailError,
+    detail_regeneration_targets,
     _confirm_merge,
     generate_detail,
     merge_steps,
@@ -145,11 +150,13 @@ from plan_tool.fingerprint import compute_code_fingerprint
 from plan_tool.grounding import write_grounding
 from plan_tool.locator import (
     PlanToolContext,
+    _controlling_git_repo,
     find_umbrella_root,
     load_manifest_plan_paths,
     record_known_root,
     resolve_plan_for_context,
     resolve_repo_root,
+    resolve_registered_plan,
     slug_from_filename,
 )
 from plan_tool.pathutil import literal_path
@@ -182,6 +189,7 @@ from plan_tool.roadmap_seed_state import (
     locate_tracked_seed,
 )
 from plan_tool.parser import (
+    ParseError,
     UnsupportedPlanFormatVersionError,
     parse_plan,
     plan_has_unmatched_opening_fence,
@@ -1689,6 +1697,109 @@ def _cmd_create_reprocess(args: argparse.Namespace) -> int:
     return 0
 
 
+def _detail_stop_continuations(
+    args: argparse.Namespace, ctx: PlanToolContext, path: Path, batch: DetailBatchStop,
+) -> list[tuple[str, str]]:
+    checkout = batch.request.path.parent.parent
+    audit_enabled = getattr(args, "auto_completeness", True)
+    prefix = ["plan-tool", "--repo-root", str(ctx.repo_root.resolve())]
+    if ctx.plans_dir is not None:
+        prefix.extend(("--plans-dir", str(ctx.plans_dir.resolve())))
+    elif getattr(args, "manifest", None) is not None:
+        prefix.extend(("--manifest", str(Path(args.manifest).resolve())))
+
+    def manual(work: str) -> tuple[str, str]:
+        return f"Resume manually in {checkout} for plan {path}.", work
+
+    steps: list[tuple[str, str]] = []
+    for target_id, finding in batch.splits:
+        target = f"step {target_id}" if target_id is not None else "unmapped pre-split target"
+        info(f"Split needs explicit review ({target}) · {finding.body}")
+
+    try:
+        selected = (
+            resolve_plan_for_context(ctx, args.name) if ctx.plans_dir is not None
+            else resolve_registered_plan(ctx.entries, args.name, require_unique=True)
+        )
+        selection_safe = (
+            batch.selection_known
+            and selected.resolve() == path.resolve()
+            and (_controlling_git_repo(selected) or ctx.repo_root.resolve()) == checkout
+            and selected.resolve().is_relative_to(checkout)
+        )
+    except (OSError, ValueError):
+        selection_safe = False
+    if not selection_safe:
+        pending = ", ".join(map(str, sorted(batch.pending)))
+        work = f"Verify plan selection and unfinished targets ({pending or 'if any'})."
+        if audit_enabled:
+            work += " Run the iterative completeness audit after pending bodies are ready."
+        return [manual(work)]
+
+    pending = dict(batch.pending)
+    try:
+        saved = parse_plan(path)
+        if not pending.keys() <= {step.id for step in saved.steps}:
+            raise ValueError("unfinished steps are missing from the saved plan")
+        implicit = detail_regeneration_targets(path, saved) if pending else set()
+    except (OSError, ValueError, ParseError) as exc:
+        work = f"Verify regeneration targets for steps {sorted(pending)} ({exc})."
+        if audit_enabled:
+            work += " Run the iterative completeness audit after pending bodies are ready."
+        return [manual(work)]
+
+    body_mode = "--no-iterate" if getattr(args, "detail_only", False) else "--iterate"
+    original_commit = getattr(args, "commit", False)
+    for target_id in sorted(pending, key=lambda step_id: (step_id not in implicit, step_id)):
+        # Finish implicit targets first because a later --step also selects
+        # any regeneration links that remain in the saved plan.
+        if target_id not in pending:
+            continue
+        overwrite = pending[target_id]
+        selected_ids = {target_id} | implicit
+        if (
+            not selected_ids <= pending.keys()
+            or (implicit and target_id not in implicit)
+            or (batch.force and selected_ids != {target_id})
+            or any(not pending[step_id] for step_id in implicit)
+            or (target_id in batch.quality_pending and not overwrite)
+        ):
+            work = (
+                f"Step {target_id} has unfinished quality rounds. Keep its saved body and review the open findings."
+                if target_id in batch.quality_pending and not overwrite
+                else f"Verify a safe target selection for step {target_id} and its implicit regeneration targets."
+            )
+            steps.append(manual(work))
+            continue
+        argv = [*prefix, "detail", args.name, "--step", str(target_id),
+                body_mode, "--no-completeness", "--no-split"]
+        if overwrite and selected_ids == {target_id}:
+            argv.append("--force")
+        if getattr(args, "recover_refused", False):
+            argv.append("--recover-refused")
+        if original_commit:
+            argv.append("--commit")
+        ids = ", ".join(map(str, sorted(selected_ids)))
+        work = f"finish detail for step {target_id}" if len(selected_ids) == 1 else f"finish details for steps {ids}"
+        steps.append((shlex.join(argv), work))
+        implicit = set()
+        for step_id in selected_ids:
+            pending.pop(step_id)
+
+    if audit_enabled:
+        argv = [*prefix, "completeness-audit", args.name, "--iterate"]
+        if original_commit:
+            argv.append("--commit")
+        if getattr(args, "purity", False):
+            argv.append("--purity")
+        description = (
+            "run after all unfinished bodies and required manual work are complete"
+            if batch.pending else "run the pending completeness audit"
+        )
+        steps.append((shlex.join(argv), description))
+    return steps
+
+
 def cmd_detail(args: argparse.Namespace) -> int:
     """Draft developer-actionable per-step detail markdown (authoring).
 
@@ -1955,7 +2066,23 @@ def cmd_detail(args: argparse.Namespace) -> int:
             else:
                 _commit_failed_steps.append(step_id)
                 error(res.describe(f"step {step_id}"))
+    stop_reason = None
     try:
+        batch_stop = None
+        lock_checkout = getattr(args, "_lock_repo_root", None)
+        if budget.enabled and not args.dry_run and lock_checkout is not None:
+            from plan_tool.git_state import STOP_REQUEST_PATH, stop_path_untracked_or_none
+
+            checkout = _controlling_git_repo(path)
+            request_root = checkout or ctx.repo_root.resolve()
+            _lock_command_repo(args, request_root)
+            eligible = checkout is None or stop_path_untracked_or_none(checkout)
+            if eligible is None:
+                warn(f"graceful stop disabled in {request_root}: could not verify Git eligibility")
+                request = StopRequest(request_root / STOP_REQUEST_PATH, _enabled=False)
+            else:
+                request = StopRequest.start(request_root, eligible=eligible)
+            batch_stop = DetailBatchStop(request, force=args.force)
         try:
             results = generate_detail(
                 path,
@@ -1985,6 +2112,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
                 jobs=effective_jobs,
                 commit_step=_commit_step_cb,
                 recovery_only=recover_refused,
+                **({"batch_stop": batch_stop} if batch_stop is not None else {}),
             )
         except DetailFormatError as exc:
             err_msg = str(exc)
@@ -2067,15 +2195,22 @@ def cmd_detail(args: argparse.Namespace) -> int:
         # tail is meant for human eyes. Gated on the same
         # rc==0/wrote/not-dry-run condition as the next-steps block.
         completeness_tail: _CompletenessTailOutcome | None = None
+        stopped_before_tail = batch_stop is not None and batch_stop.observe()
         if (
             rc == 0
+            and not stopped_before_tail
             and wrote
             and not args.dry_run
             and getattr(args, "auto_completeness", True)
         ):
             completeness_tail = _coerce_completeness_tail_outcome(
-                _run_completeness_tail(args, what="detail", selection=(ctx, path))
+                _run_completeness_tail(
+                    args, what="detail", selection=(ctx, path),
+                    **({"stop_request": batch_stop.request} if batch_stop is not None else {}),
+                )
             )
+        stopped_in_tail = completeness_tail is not None and completeness_tail.stop_reason == STOP_REQUESTED
+        stopping = stopped_before_tail or stopped_in_tail
 
         # Suggest the next command only when detail actually wrote
         # something and the run is clean. Dry-run is purely informational
@@ -2102,23 +2237,24 @@ def cmd_detail(args: argparse.Namespace) -> int:
             # steps. The tail prints its own counts + report path but no
             # next-steps of its own, so this is the single list the reader
             # acts on.
-            _follow_up, _stage = _authoring_guidance(
-                args.name,
-                path=path,
-                repo_root=ctx.repo_root,
-                tail_outcome=completeness_tail,
-            )
-            _print_next_steps(
-                "Next steps:",
-                [
-                    *_follow_up,
-                    (
-                        f"plan-tool reconcile-plan {args.name}",
-                        "re-audit the new detail files against the current code",
-                    ),
-                    *_stage,
-                ],
-            )
+            if not stopping:
+                _follow_up, _stage = _authoring_guidance(
+                    args.name,
+                    path=path,
+                    repo_root=ctx.repo_root,
+                    tail_outcome=completeness_tail,
+                )
+                _print_next_steps(
+                    "Next steps:",
+                    [
+                        *_follow_up,
+                        (
+                            f"plan-tool reconcile-plan {args.name}",
+                            "re-audit the new detail files against the current code",
+                        ),
+                        *_stage,
+                    ],
+                )
             # A parallel run is by construction ``--no-iterate --no-split`` (the
             # only runnable form), so it skips the convergence loop. Flag the
             # bodies as an intentional un-converged first pass and print the
@@ -2139,7 +2275,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
         # finding sent the user here expecting `detail` to author a *new*
         # step's file (there isn't one yet). Spell out the no-op and the two
         # real levers.
-        elif rc == 0 and not wrote and not args.dry_run:
+        elif rc == 0 and not wrote and not args.dry_run and not stopping:
             next_steps = _authoring_audit_follow_up(
                 args.name,
             )
@@ -2183,7 +2319,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
         # per-step commit failure already set ``rc = 1`` above, so this whole
         # block is skipped and the dirty tree is left for the operator.
         if getattr(args, "commit", False) and rc == 0 and not args.dry_run:
-            if wrote:
+            if wrote or (batch_stop is not None and batch_stop.published_split):
                 slug = _commit_slug
                 # Serial iff the per-step callback ran (see `_commit_step_ran`) —
                 # robust to clean-no-op commits and to a --jobs>1 run that
@@ -2213,6 +2349,19 @@ def cmd_detail(args: argparse.Namespace) -> int:
                     else:
                         error(res.describe(label))
                         rc = 1
+        if rc == 0 and stopped_before_tail:
+            stop_reason = batch_stop.request.consume()
+            if stop_reason == STOP_REQUESTED:
+                info(f"detail stopped · {stop_reason}")
+                _print_next_steps(
+                    "Next steps in order:",
+                    _detail_stop_continuations(args, ctx, path, batch_stop),
+                )
+        elif rc == 0 and stopped_in_tail:
+            stop_reason = completeness_tail.stop_reason
+            rc = completeness_tail.rc
+            info(f"detail stopped in completeness audit · {stop_reason}")
+            _print_next_steps("Next steps:", completeness_tail.next_steps)
         return rc
     except KeyboardInterrupt:
         # The ``finally`` records the interrupt before this exits 130.
@@ -2224,7 +2373,10 @@ def cmd_detail(args: argparse.Namespace) -> int:
             outcome=("success" if rc == 0 else "error"),
             rc=rc,
             error=err_msg,
-            result=_detail_end_result(detail_written),
+            result={
+                **_detail_end_result(detail_written),
+                **({"stop_reason": stop_reason} if stop_reason else {}),
+            },
         )
 
 
@@ -2237,6 +2389,8 @@ class _CompletenessTailOutcome:
     blocking_verdict: BlockingVerdict = ABSENT_BLOCKING_VERDICT
     # The audit's own bundle status, so the stage row never re-scans the bundle.
     bundle_status: object = None
+    stop_reason: str | None = None
+    rc: int = 0
 
 
 def _coerce_completeness_tail_outcome(value: object) -> _CompletenessTailOutcome:
@@ -2401,6 +2555,7 @@ def _authoring_guidance(
 def _run_completeness_tail(
     args: argparse.Namespace, *, what: str,
     selection: tuple[PlanToolContext, Path] | None = None,
+    stop_request: StopRequest | None = None,
 ) -> _CompletenessTailOutcome:
     """Audit the authored bundle; iteration repairs deterministic findings only.
 
@@ -2424,6 +2579,8 @@ def _run_completeness_tail(
     )
     completeness_args = argparse.Namespace(**vars(args))
     completeness_args._selected_plan = selection
+    if stop_request is not None:
+        completeness_args._stop_request = stop_request
     completeness_args.json = False
     # Nested tail: the parent (detail/split) owns the run log, so the
     # completeness iterate loop must NOT open a second one under the same
@@ -2446,8 +2603,9 @@ def _run_completeness_tail(
     bundle_statuses: list[object] = []
     completeness_args._bundle_status_sink = bundle_statuses
     from plan_tool.cli import app
+    audit_rc = None
     try:
-        app.cmd_completeness(completeness_args)
+        audit_rc = app.cmd_completeness(completeness_args)
     except DetailFormatError:
         # A refused sibling detail is a hard, named refusal — never the
         # ordinary audit failure this warning-only tail exists for. A
@@ -2461,11 +2619,15 @@ def _run_completeness_tail(
             "detail files were written successfully",
             file=sys.stderr,
         )
+    # The audit consumes its own request after reaching its saved disposition.
+    stop_honored = audit_rc is not None and stop_request is not None and stop_request._consumed
     return _CompletenessTailOutcome(
         next_steps,
         final_results[0] if len(final_results) == 1 else None,
         verdicts[0] if len(verdicts) == 1 else ABSENT_BLOCKING_VERDICT,
         bundle_statuses[0] if len(bundle_statuses) == 1 else None,
+        STOP_REQUESTED if stop_honored else None,
+        audit_rc or 0,
     )
 
 

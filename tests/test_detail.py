@@ -177,6 +177,7 @@ def test_generate_detail_signature_is_exact() -> None:
         ),
         ("prior_body", inspect.Parameter.KEYWORD_ONLY, "", "str"),
         ("recovery_only", inspect.Parameter.KEYWORD_ONLY, False, "bool"),
+        ("batch_stop", inspect.Parameter.KEYWORD_ONLY, None, "DetailBatchStop | None"),
     ]
     assert signature.return_annotation == "list[DetailResult]"
 
@@ -16763,3 +16764,244 @@ def test_retired_jira_detail_parser_is_not_exposed() -> None:
     import plan_tool.detail as detail_module
 
     assert not {"JiraDetailParse", "parse_jira_detail_response"} & vars(detail_module).keys()
+
+
+@pytest.fixture
+def detail_batch_stop(tmp_path):
+    from plan_tool.convergence import StopRequest
+    from plan_tool.detail import DetailBatchStop
+
+    return DetailBatchStop(StopRequest.start(tmp_path, eligible=True))
+
+
+@pytest.mark.parametrize("boundary", ["clean-scan", "open-scan", "clean-round", "open-round"])
+def test_stop_after_quality_scan_or_round_keeps_active_body_and_skips_unstarted_work(
+    tmp_path, monkeypatch, detail_batch_stop, boundary,
+):
+    from dataclasses import replace
+
+    from plan_tool import detail
+    from plan_tool.review import _claude_recommendations
+
+    plan_path = _write_orchestrator_plan(tmp_path)
+    findings = _claude_recommendations(_FINDINGS_BLOCK_TWO_OPEN)
+    stop_in_round = boundary.endswith("-round")
+    clean = boundary.startswith("clean-")
+    scans = []
+    applies = []
+
+    def scan(*args, **kwargs):
+        scans.append(kwargs["iteration"])
+        if not stop_in_round or len(scans) == 2:
+            detail_batch_stop.request.path.touch()
+        if clean and (not stop_in_round or len(scans) == 2):
+            return []
+        return findings[:1] if len(scans) == 1 else [replace(findings[0], id="new-finding")]
+
+    def apply(*args, **kwargs):
+        applies.append(kwargs["step_id"])
+        return _apply_result_with_verdict("APPLIED")
+
+    monkeypatch.setattr(detail, "_cached_purity_findings", scan)
+    monkeypatch.setattr(detail, "apply_finding", apply)
+    monkeypatch.setattr(
+        detail, "_capture_detail_lessons_after_validation",
+        lambda **kwargs: pytest.fail("unstarted lesson capture ran"),
+    )
+    results = generate_detail(
+        plan_path, repo_root=tmp_path, invoker=lambda prompt: _GOOD_BODY,
+        budget=_IterativeBudget(enabled=True, max_iterations=4), extract_lessons=True,
+        batch_stop=detail_batch_stop, allow_drift=True,
+    )
+    assert scans == ([1, 2] if stop_in_round else [1])
+    assert applies == ([1] if stop_in_round else [])
+    assert [r.step_id for r in results if r.written] == [1]
+    assert Path(results[0].output_path).read_text() == _GOOD_BODY_STAMPED
+    assert parse_plan(plan_path).step_by_id(1).detail
+    assert parse_plan(plan_path).step_by_id(2).detail is None
+    assert not list((tmp_path / ".plan-tool" / "checkpoints").rglob("*.json"))
+    assert detail_batch_stop.quality_pending == (set() if clean else {1})
+    assert detail_batch_stop.pending == (
+        {2: False} if clean else {1: False, 2: False}
+    )
+
+
+@pytest.mark.parametrize("request_stop", [False, True])
+def test_stop_before_target_leaves_its_adoptable_pointer_unset(
+    tmp_path, monkeypatch, detail_batch_stop, request_stop,
+):
+    from plan_tool import detail
+
+    plan_path = _write_orchestrator_plan(tmp_path)
+    plan = parse_plan(plan_path)
+    orphan = detail.derive_detail_path(plan_path, plan, plan.step_by_id(2))
+    orphan.parent.mkdir(parents=True)
+    orphan.write_text(_GOOD_BODY_STAMPED)
+    calls = []
+
+    def author(prompt):
+        calls.append(prompt)
+        if request_stop:
+            detail_batch_stop.request.path.touch()
+        return _GOOD_BODY
+
+    monkeypatch.setattr(detail, "_confirm_replace", lambda *args, **kwargs: False)
+    generate_detail(
+        plan_path, repo_root=tmp_path, invoker=author, batch_stop=detail_batch_stop,
+    )
+    assert len(calls) == 1
+    assert orphan.read_text() == _GOOD_BODY_STAMPED
+    assert bool(parse_plan(plan_path).step_by_id(2).detail) is not request_stop
+
+
+def test_stop_after_started_lesson_capture_keeps_its_result_and_ends_batch(
+    tmp_path, monkeypatch, detail_batch_stop,
+):
+    from plan_tool import detail
+
+    plan_path = _write_orchestrator_plan(tmp_path)
+    monkeypatch.setattr(detail, "_cached_purity_findings", lambda *args, **kwargs: [])
+    lessons = tmp_path / "captured-lessons.md"
+
+    def capture(**kwargs):
+        assert kwargs["validated"]
+        detail_batch_stop.request.path.touch()
+        lessons.write_text("Captured the completed lesson")
+
+    monkeypatch.setattr(detail, "_capture_detail_lessons_after_validation", capture)
+    monkeypatch.setattr(
+        detail, "escalate_to_split", lambda *args, **kwargs: pytest.fail("split started"),
+    )
+    results = generate_detail(
+        plan_path, repo_root=tmp_path, invoker=lambda prompt: _GOOD_BODY,
+        budget=_IterativeBudget(enabled=True), extract_lessons=True,
+        batch_stop=detail_batch_stop,
+    )
+    assert lessons.read_text() == "Captured the completed lesson"
+    assert [r.step_id for r in results] == [1]
+    assert detail_batch_stop.pending == {2: False}
+
+
+@pytest.mark.parametrize("source", ["purity", "blocked-structural"])
+def test_stop_skips_deferred_splits_and_reports_candidates_for_review(
+    tmp_path, monkeypatch, detail_batch_stop, source,
+):
+    from plan_tool import detail
+    from plan_tool.review import _claude_recommendations
+
+    plan_path = _write_orchestrator_plan(tmp_path)
+    finding = _structural_split_rec()
+    body = _GOOD_BODY
+    if source == "purity":
+        # Seed the always-on purity output alongside the body.
+        original = detail._author_step_detail
+
+        def author(*args, **kwargs):
+            outcome = original(*args, **kwargs)
+            outcome.purity_findings.append(finding)
+            detail_batch_stop.request.path.touch()
+            return outcome
+
+        monkeypatch.setattr(detail, "_author_step_detail", author)
+        monkeypatch.setattr(detail, "_cached_purity_findings", lambda *args, **kwargs: [])
+    else:
+        finding = _claude_recommendations(_FINDINGS_BLOCK_TWO_OPEN)[0]
+        monkeypatch.setattr(detail, "_cached_purity_findings", lambda *args, **kwargs: [finding])
+
+        def apply(*args, **kwargs):
+            before = plan_path.read_text()
+            plan_path.write_text(before + "\nUnfinished apply edit\n")
+            detail_batch_stop.request.path.touch()
+            return _blocked_structural_apply_result(pre_snapshot={plan_path: before})
+
+        monkeypatch.setattr(detail, "apply_finding", apply)
+    monkeypatch.setattr(
+        detail, "escalate_to_split", lambda *args, **kwargs: pytest.fail("split started"),
+    )
+    generate_detail(
+        plan_path, repo_root=tmp_path, invoker=lambda prompt: body,
+        budget=_IterativeBudget(enabled=True), allow_split=True,
+        batch_stop=detail_batch_stop,
+    )
+    assert detail_batch_stop.splits == [(1, finding)]
+    assert "Unfinished apply edit" not in plan_path.read_text()
+    assert parse_plan(plan_path).step_by_id(1).detail
+
+
+@pytest.mark.parametrize("source", ["in-round", "deferred", "targeted-in-round"])
+def test_stop_after_split_publication_uses_saved_numbering(
+    tmp_path, monkeypatch, detail_batch_stop, source,
+):
+    from plan_tool import detail
+    from plan_tool.create import _apply_step_split
+    from plan_tool.launcher import EscalateResult
+    from plan_tool.review import _claude_recommendations
+
+    plan_path = _write_concurrent_plan(tmp_path)
+    detail_batch_stop.force = True
+    invocations = []
+    splits = []
+    in_round = source != "deferred"
+    targeted = source == "targeted-in-round"
+    target = 2 if in_round else 3
+    findings = _claude_recommendations(_FINDINGS_BLOCK_TWO_OPEN)
+
+    if in_round:
+        monkeypatch.setattr(
+            detail, "_cached_purity_findings",
+            lambda path, step, **kw: findings[:1] if step.id == target else [],
+        )
+        monkeypatch.setattr(
+            detail, "apply_finding", lambda *args, **kw: _blocked_structural_apply_result(),
+        )
+    else:
+        original = detail._author_step_detail
+
+        def author(step, **kwargs):
+            outcome = original(step, **kwargs)
+            if step.id in (2, target):
+                outcome.purity_findings.append(_structural_split_rec(step.id))
+            return outcome
+
+        monkeypatch.setattr(detail, "_author_step_detail", author)
+
+    def invoke(prompt):
+        invocations.append(prompt)
+        return _GOOD_BODY
+
+    def publish(path, *, step_id, repo_root, **kwargs):
+        splits.append(step_id)
+        saved = parse_plan(path)
+        replacements = [Step(id=1, title="Refactor part"), Step(id=2, title="Feature part")]
+        detail._migrate_and_write_split(
+            path, saved, _apply_step_split(saved.steps, step_id, replacements),
+            repo_root=repo_root, target_id=step_id, shift=1,
+        )
+        detail_batch_stop.request.path.touch()
+        return EscalateResult(outcome="applied", target_id=step_id)
+
+    monkeypatch.setattr(detail, "escalate_to_split", publish)
+    results = generate_detail(
+        plan_path, repo_root=tmp_path, invoker=invoke, force=True,
+        step_id=target if targeted else None,
+        budget=_IterativeBudget(enabled=in_round), allow_split=True,
+        batch_stop=detail_batch_stop,
+    )
+    saved = parse_plan(plan_path)
+    assert splits == [target]
+    assert len(invocations) == (1 if targeted else 2 if in_round else 4)
+    assert [saved.step_by_id(i).title for i in (target, target + 1)] == [
+        "Refactor part", "Feature part",
+    ]
+    if targeted:
+        assert detail_batch_stop.pending == {2: True, 3: True}
+        assert not any(r.written for r in results)
+    elif in_round:
+        assert detail_batch_stop.pending == {2: True, 3: True, 4: True, 5: True}
+        assert [r.step_id for r in results if r.written] == [1]
+    else:
+        assert detail_batch_stop.pending == {3: True, 4: True}
+        assert [r.step_id for r in results if r.written] == [1, 2, 5]
+    if source == "deferred":
+        assert saved.step_by_id(5).detail
+        assert [sid for sid, _ in detail_batch_stop.splits] == [2]
