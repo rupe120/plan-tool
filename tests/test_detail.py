@@ -178,6 +178,7 @@ def test_generate_detail_signature_is_exact() -> None:
         ("prior_body", inspect.Parameter.KEYWORD_ONLY, "", "str"),
         ("recovery_only", inspect.Parameter.KEYWORD_ONLY, False, "bool"),
         ("batch_stop", inspect.Parameter.KEYWORD_ONLY, None, "DetailBatchStop | None"),
+        ("finish_first_body", inspect.Parameter.KEYWORD_ONLY, False, "bool"),
     ]
     assert signature.return_annotation == "list[DetailResult]"
 
@@ -17005,3 +17006,183 @@ def test_stop_after_split_publication_uses_saved_numbering(
     if source == "deferred":
         assert saved.step_by_id(5).detail
         assert [sid for sid, _ in detail_batch_stop.splits] == [2]
+
+
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_structural_stop_after_validation_leaves_original_files_intact(
+    tmp_path, detail_batch_stop, command,
+):
+    from plan_tool import detail
+
+    path = _build_merge_plan(tmp_path)
+    body = tmp_path / "02-build-core.md"
+    body.write_text(_GOOD_BODY)
+    update_step_detail_field(path, 2, body.name)
+    original = path.read_bytes(), body.read_bytes()
+    detail_batch_stop.request.path.touch()
+    structural = detail.split_step if command == "split" else detail.merge_steps
+    options = (
+        {"target_id": 2, "new_titles": ["Core", "Integration"]}
+        if command == "split" else {"merge_ids": [2, 3]}
+    )
+    invalid = {"target_id": 99} if command == "split" else {"merge_ids": [2, 99]}
+    shared = dict(repo_root=tmp_path, batch_stop=detail_batch_stop,
+                  invoker=lambda prompt: pytest.fail("body started"))
+    with pytest.raises(DetailError, match="not found"):
+        structural(path, **(options | invalid), **shared)
+    if command == "merge":
+        body.write_text("# Existing body\n<!-- plan-tool:detail-format-version: 999 -->\n")
+        with pytest.raises(detail.DetailFormatError):
+            structural(path, **options, **shared)
+        body.write_bytes(original[1])
+    assert not detail_batch_stop.request._requested
+    assert structural(path, **options, **shared).stopped_before_publication
+    assert detail_batch_stop.request.observe()
+    assert (path.read_bytes(), body.read_bytes()) == original
+
+
+def test_split_stop_after_publication_keeps_renumbering_without_starting_a_body(
+    tmp_path, monkeypatch, detail_batch_stop,
+):
+    from plan_tool import detail
+
+    path = _build_merge_plan(tmp_path)
+    body = tmp_path / "03-add-feature.md"
+    body.write_text(_GOOD_BODY)
+    update_step_detail_field(path, 3, body.name)
+    migrate = detail._migrate_and_write_split
+
+    def publish(*args, **kwargs):
+        migrate(*args, **kwargs)
+        detail_batch_stop.request.path.touch()
+
+    monkeypatch.setattr(detail, "_migrate_and_write_split", publish)
+    result = detail.split_step(
+        path, target_id=2, new_titles=["Core", "Integration"], repo_root=tmp_path,
+        batch_stop=detail_batch_stop, invoker=lambda prompt: pytest.fail("body started"),
+    )
+    assert not result.stopped_before_publication
+    assert not result.detail_results
+    assert detail_batch_stop.pending == {2: False, 3: False}
+    saved = parse_plan(path)
+    assert [step.id for step in saved.steps] == [1, 2, 3, 4, 5]
+    assert saved.step_by_id(4).detail == "04-add-feature.md"
+    assert (tmp_path / "04-add-feature.md").read_text() == _GOOD_BODY
+    assert not body.exists()
+
+
+@pytest.mark.parametrize("boundary", ["final-round", "between-bodies"])
+def test_split_stop_at_round_end_or_between_bodies_keeps_completed_work(
+    tmp_path, monkeypatch, detail_batch_stop, boundary,
+):
+    from plan_tool import detail
+
+    path = _build_merge_plan(tmp_path)
+    authored = []
+
+    def invoke(prompt):
+        authored.append(prompt)
+        return _GOOD_BODY
+
+    def scan(*args, **kwargs):
+        if boundary == "final-round":
+            detail_batch_stop.request.path.touch()
+        return []
+
+    generate = detail.generate_detail
+
+    def author(*args, **kwargs):
+        results = generate(*args, **kwargs)
+        if boundary == "between-bodies":
+            detail_batch_stop.request.path.touch()
+        return results
+
+    monkeypatch.setattr(detail, "_cached_purity_findings", scan)
+    monkeypatch.setattr(detail, "generate_detail", author)
+    result = detail.split_step(
+        path, target_id=2, new_titles=["Core", "Integration"], repo_root=tmp_path,
+        batch_stop=detail_batch_stop, invoker=invoke, budget=_IterativeBudget(enabled=True),
+    )
+    assert detail_batch_stop.request.observe()
+    assert len(authored) == 1
+    assert [r.step_id for r in result.detail_results if r.written] == [2]
+    assert detail_batch_stop.pending == {3: False}
+    assert not detail_batch_stop.quality_pending
+    saved = parse_plan(path)
+    assert (tmp_path / saved.step_by_id(2).detail).is_file()
+    assert saved.step_by_id(3).detail is None
+
+
+def test_merge_stop_during_fold_finishes_first_body_with_every_member(
+    tmp_path, monkeypatch, detail_batch_stop,
+):
+    from plan_tool import detail
+
+    path = _build_merge_plan(tmp_path, intents={4: "UNDETAILED_MEMBER_INTENT"})
+    member_bodies = {}
+    for step_id, filename in [(2, "02-build-core.md"), (3, "03-add-feature.md")]:
+        member = tmp_path / filename
+        body = "# Original\n" + "Padding line\n" * 400 + f"COMPLETE_MEMBER_{step_id}\n"
+        member.write_text(body)
+        member_bodies[member] = body
+        update_step_detail_field(path, step_id, filename)
+    downstream = tmp_path / "05-add-feature.md"
+    downstream.write_text("# Downstream body")
+    saved = parse_plan(path)
+    saved.steps.append(Step(id=5, title="Verify", depends_on=[4], detail=downstream.name))
+    write_plan(path, saved)
+    migrate = detail._migrate_downstream_details_after_merge
+
+    def fold(*args, **kwargs):
+        detail_batch_stop.request.path.touch()
+        migrate(*args, **kwargs)
+
+    prompts = []
+
+    def invoke(prompt):
+        prompts.append(prompt)
+        return _GOOD_BODY
+
+    monkeypatch.setattr(detail, "_migrate_downstream_details_after_merge", fold)
+    monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: pytest.fail("quality started"))
+    result = detail.merge_steps(
+        path, merge_ids=[2, 3, 4], title="Combined implementation", repo_root=tmp_path,
+        batch_stop=detail_batch_stop, invoker=invoke, budget=_IterativeBudget(enabled=True),
+    )
+    assert len(prompts) == 1
+    assert "UNDETAILED_MEMBER_INTENT" in prompts[0]
+    assert all(body.strip() in prompts[0] for body in member_bodies.values())
+    assert result.detail_results[0].written
+    assert detail_batch_stop.request.observe()
+    assert detail_batch_stop.request.path.exists()
+    assert detail_batch_stop.pending == {2: False}
+    assert detail_batch_stop.quality_pending == {2}
+    saved = parse_plan(path)
+    assert (tmp_path / saved.step_by_id(2).detail).is_file()
+    assert not (tmp_path / "02-build-core.md").exists()
+    assert saved.step_by_id(3).detail == "03-add-feature.md"
+    assert (tmp_path / saved.step_by_id(3).detail).read_text() == "# Downstream body"
+    archived = (tmp_path / "archive").glob("*.md")
+    assert {body.read_text() for body in archived} == set(member_bodies.values())
+
+
+def test_failed_merged_body_keeps_failure_with_pending_stop(tmp_path, detail_batch_stop):
+    from plan_tool import detail
+
+    path = _build_merge_plan(tmp_path)
+
+    def fail(prompt):
+        detail_batch_stop.request.path.touch()
+        return ""
+
+    result = detail.merge_steps(
+        path, merge_ids=[2, 3], repo_root=tmp_path,
+        batch_stop=detail_batch_stop, invoker=fail, budget=_IterativeBudget(enabled=True),
+    )
+    assert not result.stopped_before_publication
+    assert len(result.detail_results) == 1
+    assert not result.detail_results[0].written
+    assert result.detail_results[0].skipped_reason
+    assert not detail_batch_stop.request._requested
+    assert detail_batch_stop.request.path.is_file()
+    assert parse_plan(path).step_by_id(2).detail is None

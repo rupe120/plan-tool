@@ -3671,7 +3671,7 @@ def _prepare_run_grade_detail(
     prompt_fn: Optional[Callable[[str], str]],
     run_logger: Optional[RunLogWriter],
     defer_adoption: bool = False,
-    split_reentry: bool = False,
+    include_regeneration_targets: bool = True,
 ) -> _RunGradeDetailSetup:
     """Prepare run-grade state in prerequisite order before authoring."""
     project_context = project_profile_context(repo_root)
@@ -3713,7 +3713,7 @@ def _prepare_run_grade_detail(
             raise DetailError(str(exc)) from exc
     else:
         target_steps = list(plan.steps)
-    if regeneration_step_ids and not split_reentry:
+    if regeneration_step_ids and include_regeneration_targets:
         selected = {step.id for step in target_steps}
         target_steps.extend(
             step
@@ -4898,6 +4898,7 @@ def _run_grade_detail_lifecycle(
     prior_body: str,
     recovery_only: bool = False,
     batch_stop: DetailBatchStop | None = None,
+    finish_first_body: bool = False,
 ) -> _RunGradeDetailLifecycleResult:
     """Author prepared run-grade details through one serial or concurrent path.
 
@@ -4980,7 +4981,7 @@ def _run_grade_detail_lifecycle(
         mixed_steps.extend(c_mixed)
     serial_steps = [] if run_concurrent else target_steps
     for step in serial_steps:
-        if batch_stop is not None and batch_stop.observe():
+        if not finish_first_body and batch_stop is not None and batch_stop.observe():
             break
         # An earlier iteration's accepted apply-finding edit may have
         # reassigned ``plan`` (below, after ``_converge_run_grade_step_detail``)
@@ -5371,6 +5372,11 @@ def _run_grade_detail_lifecycle(
                     run_id=getattr(run_logger, "run_id", None),
                 )
 
+            stop_before_quality = (
+                finish_first_body and batch_stop is not None and batch_stop.observe()
+            )
+            if stop_before_quality:
+                batch_stop.quality_pending.add(step.id)
             convergence = _converge_run_grade_step_detail(
                 step=step,
                 plan=plan,
@@ -5391,7 +5397,7 @@ def _run_grade_detail_lifecycle(
                 prompt_fn=prompt_fn,
                 structural_seen=structural_seen,
                 project_context=project_context,
-                recovery_only=recovery_only,
+                recovery_only=recovery_only or stop_before_quality,
                 batch_stop=batch_stop,
             )
             detail_quality_clean = convergence.detail_quality_clean
@@ -5541,10 +5547,12 @@ def generate_detail(
     prior_body: str = "",
     recovery_only: bool = False,
     batch_stop: DetailBatchStop | None = None,
+    finish_first_body: bool = False,
 ) -> list[DetailResult]:
     """Author run-grade detail bodies and update their plan pointers.
 
-    See ``DETAIL_FORMAT.md`` and ``docs/DETAIL_FLOW.md`` for the execution contract.
+    A structural fold sets ``finish_first_body`` to reach the merged write
+    before checking the request. See ``DETAIL_FORMAT.md`` and ``docs/DETAIL_FLOW.md``.
     """
     _reject_unmatched_plan_fence(plan_path)
     dispatch = _parse_detail_plan_and_dispatch(
@@ -5567,7 +5575,7 @@ def generate_detail(
     plan = dispatch.plan
     jobs = dispatch.jobs
 
-    split_reentry = batch_stop is not None and batch_stop.published_split
+    structural_target = finish_first_body or (batch_stop is not None and batch_stop.published_split)
     prepared = _prepare_run_grade_detail(
         plan_path,
         plan,
@@ -5580,9 +5588,9 @@ def generate_detail(
         prompt_fn=prompt_fn,
         run_logger=run_logger,
         defer_adoption=batch_stop is not None,
-        split_reentry=split_reentry,
+        include_regeneration_targets=not structural_target,
     )
-    if batch_stop is not None and not split_reentry:
+    if batch_stop is not None and not structural_target:
         for step in prepared.target_steps:
             if (force or step.id in prepared.regeneration_step_ids
                     or step.detail is None
@@ -5614,6 +5622,7 @@ def generate_detail(
         prior_body=prior_body,
         recovery_only=recovery_only,
         batch_stop=batch_stop,
+        finish_first_body=finish_first_body,
     )
     results = lifecycle.results
     mixed_steps = lifecycle.mixed_steps
@@ -5967,6 +5976,7 @@ class SplitResult:
     dry_run: bool = False
     renumber: list[tuple[int, int]] = field(default_factory=list)
     new_plan: list[tuple[int, str, list[int]]] = field(default_factory=list)
+    stopped_before_publication: bool = False
 
 
 def split_step(
@@ -5982,6 +5992,7 @@ def split_step(
     run_logger: Optional[RunLogWriter] = None,
     prompt_fn: Optional[Callable[[str], str]] = None,
     budget: IterativeBudget = IterativeBudget(enabled=False),
+    batch_stop: DetailBatchStop | None = None,
 ) -> SplitResult:
     """Split step ``target_id`` into ``new_titles`` sub-steps on demand.
 
@@ -6105,6 +6116,11 @@ def split_step(
             new_plan=[(s.id, s.title, list(s.depends_on)) for s in new_steps],
         )
 
+    if author_details and batch_stop is not None and batch_stop.observe():
+        return SplitResult(
+            target_id, target.title, new_ids, titles, [], stopped_before_publication=True,
+        )
+
     _migrate_and_write_split(
         plan_path,
         plan,
@@ -6134,7 +6150,12 @@ def split_step(
 
     detail_results: list[DetailResult] = []
     if author_details:
+        if batch_stop is not None:
+            batch_stop.published_split = True
+            batch_stop.pending.update(dict.fromkeys(new_ids, False))
         for hid in new_ids:
+            if batch_stop is not None and batch_stop.observe():
+                break
             detail_results.extend(
                 generate_detail(
                     plan_path,
@@ -6148,6 +6169,7 @@ def split_step(
                     run_logger=run_logger,
                     budget=budget,
                     allow_split=False,
+                    **({"batch_stop": batch_stop} if batch_stop is not None else {}),
                 )
             )
     return SplitResult(
@@ -6340,6 +6362,7 @@ class MergeResult:
     dry_run: bool = False
     renumber: list[tuple[int, int]] = field(default_factory=list)
     new_plan: list[tuple[int, str, list[int]]] = field(default_factory=list)
+    stopped_before_publication: bool = False
 
 
 # Dominant-type / -complexity precedence for the folded set (higher wins).
@@ -6392,6 +6415,7 @@ def merge_steps(
     run_logger: Optional[RunLogWriter] = None,
     prompt_fn: Optional[Callable[[str], str]] = None,
     budget: IterativeBudget = IterativeBudget(enabled=False),
+    batch_stop: DetailBatchStop | None = None,
 ) -> MergeResult:
     """Fold a contiguous not-yet-done run of steps into one re-authored step.
 
@@ -6568,16 +6592,26 @@ def merge_steps(
     #    a not-yet-done set, and a PENDING/CURRENT member may carry no detail yet.
     folded_paths: list[Path] = []
     prior_bodies: list[str] = []
-    for s in member_steps:
-        if not s.detail:
-            continue
-        p = repo_root / s.detail
-        folded_paths.append(p)
-        if p.is_file():
-            body = p.read_text(encoding="utf-8", errors="replace")
-            require_supported_detail_format_version(body, path=p)
-            prior_bodies.append(strip_detail_format_version_marker(body))
+    for step in member_steps:
+        if author_details:
+            prior_bodies.append(
+                f"Original member {step.id} — {step.title}\n"
+                + step.model_dump_json(exclude={"detail"}, exclude_defaults=True)
+            )
+        if step.detail:
+            member_path = repo_root / step.detail
+            folded_paths.append(member_path)
+            if member_path.is_file():
+                body = member_path.read_text(encoding="utf-8", errors="replace")
+                require_supported_detail_format_version(body, path=member_path)
+                prior_bodies.append(strip_detail_format_version_marker(body))
     prior_body = "\n\n".join(prior_bodies)
+
+    if author_details and batch_stop is not None and batch_stop.observe():
+        return MergeResult(
+            merged_new_id, merged_title, folded_ids, folded_titles, [],
+            stopped_before_publication=True,
+        )
 
     # 2. Rename downstream detail files down to their new ids.
     _migrate_downstream_details_after_merge(
@@ -6592,6 +6626,8 @@ def merge_steps(
     #    full member bodies untruncated via ``${prior_body_block}``.
     detail_results: list[DetailResult] = []
     if author_details:
+        if batch_stop is not None:
+            batch_stop.pending[merged_new_id] = False
         detail_results = generate_detail(
             plan_path,
             repo_root=repo_root,
@@ -6606,20 +6642,16 @@ def merge_steps(
             allow_split=False,
             extract_lessons=False,
             prior_body=prior_body,
+            **({"batch_stop": batch_stop, "finish_first_body": True} if batch_stop is not None else {}),
         )
 
-    # 5. Archive the folded-away files (best-effort) after the re-author. Skip
-    #    the merged step's own current file (overwritten in place when its slug
-    #    coincided with a member's).
-    merged_after = next((s for s in parse_plan(plan_path).steps if s.id == merged_new_id), None)
-    merged_detail_path = (
-        repo_root / merged_after.detail
-        if merged_after is not None and merged_after.detail
-        else None
-    )
-    for p in folded_paths:
-        if p.exists() and p != merged_detail_path:
-            _archive_existing_detail(p)
+    # A downstream detail may now occupy an original member's path.
+    saved = parse_plan(plan_path)
+    merged_after = next((step for step in saved.steps if step.id == merged_new_id), None)
+    active_paths = {repo_root / step.detail for step in saved.steps if step.detail}
+    for path in folded_paths:
+        if path.exists() and path not in active_paths:
+            _archive_existing_detail(path)
 
     merged_title_final = merged_after.title if merged_after is not None else merged_title
     return MergeResult(

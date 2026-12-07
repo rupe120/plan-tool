@@ -769,6 +769,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                     return held
 
                 args._lock_repo_root = lock_repo_root
+                if args.command in {"split", "merge"}:
+                    args._structural_argv = tuple(argv)
                 if args.command in {"init", "roadmap"} or (
                     args.command == "jira" and (args.name == "config" or args.lint)
                 ):
