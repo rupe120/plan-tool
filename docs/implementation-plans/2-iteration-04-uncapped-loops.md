@@ -74,8 +74,7 @@ steps:
   description: Carry the supplied budget through create's existing post-publication
     repair loop and handle no_progress in its stop guidance. Reuse the existing published-plan
     selection checks for any runnable continuation, and give manual guidance with
-    the two budget flags when selection cannot be verified. Preserve the explicit
-    max_iterations reason and hint. Keep plan rewrites, collision archival, checkpoint
+    the two budget flags when selection cannot be verified. Preserve the explicit max_iterations reason and hint; the loop-ending hints keep their current `plan-tool create <slug>` base command. Keep plan rewrites, collision archival, checkpoint
     and manifest writes, protected-evidence restoration, and stop-request consumption
     on their current paths. Use stubbed backend integration coverage for improving
     beyond round three and stopping on a stall without another repair call.
@@ -153,8 +152,7 @@ steps:
   description: Update the live guides and regenerate the five CLI reference pages
     from argparse. Explain the absent default cap, no complexity scaling, the two-round
     lowest-count stall rule, and the loss of that guarantee with --max-stall-rounds
-    0. Tell unattended operators how to set --max-iterations or --time-budget. Keep
-    reconcile and conceptual sampling documented under their existing limits. Add
+    0. Tell unattended operators how to set --max-iterations or --time-budget. Say that graceful stop can be unavailable and the stall rule still bounds the run. Keep reconcile and conceptual sampling documented under their existing limits. Add
     a changelog fragment and run the generated-reference drift check.
 ---
 # Iteration 04 Uncapped Loops
@@ -165,7 +163,7 @@ The default cap goes, and a stricter stall rule guarantees the loop ends.
 
 This is part 4 of 5 in the ordered `iteration` group: 01 record every audit
 run, 02 trend after each audit, 03 graceful stop, 04 uncapped loops, 05
-recurring findings. It needs 03, so no uncapped loop lacks a graceful stop.
+recurring findings. It needs 03: each loop accepts Part 03's stop request where that part enables it and warns where it cannot. The stall rule, not the stop request, guarantees an uncapped loop ends.
 
 ## Problem statement
 
@@ -185,6 +183,8 @@ Settled by the owner: no default round cap, no pause or prompt.
   `merge` follow these rules. No loop is left uncapped under the old rule.
 - `--max-stall-rounds 0` removes the guarantee, so the `no_progress` resume hint
   pairs it with an explicit cap.
+- Where graceful stop is unavailable (a tracked or staged request path, a filesystem error) the loop still runs uncapped under the stall rule; Part 03's warning is the notice, and no new refusal or prompt is added. An operator who also sets `--max-stall-rounds 0` relies on an explicit cap or time budget.
+- Create's loop-ending hints keep their current base command, `plan-tool create <slug>`, and change only the stop flag; its graceful-stop continuation keeps its separate audit command.
 - The reconcile loop is untouched.
 
 ## Scope guardrails
@@ -219,6 +219,7 @@ See the `steps:` block in the frontmatter.
 - `--audit-passes`; the marginal, no-blocking-findings, deadline and time-budget
   stops.
 - Per-round trend output.
+- Refusing or prompting an uncapped run because graceful stop is unavailable (owner decision: no pause or prompt).
 
 ## Risks
 
