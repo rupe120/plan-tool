@@ -3,7 +3,7 @@ format_version: 1
 title: Iteration 04 Uncapped Loops
 intent: An `--iterate` loop runs until it converges, stops progressing or is asked
   to stop, instead of a fixed round count ending it.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -171,7 +171,7 @@ steps:
     5: Provides the final parser defaults and help text used to regenerate the reference
       pages.
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/06-update-live-guides-regenerate-five-cli.md
-  status: current
+  status: done
   description: Update the live guides and regenerate the five CLI reference pages
     from argparse. Explain the absent default cap, no complexity scaling, the two-round
     lowest-count stall rule, and the loss of that guarantee with --max-stall-rounds
