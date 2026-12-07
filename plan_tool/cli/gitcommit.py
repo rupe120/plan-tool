@@ -661,6 +661,7 @@ def restore_branch(repo_root: Path, name: "str | None") -> str:
     if here == name:
         return f"still on branch {name}"
     rc, tail = checkout_existing_branch(repo_root, name)
+    tail = tail or f"git exit {rc}"  # a silent hook still says why
     now = current_branch(repo_root)
     if now == name:  # a failing post-checkout hook exits non-zero after HEAD moved
         return f"restored branch {name}" + (f" (git reported: {tail})" if rc else "")

@@ -1191,4 +1191,3 @@ Open follow-ups, all filed in `BUG_BACKLOG.md` and none blocking:
   treat unreadable entries as absent.
 - A walk step that could not apply a finding is recorded as a decline, so the audit
   trend reads it closed.
-- Create's recovery branch switch can overwrite an ignored file (reproduced).

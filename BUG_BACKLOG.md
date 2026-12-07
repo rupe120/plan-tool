@@ -807,16 +807,19 @@ Durable re-open conditions for retired items are recorded in
   the field and `DATA_CONTRACT.md`, and test a downgraded apply against the trend.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 
-### `run --switch-branch` misses the worktree hint on newer Git
+### Branch-switch failure handling trusts Git's text and exit code
 
-- **Symptom:** `run_cmd` matches `already checked out` to print its
+- **Symptom:** three places read a switch's outcome from something other than where
+  HEAD ended up. `run --switch-branch` matches `already checked out` to print its
   `worktree remove` guidance, but Git 2.42 and later say `is already used by
-  worktree at`, so the user gets the raw fatal. The same assumption that a
-  non-zero switch means HEAD did not move is made in the create branch gate
-  (`authoring.py`, switch to the default branch). Found by code review; the Git
-  message is not reproduced here.
-- **Scope for follow-up:** confirm the message on the installed Git, match both
-  phrasings, and decide the gate's non-zero case by `current_branch`.
+  worktree at`, so the user gets the raw fatal; the same command returns 2 on a
+  failing `post-checkout` hook although HEAD moved; and the create branch gate
+  treats a non-zero switch to the default branch as "did not move", leaving the
+  developer there. Separately, a failed `attach-branch` re-home from a detached
+  HEAD names no starting commit. Found by code review; not reproduced here.
+- **Scope for follow-up:** confirm the Git message on the installed version, decide
+  each outcome by `current_branch` (as `restore_branch` does), and record the
+  starting commit where HEAD was detached.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
 ## RISK

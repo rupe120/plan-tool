@@ -1588,3 +1588,23 @@ def test_restore_branch_reports_where_head_ended_up(tmp_path: Path) -> None:
     notes.unlink()
     assert restore_branch(tmp_path, "keep") == "restored branch keep"
     assert current_branch(tmp_path) == "keep"
+
+
+def test_restore_branch_reads_head_not_the_exit_code_when_a_hook_fails(tmp_path: Path) -> None:
+    # A failing post-checkout hook exits non-zero after HEAD already moved.
+    from plan_tool.cli.gitcommit import current_branch, restore_branch
+
+    _init_git_repo(tmp_path)
+    (tmp_path / "a.txt").write_text("a\n")
+    _git(tmp_path, "add", "a.txt")
+    _git(tmp_path, "commit", "-qm", "a")
+    _git(tmp_path, "branch", "keep")
+    hook = tmp_path / ".git" / "hooks" / "post-checkout"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+
+    phrase = restore_branch(tmp_path, "keep")
+
+    assert current_branch(tmp_path) == "keep"
+    assert phrase == "restored branch keep (git reported: git exit 1)"

@@ -643,7 +643,7 @@ def _create_branch_collision_gate(
         # it so a failed create never strands the developer on the default
         # branch with no plan.
         restored = restore_branch(repo_root, invocation)
-        error(f"{tail2 or f'failed to create branch {candidate}'}; {restored}")
+        error(f"{restored}; {tail2 or f'failed to create branch {candidate}'}")
         return 1
 
     # Bind the new plan to its disambiguated branch so ``expected_branch`` /
