@@ -6625,8 +6625,8 @@ def merge_steps(
 
     # Real run. No confirmation here — step 3's ``cmd_merge`` owns the TTY
     # gate before calling. Order: snapshot+read folded bodies → migrate
-    # downstream → write plan → retire the adoptable body → re-author merged →
-    # archive the remaining folded files.
+    # downstream → write plan, with the adoptable body retired first →
+    # re-author merged → archive the remaining folded files.
 
     # 1. Snapshot the folded members' detail paths and read their FULL bodies
     #    (the combine input). Tolerates undetailed members — a merge needs only
@@ -6654,22 +6654,37 @@ def merge_steps(
             stopped_before_publication=True,
         )
 
-    # 2. Rename downstream detail files down to their new ids.
-    _migrate_downstream_details_after_merge(
-        new_steps, repo_root=repo_root, merged_new_id=merged_new_id
-    )
-    # 3. Persist the renumbered plan.
-    write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
-
-    # 4. Before re-authoring, retire the one member body the merged step could
-    #    adopt (the one at its own canonical path; its text is in
-    #    ``prior_body``) and the members' cached authoring. The other member
-    #    bodies stay as recovery material until authoring succeeds.
+    # 2. Retire the one body the merged step could adopt (at its own canonical
+    #    path, named by no remaining step), before anything else changes. Other
+    #    member bodies stay until authoring returns.
     survivor = next(step for step in new_steps if step.id == merged_new_id)
-    _archive_existing_detail(derive_detail_path(plan_path, plan, survivor))
-    _discard_detail_checkpoints(plan_path, repo_root, [step.id for step in member_steps])
+    retired: list[tuple[Path, Path]] = []
+    for body in _split_target_bodies(plan_path, plan, new_steps, survivor, repo_root):
+        archived = _archive_orphan_file(body)
+        if archived is None:
+            raise DetailError(
+                f"could not archive the detail body the merged step would adopt, {body}; "
+                f"the plan is unchanged — check that {body.parent / 'archive'} is a "
+                "writable folder"
+            )
+        retired.append((body, archived))
 
-    # 5. Re-author the merged half from the combined full bodies. ``force``
+    # 3. Rename downstream detail files down to their new ids, then persist.
+    try:
+        _migrate_downstream_details_after_merge(
+            new_steps, repo_root=repo_root, merged_new_id=merged_new_id
+        )
+        write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
+    except Exception:
+        for body, archived in retired:
+            if not body.exists():
+                archived.rename(body)
+        raise
+    _discard_detail_checkpoints(plan_path, repo_root, [step.id for step in member_steps])
+    for _body, archived in retired:
+        tool(f"archived a folded step's detail body to {archived}")
+
+    # 4. Re-author the merged half from the combined full bodies. ``force``
     #    regenerates through the seven-section gate; ``allow_split=False``
     #    prevents re-splitting the just-merged step; ``prior_body`` carries the
     #    full member bodies untruncated via ``${prior_body_block}``.

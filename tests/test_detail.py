@@ -15798,7 +15798,7 @@ class TestMergeSteps:
         # Only the body at the merged step's own path is retired: left there, the
         # next `detail` run would adopt one member's body as the whole step's.
         assert not (ddir / "02-build-core.md").exists()
-        assert len(list((ddir / "archive").glob("02-build-core.*.md"))) == 1
+        assert len(list((ddir / "archive").glob("02-build-core*.md"))) == 1
 
     def test_merged_step_keeps_a_unanimous_member_intent(
         self, tmp_path: Path
@@ -17476,3 +17476,52 @@ def test_a_restructure_discards_the_cached_body_a_replacement_could_replay(
     )
     body = (tmp_path / parse_plan(plan_path).step_by_id(1).detail).read_text()
     assert "FRESH" in body and "ORIGINAL" not in body
+
+
+def _merge_plan_with_member_body(tmp_path: Path, text: str) -> tuple[Path, Path]:
+    plan_path = _build_merge_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "merge"
+    folder.mkdir(parents=True)
+    (folder / "02-build-core.md").write_text(text, encoding="utf-8")
+    return plan_path, folder
+
+
+def test_a_merge_refuses_when_the_adoptable_body_cannot_be_archived(tmp_path: Path) -> None:
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    (folder / "archive").write_text("a file where the archive folder goes\n")
+    before = plan_path.read_bytes()
+
+    with pytest.raises(DetailError, match="could not archive"):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert plan_path.read_bytes() == before
+    assert (folder / "02-build-core.md").is_file()
+
+
+def test_a_merge_leaves_a_body_another_step_still_names(tmp_path: Path) -> None:
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, "shared\n")
+    update_step_detail_field(plan_path, 1, "plan-details/merge/02-build-core.md")
+
+    merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    pointer = parse_plan(plan_path).step_by_id(1).detail
+    assert (tmp_path / pointer).read_text() == "shared\n"
+
+
+def test_a_failed_merge_write_puts_the_retired_body_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(detail_module, "write_plan", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert (folder / "02-build-core.md").is_file()
