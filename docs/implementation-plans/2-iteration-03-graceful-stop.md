@@ -159,7 +159,7 @@ steps:
   depends_on:
   - 5
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-request-through-split-merge.md
-  status: current
+  status: done
   description: Carry the request through split and merge with detail authoring enabled.
     Every split and merge write route, including one-shot and --no-detail, holds the
     mutation lock through exit (outside Git, the selected project root's lock), so
@@ -185,6 +185,7 @@ steps:
   - 3
   - 6
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-headless-example-docs-iteration-md-that.md
+  status: current
   description: Add a headless example to docs/ITERATION.md that touches `.plan-tool/stop`
     and waits for the command to exit, using the existing headless form with --yes
     where applicable. Describe the supported commands, the announcement once the lock
