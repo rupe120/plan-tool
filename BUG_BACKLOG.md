@@ -758,6 +758,22 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** `run-reconcile` reports `20261207-031939` through
   `20261207-032637` in the graceful-stop plan details.
 
+### Graceful-stop continuations drop the original run's apply-policy flags
+
+- **Symptom:** the printed audit continuation carries only `--purity`,
+  `--commit`, `--json` and `--fail-on-findings` (plus sampler settings), and the
+  detail continuation carries only `--commit` and the recovery flag, so
+  `--include-info`, `--no-triage`, `--max-iterations`, `--allow-drift` and the
+  detail continuation's `--yes` are lost. A resumed run can edit the plan under
+  different rules than the one that stopped, and a headless caller can meet a
+  confirmation the original run never showed. Found by code review of the
+  graceful-stop branch, read from the builders in
+  `completeness_cmd._audit_stop_command` and
+  `authoring._detail_stop_continuations`; not run.
+- **Scope for follow-up:** decide which flags a continuation must carry, apply
+  the same set in the audit, detail and create builders, and test each flag.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
