@@ -532,7 +532,7 @@ interactive walk populates these; a fresh `save_review` writes `{}`.
 |---|---|
 | `status` | `"applied"` \| `"skip"` \| `"failed"` \| `"open"` (legacy `"done"` is rewritten to `"applied"` on load). `"failed"` is **non-terminal** — the apply attempt errored out (no edit landed); the re-walk re-prompts it without `--rewalk` instead of treating it as resolved, and carry-forward reads it as open |
 | `note` | free-text operator note |
-| `halt_reason` | why a non-apply happened; `""` for a deliberate decline, `"drift"` for a pre-apply safety halt |
+| `halt_reason` | why a non-apply happened; `""` for a deliberate decline, `"drift"` for a pre-apply safety halt, `"not-applied"` when an apply was offered and no edit landed. Only `""` counts as a decline |
 
 ## Fingerprints
 

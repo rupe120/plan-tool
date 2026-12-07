@@ -700,7 +700,7 @@ outlook. The audit determines the report findings, current verdict, and
 What `recurring` does not see:
 
 - Medium mixed-step splits are advisory at the gate. They never count as blocking and are left out of the new, recurring and resolved counts, because they exist only when the audit ran with `--purity`.
-- A decline is any saved `skip` with no halt reason. A walk step that downgraded an apply that could not land (blocked, not applicable, empty diff, reverted, a structural escalation) records the same `skip`, so that finding also reads closed in later rows even though no one declined it. The audit verdict still blocks on it.
+- Only a `skip` with no halt reason is a decline. A walk step that could not land an apply records `not-applied`, so the finding stays open here. Reports saved before that reason existed recorded such a step as a plain decline, and still read closed.
 - A gate blocker outside the trend's finding set (a missing intent, an orphaned deliverable, a suppression shape) cannot read as recurring.
 - It looks at the last three counted results only. A current result that is not counted (for example a budget-limited one for a different revision) takes no part, so a blocker open on the last three counted results can still read `recurring` after it. A fresh uncounted re-audit of the same revision replaces that revision's saved counted row, which can drop the outlook to `too-early`.
 - An audit-only replay of an older final uses history through its own position, so its streak can include a result the table does not display; the counted-revision total shows only the displayed rows.
