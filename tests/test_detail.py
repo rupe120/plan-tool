@@ -17542,3 +17542,28 @@ def test_the_merge_bridge_keeps_the_reason_a_merge_refused(tmp_path: Path) -> No
 
     assert result.outcome == "invalid"
     assert "could not archive" in (result.apply_error or "")
+
+
+def test_a_restore_that_also_fails_keeps_the_write_error_and_names_the_body(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    rename = Path.rename
+
+    def refuse_restore(self: Path, target):
+        if self.parent.name == "archive":
+            raise OSError("read-only folder")
+        return rename(self, target)
+
+    def refuse_write(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "rename", refuse_restore)
+    monkeypatch.setattr(detail_module, "write_plan", refuse_write)
+    with pytest.raises(OSError, match="disk full"):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert f"it is at {folder / 'archive' / '02-build-core.md'}" in capsys.readouterr().err

@@ -34,7 +34,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from string import Template
-from typing import TYPE_CHECKING, Callable, NamedTuple, Optional, Sequence, TextIO
+from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, Optional, Sequence, TextIO
 
 if TYPE_CHECKING:
     from plan_tool.review import Recommendation
@@ -5892,7 +5892,7 @@ def _split_target_bodies(
     target: "Optional[Step]",
     repo_root: Path,
 ) -> list[Path]:
-    """The split step's own bodies that a replacement could adopt.
+    """The bodies a split step, or a merge's surviving step, could adopt.
 
     Only files in this plan's detail folder that no remaining step names: a body
     kept elsewhere is never a replacement's canonical path (and would fall out of
@@ -6483,8 +6483,9 @@ def merge_steps(
 
     Raises :class:`DetailError` (before any disk mutation) for fewer than two
     distinct ids, non-canonical numbering, an unknown id, an unsafe
-    (run-started) set, a mixed-``scope`` set, or an invalid graph surfaced by
-    ``_apply_step_merge``.
+    (run-started) set, a mixed-``scope`` set, an invalid graph surfaced by
+    ``_apply_step_merge``, or a body the merged step would adopt that cannot be
+    archived.
     """
     from plan_tool.create import (  # lazy: avoid create↔detail import cycle
         CreateError,
@@ -6745,8 +6746,6 @@ class MergeBridgeResult:
         the plan is folded-but-unauthored (complete it with ``plan-tool
         detail``); the outcome stays ``"applied"`` because the structural fold
         (which renumbers step ids) did land and callers must treat it as such.
-      - ``"invalid"`` carries ``apply_error`` too when the merge itself refused
-        before writing.
       - ``"recommended"`` — the merge is valid and safe but not actuated
         (``allow_merge=False`` or a declined / non-TTY confirm); ``merge_result``
         is the dry-run preview so a caller can render what the merge *would* do.
@@ -6755,7 +6754,9 @@ class MergeBridgeResult:
         the ids :func:`_merge_is_safe` named.
       - ``"invalid"`` — malformed input :func:`merge_steps` refuses (fewer than
         two distinct ids, unknown id, non-canonical numbering, mixed scope, or
-        an invalid merge graph); the ``DetailError`` is mapped, not raised.
+        an invalid merge graph), or a merge that refused before writing because
+        an adoptable body could not be archived; the ``DetailError`` is mapped,
+        not raised, and its text is on ``apply_error``.
 
     Mints **no** ``review.Recommendation``: unlike
     :func:`plan_tool.launcher.escalate_to_split`, the bridge is called from an
@@ -6767,9 +6768,9 @@ class MergeBridgeResult:
     requested_ids: list[int]
     merge_result: Optional[MergeResult] = None
     blocking_ids: list[int] = field(default_factory=list)
-    # Set only on the ``"applied"`` path when the fold persisted but re-authoring
-    # the merged step raised — the plan is folded-but-unauthored. ``None`` on a
-    # clean apply and on every non-``applied`` outcome.
+    # The failure text: on ``"applied"`` the fold persisted but re-authoring
+    # raised (folded-but-unauthored); on ``"invalid"`` why nothing was written.
+    # ``None`` otherwise — read ``outcome`` to know whether the fold landed.
     apply_error: Optional[str] = None
 
 
