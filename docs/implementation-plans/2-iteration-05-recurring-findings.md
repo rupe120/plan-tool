@@ -21,7 +21,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/01-extend-existing-iteration-02-trend.md
-  status: current
+  status: done
   description: 'Extend the existing iteration-02 trend in build_audit_trend. Use three
     counted revisions at the same stage as the proof: keep one blocking finding ID
     open throughout, add a second ID on the middle revision, and close that second
@@ -29,15 +29,18 @@ steps:
     and the outlook reads recurring. Compare adjacent counted results by their stored
     Recommendation.id and count each ID once per change category. Treat the first
     usable counted row as the baseline with its open IDs marked new. Rows without
-    usable findings evidence cannot establish a comparison, and a counted result with incomplete evidence on either side of a comparison can neither resolve an ID nor establish one as new, so both counts read unavailable for it; a budget-limited result is uncounted and skipped. Preserve revision selection and
-    counted-revision totals. Use is_blocking_finding with classify_finding_domain
-    and require the same ID to be open and blocking in each of the last three counted
-    results. Keep converged first, then recurring, then too-early and open. Add unit
-    tests for the proof, equal severity totals with changing IDs, the bare and detail
-    blocking bars, incomplete and budget-limited evidence, and outlook precedence.
-    The trend builder already has the findings and stage it needs, so this adds only
-    derived trend fields and uses the existing IDs, history loader, and blocking rule
-    directly. No new runtime dependency is needed.'
+    usable findings evidence cannot establish a comparison, and a counted result with
+    incomplete evidence on either side of a comparison can neither resolve an ID nor
+    establish one as new, so both counts read unavailable for it; a budget-limited
+    result is uncounted and skipped. Preserve revision selection and counted-revision
+    totals. Use is_blocking_finding with classify_finding_domain and require the same
+    ID to be open and blocking in each of the last three counted results. Keep converged
+    first, then recurring, then too-early and open. Add unit tests for the proof,
+    equal severity totals with changing IDs, the bare and detail blocking bars, incomplete
+    and budget-limited evidence, and outlook precedence. The trend builder already
+    has the findings and stage it needs, so this adds only derived trend fields and
+    uses the existing IDs, history loader, and blocking rule directly. No new runtime
+    dependency is needed.'
 - id: 2
   intent: Keep a deliberate decline closed when the same finding returns in the trend.
   files:
@@ -51,6 +54,7 @@ steps:
     1: The exact-ID comparison supplies the trend's open-finding counts and recurring
       outlook.
   detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md
+  status: current
   description: Carry deliberate declines forward by exact ID within the same stage's
     trend history. Reuse _is_decline_close to recognize the saved decision, then use
     it when calculating later open findings, change counts, and the recurring outlook.
@@ -102,11 +106,14 @@ steps:
   detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md
   description: Update the audit how-to's text example, outlook table, and JSON field
     reference to match the shipped output. Explain exact-ID matching, adjacent counted
-    revisions, unavailable comparisons, the incomplete-evidence boundary and the skipped budget-limited row, and how a decline affects only the trend. Say that a decline is read
-    from reports still on disk and applies from its report's creation time, and that new and resolved read unavailable when either counted result in a comparison is incomplete, and that a replay with no valid creation time uses only its own dispositions.
-    Note that an ID change can make a finding read as new and that ID reuse can make
-    different findings read as recurring. Add the changelog fragment and verify the
-    example and field descriptions against the CLI test output.
+    revisions, unavailable comparisons, the incomplete-evidence boundary and the skipped
+    budget-limited row, and how a decline affects only the trend. Say that a decline
+    is read from reports still on disk and applies from its report's creation time,
+    and that new and resolved read unavailable when either counted result in a comparison
+    is incomplete, and that a replay with no valid creation time uses only its own
+    dispositions. Note that an ID change can make a finding read as new and that ID
+    reuse can make different findings read as recurring. Add the changelog fragment
+    and verify the example and field descriptions against the CLI test output.
 ---
 # Iteration 05 Recurring Findings
 
