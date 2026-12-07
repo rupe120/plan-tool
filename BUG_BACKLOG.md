@@ -724,6 +724,40 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** `run-reconcile` report `20261206-151533` in the create
   publication lock plan details.
 
+### A split whose first replacement keeps the original title adopts the original body
+
+- **Symptom:** `split_step` authors each replacement with `force=False`, and an
+  unreferenced body at the replacement's canonical path is adopted instead of
+  rewritten. Reproduced 2026-12-07 with a throwaway test: a plan whose step 1
+  has a body, split into `["Mixed step", "Second half"]`, ends with step 1
+  pointing at the old body's text. The graceful-stop continuation can adopt it
+  the same way. Predates the graceful-stop plan.
+- **Scope for follow-up:** retire or archive the original body when the split
+  publishes, then cover a same-title replacement in `tests/test_detail.py` and
+  the split CLI tests.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Evidence:** `run-reconcile` report `20261207-032637` in the graceful-stop
+  plan details, step 6.
+
+### Graceful stop: reported edge cases that were not reproduced
+
+- **Symptom:** three `reconcile-code` findings were set aside, none reproduced.
+  (1) A stop after a published split leaves persisted include-regeneration
+  concept links in pre-split numbering until a body is written
+  (`DetailBatchStop.record_split`, `_persist_final_detail_concepts`).
+  (2) Eligibility of `.plan-tool/stop` is recomputed on each Git read and save,
+  so an operator who unstages a path mid-run changes it after startup
+  disabled stop support. (3) `_commit_footprint` stages an eligible request
+  and unstages it before the commit, so the index holds it briefly under the
+  checkout's mutation lock; excluding it by pathspec magic conflicts with the
+  literal-pathspec protection and makes `git add` reject the path as ignored.
+- **Scope for follow-up:** reproduce each before changing anything. (2) needs
+  deliberate index surgery during a run; (3) has no reader of the index in the
+  window.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Evidence:** `run-reconcile` reports `20261207-031939` through
+  `20261207-032637` in the graceful-stop plan details.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
