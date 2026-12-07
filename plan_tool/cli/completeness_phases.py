@@ -2062,9 +2062,13 @@ def _run_iterate_convergence_loop(
                 _progress = StderrReporter()
 
                 state = ConvergenceState(budget=budget)
+                round_limit = (
+                    "uncapped" if budget.max_iterations is None
+                    else f"≤{budget.max_iterations} iterations"
+                )
                 print(
                     f"\nplan-tool: completeness convergence loop "
-                    f"(≤{budget.max_iterations} iterations, "
+                    f"({round_limit}, "
                     f"{int(budget.budget_seconds)}s no-progress deadline — "
                     f"resets on every round/apply, not a total-time cap)",
                     file=sys.stderr,
@@ -2369,9 +2373,9 @@ def _run_iterate_convergence_loop(
                         elif reason == "no_progress":
                             hints.append(
                                 f"  {loop_resume_command(_resume, reason, state.budget, loop_flags='--iterate')}   "
-                                f"# the open-finding count stopped shrinking; "
-                                f"these likely need manual edits. Re-run with this "
-                                f"to disable the stall stop and keep iterating."
+                                f"# consecutive completed rounds failed to reach a new lowest "
+                                f"open-finding count. These likely need manual edits. "
+                                f"Re-run with this command for a bounded retry."
                             )
                         elif reason == "time_budget_exceeded":
                             hints.append(
@@ -2553,9 +2557,13 @@ def _run_iterate_convergence_loop(
                             )
                         break
                     round_no = state.iteration + 1
+                    round_label = (
+                        str(round_no) if budget.max_iterations is None
+                        else f"{round_no}/{budget.max_iterations}"
+                    )
                     print(
-                        f"\nplan-tool: ── iteration {round_no}/"
-                        f"{budget.max_iterations} ── {len(open_findings)} open · "
+                        f"\nplan-tool: ── iteration {round_label} ── "
+                        f"{len(open_findings)} open · "
                         f"applying {len(open_apply)}"
                         + (
                             f" · deferring {len(open_deferred)}"

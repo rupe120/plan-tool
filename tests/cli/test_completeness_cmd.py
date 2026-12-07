@@ -9210,6 +9210,7 @@ class TestIterateApplyTelemetryForwarding:
         apply_calls: list[dict],
         apply_result=None,
         run_logger=None,
+        findings_after_apply=None,
     ):
         from plan_tool import launcher as launcher_module
         from plan_tool import review as review_module
@@ -9233,7 +9234,10 @@ class TestIterateApplyTelemetryForwarding:
         monkeypatch.setattr(
             review_module,
             "collect_deterministic_findings",
-            lambda *a, **kw: findings,
+            lambda *a, **kw: (
+                findings_after_apply if apply_calls and findings_after_apply is not None
+                else findings
+            ),
         )
         monkeypatch.setattr(
             review_module,
@@ -9279,6 +9283,32 @@ class TestIterateApplyTelemetryForwarding:
             run_logger=run_logger,
         )
         return plan_path, outcome
+
+    def test_explicit_cap_keeps_the_round_denominator_and_larger_cap_hint(
+        self, tmp_repo, monkeypatch, capsys,
+    ) -> None:
+        apply_calls: list[dict] = []
+        _, outcome = self._run_loop(
+            tmp_repo,
+            monkeypatch,
+            fingerprint_fn=lambda path: "shared-iterate-fp",
+            apply_calls=apply_calls,
+            findings_after_apply=[
+                Recommendation(
+                    id="still-open", source="body-completeness", severity="medium",
+                    step_id=None, title="Remaining gap", body="Fill remaining gap",
+                )
+            ],
+        )
+
+        err = capsys.readouterr().err
+        assert re.findall(r"── iteration (.*?) ──", err) == ["1/1"]
+        assert "resume with a larger iteration cap" in err
+        retry = re.search(r"completeness-audit demo --iterate --max-iterations (\d+)", err)
+        assert retry and int(retry[1]) > 1
+        assert outcome.stop_reason == "max_iterations"
+        assert outcome.iterations == 1
+        assert len(apply_calls) == 2
 
     def test_iterate_apply_loop_hoists_and_forwards_telemetry_keys(
         self, tmp_repo, monkeypatch
@@ -12297,6 +12327,116 @@ class TestRetiredAuditGradeSelector:
 
 @pytest.mark.integration
 class TestRunGradeAuditPersistence:
+    @pytest.mark.parametrize("exit_flags, expected_exit", [([], 0), (["--fail-on-findings"], 1)])
+    def test_uncapped_repairs_reach_round_four_and_save_the_stall_result(
+        self, registered_plan, monkeypatch, capsys, exit_flags, expected_exit,
+    ) -> None:
+        from plan_tool import review
+        from plan_tool.cli import main
+        from plan_tool.cli import completeness_cmd
+        from plan_tool.launcher import ApplyFindingResult
+        from plan_tool.review_persistence import load_review, plan_reports_dir
+
+        plan_path = registered_plan.plans_dir / "1-demo.md"
+        _prepare_clean_demo_plan(registered_plan)
+        reports = plan_reports_dir(plan_path)
+        monkeypatch.setattr(
+            completeness_cmd, "_resolve_iterative_budget",
+            lambda args: IterativeBudget(
+                enabled=True, max_iterations=None, max_stall_rounds=2,
+                track_lowest_open_count=True,
+            ),
+        )
+        conceptual = Recommendation(
+            id="conceptual", source="plan-correctness", severity="high",
+            step_id=None, title="Conceptual gap", body="Review the conceptual gap",
+        )
+        sampled_passes = []
+
+        def audit(*args, max_passes, budget_report, **kwargs):
+            sampled_passes.append(max_passes)
+            budget_report.update(_qualifying_producer_coverage(cap=max_passes))
+            budget_report["confirmation_kind"] = "confirmed-dry"
+            return [conceptual]
+
+        findings_by_round = [
+            [
+                Recommendation(
+                    id=f"det-{round_no}-{index}", source="body-completeness",
+                    severity="medium", step_id=None, title=f"Repair {round_no}-{index}",
+                    body=f"Repair finding {round_no}-{index}", anchor=f"{round_no}-{index}",
+                )
+                for index in range(count)
+            ]
+            for round_no, count in enumerate([7, 6, 5, 4, 3, 4], start=1)
+        ]
+        open_issues = [
+            review.BodyCompletenessIssue("missing", section, f"Add the {section} section")
+            for section in ("Overview", "Risks", "Acceptance criteria")
+        ]
+        findings_at_apply_count = {}
+        expected_applies = []
+        for group in findings_by_round:
+            findings_at_apply_count[len(expected_applies)] = group
+            expected_applies.extend(group)
+        findings_at_apply_count[len(expected_applies)] = [
+            review._body_completeness_recommendation(issue) for issue in open_issues
+        ]
+        applied_anchors = []
+
+        def collect(*args, **kwargs):
+            return findings_at_apply_count[len(applied_anchors)]
+
+        def apply(path, *, anchor, **kwargs):
+            if not applied_anchors:
+                checkpoint_path, = reports.glob("*-completeness.json")
+                assert load_review(checkpoint_path).is_pre_apply_checkpoint is True
+            applied_anchors.append(anchor)
+            return ApplyFindingResult(
+                step_id=None, exit_code=0, verdict="APPLIED", summary="Repaired",
+                diff_text="", stdout="", pre_snapshot={},
+            )
+
+        monkeypatch.setattr(review, "audit_plan_until_stable", audit)
+        monkeypatch.setattr(review, "collect_deterministic_findings", collect)
+        monkeypatch.setattr(review, "collect_self_consistency_findings", lambda *a, **kw: [])
+        monkeypatch.setattr(
+            review, "check_body_completeness",
+            lambda *a, **kw: open_issues if len(applied_anchors) == len(expected_applies) else [],
+        )
+        monkeypatch.setattr("plan_tool.launcher.apply_finding", apply)
+
+        assert main(registered_plan.argv(
+            "completeness-audit", "demo", "--iterate", "--yes", "--no-triage",
+            "--audit-passes", "2", *exit_flags,
+        )) == expected_exit
+
+        err = capsys.readouterr().err
+        assert "completeness convergence loop (uncapped," in err
+        assert re.findall(r"── iteration (.*?) ──", err) == list("123456")
+        assert "iteration 6 done" in err
+        assert "consecutive completed rounds failed to reach a new lowest open-finding count" in err
+        assert re.search(
+            r"completeness-audit demo --iterate --max-stall-rounds 0 --max-iterations [1-9]\d*",
+            err,
+        )
+        assert sampled_passes == [2]
+        assert applied_anchors == [rec.anchor for rec in expected_applies]
+
+        saved, = (
+            result for path in reports.glob("*-completeness.json")
+            if (result := load_review(path)).is_pre_apply_checkpoint is False
+        )
+        report = saved.path.with_suffix(".md").read_text()
+        assert "loop stopped: no_progress after 6 iteration(s)" in report
+        assert all(f"[APPLIED] {rec.body} —" in report for rec in expected_applies)
+        assert all(issue.details in report for issue in open_issues)
+        assert conceptual.body in report
+        assert saved.report_md == report
+        assert "pre-apply checkpoint" not in report
+        assert [rec.id for rec in saved.recommendations] == [conceptual.id]
+        assert saved.qualified_result["headline"] == "awaiting-human-action"
+
     def test_completeness_audit_persists_run_grade_report_and_qualified_sidecar(
         self, registered_plan, monkeypatch,
     ):
