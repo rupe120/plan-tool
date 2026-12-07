@@ -17267,7 +17267,7 @@ def test_a_split_replacement_keeping_the_title_never_adopts_the_original_body(
 
 
 def test_a_failed_split_write_restores_the_original_body(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
     from plan_tool import detail as detail_module
 
@@ -17291,6 +17291,9 @@ def test_a_failed_split_write_restores_the_original_body(
 
     assert (tmp_path / pointer).is_file()
     assert plan_path.read_bytes() == before
+    # Nothing claims a move that was rolled back.
+    output = capsys.readouterr()
+    assert "archived the split step" not in output.out + output.err
 
 
 def test_a_split_leaves_a_body_kept_outside_the_plan_detail_folder(tmp_path: Path) -> None:
@@ -17374,6 +17377,8 @@ def test_a_split_archives_one_body_once_however_its_pointer_is_spelled(tmp_path:
     folder = tmp_path / "plan-details" / "split"
     folder.mkdir(parents=True)
     (folder / "01-mixed-step.md").write_text("body\n")
+    if not (folder / "01-Mixed-step.md").exists():
+        pytest.skip("case-sensitive filesystem: the two spellings are not one file")
     update_step_detail_field(plan_path, 1, "plan-details/split/01-Mixed-step.md")
 
     split_step(plan_path, target_id=1, new_titles=["A", "B"], repo_root=tmp_path,

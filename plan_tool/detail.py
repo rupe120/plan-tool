@@ -5760,7 +5760,7 @@ def _detail_slug_key(detail_path: Path) -> str:
 
 
 class _DetailMigration(NamedTuple):
-    """One applied downstream repoint plus what undoes it.
+    """One applied split move (downstream repoint or target archive) and its undo.
 
     ``src``/``dst`` are ``None`` when only the pointer moved (no file was on
     disk to rename), so the rollback restores the pointer without a move.
@@ -5930,21 +5930,23 @@ def _migrate_and_write_split(
     # The split step's body describes work no replacement owns whole. Left in
     # place, a replacement keeping its title would adopt it as its own.
     target = next((step for step in plan.steps if step.id == target_id), None)
-    for stale in _split_target_bodies(plan_path, plan, new_steps, target, repo_root):
-        archived = _archive_orphan_file(stale)
-        if archived is None:
-            _rollback_detail_migration(journal)
-            raise DetailError(
-                f"could not archive the split step's detail body {stale}; the plan is "
-                f"unchanged — check that {stale.parent / 'archive'} is a writable folder"
-            )
-        journal.append(_DetailMigration(target, target.detail, stale, archived))
-        tool(f"archived the split step's detail body to {archived}")
+    moved: list[Path] = []
     try:
+        for stale in _split_target_bodies(plan_path, plan, new_steps, target, repo_root):
+            archived = _archive_orphan_file(stale)
+            if archived is None:
+                raise DetailError(
+                    f"could not archive the split step's detail body {stale}; the plan is "
+                    f"unchanged — check that {stale.parent / 'archive'} is a writable folder"
+                )
+            journal.append(_DetailMigration(target, target.detail, stale, archived))
+            moved.append(archived)
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
     except Exception:
         _rollback_detail_migration(journal)
         raise
+    for archived in moved:  # only once the split is published
+        tool(f"archived the split step's detail body to {archived}")
 
 
 def _confirm_split(
