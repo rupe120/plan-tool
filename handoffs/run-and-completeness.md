@@ -1121,3 +1121,30 @@ implementation is on `feat/iteration-04-uncapped-loops`.
 - Changelog fragment: `changelog.d/iteration-uncapped-loops.md`.
 - Next: Part 05 (recurring findings), which builds on the stall rule here, after
   this PR merges.
+
+### Part 05 planned, plan PR open (2026-12-07)
+
+Replaces the "implemented, PR open" section above for Part 04: PR #380 merged.
+Part 05 is `plan/iteration-05-recurring-findings`, the last of the iteration group.
+
+- Part 04's plan was archived by `plan-tool sweep --commit` in its own commit.
+- `docs/implementation-plans/2-iteration-05-recurring-findings.md`: four steps with
+  run-grade details, from the Part 05 seed (archived): the trend matches findings
+  between counted results by exact id, gains new, recurring and resolved counts, a
+  `recurring` outlook (one blocking finding open in each of the last three counted
+  results, ranked after `converged` and before `too-early`), and carries a deliberate
+  decline forward within the same stage. It gates nothing.
+- Gates are not certified. Bare rounds found 3 and 3 findings, detail rounds 2 and
+  2, and the plan grew from 1,042 to about 1,400 words, mostly semantics for
+  audit-only replay and incomplete evidence that the seed does not discuss. Each
+  round's findings were applied and the last round was not re-audited.
+- Rules settled while authoring (all stated in the plan): a decline applies from its
+  source report's creation time (no decision time is stored or added) and only while
+  that report is still on disk; the invocation that replaces a report still counts
+  its decline, the next one does not; an incomplete counted result on either side of
+  a comparison makes new and resolved unavailable; recorded qualification stays
+  authoritative for whether a row is counted; an audit-only replay is compared over
+  history through its own position; an untimed replay uses only its own dispositions.
+- Next: after the plan PR merges, branch from main, `run --all --commit` with Codex,
+  then `reconcile-code --all` and `/code-review high`, and open the PR. This is the
+  last plan of the group.
