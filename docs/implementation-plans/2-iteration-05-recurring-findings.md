@@ -78,6 +78,7 @@ steps:
   depends_on_notes:
     2: The completed trend calculation supplies change counts and outlook with carried
       declines applied.
+  detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/03-show-three-change-counts-existing.md
   description: Show the three change counts in the existing completeness-audit text
     trend and use the current dataclass serialization to expose them as additive fields
     under audit_trend in --json. Distinguish unavailable comparisons from zero changes
