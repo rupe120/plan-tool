@@ -617,7 +617,9 @@ severity counts unavailable.
 #### How change counts compare revisions
 
 The trend matches distinct stored finding IDs exactly within the same audit
-stage. With complete evidence on two adjacent counted revisions, an ID open
+stage. Medium mixed-step splits are left out of the new, recurring and resolved
+counts, because they exist only when the audit ran with `--purity`; severity
+totals still include them. With complete evidence on two adjacent counted revisions, an ID open
 only on the later result counts as new, an ID open on both counts as recurring,
 and an ID open only on the earlier result counts as resolved. An ID change can
 make a finding read as new. ID reuse can make different findings read as
@@ -665,7 +667,9 @@ convergence advisory and the report writer retain their own failure handling.
   the current row shows unavailable counts and does not count toward the
   threshold, even if the selected final qualified when saved.
   When replaying an older final, its current-row comparison and recurring streak
-  use only history through its own position, even though it displays last.
+  use only history through its own position, even though it displays last. The
+  prior rows are compared without the replayed revision, so one resolution can
+  show on both a prior row and the replayed row.
   A replay with no valid creation time uses only its own saved dispositions for
   its open counts and shows unavailable change counts.
 - **Iterative replay that produces a final** uses the new final's qualification
@@ -696,6 +700,7 @@ outlook. The audit determines the report findings, current verdict, and
 What `recurring` does not see:
 
 - Medium mixed-step splits are advisory at the gate. They never count as blocking and are left out of the new, recurring and resolved counts, because they exist only when the audit ran with `--purity`.
+- A decline is any saved `skip` with no halt reason. A walk step that downgraded an apply that could not land (blocked, not applicable, empty diff, reverted, a structural escalation) records the same `skip`, so that finding also reads closed in later rows even though no one declined it. The audit verdict still blocks on it.
 - A gate blocker outside the trend's finding set (a missing intent, an orphaned deliverable, a suppression shape) cannot read as recurring.
 - It looks at the last three counted results only. A current result that is not counted (for example a budget-limited one for a different revision) takes no part, so a blocker open on the last three counted results can still read `recurring` after it. A fresh uncounted re-audit of the same revision replaces that revision's saved counted row, which can drop the outlook to `too-early`.
 - An audit-only replay of an older final uses history through its own position, so its streak can include a result the table does not display; the counted-revision total shows only the displayed rows.

@@ -802,6 +802,22 @@ Durable re-open conditions for retired items are recorded in
   one rule to every loop-ending hint.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 
+### A walk step that could not apply a finding is recorded as a decline
+
+- **Symptom:** `reconcile-plan-walk` records `Annotation(status="skip")` with an
+  empty `halt_reason` both when an operator declines a finding and when a handler
+  downgrades an apply that did not land (BLOCKED or NOT-APPLICABLE, an empty diff, a
+  reverted parse-broken edit, a structural escalation, a missing or stale
+  data-contract payload; `review_walk.py` `state.apply_skip`). `_is_decline_close`
+  reads both as a deliberate decline. Since the audit trend carries a decline
+  forward, such a finding reads closed in every later row and `recurring` cannot
+  fire for it, though the audit still blocks on it. Found by code review of the
+  recurring-findings branch, read from the code; not run.
+- **Scope for follow-up:** decide how the walk records a downgraded apply (for
+  example a non-empty `halt_reason` or a distinct status), check every reader of
+  the field and `DATA_CONTRACT.md`, and test a downgraded apply against the trend.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
