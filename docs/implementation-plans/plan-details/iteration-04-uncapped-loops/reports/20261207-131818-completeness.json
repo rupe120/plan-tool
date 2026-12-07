@@ -1,0 +1,195 @@
+{
+  "version": 4,
+  "plan_slug": "iteration-04-uncapped-loops",
+  "plan_path": "docs/implementation-plans/2-iteration-04-uncapped-loops.md",
+  "created_at": "2026-12-07T13:18:18Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "f747f947b65c71836f90373ed2e3ab4c7e15852f412370f8aa652eb5d23a5720",
+  "code_fingerprint": {
+    "RUNBOOK.md": "fe255bbaf431e716acd265b41173aa1f0a5ad74a395e607b3754f7202ed04132",
+    "docs/ITERATION.md": "56fbffc0b825d408f3ff49ebb03e09f532ec585fd60c54560b4010ae8533c3fd",
+    "docs/cli/completeness-audit.md": "7f1047c6a959489f25bd5bdeeb9325818c32d48138f214527da7d7ca1b4232f8",
+    "docs/cli/create.md": "9f8460b7415bae47fed691ae7ec4f1bb9833d2f740c4e0d7fbdf71ab30bba2bb",
+    "docs/cli/detail.md": "7e2382ace498c34097c49f71d1669e791957c6bcbd60585a0904ab5ae6a9bc37",
+    "docs/cli/merge.md": "4534dfcaeca57eb49c1de248fb505ad3217006a1e8e11a427eeb51fce8377b9c",
+    "docs/cli/split.md": "1995a273bd6d967ad7bb0fb599ab1ced8d96753384a9d3a44bab76e6301b1273",
+    "docs/how-to/common-workflows.md": "95cf5ff37e5048e0c5a7335c70824244ef10b578b0cf2aad4616812191572406",
+    "docs/how-to/pipeline/audit.md": "fdf931bf8be0bd33f338819926931d7159ac20e845a544580e162da53f0ed63c",
+    "docs/how-to/pipeline/detail.md": "490feb4176dfccc6a102e0023ffb50a3c2a8a02883e35585b7f7e1b9c19d875c",
+    "plan_tool/cli/authoring.py": "8dc3479a1db84dc844e5ef425cf0c60515cf6821f690528f9ff209e02e62cf63",
+    "plan_tool/cli/completeness_cmd.py": "e0ecb1451836eb35bd71ac61ad38d8a9a3f2ebf1a3f3d3bedb1a54400dde6a5a",
+    "plan_tool/cli/completeness_phases.py": "0ed3b090ba43c8e167418650bff2d4aa5cedff8b45108f8bf4cefa5c9ee0641f",
+    "plan_tool/cli/context.py": "63d528aab3d80137160e992ba9fabfcc033fef4ed810948bd7e53f8c81c29eb9",
+    "plan_tool/convergence.py": "8ce418cd6e1b60475dea38a5b443efa04a1f8bbe87841fb7cd35c824fdbef87e",
+    "plan_tool/create.py": "711b48860091111517e2d461b78c3f4bcb0bd45b3f563f81b5c8bc5ba00cd144",
+    "plan_tool/detail.py": "878fbcfddba44b71b55e7223a5e1b175d4a6938e64c599159455d5fef8e1ce1f",
+    "tests/cli/test_authoring_cmds.py": "c258ed9c51e7f435dde07ea8c530fb83e1d1728c441d192b04ccbe80e85f2c04",
+    "tests/cli/test_completeness_cmd.py": "acbfb3b1f3c62cc545834241eaa300ecd35d0da05984c9ce6f427b6041ddcb07",
+    "tests/cli/test_context_helpers.py": "d3dc7d59beb5ae28e34f011e274301ddfd6218f2e229135a9a277ddf2da58a55",
+    "tests/test_cli.py": "50a7cefb7889de871f63857cb2bc7fb957aed5f39468a4f605f43ce2570f3c69",
+    "tests/test_convergence.py": "8a3a4a4495cac32f17d30b1c496c09d43ab2e83b700882c39d28433df99c861a",
+    "tests/test_create.py": "fffca858324e97fe2c9b1d52d8649b590f34c83e56bffabd5f381cead0a59372",
+    "tests/test_detail.py": "ad54f8d4b19ea88858a80690a3bc787dec2012491f9eba46aa992b1c33630652"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/01-opt-uncapped-budget-existing.md": "94831a92ab93dafb83c463a1395b88e6ea7003d3ff91a736427a0708fc3ea5d8",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/02-use-supplied-budget-directly-detail.md": "4946f5ce4e092478b3b9235db6ff8a8740f4f1544a597d56f72b27cbf2cc5848",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/03-carry-supplied-budget-through-create.md": "6a921a42d33abd922326e1877c46d4e07cef5d240faa382038d278735045a070",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/04-update-completeness-repair-loop-show.md": "9f44daae092bc5b60c9701de58e6822262ecedca4b3824a1f17785695644e262",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/05-make-new-budget-default-create-detail.md": "e613d11a2fcbba540d1b5d5dfa985967e795f54b6bfd56fd3196a671b7767098",
+    "docs/implementation-plans/plan-details/iteration-04-uncapped-loops/06-update-live-guides-regenerate-five-cli.md": "a4145c5efb86dfbca8d132f73dbf17a21fb1b7deabbf41f3c5c8c4f444aa25f6"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Iteration 04 Uncapped Loops\n\n`iteration-04-uncapped-loops` \u00b7 generated 2026-12-07T13:18:17Z \u00b7 mode: iterate \u00b7 round 2 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `f747f947b65c71836f90373ed2e3ab4c7e15852f412370f8aa652eb5d23a5720`\n- **Detail bundle digest:** `20af32e3388f8d09e0a93e3e16d4cf992f9d9bb3e72e399dace05dcee6c87c15`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 3\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 6 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.60\n- **Satellite ratio:** 0.50\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk iteration-04-uncapped-loops  # optional interactive review of the saved findings\n\n- HIGH `[create-resume-target]` [confidence: limited]: Step 3 (\u201cCarry the supplied budget through create's existing post-publication repair loop and handle no_progress in its stop guidance\u201d) gives `plan-tool create <slug>` two incompatible roles. It says \u201cReuse the existing published-plan selection checks for any runnable continuation,\u201d while Architecture fixes the command and limits the change to its flags.\n\n  ```text\n  Create's loop-ending hints keep their current base command, `plan-tool create <slug>`, and change only the stop flag; its graceful-stop continuation keeps its separate audit command.\n  ```\n\n  `create.py:_create_stop_continuation` verifies an existing plan for an in-place audit. `cli/authoring.py:cmd_create` enters new-plan authoring, where `create.py:_decide_replace_collisions` can ask to archive the published plan. Verifying the published path cannot turn that command into an in-place resume. This affects the new `no_progress` hint and the explicit-cap hint that step 3 preserves.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): The specified create command cannot safely continue repairing the published plan in place, even after the published plan has been verified.\n  - Fix: Resolve the command choice in Architecture and step 3 with the owner, then describe `create <slug>` as a fresh authoring rerun wherever it remains and reserve runnable in-place continuation guidance for a route that opens the verified published plan.\n- HIGH `[detail-resume-target]` [confidence: limited]: Step 2 (\u201cUse the supplied budget directly in the detail-quality loop and remove _scaled_detail_budget_for_step\u201d) adds a force-replacement command that can select a different plan when copied. In `detail.py`, the detail-quality loop builds its continuation from the slug and step number alone. That drops the repo root, manifest or plans directory that may have selected the current plan. Steps 2 and 5 also pass this behavior through split and merge, where the command targets a newly written or renumbered step. Step 2's warning explains the replacement but gives the operator no assurance about which body the command replaces.\n  - Fix: Require the new `no_progress` continuation to identify the same published plan and step after detail, split or merge, and give manual guidance when that selection cannot be verified. Cover an invocation with a nondefault plan selector in the wiring tests.\n- MEDIUM `[stall-count-population]` [confidence: limited]: The lowest-count rule leaves operators with two materially different meanings of \u201copen count.\u201d Architecture states the rule this way.\n\n  ```text\n  - The stall stop counts rounds without a **new lowest** open count. Default 2,\n    reason `no_progress`.\n  ```\n\n  At HEAD, `detail.py:_apply_eligible_ids` supplies the count at the initial scan and after each repair, while the detail stop banner shows all open findings, including deferred ones. `create.py` counts deterministic findings before apply triage, and `cli/completeness_phases.py:_open_findings_now` includes deterministic and self-consistency findings while keeping conceptual findings outside the repair count. Without an explicit distinction in Architecture and steps 1\u20134 and 6, a detail run can show a new low in the displayed total and still stop for `no_progress`, or an implementation can change which findings influence the stop. Step 5 carries the distinction into split and merge help.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): An operator cannot reliably tell which findings must reach a new low to keep each loop running.\n  - Fix: State that each loop keeps its existing convergence input and compares that count with its own lowest count, then explain in the guidance where the displayed open total includes findings outside the stall calculation.\n\n## Suggested next steps\n\n- Close 3 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit iteration-04-uncapped-loops --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Iteration 04 Uncapped Loops\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `f747f947b65c71836f90373ed2e3ab4c7e15852f412370f8aa652eb5d23a5720`\n- **Detail bundle digest:** `20af32e3388f8d09e0a93e3e16d4cf992f9d9bb3e72e399dace05dcee6c87c15`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 6 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close the 3 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit iteration-04-uncapped-loops --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-fa65ee85",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 3 (\u201cCarry the supplied budget through create's existing post-publication repair loop and handle no_progress in its ",
+      "body": "Step 3 (\u201cCarry the supplied budget through create's existing post-publication repair loop and handle no_progress in its stop guidance\u201d) gives `plan-tool create <slug>` two incompatible roles. It says \u201cReuse the existing published-plan selection checks for any runnable continuation,\u201d while Architecture fixes the command and limits the change to its flags.\n\n  ```text\n  Create's loop-ending hints keep their current base command, `plan-tool create <slug>`, and change only the stop flag; its graceful-stop continuation keeps its separate audit command.\n  ```\n\n  `create.py:_create_stop_continuation` verifies an existing plan for an in-place audit. `cli/authoring.py:cmd_create` enters new-plan authoring, where `create.py:_decide_replace_collisions` can ask to archive the published plan. Verifying the published path cannot turn that command into an in-place resume. This affects the new `no_progress` hint and the explicit-cap hint that step 3 preserves.",
+      "suggested_action": "Resolve the command choice in Architecture and step 3 with the owner, then describe `create <slug>` as a fresh authoring rerun wherever it remains and reserve runnable in-place continuation guidance for a route that opens the verified published plan.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "create-resume-target",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "The specified create command cannot safely continue repairing the published plan in place, even after the published plan has been verified."
+    },
+    {
+      "id": "plan-plan-correctness-9d2c4167",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 2 (\u201cUse the supplied budget directly in the detail-quality loop and remove _scaled_detail_budget_for_step\u201d) adds a ",
+      "body": "Step 2 (\u201cUse the supplied budget directly in the detail-quality loop and remove _scaled_detail_budget_for_step\u201d) adds a force-replacement command that can select a different plan when copied. In `detail.py`, the detail-quality loop builds its continuation from the slug and step number alone. That drops the repo root, manifest or plans directory that may have selected the current plan. Steps 2 and 5 also pass this behavior through split and merge, where the command targets a newly written or renumbered step. Step 2's warning explains the replacement but gives the operator no assurance about which body the command replaces.",
+      "suggested_action": "Require the new `no_progress` continuation to identify the same published plan and step after detail, split or merge, and give manual guidance when that selection cannot be verified. Cover an invocation with a nondefault plan selector in the wiring tests.",
+      "impact": "high",
+      "complexity": "medium",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "detail-resume-target",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-b6b9877f",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The lowest-count rule leaves operators with two materially different meanings of \u201copen count.\u201d Architecture states the r",
+      "body": "The lowest-count rule leaves operators with two materially different meanings of \u201copen count.\u201d Architecture states the rule this way.\n\n  ```text\n  - The stall stop counts rounds without a **new lowest** open count. Default 2,\n    reason `no_progress`.\n  ```\n\n  At HEAD, `detail.py:_apply_eligible_ids` supplies the count at the initial scan and after each repair, while the detail stop banner shows all open findings, including deferred ones. `create.py` counts deterministic findings before apply triage, and `cli/completeness_phases.py:_open_findings_now` includes deterministic and self-consistency findings while keeping conceptual findings outside the repair count. Without an explicit distinction in Architecture and steps 1\u20134 and 6, a detail run can show a new low in the displayed total and still stop for `no_progress`, or an implementation can change which findings influence the stop. Step 5 carries the distinction into split and merge help.",
+      "suggested_action": "State that each loop keeps its existing convergence input and compares that count with its own lowest count, then explain in the guidance where the displayed open total includes findings outside the stall calculation.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "stall-count-population",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "An operator cannot reliably tell which findings must reach a new low to keep each loop running."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "f747f947b65c71836f90373ed2e3ab4c7e15852f412370f8aa652eb5d23a5720",
+      "detail_bundle_digest": "20af32e3388f8d09e0a93e3e16d4cf992f9d9bb3e72e399dace05dcee6c87c15",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/01-opt-uncapped-budget-existing.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/02-use-supplied-budget-directly-detail.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/03-carry-supplied-budget-through-create.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/04-update-completeness-repair-loop-show.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 5,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/05-make-new-budget-default-create-detail.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 6,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/iteration-04-uncapped-loops/06-update-live-guides-regenerate-five-cli.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "1221f65582781dbfa19886e96b4f827bc1ec9966df9867c12ce6db897a1e0c07",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 6,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.6,
+    "satellite_ratio": 0.5,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
