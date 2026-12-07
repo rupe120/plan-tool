@@ -286,7 +286,7 @@ def _commit_footprint(
     for path in paths:
         rel = repo_relative(repo_root, path)
         if rel is None:
-            continue
+            continue  # outside the work tree — nothing here to commit
         absolute = repo_root.resolve() / rel
         if exclude_stop and rel == STOP_REQUEST_PATH and (
             absolute.is_symlink() or not absolute.is_dir()

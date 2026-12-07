@@ -1276,7 +1276,11 @@ def cmd_create(args: argparse.Namespace) -> int:
                     "continue the published normalized plan in place",
                 ),
             )
-        _print_next_steps("Next steps:", next_steps)
+        if result.stop_reason is not None:
+            # The stop already printed its own continuation against the plan.
+            end_result["stop_reason"] = result.stop_reason
+        else:
+            _print_next_steps("Next steps:", next_steps)
 
         # The plan is on disk and usable even when the post-write
         # convergence loop aborted on a failed iteration stage -- create's

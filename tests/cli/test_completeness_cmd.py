@@ -13189,6 +13189,11 @@ class TestGracefulCompletenessStop:
         if fail:
             assert rc == 2 and len(calls) == 1
             assert "post-edit plan failed to parse" in payload["halt_reason"]
+            # An iterate halt keeps its own outcome: no stop is reported and the
+            # operator's request stays pending for the next participating run.
+            assert payload["stop_reason"].startswith("halted:")
+            assert payload.get("next_steps") is None
+            assert self._request_path(repo).is_file()
             assert path.read_text() == before
         else:
             assert rc == 0 and len(calls) == 2

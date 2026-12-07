@@ -4368,6 +4368,7 @@ class _CreateFakeResult:
         self.iteration_stage_failure = None
         self.file_backed_route = None
         self.refusal_reason = None
+        self.stop_reason = None
 
 
 class TestCreateIterationIncompleteExitCode:

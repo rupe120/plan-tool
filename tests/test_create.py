@@ -13590,6 +13590,7 @@ class TestResumePromptAndFlag:
             iteration_stage_failure = None
             file_backed_route = None
             refusal_reason = None
+            stop_reason = None
 
         def fake_create_plan(slug, **kwargs):
             captured.update(kwargs)
@@ -13605,6 +13606,41 @@ class TestResumePromptAndFlag:
         rc = cli_module.main(["create", "demo", "--no-resume"])
         assert rc == 0
         assert captured.get("resume") is False
+
+    @pytest.mark.parametrize("stop_reason", [None, "stop_requested"])
+    def test_an_honored_stop_replaces_the_ordinary_next_steps(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, stop_reason,
+    ) -> None:
+        # create already printed its own continuation against the published plan;
+        # the happy-path block (detail, run) would contradict a stopped command.
+        from plan_tool.cli import app as cli_module
+        from plan_tool.cli import context as cli_context
+
+        class _FakeResult:
+            plan_path = tmp_path / "1-demo.md"
+            manifest_path = tmp_path / "m.json"
+            manifest_updated = True
+            provenance = None
+            plan_details_renamed_to = None
+            plan_details_skip_reason = None
+            replaced_archives: list = []
+            replaced_skipped: list = []
+            replaced_manifest_entries: list = []
+            split_proposal = None
+            distilled_seed = None
+            iteration_stage_failure = None
+            file_backed_route = None
+            refusal_reason = None
+
+        _FakeResult.stop_reason = stop_reason
+        monkeypatch.setattr(
+            "plan_tool.cli.authoring.create_plan", lambda slug, **kwargs: _FakeResult(),
+        )
+        monkeypatch.setattr(cli_context, "find_repo_root_from_cwd", lambda: tmp_path)
+        monkeypatch.chdir(tmp_path)
+        assert cli_module.main(["create", "demo"]) == 0
+        output = capsys.readouterr()
+        assert ("Next steps:" in output.out + output.err) is (stop_reason is None)
 
     def test_no_resume_flag_default_is_resume_true(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -13629,6 +13665,7 @@ class TestResumePromptAndFlag:
             iteration_stage_failure = None
             file_backed_route = None
             refusal_reason = None
+            stop_reason = None
 
         def fake_create_plan(slug, **kwargs):
             captured.update(kwargs)

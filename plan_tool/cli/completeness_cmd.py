@@ -487,10 +487,14 @@ def finalize_completeness_run(
     sampled_audit_stage = outcome.audit_stage or sampled_audit_stage
 
     stop_honored = outcome.stop_reason == STOP_REQUESTED
-    if not stop_honored and stop_request is not None and stop_request.observe():
+    if (
+        not stop_honored
+        and stop_request is not None
+        and outcome.early_exit_code is None
+        and stop_request.observe()
+    ):
         stop_honored = True
-        if outcome.early_exit_code is None:
-            outcome.stop_reason = STOP_REQUESTED
+        outcome.stop_reason = STOP_REQUESTED
     purity_requested = getattr(args, "purity", False)
     purity_pending = (
         stop_honored and purity_requested and _has_pending_purity(plan, ctx.repo_root)
@@ -514,10 +518,14 @@ def finalize_completeness_run(
             run_logger.uninstall_call_end_sink()
 
     purity_pending = purity_pending or det.purity_pending
-    if not stop_honored and stop_request is not None and stop_request.observe():
+    if (
+        not stop_honored
+        and stop_request is not None
+        and outcome.early_exit_code is None
+        and stop_request.observe()
+    ):
         stop_honored = True
-        if outcome.early_exit_code is None:
-            outcome.stop_reason = STOP_REQUESTED
+        outcome.stop_reason = STOP_REQUESTED
     evidence_stop_reason = (
         None if outcome.stop_reason == STOP_REQUESTED else outcome.stop_reason
     )

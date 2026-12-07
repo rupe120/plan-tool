@@ -281,7 +281,9 @@ saved, along with the boundary's required writes, pointers, checkpoints, and
 requested commits. A merge whose fold is in progress finishes the first
 merged body. Authoring can leave later bodies, quality work on a saved body,
 or the automatic completeness audit pending. An audit can save evidence
-while still owing sampler passes or requested purity checks.
+while still owing sampler passes or requested purity checks; a purity check
+counts as owed when it did not run in that process, even if a cached verdict
+would let the next run finish it without a model call.
 
 Read the stop summary and the saved plan. Run `plan-tool status my-plan` from
 the intended checkout with the same plan discovery settings. Verify the plan
