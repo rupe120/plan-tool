@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-07 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 1 — Add an opt-in uncapped convergence budget
 
 <!-- plan-tool:detail-format-version: 1 -->

@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-07 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 3 — Honor the supplied budget in create’s repair loop
 
 <!-- plan-tool:detail-format-version: 1 -->
