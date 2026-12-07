@@ -34,7 +34,7 @@ def working_tree_dirty(repo_root: Path) -> bool:
     as dirty so ``--commit`` refuses rather than risk folding unrelated work
     into the commit.
     """
-    paths = changed_paths_excluding_stop_or_none(repo_root)
+    paths = changed_paths_excluding_stop_or_none(repo_root, honor_untracked_config=True)
     return paths is None or bool(paths)
 
 

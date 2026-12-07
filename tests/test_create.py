@@ -13642,6 +13642,48 @@ class TestResumePromptAndFlag:
         output = capsys.readouterr()
         assert ("Next steps:" in output.out + output.err) is (stop_reason is None)
 
+    def test_a_stop_that_ends_in_a_split_proposal_is_recorded_in_the_run_log(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # stderr already said the command stopped; the run log must agree.
+        from plan_tool.cli import app as cli_module
+        from plan_tool.cli import context as cli_context
+        from plan_tool.run_log import RunLogWriter
+
+        class _FakeResult:
+            plan_path = None
+            manifest_path = tmp_path / "m.json"
+            manifest_updated = None
+            provenance = None
+            plan_details_renamed_to = None
+            plan_details_skip_reason = None
+            replaced_archives: list = []
+            replaced_skipped: list = []
+            replaced_manifest_entries: list = []
+            distilled_seed = None
+            iteration_stage_failure = None
+            refusal_reason = None
+            stop_reason = "stop_requested"
+            split_proposal = object()
+            file_backed_route = None
+
+        ended: list[dict] = []
+        run_end = RunLogWriter.run_end
+
+        def record(self, **kwargs):
+            ended.append(kwargs.get("result") or {})
+            return run_end(self, **kwargs)
+
+        monkeypatch.setattr(RunLogWriter, "run_end", record)
+        monkeypatch.setattr(
+            "plan_tool.cli.authoring.create_plan", lambda slug, **kwargs: _FakeResult(),
+        )
+        monkeypatch.setattr("plan_tool.cli.authoring._emit_split_proposal", lambda *a, **k: None)
+        monkeypatch.setattr(cli_context, "find_repo_root_from_cwd", lambda: tmp_path)
+        monkeypatch.chdir(tmp_path)
+        assert cli_module.main(["create", "demo"]) == 0
+        assert ended[-1].get("stop_reason") == "stop_requested"
+
     def test_no_resume_flag_default_is_resume_true(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -13383,6 +13383,30 @@ class TestGracefulCompletenessStop:
         assert any(rec.anchor == "current-gap" for rec in saved.recommendations)
         assert [rec.step_id for rec in saved.recommendations if rec.source == "granularity-split"] == calls
 
+    def test_a_latched_stop_never_makes_a_non_clean_loop_ending_read_clean(
+        self, registered_plan, monkeypatch, capsys,
+    ):
+        # The loop ended on max_iterations, which is not clean-eligible. A request
+        # posted during the purity scan changes how the command terminates, not
+        # the evidence verdict, so the qualified result must not become "clean".
+        from plan_tool.cli import completeness_phases
+
+        run_loop = completeness_phases._run_iterate_convergence_loop
+
+        def ended_on_the_iteration_cap(*args, **kwargs):
+            outcome = run_loop(*args, **kwargs)
+            outcome.stop_reason = "max_iterations"
+            return outcome
+
+        monkeypatch.setattr(
+            completeness_phases, "_run_iterate_convergence_loop", ended_on_the_iteration_cap,
+        )
+        _, _, payload, _, _ = self._stop_during_purity(
+            registered_plan, monkeypatch, capsys, boundary=2, reply=self._DRY_REPLY,
+        )
+        assert payload["stop_reason"] == "stop_requested"
+        assert payload["qualified_result"]["headline"] != "clean"
+
     def test_honored_stop_on_clean_evidence_exits_1_under_fail_on_findings(
         self, registered_plan, monkeypatch, capsys,
     ):

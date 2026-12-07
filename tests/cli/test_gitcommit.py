@@ -1484,3 +1484,26 @@ def test_ordinary_files_under_a_directory_named_stop_are_committed(tmp_path: Pat
     outcome = commit_all(tmp_path, "save ordinary file", [directory])
     assert outcome.rc == 0 and outcome.committed, outcome
     assert _head_files(tmp_path) == [".plan-tool/stop/ordinary"]
+
+
+@pytest.mark.parametrize(
+    ("show_untracked", "expected_dirty"), [(None, True), ("no", False)],
+)
+def test_working_tree_dirty_keeps_honoring_show_untracked_files(
+    tmp_path, show_untracked, expected_dirty,
+):
+    # The clean-tree check replaced a plain `git status`, which honors this
+    # setting; --commit must not start refusing repos that opted out of untracked
+    # noise.
+    import subprocess
+
+    from plan_tool.cli.gitcommit import working_tree_dirty
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    if show_untracked is not None:
+        subprocess.run(
+            ["git", "config", "status.showUntrackedFiles", show_untracked],
+            cwd=tmp_path, check=True,
+        )
+    (tmp_path / "scratch.txt").write_text("untracked\n")
+    assert working_tree_dirty(tmp_path) is expected_dirty

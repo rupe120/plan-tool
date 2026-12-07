@@ -1433,3 +1433,20 @@ def test_manual_resume_guidance_is_plain_text_and_never_double_punctuated(
     from plan_tool.convergence import stop_next_step_bullet
 
     assert stop_next_step_bullet(command, description) == expected
+
+
+def test_a_stop_stays_honored_when_deleting_the_request_file_fails(tmp_path, monkeypatch):
+    # Observed at a boundary, the stop is real work already done: failing to
+    # delete the file disables further stop support but must not un-honor it,
+    # or the parent reports an ordinary finish while the audit says it stopped.
+    path = tmp_path / ".plan-tool" / "stop"
+    stop = StopRequest.start(tmp_path, eligible=True)
+    path.touch()
+    assert stop.observe()
+
+    def denied(self):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(type(path), "unlink", denied)
+    assert stop.consume() == "stop_requested"
+    assert stop.consumed

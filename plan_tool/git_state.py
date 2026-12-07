@@ -54,13 +54,17 @@ def changed_paths_excluding_stop_or_none(
     *,
     exclude_stop: bool | None = None,
     ignore_submodules: Optional[Literal["untracked", "dirty", "all"]] = None,
+    honor_untracked_config: bool = False,
 ) -> set[str] | None:
     """Read both sides of changes, omitting only an eligible stop request."""
     if exclude_stop is None:
         exclude_stop = stop_path_untracked_or_none(repo_root)
         if exclude_stop is None:
             return None
-    records = status_records_or_none(repo_root, ignore_submodules=ignore_submodules)
+    records = status_records_or_none(
+        repo_root, ignore_submodules=ignore_submodules,
+        honor_untracked_config=honor_untracked_config,
+    )
     if records is None:
         return None
     return {
@@ -97,14 +101,28 @@ def status_records_or_none(
     repo_root: Path,
     *,
     ignore_submodules: Optional[Literal["untracked", "dirty", "all"]] = None,
+    honor_untracked_config: bool = False,
 ) -> Optional[list[tuple[str, Optional[str]]]]:
     """``(path, origin)`` per ``git status`` record (``origin`` set only for a
     rename/copy), or ``None`` when git can't be read. ``ignore_submodules`` is
     git's ``--ignore-submodules`` value (``"untracked"``, ``"dirty"``, ``"all"``)."""
     extra = [f"--ignore-submodules={ignore_submodules}"] if ignore_submodules else []
+    untracked = "all"
+    if honor_untracked_config:
+        # A caller replacing a plain ``git status`` keeps ``status.showUntrackedFiles=no``.
+        try:
+            shown = subprocess.run(
+                ["git", "config", "--get", "status.showUntrackedFiles"],
+                cwd=str(repo_root), stdin=subprocess.DEVNULL,
+                capture_output=True, text=True,
+            ).stdout.strip().lower()
+        except (FileNotFoundError, PermissionError, OSError):
+            return None
+        if shown == "no":
+            untracked = "no"
     try:
         proc = subprocess.run(
-            ["git", "status", "--porcelain", "-z", "--untracked-files=all", *extra],
+            ["git", "status", "--porcelain", "-z", f"--untracked-files={untracked}", *extra],
             cwd=str(repo_root),
             stdin=subprocess.DEVNULL,
             capture_output=True,

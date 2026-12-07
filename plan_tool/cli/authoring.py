@@ -1120,6 +1120,8 @@ def cmd_create(args: argparse.Namespace) -> int:
                 repo_root=repo_root,
                 yes=args.yes,
             )
+            if result.stop_reason is not None:
+                end_result["stop_reason"] = result.stop_reason
             rc = 0
             outcome = "ok"
             return 0

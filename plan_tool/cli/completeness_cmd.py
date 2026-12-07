@@ -486,6 +486,9 @@ def finalize_completeness_run(
     )
     sampled_audit_stage = outcome.audit_stage or sampled_audit_stage
 
+    # The loop's own reason decides the evidence verdict; a latched request
+    # below changes only the command's termination, never that verdict.
+    loop_stop_reason = outcome.stop_reason
     stop_honored = outcome.stop_reason == STOP_REQUESTED
     if (
         not stop_honored
@@ -527,7 +530,7 @@ def finalize_completeness_run(
         stop_honored = True
         outcome.stop_reason = STOP_REQUESTED
     evidence_stop_reason = (
-        None if outcome.stop_reason == STOP_REQUESTED else outcome.stop_reason
+        None if loop_stop_reason == STOP_REQUESTED else loop_stop_reason
     )
 
     _noniter_budget: dict = {}
