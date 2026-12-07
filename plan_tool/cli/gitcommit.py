@@ -162,13 +162,14 @@ def warn_recommended_paths_ignored(repo_root: Path, emit) -> None:
 
 
 def _git_literal(
-    repo_root: Path, *args: str
+    repo_root: Path, *args: str, input: "str | None" = None
 ) -> "subprocess.CompletedProcess[str]":
     """Run git with literal pathspecs so ``*`` / ``?`` in a name match only itself."""
     return subprocess.run(
         ["git", *args],
         cwd=repo_root,
-        stdin=subprocess.DEVNULL,
+        input=input,
+        stdin=None if input is not None else subprocess.DEVNULL,
         capture_output=True,
         text=True,
         errors="surrogateescape",
@@ -276,16 +277,6 @@ def _commit_footprint(
     if exclude_stop is None:
         return CommitOutcome(1, "could not read git state for the commit footprint", False)
 
-    def pathspecs(group: Sequence[str]) -> list[str]:
-        specs = [f":(literal){entry}" for entry in group]
-        if exclude_stop:
-            # A glob with a character class matches only the entry, even if
-            # a directory with ordinary files occupies that name.
-            specs.append(
-                f":(top,exclude,glob){STOP_REQUEST_PATH[:-1]}[{STOP_REQUEST_PATH[-1]}]"
-            )
-        return specs
-
     nothing = CommitOutcome(
         0, "nothing changed in the footprint; no commit made", False
     )
@@ -332,22 +323,28 @@ def _commit_footprint(
     # files would otherwise exceed the argv length limit.
     for mode, group in (("-A", stage_all), ("-u", stage_tracked)):
         if group:
-            add = subprocess.run(
-                ["git", "add", mode, "--pathspec-from-file=-", "--pathspec-file-nul"],
-                cwd=repo_root, input="\0".join(pathspecs(group)),
-                capture_output=True, text=True, errors="surrogateescape",
+            add = _git_literal(
+                repo_root, "add", mode,
+                "--pathspec-from-file=-", "--pathspec-file-nul",
+                input="\0".join(group),
             )
             if add.returncode != 0:
                 return CommitOutcome(add.returncode, add.stderr.strip(), False)
+
+    # An eligible request is operator input: unstage it, so no selection or
+    # commit below can hold it. A directory occupying the name is ordinary content.
+    stop_absolute = repo_root.resolve() / STOP_REQUEST_PATH
+    if exclude_stop and (stop_absolute.is_symlink() or not stop_absolute.is_dir()):
+        unstage = _git_literal(repo_root, "reset", "-q", "--", STOP_REQUEST_PATH)
+        if unstage.returncode != 0:
+            return CommitOutcome(unstage.returncode, unstage.stderr.strip(), False)
 
     # Only entries with a staged change: an entry git knows nothing about
     # (empty directory, only ignored files) would fail ``commit -- <pathspec>``.
     changed: list[str] = []
     for entry in entries:
-        diff = subprocess.run(
-            ["git", "diff", "--cached", "--name-only", "--", *pathspecs([entry])],
-            cwd=repo_root, stdin=subprocess.DEVNULL,
-            capture_output=True, text=True, errors="surrogateescape",
+        diff = _git_literal(
+            repo_root, "diff", "--cached", "--name-only", "--", entry
         )
         if diff.returncode != 0:  # unreadable index never reads as "no change"
             return CommitOutcome(diff.returncode, diff.stderr.strip(), False)
@@ -362,7 +359,7 @@ def _commit_footprint(
         ["git", "commit", "-m", subject,
          "--pathspec-from-file=-", "--pathspec-file-nul"],
         cwd=repo_root,
-        input="\0".join(pathspecs(changed)),
+        input="\0".join(f":(literal){entry}" for entry in changed),
         capture_output=True,
         text=True,
         errors="surrogateescape",
