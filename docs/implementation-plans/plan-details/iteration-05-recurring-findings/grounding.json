@@ -1,7 +1,7 @@
 {
   "plan_slug": "iteration-05-recurring-findings",
-  "grounded_at": "2026-12-07T16:58:10Z",
-  "plan_fingerprint": "82a266f5ee4cf91d6e51b5f829f4dca0325f90868e96156689f1cfeef3b289c9",
+  "grounded_at": "2026-12-07T17:05:34Z",
+  "plan_fingerprint": "1d9b6d0a5878c8f8ce4ebbc5ac64aa1bcf2b177d39e0c02514530e88571d242a",
   "code_fingerprint": {
     "docs/how-to/pipeline/audit.md": "b72e601b63efe29fd2f89970ab2dad2d7178122d06340869420892db5e4d0088",
     "plan_tool/cli/completeness_phases.py": "e8b948828722d74717657d58be91a50b5f6078419cdd6c4f8e786701b045f1d5",
@@ -9,6 +9,11 @@
     "tests/cli/test_completeness_cmd.py": "ea13e805a46707ec8ffe4093b99c1a21a0434d93c764a6461cf1c9edc7a5a080",
     "tests/test_convergence_diagnosis.py": "6ea163dceccc10d4d1592ce7f70bc8429fec20bbe88729e7fbe021b6d4218575"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "20fc836976018c861774d1dd6563e122bbb251fc8701b410a202707eabb4e4f4",
+    "2": "effffb4b83e124884a496a2fc2e23288b2b7ebfd0a4b66d49bc321f79e8ae889",
+    "3": "144fd25e255e56d075b0be59f1a947ea3b108f8f4ad4f205f235d3b4c67effd6",
+    "4": "5a1c31919ac6a1fba8483dfd792a180ec63aa630a9d265c4c39d92dc5c9afdaa"
+  },
   "schema_version": 1
 }
