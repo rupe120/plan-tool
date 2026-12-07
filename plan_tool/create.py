@@ -22,6 +22,7 @@ import hashlib
 import re
 from bisect import bisect_right
 import select
+import shlex
 import shutil
 import sys
 import time
@@ -96,6 +97,7 @@ from plan_tool.scope_fence import (
 from plan_tool.runner_detect import qualify_uv_pytest_command
 from plan_tool.shell import (
     claude_invoke,
+    stop_aware_batch_retry,
     suppress_prompt_budget_backstop,
 )
 from plan_tool.style import BOLD, BOLD_RED, DIM, color_enabled, paint, tool, warn
@@ -117,12 +119,15 @@ from plan_tool.model_response_sidecar import (
     store_model_response_sidecar,
 )
 from plan_tool.convergence import (
+    STOP_REQUESTED,
     ConvergenceState,
     IterativeBudget,
+    StopRequest,
     finding_set_delta,
     loop_resume_command,
     record_iteration,
     should_continue,
+    stop_continuation,
     touch,
 )
 from plan_tool.lessons import LessonsBundle, load_lessons, render_lessons_block
@@ -131,7 +136,17 @@ from plan_tool.distill_thresholds import (
     DISTILL_SKIP_BELOW_BYTES,
 )
 from plan_tool.detail_artifacts import DetailFormatError
-from plan_tool.locator import _controlling_git_repo, default_manifest_path
+from plan_tool.git_state import stop_path_untracked_or_none
+from plan_tool.locator import (
+    ManifestError,
+    PlansCheckoutError,
+    _controlling_git_repo,
+    build_plan_tool_context,
+    default_manifest_path,
+    require_explicit_plans_checkout,
+    resolve_plan_for_context,
+    resolve_registered_plan,
+)
 from plan_tool.parser import (
     BodySection,
     ParseError,
@@ -912,6 +927,7 @@ class CreateResult:
     route_checkpoint_name: Optional[str] = None
     # The preparation explanation for the ``refused`` route only.
     refusal_reason: Optional[str] = None
+    stop_reason: Optional[str] = None
 
 
 @dataclass
@@ -1002,6 +1018,7 @@ class _CreatePlanConvergence:
     plan_fingerprint: str
     preserve_selected_roadmap_references: bool
     roadmap_citation_block: str = ""
+    stop_request: StopRequest | None = None
 
 
 @dataclass(frozen=True)
@@ -11045,6 +11062,8 @@ def _converge_create_plan(
         file_to_step=_file_to_step,
     ) as _iter_lock:
             while True:
+                if convergence.stop_request is not None and convergence.stop_request.observe():
+                    return STOP_REQUESTED
                 cont, reason = should_continue(state)
                 if not cont:
                     if budget.enabled:
@@ -11681,6 +11700,14 @@ def _converge_create_plan(
                 )
                 record_iteration(state, (r.id for r in current_findings))
 
+    if (
+        stage_failure is None
+        and not drift_halted
+        and not parse_halted
+        and convergence.stop_request is not None
+        and convergence.stop_request.observe()
+    ):
+        return STOP_REQUESTED
     return stage_failure
 
 
@@ -11845,6 +11872,44 @@ def _finalize_create_plan(
         iteration_stage_failure=iteration_stage_failure,
         file_backed_route=prepared.file_backed_route,
         route_checkpoint_name=prepared.route_checkpoint_name,
+    )
+
+
+def _create_stop_continuation(
+    plan_path: Path,
+    manifest_path: Path,
+    repo_root: Path,
+    checkout: Path,
+    slug: str,
+    budget: IterativeBudget,
+) -> str:
+    base = None
+    manifest_path = manifest_path.resolve()
+    try:
+        context = build_plan_tool_context(
+            manifest_path=manifest_path,
+            repo_root_override=repo_root.resolve(),
+        )
+        selected = resolve_plan_for_context(context, slug)
+        if context.plans_dir is None:
+            resolve_registered_plan(context.entries, slug, require_unique=True)
+            location = ("--manifest", str(manifest_path))
+        else:
+            require_explicit_plans_checkout(context.plans_dir, context.repo_root)
+            location = ("--plans-dir", str(context.plans_dir))
+        if (
+            selected.resolve() == plan_path.resolve()
+            and (_controlling_git_repo(selected) or context.repo_root) == checkout
+        ):
+            base = shlex.join([
+                "plan-tool", "--repo-root", str(context.repo_root), *location,
+                "completeness-audit", slug,
+            ])
+    except (ManifestError, OSError, PlansCheckoutError, ValueError):
+        pass
+    return stop_continuation(
+        plan_path, checkout, "completeness-audit --iterate", budget,
+        safe_base=base, loop_flags="--iterate",
     )
 
 
@@ -12017,58 +12082,88 @@ def create_plan(
     at the gate regardless of backend quality. Plans written this way
     carry ``_(TODO)_`` sections by design; nothing user-facing sets it.
     """
-    prepared_or_split = _prepare_create_plan(
-        slug,
-        repo_root=repo_root,
-        output_dir_override=output_dir_override,
-        manifest_path=manifest_path,
-        from_description=from_description,
-        from_existing_path=from_existing_path,
-        tracked_seed_location=tracked_seed_location,
-        seed_body=seed_body,
-        input_fn=input_fn,
-        claude_invoker=claude_invoker,
-        foundational_invoker=foundational_invoker,
-        capture_scenarios=capture_scenarios,
-        arm=arm,
-        replace_on_collision=replace_on_collision,
-        yes=yes,
-        interactive=interactive,
-        resume=resume,
-        budget=budget,
-        synthesize_body=synthesize_body,
-        offer_intents=offer_intents,
-        allow_placeholder_body=allow_placeholder_body,
-        fetch_docs=fetch_docs,
-        distill=distill,
-        run_logger=run_logger,
-    )
-    if isinstance(prepared_or_split, CreateResult):
-        if prepared_or_split.file_backed_route is not None:
-            lifecycle = file_backed_route_lifecycle(
-                prepared_or_split.file_backed_route,
-                source_identity=from_existing_path,
-                finalization_complete=True,
-                normalized_payload=prepared_or_split.distilled_seed,
-            )
-            _apply_file_backed_checkpoint_lifecycle(
-                slug=slug,
-                repo_root=repo_root,
-                lifecycle=lifecycle,
-                route_checkpoint_name=prepared_or_split.route_checkpoint_name,
-                run_logger=run_logger,
-            )
-        _record_selected_file_backed_route(prepared_or_split, run_logger)
-        return prepared_or_split
+    with ExitStack() as locks:
+        held = None
 
-    prepared = prepared_or_split
-    with ExitStack() as publication_locks:
         def lock_checkout(checkout: Path) -> RepoMutationLock:
-            return publication_locks.enter_context(repo_mutation_lock(checkout, command="create"))
+            if held is not None and held.repo_root == checkout:
+                return held
+            if lock_repo_root is not None:
+                return lock_repo_root(checkout)
+            lock = locks.enter_context(repo_mutation_lock(checkout, command="create"))
+            assert lock is not None
+            return lock
 
+        stop_request = None
+        if budget.enabled:
+            checkout = _controlling_git_repo(repo_root)
+            request_root = checkout or repo_root.resolve()
+            held = lock_checkout(request_root)
+            if (
+                held.path.resolve() != mutation_lock_path(request_root).resolve()
+                or (checkout is not None and not held.uses_git_marker)
+            ):
+                raise CreateError(f"create requires the mutation lock for {request_root}")
+            eligible = True if checkout is None else stop_path_untracked_or_none(checkout)
+            if eligible is None:
+                warn(f"graceful stop disabled in {request_root}: could not verify Git eligibility")
+            else:
+                stop_request = StopRequest.start(request_root, eligible=eligible)
+                if eligible and checkout is not None:
+                    locks.enter_context(stop_aware_batch_retry())
+
+        prepared_or_split = _prepare_create_plan(
+            slug,
+            repo_root=repo_root,
+            output_dir_override=output_dir_override,
+            manifest_path=manifest_path,
+            from_description=from_description,
+            from_existing_path=from_existing_path,
+            tracked_seed_location=tracked_seed_location,
+            seed_body=seed_body,
+            input_fn=input_fn,
+            claude_invoker=claude_invoker,
+            foundational_invoker=foundational_invoker,
+            capture_scenarios=capture_scenarios,
+            arm=arm,
+            replace_on_collision=replace_on_collision,
+            yes=yes,
+            interactive=interactive,
+            resume=resume,
+            budget=budget,
+            synthesize_body=synthesize_body,
+            offer_intents=offer_intents,
+            allow_placeholder_body=allow_placeholder_body,
+            fetch_docs=fetch_docs,
+            distill=distill,
+            run_logger=run_logger,
+        )
+        if isinstance(prepared_or_split, CreateResult):
+            if prepared_or_split.file_backed_route is not None:
+                lifecycle = file_backed_route_lifecycle(
+                    prepared_or_split.file_backed_route,
+                    source_identity=from_existing_path,
+                    finalization_complete=True,
+                    normalized_payload=prepared_or_split.distilled_seed,
+                )
+                _apply_file_backed_checkpoint_lifecycle(
+                    slug=slug,
+                    repo_root=repo_root,
+                    lifecycle=lifecycle,
+                    route_checkpoint_name=prepared_or_split.route_checkpoint_name,
+                    run_logger=run_logger,
+                )
+            _record_selected_file_backed_route(prepared_or_split, run_logger)
+            if stop_request is not None and prepared_or_split.split_proposal is not None:
+                prepared_or_split.stop_reason = stop_request.consume()
+                if prepared_or_split.stop_reason:
+                    print(f"create stopped: {prepared_or_split.stop_reason}", file=sys.stderr)
+            return prepared_or_split
+
+        prepared = prepared_or_split
         published = _publish_create_plan(
             slug, prepared=prepared, repo_root=repo_root,
-            lock_repo_root=lock_repo_root or lock_checkout,
+            lock_repo_root=lock_checkout,
         )
 
         def restore_protected_evidence_after_failure() -> None:
@@ -12087,7 +12182,7 @@ def create_plan(
 
         try:
             if prepared.direct_source_authority is None:
-                iteration_stage_failure = _converge_create_plan(
+                iteration_outcome = _converge_create_plan(
                     _CreatePlanConvergence(
                         plan_path=published.plan_path,
                         repo_root=repo_root,
@@ -12109,13 +12204,17 @@ def create_plan(
                         skip_prose_reproposal=skip_prose_reproposal,
                         run_logger=run_logger,
                         plan_fingerprint=published.plan_fingerprint,
+                        stop_request=stop_request,
                         preserve_selected_roadmap_references=bool(
                             prepared.roadmap_research_targets
                         ),
                     )
                 )
             else:
-                iteration_stage_failure = None
+                iteration_outcome = None
+            iteration_stage_failure = (
+                None if iteration_outcome == STOP_REQUESTED else iteration_outcome
+            )
             result = _finalize_create_plan(
                 slug,
                 prepared=prepared,
@@ -12126,6 +12225,19 @@ def create_plan(
                 run_logger=run_logger,
             )
             _record_selected_file_backed_route(result, run_logger)
+            if stop_request is not None and (
+                iteration_outcome == STOP_REQUESTED or prepared.direct_source_authority is not None
+            ):
+                result.stop_reason = stop_request.consume()
+                if result.stop_reason:
+                    print(f"create stopped: {result.stop_reason}", file=sys.stderr)
+                    print(
+                        _create_stop_continuation(
+                            published.plan_path, prepared.manifest_path, repo_root,
+                            request_root, slug, budget,
+                        ),
+                        file=sys.stderr,
+                    )
             return result
         except KeyboardInterrupt:
             restore_protected_evidence_after_failure()

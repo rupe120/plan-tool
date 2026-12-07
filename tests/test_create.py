@@ -25830,3 +25830,298 @@ class TestCreateModelFailureReceipts:
         healthy_outcome, _, _ = _run_site(site, healthy)
         broken_outcome, _, _ = _run_site(site, broken)
         assert broken_outcome == healthy_outcome
+
+
+@pytest.mark.integration
+class TestCreateGracefulStop:
+    @pytest.fixture
+    def checkout(self, tmp_path, monkeypatch):
+        import subprocess
+
+        root = tmp_path.resolve()
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        monkeypatch.chdir(root)
+        monkeypatch.delenv("PLAN_TOOL_PLANS_DIR", raising=False)
+        monkeypatch.delenv("PLAN_TOOL_BACKEND", raising=False)
+        (root / ".plan-tool").mkdir(exist_ok=True)
+        return root
+
+    def test_headless_create_announces_under_checkout_lock_and_keeps_published_plan(
+        self, checkout, monkeypatch, capsys,
+    ):
+        from plan_tool.cli.app import main
+        from plan_tool.repo_lock import mutation_lock_path
+
+        project = checkout / "nested project"
+        project.mkdir()
+        manifest = project / ".plan-tool" / "plans.json"
+        request = checkout / ".plan-tool" / "stop"
+        announcement = f"Graceful stop request path: {request}"
+        monkeypatch.setattr(
+            create_module, "collect_deterministic_findings", lambda *a, **kw: [_rec("A")],
+        )
+        monkeypatch.setattr(
+            create_module, "apply_finding", lambda *a, **kw: pytest.fail("extra round"),
+        )
+        seen = []
+
+        def invoke(prompt):
+            if not seen:
+                assert mutation_lock_path(checkout).is_file()
+                assert announcement in capsys.readouterr().err
+                request.touch()
+                seen.append(prompt)
+            return _stdout_for_prompt(prompt)
+
+        _patch_shell_to_fake_claude(monkeypatch, invoke)
+        assert main([
+            "--backend", "claude", "--repo-root", str(project),
+            "create", "demo", "--from", "Build a thing", "--no-distill",
+            "--no-fetch-docs", "--yes",
+        ]) == 0
+        assert seen
+        stderr = capsys.readouterr().err
+        assert announcement not in stderr
+        assert "stop_requested" in stderr
+        assert not request.exists()
+        assert not mutation_lock_path(checkout).exists()
+        (relative_path,) = json.loads(manifest.read_text())["plans"]
+        plan_path = project / relative_path
+        assert parse_plan(plan_path).steps
+        assert not list(create_module.checkpoint_dir(project, "demo").glob("*.json"))
+        self._assert_audit_selects(stderr, plan_path, project)
+
+    @staticmethod
+    def _assert_audit_selects(stderr, plan_path, project):
+        import shlex
+
+        from plan_tool.cli.app import build_parser
+        from plan_tool.locator import build_plan_tool_context, resolve_plan_for_context
+
+        (command,) = [line for line in stderr.splitlines() if line.startswith("plan-tool ")]
+        args = build_parser().parse_args(shlex.split(command)[1:])
+        assert args.command == "completeness-audit"
+        assert args.iterate
+        context = build_plan_tool_context(
+            args.plans_dir, manifest_path=args.manifest, repo_root_override=args.repo_root,
+        )
+        assert context.repo_root == project
+        assert resolve_plan_for_context(context, args.name).resolve() == plan_path.resolve()
+
+    def test_omitted_slug_request_before_announcement_is_stale(
+        self, checkout, monkeypatch, capsys,
+    ):
+        from plan_tool.cli.app import main
+
+        request = checkout / ".plan-tool" / "stop"
+        seen = []
+
+        def suggest(_prompt):
+            assert "Graceful stop request path" not in capsys.readouterr().err
+            request.touch()
+            return '{"slug":"demo"}'
+
+        def invoke(prompt):
+            seen.append(prompt)
+            assert not request.exists()
+            return _stdout_for_prompt(prompt)
+
+        monkeypatch.setattr("plan_tool.cli.authoring.shell_claude_invoker", suggest)
+        monkeypatch.setattr(create_module, "collect_deterministic_findings", lambda *a, **kw: [])
+        _patch_shell_to_fake_claude(monkeypatch, invoke)
+        assert main([
+            "--backend", "claude", "create", "--from", "Build a thing",
+            "--no-distill", "--no-fetch-docs", "--yes",
+        ]) == 0
+        assert seen
+        stderr = capsys.readouterr().err
+        assert stderr.count("Graceful stop request path") == 1
+        assert "stop_requested" not in stderr
+        assert not request.exists()
+
+    def test_create_stop_keeps_completed_round_and_takes_precedence_over_natural_stop(
+        self, checkout, monkeypatch, capsys,
+    ):
+        self._run_stopped_round(checkout, monkeypatch, capsys, fail_save=False)
+
+    def test_create_failure_with_pending_request_keeps_failure_outcome(
+        self, checkout, monkeypatch, capsys,
+    ):
+        self._run_stopped_round(checkout, monkeypatch, capsys, fail_save=True)
+
+    def _run_stopped_round(self, checkout, monkeypatch, capsys, *, fail_save):
+        request = checkout / ".plan-tool" / "stop"
+        counter = {"n": 0}
+        findings = iter([[_rec("A")], []])
+        write_plan = create_module.write_plan
+        saved = []
+        round_started = False
+
+        def collect(*args, **kwargs):
+            return next(findings)
+
+        def apply(*args, **kwargs):
+            nonlocal round_started
+            round_started = True
+            request.touch()
+            return _stub_apply_result()
+
+        def save(path, plan, *args, **kwargs):
+            if not round_started:
+                return write_plan(path, plan, *args, **kwargs)
+            assert request.exists()
+            if fail_save:
+                raise OSError("round save failed")
+            saved.append(path)
+            plan.steps[0].intent = "Keep the completed round"
+            return write_plan(path, plan, *args, **kwargs)
+
+        monkeypatch.setattr(create_module, "collect_deterministic_findings", collect)
+        monkeypatch.setattr(create_module, "apply_finding", apply)
+        monkeypatch.setattr(create_module, "write_plan", save)
+
+        def create():
+            return create_plan(
+                "demo", repo_root=checkout, from_description="Build a thing",
+                yes=True, claude_invoker=_iter_invoker(counter),
+                skip_prose_reproposal=False, fetch_docs=False,
+                budget=_IterativeBudget(enabled=True, max_iterations=3),
+            )
+
+        if fail_save:
+            with pytest.raises(CreateError, match="round save failed"):
+                create()
+            assert request.exists()
+            assert "stop_requested" not in capsys.readouterr().err
+            return
+        result = create()
+        assert saved == [result.plan_path]
+        assert parse_plan(result.plan_path).steps[0].intent == "Keep the completed round"
+        assert result.stop_reason == "stop_requested"
+        assert result.iteration_stage_failure is None
+        assert not request.exists()
+        stderr = capsys.readouterr().err
+        assert "stopped: converged" not in stderr
+        self._assert_audit_selects(stderr, result.plan_path, checkout)
+
+    def test_direct_source_create_honors_stop_without_entering_convergence(
+        self, checkout, monkeypatch, capsys,
+    ):
+        _patch_direct_route_metadata(monkeypatch)
+        request = checkout / ".plan-tool" / "stop"
+        source = checkout / "source.md"
+        source.write_text(_direct_ready_file_source(
+            steps="## Steps\n\n### 1. Preserve source authority\n"
+        ))
+
+        def assess(*args, **kwargs):
+            request.touch()
+            return DirectSplitAssessment()
+
+        monkeypatch.setattr(create_module, "assess_direct_source_split_from_claude", assess)
+        monkeypatch.setattr(
+            create_module, "_converge_create_plan", lambda *a: pytest.fail("direct route"),
+        )
+        result = create_plan(
+            "demo", repo_root=checkout, from_description=source.read_text(),
+            from_existing_path=source, yes=True, offer_intents=False,
+            budget=_IterativeBudget(enabled=True),
+            claude_invoker=lambda _: pytest.fail("unexpected model call"),
+        )
+        assert result.file_backed_route is FileBackedSourceRoute.DIRECT
+        assert result.manifest_updated
+        assert result.stop_reason == "stop_requested"
+        assert not request.exists()
+        self._assert_audit_selects(capsys.readouterr().err, result.plan_path, checkout)
+
+    @pytest.mark.parametrize("direct", [True, False])
+    def test_create_stop_after_classification_keeps_split_guidance(
+        self, checkout, monkeypatch, capsys, direct,
+    ):
+        from plan_tool.cli.app import main
+
+        request = checkout / ".plan-tool" / "stop"
+        source = checkout / "source.md"
+        source.write_text(
+            _direct_ready_file_source() if direct else
+            "Two independent efforts.\n\n## References\n\nSource evidence.\n" + NONE_GUARDRAILS
+        )
+        entries = [
+            create_module.SplitProposalEntry("One", "one", "First."),
+            create_module.SplitProposalEntry("Two", "two", "Second."),
+        ]
+
+        def classify(*args, **kwargs):
+            request.touch()
+            if direct:
+                return DirectSplitAssessment(split=entries)
+            return create_module.DistillOutcome.split_proposal(entries)
+
+        monkeypatch.setattr(
+            create_module,
+            "assess_direct_source_split_from_claude" if direct else "propose_distilled_seed_from_claude",
+            classify,
+        )
+        assert main([
+            "create", "demo", "--from-existing", str(source),
+            "--output-dir", str(checkout / "plans"), "--yes",
+        ]) == 0
+        output = capsys.readouterr()
+        assert "stop_requested" in output.err
+        assert "completeness-audit" not in output.err
+        assert "no plan created" in output.out
+        assert "carve" in output.out.lower()
+        assert not request.exists()
+        assert not (checkout / ".plan-tool" / "plans.json").exists()
+        assert (checkout / "plans" / "demo-split-proposal.md").is_file()
+
+    def test_create_stop_with_ambiguous_audit_target_gives_manual_guidance(
+        self, checkout, monkeypatch, capsys,
+    ):
+        request = checkout / ".plan-tool" / "stop"
+        finalize = create_module._finalize_create_plan
+
+        def author(prompt):
+            request.touch()
+            return _stdout_for_prompt(prompt)
+
+        def finalize_with_duplicate(*args, **kwargs):
+            result = finalize(*args, **kwargs)
+            duplicate = checkout / "other plans" / result.plan_path.name
+            duplicate.parent.mkdir()
+            duplicate.write_text(result.plan_path.read_text())
+            create_module.append_to_manifest(result.manifest_path, checkout, duplicate)
+            return result
+
+        monkeypatch.setattr(create_module, "_finalize_create_plan", finalize_with_duplicate)
+        result = create_plan(
+            "demo", repo_root=checkout, from_description="Build a thing",
+            yes=True, claude_invoker=author, fetch_docs=False,
+            budget=_IterativeBudget(enabled=True),
+        )
+        stderr = capsys.readouterr().err
+        assert result.stop_reason == "stop_requested"
+        assert f"Resume manually in {checkout} for plan {result.plan_path}." in stderr
+        assert "Pending work: completeness-audit --iterate" in stderr
+        assert not any(line.startswith("plan-tool ") for line in stderr.splitlines())
+
+    def test_nonparticipating_create_modes_leave_stop_request_untouched(
+        self, checkout, monkeypatch, capsys,
+    ):
+        from plan_tool.cli.app import main
+
+        request = checkout / ".plan-tool" / "stop"
+        request.write_text("pending")
+        _patch_shell_to_fake_claude(monkeypatch, _stdout_for_prompt)
+        assert main([
+            "--backend", "claude", "create", "demo", "--from", "Build a thing",
+            "--no-iterate", "--no-distill", "--no-fetch-docs", "--yes",
+        ]) == 0
+        assert request.read_text() == "pending"
+        (plan_path,) = list(checkout.glob("docs/implementation-plans/*-demo.md"))
+        archive = plan_path.parent / "archive"
+        archive.mkdir(exist_ok=True)
+        (archive / "2-demo.replaced.md").write_text(plan_path.read_text())
+        assert main(["create", "demo", "--reprocess"]) == 0
+        assert request.read_text() == "pending"
+        assert "Graceful stop request path" not in capsys.readouterr().err
