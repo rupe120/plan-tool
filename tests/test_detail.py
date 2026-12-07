@@ -15795,7 +15795,10 @@ class TestMergeSteps:
         assert plan.step_by_id(3).detail == "plan-details/merge/03-wire-cli.md"
         assert (ddir / "03-add-feature.md").exists()
         assert (ddir / "03-wire-cli.md").exists()
-        assert not (ddir / "archive").exists()
+        # Only the body at the merged step's own path is retired: left there, the
+        # next `detail` run would adopt one member's body as the whole step's.
+        assert not (ddir / "02-build-core.md").exists()
+        assert len(list((ddir / "archive").glob("02-build-core*.md"))) == 1
 
     def test_merged_step_keeps_a_unanimous_member_intent(
         self, tmp_path: Path
@@ -16137,7 +16140,7 @@ class TestMergeBridge:
         )
         assert res.outcome == "invalid"
         assert res.merge_result is None
-        assert res.apply_error is None
+        assert res.apply_error == "fold blew up before any write"
         assert plan_path.read_text(encoding="utf-8") == before
 
     def test_merge_bridge_os_error_after_fold_stays_applied(
@@ -17386,3 +17389,181 @@ def test_a_split_archives_one_body_once_however_its_pointer_is_spelled(tmp_path:
 
     assert not (folder / "01-mixed-step.md").exists()
     assert len(list((folder / "archive").iterdir())) == 1
+
+
+def test_an_interrupted_merge_never_leaves_a_member_body_to_be_adopted(tmp_path: Path) -> None:
+    # The fold is published before the combined body is authored. A member's body
+    # left at the survivor's canonical path became the merged step's on the next
+    # `detail` run.
+    plan_path = _build_merge_plan(tmp_path)
+    for step_id in (2, 3):
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=step_id, force=False,
+            invoker=lambda _p, s=step_id: _GOOD_BODY + f"\nMEMBER {s}\n",
+            prompt_fn=lambda _m: "n",
+        )
+
+    def interrupt(_prompt: str) -> str:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path,
+                    invoker=interrupt, prompt_fn=lambda _m: "n")
+    generate_detail(
+        plan_path, repo_root=tmp_path, step_id=2, force=False,
+        invoker=lambda _p: _GOOD_BODY + "\nMERGED FRESH\n", prompt_fn=lambda _m: "n",
+    )
+
+    body = (tmp_path / parse_plan(plan_path).step_by_id(2).detail).read_text()
+    assert "MERGED FRESH" in body and "MEMBER" not in body
+    kept = "".join(p.read_text() for p in (tmp_path / "plan-details").rglob("*.md"))
+    assert "MEMBER 2" in kept and "MEMBER 3" in kept  # neither member's text is lost
+
+
+_NO_FILES_PLAN = """---
+title: Checkpoint
+status: planning
+priority: medium
+steps:
+- id: 1
+  title: Mixed step
+- id: 2
+  title: Follow-up
+  depends_on: [1]
+---
+
+# Checkpoint
+"""
+
+
+@pytest.mark.parametrize("restructure", ["split", "merge"])
+def test_a_restructure_discards_the_cached_body_a_replacement_could_replay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, restructure: str,
+) -> None:
+    # A failed frontmatter update leaves the step's checkpoint. With no files the
+    # replacement keeping id and title hashes the same and replayed the old body.
+    from plan_tool import detail as detail_module
+
+    plan_path = tmp_path / "3-checkpoint.md"
+    plan_path.write_text(_NO_FILES_PLAN, encoding="utf-8")
+    real_update = detail_module.update_step_detail_field
+
+    def refuse(*_args, **_kwargs):
+        raise DetailError("simulated frontmatter failure")
+
+    monkeypatch.setattr(detail_module, "update_step_detail_field", refuse)
+    generate_detail(
+        plan_path, repo_root=tmp_path, step_id=1, force=False,
+        invoker=lambda _p: _GOOD_BODY + "\nORIGINAL\n", prompt_fn=lambda _m: "n",
+    )
+    monkeypatch.setattr(detail_module, "update_step_detail_field", real_update)
+    assert list(tmp_path.rglob("detail-step-01.json"))
+
+    if restructure == "split":
+        detail_module.split_step(
+            plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
+            repo_root=tmp_path, author_details=False,
+        )
+    else:
+        detail_module.merge_steps(
+            plan_path, merge_ids=[1, 2], repo_root=tmp_path, author_details=False,
+        )
+
+    assert not list(tmp_path.rglob("detail-step-01.json"))
+    generate_detail(
+        plan_path, repo_root=tmp_path, step_id=1, force=False,
+        invoker=lambda _p: _GOOD_BODY + "\nFRESH\n", prompt_fn=lambda _m: "n",
+    )
+    body = (tmp_path / parse_plan(plan_path).step_by_id(1).detail).read_text()
+    assert "FRESH" in body and "ORIGINAL" not in body
+
+
+def _merge_plan_with_member_body(tmp_path: Path, text: str) -> tuple[Path, Path]:
+    plan_path = _build_merge_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "merge"
+    folder.mkdir(parents=True)
+    (folder / "02-build-core.md").write_text(text, encoding="utf-8")
+    return plan_path, folder
+
+
+def test_a_merge_refuses_when_the_adoptable_body_cannot_be_archived(tmp_path: Path) -> None:
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    (folder / "archive").write_text("a file where the archive folder goes\n")
+    before = plan_path.read_bytes()
+
+    with pytest.raises(DetailError, match="could not archive"):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert plan_path.read_bytes() == before
+    assert (folder / "02-build-core.md").is_file()
+
+
+def test_a_merge_leaves_a_body_another_step_still_names(tmp_path: Path) -> None:
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, "shared\n")
+    update_step_detail_field(plan_path, 1, "plan-details/merge/02-build-core.md")
+
+    merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    pointer = parse_plan(plan_path).step_by_id(1).detail
+    assert (tmp_path / pointer).read_text() == "shared\n"
+
+
+def test_a_failed_merge_write_puts_the_retired_body_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(detail_module, "write_plan", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert (folder / "02-build-core.md").is_file()
+
+
+def test_the_merge_bridge_keeps_the_reason_a_merge_refused(tmp_path: Path) -> None:
+    # The review walk prints this; a generic "can't be folded" would send the
+    # operator to the step set instead of the folder that needs repair.
+    from plan_tool.detail import merge_bridge
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    (folder / "archive").write_text("a file where the archive folder goes\n")
+
+    result = merge_bridge(
+        plan_path, merge_ids=[2, 3], repo_root=tmp_path, allow_merge=True, yes=True,
+    )
+
+    assert result.outcome == "invalid"
+    assert "could not archive" in (result.apply_error or "")
+
+
+def test_a_restore_that_also_fails_keeps_the_write_error_and_names_the_body(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    rename = Path.rename
+
+    def refuse_restore(self: Path, target):
+        if self.parent.name == "archive":
+            raise OSError("read-only folder")
+        return rename(self, target)
+
+    def refuse_write(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "rename", refuse_restore)
+    monkeypatch.setattr(detail_module, "write_plan", refuse_write)
+    with pytest.raises(OSError, match="disk full"):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert f"it is at {folder / 'archive' / '02-build-core.md'}" in capsys.readouterr().err

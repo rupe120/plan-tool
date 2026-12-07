@@ -811,20 +811,25 @@ Durable re-open conditions for retired items are recorded in
   starting commit where HEAD was detached.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
-### A merge or a leftover checkpoint can still give a step an older body
+### `split --dry-run` does not say which detail bodies it will archive
 
-- **Symptom:** two routes of the adoption problem that splitting no longer has.
-  (1) `merge_steps` publishes the merged plan before it authors the combined body
-  and archives the members' bodies afterwards, so an interrupt or failure leaves
-  member 1's body at the survivor's canonical path, where the next `detail`
-  adopts it (`MergeBridgeResult` tells the operator to run `detail`). (2) A step
-  with no `files`/`creates` whose authoring ended in "plan frontmatter update
-  failed" keeps its `detail-step-NN` checkpoint; after a split, a replacement with
-  the same title hashes the same and a non-TTY `detail` writes the old body back.
-  Found by code review of the split fix, read from the code; not reproduced.
-- **Scope for follow-up:** reproduce each; archive member bodies when the merge
-  publishes, and discard the target's checkpoint when a split publishes. Also
-  consider listing the bodies a split will archive in `split --dry-run`.
+- **Symptom:** the preview lists the renumber and the new plan only; the real run
+  also moves the split step's own body to `archive/`. Found by code review.
+- **Scope for follow-up:** list the `_split_target_bodies` result in the preview.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+### A failed merge write leaves downstream files renamed, and a shared body is taken over
+
+- **Symptom:** two gaps found by code review, read from the code. (1)
+  `_migrate_downstream_details_after_merge` renames downstream detail files before
+  `write_plan`, and nothing undoes it when the write fails, so the unchanged plan
+  points at a missing file (split journals these renames; `merge_bridge` also
+  reports "nothing mutated"). (2) When another step names the merged step's
+  canonical path, the file is left in place, but `merge --no-detail` followed by
+  `detail` adopts it, and a normal merge archives it and writes the merged body
+  there, so the other step reads the wrong body. Needs a hand-set shared pointer.
+- **Scope for follow-up:** journal the merge renames as split does; refuse a merge
+  whose survivor path another step names.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
 ## RISK

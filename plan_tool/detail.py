@@ -34,7 +34,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from string import Template
-from typing import TYPE_CHECKING, Callable, NamedTuple, Optional, Sequence, TextIO
+from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, Optional, Sequence, TextIO
 
 if TYPE_CHECKING:
     from plan_tool.review import Recommendation
@@ -5866,6 +5866,25 @@ def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
             entry.step.detail = entry.previous_detail
 
 
+def _discard_detail_checkpoints(
+    plan_path: Path, repo_root: Path, step_ids: "Iterable[int]"
+) -> None:
+    """Drop cached authoring for steps a split or merge just replaced.
+
+    A replacement keeping the id and title can hash the same, and a later run
+    would write the old body back from the checkpoint.
+    """
+    slug = _plan_slug(plan_path)
+    for step_id in step_ids:
+        path = checkpoint_path(
+            repo_root, slug, _DETAIL_CHECKPOINT_NAME.format(step_id=step_id)
+        )
+        try:
+            discard_checkpoint(path)
+        except OSError as exc:
+            tool(f"failed to discard checkpoint {path} ({exc}); a later run may replay it")
+
+
 def _split_target_bodies(
     plan_path: Path,
     plan: "Plan",
@@ -5873,7 +5892,7 @@ def _split_target_bodies(
     target: "Optional[Step]",
     repo_root: Path,
 ) -> list[Path]:
-    """The split step's own bodies that a replacement could adopt.
+    """The bodies a split step, or a merge's surviving step, could adopt.
 
     Only files in this plan's detail folder that no remaining step names: a body
     kept elsewhere is never a replacement's canonical path (and would fall out of
@@ -5945,6 +5964,7 @@ def _migrate_and_write_split(
     except Exception:
         _rollback_detail_migration(journal)
         raise
+    _discard_detail_checkpoints(plan_path, repo_root, [target_id])
     for archived in moved:  # only once the split is published
         tool(f"archived the split step's detail body to {archived}")
 
@@ -6463,8 +6483,9 @@ def merge_steps(
 
     Raises :class:`DetailError` (before any disk mutation) for fewer than two
     distinct ids, non-canonical numbering, an unknown id, an unsafe
-    (run-started) set, a mixed-``scope`` set, or an invalid graph surfaced by
-    ``_apply_step_merge``.
+    (run-started) set, a mixed-``scope`` set, an invalid graph surfaced by
+    ``_apply_step_merge``, or a body the merged step would adopt that cannot be
+    archived.
     """
     from plan_tool.create import (  # lazy: avoid create↔detail import cycle
         CreateError,
@@ -6605,7 +6626,8 @@ def merge_steps(
 
     # Real run. No confirmation here — step 3's ``cmd_merge`` owns the TTY
     # gate before calling. Order: snapshot+read folded bodies → migrate
-    # downstream → write plan → re-author merged → archive folded files.
+    # downstream → write plan, with the adoptable body retired first →
+    # re-author merged → archive the remaining folded files.
 
     # 1. Snapshot the folded members' detail paths and read their FULL bodies
     #    (the combine input). Tolerates undetailed members — a merge needs only
@@ -6633,12 +6655,38 @@ def merge_steps(
             stopped_before_publication=True,
         )
 
-    # 2. Rename downstream detail files down to their new ids.
-    _migrate_downstream_details_after_merge(
-        new_steps, repo_root=repo_root, merged_new_id=merged_new_id
-    )
-    # 3. Persist the renumbered plan.
-    write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
+    # 2. Retire the one body the merged step could adopt (at its own canonical
+    #    path, named by no remaining step), before anything else changes. Other
+    #    member bodies stay until authoring returns.
+    survivor = next(step for step in new_steps if step.id == merged_new_id)
+    retired: list[tuple[Path, Path]] = []
+    for body in _split_target_bodies(plan_path, plan, new_steps, survivor, repo_root):
+        archived = _archive_orphan_file(body)
+        if archived is None:
+            raise DetailError(
+                f"could not archive the detail body the merged step would adopt, {body}; "
+                f"the plan is unchanged — check that {body.parent / 'archive'} is a "
+                "writable folder"
+            )
+        retired.append((body, archived))
+
+    # 3. Rename downstream detail files down to their new ids, then persist.
+    try:
+        _migrate_downstream_details_after_merge(
+            new_steps, repo_root=repo_root, merged_new_id=merged_new_id
+        )
+        write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
+    except Exception:
+        for body, archived in retired:
+            try:
+                if not body.exists():
+                    archived.rename(body)
+            except OSError as exc:  # keep the original failure; say where the body is
+                warn(f"could not restore {body} ({exc}); it is at {archived}")
+        raise
+    _discard_detail_checkpoints(plan_path, repo_root, [step.id for step in member_steps])
+    for _body, archived in retired:
+        tool(f"archived a folded step's detail body to {archived}")
 
     # 4. Re-author the merged half from the combined full bodies. ``force``
     #    regenerates through the seven-section gate; ``allow_split=False``
@@ -6706,7 +6754,9 @@ class MergeBridgeResult:
         the ids :func:`_merge_is_safe` named.
       - ``"invalid"`` — malformed input :func:`merge_steps` refuses (fewer than
         two distinct ids, unknown id, non-canonical numbering, mixed scope, or
-        an invalid merge graph); the ``DetailError`` is mapped, not raised.
+        an invalid merge graph), or a merge that refused before writing because
+        an adoptable body could not be archived; the ``DetailError`` is mapped,
+        not raised, and its text is on ``apply_error``.
 
     Mints **no** ``review.Recommendation``: unlike
     :func:`plan_tool.launcher.escalate_to_split`, the bridge is called from an
@@ -6718,9 +6768,9 @@ class MergeBridgeResult:
     requested_ids: list[int]
     merge_result: Optional[MergeResult] = None
     blocking_ids: list[int] = field(default_factory=list)
-    # Set only on the ``"applied"`` path when the fold persisted but re-authoring
-    # the merged step raised — the plan is folded-but-unauthored. ``None`` on a
-    # clean apply and on every non-``applied`` outcome.
+    # The failure text: on ``"applied"`` the fold persisted but re-authoring
+    # raised (folded-but-unauthored); on ``"invalid"`` why nothing was written.
+    # ``None`` otherwise — read ``outcome`` to know whether the fold landed.
     apply_error: Optional[str] = None
 
 
@@ -6864,7 +6914,9 @@ def merge_bridge(
                 apply_error=str(exc),
             )
         if isinstance(exc, DetailError):
-            return MergeBridgeResult(outcome="invalid", requested_ids=requested)
+            return MergeBridgeResult(
+                outcome="invalid", requested_ids=requested, apply_error=str(exc)
+            )
         raise  # pre-write OSError: genuine infra failure, nothing mutated
     return MergeBridgeResult(
         outcome="applied", requested_ids=requested, merge_result=result
