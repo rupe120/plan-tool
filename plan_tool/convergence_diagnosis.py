@@ -899,7 +899,11 @@ def _derive_audit_trend_changes(
             open_ids = None
             blocking_ids = set()
             if open_findings is not None and stage is not None:
-                open_ids = {rec.id for rec in open_findings}
+                # Medium mixed-step splits exist only when the audit ran with --purity,
+                # so matching them would report one resolved when a run omits the flag.
+                open_ids = {
+                    rec.id for rec in open_findings if rec.source != GRANULARITY_SPLIT_SOURCE
+                }
                 # Medium mixed-step splits are advisory at the audit gate, so they
                 # never make a finding "blocking" for recurrence.
                 blocking_ids = {

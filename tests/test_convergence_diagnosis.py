@@ -4111,6 +4111,40 @@ def test_an_advisory_mixed_step_split_never_makes_recurring(tmp_path, with_real_
     assert trend.outlook == outlook
 
 
+def test_a_run_without_purity_does_not_report_the_advisory_split_resolved(tmp_path):
+    # A medium mixed-step split exists only when the audit ran with --purity. If
+    # finding movement matched it, omitting the flag on one revision would read it
+    # resolved and the next run would read it new again with nothing changed.
+    import dataclasses
+
+    from plan_tool.granularity import GRANULARITY_SPLIT_SOURCE
+
+    split = dataclasses.replace(_correctness_rec("split"), source=GRANULARITY_SPLIT_SOURCE)
+    blocker = _correctness_rec("real")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[split, blocker]))
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=[blocker]))
+
+    trend = _trend(tmp_path, _trend_evidence("C", findings=[split, blocker]))
+
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 1, 0), (0, 1, 0)]
+    assert trend.outlook == "recurring"
+
+
+def test_audit_only_replay_reads_recurring_from_history_through_its_own_position(tmp_path):
+    # The replay's streak is the counted history through the replayed final, so a
+    # blocker open on three counted finals reads recurring even though a newer
+    # final is retained and displayed before it.
+    a = _correctness_rec("a")
+    _save_trend(tmp_path, 1, _trend_evidence("A", findings=[a]))
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=[a]))
+    selected = _save_trend(tmp_path, 3, _trend_evidence("C", findings=[a]))
+    _save_trend(tmp_path, 4, _trend_evidence("D", findings=[a]))
+
+    trend = _trend(tmp_path, AuditTrendEvidence.from_saved_final(load_review(selected)))
+
+    assert trend.outlook == "recurring"
+
+
 def test_equal_severity_totals_with_different_ids_report_turnover(tmp_path):
     for day, digest in enumerate("AB", 1):
         _save_trend(tmp_path, day, _trend_evidence(digest, findings=[_correctness_rec(digest)]))
@@ -4127,7 +4161,9 @@ def test_change_counts_deduplicate_ids_and_use_owning_result_dispositions(tmp_pa
     _save_trend(tmp_path, 1, _trend_evidence(findings=findings[:4] * 2))
     current = _trend_evidence("B", findings=findings * 2, annotations=final["annotations"])
 
-    assert _trend_changes(_trend(tmp_path, current)) == [(4, 0, 0), (2, 2, 2)]
+    # new is 1, not 2: the `granularity-split` fixture is an advisory mixed-step split,
+    # which finding movement leaves out (it exists only with --purity).
+    assert _trend_changes(_trend(tmp_path, current)) == [(4, 0, 0), (1, 2, 2)]
 
 
 @pytest.mark.parametrize("stage, source, paths, outlook", [
