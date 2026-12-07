@@ -11103,6 +11103,11 @@ def _converge_create_plan(
                                 f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
                                 f"# resume with a larger iteration cap"
                             )
+                        elif reason == "no_progress":
+                            hints.append(
+                                f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
+                                f"# retry with a round cap and no stall limit"
+                            )
                         elif reason == "time_budget_exceeded":
                             hints.append(
                                 f"  {loop_resume_command(f'plan-tool create {slug}', reason, state.budget)}   "
