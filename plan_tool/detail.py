@@ -5866,6 +5866,25 @@ def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
             entry.step.detail = entry.previous_detail
 
 
+def _discard_detail_checkpoints(
+    plan_path: Path, repo_root: Path, step_ids: "Iterable[int]"
+) -> None:
+    """Drop cached authoring for steps a split or merge just replaced.
+
+    A replacement keeping the id and title can hash the same, and a later run
+    would write the old body back from the checkpoint.
+    """
+    slug = _plan_slug(plan_path)
+    for step_id in step_ids:
+        path = checkpoint_path(
+            repo_root, slug, _DETAIL_CHECKPOINT_NAME.format(step_id=step_id)
+        )
+        try:
+            discard_checkpoint(path)
+        except OSError as exc:
+            tool(f"failed to discard checkpoint {path} ({exc}); a later run may replay it")
+
+
 def _split_target_bodies(
     plan_path: Path,
     plan: "Plan",
@@ -5945,6 +5964,7 @@ def _migrate_and_write_split(
     except Exception:
         _rollback_detail_migration(journal)
         raise
+    _discard_detail_checkpoints(plan_path, repo_root, [target_id])
     for archived in moved:  # only once the split is published
         tool(f"archived the split step's detail body to {archived}")
 
@@ -6605,7 +6625,8 @@ def merge_steps(
 
     # Real run. No confirmation here — step 3's ``cmd_merge`` owns the TTY
     # gate before calling. Order: snapshot+read folded bodies → migrate
-    # downstream → write plan → re-author merged → archive folded files.
+    # downstream → write plan → retire the adoptable body → re-author merged →
+    # archive the remaining folded files.
 
     # 1. Snapshot the folded members' detail paths and read their FULL bodies
     #    (the combine input). Tolerates undetailed members — a merge needs only
@@ -6640,7 +6661,15 @@ def merge_steps(
     # 3. Persist the renumbered plan.
     write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
 
-    # 4. Re-author the merged half from the combined full bodies. ``force``
+    # 4. Before re-authoring, retire the one member body the merged step could
+    #    adopt (the one at its own canonical path; its text is in
+    #    ``prior_body``) and the members' cached authoring. The other member
+    #    bodies stay as recovery material until authoring succeeds.
+    survivor = next(step for step in new_steps if step.id == merged_new_id)
+    _archive_existing_detail(derive_detail_path(plan_path, plan, survivor))
+    _discard_detail_checkpoints(plan_path, repo_root, [step.id for step in member_steps])
+
+    # 5. Re-author the merged half from the combined full bodies. ``force``
     #    regenerates through the seven-section gate; ``allow_split=False``
     #    prevents re-splitting the just-merged step; ``prior_body`` carries the
     #    full member bodies untruncated via ``${prior_body_block}``.
