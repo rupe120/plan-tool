@@ -174,7 +174,9 @@ both halves are re-authored. The split is **skipped when any step at or after
 the target is `done`** (only a `DONE` step's id-keyed run state — its `step N
 green` commit subject — can't survive a renumber; a `CURRENT` step is "next
 runnable", not mid-execution, and renumbers cleanly); downstream detail files
-are renamed to their new ids (`_migrate_downstream_details_after_split`).
+are renamed to their new ids (`_migrate_downstream_details_after_split`), and
+the split step's own body moves to `archive/`, so no half adopts it. If it
+cannot be archived the split stops with the plan unchanged.
 `--no-split` reduces this to detection-only.
 
 ## Lessons capture

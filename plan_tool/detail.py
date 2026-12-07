@@ -25,6 +25,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import json
+import os
 import re
 import sys
 import time
@@ -5759,7 +5760,7 @@ def _detail_slug_key(detail_path: Path) -> str:
 
 
 class _DetailMigration(NamedTuple):
-    """One applied downstream repoint plus what undoes it.
+    """One applied split move (downstream repoint or target archive) and its undo.
 
     ``src``/``dst`` are ``None`` when only the pointer moved (no file was on
     disk to rename), so the rollback restores the pointer without a move.
@@ -5796,8 +5797,8 @@ def _migrate_downstream_details_after_split(
 
     Renames run high→low id so a step never clobbers the file of the next
     one up. Best-effort per step: a missing/odd-named source file just
-    repoints the pointer without a move. The split target's own (now-stale)
-    file is left for the orphan sweep when its refactor half is re-authored.
+    repoints the pointer without a move. The split target's own body is
+    :func:`_migrate_and_write_split`'s to retire.
     """
     # Downstream = new ids above the last replacement (target_id + shift).
     # High→low avoids a rename clobbering the next step's not-yet-moved file.
@@ -5841,7 +5842,7 @@ def _migrate_downstream_details_after_split(
 
 
 def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
-    """Undo an applied downstream migration LIFO.
+    """Undo an applied split migration (downstream renames, target archive) LIFO.
 
     Best-effort per entry, mirroring ``scope_out._rollback``: one failed undo
     must not abort the rest, since the caller re-raises the original error. A
@@ -5865,6 +5866,42 @@ def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
             entry.step.detail = entry.previous_detail
 
 
+def _split_target_bodies(
+    plan_path: Path,
+    plan: "Plan",
+    new_steps: "list[Step]",
+    target: "Optional[Step]",
+    repo_root: Path,
+) -> list[Path]:
+    """The split step's own bodies that a replacement could adopt.
+
+    Only files in this plan's detail folder that no remaining step names: a body
+    kept elsewhere is never a replacement's canonical path (and would fall out of
+    the commit footprint), and a shared one still belongs to its other step.
+    """
+    if target is None:
+        return []
+    canonical = derive_detail_path(plan_path, plan, target)
+    if not canonical.parent.is_dir():
+        return []
+    named = [
+        path for step in new_steps if step.detail
+        if (path := repo_root / step.detail).is_file()
+    ]
+    # By file identity, not spelling: a case-insensitive filesystem reaches one
+    # body through two names. The pointer comes first so its spelling is kept.
+    bodies: list[Path] = []
+    for path in ((repo_root / target.detail) if target.detail else None, canonical):
+        if path is None or not path.is_file():
+            continue
+        if not os.path.samefile(path.parent, canonical.parent):
+            continue
+        if any(os.path.samefile(path, other) for other in (*named, *bodies)):
+            continue
+        bodies.append(path)
+    return bodies
+
+
 def _migrate_and_write_split(
     plan_path: Path,
     plan: "Plan",
@@ -5874,7 +5911,10 @@ def _migrate_and_write_split(
     target_id: int,
     shift: int,
 ) -> None:
-    """Migrate downstream details, then persist the split plan — all-or-nothing.
+    """Migrate details, then persist the split plan — all-or-nothing.
+
+    Downstream bodies move to their new ids and the split step's own body is
+    archived; both are undone if the plan write (or the archive) fails.
 
     The renames must land *first* (the write persists the repointed ``detail:``
     values the migration produces), so a failed write has to undo them or every
@@ -5887,11 +5927,26 @@ def _migrate_and_write_split(
     journal = _migrate_downstream_details_after_split(
         new_steps, repo_root=repo_root, target_id=target_id, shift=shift
     )
+    # The split step's body describes work no replacement owns whole. Left in
+    # place, a replacement keeping its title would adopt it as its own.
+    target = next((step for step in plan.steps if step.id == target_id), None)
+    moved: list[Path] = []
     try:
+        for stale in _split_target_bodies(plan_path, plan, new_steps, target, repo_root):
+            archived = _archive_orphan_file(stale)
+            if archived is None:
+                raise DetailError(
+                    f"could not archive the split step's detail body {stale}; the plan is "
+                    f"unchanged — check that {stale.parent / 'archive'} is a writable folder"
+                )
+            journal.append(_DetailMigration(target, target.detail, stale, archived))
+            moved.append(archived)
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
     except Exception:
         _rollback_detail_migration(journal)
         raise
+    for archived in moved:  # only once the split is published
+        tool(f"archived the split step's detail body to {archived}")
 
 
 def _confirm_split(
@@ -6946,6 +7001,26 @@ def _archive_existing_detail(output_path: Path) -> Optional[Path]:
     return dest
 
 
+def _archive_orphan_file(path: Path) -> Optional[Path]:
+    """Move a stranded detail body to ``archive/<name>``; ``None`` if it stays put.
+
+    A name already archived gets a UTC timestamp suffix instead of being clobbered.
+    """
+    if not path.is_file():
+        return None
+    archive_dir = path.parent / "archive"
+    try:
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        dest = archive_dir / path.name
+        if dest.exists():
+            ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            dest = archive_dir / f"{path.stem}.{ts}.md"
+        path.rename(dest)
+    except OSError:
+        return None
+    return dest
+
+
 def _archive_orphan_details(
     output_path: Path, step_id: int
 ) -> list[Path]:
@@ -6975,24 +7050,13 @@ def _archive_orphan_details(
     plan_dir = output_path.parent
     if not plan_dir.is_dir():
         return []
-    archive_dir = plan_dir / "archive"
-    prefix = f"{step_id:02d}-"
     moved: list[Path] = []
-    for sibling in plan_dir.glob(f"{prefix}*.md"):
+    for sibling in plan_dir.glob(f"{step_id:02d}-*.md"):
         if sibling.name == output_path.name:
             continue
-        if not sibling.is_file():
-            continue
-        try:
-            archive_dir.mkdir(parents=True, exist_ok=True)
-            dest = archive_dir / sibling.name
-            if dest.exists():
-                ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-                dest = archive_dir / f"{sibling.stem}.{ts}.md"
-            sibling.rename(dest)
+        dest = _archive_orphan_file(sibling)
+        if dest is not None:
             moved.append(dest)
-        except OSError:
-            continue
     return moved
 
 

@@ -713,21 +713,6 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** `run-reconcile` report `20261206-151533` in the create
   publication lock plan details.
 
-### A split whose first replacement keeps the original title adopts the original body
-
-- **Symptom:** `split_step` authors each replacement with `force=False`, and an
-  unreferenced body at the replacement's canonical path is adopted instead of
-  rewritten. Reproduced 2026-12-07 with a throwaway test: a plan whose step 1
-  has a body, split into `["Mixed step", "Second half"]`, ends with step 1
-  pointing at the old body's text. The graceful-stop continuation can adopt it
-  the same way. Predates the graceful-stop plan.
-- **Scope for follow-up:** retire or archive the original body when the split
-  publishes, then cover a same-title replacement in `tests/test_detail.py` and
-  the split CLI tests.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Evidence:** `run-reconcile` report `20261207-032637` in the graceful-stop
-  plan details, step 6.
-
 ### Graceful stop: reported edge cases that were not reproduced
 
 - **Symptom:** three `reconcile-code` findings were set aside, none reproduced.
@@ -824,6 +809,22 @@ Durable re-open conditions for retired items are recorded in
 - **Scope for follow-up:** confirm the Git message on the installed version, decide
   each outcome by `current_branch` (as `restore_branch` does), and record the
   starting commit where HEAD was detached.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+### A merge or a leftover checkpoint can still give a step an older body
+
+- **Symptom:** two routes of the adoption problem that splitting no longer has.
+  (1) `merge_steps` publishes the merged plan before it authors the combined body
+  and archives the members' bodies afterwards, so an interrupt or failure leaves
+  member 1's body at the survivor's canonical path, where the next `detail`
+  adopts it (`MergeBridgeResult` tells the operator to run `detail`). (2) A step
+  with no `files`/`creates` whose authoring ended in "plan frontmatter update
+  failed" keeps its `detail-step-NN` checkpoint; after a split, a replacement with
+  the same title hashes the same and a non-TTY `detail` writes the old body back.
+  Found by code review of the split fix, read from the code; not reproduced.
+- **Scope for follow-up:** reproduce each; archive member bodies when the merge
+  publishes, and discard the target's checkpoint when a split publishes. Also
+  consider listing the bodies a split will archive in `split --dry-run`.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
 ## RISK

@@ -17229,3 +17229,160 @@ def test_results_after_a_split_drop_unwritten_results_numbered_before_the_renumb
     )
     assert before in kept
     assert stale_skip not in kept
+
+
+@pytest.mark.parametrize("author_details", [True, False])
+def test_a_split_replacement_keeping_the_title_never_adopts_the_original_body(
+    tmp_path: Path, author_details: bool,
+) -> None:
+    # The original body describes the whole step. A first replacement with the
+    # same title lands on the same filename and used to adopt it, whether it was
+    # authored by the split itself or by a later `detail`.
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    original = _GOOD_BODY + "\nORIGINAL BODY\n"
+    generate_detail(
+        plan_path, repo_root=tmp_path, step_id=1, force=False,
+        invoker=lambda _p: original, prompt_fn=lambda _m: "n",
+    )
+    original_path = tmp_path / parse_plan(plan_path).step_by_id(1).detail
+    fresh = _GOOD_BODY + "\nREPLACEMENT BODY\n"
+
+    split_step(
+        plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
+        repo_root=tmp_path, author_details=author_details,
+        invoker=lambda _p: fresh, prompt_fn=lambda _m: "n",
+    )
+    if not author_details:
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1, force=False,
+            invoker=lambda _p: fresh, prompt_fn=lambda _m: "n",
+        )
+
+    body = (tmp_path / parse_plan(plan_path).step_by_id(1).detail).read_text()
+    assert "REPLACEMENT BODY" in body and "ORIGINAL BODY" not in body
+    archived = list((original_path.parent / "archive").glob(f"{original_path.stem}*.md"))
+    assert len(archived) == 1 and "ORIGINAL BODY" in archived[0].read_text()
+
+
+def test_a_failed_split_write_restores_the_original_body(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    generate_detail(
+        plan_path, repo_root=tmp_path, step_id=1, force=False,
+        invoker=lambda _p: _GOOD_BODY, prompt_fn=lambda _m: "n",
+    )
+    pointer = parse_plan(plan_path).step_by_id(1).detail
+    before = plan_path.read_bytes()
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(detail_module, "write_plan", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        detail_module.split_step(
+            plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
+            repo_root=tmp_path, author_details=False,
+        )
+
+    assert (tmp_path / pointer).is_file()
+    assert plan_path.read_bytes() == before
+    # Nothing claims a move that was rolled back.
+    output = capsys.readouterr()
+    assert "archived the split step" not in output.out + output.err
+
+
+def test_a_split_leaves_a_body_kept_outside_the_plan_detail_folder(tmp_path: Path) -> None:
+    # Moving it would drop both halves of the move out of the commit footprint,
+    # and it can never sit at a replacement's canonical path.
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "design.md").write_text("hand design\n")
+    update_step_detail_field(plan_path, 1, "docs/design.md")
+
+    split_step(plan_path, target_id=1, new_titles=["A", "B"], repo_root=tmp_path,
+               author_details=False)
+
+    assert (tmp_path / "docs" / "design.md").read_text() == "hand design\n"
+
+
+def test_a_split_leaves_a_body_another_step_still_names(tmp_path: Path) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "split"
+    folder.mkdir(parents=True)
+    (folder / "01-a.md").write_text("shared\n")
+    update_step_detail_field(plan_path, 1, "plan-details/split/01-a.md")
+    update_step_detail_field(plan_path, 2, "plan-details/split/01-a.md")
+
+    split_step(plan_path, target_id=2, new_titles=["A", "B"], repo_root=tmp_path,
+               author_details=False)
+
+    pointer = parse_plan(plan_path).step_by_id(1).detail
+    assert (tmp_path / pointer).read_text() == "shared\n"
+
+
+def test_a_split_also_retires_an_unpointed_body_at_the_canonical_path(tmp_path: Path) -> None:
+    # A step can lack its pointer while the body exists (a failed frontmatter
+    # update); the replacement keeping the title would still adopt it.
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "split"
+    folder.mkdir(parents=True)
+    stale = folder / "01-mixed-step.md"
+    stale.write_text("whole-step body\n")
+
+    split_step(plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
+               repo_root=tmp_path, author_details=False)
+
+    assert not stale.exists()
+    assert (folder / "archive" / "01-mixed-step.md").read_text() == "whole-step body\n"
+
+
+def test_a_split_stops_before_publishing_when_the_body_cannot_be_archived(
+    tmp_path: Path,
+) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "split"
+    folder.mkdir(parents=True)
+    (folder / "01-mixed-step.md").write_text("whole-step body\n")
+    (folder / "archive").write_text("a file where the archive folder goes\n")
+    before = plan_path.read_bytes()
+
+    with pytest.raises(DetailError, match="could not archive"):
+        split_step(plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
+                   repo_root=tmp_path, author_details=False)
+
+    assert plan_path.read_bytes() == before
+    assert (folder / "01-mixed-step.md").is_file()
+
+
+def test_a_split_archives_one_body_once_however_its_pointer_is_spelled(tmp_path: Path) -> None:
+    # On a case-insensitive filesystem the pointer and the canonical name are one
+    # file; treating them as two archived it once, failed on the second and
+    # rolled back, so the split could never succeed.
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "split"
+    folder.mkdir(parents=True)
+    (folder / "01-mixed-step.md").write_text("body\n")
+    if not (folder / "01-Mixed-step.md").exists():
+        pytest.skip("case-sensitive filesystem: the two spellings are not one file")
+    update_step_detail_field(plan_path, 1, "plan-details/split/01-Mixed-step.md")
+
+    split_step(plan_path, target_id=1, new_titles=["A", "B"], repo_root=tmp_path,
+               author_details=False)
+
+    assert not (folder / "01-mixed-step.md").exists()
+    assert len(list((folder / "archive").iterdir())) == 1
