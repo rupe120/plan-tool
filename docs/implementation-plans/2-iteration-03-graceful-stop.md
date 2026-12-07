@@ -48,7 +48,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-exclude-reserved-plan-tool-stop-path.md
-  status: current
+  status: done
   description: Exclude the reserved `.plan-tool/stop` path from clean-tree checks,
     staging, commit selection and post-commit verification, including a request created
     during staging or after the last per-step commit, while keeping those checks for
@@ -71,6 +71,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-iterating-create-prove.md
+  status: current
   description: Wire the request into iterating create and prove the headless path
     from step 1 through it. Create announces the path once it holds the request root's
     mutation lock, which is before authoring begins. With an omitted slug the existing
