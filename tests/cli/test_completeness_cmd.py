@@ -12888,7 +12888,8 @@ class TestAuditTrendFinalization:
         for revision in range(3):
             audit.path.write_text(audit.path.read_text() + f"\nRevision {revision}.\n")
             result = audit.run("--json")["audit_trend"]
-        assert result["outlook"] == "open"
+        # The same blocking finding is open in all three counted results.
+        assert result["outlook"] == "recurring"
         sidecar = sorted(audit.reports.glob("*-completeness.json"))[-1]
         data = json.loads(sidecar.read_text())
         assert data["audit_coverage"]["confirmation_kind"] is None
@@ -12899,6 +12900,7 @@ class TestAuditTrendFinalization:
         assert replay["qualified_result"]["coverage"] == "unknown-legacy"
         trend = replay["audit_trend"]
         assert trend["counted_revisions"] == 3
+        # A replay without usable findings evidence cannot establish recurrence.
         assert trend["outlook"] == "open"
         assert trend["rows"][-1]["severity_counts"] is None
 
