@@ -787,7 +787,10 @@ Durable re-open conditions for retired items are recorded in
   archive the plan just published. `detail`'s hints build `plan-tool detail <slug>
   --step N` from the slug and step number alone, so a plan selected through a
   non-default `--repo-root`, `--manifest` or `--plans-dir` can resolve to another
-  plan when the hint is copied. Both are today's behavior. Found by completeness
+  plan when the hint is copied. The saved completeness report's retry advice
+  (`completeness_report.suggested_next_steps`) offers `--max-iterations N` without
+  the stall override, so a raised cap can still hit the two-round stall. All are
+  today's behavior. Found by completeness
   audit of the uncapped-loops plan, read from the code; not run.
 - **Scope for follow-up:** decide whether these hints reuse the validated
   continuation builders the graceful-stop work added (an audit command for create,

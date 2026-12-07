@@ -234,7 +234,7 @@ See the `steps:` block in the frontmatter.
   stops.
 - Per-round trend output.
 - Refusing or prompting an uncapped run because graceful stop is unavailable (owner decision: no pause or prompt).
-- Changing the command a loop-ending hint prints: create's hint reruns authoring (which can offer to archive the published plan) and detail's omits the selector flags. Both are today's behavior and are filed in `BUG_BACKLOG.md`; this plan changes only the stop flag in them.
+- Changing the command a loop-ending hint prints: create's hint reruns authoring (which can offer to archive the published plan) and detail's omits the selector flags. Both are today's behavior and are filed in `BUG_BACKLOG.md`; this plan changes only the stop flag in them. The saved report's retry advice (`--max-iterations N` without the stall override) is the same kind of hint and is filed with them.
 
 ## Risks
 

@@ -25,7 +25,7 @@ An opted-in loop can complete a fourth improving repair round and stops with `no
 
 ## Input
 
-- `plan_tool/convergence.py:ConvergenceState.current_finding_ids` holds the loop’s current convergence set. Measure its distinct IDs. Detail seeds and records the apply-eligible subset through `plan_tool/detail.py:_apply_eligible_ids()`, so the count in a banner can be higher.
+- The `current_finding_ids` field of `plan_tool/convergence.py:ConvergenceState` holds the loop’s current convergence set. Measure its distinct IDs. Detail seeds and records the apply-eligible subset through `plan_tool/detail.py:_apply_eligible_ids()`, so the count in a banner can be higher.
 - Part 03 supplies graceful stop at the existing caller boundaries. `plan_tool/convergence.py:StopRequest.observe()` and `StopRequest.consume()` distinguish a pending request from an honored stop. Unit tests can verify the shared policy and command text. The stubbed detail run verifies that the caller reaches the expected repair boundaries.
 
 ## Files (creates vs edits)
