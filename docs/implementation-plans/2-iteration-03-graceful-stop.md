@@ -71,7 +71,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-iterating-create-prove.md
-  status: current
+  status: done
   description: Wire the request into iterating create and prove the headless path
     from step 1 through it. Create announces the path once it holds the request root's
     mutation lock, which is before authoring begins. With an omitted slug the existing
@@ -99,6 +99,7 @@ steps:
   - 1
   - 2
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-request-whole-iterative-audit.md
+  status: current
   description: Use one request for the whole iterative audit, standalone or supplied
     by a parent authoring command. The sampler checks between passes; a request finishes
     the current pass, saves it, retains a resumable checkpoint, and returns without
