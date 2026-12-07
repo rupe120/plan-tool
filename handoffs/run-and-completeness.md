@@ -1174,3 +1174,21 @@ plan of the iteration group (01 to 05).
 - Full suite: 16,151 passed, 65 skipped. Each fix was checked by mutation.
 - Changelog fragment: `changelog.d/completeness-audit-recurring-findings.md`.
 - The iteration group is complete once this merges; nothing else is queued from it.
+
+### Iteration group complete (2026-12-07)
+
+All five parts have merged: 01 record audit runs (#370), 02 audit trend (#372), 03
+graceful stop (#378), 04 uncapped loops (#380), 05 recurring findings (#382). Their
+plans are archived. Nothing further is queued from the group.
+
+Open follow-ups, all filed in `BUG_BACKLOG.md` and none blocking:
+
+- Printed continuations and loop-ending hints drop the original run's flags, backend
+  and model, can print a command that re-selects or replaces the plan, and (for a
+  deadline or stop hint) drop the caller's own `--max-iterations`.
+- A same-title split keeps the original detail body (reproduced, predates the group).
+- Create's collision scan and artifact classification, and the git eligibility check,
+  treat unreadable entries as absent.
+- A walk step that could not apply a finding is recorded as a decline, so the audit
+  trend reads it closed.
+- Create's recovery branch switch can overwrite an ignored file (reproduced).
