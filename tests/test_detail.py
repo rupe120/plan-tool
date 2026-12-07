@@ -52,7 +52,6 @@ from plan_tool.detail import (
     _format_tests_directive,
     _plan_slug,
     _repo_relative,
-    _scaled_detail_budget_for_step,
     derive_detail_path,
     derive_step_slug,
     emit_detail_findings_summary,
@@ -9627,61 +9626,6 @@ _FINDINGS_BLOCK_NONE = (
 )
 
 
-class TestDetailIterationBudgetScaling:
-    def test_default_cap_scales_by_complexity(self) -> None:
-        base = _IterativeBudget(enabled=True, max_iterations=3)
-
-        assert _scaled_detail_budget_for_step(
-            Step(id=1, title="low", complexity=Complexity.LOW), base
-        ).max_iterations == 1
-        assert _scaled_detail_budget_for_step(
-            Step(id=1, title="medium", complexity=Complexity.MEDIUM), base
-        ).max_iterations == 2
-        assert _scaled_detail_budget_for_step(
-            Step(id=1, title="high", complexity=Complexity.HIGH), base
-        ).max_iterations == 3
-        assert _scaled_detail_budget_for_step(
-            Step(id=1, title="unknown"), base
-        ).max_iterations == 3
-
-    def test_non_default_cap_is_not_scaled(self) -> None:
-        explicit = _IterativeBudget(enabled=True, max_iterations=5)
-
-        scaled = _scaled_detail_budget_for_step(
-            Step(id=1, title="low", complexity=Complexity.LOW), explicit
-        )
-
-        assert scaled is explicit
-        assert scaled.max_iterations == 5
-
-    def test_disabled_budget_is_not_scaled(self) -> None:
-        disabled = _IterativeBudget(enabled=False, max_iterations=3)
-
-        assert (
-            _scaled_detail_budget_for_step(
-                Step(id=1, title="low", complexity=Complexity.LOW), disabled
-            )
-            is disabled
-        )
-
-    def test_scaling_preserves_time_budget_fields(self) -> None:
-        # Regression (#123): the per-step cap-scaling rebuild must carry the
-        # cooperative wall-clock cap forward, not reset it — else --time-budget
-        # would silently no-op on every LOW/MEDIUM detail step.
-        base = _IterativeBudget(
-            enabled=True,
-            max_iterations=3,
-            hard_budget_seconds=300,
-            op_started_at=42.0,
-        )
-        scaled = _scaled_detail_budget_for_step(
-            Step(id=1, title="low", complexity=Complexity.LOW), base
-        )
-        assert scaled.max_iterations == 1  # scaled
-        assert scaled.hard_budget_seconds == 300  # preserved
-        assert scaled.op_started_at == 42.0  # preserved
-
-
 _ALTITUDE_REGRESSION_DETAIL_BODY = (
     "# Step 1 - Tune prompt cache budget\n\n"
     "## Summary\n\n"
@@ -10462,9 +10406,8 @@ class TestIterationPrefix:
         # iteration=0 → no iteration position, just step + phase.
         assert _iteration_prefix(8, 0, 3, "scan") == "step 8 / scan"
 
-    def test_drops_iter_segment_when_budget_unknown(self) -> None:
-        # max_iterations<=0 → can't form an ``-of-N`` denominator.
-        assert _iteration_prefix(8, 2, 0, "scan") == "step 8 / scan"
+    def test_numbers_uncapped_scan_without_a_denominator(self) -> None:
+        assert _iteration_prefix(8, 2, None, "scan") == "step 8 / iter 2 / scan"
 
     def test_terminal_pass_past_cap_is_named_convergence_check(self) -> None:
         # The loop's trailing re-scan passes ``state.iteration + 2``, which
@@ -12389,35 +12332,96 @@ class TestGenerateDetailIterationLoop:
             ("tests", "")
         ]
 
-    def test_default_low_complexity_step_uses_one_iteration_cap(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
+    @pytest.fixture
+    def run_budget_case(self, tmp_path, monkeypatch, capsys):
         from plan_tool import detail as detail_module
 
         plan_path = _write_orchestrator_plan(tmp_path)
-        seen_caps: list[int] = []
 
-        def fake_collect(*a, **kw):  # noqa: ARG001
-            seen_caps.append(kw["max_iterations"])
-            return []
+        def run(counts, cap, *, batch_stop=None):
+            scans = iter(enumerate(counts, start=1))
+            applies = []
 
-        monkeypatch.setattr(
-            detail_module, "collect_detail_quality_findings", fake_collect
+            def invoke(prompt):
+                if not prompt.startswith("# Detail-quality review"):
+                    return _GOOD_BODY
+                scan, count = next(scans)
+                if not count:
+                    return _FINDINGS_BLOCK_NONE
+                return "## Findings\n\n" + "".join(
+                    f"- MEDIUM: Clarify requirement {item} from scan {scan}.\n"
+                    for item in range(count)
+                )
+
+            def apply(*args, **kwargs):
+                applies.append(kwargs["finding_body"])
+                if batch_stop is not None:
+                    step = parse_plan(plan_path).step_by_id(1)
+                    (tmp_path / step.detail).write_text(
+                        _GOOD_BODY_STAMPED + "\nCompleted repair.\n", encoding="utf-8",
+                    )
+                    batch_stop.request.path.touch()
+                return _stub_apply_result_detail()
+
+            monkeypatch.setattr(detail_module, "apply_finding", apply)
+            results = generate_detail(
+                plan_path, repo_root=tmp_path,
+                step_id=1 if batch_stop is None else None,
+                invoker=invoke, extract_lessons=False, batch_stop=batch_stop,
+                budget=_IterativeBudget(
+                    enabled=True, max_iterations=cap, track_lowest_open_count=True,
+                ),
+            )
+            assert next(scans, None) is None
+            assert [result.step_id for result in results if result.written] == [1]
+            return len(applies), capsys.readouterr().err, parse_plan(plan_path)
+
+        return run
+
+    def test_explicit_cap_of_three_applies_to_low_complexity_step(self, run_budget_case):
+        applies, err, plan = run_budget_case([4, 3, 2, 1], 3)
+        assert plan.step_by_id(1).complexity == Complexity.LOW
+        assert applies == 4 + 3 + 2
+        assert "step 1 / iter 3-of-3 / scan" in err
+        assert "step 1 / convergence check" in err
+        assert "stopped for step 1: max_iterations" in err
+        assert "iteration=3" in err
+
+    def test_uncapped_detail_completes_more_than_three_repair_rounds(self, run_budget_case):
+        applies, err, _ = run_budget_case([4, 3, 2, 1, 0], None)
+        assert applies == 4 + 3 + 2 + 1
+        assert "starting convergence loop (uncapped," in err
+        assert "step 1 / iter 4 / scan" in err
+        assert "stopped for step 1: converged" in err
+        assert "iteration=4" in err
+
+    def test_uncapped_detail_stops_when_counts_return_to_an_earlier_low(self, run_budget_case):
+        applies, err, _ = run_budget_case([3, 4, 3], None)
+        assert applies == 3 + 4
+        assert "stopped for step 1: no_progress" in err
+        assert "iteration=2" in err
+        assert re.search(
+            r"plan-tool detail orch --step 1 --iterate --force "
+            r"--max-stall-rounds 0 --max-iterations [1-9][0-9]*\b",
+            err,
         )
+        assert "--force replaces and reauthors the current body" in err
 
-        results = generate_detail(
-            plan_path,
-            repo_root=tmp_path,
-            step_id=1,
-            invoker=lambda _p: _GOOD_BODY,
-            extract_lessons=False,
-            budget=_IterativeBudget(enabled=True, max_iterations=3),
+    def test_uncapped_detail_honors_graceful_stop_after_a_repair_round(
+        self, tmp_path, run_budget_case, detail_batch_stop,
+    ):
+        applies, err, plan = run_budget_case([2, 1], None, batch_stop=detail_batch_stop)
+        assert applies == 2
+        assert "step 1 / iter 2 / scan" in err
+        assert detail_batch_stop.request.observe()
+        assert detail_batch_stop.quality_pending == {1}
+        assert detail_batch_stop.pending == {1: False, 2: False}
+        step = plan.step_by_id(1)
+        assert step.detail
+        assert (tmp_path / step.detail).read_text() == (
+            _GOOD_BODY_STAMPED + "\nCompleted repair.\n"
         )
-
-        assert results[0].written is True
-        assert seen_caps == [1]
+        assert plan.step_by_id(2).detail is None
 
     def test_stops_on_marginal_overlap(
         self,

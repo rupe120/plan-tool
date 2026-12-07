@@ -14882,13 +14882,93 @@ class TestCreatePlanIterationLoop:
         err = capsys.readouterr().err
         assert "iteration loop stopped: marginal" in err
 
+    @pytest.mark.parametrize(
+        ("finding_counts", "reason", "expected_apply_calls"),
+        [
+            pytest.param((4, 3, 2, 1, 0), "converged", 10, id="four-improving-repairs"),
+            pytest.param((1, 1, 1), "no_progress", 2, id="stall-before-another-repair"),
+            # Only the lowest-count rule stops this: the last 3 is below the
+            # previous round's 4 but is not a new low.
+            pytest.param(
+                (3, 4, 3), "no_progress", 7, id="oscillation-stops-on-the-lowest-count-rule",
+            ),
+        ],
+    )
+    def test_uncapped_create_repairs_while_findings_reach_new_lows(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        finding_counts: tuple[int, ...],
+        reason: str,
+        expected_apply_calls: int,
+    ) -> None:
+        scans = iter(enumerate(finding_counts))
+        apply_calls = []
+        saved_rounds = []
+        write_plan = create_module.write_plan
+
+        def collect(*args, **kwargs):
+            scan, count = next(scans)
+            return [_rec(f"{scan}-{index}") for index in range(count)]
+
+        def apply(*args, **kwargs):
+            apply_calls.append(True)
+            return _stub_apply_result()
+
+        def save(path, plan, *args, **kwargs):
+            if apply_calls:
+                saved_rounds.append(path)
+                plan.steps[0].intent = f"Keep repair round {len(saved_rounds)}"
+            return write_plan(path, plan, *args, **kwargs)
+
+        def unexpected_selection(*args, **kwargs):
+            pytest.fail("Natural loop endings must skip graceful-stop selection")
+
+        monkeypatch.setattr(create_module, "collect_deterministic_findings", collect)
+        monkeypatch.setattr(create_module, "apply_finding", apply)
+        monkeypatch.setattr(create_module, "write_plan", save)
+        monkeypatch.setattr(create_module, "build_plan_tool_context", unexpected_selection)
+
+        (tmp_path / ".git").mkdir()
+        out_dir = tmp_path / "plans"
+        out_dir.mkdir()
+        counter = {"n": 0}
+        result = create_plan(
+            "demo",
+            repo_root=tmp_path,
+            output_dir_override=out_dir,
+            manifest_path=tmp_path / "m.json",
+            from_description="build a thing",
+            input_fn=_queue_input(_basic_metadata_answers()),
+            claude_invoker=_iter_invoker(counter),
+            budget=_IterativeBudget(
+                enabled=True, max_iterations=None, track_lowest_open_count=True,
+            ),
+            skip_prose_reproposal=False,
+        )
+
+        rounds = len(finding_counts) - 1
+        assert len(apply_calls) == expected_apply_calls
+        assert counter["n"] - 3 == 2 * rounds  # Round-zero steps, references and body.
+        assert saved_rounds == [result.plan_path] * rounds
+        assert parse_plan(result.plan_path).steps[0].intent == f"Keep repair round {rounds}"
+        stderr = capsys.readouterr().err
+        assert f"iteration loop stopped: {reason}" in stderr
+        if reason == "no_progress":
+            assert re.search(
+                r"^  plan-tool create demo --max-stall-rounds 0 --max-iterations [1-9]\d*\s+#",
+                stderr,
+                re.MULTILINE,
+            )
+
     def test_create_plan_stops_on_max_iterations(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """New finding ID each round → exits after exactly ``max_iterations``."""
+        """Improving rounds with findings still open stop at the explicit cap."""
         from plan_tool import create as create_module
 
         (tmp_path / ".git").mkdir()
@@ -14896,17 +14976,11 @@ class TestCreatePlanIterationLoop:
         out_dir.mkdir()
         manifest = tmp_path / "m.json"
 
-        # Stream a fresh, apply-eligible finding ID on EVERY collect call
-        # (a counter, so it never exhausts regardless of how many times
-        # the loop re-derives findings). Fresh ids each round keep the
-        # marginal predicate False; always-apply-eligible keeps the
-        # post-apply short-circuit from firing, so the loop runs until the
-        # max_iterations cap.
-        fresh = {"n": 0}
+        scans = iter(enumerate((3, 2, 1)))
 
         def fake_collect(*args, **kwargs):
-            fresh["n"] += 1
-            return [_rec(f"A{fresh['n']}")]
+            scan, count = next(scans)
+            return [_rec(f"{scan}-{index}") for index in range(count)]
 
         monkeypatch.setattr(
             create_module, "collect_deterministic_findings", fake_collect
@@ -14928,6 +15002,9 @@ class TestCreatePlanIterationLoop:
         )
         err = capsys.readouterr().err
         assert "iteration loop stopped: max_iterations" in err
+        assert "iteration=2 · open_findings=1" in err
+        hint = re.search(r"^  plan-tool create demo --max-iterations (\d+)\s+#", err, re.MULTILINE)
+        assert hint is not None and int(hint[1]) > 2
 
     def test_create_plan_stops_on_deadline_exceeded(
         self,
@@ -26098,7 +26175,9 @@ class TestCreateGracefulStop:
                 "demo", repo_root=checkout, from_description="Build a thing",
                 yes=True, claude_invoker=_iter_invoker(counter),
                 skip_prose_reproposal=False, fetch_docs=False,
-                budget=_IterativeBudget(enabled=True, max_iterations=3),
+                budget=_IterativeBudget(
+                    enabled=True, max_iterations=None, track_lowest_open_count=True,
+                ),
             )
 
         if fail_save:
@@ -26217,6 +26296,9 @@ class TestCreateGracefulStop:
         assert f"Resume manually in {checkout} for plan {result.plan_path}." in stderr
         assert "Pending work: completeness-audit --iterate" in stderr
         assert not any(line.startswith("plan-tool ") for line in stderr.splitlines())
+        assert "--max-stall-rounds" not in stderr
+        assert "--max-iterations" not in stderr
+        assert not request.exists()
 
     def test_nonparticipating_create_modes_leave_stop_request_untouched(
         self, checkout, monkeypatch, capsys,

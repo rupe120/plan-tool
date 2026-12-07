@@ -4548,6 +4548,39 @@ class TestMainCrashHandler:
             cli_module.main(["list"])
 
 
+@pytest.mark.parametrize(
+    "command, extra_args, iterate, cap",
+    [
+        ("create", [], True, None),
+        ("detail", [], False, None),
+        ("completeness-audit", [], False, None),
+        ("split", ["--step", "1", "--into", "A", "--into", "B"], True, None),
+        ("merge", ["--steps", "1", "--steps", "2"], True, None),
+        ("run", [], False, DEFAULT_MAX_ITERATIONS),
+    ],
+)
+def test_selected_iteration_help_and_defaults(command, extra_args, iterate, cap):
+    parser = build_parser()
+    args = parser.parse_args([command, "demo", *extra_args])
+    assert args.iterate is iterate
+    assert args.max_iterations == cap
+    assert args.max_stall_rounds == 2
+
+    help_text = " ".join(_find_subparser(parser, command).format_help().split())
+    if command == "run":
+        budget = cli_context._resolve_iterative_budget(args)
+        assert budget.track_lowest_open_count is False
+        return
+    assert "optional positive cap" in help_text
+    assert "without a strict new low" in help_text
+    assert "starting from the initial open count" in help_text
+    assert "Pass 0 to disable" in help_text
+    if command == "detail":
+        assert "one-shot write" in help_text
+        assert "cap by complexity" not in help_text
+
+
+@pytest.mark.integration
 class TestIterateFlagsCreate:
     """Step 5: ``--iterate`` / ``--max-iterations`` / ``--iteration-budget``
     propagate from ``plan-tool create`` argv into ``create_plan(...)``'s
@@ -4590,6 +4623,8 @@ class TestIterateFlagsCreate:
         budget = captured.get("budget")
         assert budget is not None
         assert budget.enabled is True
+        assert budget.max_iterations is None
+        assert budget.track_lowest_open_count is True
 
     def test_iterate_flag_passes_enabled_budget(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -4602,6 +4637,8 @@ class TestIterateFlagsCreate:
         budget = captured.get("budget")
         assert budget is not None
         assert budget.enabled is True
+        assert budget.max_iterations is None
+        assert budget.track_lowest_open_count is True
 
     def test_no_iterate_flag_passes_disabled_budget(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -4628,6 +4665,7 @@ class TestIterateFlagsCreate:
         budget = captured.get("budget")
         assert budget is not None
         assert budget.max_iterations == 7
+        assert budget.track_lowest_open_count is True
 
     def test_iteration_budget_propagates(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -4692,6 +4730,34 @@ def _detail_setup_manifest(tmp_path: Path) -> Path:
     return manifest
 
 
+class TestDetailOnlyParser:
+    def test_detail_only_parse_mode(self) -> None:
+        parser = build_parser()
+        detail = _find_subparser(parser, "detail")
+        assert detail is not None
+
+        ns = detail.parse_args(["plan", "--detail-only"])
+
+        assert ns.detail_only is True
+        # At parse level iterate takes its default (now OFF); cmd_detail
+        # pins the completeness tail ON for --detail-only (see
+        # test_detail_only_keeps_iterating_completeness_tail).
+        assert ns.iterate is False
+        assert ns.reconcile is False
+
+    @pytest.mark.parametrize("other", ["--no-iterate", "--iterate", "--reconcile"])
+    def test_detail_only_rejects_other_modes(self, other: str) -> None:
+        parser = build_parser()
+        detail = _find_subparser(parser, "detail")
+        assert detail is not None
+
+        with pytest.raises(SystemExit) as exc:
+            detail.parse_args(["plan", "--detail-only", other])
+
+        assert exc.value.code == 2
+
+
+@pytest.mark.integration
 class TestIterateFlagsDetail:
     """Step 5: ``--iterate`` family propagates from ``plan-tool detail``
     argv into ``generate_detail(...)``'s ``budget`` kwarg."""
@@ -4766,6 +4832,8 @@ class TestIterateFlagsDetail:
         budget = captured.get("budget")
         assert budget is not None
         assert budget.enabled is True
+        assert budget.max_iterations is None
+        assert budget.track_lowest_open_count is True
 
     def test_detail_only_disables_per_step_budget(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -4783,32 +4851,8 @@ class TestIterateFlagsDetail:
         budget = captured.get("budget")
         assert budget is not None
         assert budget.enabled is False
-        assert budget.max_iterations == DEFAULT_MAX_ITERATIONS
-
-    def test_detail_only_parse_mode(self) -> None:
-        parser = build_parser()
-        detail = _find_subparser(parser, "detail")
-        assert detail is not None
-
-        ns = detail.parse_args(["plan", "--detail-only"])
-
-        assert ns.detail_only is True
-        # At parse level iterate takes its default (now OFF); cmd_detail
-        # pins the completeness tail ON for --detail-only (see
-        # test_detail_only_keeps_iterating_completeness_tail).
-        assert ns.iterate is False
-        assert ns.reconcile is False
-
-    @pytest.mark.parametrize("other", ["--no-iterate", "--iterate", "--reconcile"])
-    def test_detail_only_rejects_other_modes(self, other: str) -> None:
-        parser = build_parser()
-        detail = _find_subparser(parser, "detail")
-        assert detail is not None
-
-        with pytest.raises(SystemExit) as exc:
-            detail.parse_args(["plan", "--detail-only", other])
-
-        assert exc.value.code == 2
+        assert budget.max_iterations is None
+        assert budget.track_lowest_open_count is True
 
     def test_detail_only_rejects_no_completeness(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -4894,6 +4938,7 @@ class TestIterateFlagsDetail:
         budget = captured.get("budget")
         assert budget is not None
         assert budget.max_iterations == 4
+        assert budget.track_lowest_open_count is True
 
     def test_iteration_budget_propagates(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -5132,6 +5177,35 @@ def _detail_multi_status_plan(tmp_path: Path) -> Path:
     )
     (tmp_path / ".git").mkdir()
     return plan_path
+
+
+@pytest.mark.integration
+class TestDetailReconcileBudget:
+    @pytest.mark.parametrize(
+        "selector, expected_steps", [(["--step", "2"], [2]), (["--all"], [2, 3])]
+    )
+    def test_detail_reconcile_keeps_disabled_legacy_budget(
+        self, tmp_path, monkeypatch, selector, expected_steps,
+    ):
+        from plan_tool.cli import app, reconcile
+
+        _detail_multi_status_plan(tmp_path)
+        manifest = _detail_setup_manifest(tmp_path)
+        monkeypatch.chdir(tmp_path)
+        seen_steps = []
+
+        def capture_budget(*, args, budget, **kwargs):
+            seen_steps.append(args.step)
+            assert budget.enabled is False
+            assert budget.max_iterations == DEFAULT_MAX_ITERATIONS
+            assert budget.track_lowest_open_count is False
+            return 0, None
+
+        monkeypatch.setattr(reconcile, "_run_detail_reconcile_path", capture_budget)
+        assert app.main([
+            "--manifest", str(manifest), "detail", "plan", "--reconcile", *selector,
+        ]) == 0
+        assert seen_steps == expected_steps
 
 
 class TestDetailReconcileAllSweep:
@@ -7023,9 +7097,8 @@ class TestCrossCuttingIterationCLI:
     produces byte-identical output to the default, that
     ``--max-iterations 0`` is rejected consistently rather than
     silently degenerate, that budget exhaustion surfaces a consistent
-    stderr reason regardless of subcommand, that the closed-stdin
-    auto-accept default survives across iterations, and that
-    ``_resolve_iterative_budget`` builds the same budget for all three.
+    stderr reason regardless of subcommand, and that the closed-stdin
+    auto-accept default survives across iterations.
     """
 
     # --- 1: --iterate byte-parity for ``create`` ------------------------

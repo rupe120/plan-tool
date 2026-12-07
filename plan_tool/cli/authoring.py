@@ -111,7 +111,6 @@ from plan_tool.completeness_report import (
 )
 from plan_tool.convergence import (
     DEFAULT_ITERATION_BUDGET_SECONDS,
-    DEFAULT_MAX_ITERATIONS,
     DEFAULT_MAX_STALL_ROUNDS,
     STOP_REQUESTED,
     StopRequest,
@@ -1000,7 +999,7 @@ def cmd_create(args: argparse.Namespace) -> int:
             end_result["manifest_updated"] = bool(retained.registered)
 
     try:
-        budget = _resolve_iterative_budget(args)
+        budget = _resolve_iterative_budget(args, track_lowest_open_count=True)
     except CreateError as exc:
         error(str(exc))
         _rollback_branch_collision(args, repo_root)
@@ -2021,7 +2020,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
     # ``None`` = unknown: set to a list once ``generate_detail`` returns.
     detail_written: Optional[list[str]] = None
     try:
-        budget = _resolve_iterative_budget(args)
+        budget = _resolve_iterative_budget(args, track_lowest_open_count=True)
     except CreateError as exc:
         err_msg = str(exc)
         error(str(exc))
@@ -2740,7 +2739,7 @@ def cmd_split(args: argparse.Namespace) -> int:
     err_msg: Optional[str] = None
     try:
         try:
-            budget = _resolve_iterative_budget(args)
+            budget = _resolve_iterative_budget(args, track_lowest_open_count=True)
         except CreateError as exc:
             err_msg = str(exc)
             error(str(exc))
@@ -2936,7 +2935,7 @@ def cmd_merge(args: argparse.Namespace) -> int:
     err_msg: Optional[str] = None
     try:
         try:
-            budget = _resolve_iterative_budget(args)
+            budget = _resolve_iterative_budget(args, track_lowest_open_count=True)
         except CreateError as exc:
             err_msg = str(exc)
             error(str(exc))
@@ -3160,13 +3159,12 @@ def register(subparsers) -> dict[str, Handler]:
     iterate_parent.add_argument(
         "--max-iterations",
         type=int,
-        default=DEFAULT_MAX_ITERATIONS,
+        default=None,
         dest="max_iterations",
         metavar="N",
         help=(
-            f"cap the convergence loop at N iterations even if findings "
-            f"keep changing (default: {DEFAULT_MAX_ITERATIONS}). Ignored "
-            f"when --no-iterate is set."
+            "optional positive cap on convergence iterations. Omit for no "
+            "round cap. Ignored when --no-iterate is set."
         ),
     )
     iterate_parent.add_argument(
@@ -3209,13 +3207,10 @@ def register(subparsers) -> dict[str, Handler]:
         dest="max_stall_rounds",
         metavar="N",
         help=(
-            f"stop the convergence loop after N consecutive rounds whose "
-            f"open-finding count fails to shrink (default: "
-            f"{DEFAULT_MAX_STALL_ROUNDS}). This is the ID-agnostic "
-            f"backstop for a subjective claude audit that re-phrases the "
-            f"same findings each round (fresh ids defeat the marginal / "
-            f"converged checks). Pass 0 to disable. Ignored when "
-            f"--no-iterate is set."
+            "stop after N consecutive completed rounds without a strict new "
+            "low in the open-finding count, starting from the initial open "
+            f"count (default: {DEFAULT_MAX_STALL_ROUNDS}). Pass 0 to disable. "
+            "Ignored when --no-iterate is set."
         ),
     )
     iterate_parent.add_argument(
@@ -3503,9 +3498,7 @@ def register(subparsers) -> dict[str, Handler]:
             "run the per-step detail-quality review + apply loop after "
             "each detail-file write. Default OFF for detail -- pass "
             "--iterate to opt in (the default emits the one-shot write "
-            "only). With the default max-iterations cap, detail scales "
-            "the effective per-step iteration cap by complexity: "
-            "low=1, medium=2, high/unknown=3."
+            "only)."
         ),
     )
     p_detail_mode.add_argument(

@@ -29,16 +29,11 @@ if TYPE_CHECKING:
     from plan_tool.review import Recommendation
 
 
-# Default ceiling on per-loop claude-invocation rounds. The 2x case
-# (``cmd_detail`` / ``cmd_run`` reconcile cost ~2 claude calls per
-# iteration — audit + apply — and ``cmd_completeness`` is 2x since the
-# plan-audit pass landed) gets ~1.5 effective convergence rounds at
-# max=3; the 1x case (``cmd_create``) gets 3 rounds. This trades the
-# extra headroom of the old max=5 for lower token/wall-clock cost,
-# since most loops converge or stall well before the cap anyway.
-#
-# Operators wanting more headroom can pass ``--max-iterations N`` to
-# override per-invocation.
+# Round ceiling for the reconcile loops and for direct ``IterativeBudget``
+# construction; also the floor ``larger_max_iterations`` raises a hint above.
+# ``create``, ``detail``, ``completeness-audit``, ``split`` and ``merge`` have no
+# default round cap: the stall rule ends them, and ``--max-iterations N`` adds an
+# opt-in cap.
 DEFAULT_MAX_ITERATIONS = 3
 
 DEFAULT_ITERATION_BUDGET_SECONDS = 1800
@@ -56,9 +51,7 @@ def larger_iteration_budget_seconds(budget_seconds: int) -> int:
 def larger_max_iterations(max_iterations: int) -> int:
     """A ``--max-iterations`` value above ``max_iterations`` for resume hints.
 
-    Doubles the effective cap, and never returns the default itself: ``detail``
-    treats a cap equal to the default as unset and scales it back down by step
-    complexity, so a hint of exactly the default would not change the run.
+    Doubles the exhausted cap, with a floor of one round above the default.
     """
     return max(2 * max_iterations, DEFAULT_MAX_ITERATIONS + 1)
 
@@ -71,16 +64,18 @@ def loop_resume_command(
     ``base`` is the command up to its target (``plan-tool detail demo --step 1``);
     ``loop_flags`` are the flags a command needs for its loop to run at all
     (``--iterate`` where ``--iterate`` defaults off, plus ``--force`` where a
-    written body is skipped without it). The enlarged value comes from the
-    effective budget, never a fixed number that may equal the one that just ran out.
+    written body is skipped without it). Deadline and round-cap hints enlarge
+    the exhausted limit. A stall retry sets an explicit round cap.
     """
-    stop_flag = {
-        "deadline_exceeded": (
+    stop_flag = ""
+    if reason == "deadline_exceeded":
+        stop_flag = (
             f"--iteration-budget {larger_iteration_budget_seconds(budget.budget_seconds)}"
-        ),
-        "max_iterations": f"--max-iterations {larger_max_iterations(budget.max_iterations)}",
-        "no_progress": "--max-stall-rounds 0",
-    }.get(reason, "")
+        )
+    elif reason == "max_iterations" and budget.max_iterations is not None:
+        stop_flag = f"--max-iterations {larger_max_iterations(budget.max_iterations)}"
+    elif reason == "no_progress":
+        stop_flag = f"--max-stall-rounds 0 --max-iterations {DEFAULT_MAX_ITERATIONS + 1}"
     return " ".join(part for part in (base, loop_flags, stop_flag) if part)
 
 
@@ -337,7 +332,8 @@ def is_blocking_finding(
 class IterativeBudget:
     """Configuration for one iteration loop.
 
-    ``max_iterations`` caps the number of claude-invocation rounds.
+    ``max_iterations`` caps the number of claude-invocation rounds, or is
+    ``None`` for an uncapped loop.
     ``budget_seconds`` is a *debounced no-progress deadline*, not a cap
     on total loop wall-clock: it fires only once ``budget_seconds``
     have elapsed since the last recorded unit of forward progress
@@ -369,23 +365,27 @@ class IterativeBudget:
     fire and the loop burns to ``max_iterations``. This counts rounds
     where the open-finding *count* did not strictly shrink and stops
     once that streak hits the threshold, regardless of whether the IDs
-    line up. ``0`` disables the check (legacy behavior); the default
-    ``2`` means "two consecutive rounds with no net progress -> stop".
+    line up. ``0`` disables the check; the default ``2`` means "two
+    consecutive rounds with no net progress -> stop". By default a round
+    makes progress only when the count falls below the previous round's;
+    ``track_lowest_open_count`` (the uncapped loops) requires a new lowest
+    count since the initial scan, which also guarantees termination.
     """
 
-    max_iterations: int = DEFAULT_MAX_ITERATIONS
+    max_iterations: int | None = DEFAULT_MAX_ITERATIONS
     budget_seconds: int = DEFAULT_ITERATION_BUDGET_SECONDS
     enabled: bool = True
     max_stall_rounds: int = DEFAULT_MAX_STALL_ROUNDS
     hard_budget_seconds: int = 0
     # Runtime anchor (NOT user config) for the hard cap: a ``time.monotonic()``
     # reading stamped once at op entry (`_resolve_iterative_budget`) so the cap
-    # measures TOTAL op wall-clock, surviving the per-step budget rebuilds
-    # ``detail`` does. ``None`` falls back to per-loop ``started_at``.
+    # measures TOTAL op wall-clock across detail steps. ``None`` falls back
+    # to per-loop ``started_at``.
     op_started_at: float | None = None
+    track_lowest_open_count: bool = False
 
     def __post_init__(self) -> None:
-        if self.max_iterations < 0:
+        if self.max_iterations is not None and self.max_iterations < 0:
             raise ValueError(
                 f"max_iterations must be >= 0, got {self.max_iterations}"
             )
@@ -446,14 +446,9 @@ class ConvergenceState:
     # advisory nit/info-only rounds. Defaults True so callers that
     # don't update this field keep the pre-existing behavior.
     has_blocking_findings: bool = True
-    # Count of consecutive rounds whose open-finding count did NOT
-    # strictly shrink versus the prior round. Advanced by
-    # ``record_iteration`` (reset to 0 on any net reduction, and on the
-    # seed roll where ``previous_finding_ids`` is still empty so the
-    # first real comparison isn't pre-charged). ``should_continue``
-    # reads it for the ``"no_progress"`` stop. See
-    # ``IterativeBudget.max_stall_rounds``.
+    # Consecutive rounds without a strict reduction against the selected baseline.
     stall_rounds: int = 0
+    lowest_open_count: int | None = None
 
 
 def finding_set_delta(
@@ -511,7 +506,7 @@ def should_continue(
     strings the test suite asserts against:
 
       - ``"disabled"`` -- budget.enabled is False (--no-iterate)
-      - ``"max_iterations"`` -- state.iteration >= budget.max_iterations and
+      - ``"max_iterations"`` -- the configured round cap is reached and
         the latest scan still has open findings
       - ``"deadline_exceeded"`` -- wall-clock past
         ``last_activity_at + budget_seconds`` (debounced -- the timer
@@ -525,8 +520,10 @@ def should_continue(
         check. Fires only after the first iteration so a round-0 plan
         with only advisory findings still gets one apply pass.
       - ``"marginal"`` -- is_marginal(state) is True
-      - ``"no_progress"`` -- the open-finding count failed to strictly
-        shrink for ``budget.max_stall_rounds`` consecutive rounds
+      - ``"no_progress"`` -- the open-finding count made no progress (it
+        failed to fall below the previous round's, or below its lowest since
+        the initial scan when ``track_lowest_open_count`` is set) for
+        ``budget.max_stall_rounds`` consecutive rounds
         (``record_iteration`` maintains ``state.stall_rounds``). This is
         the ID-agnostic backstop for the case ``is_marginal`` /
         ``"converged"`` can't catch: a subjective claude audit that
@@ -548,7 +545,8 @@ def should_continue(
         return False, "disabled"
     if state.iteration > 0 and not state.current_finding_ids:
         return False, "converged"
-    if state.iteration >= state.budget.max_iterations:
+    max_iterations = state.budget.max_iterations
+    if max_iterations is not None and state.iteration >= max_iterations:
         return False, "max_iterations"
     if (now_fn() - state.last_activity_at) >= state.budget.budget_seconds:
         return False, "deadline_exceeded"
@@ -606,17 +604,21 @@ def record_iteration(
 
     Also maintains ``stall_rounds`` for the ``"no_progress"`` stop:
     a round counts as a stall when the new open-finding set is
-    non-empty and did not strictly shrink versus the prior round. The
-    seed roll (previous set still empty) and any round that converges
-    to empty reset the streak to 0, so neither pre-charges the stall
-    counter.
+    non-empty and did not strictly shrink versus the selected baseline.
+    A seed roll without a baseline and a clean round reset the streak.
     """
     prev = state.current_finding_ids
     curr = frozenset(finding_ids)
     state.previous_finding_ids = prev
     state.current_finding_ids = curr
     state.iteration += 1
-    if prev and curr and len(curr) >= len(prev):
+    open_count = len(curr)
+    baseline = len(prev) if prev else None
+    if state.budget.track_lowest_open_count:
+        if state.lowest_open_count is not None:
+            baseline = state.lowest_open_count
+        state.lowest_open_count = open_count if baseline is None else min(baseline, open_count)
+    if curr and baseline is not None and open_count >= baseline:
         state.stall_rounds += 1
     else:
         state.stall_rounds = 0

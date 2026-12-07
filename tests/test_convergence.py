@@ -707,6 +707,124 @@ def test_should_continue_returns_continue_otherwise() -> None:
 
 # ---------- no_progress (net-progress stall) ----------
 
+def _round_ids(round_number: int, count: int) -> tuple[str, ...]:
+    return tuple(f"round-{round_number}-finding-{index}" for index in range(count))
+
+
+def test_uncapped_progress_continues_through_four_repairs_then_stalls() -> None:
+    state = _state(
+        current=_round_ids(0, 6),
+        budget=IterativeBudget(max_iterations=None, track_lowest_open_count=True),
+    )
+    for round_number, count in enumerate((5, 4, 3, 2, 2), start=1):
+        record_iteration(state, _round_ids(round_number, count))
+        assert should_continue(state) == (True, "continue")
+    record_iteration(state, _round_ids(6, 2))
+    assert should_continue(state) == (False, "no_progress")
+
+
+def test_initial_scan_is_free_and_first_flat_repair_charges_stall() -> None:
+    state = _state(
+        current=_round_ids(0, 3),
+        budget=IterativeBudget(max_iterations=None, track_lowest_open_count=True),
+    )
+    assert state.stall_rounds == 0
+    record_iteration(state, _round_ids(1, 3))
+    assert state.stall_rounds == 1
+    assert should_continue(state) == (True, "continue")
+    record_iteration(state, _round_ids(2, 3))
+    assert should_continue(state) == (False, "no_progress")
+
+
+def test_return_to_previous_low_counts_as_a_stall() -> None:
+    state = _state(
+        current=_round_ids(0, 3),
+        budget=IterativeBudget(max_iterations=None, track_lowest_open_count=True),
+    )
+    record_iteration(state, _round_ids(1, 4))
+    assert should_continue(state) == (True, "continue")
+    record_iteration(state, _round_ids(2, 3))
+    assert should_continue(state) == (False, "no_progress")
+
+
+def test_new_low_resets_a_nonzero_stall_streak() -> None:
+    state = _state(
+        current=_round_ids(0, 3),
+        budget=IterativeBudget(max_iterations=None, track_lowest_open_count=True),
+    )
+    record_iteration(state, _round_ids(1, 4))
+    assert state.stall_rounds == 1
+    record_iteration(state, _round_ids(2, 2))
+    assert state.stall_rounds == 0
+    record_iteration(state, _round_ids(3, 2))
+    assert state.stall_rounds == 1
+    assert should_continue(state) == (True, "continue")
+
+
+def test_explicit_cap_stops_lowest_count_mode_while_progressing() -> None:
+    state = _state(
+        current=_round_ids(0, 3),
+        budget=IterativeBudget(max_iterations=2, track_lowest_open_count=True),
+    )
+    record_iteration(state, _round_ids(1, 2))
+    assert should_continue(state) == (True, "continue")
+    record_iteration(state, _round_ids(2, 1))
+    assert should_continue(state) == (False, "max_iterations")
+
+
+@pytest.mark.parametrize(
+    ("previous", "current", "blocking", "stall_rounds", "idle_seconds", "reason"),
+    [
+        (("a",), (), False, 2, 10, "converged"),
+        (("a",), ("a",), False, 2, 10, "deadline_exceeded"),
+        (("a",), ("a",), False, 2, 0, "no_blocking_findings"),
+        (("a",), ("a",), True, 2, 0, "marginal"),
+        (("a",), ("b",), True, 2, 0, "no_progress"),
+        (("a",), ("b",), True, 0, 0, "time_budget_exceeded"),
+    ],
+)
+def test_uncapped_budget_preserves_other_stop_reasons_and_precedence(
+    previous, current, blocking, stall_rounds, idle_seconds, reason,
+) -> None:
+    state = _state(
+        iteration=4,
+        previous=previous,
+        current=current,
+        last_activity_at=20.0 - idle_seconds,
+        budget=IterativeBudget(
+            max_iterations=None, track_lowest_open_count=True,
+            budget_seconds=10, hard_budget_seconds=5,
+        ),
+    )
+    state.has_blocking_findings = blocking
+    state.stall_rounds = stall_rounds
+    assert should_continue(state, now_fn=lambda: 20.0) == (False, reason)
+
+
+def test_zero_stall_limit_allows_oscillation_until_explicit_cap() -> None:
+    state = _state(
+        current=_round_ids(0, 3),
+        budget=IterativeBudget(
+            max_iterations=3, track_lowest_open_count=True, max_stall_rounds=0,
+        ),
+    )
+    record_iteration(state, _round_ids(1, 4))
+    record_iteration(state, _round_ids(2, 3))
+    assert state.stall_rounds == 2
+    assert should_continue(state) == (True, "continue")
+    record_iteration(state, _round_ids(3, 4))
+    assert should_continue(state) == (False, "max_iterations")
+
+
+def test_legacy_policy_resets_stall_when_only_the_previous_count_shrinks() -> None:
+    state = _state(current=_round_ids(0, 3))
+    record_iteration(state, _round_ids(1, 4))
+    assert state.stall_rounds == 1
+    record_iteration(state, _round_ids(2, 3))
+    assert state.stall_rounds == 0
+    assert should_continue(state) == (True, "continue")
+
+
 def test_no_progress_stop_after_stall_threshold() -> None:
     """When the open-finding count fails to shrink for
     ``max_stall_rounds`` consecutive rounds, the loop stops with
@@ -1363,9 +1481,8 @@ class TestLoopResumeCommand:
         self, base: str, loop_flags: str, reason: str
     ) -> None:
         budget = IterativeBudget(enabled=True, max_iterations=7, budget_seconds=3000)
-        built = self._budget_of(
-            loop_resume_command(base, reason, budget, loop_flags=loop_flags)
-        )
+        command = loop_resume_command(base, reason, budget, loop_flags=loop_flags)
+        built = self._budget_of(command)
         assert built.enabled is True
         if reason == "deadline_exceeded":
             assert built.budget_seconds > budget.budget_seconds
@@ -1373,20 +1490,35 @@ class TestLoopResumeCommand:
             assert built.max_iterations > budget.max_iterations
         if reason == "no_progress":
             assert built.max_stall_rounds == 0
+            assert built.max_iterations > DEFAULT_MAX_ITERATIONS
+            assert "--max-iterations" in command.split()
+
+    def test_uncapped_resume_guidance_formats_without_a_round_cap(self, tmp_path) -> None:
+        budget = IterativeBudget(max_iterations=None, budget_seconds=3000)
+        base = "plan-tool detail demo --step 2"
+        flags = "--iterate --force"
+        prefix = f"{base} {flags}"
+        stall = loop_resume_command(base, "no_progress", budget, loop_flags=flags)
+        assert stall == f"{prefix} --max-stall-rounds 0 --max-iterations {DEFAULT_MAX_ITERATIONS + 1}"
+        built = self._budget_of(stall)
+        assert built.max_stall_rounds == 0
+        assert built.max_iterations > DEFAULT_MAX_ITERATIONS
+        assert loop_resume_command(
+            base, "deadline_exceeded", budget, loop_flags=flags,
+        ) == f"{prefix} --iteration-budget 6000"
+        assert loop_resume_command(
+            base, "time_budget_exceeded", budget, loop_flags=flags,
+        ) == prefix
+        assert stop_continuation(
+            tmp_path / "demo.md", tmp_path, "step 2", budget, safe_base=base, loop_flags=flags,
+        ) == prefix
 
     def test_max_iterations_hint_exceeds_a_cap_already_at_or_above_the_old_literal(self) -> None:
         """A run that used 5 or more rounds was told ``--max-iterations 5``, which is no larger."""
         assert larger_max_iterations(5) > 5
 
-    @pytest.mark.parametrize("complexity", ["low", "medium", "high"])
     @pytest.mark.parametrize("cap", [1, 2, 3, 7])
-    def test_the_hinted_cap_survives_detail_complexity_scaling(self, cap: int, complexity: str) -> None:
-        """``detail`` scales a cap equal to the default down by step complexity (low=1,
-        medium=2), so a hint equal to the default would stop at the same cap again. The
-        cap a hint prints must exceed the cap that ran out and be left untouched by the scaling."""
-        from plan_tool.detail import _scaled_detail_budget_for_step
-        from plan_tool.schema import Complexity, Step
-
+    def test_hinted_cap_exceeds_the_exhausted_cap(self, cap: int) -> None:
         budget = IterativeBudget(enabled=True, max_iterations=cap)
         built = self._budget_of(
             loop_resume_command(
@@ -1394,9 +1526,7 @@ class TestLoopResumeCommand:
                 loop_flags="--iterate --force",
             )
         )
-        step = Step(id=1, title="t", complexity=Complexity(complexity))
         assert built.max_iterations > cap
-        assert _scaled_detail_budget_for_step(step, built).max_iterations == built.max_iterations
 
 
 def test_a_latched_request_replaced_by_an_invalid_entry_is_still_honored_once(tmp_path):

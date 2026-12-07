@@ -271,10 +271,11 @@ Options applied *during* create:
   References section still renders the links either way.
 - `--iterate` / `--no-iterate` (**on by default for `create`**):
   loop completeness primitives → `apply-finding` → re-audit until
-  convergence or budget. Pairs with `--max-iterations N` (default 3)
-  and `--iteration-budget SECONDS` (default 1800; a debounced
-  no-progress deadline, not a cap on total loop time — see
-  [Defaults](../ITERATION.md#defaults)). Pass `--no-iterate`
+  convergence, a stall, or another stop condition. The round cap is absent by
+  default. For unattended runs, set `--max-iterations N` or
+  `--time-budget SECONDS` using the
+  [shared budget guidance](../ITERATION.md#set-an-unattended-budget).
+  Pass `--no-iterate`
   to skip the post-write loop. Detail authoring defaults to one shot;
   enable its quality loop only when explicitly requested. Neither
   `detail --reconcile` nor `run --reconcile` accepts `--iterate`.
@@ -328,10 +329,10 @@ Options applied *during* detail:
 
 - `--iterate`: opt in only when explicitly requested; the normal authoring route
   uses one-shot detail followed by the grounded audit. After each write, the
-  optional detail-quality loop drives 2–3 revisions tightening citations
-  and pinning vague prose. The iteration and no-progress budgets are **per
-  step**; one step exhausting doesn't block the next (`--time-budget` is
-  shared across steps).
+  optional detail-quality loop tightens citations and pins vague prose.
+  A supplied round cap and the no-progress deadline apply per step.
+  See the [unattended budget guidance](../ITERATION.md#set-an-unattended-budget)
+  for elapsed-time scope across detail steps and the completeness tail.
 - `-y < /dev/null`: headless. Skips the re-run Y/N gates.
 - `--lessons`: opt into lessons capture — a second Claude call per
   step distilling the written body into the shared lessons store.
@@ -351,6 +352,8 @@ A free deterministic layer catches the cheap problems first (missing body
 sections and lessons gaps). Missing details are coverage at the bare gate,
 not a defect by themselves. A sampled Claude audit judges the plan against
 code at HEAD, with detail grounding only for the available bundle.
+Choose an explicit [unattended budget](../ITERATION.md#set-an-unattended-budget)
+for the deterministic repair loop when needed.
 The same audit can surface `data-contract` findings: plan/detail `## Input`
 reference drift is repaired in the authored files, while saved
 `DATA_CONTRACT.md` documentation drift is walked with

@@ -97,11 +97,41 @@ class TestResolveCmdRepoRoot:
         assert _resolve_cmd_repo_root(_parse("list")) == tmp_repo.root.resolve()
 
 
+@pytest.mark.parametrize(
+    "cap_args, expected_cap",
+    [({}, None), ({"max_iterations": None}, None),
+     ({"max_iterations": 3}, 3), ({"max_iterations": 7}, 7),
+     ({"max_iterations": 0}, 0)],
+)
+def test_selected_budget_handles_omitted_and_explicit_caps(
+    cap_args, expected_cap, monkeypatch,
+):
+    monkeypatch.setenv("PLAN_TOOL_TIME_BUDGET", "240")
+    args = argparse.Namespace(
+        iterate=True, iteration_budget=120, max_stall_rounds=0,
+        time_budget=60, **cap_args,
+    )
+    if expected_cap == 0:
+        with pytest.raises(CreateError, match="--max-iterations must be >= 1"):
+            _resolve_iterative_budget(args, track_lowest_open_count=True)
+        return
+
+    budget = _resolve_iterative_budget(args, track_lowest_open_count=True)
+    assert budget.enabled is True
+    assert budget.max_iterations == expected_cap
+    assert budget.track_lowest_open_count is True
+    assert budget.budget_seconds == 120
+    assert budget.max_stall_rounds == 0
+    assert budget.hard_budget_seconds == 60
+    assert budget.op_started_at is not None
+
+
 class TestResolveIterativeBudget:
     def test_defaults_when_iterate_absent(self) -> None:
         budget = _resolve_iterative_budget(argparse.Namespace())
         assert budget.enabled is False
         assert budget.max_iterations == DEFAULT_MAX_ITERATIONS
+        assert budget.track_lowest_open_count is False
         assert budget.budget_seconds == DEFAULT_ITERATION_BUDGET_SECONDS
         assert budget.max_stall_rounds == DEFAULT_MAX_STALL_ROUNDS
 

@@ -402,9 +402,12 @@ keeps the same current signal in its compact summary. Stale optional advice is h
 
 The conceptual audit runs once up front; only deterministic checks repeat
 between repair rounds. Each repair fingerprint dispatches at most once. The
-loop stops when deterministic findings converge, the open count stalls
-(`--max-stall-rounds`), or the budget is spent; conceptual stage blockers
-remain for judged correction.
+repair loop has no default round cap. Its default stall rule stops after two
+consecutive completed rounds without a strict new low in the count of
+deterministic and self-consistency findings. A combined audit total can also
+include conceptual findings, which remain available for judged correction.
+Set a per-loop round cap or cooperative time budget for unattended runs using
+the [shared budget guidance](../../ITERATION.md#set-an-unattended-budget).
 
 The iterate loop repairs deterministic well-formedness findings only. Both
 conceptual axes remain saved evidence for human or orchestrating-session

@@ -789,8 +789,12 @@ Durable re-open conditions for retired items are recorded in
   non-default `--repo-root`, `--manifest` or `--plans-dir` can resolve to another
   plan when the hint is copied. The saved completeness report's retry advice
   (`completeness_report.suggested_next_steps`) offers `--max-iterations N` without
-  the stall override, so a raised cap can still hit the two-round stall. All are
-  today's behavior. Found by completeness
+  the stall override, so a raised cap can still hit the two-round stall. A
+  deadline, time-budget or stop hint also drops the caller's own
+  `--max-iterations`, which now means an uncapped retry where an omitted cap
+  used to fall back to three rounds (`convergence.loop_resume_command`; fixing it
+  there would also change the reconcile loop's hints). All are today's
+  behavior. Found by completeness
   audit of the uncapped-loops plan, read from the code; not run.
 - **Scope for follow-up:** decide whether these hints reuse the validated
   continuation builders the graceful-stop work added (an audit command for create,

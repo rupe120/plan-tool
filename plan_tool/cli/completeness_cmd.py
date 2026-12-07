@@ -12,7 +12,6 @@ from typing import Optional
 
 from plan_tool.convergence import (
     DEFAULT_ITERATION_BUDGET_SECONDS,
-    DEFAULT_MAX_ITERATIONS,
     DEFAULT_MAX_STALL_ROUNDS,
     STOP_REQUESTED,
     StopRequest,
@@ -1027,7 +1026,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
     # the budget is exhausted. Re-parses the plan after each round so
     # the final report below reflects the post-iteration state.
     try:
-        budget = _resolve_iterative_budget(args)
+        budget = _resolve_iterative_budget(args, track_lowest_open_count=True)
     except CreateError as exc:
         error(str(exc))
         return 2
@@ -1574,13 +1573,12 @@ def register(subparsers) -> dict[str, Handler]:
     iterate_parent.add_argument(
         "--max-iterations",
         type=int,
-        default=DEFAULT_MAX_ITERATIONS,
+        default=None,
         dest="max_iterations",
         metavar="N",
         help=(
-            f"cap the convergence loop at N iterations even if findings "
-            f"keep changing (default: {DEFAULT_MAX_ITERATIONS}). Ignored "
-            f"when --no-iterate is set."
+            "optional positive cap on convergence iterations. Omit for no "
+            "round cap. Ignored when --no-iterate is set."
         ),
     )
     iterate_parent.add_argument(
@@ -1623,13 +1621,10 @@ def register(subparsers) -> dict[str, Handler]:
         dest="max_stall_rounds",
         metavar="N",
         help=(
-            f"stop the convergence loop after N consecutive rounds whose "
-            f"open-finding count fails to shrink (default: "
-            f"{DEFAULT_MAX_STALL_ROUNDS}). This is the ID-agnostic "
-            f"backstop for a subjective claude audit that re-phrases the "
-            f"same findings each round (fresh ids defeat the marginal / "
-            f"converged checks). Pass 0 to disable. Ignored when "
-            f"--no-iterate is set."
+            "stop after N consecutive completed rounds without a strict new "
+            "low in the open-finding count, starting from the initial open "
+            f"count (default: {DEFAULT_MAX_STALL_ROUNDS}). Pass 0 to disable. "
+            "Ignored when --no-iterate is set."
         ),
     )
     iterate_parent.add_argument(
@@ -1781,7 +1776,9 @@ def register(subparsers) -> dict[str, Handler]:
             "re-audit until findings converge "
             "(conceptual findings require the human or orchestrating session "
             "to read and hand-edit the relevant plan or detail files) "
-            "or --max-iterations / --iteration-budget is hit. Before the "
+            "or the loop stalls (two rounds without a new lowest open count), "
+            "--iteration-budget is hit, or the optional --max-iterations cap "
+            "is reached. Before the "
             "first apply this saves a pre-apply checkpoint report under the "
             "usual <ts>-completeness names, marked in its payload as "
             "crash-recovery evidence so it is skipped by --reuse-audit and "
