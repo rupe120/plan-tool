@@ -108,7 +108,7 @@ steps:
   depends_on_notes:
     1: Supplies the new stop policy and bounded resume command.
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/04-update-completeness-repair-loop-show.md
-  status: current
+  status: done
   description: Update the completeness repair loop to show an iteration number without
     a denominator when uncapped and to explain the lowest-count stall and bounded
     resume command. Keep conceptual sampling and --audit-passes, final disposition
@@ -135,6 +135,7 @@ steps:
   - 3
   - 4
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/05-make-new-budget-default-create-detail.md
+  status: current
   description: Make the new budget the default for create, detail --iterate, completeness-audit
     --iterate, split, and merge at their existing CLI budget boundaries. Update both
     argument parent groups to explain the optional cap and the lowest-count stall
