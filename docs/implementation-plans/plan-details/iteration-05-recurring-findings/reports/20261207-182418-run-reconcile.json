@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "plan_slug": "iteration-05-recurring-findings",
+  "plan_path": "docs/implementation-plans/2-iteration-05-recurring-findings.md",
+  "created_at": "2026-12-07T18:24:18Z",
+  "kind": "run-reconcile",
+  "step_id": 2,
+  "plan_fingerprint": "3d96f4ba3ec6dbd5ff6d2017fccd89e47751c9f54d63a2f6e1f59515b5782ecc",
+  "code_fingerprint": {
+    "changelog.d/completeness-audit-recurring-findings.md": "6d0b9585d10c1946a609510ae1f93f90c53dc2418c0e4e887d672e804000d72b",
+    "docs/how-to/pipeline/audit.md": "5f8eec5e75fb5e2ca884a437a4474fa5b4cf01f75169a4ce667bbba9500a110f",
+    "plan_tool/cli/completeness_phases.py": "74776b91e86f27b14e7c09530deede2fb8aaf2b6faa75fcdb8652c4efe7f12d6",
+    "plan_tool/convergence_diagnosis.py": "eb436dfbef704a469f49c7229e118341a52f0b5cf460c693f31e6b97eaa93a4c",
+    "tests/cli/test_completeness_cmd.py": "a22732fc37e62c2d2858982486f9fcf821672f1285b3ac1bea861276baf52040",
+    "tests/test_convergence_diagnosis.py": "c9cb804043585fa0c31d12a5809b1143ddf04d1f459ac468b668687e418677c9"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 2 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 2 of 3 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}
