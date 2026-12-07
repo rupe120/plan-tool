@@ -89,6 +89,7 @@ from plan_tool.review_persistence import compute_plan_fingerprint
 # ``style``) and ``telemetry`` is a stdlib-only leaf, so neither creates an
 # import cycle with ``launcher``.
 from plan_tool.git_state import (
+    changed_paths_excluding_stop_or_none,
     changed_paths_or_none,
     committed_changed_paths,
     head_revision,
@@ -144,6 +145,7 @@ from plan_tool.shell import (
     DEFAULT_MAX_TRANSIENT_RETRIES,
     DEFAULT_TRANSIENT_BASE_DELAY,
     get_active_notifier,
+    stop_aware_batch_retry_active,
 )
 
 if TYPE_CHECKING:
@@ -644,9 +646,14 @@ def shell_invoker(
     # out-of-tree callers retry exactly as before. The reader is routed through
     # this module's ``_git_changed_paths_or_none`` so existing monkeypatches of
     # that name stay live.
+    # A participating command's request file is operator input, not an edit.
     retry_guard = make_partial_mutation_retry_guard(
         get_active_spawn_cwd(),
-        read_changed=lambda p: _git_changed_paths_or_none(p),
+        read_changed=(
+            changed_paths_excluding_stop_or_none
+            if stop_aware_batch_retry_active()
+            else lambda p: _git_changed_paths_or_none(p)
+        ),
     )
 
     # Seams handed to the shared recovery loop (``rate_limit_loop.py``). The

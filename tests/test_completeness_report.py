@@ -378,6 +378,30 @@ def test_report_renders_qualified_result_and_routes_unqualified_to_audit() -> No
     assert "plan-tool completeness-apply demo" not in next_steps
 
 
+@pytest.mark.parametrize("stop_steps", [[("plan-tool resume-here", "resume the saved sampler")], []])
+def test_honored_stop_replaces_the_generic_reaudit_in_the_primary_next_steps(stop_steps) -> None:
+    # A generic re-audit would bypass a saved sampler checkpoint or drop pending
+    # purity work, so the stop's own disposition (an empty one included, for a
+    # failed checkpoint save) is the whole next-steps section.
+    report = build_report_md(
+        plan_title="Demo",
+        plan_name="demo",
+        iterate_enabled=True,
+        stop_reason="stop_requested",
+        iterations=0,
+        applied=[],
+        deferred=[],
+        advisory_conceptual=[_rec("gap", "plan-completeness")],
+        open_findings=[],
+        grouped_report_md="",
+        stop_next_steps=stop_steps,
+    )
+
+    next_steps = report.split("## Suggested next steps", 1)[1].split("---", 1)[0]
+    assert "plan-tool completeness-audit demo" not in next_steps
+    assert ("plan-tool resume-here" in next_steps) is bool(stop_steps)
+
+
 def test_checkpoint_report_routes_to_a_fresh_audit_not_apply() -> None:
     report = build_report_md(
         plan_title="Demo",

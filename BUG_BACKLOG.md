@@ -724,6 +724,61 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** `run-reconcile` report `20261206-151533` in the create
   publication lock plan details.
 
+### A split whose first replacement keeps the original title adopts the original body
+
+- **Symptom:** `split_step` authors each replacement with `force=False`, and an
+  unreferenced body at the replacement's canonical path is adopted instead of
+  rewritten. Reproduced 2026-12-07 with a throwaway test: a plan whose step 1
+  has a body, split into `["Mixed step", "Second half"]`, ends with step 1
+  pointing at the old body's text. The graceful-stop continuation can adopt it
+  the same way. Predates the graceful-stop plan.
+- **Scope for follow-up:** retire or archive the original body when the split
+  publishes, then cover a same-title replacement in `tests/test_detail.py` and
+  the split CLI tests.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Evidence:** `run-reconcile` report `20261207-032637` in the graceful-stop
+  plan details, step 6.
+
+### Graceful stop: reported edge cases that were not reproduced
+
+- **Symptom:** three `reconcile-code` findings were set aside, none reproduced.
+  (1) A stop after a published split leaves persisted include-regeneration
+  concept links in pre-split numbering until a body is written
+  (`DetailBatchStop.record_split`, `_persist_final_detail_concepts`).
+  (2) Eligibility of `.plan-tool/stop` is recomputed on each Git read and save,
+  so an operator who unstages a path mid-run changes it after startup
+  disabled stop support. (3) `_commit_footprint` stages an eligible request
+  and unstages it before the commit, so the index holds it briefly under the
+  checkout's mutation lock; excluding it by pathspec magic conflicts with the
+  literal-pathspec protection and makes `git add` reject the path as ignored.
+  Round 5 of the review added two cosmetic cases: a `detail` stop that wrote
+  nothing prints a "pending" audit the run would not have started, and
+  `create` warns about a request skipped after a failed apply only on the
+  loop-top route, not after the loop.
+- **Scope for follow-up:** reproduce each before changing anything. (2) needs
+  deliberate index surgery during a run; (3) has no reader of the index in the
+  window.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Evidence:** `run-reconcile` reports `20261207-031939` through
+  `20261207-032637` in the graceful-stop plan details.
+
+### Graceful-stop continuations drop the original run's apply-policy flags
+
+- **Symptom:** the printed audit continuation carries only `--purity`,
+  `--commit`, `--json` and `--fail-on-findings` (plus sampler settings), and the
+  detail continuation carries only `--commit` and the recovery flag, so
+  `--include-info`, `--no-triage`, `--max-iterations`, `--allow-drift`, the
+  detail continuation's `--yes`, and the global `--backend` and `--model` (only
+  a confirmed sampler checkpoint carries them) are lost. A resumed run can edit the plan under
+  different rules than the one that stopped, and a headless caller can meet a
+  confirmation the original run never showed. Found by code review of the
+  graceful-stop branch, read from the builders in
+  `completeness_cmd._audit_stop_command` and
+  `authoring._detail_stop_continuations`; not run.
+- **Scope for follow-up:** decide which flags a continuation must carry, apply
+  the same set in the audit, detail and create builders, and test each flag.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step

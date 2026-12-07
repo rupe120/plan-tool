@@ -4368,6 +4368,7 @@ class _CreateFakeResult:
         self.iteration_stage_failure = None
         self.file_backed_route = None
         self.refusal_reason = None
+        self.stop_reason = None
 
 
 class TestCreateIterationIncompleteExitCode:
@@ -4847,7 +4848,7 @@ class TestIterateFlagsDetail:
                 )
             ]
 
-        def fake_tail(args, *, what: str, selection):
+        def fake_tail(args, *, what: str, selection, stop_request=None):
             tail["iterate"] = args.iterate
             tail["detail_only"] = args.detail_only
             tail["what"] = what

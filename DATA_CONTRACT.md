@@ -795,7 +795,9 @@ Top-level shape:
 | `stage` | `"bare"` or `"detail"` — the hoisted audit stage that selected the conceptual bar |
 | `audit_incomplete` | `True` when the conceptual-audit sample did not qualify (no conforming pass or malformed/failed passes), reached its `budget_limited` pass cap, or ended early with `early_stop_reason: "plan-quota"` -- pass-conformance and confirmation are different axes; a still-discovering run ordinarily has every pass parse cleanly, so conformance alone can't stand in for confirmation |
 | `conceptual_bar_blocking_ids` | stable finding ids where the stage bar blocks on conceptual findings; `null` when `audit_incomplete` is true (never `[]` as “measured none”) |
-| `stop_reason` | present when the iterate loop set a stop reason (e.g. `converged`, `terminal_hand_apply`) |
+| `stop_reason` | present when the iterate loop set a stop reason (e.g. `converged`, `terminal_hand_apply`, `stop_requested` after an honored graceful stop) |
+| `stop_detail` | present when an honored stop left sampler passes or requested purity checks unfinished: a sentence naming them; absent when the stop landed after all requested work finished |
+| `next_steps` | present with `stop_detail`: `{command, description}` entries, runnable continuations or manual guidance whose `command` starts with `Resume manually`; may be empty |
 | `halt_reason` | present only when an iterate loop halted early |
 | `early_exit_code` | present only when an iterate halt controls the process rc |
 

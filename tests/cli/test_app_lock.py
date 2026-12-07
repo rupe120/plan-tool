@@ -606,7 +606,9 @@ def test_standalone_non_git_structural_commands_complete_their_audits(
     def audit(plan, selected, *, repo_root, **kwargs):
         audits.append((selected, repo_root))
         assert path.read_bytes() != original
-        assert not mutation_lock_path(standalone).exists()
+        # Outside Git the project root's marker covers the whole run, audit
+        # tail included, so a stop request has one owner there too.
+        assert mutation_lock_path(standalone).is_file()
         return []
 
     monkeypatch.setattr(review, "audit_plan_until_stable", audit)

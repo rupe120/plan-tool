@@ -11625,3 +11625,30 @@ def test_run_writeback_keeps_description_and_step_text(plan_path, tmp_path):
     assert parse_plan(plan_path).step_by_id(2).status == StepStatus.DONE
     steps = yaml.safe_load(split_plan_document(plan_path.read_text()).frontmatter_yaml)["steps"]
     assert all("description" in step and "title" not in step for step in steps)
+
+
+@pytest.mark.parametrize("participates", [True, False])
+def test_streaming_retry_guard_excludes_the_stop_request_only_inside_the_opt_in_scope(
+    monkeypatch, participates,
+):
+    # apply_finding is the longest model call in the iterate loops and uses this
+    # streaming path; a request posted during it must not read as a partial edit.
+    from contextlib import nullcontext
+
+    from plan_tool import launcher, shell
+    from plan_tool.git_state import changed_paths_excluding_stop_or_none
+
+    class Reached(Exception):
+        pass
+
+    seen = {}
+
+    def capture(cwd, *, read_changed=None, **kwargs):
+        seen["reader"] = read_changed
+        raise Reached
+
+    monkeypatch.setattr(launcher, "make_partial_mutation_retry_guard", capture)
+    scope = shell.stop_aware_batch_retry() if participates else nullcontext()
+    with scope, pytest.raises(Reached):
+        launcher.shell_invoker("prompt")
+    assert (seen["reader"] is changed_paths_excluding_stop_or_none) is participates

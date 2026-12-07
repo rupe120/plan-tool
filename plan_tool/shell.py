@@ -122,7 +122,10 @@ from plan_tool.claude_errors import (
     make_plan_quota_pattern_miss_observer,
     resolve_on_rate_limit_policy,
 )
-from plan_tool.git_state import make_partial_mutation_retry_guard
+from plan_tool.git_state import (
+    changed_paths_excluding_stop_or_none,
+    make_partial_mutation_retry_guard,
+)
 from plan_tool.prompt_budget import maybe_warn_prompt_budget
 from plan_tool.context_window import active_context_window
 from plan_tool.rate_limit_loop import (
@@ -319,6 +322,24 @@ def pop_active_notifier(token: contextvars.Token) -> None:
 def get_active_notifier() -> Optional["SupportsNotice"]:
     """The progress handle for the current step, or ``None`` outside one."""
     return _active_notifier.get()
+
+
+_stop_aware_batch_retry = contextvars.ContextVar("stop_aware_batch_retry", default=False)
+
+
+def stop_aware_batch_retry_active() -> bool:
+    """True inside a participating command's stop-aware retry scope."""
+    return _stop_aware_batch_retry.get()
+
+
+@contextlib.contextmanager
+def stop_aware_batch_retry():
+    """Opt the enclosing command's batch calls into stop-aware retry evidence."""
+    token = _stop_aware_batch_retry.set(True)
+    try:
+        yield
+    finally:
+        _stop_aware_batch_retry.reset(token)
 
 
 @contextlib.contextmanager
@@ -607,7 +628,13 @@ def claude_invoke_outcome(
     # response is now retryable, which makes a turn that wrote its file and
     # returned no text exactly the case that must not be re-driven. ``None``
     # (no spawn cwd / non-git tree) keeps the loop's always-retry default.
-    retry_guard = make_partial_mutation_retry_guard(get_active_spawn_cwd())
+    spawn_cwd = get_active_spawn_cwd()
+    if _stop_aware_batch_retry.get():
+        retry_guard = make_partial_mutation_retry_guard(
+            spawn_cwd, read_changed=changed_paths_excluding_stop_or_none
+        )
+    else:
+        retry_guard = make_partial_mutation_retry_guard(spawn_cwd)
 
     # One-slot cell recording the attempt number `run_once` was most
     # recently called with — the only place the recovery loop's true

@@ -34,6 +34,7 @@ from string import Template
 from typing import TYPE_CHECKING, Callable, Iterable, Literal, Mapping, Optional, Sequence
 
 if TYPE_CHECKING:
+    from plan_tool.convergence import StopRequest
     from plan_tool.concept_tree import ConceptNode, ConceptTree
     from plan_tool.launcher import FindingBullet
 
@@ -52,7 +53,7 @@ from plan_tool.lessons import (
     render_lessons_block,
 )
 from plan_tool.backend import spawn_cwd_from_repo_root
-from plan_tool.convergence import is_blocking_impact
+from plan_tool.convergence import STOP_REQUESTED, is_blocking_impact
 from plan_tool.detail_artifacts import (
     DetailArtifactResolution,
     DetailFormatError,
@@ -8516,6 +8517,7 @@ def audit_plan_until_stable(
     advisory_out: Optional[list[Optional[AuditShapeAdvisory]]] = None,
     audit_input_snapshot=None,
     resumed_out: Optional[list[bool]] = None,
+    stop_request: Optional[StopRequest] = None,
 ) -> list[Recommendation]:
     """Run :func:`check_plan_audit` repeatedly and union the findings by
     stable id, capturing the conceptual layer's stable set in one report.
@@ -8821,7 +8823,7 @@ def audit_plan_until_stable(
                 _checkpoint_payload_bytes(path),
             )
 
-    def save_continuing_sampler_boundary() -> None:
+    def save_continuing_sampler_boundary() -> bool:
         """Best-effort save for a pass that will render another prompt."""
         try:
             checkpoint = write_completed_sampler_boundary(lifecycle="in-progress")
@@ -8832,8 +8834,9 @@ def audit_plan_until_stable(
                 stream=out,
                 level="warning",
             )
-            return
+            return False
         log_checkpoint_save(checkpoint)
+        return True
 
     if invoker is not None:
         try:
@@ -9124,7 +9127,50 @@ def audit_plan_until_stable(
         if terminal_reason is None and passes >= cap:
             terminal_reason = "pass-cap"
         if terminal_reason is None:
-            save_continuing_sampler_boundary()
+            saved = save_continuing_sampler_boundary()
+            if stop_request is not None and stop_request.observe():
+                resume_identity = None
+                if saved:
+                    try:
+                        checkpoint = load_sampler_checkpoint(plan_path)
+                        restored, _ = _restore_sampler_checkpoint_state(
+                            checkpoint.review,
+                            expected_identity=sampler_identity,
+                            expected_code_fingerprint=compute_code_fingerprint(
+                                plan, plan_path, repo_root,
+                            ),
+                        )
+                    except Exception:  # Best-effort recovery verification.
+                        restored = None
+                    if (
+                        restored is not None
+                        and restored.passes == passes
+                        and audit_input_snapshot is not None
+                        and audit_input_snapshot.matches_disk(plan_path, repo_root)
+                    ):
+                        resume_identity = sampler_identity
+                    else:
+                        tool(
+                            "plan-audit: saved sampler boundary cannot be restored",
+                            stream=out,
+                            level="warning",
+                        )
+                if budget_report is not None:
+                    budget_report.update(
+                        sampler_unfinished=True,
+                        sampler_resume_identity=resume_identity,
+                        budget_limited=False,
+                        passes_used=passes,
+                        cap=cap,
+                        recommendation_kind=None,
+                        recommended_passes=None,
+                        recommendation_advice=None,
+                        confirmation_kind=None,
+                        conforming_pass_count=conforming_pass_count,
+                        failed_or_malformed_pass_count=failed_or_malformed_pass_count,
+                        early_stop_reason=STOP_REQUESTED,
+                    )
+                return list(by_id.values())
             continue
         break
     try:

@@ -31,6 +31,7 @@ from plan_tool.audit_shapes import (
     is_advisory_emitter_eligible,
     is_well_formed_audit_shape_advisory,
 )
+from plan_tool.convergence import stop_next_step_bullet
 from plan_tool.detail_artifacts import (
     DetailFormatError,
     derive_detail_path,
@@ -2002,6 +2003,7 @@ def build_report_md(
     is_pre_apply_checkpoint: bool = False,
     verdict=ABSENT_BLOCKING_VERDICT,
     round_number: Optional[int] = None,
+    stop_next_steps: Optional[list[tuple[str, str]]] = None,
 ) -> str:
     """Assemble the full markdown completeness report.
 
@@ -2294,6 +2296,13 @@ def build_report_md(
         is_pre_apply_checkpoint=is_pre_apply_checkpoint,
         verdict=verdict,
     )
+    if stop_next_steps is not None:
+        # An honored stop supplies its own disposition, an empty list included
+        # (a failed checkpoint save): a generic re-audit would skip the checkpoint.
+        next_steps = [
+            stop_next_step_bullet(command, description)[2:]
+            for command, description in stop_next_steps
+        ]
     lines.append("## Suggested next steps")
     lines.append("")
     for step in next_steps:

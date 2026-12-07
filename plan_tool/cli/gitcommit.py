@@ -18,26 +18,24 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from plan_tool.git_state import status_records_or_none, toplevel_or_none
+from plan_tool.git_state import (
+    STOP_REQUEST_PATH,
+    changed_paths_excluding_stop_or_none,
+    status_records_or_none,
+    stop_path_untracked_or_none,
+    toplevel_or_none,
+)
 
 
 def working_tree_dirty(repo_root: Path) -> bool:
-    """True when ``git status --porcelain`` reports any change — or can't run.
+    """True for unreadable Git state or dirt beyond an eligible stop request.
 
     A non-zero git rc (e.g. ``repo_root`` isn't a git work tree) also counts
     as dirty so ``--commit`` refuses rather than risk folding unrelated work
     into the commit.
     """
-    proc = subprocess.run(
-        ["git", "status", "--porcelain"],
-        cwd=repo_root,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-    )
-    if proc.returncode != 0:
-        return True
-    return bool(proc.stdout.strip())
+    paths = changed_paths_excluding_stop_or_none(repo_root, honor_untracked_config=True)
+    return paths is None or bool(paths)
 
 
 def _covers(entries: Sequence[str], rel: str) -> bool:
@@ -180,7 +178,7 @@ def _git_literal(
 
 
 def _dirty_footprint_paths(
-    top: Path, entries: Sequence[str]
+    top: Path, entries: Sequence[str], *, exclude_stop: bool
 ) -> "list[str] | None":
     """Dirty paths (either side of a rename) covered by ``entries``, which, like
     ``git status`` paths, are relative to the work-tree top level ``top``;
@@ -188,17 +186,12 @@ def _dirty_footprint_paths(
     # Untracked content inside a committed submodule is not something this
     # commit could have held, so it is not a footprint path left dirty. Tracked
     # changes in a submodule, and every other path, still count.
-    records = status_records_or_none(top, ignore_submodules="untracked")
-    if records is None:
+    paths = changed_paths_excluding_stop_or_none(
+        top, exclude_stop=exclude_stop, ignore_submodules="untracked"
+    )
+    if paths is None:
         return None
-
-    dirty = {
-        rel
-        for path, origin in records
-        for rel in (path, origin)
-        if rel is not None and _covers(entries, rel)
-    }
-    return sorted(dirty)
+    return sorted(rel for rel in paths if _covers(entries, rel))
 
 
 def repo_relative(repo_root: Path, path: Path) -> "str | None":
@@ -280,6 +273,10 @@ def _commit_footprint(
     if top is None:
         return CommitOutcome(1, "could not find the git work tree to commit in", False)
     repo_root = top
+    exclude_stop = stop_path_untracked_or_none(repo_root)
+    if exclude_stop is None:
+        return CommitOutcome(1, "could not read git state for the commit footprint", False)
+
     nothing = CommitOutcome(
         0, "nothing changed in the footprint; no commit made", False
     )
@@ -291,6 +288,10 @@ def _commit_footprint(
         if rel is None:
             continue  # outside the work tree — nothing here to commit
         absolute = repo_root.resolve() / rel
+        if exclude_stop and rel == STOP_REQUEST_PATH and (
+            absolute.is_symlink() or not absolute.is_dir()
+        ):
+            continue
         in_index = _in_index(repo_root, rel)
         on_disk_or_index = os.path.lexists(absolute) or in_index
         in_head = not on_disk_or_index and _in_head(repo_root, rel)
@@ -318,6 +319,14 @@ def _commit_footprint(
     if not entries:
         return nothing
 
+    # An eligible request is operator input: unstage it, so no selection or
+    # commit below can hold it. A directory occupying the name is ordinary content.
+    stop_absolute = repo_root.resolve() / STOP_REQUEST_PATH
+    def unstage_request() -> "subprocess.CompletedProcess[str] | None":
+        if exclude_stop and (stop_absolute.is_symlink() or not stop_absolute.is_dir()):
+            return _git_literal(repo_root, "reset", "-q", "--", STOP_REQUEST_PATH)
+        return None
+
     # Pathspecs go through stdin, NUL-separated: a step touching thousands of
     # files would otherwise exceed the argv length limit.
     for mode, group in (("-A", stage_all), ("-u", stage_tracked)):
@@ -328,7 +337,12 @@ def _commit_footprint(
                 input="\0".join(group),
             )
             if add.returncode != 0:
+                unstage_request()  # a failed add must not leave the request staged
                 return CommitOutcome(add.returncode, add.stderr.strip(), False)
+
+    unstage = unstage_request()
+    if unstage is not None and unstage.returncode != 0:
+        return CommitOutcome(unstage.returncode, unstage.stderr.strip(), False)
 
     # Only entries with a staged change: an entry git knows nothing about
     # (empty directory, only ignored files) would fail ``commit -- <pathspec>``.
@@ -358,7 +372,7 @@ def _commit_footprint(
     if commit.returncode != 0:
         return CommitOutcome(commit.returncode, commit.stderr.strip(), False)
 
-    dirty = _dirty_footprint_paths(repo_root, entries)
+    dirty = _dirty_footprint_paths(repo_root, entries, exclude_stop=exclude_stop)
     if dirty is None:
         return CommitOutcome(
             1,

@@ -6791,3 +6791,686 @@ def test_seed_files_create_reads_includes_a_separate_provenance_source(tmp_path:
     assert _seed_files_create_reads(canonical, "# No provenance\n", None) == {
         str(canonical): "# No provenance\n"
     }
+
+
+@pytest.fixture
+def detail_stop_repo(tmp_repo):
+    from plan_tool.cli.commit_footprint import ensure_state_ignore
+
+    _init_git_repo(tmp_repo.root)
+    _write_multi_step_plan(tmp_repo, n=3)
+    ensure_state_ignore(tmp_repo.root)
+    _git_commit_all(tmp_repo.root, "init")
+    return tmp_repo
+
+
+def _use_real_detail_with_fake_body(monkeypatch, before_body):
+    from plan_tool import detail
+    from plan_tool.cli import authoring
+    from tests.test_detail import _GOOD_BODY
+
+    def generate(path, **kwargs):
+        def invoke(prompt):
+            before_body(kwargs.get("batch_stop"))
+            return _GOOD_BODY
+
+        return detail.generate_detail(path, invoker=invoke, **kwargs)
+
+    monkeypatch.setattr(authoring, "generate_detail", generate)
+    monkeypatch.setattr(detail, "_cached_purity_findings", lambda *args, **kwargs: [])
+
+
+def test_detail_stop_commits_active_step_without_staging_request(
+    detail_stop_repo, monkeypatch, capsys,
+):
+    import subprocess
+
+    from plan_tool.cli import app
+    from plan_tool.parser import parse_plan
+
+    repo = detail_stop_repo
+    _use_real_detail_with_fake_body(monkeypatch, lambda batch: batch.request.path.touch())
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
+    assert main(repo.argv("detail", "demo", "--iterate", "--commit")) == 0
+    plan = parse_plan(repo.plans[0])
+    assert plan.step_by_id(1).detail
+    assert plan.step_by_id(2).detail is None
+    committed = subprocess.check_output(
+        ["git", "log", "-2", "--format=%s", "--name-only"], cwd=repo.root, text=True,
+    )
+    assert "detail step 1" in committed
+    assert plan.step_by_id(1).detail in committed
+    assert repo.plans[0].relative_to(repo.root).as_posix() in committed
+    assert ".plan-tool/stop" not in committed
+    assert not (repo.root / ".plan-tool" / "stop").exists()
+    output = capsys.readouterr()
+    assert "stop_requested" in output.out + output.err
+
+
+def test_detail_commit_failure_keeps_failure_disposition_with_pending_stop(
+    detail_stop_repo, monkeypatch, capsys,
+):
+    from plan_tool.cli import app
+
+    repo = detail_stop_repo
+    hook = repo.root / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    _use_real_detail_with_fake_body(monkeypatch, lambda batch: batch.request.path.touch())
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
+    assert main(repo.argv("detail", "demo", "--iterate", "--commit")) == 1
+    output = capsys.readouterr()
+    assert "stop_requested" not in output.out + output.err
+    assert "Next steps" not in output.err
+    assert (repo.root / ".plan-tool" / "stop").is_file()
+
+
+@pytest.mark.parametrize("mode", ["--iterate", "--detail-only"])
+@pytest.mark.parametrize("during_tail", [False, True])
+def test_detail_stop_defers_unstarted_tail_and_relays_started_tail_disposition(
+    detail_stop_repo, monkeypatch, capsys, mode, during_tail,
+):
+    from plan_tool import review
+    from plan_tool.cli import app
+    from plan_tool.review_persistence import plan_reports_dir
+    from plan_tool.repo_lock import mutation_lock_path
+
+    repo = detail_stop_repo
+    requests = []
+
+    def before_body(batch):
+        assert mutation_lock_path(repo.root).is_file()
+        assert batch.request.path == repo.root / ".plan-tool" / "stop"
+        requests.append(batch.request)
+        if not during_tail:
+            batch.request.path.touch()
+
+    real_audit = app.cmd_completeness
+    audit_calls = []
+
+    def audit(args):
+        assert during_tail
+        assert args.iterate
+        assert args._stop_request is requests[0]
+        assert mutation_lock_path(repo.root).is_file()
+        args.fail_on_findings = True
+        return real_audit(args)
+
+    def invoke_audit(prompt):
+        audit_calls.append(prompt)
+        requests[0].path.touch()
+        return 0, (
+            "## Correctness findings\n\n"
+            "- HIGH: [current-gap] The plan leaves a route undefined.\n\n"
+            "## Completeness findings\n\n_(none)_\n"
+        )
+
+    monkeypatch.setattr(review, "shell_review_invoker", invoke_audit)
+    _use_real_detail_with_fake_body(monkeypatch, before_body)
+    monkeypatch.setattr(app, "cmd_completeness", audit)
+    assert main(repo.argv("detail", "demo", mode)) == int(during_tail)
+    assert len(requests) == (3 if during_tail else 1)
+    captured = capsys.readouterr()
+    assert captured.err.count("Graceful stop request path:") == 1
+    assert "stop_requested" in captured.out + captured.err
+    assert len(audit_calls) == int(during_tail)
+    assert ("--no-reuse-audit" in captured.err) is during_tail
+    reports = list(plan_reports_dir(repo.plans[0]).glob("*-completeness.md"))
+    assert bool(reports) is during_tail
+    if during_tail:
+        assert any("stop_requested" in report.read_text() for report in reports)
+    assert ("--step 2" in captured.err) is not during_tail
+    assert "reconcile-plan" not in captured.err
+
+
+@pytest.mark.parametrize(
+    ("mode", "force", "implicit", "audit_enabled"),
+    [
+        ("--iterate", False, False, True),
+        ("--iterate", True, False, False),
+        ("--detail-only", True, False, True),
+        ("--iterate", False, True, True),
+    ],
+)
+def test_detail_stop_continuations_select_only_unfinished_targets(
+    detail_stop_repo, mode, force, implicit, audit_enabled,
+):
+    import shlex
+
+    from plan_tool.cli import authoring, build_parser
+    from plan_tool.cli.context import _load_context
+    from plan_tool.create import _apply_step_split
+    from plan_tool.detail import (
+        DetailBatchStop, _prepare_run_grade_detail, update_step_detail_field,
+    )
+    from plan_tool.convergence import StopRequest
+    from plan_tool.parser import parse_plan, write_plan
+    from plan_tool.schema import Step
+    from tests.test_detail import _save_detail_concept
+
+    repo = detail_stop_repo
+    path = repo.plans[0]
+    carried = repo.plans_dir / "carried.md"
+    carried.write_text("# Carried body\n")
+    update_step_detail_field(path, 1, carried.relative_to(repo.root).as_posix())
+    flags = [mode, *(["--force"] if force else [])]
+    args = build_parser().parse_args(repo.argv("detail", "demo", *flags))
+    args.auto_completeness = audit_enabled
+    args.purity = True
+    ctx = _load_context(args)
+    batch = DetailBatchStop(StopRequest(repo.root / ".plan-tool" / "stop"), force=force)
+    batch.pending = {2: force, 3: force}
+    old = parse_plan(path)
+    new_steps = _apply_step_split(
+        old.steps, 2, [Step(id=1, title="Refactor"), Step(id=2, title="Feature")],
+    )
+    write_plan(path, old.model_copy(update={"steps": new_steps}))
+    batch.record_split(old, parse_plan(path), 2, force=force)
+    if implicit:
+        batch.pending[4] = True
+        _save_detail_concept(path, decision="include", owner_step_id=4, deferred_step_ids=(4,))
+    commands = authoring._detail_stop_continuations(args, ctx, path, batch)
+    expected = [4, 2, 3] if implicit else [2, 3, 4]
+    bodies = commands[:3]
+    assert len(commands) == 3 + int(audit_enabled)
+    for (command, _), target in zip(bodies, expected, strict=True):
+        parsed = build_parser().parse_args(shlex.split(command)[1:])
+        assert parsed.command == "detail"
+        assert parsed.step == target
+        assert parsed.iterate is (mode == "--iterate")
+        assert parsed.force is (force or (implicit and target == 4))
+        assert not parsed.auto_completeness
+        assert not parsed.split
+        assert authoring.resolve_plan_for_context(_load_context(parsed), parsed.name) == path
+        prepared = _prepare_run_grade_detail(
+            path, parse_plan(path), repo_root=repo.root, step_id=parsed.step,
+            force=parsed.force, dry_run=False, reporter=None, resume=False,
+            prompt_fn=None, run_logger=None, defer_adoption=True,
+        )
+        assert [step.id for step in prepared.target_steps] == [target]
+        if implicit and target == 4:
+            # Finishing the regenerated body clears the persisted include link.
+            _save_detail_concept(path, decision="include", owner_step_id=4)
+        assert parse_plan(path).step_by_id(parsed.step).detail is None
+    if audit_enabled:
+        audit = build_parser().parse_args(shlex.split(commands[-1][0])[1:])
+        assert audit.command == "completeness-audit"
+        assert audit.iterate and audit.purity
+    assert parse_plan(path).step_by_id(1).detail
+
+
+@pytest.mark.parametrize("ambiguous", [False, True])
+def test_detail_stop_prints_manual_guidance_for_unsafe_selection_or_overwrite(
+    detail_stop_repo, capsys, monkeypatch, ambiguous,
+):
+    from plan_tool.cli import authoring
+    from plan_tool.cli.context import _load_context
+    from plan_tool.cli import build_parser
+    from plan_tool.convergence import StopRequest
+    from plan_tool.detail import DetailBatchStop
+    from tests.test_detail import _structural_split_rec
+
+    repo = detail_stop_repo
+    path = repo.plans[0]
+    if ambiguous:
+        repo.add_plan("2-demo")
+        repo.write_manifest()
+    args = build_parser().parse_args(repo.argv("detail", "demo", "--iterate"))
+    batch = DetailBatchStop(
+        StopRequest(repo.root / ".plan-tool" / "stop"), pending={1: False}, quality_pending={1},
+        splits=[(None, _structural_split_rec())],
+    )
+    monkeypatch.setattr(authoring, "detail_regeneration_targets", lambda *a: set())
+    commands = authoring._detail_stop_continuations(args, _load_context(args), path, batch)
+    assert commands[0][0].startswith("Resume manually")
+    assert ("unfinished quality rounds" in commands[0][1]) is not ambiguous
+    assert all(" --force" not in command for command, _ in commands)
+    assert "unmapped pre-split target" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("audit_enabled", [False, True])
+def test_detail_stop_with_only_enabled_audit_pending_offers_standalone_audit(
+    detail_stop_repo, monkeypatch, capsys, audit_enabled,
+):
+    from plan_tool.cli import app
+
+    repo = detail_stop_repo
+    _use_real_detail_with_fake_body(monkeypatch, lambda batch: batch.request.path.touch())
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
+    flags = [] if audit_enabled else ["--no-completeness"]
+    assert main(repo.argv("detail", "demo", "--step", "1", "--iterate", *flags)) == 0
+    output = capsys.readouterr()
+    assert ("completeness-audit demo --iterate" in output.err) is audit_enabled
+    assert "--step" not in output.err
+
+
+@pytest.mark.parametrize("flags", [[], ["--reconcile"], ["--dry-run", "--iterate"]])
+def test_nonparticipating_detail_preserves_existing_request_handling(
+    detail_stop_repo, monkeypatch, capsys, flags,
+):
+    from plan_tool.cli import app, authoring
+
+    repo = detail_stop_repo
+    path = repo.root / ".plan-tool" / "stop"
+    path.write_text("leave existing request")
+
+    def generate(plan_path, **kwargs):
+        assert "batch_stop" not in kwargs
+        return []
+
+    monkeypatch.setattr(authoring, "generate_detail", generate)
+    monkeypatch.setattr(app, "_cmd_detail_reconcile", lambda *args, **kwargs: 0)
+    assert main(repo.argv("detail", "demo", *flags)) == 0
+    assert path.read_text() == "leave existing request"
+    assert "Graceful stop request path:" not in capsys.readouterr().err
+
+
+def test_detail_stop_uses_selected_project_lock_outside_git(tmp_repo, monkeypatch, capsys):
+    from plan_tool.repo_lock import mutation_lock_path
+
+    repo = tmp_repo
+    (repo.root / ".git").rmdir()
+    _write_multi_step_plan(repo, n=2)
+    request_path = repo.root / ".plan-tool" / "stop"
+    request_path.parent.mkdir()
+    request_path.touch()
+    calls = []
+
+    def before_body(batch):
+        calls.append(batch.request)
+        assert mutation_lock_path(repo.root).is_file()
+        assert batch.request.path == request_path
+        assert not request_path.exists()
+        request_path.touch()
+
+    _use_real_detail_with_fake_body(monkeypatch, before_body)
+    assert main(repo.argv("detail", "demo", "--iterate", "--no-completeness")) == 0
+    assert len(calls) == 1
+    assert not request_path.exists()
+    assert not mutation_lock_path(repo.root).exists()
+    assert capsys.readouterr().err.count("Graceful stop request path:") == 1
+
+
+@pytest.fixture
+def structural_command(request):
+    return {
+        "split": ["split", "demo", "--step", "1", "--into", "Part A", "--into", "Part B"],
+        "merge": ["merge", "demo", "--steps", "1", "--steps", "2", "--title", "Combined", "--yes"],
+    }[request.param]
+
+
+@pytest.fixture
+def structural_body_stub(monkeypatch):
+    from plan_tool import detail
+    from plan_tool.cli import authoring
+    from tests.test_detail import _GOOD_BODY
+
+    calls = []
+    for command in ("split", "merge"):
+        name = {"split": "split_step", "merge": "merge_steps"}[command]
+        structural = getattr(authoring, name)
+
+        def author(path, *, structural=structural, **kwargs):
+            calls.append(kwargs.get("batch_stop"))
+            return structural(path, invoker=lambda prompt: _GOOD_BODY, **kwargs)
+
+        monkeypatch.setattr(authoring, name, author)
+    monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: [])
+    return calls
+
+
+@pytest.mark.parametrize("structural_command", ["split", "merge"], indirect=True)
+@pytest.mark.parametrize("git", [False, True])
+@pytest.mark.parametrize("flags", [[], ["--no-iterate"], ["--no-detail"]])
+def test_structural_writers_hold_selected_root_lock_through_exit(
+    tmp_repo, monkeypatch, capsys, structural_command, structural_body_stub, git, flags,
+):
+    from plan_tool import detail
+    from plan_tool.cli import app
+    from plan_tool.repo_lock import mutation_lock_path
+    from plan_tool.run_log import RunLogWriter
+
+    repo = tmp_repo
+    path = _write_multi_step_plan(repo)
+    if git:
+        _init_git_repo(repo.root)
+    else:
+        (repo.root / ".git").rmdir()
+    marker = mutation_lock_path(repo.root)
+    writes = []
+    tails = []
+    logs = []
+    write_plan = detail.write_plan
+    run_end = RunLogWriter.run_end
+
+    def write(*args, **kwargs):
+        assert marker.is_file()
+        if not writes:
+            before = path.read_bytes()
+            request = repo.root / ".plan-tool" / "stop"
+            request.write_bytes(b"do not clear while contended")
+            contender = (
+                ["merge", "demo", "--steps", "1", "--steps", "2", "--yes"]
+                if structural_command[0] == "split" else
+                ["split", "demo", "--step", "1", "--into", "A", "--into", "B"]
+            )
+            assert main(repo.argv(*contender, "--no-detail")) == 2
+            assert "repository mutation lock already exists" in capsys.readouterr().err
+            assert path.read_bytes() == before
+            assert request.read_bytes() == b"do not clear while contended"
+            request.unlink()
+        writes.append(path)
+        return write_plan(*args, **kwargs)
+
+    def audit(args):
+        assert marker.is_file()
+        tails.append(args._selected_plan[1])
+        return 0
+
+    def end(self, **kwargs):
+        assert marker.is_file()
+        logs.append(kwargs["rc"])
+        return run_end(self, **kwargs)
+
+    monkeypatch.setattr(detail, "write_plan", write)
+    monkeypatch.setattr(app, "cmd_completeness", audit)
+    monkeypatch.setattr(RunLogWriter, "run_end", end)
+    assert main(repo.argv(*structural_command, *flags)) == 0
+    assert writes
+    assert tails == ([] if "--no-detail" in flags else [path])
+    assert logs == [0]
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize("structural_command", ["split", "merge"], indirect=True)
+@pytest.mark.parametrize("flags", [
+    [], ["--no-completeness"], ["--no-iterate"], ["--no-detail"], ["--dry-run"],
+])
+def test_structural_request_state_is_used_only_by_participating_runs(
+    tmp_repo, monkeypatch, capsys, structural_command, structural_body_stub, flags,
+):
+    from plan_tool.cli import app
+    from plan_tool.convergence import StopRequest
+    from plan_tool.repo_lock import mutation_lock_path
+
+    repo = tmp_repo
+    (repo.root / ".git").rmdir()
+    _write_multi_step_plan(repo)
+    request_path = repo.root / ".plan-tool" / "stop"
+    request_path.parent.mkdir()
+    request_path.write_bytes(b"stale request")
+    start = StopRequest.start
+    started = []
+    audits = []
+
+    def start_under_lock(root, *, eligible):
+        assert root == repo.root
+        assert mutation_lock_path(root).is_file()
+        request = start(root, eligible=eligible)
+        started.append(request)
+        return request
+
+    def audit(args):
+        audits.append(getattr(args, "_stop_request", None))
+        return 0
+
+    monkeypatch.setattr(StopRequest, "start", staticmethod(start_under_lock))
+    monkeypatch.setattr(app, "cmd_completeness", audit)
+    assert main(repo.argv(*structural_command, *flags)) == 0
+    participates = not flags or flags == ["--no-completeness"]
+    assert capsys.readouterr().err.count("Graceful stop request path:") == int(participates)
+    assert len(started) == int(participates)
+    if participates:
+        assert structural_body_stub[0].request is started[0]
+        assert not request_path.exists()
+    else:
+        assert structural_body_stub == [None]
+        assert request_path.read_bytes() == b"stale request"
+    assert audits == ([started[0]] if not flags else [None] if flags == ["--no-iterate"] else [])
+
+
+@pytest.mark.parametrize(
+    ("structural_command", "boundary"),
+    [("split", "before"), ("merge", "before"), ("merge", "unsafe"),
+     ("split", "published"), ("split", "audit-only"), ("merge", "quality")],
+    indirect=["structural_command"],
+)
+def test_structural_stop_chooses_continuation_from_saved_state(
+    tmp_repo, monkeypatch, capsys, structural_command, structural_body_stub, boundary,
+):
+    import shlex
+
+    from plan_tool import detail
+    from plan_tool.cli import app
+    from plan_tool.parser import parse_plan
+
+    repo = tmp_repo
+    (repo.root / ".git").rmdir()
+    path = _write_multi_step_plan(repo)
+    original = path.read_bytes()
+    command = structural_command[0]
+    original_parse = detail.parse_plan
+    original_write = detail.write_plan
+    original_generate = detail.generate_detail
+    request_path = repo.root / ".plan-tool" / "stop"
+
+    def parse(selected, *args, **kwargs):
+        parsed = original_parse(selected, *args, **kwargs)
+        if boundary == "unsafe":
+            repo.add_plan("2-demo")
+            repo.write_manifest()
+        if boundary in {"before", "unsafe"}:
+            request_path.touch()
+        return parsed
+
+    def write(selected, *args, **kwargs):
+        original_write(selected, *args, **kwargs)
+        if boundary in {"published", "quality"}:
+            request_path.touch()
+
+    def author(selected, **kwargs):
+        results = original_generate(selected, **kwargs)
+        if boundary == "audit-only" and kwargs["step_id"] == 2:
+            request_path.touch()
+        return results
+
+    monkeypatch.setattr(detail, "parse_plan", parse)
+    monkeypatch.setattr(detail, "write_plan", write)
+    monkeypatch.setattr(detail, "generate_detail", author)
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
+    flags = ["--max-iterations", "2"]
+    if boundary in {"before", "unsafe"}:
+        flags.append("--no-completeness")
+    argv = repo.argv(*structural_command, *flags)
+    assert main(argv) == 0
+    captured = capsys.readouterr()
+    assert "stop_requested" in captured.out + captured.err
+    assert not request_path.exists()
+    command_lines = [
+        line.strip().split("  #")[0].strip()
+        for line in captured.err.splitlines() if line.strip().startswith("plan-tool --repo-root")
+    ]
+    if boundary in {"before", "unsafe"}:
+        assert path.read_bytes() == original
+        if boundary == "before":
+            assert shlex.join(["plan-tool", *argv]) in captured.err
+        else:
+            assert "Resume manually" in captured.err
+            assert shlex.join(["plan-tool", *argv]) not in captured.err
+        return
+
+    assert all(f" {command} demo " not in line for line in command_lines)
+    saved = parse_plan(path)
+    assert (saved.step_by_id(1).detail is not None) is (boundary != "published")
+    assert "completeness-audit demo --iterate" in captured.err
+    if boundary == "published":
+        assert "detail demo --step 1 --iterate --no-completeness" in captured.err
+        assert "detail demo --step 2 --iterate --no-completeness" in captured.err
+    else:
+        assert not any(" detail demo " in line for line in command_lines)
+    if boundary == "quality":
+        assert "unfinished quality rounds" in captured.err
+        assert "--force" not in captured.err
+
+
+@pytest.mark.parametrize("structural_command", ["split", "merge"], indirect=True)
+def test_structural_parent_returns_the_started_audits_stop_result(
+    detail_stop_repo, monkeypatch, capsys, structural_command, structural_body_stub,
+):
+    from plan_tool import review
+    from plan_tool.cli import app
+    from plan_tool.review_persistence import plan_reports_dir
+    from plan_tool.run_log import RunLogWriter
+
+    repo = detail_stop_repo
+    real_audit = app.cmd_completeness
+    audit_results = []
+    run_end = RunLogWriter.run_end
+    parent_results = []
+
+    def audit(args):
+        assert args._stop_request is structural_body_stub[0].request
+        args.fail_on_findings = True
+        rc = real_audit(args)
+        audit_results.append(rc)
+        return rc
+
+    def invoke(prompt):
+        structural_body_stub[0].request.path.touch()
+        return 0, (
+            "## Correctness findings\n\n"
+            "- HIGH: [current-gap] The plan leaves a route undefined.\n\n"
+            "## Completeness findings\n\n_(none)_\n"
+        )
+
+    def end(self, **kwargs):
+        parent_results.append(kwargs.get("result"))
+        return run_end(self, **kwargs)
+
+    monkeypatch.setattr(app, "cmd_completeness", audit)
+    monkeypatch.setattr(review, "shell_review_invoker", invoke)
+    monkeypatch.setattr(RunLogWriter, "run_end", end)
+    assert main(repo.argv(*structural_command)) == 1
+    assert audit_results == [1]
+    assert parent_results == [{"stop_reason": "stop_requested"}]
+    output = capsys.readouterr()
+    assert output.err.count("Graceful stop request path:") == 1
+    assert "--no-reuse-audit" in output.err
+    assert "reconcile-plan" not in output.err
+    reports = plan_reports_dir(repo.plans[0]).glob("*-completeness.md")
+    assert any("stop_requested" in report.read_text() for report in reports)
+
+
+@pytest.mark.parametrize("case", ["git", "non-git", "staged-request", "unverifiable"])
+def test_start_detail_stop_opts_backend_calls_into_stop_aware_retry_only_when_eligible(
+    detail_stop_repo, monkeypatch, case,
+):
+    # detail, split and merge share this start, so one parametrized test covers
+    # every participating command's backend calls. A request alone must not read
+    # as a partial edit; a Git checkout whose stop path is already staged, or
+    # whose eligibility cannot be read, gets no opt-in.
+    import argparse
+    import subprocess
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    from plan_tool import shell
+    from plan_tool.cli import authoring
+
+    repo = detail_stop_repo
+    if case == "staged-request":
+        stop = repo.root / ".plan-tool" / "stop"
+        stop.write_text("")
+        subprocess.run(["git", "add", "-f", ".plan-tool/stop"], cwd=repo.root, check=True)
+    ctx = SimpleNamespace(repo_root=repo.root)
+    if case == "unverifiable":
+        monkeypatch.setattr(
+            "plan_tool.git_state.stop_path_untracked_or_none", lambda checkout: None,
+        )
+    checkout = None if case == "non-git" else repo.root.resolve()
+    with ExitStack() as scope:
+        args = argparse.Namespace(
+            _lock_repo_root=lambda root: None, _command_scope=scope.enter_context,
+        )
+        monkeypatch.setattr(authoring, "_lock_command_repo", lambda *a, **k: None)
+        assert authoring._start_detail_stop(args, ctx, checkout) is not None
+        assert shell._stop_aware_batch_retry.get() is (case == "git")
+    assert shell._stop_aware_batch_retry.get() is False
+
+
+def test_detail_stop_guidance_rereads_a_manifest_changed_during_the_batch(
+    detail_stop_repo, monkeypatch,
+):
+    # The continuation is validated against the manifest the emitted command
+    # will read, not the entries loaded before authoring: a plan registered under
+    # the same name mid-batch makes the selector ambiguous, so guidance is manual.
+    from plan_tool.cli import authoring, build_parser
+    from plan_tool.cli.context import _load_context
+    from plan_tool.convergence import StopRequest
+    from plan_tool.detail import DetailBatchStop
+
+    repo = detail_stop_repo
+    args = build_parser().parse_args(repo.argv("detail", "demo", "--iterate"))
+    ctx = _load_context(args)
+    batch = DetailBatchStop(StopRequest(repo.root / ".plan-tool" / "stop"), pending={2: False})
+    monkeypatch.setattr(authoring, "detail_regeneration_targets", lambda *a: set())
+    assert authoring._stop_selection_is_safe(args, ctx, repo.plans[0], batch)
+    repo.add_plan("2-demo")
+    repo.write_manifest()
+    assert not authoring._stop_selection_is_safe(args, ctx, repo.plans[0], batch)
+
+
+def test_detail_stop_still_prints_guidance_when_removing_the_request_fails(
+    detail_stop_repo, monkeypatch, capsys,
+):
+    # The stop was honored at a boundary and the audit tail skipped; if deleting
+    # the request then fails (which disables stop support) the operator must
+    # still be told what remains, not left with only a warning.
+    from plan_tool.cli import app
+    from plan_tool.convergence import StopRequest
+
+    repo = detail_stop_repo
+    _use_real_detail_with_fake_body(monkeypatch, lambda batch: batch.request.path.touch())
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
+
+    remove = StopRequest._remove_request
+    calls = []
+
+    def denied(self):
+        calls.append(1)
+        if len(calls) == 1:  # the startup clear succeeds; consuming the request fails
+            return remove(self)
+        self._disable("permission denied")
+        return False
+
+    monkeypatch.setattr(StopRequest, "_remove_request", denied)
+    assert main(repo.argv("detail", "demo", "--iterate")) == 0
+    output = capsys.readouterr()
+    assert "detail stopped" in output.out + output.err
+    assert "Next steps in order" in output.out + output.err
+
+
+def test_detail_stop_before_the_tail_is_recorded_in_the_run_log(
+    detail_stop_repo, monkeypatch,
+):
+    # stderr says the batch stopped; the run log must say the same, as the
+    # create, split and merge logs do and as detail's own in-tail route does.
+    from plan_tool.cli import app
+    from plan_tool.run_log import RunLogWriter
+
+    repo = detail_stop_repo
+    ended: list[dict] = []
+    run_end = RunLogWriter.run_end
+
+    def record(self, **kwargs):
+        ended.append(kwargs)
+        return run_end(self, **kwargs)
+
+    monkeypatch.setattr(RunLogWriter, "run_end", record)
+    _use_real_detail_with_fake_body(monkeypatch, lambda batch: batch.request.path.touch())
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
+    assert main(repo.argv("detail", "demo", "--iterate")) == 0
+    assert any(
+        "stop_requested" in str(call.get("stop_reason", "")) + str(call.get("result", ""))
+        for call in ended
+    ), ended

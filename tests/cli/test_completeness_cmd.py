@@ -130,6 +130,7 @@ def _save_current_completeness_fixtures(monkeypatch: pytest.MonkeyPatch):
         if (
             kwargs.get("kind") == "completeness"
             and kwargs.get("qualified_result") is None
+            and kwargs.get("sampler_state") is None
         ):
             root = kwargs["repo_root"]
             plan_path = Path(kwargs["plan_path"])
@@ -7717,6 +7718,29 @@ def test_build_report_md_includes_halt_section() -> None:
 class TestFinalizeCompletenessRun:
     """``finalize_completeness_run`` persists a report even on iterate halt."""
 
+    def test_honored_stop_without_evidence_suppresses_fallback_sampling(
+        self, tmp_repo, monkeypatch, capsys,
+    ):
+        from plan_tool.cli import completeness_cmd
+
+        plan, path = _write_and_parse(tmp_repo, _INTENT_BEARING_STEPS, intent=_PLAN_INTENT)
+        bundle, stage = _hoisted_bundle(plan, path, tmp_repo.root)
+        monkeypatch.setattr(
+            completeness_cmd, "_sample_conceptual_audit",
+            lambda *_a, **_kw: pytest.fail("an honored stop must suppress fallback sampling"),
+        )
+        args = SimpleNamespace(name="sectioned", json=True)
+        outcome = _IterateOutcome(stop_reason="stop_requested")
+        assert finalize_completeness_run(
+            plan, path, SimpleNamespace(repo_root=tmp_repo.root), args,
+            budget=IterativeBudget(enabled=True), outcome=outcome,
+            reused_audit_recs=None, code_drifted=False,
+            audit_passes=3, audit_dry_rounds=1, bundle_status=bundle, audit_stage=stage,
+        ) == 0
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["audit_incomplete"]
+        assert payload["qualified_result"]["audit_revision"] is None
+
     def test_fresh_audit_only_persists_coverage_before_reuse(
         self, tmp_repo, monkeypatch, capsys
     ) -> None:
@@ -12953,3 +12977,489 @@ class TestAuditTrendFinalization:
         assert payload["audit_trend"]["rows"][-1]["severity_counts"] == {
             "high": 1, "medium": 1,
         }
+
+
+@pytest.mark.integration
+class TestGracefulCompletenessStop:
+    _DRY_REPLY = (
+        "## Correctness findings\n\n_(none)_\n\n"
+        "## Completeness findings\n\n_(none)_\n"
+    )
+    _FINDING_REPLY = _DRY_REPLY.replace(
+        "_(none)_", "- HIGH: [current-gap] The plan leaves a route undefined.", 1,
+    )
+
+    @staticmethod
+    def _prepare(repo):
+        _init_git_repo(repo.root)
+        _prepare_clean_demo_plan(repo)
+        return repo.plans_dir / "1-demo.md"
+
+    @staticmethod
+    def _request_path(repo):
+        return repo.root / ".plan-tool" / "stop"
+
+    def test_iterative_audit_uses_one_lock_owned_request(
+        self, registered_plan, monkeypatch, capsys,
+    ):
+        from plan_tool import review
+        from plan_tool.cli import build_parser, main
+        from plan_tool.cli.completeness_cmd import cmd_completeness
+        from plan_tool.convergence import StopRequest
+        from plan_tool.repo_lock import mutation_lock_path, repo_mutation_lock
+
+        repo = registered_plan
+        self._prepare(repo)
+        request_path = self._request_path(repo)
+        request_path.parent.mkdir(exist_ok=True)
+        request_path.touch()
+        seen = []
+
+        def audit(*_args, budget_report, stop_request, **_kwargs):
+            assert mutation_lock_path(repo.root).is_file()
+            assert not request_path.exists()
+            seen.append(stop_request)
+            budget_report.update(_qualifying_producer_coverage())
+            return []
+
+        monkeypatch.setattr(review, "audit_plan_until_stable", audit)
+        argv = repo.argv("completeness-audit", "demo", "--iterate", "--no-reuse-audit")
+        assert main(argv) == 0
+        assert seen[0].path == request_path
+        assert capsys.readouterr().err.count("Graceful stop request path") == 1
+
+        args = build_parser().parse_args(argv)
+        with repo_mutation_lock(repo.root, command="detail"):
+            parent_request = StopRequest.start(repo.root, eligible=True)
+            args._stop_request = parent_request
+            capsys.readouterr()
+            assert cmd_completeness(args) == 0
+        assert len(seen) == 2
+        assert seen[1] is parent_request
+        assert "Graceful stop request path" not in capsys.readouterr().err
+
+    @pytest.mark.parametrize("save_fails", [False, True])
+    def test_stopped_sampler_bypasses_apply_and_finalizer_calls(
+        self, registered_plan, monkeypatch, capsys, save_fails,
+    ):
+        from plan_tool import detail, launcher, review
+        from plan_tool.cli import main
+        from plan_tool.cli import completeness_cmd
+
+        repo = registered_plan
+        path = self._prepare(repo)
+        _attach_minimal_detail(repo, path)
+        calls = []
+
+        def invoke(prompt):
+            calls.append(prompt)
+            self._request_path(repo).touch()
+            return 0, self._FINDING_REPLY
+
+        def unexpected(*_args, **_kwargs):
+            pytest.fail("a stopped sample must start no apply or finalizer model work")
+
+        monkeypatch.setattr(review, "shell_review_invoker", invoke)
+        if save_fails:
+            def failed_save(**_kwargs):
+                raise OSError("disk full")
+
+            monkeypatch.setattr(review, "_save_sampler_checkpoint", failed_save)
+        monkeypatch.setattr(launcher, "apply_finding", unexpected)
+        monkeypatch.setattr(detail, "_cached_purity_findings", unexpected)
+        monkeypatch.setattr(completeness_cmd, "_sample_conceptual_audit", unexpected)
+        monkeypatch.setattr(
+            review, "collect_deterministic_findings",
+            lambda *_a, **_kw: [_rec("medium", source="body-completeness")],
+        )
+        assert main(repo.argv(
+            "completeness-audit", "demo", "--iterate", "--purity", "--json",
+            "--audit-passes", "3", "--no-reuse-audit",
+        )) == 0
+        payload = json.loads(capsys.readouterr().out)
+        assert len(calls) == 1
+        assert payload["stop_reason"] == "stop_requested"
+        assert payload["audit_incomplete"]
+        assert payload["qualified_result"]["audit_revision"] is None
+        assert "Requested purity checks are pending" in payload["stop_detail"]
+        assert not list(plan_reports_dir(path).glob("*-completeness.json"))
+        assert payload["next_steps"]
+        commands = [step["command"] for step in payload["next_steps"]]
+        # A failed checkpoint save leaves manual guidance only: no runnable resume.
+        assert all(command.startswith("Resume manually") for command in commands) is save_fails
+        if save_fails:
+            assert "No resumable sampler checkpoint was confirmed" in payload["stop_detail"]
+
+    def test_sampler_resume_bypasses_older_final_with_matching_settings(
+        self, registered_plan, monkeypatch, capsys,
+    ):
+        import shlex
+        import shutil
+
+        from plan_tool import review
+        from plan_tool.cli import main
+        from plan_tool.review_persistence import sampler_checkpoint_path
+
+        repo = registered_plan
+        path = self._prepare(repo)
+        monkeypatch.setattr(review, "shell_review_invoker", lambda _: (0, self._DRY_REPLY))
+        assert main(repo.argv("completeness-audit", "demo", "--audit-passes", "1")) == 0
+        assert list(plan_reports_dir(path).glob("*-completeness.json"))
+        capsys.readouterr()
+
+        def invoke_and_stop(_prompt):
+            self._request_path(repo).touch()
+            return 0, self._FINDING_REPLY
+
+        monkeypatch.setattr(review, "shell_review_invoker", invoke_and_stop)
+        # The backend preflight needs its binary on PATH; CI has no `codex`.
+        monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
+        backend = ["--backend", "codex", "--model", "gpt-6.2-sol"]
+        assert main(backend + repo.argv(
+            "completeness-audit", "demo", "--iterate", "--no-reuse-audit",
+            "--audit-passes", "3", "--audit-dry-rounds", "2", "--purity", "--json",
+        )) == 0
+        assert sampler_checkpoint_path(path).exists()
+        payload = json.loads(capsys.readouterr().out)
+        [continuation] = payload["next_steps"]
+        argv = shlex.split(continuation["command"])[1:]
+        for flag, value in zip(
+            ("--backend", "--model", "--audit-passes", "--audit-dry-rounds"),
+            ("codex", "gpt-6.2-sol", "3", "2"),
+        ):
+            assert argv[argv.index(flag) + 1] == value
+        assert {"--no-reuse-audit", "--purity"} <= set(argv)
+        calls = []
+        monkeypatch.setattr(
+            review, "shell_review_invoker",
+            lambda prompt: (calls.append(prompt) or 0, self._DRY_REPLY),
+        )
+        assert main(argv) == 0
+        resumed = json.loads(capsys.readouterr().out)
+        assert len(calls) == 2
+        assert resumed["coverage"]["passes_used"] == 3
+        assert resumed["qualified_result"]["headline"] == "awaiting-human-action"
+        assert not sampler_checkpoint_path(path).exists()
+
+    @pytest.mark.parametrize("fail", [False, True], ids=["keep-round", "preserve-failure"])
+    def test_apply_stop_finishes_round_and_keeps_edits(
+        self, registered_plan, monkeypatch, capsys, fail,
+    ):
+        from plan_tool import detail, launcher, review
+        from plan_tool.cli import main
+
+        repo = registered_plan
+        path = self._prepare(repo)
+        _attach_minimal_detail(repo, path)
+        before = path.read_text()
+        calls = []
+        initial = [
+            dataclasses.replace(_rec("medium", source="body-completeness"), id=id_)
+            for id_ in ("first", "second")
+        ]
+        follow_up = dataclasses.replace(initial[0], id="next-round")
+        monkeypatch.setattr(
+            review, "collect_deterministic_findings",
+            lambda *_a, **_kw: initial if len(calls) < 2 else [follow_up],
+        )
+        monkeypatch.setattr(review, "shell_review_invoker", lambda _: (0, self._DRY_REPLY))
+        monkeypatch.setattr(
+            detail, "_cached_purity_findings",
+            lambda *_a, **_kw: pytest.fail("apply stop started a purity check"),
+        )
+
+        def apply(plan_path, **_kwargs):
+            original = plan_path.read_text()
+            calls.append(plan_path)
+            self._request_path(repo).touch()
+            plan_path.write_text(original + f"\nRound edit {len(calls)}.\n")
+            return launcher.ApplyFindingResult(
+                step_id=None, exit_code=0, verdict="APPLIED", summary="fixed",
+                diff_text="", pre_snapshot={plan_path: original}, stdout="",
+                introduced_findings=(
+                    (SimpleNamespace(id=launcher.POST_EDIT_PARSE_FAILURE_ID),)
+                    if fail else ()
+                ),
+            )
+
+        monkeypatch.setattr(launcher, "apply_finding", apply)
+        rc = main(repo.argv(
+            "completeness-audit", "demo", "--iterate", "--no-reuse-audit",
+            "--audit-passes", "1", "--purity", "--json",
+        ))
+        out = capsys.readouterr()
+        payload = json.loads(out.out)
+        if fail:
+            assert rc == 2 and len(calls) == 1
+            assert "post-edit plan failed to parse" in payload["halt_reason"]
+            # An iterate halt keeps its own outcome: no stop is reported and the
+            # operator's request stays pending for the next participating run.
+            assert payload["stop_reason"].startswith("halted:")
+            assert payload.get("next_steps") is None
+            assert self._request_path(repo).is_file()
+            assert path.read_text() == before
+        else:
+            assert rc == 0 and len(calls) == 2
+            assert payload["stop_reason"] == "stop_requested"
+            assert "iteration 1 done" in out.err
+            assert "Round edit 2." in path.read_text()
+
+    def test_a_tail_stop_continuation_keeps_the_parents_commit_request(
+        self, tmp_path, monkeypatch,
+    ):
+        # detail, split and merge clear commit on the tail's copy of the args (the
+        # parent owns the one commit); the printed audit resume must still ask
+        # for it, as the parent's own continuation does.
+        from plan_tool.cli import completeness_cmd
+        from plan_tool.convergence import IterativeBudget
+
+        plan = tmp_path / "plans" / "1-demo.md"
+        ctx = SimpleNamespace(plans_dir=None, entries=[], repo_root=tmp_path)
+        args = SimpleNamespace(name="demo", manifest=None, commit=False, _original_commit=True)
+        monkeypatch.setattr(
+            completeness_cmd, "resolve_registered_plan", lambda *a, **k: plan,
+        )
+        command = completeness_cmd._audit_stop_command(
+            plan, ctx, args, IterativeBudget(), tmp_path,
+        )
+        assert command.startswith("plan-tool") and " --commit" in command
+
+    @pytest.mark.parametrize("selector", ["same-plan", "ambiguous", "other-plan"])
+    def test_stop_continuation_is_runnable_only_when_its_selector_reaches_the_sampled_plan(
+        self, tmp_path, monkeypatch, selector,
+    ):
+        from plan_tool.cli import completeness_cmd
+        from plan_tool.convergence import IterativeBudget
+
+        plan = tmp_path / "plans" / "1-demo.md"
+        ctx = SimpleNamespace(plans_dir=None, entries=[], repo_root=tmp_path)
+        args = SimpleNamespace(name="demo", manifest=None)
+
+        def resolve(_entries, _name, *, require_unique):
+            if selector == "ambiguous":
+                raise ValueError("more than one plan is registered as demo")
+            return plan if selector == "same-plan" else tmp_path / "plans" / "2-demo.md"
+
+        monkeypatch.setattr(completeness_cmd, "resolve_registered_plan", resolve)
+        command = completeness_cmd._audit_stop_command(
+            plan, ctx, args, IterativeBudget(), tmp_path,
+        )
+        assert command.startswith("plan-tool") == (selector == "same-plan"), command
+        if selector != "same-plan":
+            assert command.startswith(f"Resume manually in {tmp_path} for plan {plan}")
+
+    def test_failed_commit_after_an_honored_stop_leaves_the_request_pending(
+        self, registered_plan, monkeypatch, capsys,
+    ):
+        # The stop is consumed only after the report and the commit succeed, so a
+        # failure there keeps its outcome and the operator's request survives.
+        from plan_tool import detail, launcher, review
+        from plan_tool.cli import completeness_cmd, main
+        from plan_tool.cli.gitcommit import CommitOutcome
+
+        repo = registered_plan
+        path = self._prepare(repo)
+        _attach_minimal_detail(repo, path)
+        finding = dataclasses.replace(_rec("medium", source="body-completeness"), id="first")
+        monkeypatch.setattr(review, "collect_deterministic_findings", lambda *_a, **_kw: [finding])
+        monkeypatch.setattr(review, "shell_review_invoker", lambda _: (0, self._DRY_REPLY))
+        monkeypatch.setattr(detail, "_cached_purity_findings", lambda *_a, **_kw: [])
+        monkeypatch.setattr(
+            completeness_cmd, "commit_all",
+            lambda *_a, **_kw: CommitOutcome(1, "hook rejected the commit", False),
+        )
+        monkeypatch.setattr(completeness_cmd, "working_tree_dirty", lambda _root: False)
+
+        def apply(plan_path, **_kwargs):
+            original = plan_path.read_text()
+            self._request_path(repo).touch()
+            plan_path.write_text(original + "\nRound edit.\n")
+            return launcher.ApplyFindingResult(
+                step_id=None, exit_code=0, verdict="APPLIED", summary="fixed",
+                diff_text="", pre_snapshot={plan_path: original}, stdout="",
+                introduced_findings=(),
+            )
+
+        monkeypatch.setattr(launcher, "apply_finding", apply)
+        rc = main(repo.argv(
+            "completeness-audit", "demo", "--iterate", "--no-reuse-audit",
+            "--audit-passes", "1", "--commit",
+        ))
+        assert rc == 1
+        assert self._request_path(repo).is_file()
+        assert "hook rejected the commit" in capsys.readouterr().err
+
+    def test_one_shot_audit_leaves_request_untouched(self, registered_plan, monkeypatch, capsys):
+        from plan_tool import review
+        from plan_tool.cli import main
+
+        repo = registered_plan
+        self._prepare(repo)
+        path = self._request_path(repo)
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("owner request")
+        calls = []
+
+        def invoke(prompt):
+            calls.append(prompt)
+            assert path.read_text() == "owner request"
+            return 0, self._DRY_REPLY
+
+        monkeypatch.setattr(review, "shell_review_invoker", invoke)
+        assert main(repo.argv(
+            "completeness-audit", "demo", "--audit-passes", "1", "--json",
+        )) == 0
+        out = capsys.readouterr()
+        assert len(calls) == 1 and path.read_text() == "owner request"
+        assert "Graceful stop request path" not in out.err
+        assert "stop_reason" not in json.loads(out.out)
+
+
+    def _stop_during_purity(
+        self, repo, monkeypatch, capsys, *, boundary, reply, fail_on_findings=False,
+    ):
+        from plan_tool import detail, review
+        from plan_tool.cli import build_parser
+        from plan_tool.cli.completeness_cmd import cmd_completeness
+        from plan_tool.convergence import StopRequest
+        from plan_tool.repo_lock import repo_mutation_lock
+
+        path = self._prepare(repo)
+        _attach_minimal_detail(repo, path)
+        text = path.read_text()
+        detail_rel = "plans/details/02-second-step.md"
+        detail_body = "\n".join(
+            f"## {heading}\n\nDescribe the step.\n"
+            for heading in (
+                "Summary", "Table of Contents", "Why", "Files",
+                "Implementation", "Tests", "Acceptance criteria",
+            )
+        )
+        (repo.root / "plans/details/01-only-step.md").write_text(detail_body)
+        (repo.root / detail_rel).write_text(detail_body)
+        step = (
+            "  - id: 2\n    title: Second step\n    intent: why step two exists\n"
+            f"    detail: {detail_rel}\n"
+        )
+        path.write_text(text.replace("\n---\n", f"\n{step}---\n", 1))
+        request_path = self._request_path(repo)
+        calls = []
+
+        def invoke(_prompt):
+            if boundary == 0:
+                request_path.touch()
+            return 0, reply
+
+        def purity(_path, step, **_kwargs):
+            calls.append(step.id)
+            if step.id == boundary:
+                request_path.touch()
+            return ([_mixed_step_rec(step.id)] if reply == self._FINDING_REPLY else []), True
+
+        monkeypatch.setattr(review, "shell_review_invoker", invoke)
+        monkeypatch.setattr(detail, "_cached_purity_findings", purity)
+        args = build_parser().parse_args(repo.argv(
+            "completeness-audit", "demo", "--iterate", "--audit-passes", "1",
+            "--purity", "--json", "--no-reuse-audit",
+            *(["--fail-on-findings"] if fail_on_findings else []),
+        ))
+        args._blocking_verdict_sink = []
+        args._final_qualified_result_sink = []
+        args._next_steps_sink = []
+        with repo_mutation_lock(repo.root, command="detail"):
+            args._stop_request = StopRequest.start(repo.root, eligible=True)
+            # An honored stop exits 1 under --fail-on-findings even on clean evidence.
+            assert cmd_completeness(args) == (1 if fail_on_findings else 0)
+        report_dir = plan_reports_dir(path)
+        [saved] = [
+            file for file in report_dir.glob("*-completeness.json")
+            if not load_review(file).is_pre_apply_checkpoint
+        ]
+        return (
+            args, calls, json.loads(capsys.readouterr().out),
+            saved.with_suffix(".md").read_text(), load_review(saved),
+        )
+
+    @pytest.mark.parametrize("boundary", [0, 1], ids=["before-scan", "during-scan"])
+    def test_pending_purity_reports_incomplete_to_every_consumer(
+        self, registered_plan, monkeypatch, capsys, boundary,
+    ):
+        args, calls, payload, text, saved = self._stop_during_purity(
+            registered_plan, monkeypatch, capsys,
+            boundary=boundary, reply=self._FINDING_REPLY,
+        )
+        assert calls == list(range(1, boundary + 1))
+        assert payload["audit_incomplete"]
+        assert payload["stop_reason"] == "stop_requested"
+        assert payload["qualified_result"]["headline"] == "no-qualified-current-evidence"
+        assert payload["qualified_result"]["audit_revision"] is not None
+        assert "Requested purity checks are pending." in text
+        [result] = args._final_qualified_result_sink
+        assert result.as_dict() == payload["qualified_result"] == saved.qualified_result
+        [verdict] = args._blocking_verdict_sink
+        assert verdict.state == "incomplete"
+        [(command, advice)] = args._next_steps_sink
+        assert "--purity" in command
+        assert (command, advice) == (
+            payload["next_steps"][0]["command"], payload["next_steps"][0]["description"],
+        )
+        assert any(rec.anchor == "current-gap" for rec in saved.recommendations)
+        assert [rec.step_id for rec in saved.recommendations if rec.source == "granularity-split"] == calls
+
+    def test_a_latched_stop_never_makes_a_non_clean_loop_ending_read_clean(
+        self, registered_plan, monkeypatch, capsys,
+    ):
+        # The loop ended on max_iterations, which is not clean-eligible. A request
+        # posted during the purity scan changes how the command terminates, not
+        # the evidence verdict, so the qualified result must not become "clean".
+        from plan_tool.cli import completeness_phases
+
+        run_loop = completeness_phases._run_iterate_convergence_loop
+
+        def ended_on_the_iteration_cap(*args, **kwargs):
+            outcome = run_loop(*args, **kwargs)
+            outcome.stop_reason = "max_iterations"
+            return outcome
+
+        monkeypatch.setattr(
+            completeness_phases, "_run_iterate_convergence_loop", ended_on_the_iteration_cap,
+        )
+        _, _, payload, _, _ = self._stop_during_purity(
+            registered_plan, monkeypatch, capsys, boundary=2, reply=self._DRY_REPLY,
+        )
+        assert payload["stop_reason"] == "stop_requested"
+        assert payload["qualified_result"]["headline"] != "clean"
+
+    def test_honored_stop_on_clean_evidence_exits_1_under_fail_on_findings(
+        self, registered_plan, monkeypatch, capsys,
+    ):
+        # The exit code follows the time-budget convention while the evidence
+        # verdict stays "clean": the two are reported separately.
+        _, _, payload, _, saved = self._stop_during_purity(
+            registered_plan, monkeypatch, capsys,
+            boundary=2, reply=self._DRY_REPLY, fail_on_findings=True,
+        )
+        assert payload["stop_reason"] == "stop_requested"
+        assert payload["qualified_result"]["headline"] == "clean"
+        assert not payload["has_blocking_findings"]
+
+    @pytest.mark.parametrize("blocking", [False, True])
+    def test_stop_after_all_requested_work_preserves_evidence_verdict(
+        self, registered_plan, monkeypatch, capsys, blocking,
+    ):
+        args, calls, payload, text, saved = self._stop_during_purity(
+            registered_plan, monkeypatch, capsys,
+            boundary=2, reply=self._FINDING_REPLY if blocking else self._DRY_REPLY,
+        )
+        assert calls == [1, 2]
+        assert payload["stop_reason"] == "stop_requested"
+        assert not payload["audit_incomplete"]
+        assert payload["has_blocking_findings"] is blocking
+        assert payload["qualified_result"]["headline"] == (
+            "awaiting-human-action" if blocking else "clean"
+        )
+        assert payload["qualified_result"] == saved.qualified_result
+        assert "Requested purity checks are pending" not in text
+        [verdict] = args._blocking_verdict_sink
+        assert verdict.state == "set"
+        assert bool(verdict.blocking_ids) is blocking

@@ -1,13 +1,9 @@
-"""Tests for plan_tool.convergence.
-
-Pure in-memory tests. No I/O, no claude shell-out -- the module is a
-pure-logic primitive. Callers in steps 2/3/4 (create.py, detail.py,
-cli.cmd_run) own their own integration tests with injected invokers.
-"""
+"""Tests for loop policy and filesystem stop requests at simulated boundaries."""
 
 from __future__ import annotations
 
 import dataclasses
+import io
 import json
 import re
 from pathlib import Path
@@ -22,6 +18,7 @@ from plan_tool.convergence import (
     IterativeBudget,
     STAGE_BARE,
     STAGE_DETAIL,
+    StopRequest,
     finding_set_delta,
     is_blocking,
     is_blocking_finding,
@@ -32,6 +29,7 @@ from plan_tool.convergence import (
     loop_resume_command,
     record_iteration,
     should_continue,
+    stop_continuation,
     touch,
 )
 from plan_tool.review import Recommendation, classify_finding_domain
@@ -39,6 +37,134 @@ from tests.test_review import (
     docs_detail_body_fixture,
     merge_bridge_reauthor_context_fixture,
 )
+
+
+def test_stale_request_is_cleared_before_the_single_flushed_announcement(
+    tmp_path, monkeypatch,
+):
+    path = tmp_path / ".plan-tool" / "stop"
+    path.parent.mkdir()
+    path.touch()
+    announcements = []
+
+    class RecordingStderr(io.StringIO):
+        def flush(self):
+            assert not path.exists()
+            announcements.append(self.getvalue())
+
+    monkeypatch.setattr("sys.stderr", RecordingStderr())
+    stop = StopRequest.start(tmp_path, eligible=True)
+    assert not stop.observe()
+    assert stop.consume() is None
+    assert announcements == [f"Graceful stop request path: {path}\n"]
+
+
+def test_fresh_request_is_consumed_after_bookkeeping_even_on_natural_stop(tmp_path):
+    stop = StopRequest.start(tmp_path, eligible=True)
+    stop.path.touch()
+    assert stop.observe()
+    assert stop.path.is_file()
+
+    saved_round = tmp_path / "round"
+    saved_round.write_text("saved")
+    result = stop.consume() or "converged"
+    assert result == "stop_requested"
+    assert saved_round.read_text() == "saved"
+    assert not stop.path.exists()
+
+
+@pytest.mark.parametrize("failure", ["work_failed", "save_failed"])
+def test_failure_before_successful_boundary_preserves_failure_and_request(
+    tmp_path, failure,
+):
+    stop = StopRequest.start(tmp_path, eligible=True)
+    stop.path.touch()
+
+    def run_round():
+        if failure == "work_failed":
+            return "work_failed"
+        assert stop.observe()
+        if failure == "save_failed":
+            return "save_failed"
+        return stop.consume()
+
+    assert run_round() == failure
+    assert stop.path.is_file()
+
+
+def test_repeated_boundary_keeps_honored_stop_without_consuming_again(tmp_path, capsys):
+    stop = StopRequest.start(tmp_path, eligible=True)
+    stop.path.touch()
+    assert stop.consume() == "stop_requested"
+    assert stop.observe()
+    stop.path.write_text("later request")
+    assert stop.consume() == "stop_requested"
+    assert stop.path.read_text() == "later request"
+    assert capsys.readouterr().err == f"Graceful stop request path: {stop.path}\n"
+
+
+@pytest.mark.parametrize("kind", ["directory", "symlink", "dangling symlink"])
+@pytest.mark.parametrize("at_startup", [True, False])
+def test_invalid_request_entry_disables_stop_support_without_touching_entry_or_target(
+    tmp_path, capsys, kind, at_startup,
+):
+    path = tmp_path / ".plan-tool" / "stop"
+    path.parent.mkdir()
+    target = tmp_path / "target"
+    if kind == "symlink":
+        target.write_text("keep")
+    if not at_startup:
+        stop = StopRequest.start(tmp_path, eligible=True)
+    if kind == "directory":
+        path.mkdir()
+    else:
+        path.symlink_to(target)
+    if at_startup:
+        stop = StopRequest.start(tmp_path, eligible=True)
+    assert stop.consume() is None
+    assert not stop.observe()
+    stderr = capsys.readouterr().err
+    assert "Warning: graceful stop disabled" in stderr
+    assert ("Graceful stop request path:" in stderr) is not at_startup
+    if kind == "directory":
+        assert path.is_dir()
+        path.rmdir()
+    else:
+        assert path.readlink() == target
+        path.unlink()
+    if kind == "symlink":
+        assert target.read_text() == "keep"
+    else:
+        assert not target.exists()
+    path.touch()
+    assert stop.consume() is None
+    assert path.is_file()
+
+
+def test_ineligible_request_is_preserved_without_announcing_support(tmp_path, capsys):
+    path = tmp_path / ".plan-tool" / "stop"
+    path.parent.mkdir()
+    path.write_text("tracked")
+    stop = StopRequest.start(tmp_path, eligible=False)
+    assert stop.consume() is None
+    assert path.read_text() == "tracked"
+    stderr = capsys.readouterr().err
+    assert "tracked or staged" in stderr
+    assert "Graceful stop request path:" not in stderr
+
+
+def test_stop_continuation_formats_safe_pending_work_or_gives_manual_guidance(tmp_path):
+    plan_path = tmp_path / "demo.md"
+    budget = IterativeBudget()
+    base = "plan-tool detail demo --step 2"
+    flags = "--iterate --no-completeness"
+    assert stop_continuation(
+        plan_path, tmp_path, "step 2", budget, safe_base=base, loop_flags=flags,
+    ) == f"{base} {flags}"
+    for pending in ("step 2 has a saved body with unfinished quality rounds", "audit"):
+        assert stop_continuation(
+            plan_path, tmp_path, pending, budget, loop_flags="--force",
+        ) == f"Resume manually in {tmp_path} for plan {plan_path}. Pending work: {pending}"
 
 
 def _recommendation(severity: str, impact: str | None = None) -> Recommendation:
@@ -1271,3 +1397,57 @@ class TestLoopResumeCommand:
         step = Step(id=1, title="t", complexity=Complexity(complexity))
         assert built.max_iterations > cap
         assert _scaled_detail_budget_for_step(step, built).max_iterations == built.max_iterations
+
+
+def test_a_latched_request_replaced_by_an_invalid_entry_is_still_honored_once(tmp_path):
+    # The boundary latched a real regular file and the work already stopped, so
+    # the command reports the stop even though the entry became a directory
+    # before consumption. Support is disabled for any later boundary.
+    path = tmp_path / ".plan-tool" / "stop"
+    stop = StopRequest.start(tmp_path, eligible=True)
+    path.touch()
+    assert stop.observe()
+    path.unlink()
+    path.mkdir()
+    assert stop.consume() == "stop_requested"
+    assert stop.consumed
+    assert path.is_dir()  # the replacement entry is never touched
+
+
+@pytest.mark.parametrize(
+    ("command", "description", "expected"),
+    [
+        ("plan-tool detail p --step 2", "resume body 2", "- `plan-tool detail p --step 2` — resume body 2."),
+        ("plan-tool detail p --step 2", "resume body 2.", "- `plan-tool detail p --step 2` — resume body 2."),
+        (
+            "Resume manually in /repo for plan /repo/p.md.",
+            "Verify plan selection.",
+            "- Resume manually in /repo for plan /repo/p.md — Verify plan selection.",
+        ),
+    ],
+)
+def test_manual_resume_guidance_is_plain_text_and_never_double_punctuated(
+    command, description, expected,
+):
+    # A manual line is guidance, not something to paste, so it is not backticked;
+    # a description that already ends in a period is not given a second one.
+    from plan_tool.convergence import stop_next_step_bullet
+
+    assert stop_next_step_bullet(command, description) == expected
+
+
+def test_a_stop_stays_honored_when_deleting_the_request_file_fails(tmp_path, monkeypatch):
+    # Observed at a boundary, the stop is real work already done: failing to
+    # delete the file disables further stop support but must not un-honor it,
+    # or the parent reports an ordinary finish while the audit says it stopped.
+    path = tmp_path / ".plan-tool" / "stop"
+    stop = StopRequest.start(tmp_path, eligible=True)
+    path.touch()
+    assert stop.observe()
+
+    def denied(self):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(type(path), "unlink", denied)
+    assert stop.consume() == "stop_requested"
+    assert stop.consumed

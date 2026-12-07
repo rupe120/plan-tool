@@ -330,3 +330,42 @@ class TestMakePartialMutationRetryGuard:
         decision = guard(object())
         assert decision.policy is RetryPolicy.STOP
         assert "b.txt" in decision.hint
+
+
+def test_request_aware_retry_guard_excludes_only_stop_from_new_changes(
+    tmp_path: Path,
+) -> None:
+    from plan_tool.git_state import changed_paths_excluding_stop_or_none
+
+    _init_git_repo(tmp_path)
+    project = tmp_path / "project"
+    project.mkdir()
+    guard = make_partial_mutation_retry_guard(
+        project, read_changed=changed_paths_excluding_stop_or_none
+    )
+    default_guard = make_partial_mutation_retry_guard(project)
+    assert guard is not None and default_guard is not None
+
+    stop = tmp_path / ".plan-tool" / "stop"
+    stop.parent.mkdir()
+    stop.touch()
+    assert guard(object()) == ALWAYS_RETRY
+    assert default_guard(object()).policy is RetryPolicy.STOP
+
+    _run_git(["add", ".plan-tool/stop"], tmp_path)
+    assert changed_paths_excluding_stop_or_none(project) == {".plan-tool/stop"}
+    _run_git(["rm", "--cached", ".plan-tool/stop"], tmp_path)
+
+    (project / "partial.md").touch()
+    decision = guard(object())
+    assert decision.policy is RetryPolicy.STOP
+    assert "project/partial.md" in decision.hint
+    assert ".plan-tool/stop" not in decision.hint
+
+    (tmp_path / ".git").rename(tmp_path / "missing-git")
+    decision = guard(object())
+    assert decision.policy is RetryPolicy.STOP
+    assert "could not read git state" in decision.hint
+    assert make_partial_mutation_retry_guard(
+        project, read_changed=changed_paths_excluding_stop_or_none
+    ) is None

@@ -18,7 +18,8 @@ from plan_tool.review_persistence import plan_reports_dir
 
 def plan_tool_state_dir(repo_root: Path) -> Path:
     """``.plan-tool/``: everything plan-tool writes there (lessons, telemetry,
-    run logs, run-prefs) is committed unless the repo's ignore rules exclude it."""
+    run logs, run-prefs) follows the repo's ignore rules. The shared commit
+    operations also exclude the reserved untracked stop request."""
     return repo_root / ".plan-tool"
 
 

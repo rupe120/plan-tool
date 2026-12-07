@@ -50,6 +50,7 @@ from plan_tool.convergence import (
     ConvergenceState,
     DEFAULT_MAX_ITERATIONS,
     IterativeBudget,
+    StopRequest,
     loop_resume_command,
     record_iteration,
     should_continue,
@@ -685,6 +686,14 @@ def _included_deferral_step_ids(
                 if step_id in known_steps
             )
     return affected
+
+
+def detail_regeneration_targets(plan_path: Path, plan: Plan) -> set[int]:
+    from plan_tool.review_persistence import compute_plan_fingerprint
+
+    return _included_deferral_step_ids(
+        load_concepts(plan_path, compute_plan_fingerprint(plan_path)), plan,
+    )
 
 
 def _replace_detail_deferrals(
@@ -3610,6 +3619,45 @@ def _parse_detail_plan_and_dispatch(
     return _RunGradeDetailDispatch(plan=plan, jobs=jobs)
 
 
+@dataclass
+class DetailBatchStop:
+    """Track unfinished targets in the current saved plan's numbering."""
+
+    request: StopRequest
+    force: bool = False
+    pending: dict[int, bool] = field(default_factory=dict)
+    quality_pending: set[int] = field(default_factory=set)
+    splits: list[tuple[int | None, Recommendation]] = field(default_factory=list)
+    selection_known: bool = True
+    published_split: bool = False
+
+    def observe(self) -> bool:
+        return self.request.observe()
+
+    def record_split(self, old: Plan, saved: Plan, target_id: int, *, force: bool) -> None:
+        self.published_split = True
+        position = next(i for i, step in enumerate(old.steps) if step.id == target_id)
+        shift = len(saved.steps) - len(old.steps)
+        carried = saved.steps[:position] + saved.steps[position + shift + 1:]
+        originals = old.steps[:position] + old.steps[position + 1:]
+        mapped = dict(zip((step.id for step in originals), (step.id for step in carried)))
+        if shift < 1 or [step.title for step in carried] != [step.title for step in originals]:
+            self.selection_known = False
+            self.splits = [(None, finding) for _, finding in self.splits]
+            return
+        self.pending = {
+            mapped[step_id]: overwrite
+            for step_id, overwrite in self.pending.items()
+            if step_id in mapped
+        }
+        self.quality_pending = {
+            mapped[step_id] for step_id in self.quality_pending if step_id in mapped
+        }
+        for step in saved.steps[position:position + shift + 1]:
+            self.pending[step.id] = force
+        self.splits = [(mapped.get(step_id), finding) for step_id, finding in self.splits]
+
+
 def _prepare_run_grade_detail(
     plan_path: Path,
     plan: Plan,
@@ -3622,6 +3670,8 @@ def _prepare_run_grade_detail(
     resume: bool,
     prompt_fn: Optional[Callable[[str], str]],
     run_logger: Optional[RunLogWriter],
+    defer_adoption: bool = False,
+    include_regeneration_targets: bool = True,
 ) -> _RunGradeDetailSetup:
     """Prepare run-grade state in prerequisite order before authoring."""
     project_context = project_profile_context(repo_root)
@@ -3663,7 +3713,7 @@ def _prepare_run_grade_detail(
             raise DetailError(str(exc)) from exc
     else:
         target_steps = list(plan.steps)
-    if regeneration_step_ids:
+    if regeneration_step_ids and include_regeneration_targets:
         selected = {step.id for step in target_steps}
         target_steps.extend(
             step
@@ -3672,38 +3722,16 @@ def _prepare_run_grade_detail(
         )
         target_steps.sort(key=lambda step: step.id)
 
-    # Adopt unreferenced detail files before the regen gate runs. A step
-    # whose ``detail:`` pointer was never persisted (typically a split that
-    # renumbered a step whose pointer was already ``None`` — see
-    # ``find_unreferenced_detail_for_step``) leaves its canonical file on
-    # disk that the ``invoke_targets`` gate below would re-author through
-    # Claude, clobbering it. Reattach the pointer so the idempotent skip
-    # fires instead. Skipped under ``force`` (burn-it-all-down re-authors
-    # regardless) and ``dry_run`` (no plan-file side effects).
-    if not force and not dry_run:
+    adoptable_by_id = {
+        step.id: adoptable
+        for step in target_steps
+        if not force and not dry_run and step.detail is None
+        and (adoptable := find_unreferenced_detail_for_step(plan_path, plan, step)) is not None
+    }
+    if not defer_adoption:
         for step in target_steps:
-            if step.detail is not None:
-                continue
-            adoptable = find_unreferenced_detail_for_step(
-                plan_path, plan, step
-            )
-            if adoptable is None:
-                continue
-            rel = _repo_relative(adoptable, repo_root)
-            try:
-                update_step_detail_field(plan_path, step.id, rel)
-            except DetailError as exc:
-                tool(
-                    f"step {step.id}: found unreferenced detail file {rel} "
-                    f"but could not attach it ({exc})",
-                    level="warning",
-                )
-                continue
-            step.detail = rel
-            tool(
-                f"step {step.id}: adopted existing detail file {rel} "
-                "(frontmatter pointer was unset)"
-            )
+            _adopt_detail_pointer(plan_path, repo_root, step, adoptable_by_id.get(step.id))
+        adoptable_by_id.clear()
 
     # Default to live stderr reporting; tests inject NullReporter. The
     # reporter is only consulted around the actual claude call — skip
@@ -3777,7 +3805,7 @@ def _prepare_run_grade_detail(
         if (
             force
             or s.id in regeneration_step_ids
-            or s.detail is None
+            or (s.detail is None and s.id not in adoptable_by_id)
             or not derive_detail_path(plan_path, plan, s).exists()
         )
         and cached_by_id[s.id] is None
@@ -3800,6 +3828,26 @@ def _prepare_run_grade_detail(
         invoke_total=0 if dry_run else len(invoke_targets),
         invoke_idx=0,
     )
+
+
+def _adopt_detail_pointer(
+    plan_path: Path, repo_root: Path, step: Step, adoptable: Path | None,
+) -> bool:
+    if adoptable is None or step.detail is not None:
+        return False
+    rel = _repo_relative(adoptable, repo_root)
+    try:
+        update_step_detail_field(plan_path, step.id, rel)
+    except DetailError as exc:
+        tool(
+            f"step {step.id}: found unreferenced detail file {rel} "
+            f"but could not attach it ({exc})",
+            level="warning",
+        )
+        return False
+    step.detail = rel
+    tool(f"step {step.id}: adopted existing detail file {rel} (frontmatter pointer was unset)")
+    return True
 
 
 @dataclass(frozen=True)
@@ -3835,6 +3883,7 @@ def _converge_run_grade_step_detail(
     structural_seen: set[str],
     project_context: str = "",
     recovery_only: bool = False,
+    batch_stop: DetailBatchStop | None = None,
 ) -> _StepDetailConvergenceOutcome:
     """Converge one written run-grade detail without post-loop policy.
 
@@ -3990,6 +4039,11 @@ def _converge_run_grade_step_detail(
                 # measures iteration progress, not the initial scan.
                 touch(state)
                 while True:
+                    if batch_stop is not None and batch_stop.observe():
+                        if state.current_finding_ids - applied_fingerprints:
+                            batch_stop.quality_pending.add(step.id)
+                        detail_quality_clean = not open_findings
+                        break
                     cont, reason = should_continue(state)
                     if not cont:
                         bar = "─" * 60
@@ -4277,6 +4331,11 @@ def _converge_run_grade_step_detail(
                                 _restore_text_files as _revert_snapshot,
                             )
                             _revert_snapshot(apply_result.pre_snapshot)
+                            if batch_stop is not None and batch_stop.observe():
+                                batch_stop.splits.append((step.id, rec))
+                                batch_stop.quality_pending.add(step.id)
+                                detail_structural_halted = True
+                                break
                             # One escalation/proposal per finding across
                             # the run's convergence iterations — the cost/
                             # termination guard. The underlying
@@ -4301,6 +4360,12 @@ def _converge_run_grade_step_detail(
                                 # open_apply recs belong to an id that no
                                 # longer exists.
                                 structural_split_id = esc.target_id or step.id
+                                if batch_stop is not None:
+                                    batch_stop.record_split(
+                                        apply_context_plan, parse_plan(plan_path),
+                                        structural_split_id, force=batch_stop.force,
+                                    )
+                                    batch_stop.observe()
                                 detail_structural_halted = True
                                 did_structural_split = True
                                 break
@@ -4313,6 +4378,8 @@ def _converge_run_grade_step_detail(
                                     structural_recommendations.append(
                                         esc.recommendation
                                     )
+                                    if batch_stop is not None:
+                                        batch_stop.splits.append((step.id, esc.recommendation))
                             elif esc.outcome == "unsafe":
                                 tool(
                                     f"structural escalation unsafe — "
@@ -4504,12 +4571,115 @@ class _Trigger2SplitContext:
     plan_slug: str
 
 
+def _recover_split_details(
+    results: list[DetailResult],
+    split_ids: set[int],
+    context: _PhaseBSplitContext | _Trigger2SplitContext,
+    *,
+    batch_stop: DetailBatchStop | None,
+    commit_step: Optional[Callable[[int, str], None]],
+) -> list[DetailResult]:
+    recovery_ids = (
+        sorted(batch_stop.pending) if batch_stop is not None
+        else [step.id for step in parse_plan(context.plan_path).steps if step.detail is None]
+    )
+    recovered: list[DetailResult] = []
+    for step_id in recovery_ids:
+        if batch_stop is not None and (
+            batch_stop.observe() or not batch_stop.selection_known
+        ):
+            break
+        recovered.extend(
+            generate_detail(
+                context.plan_path,
+                repo_root=context.repo_root,
+                step_id=step_id,
+                force=batch_stop.pending.get(step_id, False) if batch_stop else False,
+                invoker=context.invoker,
+                reporter=context.reporter,
+                extract_lessons=context.extract_lessons,
+                lessons_invoker=context.lessons_invoker,
+                foundational_invoker=context.foundational_invoker,
+                strict_check=context.strict_check,
+                equivalence_invoker=context.equivalence_invoker,
+                resume=False,
+                prompt_fn=context.prompt_fn,
+                run_logger=context.run_logger,
+                budget=context.budget,
+                allow_drift=context.allow_drift,
+                auto_reconcile_on_drift=context.auto_reconcile_on_drift,
+                collision_sidecar=context.collision_sidecar,
+                triage=context.triage,
+                include_info=context.include_info,
+                allow_split=False,
+                **({
+                    "batch_stop": batch_stop,
+                    "commit_step": commit_step,
+                } if batch_stop is not None else {}),
+            )
+        )
+
+    return _detail_results_after_split(
+        results, recovered, split_ids, context.plan_path, context.repo_root,
+    )
+
+
+
+def _detail_results_after_split(
+    results: list[DetailResult],
+    children: list[DetailResult],
+    split_ids: set[int],
+    plan_path: Path,
+    repo_root: Path,
+) -> list[DetailResult]:
+    written_keys = {
+        _detail_slug_key(Path(result.output_path))
+        for result in (*results, *children)
+        if result.written
+    }
+    minimum_split_id = min(split_ids)
+    rebuilt_results = [
+        result for result in results if result.step_id < minimum_split_id
+    ]
+    for step in parse_plan(plan_path).steps:
+        if step.id < minimum_split_id or not step.detail:
+            continue
+        output_path = repo_root / step.detail
+        if not output_path.is_file():
+            continue
+        if _detail_slug_key(output_path) in written_keys:
+            rebuilt_results.append(
+                DetailResult(
+                    step_id=step.id,
+                    output_path=output_path,
+                    written=True,
+                )
+            )
+        else:
+            rebuilt_results.append(
+                DetailResult(
+                    step_id=step.id,
+                    output_path=output_path,
+                    written=False,
+                    skipped_reason=(
+                        "already exists (carried through split renumber)"
+                    ),
+                )
+            )
+    # Keep failed child results so a nested persistence failure remains
+    # visible after rebuilding the renumbered region.
+    rebuilt_results.extend(result for result in children if not result.written)
+    return rebuilt_results
+
+
 def _handle_phase_b_splits(
     results: list[DetailResult],
     *,
     mixed_steps: list[tuple[int, "Recommendation"]],
     applied_in_loop_split_ids: set[int],
     context: _PhaseBSplitContext,
+    batch_stop: DetailBatchStop | None = None,
+    commit_step: Optional[Callable[[int, str], None]] = None,
 ) -> list[DetailResult]:
     """Resolve mixed-step splits before Trigger 2 handles its own state."""
     eligible_mixed_steps = [
@@ -4517,7 +4687,7 @@ def _handle_phase_b_splits(
         for step_id, finding in mixed_steps
         if step_id not in applied_in_loop_split_ids
     ]
-    if not eligible_mixed_steps:
+    if not eligible_mixed_steps or (batch_stop is not None and batch_stop.observe()):
         return results
 
     split_target_ids: set[int] = set()
@@ -4525,6 +4695,14 @@ def _handle_phase_b_splits(
     for target_id, _finding in sorted(
         eligible_mixed_steps, key=lambda item: item[0], reverse=True
     ):
+        if batch_stop is not None:
+            if batch_stop.observe() or not batch_stop.selection_known:
+                break
+            candidate = (target_id, _finding)
+            if candidate not in batch_stop.splits:
+                continue
+            old_plan = parse_plan(context.plan_path)
+            batch_stop.splits.remove(candidate)
         result = escalate_to_split(
             context.plan_path,
             step_id=target_id,
@@ -4550,6 +4728,12 @@ def _handle_phase_b_splits(
             continue
         if result.outcome == "applied":
             split_target_ids.add(target_id)
+            if batch_stop is not None:
+                batch_stop.record_split(
+                    old_plan, parse_plan(context.plan_path), target_id, force=batch_stop.force,
+                )
+                if batch_stop.observe():
+                    break
             tool(
                 f"step {target_id}: split into refactor + feature; "
                 "re-authoring both halves",
@@ -4559,86 +4743,15 @@ def _handle_phase_b_splits(
         if result.outcome == "recommended":
             if result.recommendation is not None:
                 structural_recs.append(result.recommendation)
+                if batch_stop is not None:
+                    batch_stop.splits.append((target_id, result.recommendation))
             continue
         # A lower target can be renumbered away by an earlier split.
 
     if split_target_ids:
-        half_ids = [
-            step.id
-            for step in parse_plan(context.plan_path).steps
-            if step.detail is None
-        ]
-        half_results: list[DetailResult] = []
-        for half_id in half_ids:
-            half_results.extend(
-                generate_detail(
-                    context.plan_path,
-                    repo_root=context.repo_root,
-                    step_id=half_id,
-                    force=False,
-                    invoker=context.invoker,
-                    reporter=context.reporter,
-                    extract_lessons=context.extract_lessons,
-                    lessons_invoker=context.lessons_invoker,
-                    foundational_invoker=context.foundational_invoker,
-                    strict_check=context.strict_check,
-                    equivalence_invoker=context.equivalence_invoker,
-                    resume=False,
-                    prompt_fn=context.prompt_fn,
-                    run_logger=context.run_logger,
-                    budget=context.budget,
-                    allow_drift=context.allow_drift,
-                    auto_reconcile_on_drift=context.auto_reconcile_on_drift,
-                    collision_sidecar=context.collision_sidecar,
-                    triage=context.triage,
-                    include_info=context.include_info,
-                    allow_split=False,
-                )
-            )
-
-        written_keys = {
-            _detail_slug_key(Path(result.output_path))
-            for result in results
-            if result.written
-        }
-        written_keys |= {
-            _detail_slug_key(Path(result.output_path))
-            for result in half_results
-            if result.written
-        }
-        minimum_split_id = min(split_target_ids)
-        rebuilt_results = [
-            result for result in results if result.step_id < minimum_split_id
-        ]
-        for step in parse_plan(context.plan_path).steps:
-            if step.id < minimum_split_id or not step.detail:
-                continue
-            output_path = context.repo_root / step.detail
-            if not output_path.is_file():
-                continue
-            if _detail_slug_key(output_path) in written_keys:
-                rebuilt_results.append(
-                    DetailResult(
-                        step_id=step.id,
-                        output_path=output_path,
-                        written=True,
-                    )
-                )
-            else:
-                rebuilt_results.append(
-                    DetailResult(
-                        step_id=step.id,
-                        output_path=output_path,
-                        written=False,
-                        skipped_reason=(
-                            "already exists (carried through split renumber)"
-                        ),
-                    )
-                )
-        # Keep failed child results so a nested persistence failure remains
-        # visible after rebuilding the renumbered region.
-        rebuilt_results.extend(result for result in half_results if not result.written)
-        results = rebuilt_results
+        results = _recover_split_details(
+            results, split_target_ids, context, batch_stop=batch_stop, commit_step=commit_step,
+        )
 
     if structural_recs:
         _emit_split_recommendations(
@@ -4654,88 +4767,14 @@ def _handle_trigger_2_splits(
     structural_split_ids: set[int],
     inloop_structural_recs: list["Recommendation"],
     context: _Trigger2SplitContext,
+    batch_stop: DetailBatchStop | None = None,
+    commit_step: Optional[Callable[[int, str], None]] = None,
 ) -> list[DetailResult]:
     """Recover in-loop splits after Phase B and emit their recommendations."""
     if structural_split_ids:
-        detail_less_step_ids = [
-            step.id
-            for step in parse_plan(context.plan_path).steps
-            if step.detail is None
-        ]
-        recovered_results: list[DetailResult] = []
-        for step_id in detail_less_step_ids:
-            # Recovered halves join the enclosing run's final commit.
-            recovered_results.extend(
-                generate_detail(
-                    context.plan_path,
-                    repo_root=context.repo_root,
-                    step_id=step_id,
-                    force=False,
-                    invoker=context.invoker,
-                    reporter=context.reporter,
-                    extract_lessons=context.extract_lessons,
-                    lessons_invoker=context.lessons_invoker,
-                    foundational_invoker=context.foundational_invoker,
-                    strict_check=context.strict_check,
-                    equivalence_invoker=context.equivalence_invoker,
-                    resume=False,
-                    prompt_fn=context.prompt_fn,
-                    run_logger=context.run_logger,
-                    budget=context.budget,
-                    allow_drift=context.allow_drift,
-                    auto_reconcile_on_drift=context.auto_reconcile_on_drift,
-                    collision_sidecar=context.collision_sidecar,
-                    triage=context.triage,
-                    include_info=context.include_info,
-                    allow_split=False,
-                )
-            )
-
-        written_keys = {
-            _detail_slug_key(Path(result.output_path))
-            for result in results
-            if result.written
-        }
-        written_keys |= {
-            _detail_slug_key(Path(result.output_path))
-            for result in recovered_results
-            if result.written
-        }
-        minimum_split_id = min(structural_split_ids)
-        rebuilt_results = [
-            result for result in results if result.step_id < minimum_split_id
-        ]
-        for step in parse_plan(context.plan_path).steps:
-            if step.id < minimum_split_id or not step.detail:
-                continue
-            output_path = context.repo_root / step.detail
-            if not output_path.is_file():
-                continue
-            if _detail_slug_key(output_path) in written_keys:
-                rebuilt_results.append(
-                    DetailResult(
-                        step_id=step.id,
-                        output_path=output_path,
-                        written=True,
-                    )
-                )
-            else:
-                rebuilt_results.append(
-                    DetailResult(
-                        step_id=step.id,
-                        output_path=output_path,
-                        written=False,
-                        skipped_reason=(
-                            "already exists (carried through split renumber)"
-                        ),
-                    )
-                )
-        # Keep failed child results so nested persistence failures remain
-        # visible after rebuilding the renumbered region.
-        rebuilt_results.extend(
-            result for result in recovered_results if not result.written
+        results = _recover_split_details(
+            results, structural_split_ids, context, batch_stop=batch_stop, commit_step=commit_step,
         )
-        results = rebuilt_results
 
     if inloop_structural_recs:
         _emit_split_recommendations(
@@ -4856,6 +4895,8 @@ def _run_grade_detail_lifecycle(
     commit_step: Optional[Callable[[int, str], None]],
     prior_body: str,
     recovery_only: bool = False,
+    batch_stop: DetailBatchStop | None = None,
+    finish_first_body: bool = False,
 ) -> _RunGradeDetailLifecycleResult:
     """Author prepared run-grade details through one serial or concurrent path.
 
@@ -4938,6 +4979,8 @@ def _run_grade_detail_lifecycle(
         mixed_steps.extend(c_mixed)
     serial_steps = [] if run_concurrent else target_steps
     for step in serial_steps:
+        if not finish_first_body and batch_stop is not None and batch_stop.observe():
+            break
         # An earlier iteration's accepted apply-finding edit may have
         # reassigned ``plan`` (below, after ``_converge_run_grade_step_detail``)
         # to a fresh parse that touches this later step's own frontmatter —
@@ -4951,6 +4994,12 @@ def _run_grade_detail_lifecycle(
         # renumbered id, so an unresolvable id is a genuine invariant
         # violation, not a reachable case to fall back on.
         step = plan.step_by_id(step.id)
+        adopted = False
+        if batch_stop is not None and not force and not dry_run and step.detail is None:
+            adopted = _adopt_detail_pointer(
+                plan_path, repo_root, step,
+                find_unreferenced_detail_for_step(plan_path, plan, step),
+            )
         output_path = derive_detail_path(plan_path, plan, step)
 
         if (
@@ -4983,11 +5032,21 @@ def _run_grade_detail_lifecycle(
                         ),
                     )
                 )
+                if batch_stop is not None:
+                    batch_stop.pending.pop(step.id, None)
+                    if adopted and commit_step is not None and all(
+                        r.written or "already exists" in (r.skipped_reason or "")
+                        for r in results
+                    ):
+                        commit_step(step.id, step.title)
                 continue
             # User opted to replace; fall through to the normal
             # generation path. ``_archive_existing_detail`` will move
             # the current file aside right before the new body is
             # written so the prior content is preserved.
+
+            if batch_stop is not None:
+                batch_stop.pending[step.id] = True
 
         # Under targeted recovery, discover no siblings at all — the point is
         # to never read (and validate the format version of) any other file
@@ -5244,6 +5303,8 @@ def _run_grade_detail_lifecycle(
             for pf in step_purity_findings:
                 tool(f"mixed-step detected — {pf.body}", level="warning")
                 mixed_steps.append((step.id, pf))
+                if batch_stop is not None:
+                    batch_stop.splits.append((step.id, pf))
 
             # Detail file is on disk and the plan pointer is set. The
             # checkpoint was a "claude succeeded but the file isn't durable
@@ -5309,6 +5370,11 @@ def _run_grade_detail_lifecycle(
                     run_id=getattr(run_logger, "run_id", None),
                 )
 
+            stop_before_quality = (
+                finish_first_body and batch_stop is not None and batch_stop.observe()
+            )
+            if stop_before_quality:
+                batch_stop.quality_pending.add(step.id)
             convergence = _converge_run_grade_step_detail(
                 step=step,
                 plan=plan,
@@ -5329,7 +5395,8 @@ def _run_grade_detail_lifecycle(
                 prompt_fn=prompt_fn,
                 structural_seen=structural_seen,
                 project_context=project_context,
-                recovery_only=recovery_only,
+                recovery_only=recovery_only or stop_before_quality,
+                batch_stop=batch_stop,
             )
             detail_quality_clean = convergence.detail_quality_clean
             did_structural_split = convergence.did_structural_split
@@ -5358,22 +5425,23 @@ def _run_grade_detail_lifecycle(
             # never from an unaudited first write (BUG closed 2026-08-03).
             # No run_log instrumentation — step 4 deferred the "secondary
             # claude call inside a primary phase" pattern.
-            _capture_detail_lessons_after_validation(
-                extract_lessons=extract_lessons,
-                body=body,
-                did_structural_split=did_structural_split,
-                validated=detail_quality_clean,
-                plan=plan,
-                plan_path=plan_path,
-                step=step,
-                repo_root=repo_root,
-                lessons_invoker=lessons_invoker,
-                reporter=reporter,
-                strict_check=strict_check,
-                run_logger=run_logger,
-                equivalence_invoker=equivalence_invoker,
-                detail_path=output_path,
-            )
+            if batch_stop is None or not batch_stop.observe():
+                _capture_detail_lessons_after_validation(
+                    extract_lessons=extract_lessons,
+                    body=body,
+                    did_structural_split=did_structural_split,
+                    validated=detail_quality_clean,
+                    plan=plan,
+                    plan_path=plan_path,
+                    step=step,
+                    repo_root=repo_root,
+                    lessons_invoker=lessons_invoker,
+                    reporter=reporter,
+                    strict_check=strict_check,
+                    run_logger=run_logger,
+                    equivalence_invoker=equivalence_invoker,
+                    detail_path=output_path,
+                )
 
             if did_structural_split:
                 # The original step's body was reverted and the step split away
@@ -5405,6 +5473,8 @@ def _run_grade_detail_lifecycle(
                 )
                 if commit_step is not None and not _prior_failure:
                     commit_step(step.id, step.title)
+                if batch_stop is not None and step.id not in batch_stop.quality_pending:
+                    batch_stop.pending.pop(step.id, None)
         finally:
             # Emit phase_end on every exit (success continues, error
             # ``continue``s, and unexpected raises). ``cached`` lets
@@ -5431,7 +5501,7 @@ def _run_grade_detail_lifecycle(
         # processed. The ``finally`` above already emitted ``phase_end`` with
         # the ``structural-split`` outcome. The renumbered halves are
         # re-authored by the post-loop ``if structural_split_ids:`` block.
-        if did_structural_split:
+        if did_structural_split or (batch_stop is not None and batch_stop.observe()):
             break
 
     return _RunGradeDetailLifecycleResult(
@@ -5474,10 +5544,13 @@ def generate_detail(
     commit_step: Optional[Callable[[int, str], None]] = None,
     prior_body: str = "",
     recovery_only: bool = False,
+    batch_stop: DetailBatchStop | None = None,
+    finish_first_body: bool = False,
 ) -> list[DetailResult]:
     """Author run-grade detail bodies and update their plan pointers.
 
-    See ``DETAIL_FORMAT.md`` and ``docs/DETAIL_FLOW.md`` for the execution contract.
+    A structural fold sets ``finish_first_body`` to reach the merged write
+    before checking the request. See ``DETAIL_FORMAT.md`` and ``docs/DETAIL_FLOW.md``.
     """
     _reject_unmatched_plan_fence(plan_path)
     dispatch = _parse_detail_plan_and_dispatch(
@@ -5500,6 +5573,7 @@ def generate_detail(
     plan = dispatch.plan
     jobs = dispatch.jobs
 
+    structural_target = finish_first_body or (batch_stop is not None and batch_stop.published_split)
     prepared = _prepare_run_grade_detail(
         plan_path,
         plan,
@@ -5511,7 +5585,15 @@ def generate_detail(
         resume=resume,
         prompt_fn=prompt_fn,
         run_logger=run_logger,
+        defer_adoption=batch_stop is not None,
+        include_regeneration_targets=not structural_target,
     )
+    if batch_stop is not None and not structural_target:
+        for step in prepared.target_steps:
+            if (force or step.id in prepared.regeneration_step_ids
+                    or step.detail is None
+                    or not derive_detail_path(plan_path, plan, step).exists()):
+                batch_stop.pending[step.id] = force or step.id in prepared.regeneration_step_ids
     lifecycle = _run_grade_detail_lifecycle(
         prepared=prepared,
         plan_path=plan_path,
@@ -5537,6 +5619,8 @@ def generate_detail(
         commit_step=commit_step,
         prior_body=prior_body,
         recovery_only=recovery_only,
+        batch_stop=batch_stop,
+        finish_first_body=finish_first_body,
     )
     results = lifecycle.results
     mixed_steps = lifecycle.mixed_steps
@@ -5574,6 +5658,8 @@ def generate_detail(
             allow_split=allow_split,
             plan_slug=_plan_slug(plan_path),
         ),
+        batch_stop=batch_stop,
+        commit_step=commit_step,
     )
 
     results = _handle_trigger_2_splits(
@@ -5600,6 +5686,8 @@ def generate_detail(
             include_info=include_info,
             plan_slug=_plan_slug(plan_path),
         ),
+        batch_stop=batch_stop,
+        commit_step=commit_step,
     )
 
     return _persist_final_detail_concepts(
@@ -5886,6 +5974,7 @@ class SplitResult:
     dry_run: bool = False
     renumber: list[tuple[int, int]] = field(default_factory=list)
     new_plan: list[tuple[int, str, list[int]]] = field(default_factory=list)
+    stopped_before_publication: bool = False
 
 
 def split_step(
@@ -5901,6 +5990,7 @@ def split_step(
     run_logger: Optional[RunLogWriter] = None,
     prompt_fn: Optional[Callable[[str], str]] = None,
     budget: IterativeBudget = IterativeBudget(enabled=False),
+    batch_stop: DetailBatchStop | None = None,
 ) -> SplitResult:
     """Split step ``target_id`` into ``new_titles`` sub-steps on demand.
 
@@ -6024,6 +6114,11 @@ def split_step(
             new_plan=[(s.id, s.title, list(s.depends_on)) for s in new_steps],
         )
 
+    if author_details and batch_stop is not None and batch_stop.observe():
+        return SplitResult(
+            target_id, target.title, new_ids, titles, [], stopped_before_publication=True,
+        )
+
     _migrate_and_write_split(
         plan_path,
         plan,
@@ -6053,7 +6148,12 @@ def split_step(
 
     detail_results: list[DetailResult] = []
     if author_details:
+        if batch_stop is not None:
+            batch_stop.published_split = True
+            batch_stop.pending.update(dict.fromkeys(new_ids, False))
         for hid in new_ids:
+            if batch_stop is not None and batch_stop.observe():
+                break
             detail_results.extend(
                 generate_detail(
                     plan_path,
@@ -6067,6 +6167,7 @@ def split_step(
                     run_logger=run_logger,
                     budget=budget,
                     allow_split=False,
+                    **({"batch_stop": batch_stop} if batch_stop is not None else {}),
                 )
             )
     return SplitResult(
@@ -6259,6 +6360,7 @@ class MergeResult:
     dry_run: bool = False
     renumber: list[tuple[int, int]] = field(default_factory=list)
     new_plan: list[tuple[int, str, list[int]]] = field(default_factory=list)
+    stopped_before_publication: bool = False
 
 
 # Dominant-type / -complexity precedence for the folded set (higher wins).
@@ -6311,6 +6413,7 @@ def merge_steps(
     run_logger: Optional[RunLogWriter] = None,
     prompt_fn: Optional[Callable[[str], str]] = None,
     budget: IterativeBudget = IterativeBudget(enabled=False),
+    batch_stop: DetailBatchStop | None = None,
 ) -> MergeResult:
     """Fold a contiguous not-yet-done run of steps into one re-authored step.
 
@@ -6487,16 +6590,26 @@ def merge_steps(
     #    a not-yet-done set, and a PENDING/CURRENT member may carry no detail yet.
     folded_paths: list[Path] = []
     prior_bodies: list[str] = []
-    for s in member_steps:
-        if not s.detail:
-            continue
-        p = repo_root / s.detail
-        folded_paths.append(p)
-        if p.is_file():
-            body = p.read_text(encoding="utf-8", errors="replace")
-            require_supported_detail_format_version(body, path=p)
-            prior_bodies.append(strip_detail_format_version_marker(body))
+    for step in member_steps:
+        if author_details:
+            prior_bodies.append(
+                f"Original member {step.id} — {step.title}\n"
+                + step.model_dump_json(exclude={"detail"}, exclude_defaults=True)
+            )
+        if step.detail:
+            member_path = repo_root / step.detail
+            folded_paths.append(member_path)
+            if member_path.is_file():
+                body = member_path.read_text(encoding="utf-8", errors="replace")
+                require_supported_detail_format_version(body, path=member_path)
+                prior_bodies.append(strip_detail_format_version_marker(body))
     prior_body = "\n\n".join(prior_bodies)
+
+    if author_details and batch_stop is not None and batch_stop.observe():
+        return MergeResult(
+            merged_new_id, merged_title, folded_ids, folded_titles, [],
+            stopped_before_publication=True,
+        )
 
     # 2. Rename downstream detail files down to their new ids.
     _migrate_downstream_details_after_merge(
@@ -6511,6 +6624,8 @@ def merge_steps(
     #    full member bodies untruncated via ``${prior_body_block}``.
     detail_results: list[DetailResult] = []
     if author_details:
+        if batch_stop is not None:
+            batch_stop.pending[merged_new_id] = False
         detail_results = generate_detail(
             plan_path,
             repo_root=repo_root,
@@ -6525,20 +6640,16 @@ def merge_steps(
             allow_split=False,
             extract_lessons=False,
             prior_body=prior_body,
+            **({"batch_stop": batch_stop, "finish_first_body": True} if batch_stop is not None else {}),
         )
 
-    # 5. Archive the folded-away files (best-effort) after the re-author. Skip
-    #    the merged step's own current file (overwritten in place when its slug
-    #    coincided with a member's).
-    merged_after = next((s for s in parse_plan(plan_path).steps if s.id == merged_new_id), None)
-    merged_detail_path = (
-        repo_root / merged_after.detail
-        if merged_after is not None and merged_after.detail
-        else None
-    )
-    for p in folded_paths:
-        if p.exists() and p != merged_detail_path:
-            _archive_existing_detail(p)
+    # A downstream detail may now occupy an original member's path.
+    saved = parse_plan(plan_path)
+    merged_after = next((step for step in saved.steps if step.id == merged_new_id), None)
+    active_paths = {repo_root / step.detail for step in saved.steps if step.detail}
+    for path in folded_paths:
+        if path.exists() and path not in active_paths:
+            _archive_existing_detail(path)
 
     merged_title_final = merged_after.title if merged_after is not None else merged_title
     return MergeResult(

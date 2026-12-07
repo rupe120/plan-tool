@@ -3,7 +3,7 @@ format_version: 1
 title: Iteration 03 Graceful Stop
 intent: The operator or a headless caller can end a running `--iterate` loop cleanly,
   keeping its edits.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -21,7 +21,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/01-put-shared-request-handling-convergence.md
-  status: current
+  status: done
   description: Put the shared request handling in convergence.py, standard library
     only. A participating command, once it holds the repository mutation lock, clears
     a stale `.plan-tool/stop`, announces the path once to flushed stderr, and carries
@@ -48,6 +48,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/02-exclude-reserved-plan-tool-stop-path.md
+  status: done
   description: Exclude the reserved `.plan-tool/stop` path from clean-tree checks,
     staging, commit selection and post-commit verification, including a request created
     during staging or after the last per-step commit, while keeping those checks for
@@ -70,6 +71,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/03-wire-request-iterating-create-prove.md
+  status: done
   description: Wire the request into iterating create and prove the headless path
     from step 1 through it. Create announces the path once it holds the request root's
     mutation lock, which is before authoring begins. With an omitted slug the existing
@@ -97,6 +99,7 @@ steps:
   - 1
   - 2
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-request-whole-iterative-audit.md
+  status: done
   description: Use one request for the whole iterative audit, standalone or supplied
     by a parent authoring command. The sampler checks between passes; a request finishes
     the current pass, saves it, retains a resumable checkpoint, and returns without
@@ -126,6 +129,7 @@ steps:
   - 2
   - 4
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-detail-only-its.md
+  status: done
   description: Make detail --iterate, and --detail-only with its iterative tail, stop
     the whole batch at a round or step boundary. The active body's write, pointer
     update, checkpoint bookkeeping and per-step commit complete; pointer adoption
@@ -155,6 +159,7 @@ steps:
   depends_on:
   - 5
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/06-carry-request-through-split-merge.md
+  status: done
   description: Carry the request through split and merge with detail authoring enabled.
     Every split and merge write route, including one-shot and --no-detail, holds the
     mutation lock through exit (outside Git, the selected project root's lock), so
@@ -180,6 +185,7 @@ steps:
   - 3
   - 6
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/07-headless-example-docs-iteration-md-that.md
+  status: done
   description: Add a headless example to docs/ITERATION.md that touches `.plan-tool/stop`
     and waits for the command to exit, using the existing headless form with --yes
     where applicable. Describe the supported commands, the announcement once the lock

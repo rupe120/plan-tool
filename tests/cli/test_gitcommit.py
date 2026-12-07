@@ -1342,3 +1342,200 @@ class TestUnexpectedDirtyPaths:
         _init_git_repo(tmp_path)
         _commit_initial(tmp_path)
         assert unexpected_dirty_paths(tmp_path, []) == []
+
+
+def test_commit_preflight_excludes_only_checkout_stop(tmp_path: Path) -> None:
+    from plan_tool.cli.gitcommit import working_tree_dirty
+
+    _init_git_repo(tmp_path)
+    _commit_initial(tmp_path)
+    project = tmp_path / "project"
+    project.mkdir()
+    request = tmp_path / ".plan-tool" / "stop"
+    request.parent.mkdir()
+    request.symlink_to(tmp_path / "f.txt")
+
+    assert not working_tree_dirty(project)
+    sibling = request.with_name("stop-other")
+    sibling.touch()
+    assert working_tree_dirty(project)
+    sibling.unlink()
+    (project / ".plan-tool").mkdir()
+    (project / ".plan-tool" / "stop").touch()
+    assert working_tree_dirty(project)
+    assert working_tree_dirty(tmp_path / "missing")
+
+
+@pytest.mark.parametrize("tracked_only", [False, True])
+def test_stop_arriving_during_staging_stays_out_of_index_and_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tracked_only: bool,
+) -> None:
+    _init_git_repo(tmp_path)
+    state = tmp_path / ".plan-tool"
+    state.mkdir()
+    (state / ".gitignore").write_text("logs/\n")
+    manifest = state / "plans.json"
+    manifest.write_text("initial\n")
+    _commit_initial(tmp_path)
+    if tracked_only:
+        (tmp_path / ".gitignore").write_text("/.plan-tool/\n")
+        _git(tmp_path, "add", ".gitignore")
+        _git(tmp_path, "commit", "-qm", "ignore state")
+    (tmp_path / "f.txt").write_text("unrelated\n")
+    _git(tmp_path, "add", "f.txt")
+    manifest.write_text("updated\n")
+    request = state / "stop"
+    real_run = subprocess.run
+
+    def create_request_at_add(argv, *args, **kwargs):
+        if argv[:3] == ["git", "add", "-u" if tracked_only else "-A"]:
+            request.write_text("stop\n")
+        return real_run(argv, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", create_request_at_add)
+    outcome = commit_all(tmp_path, "save", [state, request])
+
+    assert outcome.rc == 0 and outcome.committed, outcome
+    assert _head_files(tmp_path) == [".plan-tool/plans.json"]
+    assert _git(tmp_path, "ls-files", "--", ".plan-tool/stop").stdout == b""
+    assert _git(tmp_path, "diff", "--cached", "--name-only").stdout == b"f.txt\n"
+    assert request.read_text() == "stop\n"
+
+
+def test_a_staged_stop_path_is_ordinary_git_dirt(tmp_path: Path) -> None:
+    from plan_tool.cli.gitcommit import working_tree_dirty
+
+    _init_git_repo(tmp_path)
+    before = _commit_initial(tmp_path)
+    request = tmp_path / ".plan-tool" / "stop"
+    request.parent.mkdir()
+    request.touch()
+
+    outcome = commit_all(tmp_path, "request only", [request])
+    assert outcome.rc == 0 and not outcome.committed and _head(tmp_path) == before
+    assert _git(tmp_path, "ls-files", "--", ".plan-tool/stop").stdout == b""
+    assert request.is_file()
+
+    _git(tmp_path, "add", ".plan-tool/stop")
+    assert working_tree_dirty(tmp_path)
+    outcome = commit_all(tmp_path, "ordinary staged file", [request])
+    assert outcome.rc == 0 and outcome.committed
+    assert _head_files(tmp_path) == [".plan-tool/stop"]
+
+    _git(tmp_path, "rm", "--cached", ".plan-tool/stop")
+    assert working_tree_dirty(tmp_path)
+
+
+@pytest.mark.parametrize("rewrite_manifest", [False, True])
+def test_stop_after_commit_does_not_fail_verification_or_trigger_residual_commit(
+    tmp_path: Path, rewrite_manifest: bool,
+) -> None:
+    _init_git_repo(tmp_path)
+    _commit_initial(tmp_path)
+    state = tmp_path / ".plan-tool"
+    state.mkdir()
+    (state / "plans.json").write_text("save\n")
+    hook = tmp_path / ".git" / "hooks" / "post-commit"
+    script = "#!/bin/sh\ntouch .plan-tool/stop\n"
+    if rewrite_manifest:
+        script += "echo rewritten >> .plan-tool/plans.json\n"
+    hook.write_text(script)
+    hook.chmod(0o755)
+
+    outcome = commit_all(tmp_path, "save", [state])
+
+    assert outcome.committed
+    assert (state / "stop").is_file()
+    if rewrite_manifest:
+        assert outcome.rc != 0 and ".plan-tool/plans.json" in outcome.tail
+        assert ".plan-tool/stop" not in outcome.tail
+    else:
+        assert outcome.rc == 0, outcome
+        before = _head(tmp_path)
+        residual = commit_all(tmp_path, "residual", [state])
+        assert residual.rc == 0 and not residual.committed and _head(tmp_path) == before
+    assert _git(tmp_path, "ls-files", "--", ".plan-tool/stop").stdout == b""
+
+
+def test_stop_exclusion_keeps_the_other_side_of_a_rename(tmp_path: Path) -> None:
+    from plan_tool.cli.gitcommit import working_tree_dirty
+    from plan_tool.git_state import changed_paths_excluding_stop_or_none
+
+    _init_git_repo(tmp_path)
+    _commit_initial(tmp_path)
+    state = tmp_path / ".plan-tool"
+    state.mkdir()
+    _git(tmp_path, "mv", "f.txt", ".plan-tool/stop")
+
+    assert working_tree_dirty(tmp_path)
+    assert changed_paths_excluding_stop_or_none(tmp_path) == {"f.txt", ".plan-tool/stop"}
+    outcome = commit_all(tmp_path, "rename", [state, tmp_path / "f.txt"])
+    assert outcome.rc == 0 and outcome.committed, outcome
+    assert _git(tmp_path, "ls-files").stdout == b".plan-tool/stop\n"
+
+
+def test_ordinary_files_under_a_directory_named_stop_are_committed(tmp_path: Path) -> None:
+    _init_git_repo(tmp_path)
+    _commit_initial(tmp_path)
+    directory = tmp_path / ".plan-tool" / "stop"
+    directory.mkdir(parents=True)
+    (directory / "ordinary").touch()
+
+    outcome = commit_all(tmp_path, "save ordinary file", [directory])
+    assert outcome.rc == 0 and outcome.committed, outcome
+    assert _head_files(tmp_path) == [".plan-tool/stop/ordinary"]
+
+
+@pytest.mark.parametrize(
+    ("show_untracked", "expected_dirty"), [(None, True), ("no", False)],
+)
+def test_working_tree_dirty_keeps_honoring_show_untracked_files(
+    tmp_path, show_untracked, expected_dirty,
+):
+    # The clean-tree check replaced a plain `git status`, which honors this
+    # setting; --commit must not start refusing repos that opted out of untracked
+    # noise.
+    import subprocess
+
+    from plan_tool.cli.gitcommit import working_tree_dirty
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    if show_untracked is not None:
+        subprocess.run(
+            ["git", "config", "status.showUntrackedFiles", show_untracked],
+            cwd=tmp_path, check=True,
+        )
+    (tmp_path / "scratch.txt").write_text("untracked\n")
+    assert working_tree_dirty(tmp_path) is expected_dirty
+
+
+def test_a_failed_git_add_does_not_leave_the_stop_request_staged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # `git add -A` can stage the request and then fail (index lock, hook). The
+    # early return must still unstage it, or the next command sees a staged
+    # request, disables graceful stop, and counts it as dirt the operator caused.
+    _init_git_repo(tmp_path)
+    state = tmp_path / ".plan-tool"
+    state.mkdir()
+    (state / ".gitignore").write_text("logs/\n")
+    manifest = state / "plans.json"
+    manifest.write_text("initial\n")
+    _commit_initial(tmp_path)
+    manifest.write_text("updated\n")
+    request = state / "stop"
+    real_run = subprocess.run
+
+    def stage_request_then_fail(argv, *args, **kwargs):
+        if argv[:3] == ["git", "add", "-A"]:
+            request.write_text("stop\n")
+            real_run(argv, *args, **kwargs)
+            return subprocess.CompletedProcess(argv, 1, "", "fatal: index.lock exists")
+        return real_run(argv, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", stage_request_then_fail)
+    outcome = commit_all(tmp_path, "save", [state, request])
+
+    assert outcome.rc != 0 and not outcome.committed
+    assert _git(tmp_path, "ls-files", "--", ".plan-tool/stop").stdout == b""
+    assert request.read_text() == "stop\n"

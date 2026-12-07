@@ -66,12 +66,15 @@ if TYPE_CHECKING:
 
 from plan_tool.audit_shapes import AuditShapeAdvisory
 from plan_tool.convergence import (
+    STOP_REQUESTED,
+    StopRequest,
     ConvergenceState,
     finding_set_delta,
     is_blocking,
     loop_resume_command,
     record_iteration,
     should_continue,
+    stop_next_step_bullet,
     touch,
 )
 from plan_tool.parser import (
@@ -155,6 +158,7 @@ class _DeterministicReport:
     data_contract_recs: list = field(default_factory=list)
     data_contract_payloads: dict = field(default_factory=dict)
     purity_coverage_recs: list = field(default_factory=list)
+    purity_pending: bool = False
 
 
 @dataclass
@@ -199,6 +203,10 @@ class _IterateOutcome:
     # coverage, qualified-result classification, or persisted sidecars.
     resumed_from_sampler_checkpoint: bool = False
     qualified_result: object = None
+    sampler_unfinished: bool = False
+    sampler_resume_identity: dict | None = None
+    stop_detail: str | None = None
+    stop_next_steps: list[tuple[str, str]] | None = None
 
 
 def _resolve_plan_for_report(path: Path, outcome: _IterateOutcome, fallback):
@@ -813,8 +821,23 @@ def _grade_purity_cache_miss(
     ] + [advisory]
 
 
+def _purity_steps(plan):
+    from plan_tool.schema import ChangeType, StepStatus
+
+    return (
+        step for step in plan.steps
+        if step.status != StepStatus.DONE and step.change_type != ChangeType.NON_CODE
+    )
+
+
+def _has_pending_purity(plan, repo_root: Path) -> bool:
+    return any(_step_has_readable_detail(step, repo_root) for step in _purity_steps(plan))
+
+
 def _collect_purity_split_findings(
-    plan, path, ctx, *, plan_name: str
+    plan, path, ctx, *, plan_name: str,
+    stop_request: StopRequest | None = None,
+    pending_out: list[bool] | None = None,
 ) -> list:
     """Per-step Claude purity judgment: the ``medium`` MIXED-STEP
     ``granularity-split`` findings the deterministic detectors can't produce.
@@ -842,7 +865,6 @@ def _collect_purity_split_findings(
     from plan_tool import detail as detail_mod
     from plan_tool.granularity import GRANULARITY_SPLIT_SOURCE
     from plan_tool.progress import StderrReporter
-    from plan_tool.schema import ChangeType, StepStatus
     from plan_tool.shell import resolve_claude_timeout, scoped_claude_timeout
 
     # Per-step heartbeat: without a reporter this loop's Claude call is silent
@@ -861,12 +883,14 @@ def _collect_purity_split_findings(
     )
     scan_started_at = time.monotonic()
     out: list = []
-    for step in plan.steps:
-        if step.status == StepStatus.DONE:
-            continue
-        if step.change_type == ChangeType.NON_CODE:
-            continue
+    for step in _purity_steps(plan):
         readable_detail = _step_has_readable_detail(step, ctx.repo_root)
+        if stop_request is not None and stop_request.observe():
+            if readable_detail:
+                if pending_out is not None:
+                    pending_out.append(True)
+                break
+            continue
 
         remaining = None
         if scan_budget is not None:
@@ -1000,6 +1024,7 @@ def deterministic_detector_registry():
 
 def _run_deterministic_checks(
     plan, path, ctx, *, plan_name: str, quiet: bool, run_purity: bool = False,
+    stop_request: StopRequest | None = None,
 ) -> _DeterministicReport:
     """Run the deterministic well-formedness battery and bundle its seven
     issue lists plus the advisory smell bucket.
@@ -1099,9 +1124,12 @@ def _run_deterministic_checks(
     # stay in the advisory smell bucket; ``purity-scan-failed`` coverage errors
     # partition into the blocking ``purity_coverage_recs`` bucket.
     purity_coverage_recs: list = []
+    purity_pending: list[bool] = []
     if run_purity:
         purity_recs = _collect_purity_split_findings(
-            plan, path, ctx, plan_name=plan_name
+            plan, path, ctx, plan_name=plan_name,
+            **({"stop_request": stop_request, "pending_out": purity_pending}
+               if stop_request is not None else {}),
         )
         purity_coverage_recs = [
             r
@@ -1224,6 +1252,7 @@ def _run_deterministic_checks(
         data_contract_recs=data_contract_recs,
         data_contract_payloads=data_contract_payloads,
         purity_coverage_recs=purity_coverage_recs,
+        purity_pending=bool(purity_pending),
     )
 
 
@@ -1864,6 +1893,7 @@ def _run_iterate_convergence_loop(
     reused_audit_coverage=None,
     run_logger=None,
     code_drifted: bool = False,
+    stop_request: StopRequest | None = None,
 ) -> _IterateOutcome:
     """Drive the --iterate convergence loop and return its outcome bundle.
 
@@ -1937,6 +1967,8 @@ def _run_iterate_convergence_loop(
     _resumed_from_sampler_checkpoint = False
     _conceptual_bar_blocking_ids: tuple[str, ...] = ()
     _audit_incomplete = False
+    sampler_unfinished = False
+    sampler_resume_identity = None
     if budget.enabled:
         from plan_tool.launcher import apply_finding, revert_apply_if_parse_broken
         from plan_tool.review import (
@@ -2061,6 +2093,9 @@ def _run_iterate_convergence_loop(
                     )
                     _audit_recs = reused_audit_recs
                     _iterate_audit_advisory = reused_audit_advisory
+                elif stop_request is not None and stop_request.observe():
+                    _audit_recs = []
+                    sampler_unfinished = True
                 else:
                     _bundle_status = emit_bare_plan_banner(
                         plan, path, ctx.repo_root,
@@ -2100,7 +2135,10 @@ def _run_iterate_convergence_loop(
                             advisory_out=_captured_advisory,
                             audit_input_snapshot=audit_input_snapshot,
                             resumed_out=_sampler_resumed,
+                            **({"stop_request": stop_request} if stop_request is not None else {}),
                         )
+                        sampler_unfinished = _audit_budget.pop("sampler_unfinished", False)
+                        sampler_resume_identity = _audit_budget.pop("sampler_resume_identity", None)
                         _iterate_audit_advisory = (
                             _captured_advisory[0] if _captured_advisory else None
                         )
@@ -2115,6 +2153,20 @@ def _run_iterate_convergence_loop(
                             _audit_budget
                         ):
                             emit_coverage_unconfirmed(_audit_budget)
+                if stop_request is not None and stop_request.observe():
+                    return _IterateOutcome(
+                        stop_reason=STOP_REQUESTED,
+                        audit_recs=_audit_recs,
+                        plan=plan,
+                        budget=_audit_budget,
+                        audit_shape_advisory=_iterate_audit_advisory,
+                        audit_input_snapshot=audit_input_snapshot,
+                        audit_stage=sampled_audit_stage,
+                        audit_capture_failed=audit_input_snapshot is None,
+                        resumed_from_sampler_checkpoint=_resumed_from_sampler_checkpoint,
+                        sampler_unfinished=sampler_unfinished,
+                        sampler_resume_identity=sampler_resume_identity,
+                    )
                 (
                     _conceptual_bar_blocking_ids,
                     _audit_incomplete,
@@ -2239,6 +2291,9 @@ def _run_iterate_convergence_loop(
                     _checkpoint_advisory is not None and _checkpoint_path is not None
                 )
                 while True:
+                    if stop_request is not None and stop_request.observe():
+                        _loop_stop_reason = STOP_REQUESTED
+                        break
                     cont, reason = should_continue(state)
                     if not cont:
                         _loop_stop_reason = _remap_iterate_stop_for_conceptual_bar(
@@ -2985,6 +3040,8 @@ def _render_completeness_json(
     finalize_not_clean: bool | None = None,
     qualified_result=None,
     audit_trend=None,
+    stop_detail: str | None = None,
+    stop_next_steps: list[tuple[str, str]] | None = None,
 ) -> int:
     """Emit the machine-readable ``--json`` payload and return the process
     rc. ``has_blocking`` is the ``_completeness_has_blocking_findings``
@@ -3169,6 +3226,13 @@ def _render_completeness_json(
     out["has_blocking_findings"] = has_blocking
     if stop_reason is not None:
         out["stop_reason"] = stop_reason
+    if stop_detail is not None:
+        out["stop_detail"] = stop_detail
+    if stop_next_steps is not None:
+        out["next_steps"] = [
+            {"command": command, "description": description}
+            for command, description in stop_next_steps
+        ]
     if halt_reason is not None:
         out["halt_reason"] = halt_reason
     if early_exit_code is not None:
@@ -3290,6 +3354,8 @@ def _render_grouped_report(
     qualified_result=_QUALIFIED_RESULT_UNSET,
     is_pre_apply_checkpoint: bool = False,
     verdict=ABSENT_BLOCKING_VERDICT,
+    stop_detail: str | None = None,
+    stop_next_steps: list[tuple[str, str]] | None = None,
 ) -> str:
     """Assemble the grouped Markdown report as a single string.
 
@@ -3757,6 +3823,13 @@ def _render_grouped_report(
             f"- `{_reaudit}` — run a fresh audit before reusing or applying "
             "saved findings.",
         ]
+    if stop_next_steps is not None:
+        _next_steps = [
+            stop_next_step_bullet(command, description)
+            for command, description in stop_next_steps
+        ]
+    if stop_detail is not None:
+        _p(f"- {stop_detail}")
     for _line in _next_steps:
         _p(_line)
     _p("")
@@ -3903,7 +3976,10 @@ def _persist_and_present_report(
 
     withhold_final_findings_sidecar = (
         not is_pre_apply_checkpoint
-        and audit_coverage_withholds_final_findings_sidecar(audit_coverage)
+        and (
+            outcome.sampler_unfinished
+            or audit_coverage_withholds_final_findings_sidecar(audit_coverage)
+        )
     )
     if audit_shape_advisory_display is None:
         audit_shape_advisory_display = prepare_audit_shape_advisory_display(
@@ -4035,6 +4111,7 @@ def _persist_and_present_report(
                 is_pre_apply_checkpoint=is_pre_apply_checkpoint,
                 verdict=verdict,
                 round_number=round_number,
+                stop_next_steps=outcome.stop_next_steps,
             )
             plan_mass_payload = None
             if plan_mass_snapshot is not None:
@@ -4141,6 +4218,8 @@ def _persist_and_present_report(
                 getattr(args, "_next_steps_sink", None), list
             ),
         )
+        if outcome.stop_next_steps is not None:
+            next_cmds = outcome.stop_next_steps
         sink = getattr(args, "_next_steps_sink", None)
         if isinstance(sink, list):
             sink.extend(next_cmds)
@@ -4154,6 +4233,12 @@ def _persist_and_present_report(
         print(render_markdown_for_console(grouped_md))
         if report_path is not None:
             print(f"\nCompleteness report saved to {report_path}")
+
+    sink = getattr(args, "_next_steps_sink", None)
+    if json_mode and isinstance(sink, list) and outcome.stop_next_steps is not None:
+        sink.extend(outcome.stop_next_steps)
+    if outcome.stop_detail is not None:
+        print(outcome.stop_detail, file=sys.stderr)
 
     # An authoring parent owns the single next-steps block but needs the same
     # final decision that produced its disposition commands. Checkpoints are
