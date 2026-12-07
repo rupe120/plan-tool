@@ -17,9 +17,12 @@ This module is intentionally narrow:
 
 from __future__ import annotations
 
+import contextlib
+import shlex
 import stat
 import sys
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
@@ -56,6 +59,52 @@ def larger_max_iterations(max_iterations: int) -> int:
     return max(2 * max_iterations, DEFAULT_MAX_ITERATIONS + 1)
 
 
+_SELECTOR_FLAGS = frozenset({"--repo-root", "--manifest", "--plans-dir", "--backend", "--model"})
+# Subcommands that accept the shared loop flags.
+_LOOP_COMMANDS = frozenset({"create", "detail", "completeness-audit", "split", "merge"})
+_invocation: ContextVar[tuple[tuple[tuple[str, ...], ...], tuple[tuple[str, ...], ...]]] = (
+    ContextVar("plan_tool_invocation_flags", default=((), ()))
+)
+
+
+@contextlib.contextmanager
+def invocation_flags(
+    selectors: Iterable[tuple[str, ...]], loop: Iterable[tuple[str, ...]]
+):
+    """Record the flags this invocation passed, for the resume commands it prints."""
+    token = _invocation.set((tuple(selectors), tuple(loop)))
+    try:
+        yield
+    finally:
+        _invocation.reset(token)
+
+
+def with_invocation_flags(command: str) -> str:
+    """Give a printed ``plan-tool`` command the settings the operator started with.
+
+    Backend, model and selector flags go before the subcommand; loop flags go
+    after it, only for subcommands that accept them. A flag the command already
+    sets wins, and anything that is not a ``plan-tool`` command is returned as is.
+    """
+    selectors, loop = _invocation.get()
+    if not (selectors or loop) or not command.startswith("plan-tool "):
+        return command
+    tokens = shlex.split(command)[1:]
+    present = set(tokens)
+    head = [part for group in selectors if group[0] not in present for part in group]
+    index = 0
+    while index < len(tokens) and tokens[index] in _SELECTOR_FLAGS:
+        index += 2
+    tail: list[str] = []
+    if index < len(tokens) and tokens[index] in _LOOP_COMMANDS:
+        if "-y" in present:
+            present.add("--yes")
+        tail = [part for group in loop if group[0] not in present for part in group]
+    if not (head or tail):
+        return command
+    return shlex.join(["plan-tool", *head, *tokens, *tail])
+
+
 def loop_resume_command(
     base: str, reason: str, budget: "IterativeBudget", *, loop_flags: str = ""
 ) -> str:
@@ -76,7 +125,9 @@ def loop_resume_command(
         stop_flag = f"--max-iterations {larger_max_iterations(budget.max_iterations)}"
     elif reason == "no_progress":
         stop_flag = f"--max-stall-rounds 0 --max-iterations {DEFAULT_MAX_ITERATIONS + 1}"
-    return " ".join(part for part in (base, loop_flags, stop_flag) if part)
+    return with_invocation_flags(
+        " ".join(part for part in (base, loop_flags, stop_flag) if part)
+    )
 
 
 STOP_REQUESTED = "stop_requested"

@@ -31,7 +31,7 @@ from plan_tool.audit_shapes import (
     is_advisory_emitter_eligible,
     is_well_formed_audit_shape_advisory,
 )
-from plan_tool.convergence import stop_next_step_bullet
+from plan_tool.convergence import stop_next_step_bullet, with_invocation_flags
 from plan_tool.detail_artifacts import (
     DetailFormatError,
     derive_detail_path,
@@ -1306,9 +1306,12 @@ def suggested_next_steps(
                 f"directly:\n{body}"
             )
     if open_findings:
+        command = with_invocation_flags(
+            f"plan-tool completeness-audit {plan_name} --iterate "
+            "--max-iterations N --max-stall-rounds 0"
+        )
         steps.append(
-            f"`plan-tool completeness-audit {plan_name} --iterate "
-            f"--max-iterations N` — {len(open_findings)} eligible finding(s) "
+            f"`{command}` — {len(open_findings)} eligible finding(s) "
             f"weren't reached before the loop stopped."
         )
     next_command, next_description = next_stage_command(

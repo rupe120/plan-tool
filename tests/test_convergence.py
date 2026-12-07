@@ -1581,3 +1581,59 @@ def test_a_stop_stays_honored_when_deleting_the_request_file_fails(tmp_path, mon
     monkeypatch.setattr(type(path), "unlink", denied)
     assert stop.consume() == "stop_requested"
     assert stop.consumed
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        # Selectors go before the subcommand, loop flags after it.
+        (
+            "plan-tool detail demo --step 1 --iterate",
+            "plan-tool --backend codex --model m1 detail demo --step 1 --iterate "
+            "--no-triage --max-iterations 5",
+        ),
+        # A flag the command already sets wins over the invocation's.
+        (
+            "plan-tool --backend claude completeness-audit demo --max-iterations 9",
+            "plan-tool --model m1 --backend claude completeness-audit demo "
+            "--max-iterations 9 --no-triage",
+        ),
+        # A subcommand without the loop flags gets selectors only.
+        (
+            "plan-tool reconcile-plan demo",
+            "plan-tool --backend codex --model m1 reconcile-plan demo",
+        ),
+        ("Resume manually in /repo for plan p.md.", "Resume manually in /repo for plan p.md."),
+    ],
+)
+def test_printed_commands_keep_the_settings_the_operator_started_with(command, expected):
+    from plan_tool.convergence import invocation_flags, with_invocation_flags
+
+    selectors = [("--backend", "codex"), ("--model", "m1")]
+    loop = [("--no-triage",), ("--max-iterations", "5")]
+    with invocation_flags(selectors, loop):
+        assert with_invocation_flags(command) == expected
+    assert with_invocation_flags(command) == command  # nothing leaks past the run
+
+
+def test_the_cli_records_only_the_flags_that_were_passed(tmp_path, monkeypatch):
+    # Defaults must not be echoed: a resume should read like what was typed.
+    from plan_tool.cli import app, build_parser
+
+    parser = build_parser()
+    plain = parser.parse_args(["detail", "demo"])
+    assert app._printed_command_flags(plain) == ([], [])
+
+    chosen = parser.parse_args([
+        "--backend", "codex", "--model", "m1", "--repo-root", str(tmp_path),
+        "detail", "demo", "-y", "--include-info", "--no-triage", "--max-iterations", "4",
+        "--iteration-budget", "60",
+    ])
+    selectors, loop = app._printed_command_flags(chosen)
+    assert selectors == [
+        ("--repo-root", str(tmp_path.resolve())), ("--backend", "codex"), ("--model", "m1"),
+    ]
+    assert loop == [
+        ("--yes",), ("--include-info",), ("--no-triage",),
+        ("--max-iterations", "4"), ("--iteration-budget", "60"),
+    ]
