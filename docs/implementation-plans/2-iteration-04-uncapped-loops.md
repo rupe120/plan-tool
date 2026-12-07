@@ -76,6 +76,7 @@ steps:
   - 1
   depends_on_notes:
     1: Supplies the new stop policy and the flags for a bounded continuation.
+  detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/03-carry-supplied-budget-through-create.md
   description: Carry the supplied budget through create's existing post-publication
     repair loop and handle no_progress in its stop guidance. Reuse the existing published-plan
     selection checks for the graceful-stop continuation only, giving manual guidance
