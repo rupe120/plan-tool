@@ -201,6 +201,9 @@ def test_a_failed_default_commit_is_reported(
     from plan_tool.cli.commit_footprint import commit_state_ignore
 
     _repo(tmp_path)
+    request = tmp_path / ".plan-tool" / "stop"
+    request.parent.mkdir()
+    request.write_text("stop\n")
     script = (
         "#!/bin/sh\nexit 1\n" if hook == "reject"
         else "#!/bin/sh\necho '# touched' >> .plan-tool/.gitignore\n"
@@ -214,9 +217,35 @@ def test_a_failed_default_commit_is_reported(
     err = capsys.readouterr().err
     assert ".plan-tool/.gitignore" in err and "your .gitignore" in err
     assert (tmp_path / ".plan-tool" / ".gitignore").exists() == (hook == "rewrite")
-    if hook == "reject":
-        # Nothing left staged, so the next --commit's clean-tree check passes.
-        assert _git(tmp_path, "status", "--porcelain") == ""
+    assert request.read_text() == "stop\n"
+    assert _git(tmp_path, "diff", "--cached", "--name-only") == ""
+    assert _git(tmp_path, "ls-files", "--", ".plan-tool/") == (
+        ".plan-tool/.gitignore\n" if hook == "rewrite" else ""
+    )
+
+
+def test_existing_state_ignore_stays_byte_identical_with_pending_stop(
+    tmp_path: Path,
+) -> None:
+    from plan_tool.cli.commit_footprint import commit_state_ignore
+
+    _repo(tmp_path)
+    state = tmp_path / ".plan-tool"
+    state.mkdir()
+    ignore = state / ".gitignore"
+    original = b"# repo-owned rules\r\nlogs/\r\n"
+    ignore.write_bytes(original)
+    _git(tmp_path, "add", ".plan-tool/.gitignore")
+    _git(tmp_path, "commit", "-qm", "repo-owned ignore")
+    before = _log(tmp_path)
+    request = state / "stop"
+    request.write_text("stop\n")
+
+    commit_state_ignore(tmp_path)
+
+    assert ignore.read_bytes() == original
+    assert _log(tmp_path) == before
+    assert request.read_text() == "stop\n"
 
 
 def test_a_private_exclude_rule_is_not_the_repos_decision(tmp_path: Path) -> None:

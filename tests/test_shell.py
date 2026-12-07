@@ -3796,3 +3796,53 @@ def test_a_learned_window_silences_the_shell_backstop_for_a_prompt_that_fits_it(
 
     # Not "warning:" alone: the first unsinked call of a process prints its own one-time warning.
     assert "prompt budget" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("participates", "partial_edit", "expected_calls"),
+    [(True, False, 2), (True, True, 1), (False, False, 1)],
+)
+def test_batch_retry_excludes_stop_only_for_participating_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    participates: bool, partial_edit: bool, expected_calls: int,
+) -> None:
+    from contextlib import nullcontext
+    from functools import partial
+
+    from plan_tool import review
+    from plan_tool.backend import spawn_cwd
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    request = tmp_path / ".plan-tool" / "stop"
+    request.parent.mkdir()
+    calls = 0
+    responses = _multi_popen_factory([
+        SimpleNamespace(stdout="request timed out", stderr="", returncode=1),
+        SimpleNamespace(stdout="saved", stderr="", returncode=0),
+    ])
+    real_popen = subprocess.Popen
+
+    def backend_attempt(argv, *args, **kwargs):
+        nonlocal calls
+        if argv[0] == "git":
+            return real_popen(argv, *args, **kwargs)
+        calls += 1
+        if calls == 1:
+            request.write_text("stop\n")
+            if partial_edit:
+                (tmp_path / "partial.md").touch()
+        return responses(argv, *args, **kwargs)
+
+    monkeypatch.setattr(shell.shutil, "which", lambda _name: "/usr/bin/claude")
+    monkeypatch.setattr(backend_runner.subprocess, "Popen", backend_attempt)
+    monkeypatch.setattr(
+        review, "claude_invoke_outcome",
+        partial(shell.claude_invoke_outcome, _sleep=lambda _delay: None),
+    )
+    scope = shell.stop_aware_batch_retry() if participates else nullcontext()
+    with spawn_cwd(tmp_path), scope:
+        outcome = review.shell_plan_audit_invoker("save")
+
+    assert calls == expected_calls
+    assert outcome.exit_code == (0 if expected_calls == 2 else 1)
+    assert request.read_text() == "stop\n"

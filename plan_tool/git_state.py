@@ -25,6 +25,48 @@ from typing import Callable, Literal, Optional
 from plan_tool.rate_limit_loop import ALWAYS_RETRY, RetryDecision, RetryPolicy
 
 ChangedPathsReader = Callable[[Path], Optional[set[str]]]
+STOP_REQUEST_PATH = ".plan-tool/stop"
+
+
+def stop_path_untracked_or_none(repo_root: Path) -> bool | None:
+    """Whether the checkout-root request is absent from both HEAD and index."""
+    # A staged deletion is absent from the index but still belongs to HEAD.
+    for args in (
+        ("ls-files", "--full-name", "-z"),
+        ("diff", "--cached", "--no-relative", "--no-renames", "--name-only", "-z"),
+    ):
+        try:
+            proc = subprocess.run(
+                ["git", *args, "--", f":(top,literal){STOP_REQUEST_PATH}"],
+                cwd=repo_root, stdin=subprocess.DEVNULL, capture_output=True,
+            )
+        except OSError:
+            return None
+        if proc.returncode != 0:
+            return None
+        if STOP_REQUEST_PATH.encode() in proc.stdout.split(b"\0"):
+            return False
+    return True
+
+
+def changed_paths_excluding_stop_or_none(
+    repo_root: Path,
+    *,
+    exclude_stop: bool | None = None,
+    ignore_submodules: Optional[Literal["untracked", "dirty", "all"]] = None,
+) -> set[str] | None:
+    """Read both sides of changes, omitting only an eligible stop request."""
+    if exclude_stop is None:
+        exclude_stop = stop_path_untracked_or_none(repo_root)
+        if exclude_stop is None:
+            return None
+    records = status_records_or_none(repo_root, ignore_submodules=ignore_submodules)
+    if records is None:
+        return None
+    return {
+        side for path, origin in records for side in (path, origin)
+        if side is not None and (not exclude_stop or side != STOP_REQUEST_PATH)
+    }
 
 
 def changed_paths_or_none(repo_root: Path) -> Optional[set[str]]:
