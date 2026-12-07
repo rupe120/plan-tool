@@ -7560,9 +7560,13 @@ def test_a_stopped_detail_run_prints_commands_with_the_flags_it_was_started_with
 ):
     # End to end through main(): the continuation must not quietly switch the
     # model or drop the operator's cap and triage choice.
+    import shutil
+
     from plan_tool.cli import app
 
     repo = detail_stop_repo
+    # The backend preflight needs its binary on PATH; CI has none.
+    monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
     _use_real_detail_with_fake_body(monkeypatch, lambda batch: batch.request.path.touch())
     monkeypatch.setattr(app, "cmd_completeness", lambda args: pytest.fail("audit started"))
     argv = [
