@@ -809,14 +809,18 @@ Durable re-open conditions for retired items are recorded in
 
 ### Branch-switch failure handling trusts Git's text and exit code
 
-- **Symptom:** three places read a switch's outcome from something other than where
+- **Symptom:** several places read a switch's outcome from something other than where
   HEAD ended up. `run --switch-branch` matches `already checked out` to print its
   `worktree remove` guidance, but Git 2.42 and later say `is already used by
   worktree at`, so the user gets the raw fatal; the same command returns 2 on a
   failing `post-checkout` hook although HEAD moved; and the create branch gate
   treats a non-zero switch to the default branch as "did not move", leaving the
-  developer there. Separately, a failed `attach-branch` re-home from a detached
-  HEAD names no starting commit. Found by code review; not reproduced here.
+  developer there. `git switch -c` in the create gate and in the `attach-branch`
+  re-home has the same blind spot: a failing hook reports "not created" after the
+  branch exists and HEAD moved, so the new branch is never named (a later create
+  picks `-3`; a later attach never binds). Separately, a failed `attach-branch`
+  re-home from a detached HEAD names no starting commit. Found by code review; not
+  reproduced here.
 - **Scope for follow-up:** confirm the Git message on the installed version, decide
   each outcome by `current_branch` (as `restore_branch` does), and record the
   starting commit where HEAD was detached.

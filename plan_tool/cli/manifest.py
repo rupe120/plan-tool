@@ -509,13 +509,12 @@ def cmd_attach_branch(args: argparse.Namespace) -> int:
         # The colliding name is a registered plan's convention name but not a
         # local branch — nothing to carry; create rehome from current HEAD.
         rc, tail = create_and_checkout_branch(ctx.repo_root, rehome)
-        tail = tail or f"no local {branch} to carry from"
 
     if rc != 0:
         # The ``elif`` create can fail after its switch already moved off
         # ``invocation``; best-effort-restore so the developer is never
         # stranded on the colliding branch. No binding persisted.
-        error(f"{restore_branch(ctx.repo_root, invocation)}; {tail}")
+        error(f"{restore_branch(ctx.repo_root, invocation)}\n{tail or f'git exit {rc}'}")
         return 2
 
     try:

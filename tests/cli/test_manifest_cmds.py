@@ -685,7 +685,7 @@ class TestAttachBranch:
         assert rc == 2
         assert not set_b.called
         assert restored_to == ["main"]
-        assert "restored branch main; create failed" in capsys.readouterr().err
+        assert "restored branch main\ncreate failed" in capsys.readouterr().err
 
     def test_attach_remote_only_collision_warns_and_binds(
         self, registered_plan, monkeypatch, capsys
