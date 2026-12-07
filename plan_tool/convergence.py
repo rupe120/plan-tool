@@ -1,4 +1,4 @@
-"""Pure-logic core for iteration-budget bookkeeping and convergence checks.
+"""Iteration-budget bookkeeping, convergence checks, and graceful stop requests.
 
 Provides the primitives that steps 2--4 (cmd_create, cmd_detail, cmd_run)
 each wrap around their own claude-invocation loop: an ``IterativeBudget``
@@ -17,8 +17,11 @@ This module is intentionally narrow:
 
 from __future__ import annotations
 
+import stat
+import sys
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
 
@@ -79,6 +82,102 @@ def loop_resume_command(
         "no_progress": "--max-stall-rounds 0",
     }.get(reason, "")
     return " ".join(part for part in (base, loop_flags, stop_flag) if part)
+
+
+STOP_REQUESTED = "stop_requested"
+
+
+@dataclass
+class StopRequest:
+    """Share one state through nested work while holding the root's mutation lock."""
+
+    path: Path
+    _enabled: bool = True
+    _requested: bool = False
+    _consumed: bool = False
+
+    @classmethod
+    def start(cls, root: Path, *, eligible: bool) -> StopRequest:
+        """Clear a stale request after the caller establishes Git eligibility."""
+        state = cls(root / ".plan-tool" / "stop")
+        if not eligible:
+            state._disable("the request path is tracked or staged")
+            return state
+        try:
+            state.path.parent.mkdir(exist_ok=True)
+        except OSError as exc:
+            state._disable(str(exc))
+            return state
+        state._remove_request()
+        if state._enabled:
+            print(f"Graceful stop request path: {state.path}", file=sys.stderr, flush=True)
+        return state
+
+    def observe(self) -> bool:
+        """Latch a stop at a successful inner boundary without consuming it."""
+        if self._consumed:
+            return True
+        if not self._requested:
+            self._requested = self._regular_request_exists()
+        return self._requested
+
+    def consume(self) -> str | None:
+        """Report the stop after the owner finishes its required bookkeeping."""
+        if self._consumed:
+            return STOP_REQUESTED
+        removed = self._remove_request()
+        self._consumed = self._enabled and (self._requested or removed)
+        return STOP_REQUESTED if self._consumed else None
+
+    def _regular_request_exists(self) -> bool:
+        if not self._enabled:
+            return False
+        try:
+            mode = self.path.lstat().st_mode
+        except FileNotFoundError:
+            return False
+        except OSError as exc:
+            self._disable(str(exc))
+            return False
+        if not stat.S_ISREG(mode):
+            self._disable("the request entry must be a regular file")
+            return False
+        return True
+
+    def _remove_request(self) -> bool:
+        if not self._regular_request_exists():
+            return False
+        try:
+            self.path.unlink()
+        except FileNotFoundError:
+            return False
+        except OSError as exc:
+            self._disable(str(exc))
+            return False
+        return True
+
+    def _disable(self, reason: str) -> None:
+        self._enabled = False
+        print(
+            f"Warning: graceful stop disabled for {self.path}: {reason}",
+            file=sys.stderr,
+            flush=True,
+        )
+
+
+def stop_continuation(
+    plan_path: Path,
+    checkout: Path,
+    pending_work: str,
+    budget: IterativeBudget,
+    *,
+    safe_base: str | None = None,
+    loop_flags: str = "",
+) -> str:
+    """Format a caller-approved continuation or identify work to resume manually."""
+    if safe_base:
+        return loop_resume_command(safe_base, STOP_REQUESTED, budget, loop_flags=loop_flags)
+    return f"Resume manually in {checkout} for plan {plan_path}. Pending work: {pending_work}"
 
 
 MARGINAL_OVERLAP_THRESHOLD = 0.5
