@@ -17291,3 +17291,74 @@ def test_a_failed_split_write_restores_the_original_body(
 
     assert (tmp_path / pointer).is_file()
     assert plan_path.read_bytes() == before
+
+
+def test_a_split_leaves_a_body_kept_outside_the_plan_detail_folder(tmp_path: Path) -> None:
+    # Moving it would drop both halves of the move out of the commit footprint,
+    # and it can never sit at a replacement's canonical path.
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "design.md").write_text("hand design\n")
+    update_step_detail_field(plan_path, 1, "docs/design.md")
+
+    split_step(plan_path, target_id=1, new_titles=["A", "B"], repo_root=tmp_path,
+               author_details=False)
+
+    assert (tmp_path / "docs" / "design.md").read_text() == "hand design\n"
+
+
+def test_a_split_leaves_a_body_another_step_still_names(tmp_path: Path) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "split"
+    folder.mkdir(parents=True)
+    (folder / "01-a.md").write_text("shared\n")
+    update_step_detail_field(plan_path, 1, "plan-details/split/01-a.md")
+    update_step_detail_field(plan_path, 2, "plan-details/split/01-a.md")
+
+    split_step(plan_path, target_id=2, new_titles=["A", "B"], repo_root=tmp_path,
+               author_details=False)
+
+    pointer = parse_plan(plan_path).step_by_id(1).detail
+    assert (tmp_path / pointer).read_text() == "shared\n"
+
+
+def test_a_split_also_retires_an_unpointed_body_at_the_canonical_path(tmp_path: Path) -> None:
+    # A step can lack its pointer while the body exists (a failed frontmatter
+    # update); the replacement keeping the title would still adopt it.
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "split"
+    folder.mkdir(parents=True)
+    stale = folder / "01-mixed-step.md"
+    stale.write_text("whole-step body\n")
+
+    split_step(plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
+               repo_root=tmp_path, author_details=False)
+
+    assert not stale.exists()
+    assert (folder / "archive" / "01-mixed-step.md").read_text() == "whole-step body\n"
+
+
+def test_a_split_stops_before_publishing_when_the_body_cannot_be_archived(
+    tmp_path: Path,
+) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path = TestSplitStepOnDemand()._pending_plan(tmp_path)
+    folder = tmp_path / "plan-details" / "split"
+    folder.mkdir(parents=True)
+    (folder / "01-mixed-step.md").write_text("whole-step body\n")
+    (folder / "archive").write_text("a file where the archive folder goes\n")
+    before = plan_path.read_bytes()
+
+    with pytest.raises(OSError, match="could not archive"):
+        split_step(plan_path, target_id=1, new_titles=["Mixed step", "Second half"],
+                   repo_root=tmp_path, author_details=False)
+
+    assert plan_path.read_bytes() == before
+    assert (folder / "01-mixed-step.md").is_file()

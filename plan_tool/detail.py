@@ -5865,6 +5865,34 @@ def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
             entry.step.detail = entry.previous_detail
 
 
+def _split_target_bodies(
+    plan_path: Path,
+    plan: "Plan",
+    new_steps: "list[Step]",
+    target: "Optional[Step]",
+    repo_root: Path,
+) -> list[Path]:
+    """The split step's own bodies that a replacement could adopt.
+
+    Only files in this plan's detail folder that no remaining step names: a body
+    kept elsewhere is never a replacement's canonical path (and would fall out of
+    the commit footprint), and a shared one still belongs to its other step.
+    """
+    if target is None:
+        return []
+    canonical = derive_detail_path(plan_path, plan, target)
+    folder = canonical.parent.resolve()
+    named = {(repo_root / step.detail).resolve() for step in new_steps if step.detail}
+    bodies: dict[Path, Path] = {}
+    for path in ((repo_root / target.detail) if target.detail else None, canonical):
+        if path is None or not path.is_file():
+            continue
+        resolved = path.resolve()
+        if resolved.parent == folder and resolved not in named:
+            bodies.setdefault(resolved, path)
+    return list(bodies.values())
+
+
 def _migrate_and_write_split(
     plan_path: Path,
     plan: "Plan",
@@ -5874,7 +5902,10 @@ def _migrate_and_write_split(
     target_id: int,
     shift: int,
 ) -> None:
-    """Migrate downstream details, then persist the split plan — all-or-nothing.
+    """Migrate details, then persist the split plan — all-or-nothing.
+
+    Downstream bodies move to their new ids and the split step's own body is
+    archived; both are undone if the plan write (or the archive) fails.
 
     The renames must land *first* (the write persists the repointed ``detail:``
     values the migration produces), so a failed write has to undo them or every
@@ -5890,13 +5921,13 @@ def _migrate_and_write_split(
     # The split step's body describes work no replacement owns whole. Left in
     # place, a replacement keeping its title would adopt it as its own.
     target = next((step for step in plan.steps if step.id == target_id), None)
-    if target is not None and target.detail:
-        stale = repo_root / target.detail
+    for stale in _split_target_bodies(plan_path, plan, new_steps, target, repo_root):
         archived = _archive_orphan_file(stale)
-        if archived is not None:
-            journal.append(_DetailMigration(target, target.detail, stale, archived))
-        elif stale.is_file():
-            warn(f"could not archive {stale}; a replacement step may adopt it")
+        if archived is None:
+            _rollback_detail_migration(journal)
+            raise OSError(f"could not archive the split step's detail body {stale}")
+        journal.append(_DetailMigration(target, target.detail, stale, archived))
+        tool(f"archived the split step's detail body to {archived}")
     try:
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
     except Exception:
