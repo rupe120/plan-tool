@@ -70,6 +70,7 @@ from plan_tool.review_persistence import (
     save_review,
     save_sampler_checkpoint,
     sampler_checkpoint_path,
+    update_annotation,
 )
 
 
@@ -3854,6 +3855,9 @@ def test_saved_final_qualification_counts_third_revision_despite_coverage_diagno
         assert row.revision[0] == "B"
         assert row.counted and row.incomplete
         assert row.severity_counts == (None if coverage is None else {})
+        assert (row.new_count, row.recurring_count, row.resolved_count) == (
+            None, None if coverage is None else 0, None,
+        )
         assert trend.counted_revisions == 3
         assert trend.outlook == "open"
 
@@ -3951,3 +3955,311 @@ def test_unprintable_saved_digest_does_not_enter_trend_rows(tmp_path):
     trend = _trend(tmp_path, _trend_evidence("B"))
     assert trend.counted_revisions == 1
     assert [row.revision[0] for row in trend.rows] == ["B"]
+
+
+def _trend_changes(trend):
+    return [(row.new_count, row.recurring_count, row.resolved_count) for row in trend.rows]
+
+
+def test_returning_declined_id_stays_closed_from_source_report_forward(tmp_path):
+    declined = _correctness_rec("declined")
+    other = replace(declined, id="other")
+    for day, revision in enumerate("ABCD", 1):
+        annotations = {declined.id: Annotation(status="skip")} if revision == "B" else {}
+        _save_trend(tmp_path, day, _trend_evidence(
+            revision, findings=[declined], annotations=annotations,
+        ))
+
+    trend = _trend(tmp_path, _trend_evidence("E", findings=[declined, other]))
+
+    assert [row.severity_counts for row in trend.rows] == [
+        {"medium": 1}, {}, {}, {}, {"medium": 1},
+    ]
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 0, 1), (0, 0, 0), (0, 0, 0), (1, 0, 0)]
+    assert trend.outlook == "open"
+
+
+def test_decline_on_superseded_final_survives_revision_selection(tmp_path):
+    finding = _correctness_rec("declined")
+    _save_trend(tmp_path, 1, _trend_evidence(
+        findings=[finding], annotations={finding.id: Annotation(status="skip")},
+    ))
+    _save_trend(tmp_path, 2, _trend_evidence(findings=[finding, _correctness_rec("other")]))
+
+    trend = _trend(tmp_path, _trend_evidence("B", findings=[finding]))
+
+    assert [row.revision[0] for row in trend.rows] == ["A", "B"]
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}, {}]
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 0, 1)]
+
+
+@pytest.mark.parametrize("untimed", [False, True])
+def test_audit_only_replay_uses_report_creation_time_for_declines(tmp_path, untimed):
+    early = _correctness_rec("early")
+    late = _correctness_rec("late", severity="high")
+    applied = _correctness_rec("applied", severity="critical")
+    source = _save_trend(tmp_path, 1, _trend_evidence(findings=[early]))
+    selected = _save_trend(tmp_path, 2, _trend_evidence(
+        "B", findings=[early, late, applied], annotations={applied.id: Annotation(status="applied")},
+    ))
+    _save_trend(tmp_path, 3, _trend_evidence(
+        "C", findings=[late], annotations={late.id: Annotation(status="skip")},
+    ))
+    update_annotation(source, early.id, Annotation(status="skip"))
+    if untimed:
+        _rewrite_role_payload(selected, created_at="invalid")
+
+    trend = _trend(tmp_path, AuditTrendEvidence.from_saved_final(load_review(selected)))
+
+    assert trend.rows[-1].severity_counts == ({"medium": 1, "high": 1} if untimed else {"high": 1})
+    assert _trend_changes(trend)[-1] == ((None, None, None) if untimed else (1, 0, 0))
+
+
+def test_replaced_report_decline_lasts_for_the_captured_invocation_only(tmp_path):
+    finding = _correctness_rec("declined")
+    original = _save_trend(tmp_path, 1, _trend_evidence(
+        findings=[finding], annotations={finding.id: Annotation(status="skip")},
+    ))
+    captured = load_audit_trend_history(_plan_abs(tmp_path))
+    current = _trend_evidence(findings=[finding])
+    assert _save_trend(tmp_path, 1, current) == original
+
+    replacing = build_audit_trend(
+        captured, current, current_headline="awaiting-human-action", live_revision_current=True,
+    )
+    next_trend = _trend(tmp_path, current)
+
+    assert replacing.rows[-1].severity_counts == {}
+    assert _trend_changes(replacing) == [(0, 0, 0)]
+    assert next_trend.rows[-1].severity_counts == {"medium": 1}
+    assert _trend_changes(next_trend) == [(1, 0, 0)]
+
+
+def test_applied_id_can_return_as_new(tmp_path):
+    finding = _correctness_rec("applied")
+    _save_trend(tmp_path, 1, _trend_evidence(
+        findings=[finding], annotations={finding.id: Annotation(status="applied")},
+    ))
+
+    trend = _trend(tmp_path, _trend_evidence("B", findings=[finding]))
+
+    assert [row.severity_counts for row in trend.rows] == [{}, {"medium": 1}]
+    assert _trend_changes(trend) == [(0, 0, 0), (1, 0, 0)]
+
+
+def test_drift_skip_leaves_id_open_for_recurrence(tmp_path):
+    finding = _correctness_rec("drift")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[finding]))
+    _save_trend(tmp_path, 2, _trend_evidence(
+        "B", findings=[finding], annotations={finding.id: Annotation(status="skip", halt_reason="drift")},
+    ))
+
+    trend = _trend(tmp_path, _trend_evidence("C", findings=[finding]))
+
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}] * 3
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 1, 0), (0, 1, 0)]
+    assert trend.outlook == "recurring"
+
+
+def test_decline_carry_forward_is_isolated_by_audit_stage(tmp_path):
+    finding = _correctness_rec("declined")
+    _save_trend(tmp_path, 1, _trend_evidence(
+        findings=[finding], annotations={finding.id: Annotation(status="skip")},
+    ))
+    _save_trend(tmp_path, 2, _trend_evidence("B", stage=STAGE_DETAIL, findings=[finding]))
+
+    trend = _trend(tmp_path, _trend_evidence("C", stage=STAGE_DETAIL, findings=[finding]))
+
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}] * 2
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 1, 0)]
+
+
+@pytest.mark.parametrize("headline, outlook", [
+    ("awaiting-human-action", "recurring"),
+    ("clean", "converged"),
+    ("advisory-only", "converged"),
+])
+def test_three_counted_revisions_report_recurring_and_resolved_ids(tmp_path, headline, outlook):
+    a, b = (_correctness_rec(name) for name in "ab")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[a]))
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=[a, b]))
+    current = _trend_evidence("C", findings=[a, b], annotations={"b": Annotation(status="applied")})
+
+    trend = _trend(tmp_path, current, headline=headline)
+    assert _trend_changes(trend) == [(1, 0, 0), (1, 1, 0), (0, 1, 1)]
+    assert trend.counted_revisions == 3
+    assert trend.outlook == outlook
+
+
+@pytest.mark.parametrize("with_real_blocker, outlook", [(False, "open"), (True, "recurring")])
+def test_an_advisory_mixed_step_split_never_makes_recurring(tmp_path, with_real_blocker, outlook):
+    # The audit gate keeps medium granularity-split findings advisory, so one that
+    # stays open across three counted results is not a persistent blocker; a real
+    # blocker beside it still is.
+    import dataclasses
+
+    from plan_tool.granularity import GRANULARITY_SPLIT_SOURCE
+
+    split = dataclasses.replace(_correctness_rec("split"), source=GRANULARITY_SPLIT_SOURCE)
+    findings = [split, _correctness_rec("real")] if with_real_blocker else [split]
+    _save_trend(tmp_path, 1, _trend_evidence(findings=findings))
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=findings))
+
+    trend = _trend(tmp_path, _trend_evidence("C", findings=findings))
+
+    assert trend.counted_revisions == 3
+    assert trend.outlook == outlook
+
+
+def test_a_run_without_purity_does_not_report_the_advisory_split_resolved(tmp_path):
+    # A medium mixed-step split exists only when the audit ran with --purity. If
+    # finding movement matched it, omitting the flag on one revision would read it
+    # resolved and the next run would read it new again with nothing changed.
+    import dataclasses
+
+    from plan_tool.granularity import GRANULARITY_SPLIT_SOURCE
+
+    split = dataclasses.replace(_correctness_rec("split"), source=GRANULARITY_SPLIT_SOURCE)
+    blocker = _correctness_rec("real")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[split, blocker]))
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=[blocker]))
+
+    trend = _trend(tmp_path, _trend_evidence("C", findings=[split, blocker]))
+
+    assert _trend_changes(trend) == [(1, 0, 0), (0, 1, 0), (0, 1, 0)]
+    assert trend.outlook == "recurring"
+
+
+def test_audit_only_replay_reads_recurring_from_history_through_its_own_position(tmp_path):
+    # The replay's streak is the counted history through the replayed final, so a
+    # blocker open on three counted finals reads recurring even though a newer
+    # final is retained and displayed before it.
+    a = _correctness_rec("a")
+    _save_trend(tmp_path, 1, _trend_evidence("A", findings=[a]))
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=[a]))
+    selected = _save_trend(tmp_path, 3, _trend_evidence("C", findings=[a]))
+    _save_trend(tmp_path, 4, _trend_evidence("D", findings=[a]))
+
+    trend = _trend(tmp_path, AuditTrendEvidence.from_saved_final(load_review(selected)))
+
+    assert trend.outlook == "recurring"
+
+
+def test_equal_severity_totals_with_different_ids_report_turnover(tmp_path):
+    for day, digest in enumerate("AB", 1):
+        _save_trend(tmp_path, day, _trend_evidence(digest, findings=[_correctness_rec(digest)]))
+    trend = _trend(tmp_path, _trend_evidence("C", findings=[_correctness_rec("C")]))
+
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}] * 3
+    assert _trend_changes(trend) == [(1, 0, 0), (1, 0, 1), (1, 0, 1)]
+    assert trend.outlook == "open"
+
+
+def test_change_counts_deduplicate_ids_and_use_owning_result_dispositions(tmp_path):
+    final = _trend_findings_with_dispositions()
+    findings = final["findings"]
+    _save_trend(tmp_path, 1, _trend_evidence(findings=findings[:4] * 2))
+    current = _trend_evidence("B", findings=findings * 2, annotations=final["annotations"])
+
+    # new is 1, not 2: the `granularity-split` fixture is an advisory mixed-step split,
+    # which finding movement leaves out (it exists only with --purity).
+    assert _trend_changes(_trend(tmp_path, current)) == [(4, 0, 0), (1, 2, 2)]
+
+
+@pytest.mark.parametrize("stage, source, paths, outlook", [
+    (STAGE_DETAIL, "plan-completeness", ["plan_tool/review.py"] * 3, "recurring"),
+    (STAGE_BARE, "plan-completeness", ["plan_tool/review.py"] * 3, "open"),
+    (STAGE_DETAIL, "plan-completeness", ["docs/guide.md"] * 3, "open"),
+    (STAGE_BARE, "plan-correctness", ["plan_tool/review.py"] * 3, "recurring"),
+    (STAGE_DETAIL, "plan-completeness",
+     ["plan_tool/review.py", "docs/guide.md", "plan_tool/review.py"], "open"),
+])
+def test_recurring_outlook_uses_the_stage_blocking_bar_on_every_result(
+    tmp_path, stage, source, paths, outlook
+):
+    results = [
+        _trend_evidence(digest, stage=stage, findings=[
+            replace(_completeness_rec("shared"), source=source, body=f"See `{path}`."),
+        ])
+        for digest, path in zip("ABC", paths, strict=True)
+    ]
+    for day, evidence in enumerate(results[:2], 1):
+        _save_trend(tmp_path, day, evidence)
+    trend = _trend(tmp_path, results[-1])
+
+    assert trend.rows[-1].recurring_count == 1
+    assert trend.outlook == outlook
+
+
+@pytest.mark.parametrize("untimed", [False, True])
+def test_replay_of_an_older_final_compares_only_through_its_own_position(tmp_path, untimed):
+    a, b = (_correctness_rec(name) for name in "ab")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[a, b]))
+    selected = _save_trend(tmp_path, 2, _trend_evidence("B", findings=[a]))
+    _save_trend(tmp_path, 3, _trend_evidence("C", findings=[a]))
+    _save_trend(tmp_path, 4, _trend_evidence(findings=[a]))
+    if untimed:
+        _rewrite_role_payload(selected, created_at="invalid")
+
+    trend = _trend(tmp_path, AuditTrendEvidence.from_saved_final(load_review(selected)))
+    assert [row.revision[0] for row in trend.rows] == ["C", "A", "B"]
+    assert trend.counted_revisions == 3
+    assert trend.outlook == "open"
+    assert _trend_changes(trend)[-1] == ((None, None, None) if untimed else (0, 1, 1))
+
+
+@pytest.mark.parametrize("incomplete_index", [0, 1, 2])
+def test_incomplete_counted_endpoint_preserves_only_observed_recurrence(
+    tmp_path, incomplete_index
+):
+    a, b = (_correctness_rec(name) for name in "ab")
+    results = [
+        _trend_evidence("A", findings=[a]),
+        _trend_evidence("B", findings=[a, b]),
+        _trend_evidence("C", findings=[a]),
+    ]
+    results[incomplete_index] = replace(
+        results[incomplete_index],
+        coverage=_trend_coverage(
+            failed_or_malformed_pass_count=1, early_stop_reason="plan-quota", cap=2, passes_used=2,
+        ),
+    )
+    _save_trend(tmp_path, 1, results[0])
+    _save_trend(tmp_path, 2, results[1])
+    trend = _trend(tmp_path, results[2])
+
+    expected = [(1, 0, 0), (1, 1, 0), (0, 1, 1)]
+    for index in (incomplete_index, incomplete_index + 1):
+        if index < 3:
+            expected[index] = (None, expected[index][1], None)
+    assert _trend_changes(trend) == expected
+    assert trend.counted_revisions == 3
+    assert trend.outlook == "recurring"
+
+
+def test_missing_findings_do_not_supply_a_baseline_or_bridge_counted_rows(tmp_path):
+    blocker = _correctness_rec("shared")
+    for day, digest in enumerate("ABC", 1):
+        coverage = _trend_coverage() if digest == "B" else None
+        evidence = _trend_evidence(digest, findings=[blocker])
+        _save_trend(tmp_path, day, replace(evidence, coverage=coverage))
+    trend = _trend(tmp_path, _trend_evidence("D", findings=[blocker]))
+
+    unavailable = (None, None, None)
+    assert _trend_changes(trend) == [unavailable, (1, 0, 0), unavailable, unavailable]
+    assert trend.counted_revisions == 4
+    assert trend.outlook == "open"
+
+
+def test_changes_compare_adjacent_counted_rows_across_uncounted_budget_limit(tmp_path):
+    a, b = (_correctness_rec(name) for name in "ab")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[a, b]))
+    budget = _trend_evidence("B", qualified="unconfirmed")
+    coverage = _trend_coverage(budget_limited=True, cap=2, passes_used=2)
+    _save_trend(tmp_path, 2, replace(budget, coverage=coverage))
+    trend = _trend(tmp_path, _trend_evidence("C", findings=[a]))
+
+    assert [row.revision[0] for row in trend.rows] == ["A", "B", "C"]
+    assert _trend_changes(trend) == [(2, 0, 0), (None, None, None), (0, 1, 1)]
+    assert trend.rows[1].budget_limited
+    assert trend.counted_revisions == 2

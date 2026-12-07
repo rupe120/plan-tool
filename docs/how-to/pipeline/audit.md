@@ -561,17 +561,18 @@ the saved result nor reproduces it.
 
 ### Reading the audit revision trend
 
-Use the trend to see how many distinct revisions have qualified evidence and
-how many open findings each final records. The text block follows the standalone
-audit result and precedes any optional commit message. In this example, two
-revisions in the same sampled stage each have one open high-severity finding.
-The current audit still calls for action.
+Use the trend to see which findings are new, recurring, or resolved across
+counted revisions. The text block follows the standalone audit result and
+precedes any optional commit message. In this example, the same blocking high
+finding stays open across all three revisions. A low finding appears in the
+second revision and reads as resolved in the third.
 
 ```text
 Audit trend
-  Prior (77410cd34aeb / 7d4553c6ea93) — 1 high
-  Current (4c7de376ee71 / 7d4553c6ea93) — 1 high
-  Outlook — too-early · 2 counted revision(s) · history available
+  Prior (3fd2e59d5d12 / b6290a4dda83) — 1 high · new: 1, recurring: 0, resolved: 0
+  Prior (8d2f323f61b2 / b6290a4dda83) — 1 high, 1 low · new: 1, recurring: 1, resolved: 0
+  Current (57f7852052d6 / b6290a4dda83) — 1 high · new: 0, recurring: 1, resolved: 1
+  Outlook — recurring · 3 counted revision(s) · history available
 ```
 
 #### What makes a revision distinct
@@ -591,8 +592,8 @@ write failure allows finalization to continue.
 
 #### When counts are available
 
-Counts cover the owning final's full sidecar finding set, excluding findings
-marked resolved by its saved dispositions. A conforming conceptual pass can
+Severity counts cover the owning final's full sidecar finding set after
+applicable dispositions close findings. A conforming conceptual pass can
 supply evidence for zero findings. When at least one conforming pass supplies
 findings evidence and the audited revision is current, even an incomplete or
 budget-limited result can show counts. Those counts include findings retained
@@ -602,7 +603,7 @@ from malformed passes.
 | --- | --- |
 | Current revision with usable findings evidence | Shows counts by severity or `0 open findings`. Incomplete evidence adds `· incomplete` and a budget-limited result also shows `· budget-limited`. |
 | Stale or unconfirmed revision, or no usable findings evidence | Shows `counts unavailable · incomplete`. An attributable row can still show its digests. |
-| Invocation without an attributable sampled stage and revision | Shows only `Current — counts unavailable · incomplete`, with no digests. The trend selects no history series, reports `history unavailable`, and counts zero revisions. |
+| Invocation without an attributable sampled stage and revision | Shows a single `Current` row with no digests, `counts unavailable · incomplete`, and all three change counts unavailable. The trend selects no history series, reports `history unavailable`, and counts zero revisions. |
 
 The owning final's recorded qualification determines which revisions count
 toward the outlook threshold. An attributable row qualified as `current` with
@@ -612,6 +613,33 @@ markers. If readable legacy diagnostics disagree with the final's recorded
 qualification, the recorded qualification governs the threshold. A qualified
 row can therefore count even when missing usable-sample metadata makes its
 severity counts unavailable.
+
+#### How change counts compare revisions
+
+The trend matches distinct stored finding IDs exactly within the same audit
+stage. Medium mixed-step splits are left out of the new, recurring and resolved
+counts, because they exist only when the audit ran with `--purity`; severity
+totals still include them. With complete evidence on two adjacent counted revisions, an ID open
+only on the later result counts as new, an ID open on both counts as recurring,
+and an ID open only on the earlier result counts as resolved. An ID change can
+make a finding read as new. ID reuse can make different findings read as
+recurring.
+
+The first counted result with usable findings is the baseline. A complete
+baseline counts all its open IDs as new and reports zero recurring and
+resolved. Uncounted rows, including a budget-limited result with unconfirmed
+coverage, display unavailable change counts and are skipped in comparisons.
+After the baseline, a counted result with unavailable findings breaks the
+comparison on both sides. All three change counts are unavailable on that row
+and on the next counted row.
+
+When either counted result in a comparison is incomplete, new and resolved
+read unavailable because an absent ID may reflect a sampling gap. This applies
+whether the incomplete result is earlier or later. If both results supply
+usable findings, IDs observed open in both still count as recurring. An
+incomplete baseline has unavailable new and resolved counts and zero recurring.
+Text shows `unavailable` for a count that the evidence cannot establish, and
+JSON uses `null`. Both formats use `0` for a known zero.
 
 #### How saved history and replay affect the rows
 
@@ -638,29 +666,54 @@ convergence advisory and the report writer retain their own failure handling.
   yields the single unavailable current row. If the live freshness check fails,
   the current row shows unavailable counts and does not count toward the
   threshold, even if the selected final qualified when saved.
+  When replaying an older final, its current-row comparison and recurring streak
+  use only history through its own position, even though it displays last. The
+  prior rows are compared without the replayed revision, so one resolution can
+  show on both a prior row and the replayed row.
+  A replay with no valid creation time uses only its own saved dispositions for
+  its open counts and shows unavailable change counts.
 - **Iterative replay that produces a final** uses the new final's qualification
   for the current row and for later history when that final represents the
   revision. In either mode, the current invocation's headline drives the
   outlook.
+
+The trend reads deliberate declines from saved final reports still on disk
+when it loads history, including finals that supply no displayed row. A decline
+closes the exact ID in the same audit stage from the source report's creation
+time, even when the decision is recorded later. If the invocation replaces the
+declining report after loading history, that invocation can still use the
+decline. Later invocations need surviving decline evidence on disk.
+
+Carried declines affect only the trend's open counts, change counts, and
+outlook. The audit determines the report findings, current verdict, and
+`--fail-on-findings` exit code independently.
 
 #### What to do next
 
 | Outlook | When it appears |
 | --- | --- |
 | `converged` | The current headline is `clean` or `advisory-only`. |
-| `too-early` | Any other current headline with fewer than three counted revisions. |
-| `open` | Any other current headline with three or more counted revisions. |
+| `recurring` | Otherwise, the same ID is open and blocking under the stage's rules on each of the last three counted results. Each result must supply usable findings evidence. |
+| `too-early` | Otherwise, fewer than three revisions count. |
+| `open` | Otherwise, three or more revisions count. |
 
-For `too-early` and `open`, follow the current audit verdict and its next-step
-guidance. Retry after a transient stop or run a fresh audit when the verdict
+What `recurring` does not see:
+
+- Medium mixed-step splits are advisory at the gate. They never count as blocking and are left out of the new, recurring and resolved counts, because they exist only when the audit ran with `--purity`.
+- A decline is any saved `skip` with no halt reason. A walk step that downgraded an apply that could not land (blocked, not applicable, empty diff, reverted, a structural escalation) records the same `skip`, so that finding also reads closed in later rows even though no one declined it. The audit verdict still blocks on it.
+- A gate blocker outside the trend's finding set (a missing intent, an orphaned deliverable, a suppression shape) cannot read as recurring.
+- It looks at the last three counted results only. A current result that is not counted (for example a budget-limited one for a different revision) takes no part, so a blocker open on the last three counted results can still read `recurring` after it. A fresh uncounted re-audit of the same revision replaces that revision's saved counted row, which can drop the outlook to `too-early`.
+- An audit-only replay of an older final uses history through its own position, so its streak can include a result the table does not display; the counted-revision total shows only the displayed rows.
+
+Follow the current audit verdict and its next-step guidance for every outlook.
+Retry after a transient stop or run a fresh audit when the verdict
 calls for fresh evidence. At a hand-apply or manual-fix stop, triage the report,
 make and commit the correction, then re-audit the changed snapshot. An audit-only
 replay can show `0 open findings` from its saved final while a current
 deterministic dependency check still requires a correction.
 [One blocking set drives every next step](#one-blocking-set-drives-every-next-step)
 
-Equal severity counts can represent different findings. Compare stable finding
-identities in the saved reports to assess recurrence.
+Use the saved reports to identify which findings contribute to the trend.
 [Trajectory, stopping, and the three exits](../../../integrations/shared/DIRECTIVES.md#trajectory-stopping-and-the-three-exits)
 
 #### Read the trend in JSON
@@ -673,15 +726,21 @@ the same rows, counts, and outlook as the text block.
 | `rows` | Ordered array of prior rows followed by the current row. |
 | `history_availability` | `available`, `empty`, `partial`, or `unavailable`. |
 | `counted_revisions` | Number of rows with `counted: true`. |
-| `outlook` | `converged`, `too-early`, or `open`. |
+| `outlook` | `converged`, `recurring`, `too-early`, or `open`. |
 
 | Key inside each `rows` entry | Value |
 | --- | --- |
 | `revision` | A two-element array of full digests in plan, detail bundle order, or `null` when attribution is unavailable. |
-| `severity_counts` | Object keyed by severity, such as `{"high": 1}` in both example rows. `{}` means zero open findings. `null` means counts are unavailable. |
+| `severity_counts` | Object keyed by severity, such as `{"high": 1}` in the example's current row. `{}` means zero open findings. `null` means counts are unavailable. |
+| `new_count` | Number of distinct IDs open only on this counted result, or all its open IDs on a complete baseline. `null` means unavailable. |
+| `recurring_count` | Number of distinct IDs open on both counted results, or `0` on a usable baseline. `null` means unavailable. |
+| `resolved_count` | Number of distinct IDs open only on the preceding counted result, or `0` on a complete baseline. `null` means unavailable. |
 | `counted` | Boolean indicating whether the revision counts toward the threshold. |
 | `incomplete` | Boolean indicating unavailable counts, a row that does not count, unqualified sample diagnostics, or a budget-limited result. |
 | `budget_limited` | Boolean indicating that the owning final's coverage diagnostics record a budget limit. |
+
+Each change count is an integer when known, including zero. A row can mix
+known counts and `null` values.
 
 ### Saved reports under `--json`
 

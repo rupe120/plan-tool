@@ -3884,7 +3884,15 @@ def _render_audit_trend(trend) -> None:
         status = " · incomplete" if row.incomplete else ""
         if row.budget_limited:
             status += " · budget-limited"
-        print(f"  {label} — {counts}{status}")
+        changes = ", ".join(
+            f"{name}: {value if value is not None else 'unavailable'}"
+            for name, value in (
+                ("new", row.new_count),
+                ("recurring", row.recurring_count),
+                ("resolved", row.resolved_count),
+            )
+        )
+        print(f"  {label} — {counts}{status} · {changes}")
     print(
         f"  Outlook — {trend.outlook} · {trend.counted_revisions} counted "
         f"revision(s) · history {trend.history_availability}",

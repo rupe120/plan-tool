@@ -12734,6 +12734,90 @@ class TestAuditTrendFinalization:
         }
         assert len(audit.samples) == 3
 
+    def test_three_revision_trend_shows_same_counts_and_recurring_outlook_in_text_and_json(
+        self, audit,
+    ):
+        blocker = audit.findings[0]
+        second = _rec("low", source="plan-completeness")
+        for revision, findings in enumerate(([blocker], [blocker, second], [blocker])):
+            audit.path.write_text(audit.path.read_text() + f"\nRevision {revision}.\n")
+            audit.findings[:] = findings
+            output = audit.run().out
+
+        trend = audit.run("--json")["audit_trend"]
+        expected = [(1, 0, 0), (1, 1, 0), (0, 1, 1)]
+        assert re.findall(
+            r"^  (?:Prior|Current) .* · (new: .* resolved: \d+)$",
+            output, re.MULTILINE,
+        ) == [
+            f"new: {new}, recurring: {recurring}, resolved: {resolved}"
+            for new, recurring, resolved in expected
+        ]
+        assert [
+            (row["new_count"], row["recurring_count"], row["resolved_count"])
+            for row in trend["rows"]
+        ] == expected
+        assert "Outlook — recurring · 3 counted" in output
+        assert trend["outlook"] == "recurring"
+        assert trend["counted_revisions"] == 3
+
+    def test_trend_distinguishes_unavailable_counts_from_zero_in_text_and_json(self, audit):
+        audit.run("--json")
+        audit.path.write_text(audit.path.read_text() + "\nSecond revision.\n")
+        audit.run("--json")
+        sidecar = sorted(audit.reports.glob("*-completeness.json"))[-1]
+        data = json.loads(sidecar.read_text())
+        # Keep the recorded qualification and shared evidence, but mark coverage incomplete.
+        data["audit_coverage"].update(
+            budget_limited=True, cap=2, passes_used=2, failed_or_malformed_pass_count=1,
+        )
+        sidecar.write_text(json.dumps(data))
+        audit.path.write_text(audit.path.read_text() + "\nThird revision.\n")
+
+        output = audit.run().out
+        assert re.search(r"^  Prior .* · new: 1, recurring: 0, resolved: 0$", output, re.M)
+        assert re.search(
+            r"^  Current .* · new: unavailable, recurring: 1, resolved: unavailable$",
+            output, re.M,
+        )
+        first, _, current = audit.run("--json")["audit_trend"]["rows"]
+        assert type(first["recurring_count"]) is int and first["recurring_count"] == 0
+        assert type(first["resolved_count"]) is int and first["resolved_count"] == 0
+        assert current["new_count"] is None
+        assert current["recurring_count"] == 1
+        assert current["resolved_count"] is None
+
+    @pytest.mark.parametrize("flags", [(), ("--json",)])
+    def test_carried_decline_closes_trend_id_without_clearing_audit_verdict(self, audit, flags):
+        audit.run("--json")
+        (sidecar,) = audit.reports.glob("*-completeness.json")
+        data = json.loads(sidecar.read_text())
+        finding_id = audit.findings[0].id
+        data["annotations"] = {
+            finding_id: {"status": "skip", "halt_reason": "", "note": "Deliberate decline"},
+        }
+        sidecar.write_text(json.dumps(data))
+        audit.path.write_text(audit.path.read_text() + "\nSecond revision.\n")
+
+        result = audit.run(*flags, "--fail-on-findings", expected_rc=1)
+        if flags:
+            assert result["has_blocking_findings"]
+            row = result["audit_trend"]["rows"][-1]
+            assert row["severity_counts"] == {}
+            assert (row["new_count"], row["recurring_count"], row["resolved_count"]) == (0, 0, 0)
+        else:
+            assert "awaiting-human-action" in result.out
+            assert re.search(
+                r"^  Current .* — 0 open findings · new: 0, recurring: 0, resolved: 0$",
+                result.out, re.M,
+            )
+        (fresh_sidecar,) = set(audit.reports.glob("*-completeness.json")) - {sidecar}
+        assert fresh_sidecar.with_suffix(".md").is_file()
+        saved = load_review(fresh_sidecar)
+        assert [finding.id for finding in saved.recommendations] == [finding_id]
+        assert finding_id not in saved.annotations
+        assert json.loads(sidecar.read_text()) == data
+
     @pytest.mark.parametrize("sampled", [False, True])
     @pytest.mark.parametrize("iterate", [(), ("--iterate",)])
     def test_terminal_plan_quota_emits_one_current_row_before_or_after_usable_sample(
@@ -12888,7 +12972,9 @@ class TestAuditTrendFinalization:
         for revision in range(3):
             audit.path.write_text(audit.path.read_text() + f"\nRevision {revision}.\n")
             result = audit.run("--json")["audit_trend"]
-        assert result["outlook"] == "open"
+        # The same blocking finding is open in all three counted results.
+        assert result["outlook"] == "recurring"
+        assert result["rows"][-1]["recurring_count"] == 1
         sidecar = sorted(audit.reports.glob("*-completeness.json"))[-1]
         data = json.loads(sidecar.read_text())
         assert data["audit_coverage"]["confirmation_kind"] is None
@@ -12899,8 +12985,13 @@ class TestAuditTrendFinalization:
         assert replay["qualified_result"]["coverage"] == "unknown-legacy"
         trend = replay["audit_trend"]
         assert trend["counted_revisions"] == 3
+        # A replay without usable findings evidence cannot establish recurrence.
         assert trend["outlook"] == "open"
         assert trend["rows"][-1]["severity_counts"] is None
+        assert all(
+            trend["rows"][-1][key] is None
+            for key in ("new_count", "recurring_count", "resolved_count")
+        )
 
         audit.path.write_text(audit.path.read_text() + "\nFourth revision.\n")
         trend = audit.run("--json")["audit_trend"]

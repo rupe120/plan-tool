@@ -1148,3 +1148,29 @@ Part 05 is `plan/iteration-05-recurring-findings`, the last of the iteration gro
 - Next: after the plan PR merges, branch from main, `run --all --commit` with Codex,
   then `reconcile-code --all` and `/code-review high`, and open the PR. This is the
   last plan of the group.
+
+### Part 05 implemented, PR open (2026-12-07)
+
+Replaces the "planned, plan PR open" section above for Part 05: plan PR #381 merged.
+The implementation is on `feat/iteration-05-recurring-findings`. This is the last
+plan of the iteration group (01 to 05).
+
+- `run --all --commit` (Codex): steps 2 to 4 green under the tool. Step 1 stopped
+  on a Part 02 test that expected the outlook `open` where three audits return the
+  same blocking finding, which now correctly reads `recurring`; the assertion was
+  updated and step 1 certified with `--accept`.
+- `reconcile-code --all`: no finding on any of the three code steps.
+- `/code-review high`, three rounds, each with one important finding in the trend
+  rules: (1) a medium mixed-step split, advisory at the gate, counted as blocking
+  for `recurring` (fixed); (2) the same split exists only with `--purity`, so
+  omitting the flag read it resolved and then new (fixed: advisory splits are left
+  out of the new, recurring and resolved counts, severity totals still include
+  them); (3) a walk step that could not apply a finding is recorded as the same
+  `skip` as a deliberate decline, so the trend carries it as closed (filed in
+  `BUG_BACKLOG.md` and documented as a limit, because the plan keeps saved
+  annotations alone). The nits were fixed or documented in
+  `docs/how-to/pipeline/audit.md`. The loop is not certified converged: it ended
+  because the findings had become edges of rules the seed does not discuss.
+- Full suite: 16,151 passed, 65 skipped. Each fix was checked by mutation.
+- Changelog fragment: `changelog.d/completeness-audit-recurring-findings.md`.
+- The iteration group is complete once this merges; nothing else is queued from it.
