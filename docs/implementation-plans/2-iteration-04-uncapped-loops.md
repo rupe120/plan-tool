@@ -52,6 +52,7 @@ steps:
   - 1
   depends_on_notes:
     1: Supplies the uncapped budget and bounded stall hint.
+  detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/02-use-supplied-budget-directly-detail.md
   description: Use the supplied budget directly in the detail-quality loop and remove
     _scaled_detail_budget_for_step. Show the round number when uncapped and retain
     capped and final-scan labels when a limit is supplied. Use the bounded no_progress
