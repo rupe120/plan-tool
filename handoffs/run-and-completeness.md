@@ -1029,6 +1029,6 @@ Replaces the "resumed" section above. The owner chose to simplify (2026-12-06).
   cleared as stale); a tracked or staged `.plan-tool/stop` disables stop
   support with a warning; an honored stop exits 1 under `--fail-on-findings`
   even when the evidence is clean.
-- Next: owner approves push and plan PR. After it merges, branch from main,
+- Plan PR #377 is open (pushed 2026-12-06). After it merges, branch from main,
   `run --all --commit` with Codex, then `reconcile-code --all` and
   `/code-review high`.
