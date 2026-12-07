@@ -1034,9 +1034,12 @@ plan-tool create my-feature --no-iterate \
     -y < /dev/null
 ```
 
-Default budget: 3 iterations (`--max-iterations`) and an 1800-second
-debounced no-progress deadline (`--iteration-budget`); `--time-budget` is an
-optional cooperative total-elapsed cap (checked at round boundaries), off by default. After the initial
+Create has no default round cap. It uses a two-round stall rule and an
+1800-second debounced no-progress deadline (`--iteration-budget`). To bound
+unattended repair, set a positive `--max-iterations N` or a cooperative
+`--time-budget SECONDS`. See [unattended budgets](docs/ITERATION.md#set-an-unattended-budget).
+
+After the initial
 `write_new_plan`, the loop runs the body-section / detail-coverage /
 references-coherence primitives (from `review.py`'s deterministic
 completeness check), passes any findings to `apply-finding` against
@@ -1056,10 +1059,10 @@ plan-tool detail my-feature --iterate
 plan-tool detail my-feature --iterate --step 3
 ```
 
-Each step gets its own per-step iteration and no-progress budget —
-exhausting step 2's budget does not block step 3's iteration.
-`--time-budget` is the exception: it measures total elapsed time for the
-whole command, so once it passes, the later steps' loops stop too. The per-step loop runs the
+Each step gets its own round allowance and no-progress deadline.
+`--time-budget` measures elapsed time across detail steps. An automatic
+completeness tail starts its own elapsed-time budget and gets its own round
+allowance. The per-step loop runs the
 `detail-quality.md` review (a claude call that produces findings on
 the just-written detail body), hands those findings to
 `apply-finding`, and re-renders. The detail file is mutated in place
@@ -1178,8 +1181,8 @@ handles only the localized one-step split; the cross-step re-seed fork
   (`no_blocking_findings`, set by `completeness-audit --iterate` only, and
   `no_progress` with `--max-stall-rounds`), defined in
   [`docs/ITERATION.md`](docs/ITERATION.md#how-the-loop-terminates).
-- **Budget exhausted** — iteration count hit `--max-iterations` (3
-  by default), no forward progress for `--iteration-budget` seconds (a
+- **Budget exhausted** — iteration count hit the explicitly supplied
+  `--max-iterations`, no forward progress for `--iteration-budget` seconds (a
   debounced no-progress deadline, 1800 by default), or total elapsed time
   hit `--time-budget` (off by default). The remaining open findings are in the
   report (and, for `completeness --json`, bar-aware `has_blocking_findings`) for
@@ -3504,17 +3507,15 @@ keep introducing regressions on the next iteration.
 
 Fix in this order:
 
-1. **Inspect the last iteration's findings** — re-run the read-only
-   audit to see what's still flagged: `plan-tool reconcile-plan <name>`,
-   `plan-tool completeness <name>`, or `plan-tool verify-all --rollup <name>
-   --step N` depending on which subcommand owned the loop.
-2. **Bump the cap** if the loop was nearly converging: re-run the command
-   the stop line prints, whose `--max-iterations` exceeds the cap the run used
-   (`detail` and `completeness-audit` also need `--iterate`, and `detail` needs
-   `--force` to re-author a written body; raise `--iteration-budget` above its 1800-second
-   default only when the stop was `deadline_exceeded`, or `--time-budget`
-   when it was `time_budget_exceeded`). Each iteration is
-   one or more claude calls; expect proportional cost.
+1. **Inspect the saved work and findings.** Check the last report or scan
+   summary and verify the plan and steps before choosing a continuation.
+2. **Retry with the budget that matches the reported stop** if the loop is
+   close to convergence. For `max_iterations`, raise the explicit round cap.
+   For `deadline_exceeded`, raise `--iteration-budget`. For
+   `time_budget_exceeded`, raise `--time-budget`. Check the printed hint
+   against the saved plan, checkout, step selection, and any intended
+   replacements before using it. A `create` retry starts authoring and can
+   offer to archive the published plan. See the [shared stop reasons](docs/ITERATION.md#how-the-loop-terminates).
 3. **Fall back to one-shot** if the loop is thrashing rather than
    converging: re-run with `--no-iterate` and hand-edit the surviving
    findings.

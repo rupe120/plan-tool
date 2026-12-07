@@ -85,19 +85,20 @@ nothing, writes no run-log entry, and always exits 0.
 
 ## Defaults
 
-These are the knobs that keep an unattended apply-loop bounded — set
-them once, and the loop runs itself within the fence you drew.
+These defaults apply to enabled repair loops in `create`, `detail --iterate`,
+`completeness-audit --iterate`, `split`, and `merge`.
 
 | Flag | Default | Source | Effect |
 | --- | --- | --- | --- |
 | `--iterate` / `--no-iterate` | `create`: `--iterate` (on). `detail`, `completeness-audit`: `--no-iterate` (off). | `BooleanOptionalAction` + per-subparser `default=True` on `create`, `default=False` on `detail` | Master switch. Off ⇒ `IterativeBudget(enabled=False)` ⇒ `should_continue` short-circuits with `"disabled"` on the first call. |
-| `--max-iterations N` | `3` | `convergence.DEFAULT_MAX_ITERATIONS` | Maximum iterations after the initial write. `--max-iterations 0` is rejected by `_resolve_iterative_budget`. |
+| `--max-iterations N` | No round cap | `_resolve_iterative_budget` | Set a positive cap on completed rounds per repair loop after its initial scan. |
 | `--iteration-budget SECONDS` | `1800` | `convergence.DEFAULT_ITERATION_BUDGET_SECONDS` | Debounced no-progress deadline: fires only after SECONDS pass with zero forward progress. It resets on every round and every `apply_finding` call, so a single 15-20+ minute claude call never trips it — this is not a cap on total loop wall-clock (see `--time-budget` for that). |
-| `--time-budget SECONDS` | off (`0`); falls back to `PLAN_TOOL_TIME_BUDGET` | `convergence.IterativeBudget.hard_budget_seconds` | Cooperative total-elapsed cap: stops the loop at the next round boundary once SECONDS of total command time pass, even while still converging, and exits 0 with a resume hint (`completeness-audit --fail-on-findings` exits 1 on any budget stop; see [Exit codes](#how-the-loop-terminates)). Shared across `detail` steps; it does not interrupt a model call in flight. Ignored under `--no-iterate`. |
-| `--max-stall-rounds N` | `2` | `convergence.DEFAULT_MAX_STALL_ROUNDS` | Stop after N consecutive rounds whose open-finding **count** doesn't shrink. It's an ID-agnostic backstop for a subjective audit that re-phrases the same findings each round (fresh ids would otherwise defeat the `marginal` / `converged` checks). `0` disables. |
+| `--time-budget SECONDS` | Off (`0`) unless set through `PLAN_TOOL_TIME_BUDGET` | `convergence.IterativeBudget.hard_budget_seconds` | Stop at a round boundary once elapsed time reaches SECONDS, even if the count is improving. An in-flight model call can finish after the requested time. See [Headless](#headless) for budget scope. |
+| `--max-stall-rounds N` | `2` | `convergence.DEFAULT_MAX_STALL_ROUNDS` | Stop after N consecutive completed rounds without a strict new low in the tracked finding count. Pass `0` to disable this safeguard. |
 
-- **On by default:** `create`. Pass `--no-iterate` to skip the
-  post-write loop.
+- **On by default:** `create`, `split`, and `merge`. For `split` and
+  `merge`, the loop runs when detail authoring is enabled. Pass
+  `--no-iterate` to skip iteration.
 - **Off by default:** `detail` and `completeness-audit`. Pass `--iterate`
   explicitly for completeness audits. Keep detail authoring one-shot unless
   the user explicitly requests its quality loop.
@@ -107,7 +108,8 @@ them once, and the loop runs itself within the fence you drew.
   do not accept iteration flags. Use saved reports and session-directed
   corrections followed by a new invocation. Plan-side reconciliation is
   pre-execution only; after execution, keep the plan canonical with
-  `reconcile-code`.
+  `reconcile-code`. The internal reconcile loop keeps its default cap of
+  three rounds and measures stalls against the previous round.
 - **Other unsupported routes:** `annotate`, `verify-all`.
   `annotate --iterate` exits 2 before writing anything, because
   `annotate` is a single classification pass plus deterministic
@@ -120,10 +122,10 @@ them once, and the loop runs itself within the fence you drew.
 
 - You're authoring a brand-new plan with `create` and want the
   deterministic completeness primitives (body sections, detail
-  coverage, references) to drive 2–3 author-fix-reaudit passes before
+  coverage, references) to drive repair and re-audit before
   you hand it to a developer.
 - You explicitly request iterative detail authoring with `detail` and want the
-  `detail-quality.md` review to drive 2–3 quality revisions on the
+  `detail-quality.md` review to drive quality revisions on the
   just-written body — citations tightened, vague prose pinned to real
   line ranges, generic bullets replaced with code-checkable ones.
 - You want supported deterministic authoring fixes to run headlessly
@@ -148,20 +150,12 @@ them once, and the loop runs itself within the fence you drew.
 
 **Tiebreakers:**
 
-- **`--max-iterations 1` is *not* the same as `--no-iterate`.** Both
-  stop after one claude apply pass, but `--no-iterate` short-circuits
-  the loop entirely — no `apply-finding` call at all, no deterministic
-  re-audit. `--max-iterations 1` runs the loop once: write → audit →
-  apply once → stop. Choose `--no-iterate` for "I want the old
-  behavior"; choose `--max-iterations 1` for "I want exactly one fix
-  pass."
-- **Per-step vs. per-plan scope.** `detail`'s budget is *per step* (the
-  loop wraps each detail-file write independently). `create`'s budget
-  is *per plan* (one loop around the post-`write_new_plan` reaudit).
-  When you iterate across multiple steps with `detail` (no `--step`
-  argument), each step gets its own fresh iteration and no-progress budget —
-  one step exhausting its budget doesn't block the next. `--time-budget` is
-  shared across the whole command.
+- **One repair round or one authoring pass.** `--max-iterations 1` allows
+  up to one scan/apply/re-scan round after the initial scan.
+  `--no-iterate` skips the repair loop.
+- **Round cap scope.** A supplied cap applies per repair loop. Each detailed
+  step gets its own round allowance and no-progress deadline. `create` runs
+  one repair loop per plan.
 
 ## How the loop terminates
 
@@ -182,13 +176,25 @@ Each `should_continue` stop is named by the code in the loop's stop banner.
   findings were already open in iteration N-1, so the round is mostly
   re-finding the same set: little further progress, though the open set may
   even have grown.
-- **No progress** (`no_progress`). The open-finding count failed to shrink for
-  `--max-stall-rounds` consecutive rounds (default 2; `0` disables). This
-  catches a subjective audit that re-phrases the same findings each round, so
-  fresh ids defeat the `marginal` check; the remaining findings likely need a
-  manual edit.
+- **No progress** (`no_progress`). The initial scan sets the starting low.
+  Each completed repair round must beat the lowest tracked count so far to
+  reset the stall streak. By default, two consecutive rounds without a strict
+  new low trigger this stop if no earlier stop applies. For `3 → 4 → 3`,
+  neither repair round beats the initial three.
 - **Disabled.** `--no-iterate` skips the loop and performs one pass, so no stop
   line prints (`disabled`).
+
+The tracked count is a nonnegative integer, so it can reach a strict new low
+only finitely many times. The default stall rule therefore bounds completed
+repair rounds with or without an explicit round cap, even when graceful stop
+is unavailable. Passing `--max-stall-rounds 0` removes that guarantee.
+
+A banner's open total can include findings outside the stall count. `create`
+tracks deterministic findings before apply triage. Per-step detail tracks
+apply-eligible findings, while its banner can include deferred findings.
+Completeness repair tracks deterministic and self-consistency findings.
+Its repair stop banner counts that tracked set. Combined audit output can
+also include conceptual findings.
 
 `completeness-audit` can also stop on `all_auto_apply_findings_deferred` or
 `manual_fix_blocking_findings`, and it reports `converged`,
@@ -228,6 +234,22 @@ full `-y` × `--iterate` interaction: the `apply-all` default, and how a
 completed loop exits 0 with any open findings still carried in the
 report for CI gates to inspect.
 
+### Set an unattended budget
+
+Use a positive `--max-iterations N` to cap rounds per repair loop, or
+`--time-budget SECONDS` to limit elapsed time cooperatively.
+
+```bash
+plan-tool completeness-audit my-plan --iterate --yes --max-iterations 3 < /dev/null
+plan-tool completeness-audit my-plan --iterate --yes --time-budget 900 < /dev/null
+```
+
+The time budget is checked at round boundaries. An in-flight model call can
+finish after the requested time. Detail authoring shares its elapsed-time
+budget across steps. A completeness tail started by `detail`, `split`, or
+`merge` gets its own round allowance and starts a fresh elapsed-time budget.
+`--iteration-budget` sets the debounced no-progress deadline.
+
 ### Request a graceful stop
 
 1. Start the command in the background from the intended checkout, leaving
@@ -259,8 +281,9 @@ report for CI gates to inspect.
 The command acquires the selected checkout's mutation lock (the project-root
 lock outside Git), clears any stale request, then announces the path once.
 Only the lock holder consumes the request at a successful boundary. A
-symlink, directory, tracked entry, or staged entry at that path triggers a
-warning and disables graceful stop. A request posted after the last boundary
+symlink, directory, tracked entry, staged entry, or filesystem error can
+disable graceful stop. The default stall rule still bounds completed repair
+rounds. A request posted after the last boundary
 check, including during a final save or commit after that check, is too late
 for that run. The next participating startup clears it as stale.
 

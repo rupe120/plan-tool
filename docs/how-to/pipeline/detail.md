@@ -115,13 +115,15 @@ After a successful write, the just-written body is tightened in place:
 
 The loop is gated by `--iterate`: under `--no-iterate` the per-step
 convergence loop is a **no-op** (the body is written once and left as-is). Only
-`--iterate` runs the scan → `apply_finding` → re-scan cycle to convergence
-(`--max-iterations` / `--iteration-budget` cap it). With the default
-`--max-iterations 3`, `detail` scales the effective per-step iteration cap by
-step complexity: low-complexity steps get cap 1, medium-complexity steps get
-cap 2, and high or unset complexity keeps the full cap 3. The initial scan still
-runs; when it finds apply-eligible issues, the cap limits how many apply/re-scan
-rounds follow.
+`--iterate` runs the scan → `apply_finding` → re-scan cycle. By default, each
+step has no round cap and stalls after two consecutive completed rounds
+without a strict new low in its apply-eligible finding count. The stop banner
+can include deferred findings in its open total.
+
+An explicit `--max-iterations N` caps the apply/re-scan rounds after each
+step's initial scan. For example, `--max-iterations 3` allows up to three
+rounds per step at every complexity. For unattended runs, choose a limit
+from the [shared budget guidance](../../ITERATION.md#set-an-unattended-budget).
 
 For fast bulk authoring, `--detail-only` explicitly skips the per-step
 detail-quality loop while leaving the whole-plan completeness tail enabled and
