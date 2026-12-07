@@ -52,6 +52,7 @@ steps:
   depends_on_notes:
     1: The exact-ID comparison supplies the trend's open-finding counts and recurring
       outlook.
+  detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/02-carry-deliberate-declines-forward-exact.md
   description: Carry deliberate declines forward by exact ID within the same stage's
     trend history. Reuse _is_decline_close to recognize the saved decision, then use
     it when calculating later open findings, change counts, and the recurring outlook.
