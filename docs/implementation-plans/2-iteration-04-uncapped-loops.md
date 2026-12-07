@@ -20,6 +20,7 @@ steps:
   - tests/test_convergence.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/01-opt-uncapped-budget-existing.md
   status: current
   description: Add an opt-in uncapped budget to the existing convergence owner. The
     smallest end-to-end proof is an existing detail --iterate run with stubbed backend
@@ -30,7 +31,9 @@ steps:
     and keep the capped, previous-round policy for reconcile. Count from the initial
     scan without charging it as a stall. With the default stall setting, every reset
     requires a strictly lower nonnegative count, so even oscillating counts eventually
-    stop. Stop guidance consults the round cap only for the max_iterations reason, so an uncapped budget still produces its stall, deadline, time-budget and graceful-stop hints. Preserve explicit positive caps, their stop reason and larger-cap hint,
+    stop. Stop guidance consults the round cap only for the max_iterations reason,
+    so an uncapped budget still produces its stall, deadline, time-budget and graceful-stop
+    hints. Preserve explicit positive caps, their stop reason and larger-cap hint,
     and the existing precedence of other stops. Pair --max-stall-rounds 0 in the no_progress
     hint with a positive explicit cap. Add unmarked unit tests for improving, flat,
     and oscillating counts, explicit caps, both hint forms, disabled stall detection,
@@ -51,12 +54,15 @@ steps:
     1: Supplies the uncapped budget and bounded stall hint.
   description: Use the supplied budget directly in the detail-quality loop and remove
     _scaled_detail_budget_for_step. Show the round number when uncapped and retain
-    capped and final-scan labels when a limit is supplied. Use the bounded no_progress hint on the existing detail continuation path, with its current command form, and say that --force replaces and reauthors the current body. Preserve detail writes, forced replacement, archive
-    and orphan cleanup, apply rollback, cache refresh, and split and merge migration
-    and archival behavior. Replace tests for complexity scaling with a check that
-    an explicit cap of 3 applies even to a low-complexity step. Use the existing class-marked
-    integration seam with a stubbed backend to prove that the loop can pass round
-    three, stops on an oscillation, and still honors a graceful stop at a round boundary.
+    capped and final-scan labels when a limit is supplied. Use the bounded no_progress
+    hint on the existing detail continuation path, with its current command form,
+    and say that --force replaces and reauthors the current body. Preserve detail
+    writes, forced replacement, archive and orphan cleanup, apply rollback, cache
+    refresh, and split and merge migration and archival behavior. Replace tests for
+    complexity scaling with a check that an explicit cap of 3 applies even to a low-complexity
+    step. Use the existing class-marked integration seam with a stubbed backend to
+    prove that the loop can pass round three, stops on an oscillation, and still honors
+    a graceful stop at a round boundary.
 - id: 3
   intent: Let create keep repairing a published plan while the number of open findings
     reaches new lows.
@@ -70,10 +76,15 @@ steps:
   depends_on_notes:
     1: Supplies the new stop policy and the flags for a bounded continuation.
   description: Carry the supplied budget through create's existing post-publication
-    repair loop and handle no_progress in its stop guidance. Reuse the existing published-plan selection checks for the graceful-stop continuation only, giving manual guidance with the two budget flags when selection cannot be verified; the loop-ending hints print their current command without that check. Preserve the explicit max_iterations reason and hint; the loop-ending hints keep their current `plan-tool create <slug>` base command. Keep plan rewrites, collision archival, checkpoint
-    and manifest writes, protected-evidence restoration, and stop-request consumption
-    on their current paths. Use stubbed backend integration coverage for improving
-    beyond round three and stopping on a stall without another repair call.
+    repair loop and handle no_progress in its stop guidance. Reuse the existing published-plan
+    selection checks for the graceful-stop continuation only, giving manual guidance
+    with the two budget flags when selection cannot be verified; the loop-ending hints
+    print their current command without that check. Preserve the explicit max_iterations
+    reason and hint; the loop-ending hints keep their current `plan-tool create <slug>`
+    base command. Keep plan rewrites, collision archival, checkpoint and manifest
+    writes, protected-evidence restoration, and stop-request consumption on their
+    current paths. Use stubbed backend integration coverage for improving beyond round
+    three and stopping on a stall without another repair call.
 - id: 4
   intent: Let completeness-audit continue repairing deterministic findings while preserving
     its saved audit result.
@@ -148,8 +159,11 @@ steps:
   description: Update the live guides and regenerate the five CLI reference pages
     from argparse. Explain the absent default cap, no complexity scaling, the two-round
     lowest-count stall rule, and the loss of that guarantee with --max-stall-rounds
-    0. Tell unattended operators how to set --max-iterations or --time-budget. Say that graceful stop can be unavailable and the stall rule still bounds the run, and that the open total a banner shows can include findings outside the stall count. Keep reconcile and conceptual sampling documented under their existing limits. Add
-    a changelog fragment and run the generated-reference drift check.
+    0. Tell unattended operators how to set --max-iterations or --time-budget. Say
+    that graceful stop can be unavailable and the stall rule still bounds the run,
+    and that the open total a banner shows can include findings outside the stall
+    count. Keep reconcile and conceptual sampling documented under their existing
+    limits. Add a changelog fragment and run the generated-reference drift check.
 ---
 # Iteration 04 Uncapped Loops
 
