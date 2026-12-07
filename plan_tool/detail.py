@@ -48,7 +48,6 @@ from plan_tool.checkpoint import (
 )
 from plan_tool.convergence import (
     ConvergenceState,
-    DEFAULT_MAX_ITERATIONS,
     IterativeBudget,
     StopRequest,
     loop_resume_command,
@@ -1241,33 +1240,16 @@ def collect_step_grounding_findings(
 
 
 def _iteration_prefix(
-    step_id: int, iteration: int, max_iterations: int, phase: str
+    step_id: int, iteration: int, max_iterations: int | None, phase: str
 ) -> str:
-    """Build the convergence loop's structured progress prefix.
-
-    Shape: ``step 8 / iter 2-of-3 / scan`` — the step, the iteration
-    position against the loop's budget, and the current phase, joined so an
-    operator reads the whole position off any single progress line. The
-    ``iter`` segment is dropped when ``iteration`` is 0 (one-shot probe) or
-    ``max_iterations`` is unknown (``<= 0``), leaving ``step 8 / scan``.
-    The ``phase`` itself may carry its own ``A-of-B`` budget (e.g.
-    ``apply 1-of-3``) — the caller composes that string.
-
-    The loop runs one trailing audit *after* the final apply round to
-    confirm whether it converged and count any findings still open for the
-    stop report (the caller passes ``state.iteration + 2``, which reaches
-    ``max_iterations + 1`` only on that terminal pass — it opens no further
-    apply round). It carries no round number: ``iter 4-of-3`` implies a
-    forbidden fourth round, and pinning it to ``iter N-of-N`` collides with
-    the real opening scan of round N (the round-N opener and its post-apply
-    audit are distinct passes). So a pass past the cap is named for its job
-    — ``step 8 / convergence check`` — rather than numbered.
-    """
-    if iteration and max_iterations > 0:
-        if iteration > max_iterations:
-            return f"step {step_id} / convergence check"
-        return f"step {step_id} / iter {iteration}-of-{max_iterations} / {phase}"
-    return f"step {step_id} / {phase}"
+    """Label numbered scans and the trailing scan after a capped repair."""
+    if not iteration:
+        return f"step {step_id} / {phase}"
+    if max_iterations is None:
+        return f"step {step_id} / iter {iteration} / {phase}"
+    if iteration > max_iterations:
+        return f"step {step_id} / convergence check"
+    return f"step {step_id} / iter {iteration}-of-{max_iterations} / {phase}"
 
 
 @dataclass(frozen=True)
@@ -1443,7 +1425,7 @@ def collect_detail_quality_findings(
     plan_name: str,
     invoker: DetailInvoker,
     iteration: int = 0,
-    max_iterations: int = 0,
+    max_iterations: int | None = None,
     reporter: Optional[ProgressReporter] = None,
     run_logger: Optional[RunLogWriter] = None,
     return_status: bool = False,
@@ -1483,7 +1465,7 @@ def collect_detail_quality_findings(
     scan``. The initial discovery scan is iteration 1 and the loop's
     re-scans count up from there (the caller applies the +2 offset so they
     don't collide); ``max_iterations`` is the loop's budget cap (the
-    ``-of-N`` denominator). ``iteration=0`` (the default) renders no
+    ``-of-N`` denominator when capped). ``iteration=0`` (the default) renders no
     iteration position, for one-shot probe callers. Neither is folded into
     any hash today because the apply path edits the detail file in place,
     so iteration N+1's review naturally runs against iteration N's
@@ -1679,7 +1661,7 @@ def _cached_purity_findings(
     invoker: DetailInvoker,
     read_through: bool,
     iteration: int = 0,
-    max_iterations: int = 0,
+    max_iterations: int | None = None,
     reporter: Optional[ProgressReporter] = None,
     run_logger: Optional[RunLogWriter] = None,
     below_floor_reuse: "Optional[BelowFloorReuse]" = None,
@@ -2582,30 +2564,6 @@ def shell_detail_invoker(prompt: str) -> str:
     """
     _, stdout = claude_invoke(prompt)
     return stdout
-
-
-def _scaled_detail_budget_for_step(step: Step, budget: IterativeBudget) -> IterativeBudget:
-    """Return the per-step detail-quality budget after complexity scaling.
-
-    Scaling applies only to the default cap. A non-default cap is treated as
-    operator intent and left untouched; unset complexity keeps the full default
-    depth. See docs/cli/detail.md (`--iterate` complexity scaling: low=1 /
-    medium=2 / high|unknown=3).
-    """
-    if not budget.enabled or budget.max_iterations != DEFAULT_MAX_ITERATIONS:
-        return budget
-    caps = {
-        Complexity.LOW: 1,
-        Complexity.MEDIUM: 2,
-        Complexity.HIGH: DEFAULT_MAX_ITERATIONS,
-    }
-    cap = caps.get(step.complexity, DEFAULT_MAX_ITERATIONS)
-    if cap >= budget.max_iterations:
-        return budget
-    # replace() (not a field-by-field rebuild) so every other field —
-    # hard_budget_seconds and op_started_at (#123) included — survives the
-    # per-step cap scaling instead of silently resetting to its default.
-    return replace(budget, max_iterations=cap)
 
 
 @dataclass(frozen=True)
@@ -3916,8 +3874,7 @@ def _converge_run_grade_step_detail(
     # body that the next `plan-tool detail` run skips entirely
     # (already has step.detail set and file exists). Operators
     # who want to re-iterate pass --force.
-    step_budget = _scaled_detail_budget_for_step(step, budget)
-    if step_budget.enabled and not recovery_only:
+    if budget.enabled and not recovery_only:
         plan_slug_for_iter = plan_slug
         # Watch only step.files for drift, NOT plan + detail
         # (those are apply_finding's legitimate edit targets every
@@ -3959,13 +3916,17 @@ def _converge_run_grade_step_detail(
                 # lines aren't claude output, so the distinction the
                 # prefix used to carry is no longer needed (raw claude
                 # output is gated behind ``--debug``).
+                round_limit = (
+                    "uncapped" if budget.max_iterations is None
+                    else f"max {budget.max_iterations} iter"
+                )
                 print(
                     f"        detail-quality: starting convergence loop "
-                    f"(max {step_budget.max_iterations} iter, "
-                    f"{step_budget.budget_seconds}s no-progress deadline)",
+                    f"({round_limit}, "
+                    f"{budget.budget_seconds}s no-progress deadline)",
                     file=sys.stderr,
                 )
-                state = ConvergenceState(budget=step_budget)
+                state = ConvergenceState(budget=budget)
                 initial_findings = _cached_purity_findings(
                     plan_path,
                     step,
@@ -3981,7 +3942,7 @@ def _converge_run_grade_step_detail(
                     # operators read it as the first iteration's scan, so
                     # the loop re-scans below carry on from 2 (+2 offset).
                     iteration=1,
-                    max_iterations=step_budget.max_iterations,
+                    max_iterations=budget.max_iterations,
                     reporter=reporter,
                     run_logger=run_logger,
                     project_context=project_context,
@@ -4088,6 +4049,12 @@ def _converge_run_grade_step_detail(
                                 f"  {loop_resume_command(resume_base, reason, state.budget, loop_flags=resume_flags)}   "
                                 f"# resume with a larger iteration cap "
                                 f"(re-authors the step)"
+                            )
+                        elif reason == "no_progress":
+                            hints.append(
+                                f"  {loop_resume_command(resume_base, reason, state.budget, loop_flags=resume_flags)}   "
+                                "# retry with a round cap and the stall check disabled. "
+                                "--force replaces and reauthors the current body."
                             )
                         elif reason == "time_budget_exceeded":
                             hints.append(
@@ -4482,7 +4449,7 @@ def _converge_run_grade_step_detail(
                         # +2, not +1: the initial scan claimed iter 1, and
                         # state.iteration is still 0 on the first re-scan.
                         iteration=state.iteration + 2,
-                        max_iterations=step_budget.max_iterations,
+                        max_iterations=budget.max_iterations,
                         reporter=reporter,
                         run_logger=run_logger,
                         project_context=project_context,

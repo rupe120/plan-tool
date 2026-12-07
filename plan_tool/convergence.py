@@ -56,9 +56,7 @@ def larger_iteration_budget_seconds(budget_seconds: int) -> int:
 def larger_max_iterations(max_iterations: int) -> int:
     """A ``--max-iterations`` value above ``max_iterations`` for resume hints.
 
-    Doubles the effective cap, and never returns the default itself: ``detail``
-    treats a cap equal to the default as unset and scales it back down by step
-    complexity, so a hint of exactly the default would not change the run.
+    Doubles the exhausted cap, with a floor of one round above the default.
     """
     return max(2 * max_iterations, DEFAULT_MAX_ITERATIONS + 1)
 
@@ -385,8 +383,8 @@ class IterativeBudget:
     hard_budget_seconds: int = 0
     # Runtime anchor (NOT user config) for the hard cap: a ``time.monotonic()``
     # reading stamped once at op entry (`_resolve_iterative_budget`) so the cap
-    # measures TOTAL op wall-clock, surviving the per-step budget rebuilds
-    # ``detail`` does. ``None`` falls back to per-loop ``started_at``.
+    # measures TOTAL op wall-clock across detail steps. ``None`` falls back
+    # to per-loop ``started_at``.
     op_started_at: float | None = None
     track_lowest_open_count: bool = False
 

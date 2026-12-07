@@ -55,7 +55,7 @@ steps:
   depends_on_notes:
     1: Supplies the uncapped budget and bounded stall hint.
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/02-use-supplied-budget-directly-detail.md
-  status: current
+  status: done
   description: Use the supplied budget directly in the detail-quality loop and remove
     _scaled_detail_budget_for_step. Show the round number when uncapped and retain
     capped and final-scan labels when a limit is supplied. Use the bounded no_progress
@@ -83,6 +83,7 @@ steps:
   depends_on_notes:
     1: Supplies the new stop policy and the flags for a bounded continuation.
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/03-carry-supplied-budget-through-create.md
+  status: current
   description: Carry the supplied budget through create's existing post-publication
     repair loop and handle no_progress in its stop guidance. Reuse the existing published-plan
     selection checks for the graceful-stop continuation only, giving the existing
