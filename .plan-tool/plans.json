@@ -10,9 +10,6 @@
     "docs/implementation-plans/2-arm-clustering-cross-round-consensus.md",
     "docs/implementation-plans/2-roadmap-revision-retention.md",
     "docs/implementation-plans/2-roadmap-source-baseline-recovery.md",
-    "docs/implementation-plans/2-roadmap-candidate-vocabulary-retry.md",
-    "docs/implementation-plans/2-shared-plan-writer-lock.md",
-    "docs/implementation-plans/2-create-publication-lock.md",
-    "docs/implementation-plans/2-iteration-03-graceful-stop.md"
+    "docs/implementation-plans/2-roadmap-candidate-vocabulary-retry.md"
   ]
 }
