@@ -1,0 +1,178 @@
+---
+format_version: 1
+title: Iteration 05 Recurring Findings
+intent: The audit trend says which findings are new, recurring or resolved, and flags
+  a blocking finding that keeps coming back.
+status: planning
+priority: medium
+risk_profile: standard
+risk_profile_rationale: Risk declaration uses standard because --yes does not accept
+  model risk proposals.
+test_command: uv run pytest tests/ -q -n auto
+enforce_step_tests: true
+source_seed: docs/implementation-plans/plan-seeds/iteration-05-recurring-findings.md
+steps:
+- id: 1
+  intent: Let readers distinguish a stuck blocking finding from a stream of different
+    findings.
+  files:
+  - plan_tool/convergence_diagnosis.py
+  - tests/test_convergence_diagnosis.py
+  complexity: medium
+  change_type: feature
+  status: current
+  description: 'Extend the existing iteration-02 trend in build_audit_trend. Use three
+    counted revisions at the same stage as the proof: keep one blocking finding ID
+    open throughout, add a second ID on the middle revision, and close that second
+    ID on the third. The third row reports one recurring and one resolved finding,
+    and the outlook reads recurring. Compare adjacent counted results by their stored
+    Recommendation.id and count each ID once per change category. Treat the first
+    usable counted row as the baseline with its open IDs marked new. Rows without
+    usable findings evidence cannot establish a comparison, and incomplete or budget-limited
+    results cannot resolve an ID. Preserve revision selection and counted-revision
+    totals. Use is_blocking_finding with classify_finding_domain and require the same
+    ID to be open and blocking in each of the last three counted results. Keep converged
+    first, then recurring, then too-early and open. Add unit tests for the proof,
+    equal severity totals with changing IDs, the bare and detail blocking bars, incomplete
+    and budget-limited evidence, and outlook precedence. The trend builder already
+    has the findings and stage it needs, so this adds only derived trend fields and
+    uses the existing IDs, history loader, and blocking rule directly. No new runtime
+    dependency is needed.'
+- id: 2
+  intent: Keep a deliberate decline closed when the same finding returns in the trend.
+  files:
+  - plan_tool/convergence_diagnosis.py
+  - tests/test_convergence_diagnosis.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: The exact-ID comparison supplies the trend's open-finding counts and recurring
+      outlook.
+  description: Carry deliberate declines forward by exact ID within the same stage's
+    trend history. Reuse _is_decline_close to recognize the saved decision, then use
+    it when calculating later open findings, change counts, and the recurring outlook.
+    An earlier decline still applies if a newer final represents that revision and
+    omits the annotation. Apply the decline only from its recorded point forward.
+    The existing _is_resolved_in_run helper handles one report and also recognizes
+    applied findings, so using its result as a lasting closure would suppress IDs
+    that can legitimately return. Add unit tests for a declined ID returning, a decline
+    on a superseded final, an applied ID returning, a drift skip, and stage isolation.
+    Keep the carry-forward in memory and leave saved annotations, advisory matching,
+    and audit decisions alone.
+- id: 3
+  intent: Make finding movement and persistent blockers visible in the audit result.
+  files:
+  - plan_tool/cli/completeness_phases.py
+  - tests/cli/test_completeness_cmd.py
+  complexity: low
+  change_type: feature
+  depends_on:
+  - 2
+  depends_on_notes:
+    2: The completed trend calculation supplies change counts and outlook with carried
+      declines applied.
+  description: Show the three change counts in the existing completeness-audit text
+    trend and use the current dataclass serialization to expose them as additive fields
+    under audit_trend in --json. Distinguish unavailable comparisons from zero changes
+    in both formats. Extend the existing marked CLI integration suite to run the three-revision
+    proof with a stubbed audit sampler and check text and JSON parity, including the
+    recurring outlook. Check that --fail-on-findings still follows the audit verdict
+    even when a carried decline closes the ID in the trend. Preserve the existing
+    report and sidecar writes and any replacement of their contents. The display consumes
+    the computed trend without writing history or changing finalization.
+- id: 4
+  intent: Help operators interpret the new counts and outlook without mistaking them
+    for audit decisions.
+  files:
+  - docs/how-to/pipeline/audit.md
+  creates:
+  - changelog.d/completeness-audit-recurring-findings.md
+  complexity: low
+  change_type: non-code
+  depends_on:
+  - 3
+  depends_on_notes:
+    3: The shipped text and JSON output supply the examples and field names.
+  description: Update the audit how-to's text example, outlook table, and JSON field
+    reference to match the shipped output. Explain exact-ID matching, adjacent counted
+    revisions, unavailable comparisons, the incomplete and budget-limited resolution
+    boundary, and how a decline affects only the trend. Note that an ID change can
+    make a finding read as new and that ID reuse can make different findings read
+    as recurring. Add the changelog fragment and verify the example and field descriptions
+    against the CLI test output.
+---
+# Iteration 05 Recurring Findings
+
+## Overview
+
+The trend matches findings between results and gains a `recurring` value.
+
+This is part 5 of 5 in the ordered `iteration` group: 01 record every audit
+run, 02 trend after each audit, 03 graceful stop, 04 uncapped loops, 05
+recurring findings. It builds on 02.
+
+## Problem statement
+
+The trend from `iteration-02` counts findings by severity, so a stuck finding
+looks the same as a steady stream of different ones.
+
+## Architecture
+
+- **Same finding** means the same finding id (`review.py:_make_rec_id`). No new
+  matcher.
+- Matching is between adjacent counted results. Incomplete or budget-limited
+  results mark nothing resolved.
+- A finding declined in an earlier report stays closed when the same id returns.
+- `recurring`: one blocking finding, by the stage's own bar
+  (`convergence.is_blocking_finding`), is open in each of the last three counted
+  results. It ranks after `converged` and before `too-early`.
+
+## Scope guardrails
+
+- No model call is added.
+- The trend gates nothing; carried declines change no verdict or exit code.
+
+## Audit guardrails
+
+Do not ask for matching reworded findings.
+
+## Expected placement
+
+`plan_tool/convergence_diagnosis.py`, the audit output of `completeness-audit`,
+`docs/how-to/pipeline/audit.md`.
+
+## References
+
+- `plan_tool/review.py`: `_make_rec_id`.
+- `plan_tool/convergence_diagnosis.py`: `load_report_history`,
+  `_is_resolved_in_run`.
+
+## Steps
+
+See the `steps:` block in the frontmatter.
+
+## Out of scope
+
+- Fuzzy or title-similarity matching, a self-seeded verdict, a model call.
+- Changing the existing advisories or their matcher.
+
+## Risks
+
+- A finding given a new id reads as new, and a model can reuse an id for a
+  different finding, so `recurring` can under- or over-report.
+
+## Testing
+
+A finding that survives three revisions reads `recurring`, a declined one stays
+closed, and gates are unchanged.
+
+## Acceptance criteria
+
+- The trend shows new, recurring and resolved counts and flags `recurring`.
+- A `changelog.d` fragment names the change.
+
+## Deferred
+
+- Matching reworded findings.
