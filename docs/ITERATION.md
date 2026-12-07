@@ -228,6 +228,108 @@ full `-y` × `--iterate` interaction: the `apply-all` default, and how a
 completed loop exits 0 with any open findings still carried in the
 report for CI gates to inspect.
 
+### Request a graceful stop
+
+1. Start the command in the background from the intended checkout, leaving
+   stderr visible. Save its process ID.
+
+   ```bash
+   plan-tool completeness-audit my-plan --iterate --yes < /dev/null &
+   audit_pid=$!
+   ```
+
+2. Wait for `Graceful stop request path: …` on stderr. Then touch the exact
+   path it prints. The path can point to a different checkout from your
+   current directory.
+
+   ```bash
+   touch "/path/to/selected-checkout/.plan-tool/stop"
+   ```
+
+3. Wait in the launching shell and check the exit status. The active unit,
+   including any model call in progress and its required saves, can take
+   several minutes to finish.
+
+   ```bash
+   audit_status=0
+   wait "$audit_pid" || audit_status=$?
+   printf 'Audit exit status: %s\n' "$audit_status"
+   ```
+
+The command acquires the selected checkout's mutation lock (the project-root
+lock outside Git), clears any stale request, then announces the path once.
+Only the lock holder consumes the request at a successful boundary. A
+symlink, directory, tracked entry, or staged entry at that path triggers a
+warning and disables graceful stop. A request posted after the last boundary
+check, including during a final save or commit after that check, is too late
+for that run. The next participating startup clears it as stale.
+
+| Command | Modes that accept a stop |
+| --- | --- |
+| `create` | Iteration is on by default. `--no-iterate` and `--reprocess` leave requests alone. |
+| `detail` | Opt in with `--iterate` or use `--detail-only`. |
+| `completeness-audit` | Opt in with `--iterate`. |
+| `split`, `merge` | Iteration and detail authoring are on by default. Keep both enabled. |
+
+The request itself needs no terminal or input. `--yes` retains its normal
+headless behavior for the command's confirmations.
+
+### Check the saved work and continue
+
+At a successful stop boundary, completed publications and applied edits stay
+saved, along with the boundary's required writes, pointers, checkpoints, and
+requested commits. A merge whose fold is in progress finishes the first
+merged body. Authoring can leave later bodies, quality work on a saved body,
+or the automatic completeness audit pending. An audit can save evidence
+while still owing sampler passes or requested purity checks.
+
+Read the stop summary and the saved plan. Run `plan-tool status my-plan` from
+the intended checkout with the same plan discovery settings. Verify the plan
+filename and current step IDs, then use the summary and saved bodies to
+identify unfinished work and confirm any intended replacements. Use a printed
+continuation only if it selects that plan and exactly the intended work. If
+selection is ambiguous or would replace a body without authorization, use the
+manual guidance for the named checkout, plan path, pending targets, and
+outstanding audit work.
+
+| Saved state | How to continue |
+| --- | --- |
+| `create` publishes a plan | Continue with the appropriate completeness audit on the saved plan. |
+| `create` stops with an unpublished split proposal | Follow the seed-carving guidance in the summary. |
+| `split` or `merge` stops before the rewrite | Replay the original operation after confirming its targets. |
+| `split` or `merge` publishes the rewrite | Use the saved numbering for unfinished bodies, or continue with the pending audit. |
+| A detail batch leaves bodies pending | Use the targeted detail procedure below. |
+
+For an iterating detail batch, use `detail my-plan --step N --iterate
+--no-completeness --no-split` for the verified targets. For a forced batch,
+add `--force` and verify that each command replaces just one unfinished body.
+Use `--no-iterate` in place of `--iterate` for every per-body continuation of
+a `--detail-only` run, including ordinary targeted continuations. Once the
+bodies succeed, run one standalone iterative completeness audit if the
+original run enabled it.
+
+Review any deferred split candidates listed in the stop summary explicitly
+before acting on them.
+
+Resume a confirmed sampler checkpoint with the same audit inputs, backend,
+resolved model, and sampling settings (pass cap, dry-round count, and novelty
+threshold). Keep `--no-reuse-audit` on the continuation so a saved final audit
+cannot bypass the checkpoint, and preserve `--purity` if requested. If the
+sampler finishes naturally, use its saved result. If saving the checkpoint
+fails or the command cannot safely select it, follow the manual guidance and
+account for outstanding passes or purity checks before running another audit.
+
+### Read the result
+
+An honored request reports `stop_requested` and follows the
+`time_budget_exceeded` exit convention. The ordinary exit status is `0`.
+`completeness-audit --fail-on-findings` exits `1` on an honored stop, even
+with clean evidence. Read the audit result separately from the exit status.
+Outstanding requested audit work makes the result incomplete, and finished
+audit work retains its evidence verdict. A stop in an automatic audit carries
+that disposition back through the authoring command. Failures retain their
+own status.
+
 ## Operational recipes
 
 See [RUNBOOK.md → Workflow: drive an authoring task to convergence](../RUNBOOK.md#workflow-drive-an-authoring-task-to-convergence---iterate)
