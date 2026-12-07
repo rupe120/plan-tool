@@ -27,7 +27,7 @@ steps:
     ID on the third. The third row reports one recurring and one resolved finding,
     and the outlook reads recurring. Compare adjacent counted results by their stored
     Recommendation.id and count each ID once per change category. Treat the first
-    usable counted row as the baseline with its open IDs marked new. Rows without usable findings evidence cannot establish a comparison, and an incomplete or budget-limited predecessor can neither resolve an ID nor establish one as new; both counts read unavailable against it. Preserve revision selection and counted-revision
+    usable counted row as the baseline with its open IDs marked new. Rows without usable findings evidence cannot establish a comparison, and an incomplete or budget-limited result on either side of a comparison can neither resolve an ID nor establish one as new; both counts read unavailable for it. Preserve revision selection and counted-revision
     totals. Use is_blocking_finding with classify_finding_domain and require the same
     ID to be open and blocking in each of the last three counted results. Keep converged
     first, then recurring, then too-early and open. Add unit tests for the proof,
@@ -51,7 +51,7 @@ steps:
   description: Carry deliberate declines forward by exact ID within the same stage's
     trend history. Reuse _is_decline_close to recognize the saved decision, then use
     it when calculating later open findings, change counts, and the recurring outlook.
-    A decline in a report still on disk applies even if a newer final for that revision omits the annotation, from that report's saved evidence time forward, so an older final replayed by an audit-only run is not closed by a decline recorded after it; a decline whose report was replaced is not recovered.
+    A decline in a report still on disk applies even if a newer final for that revision omits the annotation, from that report's creation time forward, with no decision time stored, so a decline added later to an earlier report also covers an older final replayed by an audit-only run; a decline whose report was replaced is still counted by the invocation that replaces it and not by the next.
     The existing _is_resolved_in_run helper handles one report and also recognizes
     applied findings, so using its result as a lasting closure would suppress IDs
     that can legitimately return. Add unit tests for a declined ID returning, a decline
@@ -95,7 +95,7 @@ steps:
   description: Update the audit how-to's text example, outlook table, and JSON field
     reference to match the shipped output. Explain exact-ID matching, adjacent counted
     revisions, unavailable comparisons, the incomplete and budget-limited resolution
-    boundary, and how a decline affects only the trend. Say that a decline is read from reports still on disk and applies by saved evidence time, and that new and resolved read unavailable against an incomplete predecessor. Note that an ID change can make a finding read as new and that ID reuse can make different findings read as recurring. Add the changelog fragment and verify the example and field descriptions
+    boundary, and how a decline affects only the trend. Say that a decline is read from reports still on disk and applies from its report's creation time, and that new and resolved read unavailable when either result in a comparison is incomplete. Note that an ID change can make a finding read as new and that ID reuse can make different findings read as recurring. Add the changelog fragment and verify the example and field descriptions
     against the CLI test output.
 ---
 # Iteration 05 Recurring Findings
@@ -117,8 +117,8 @@ looks the same as a steady stream of different ones.
 
 - **Same finding** means the same finding id (`review.py:_make_rec_id`). No new
   matcher.
-- Matching is between adjacent counted results. When the preceding counted result is incomplete or budget-limited it can establish neither a resolved nor a new finding, so both counts read unavailable (not zero) against it.
-- A finding declined in an earlier report that is still on disk stays closed when the same id returns, from that report's saved evidence time forward (not display order, so an audit-only replay of an older final is not closed by a later decline). A decline whose report a later final replaced is not recovered and reads open.
+- Matching is between adjacent counted results. When either result in an adjacent comparison is incomplete or budget-limited, the comparison can establish neither a resolved nor a new finding (an absent ID may be a sampling gap), so both counts read unavailable (not zero) for it.
+- A finding declined in an earlier report that is still on disk stays closed when the same id returns, from that report's creation time forward (not display order). No decision time is stored and none is added, so a decline recorded later on an earlier report also covers rows created after that report, including an older final replayed by an audit-only run. A decline whose report a later final replaced is not recovered; the invocation that replaces it still counts the decline (its history was loaded first) and the next one reads the ID open.
 - `recurring`: one blocking finding, by the stage's own bar
   (`convergence.is_blocking_finding`), is open in each of the last three counted
   results. It ranks after `converged` and before `too-early`.
@@ -155,7 +155,7 @@ See the `steps:` block in the frontmatter.
 ## Risks
 
 - A finding given a new id reads as new, and a model can reuse an id for a different finding, so `recurring` can under- or over-report.
-- A decline lives in a saved report; if a later final replaces that report the decline is forgotten and the finding reads open.
+- A decline lives in a saved report; if a later final replaces that report the decline is forgotten from the next invocation on and the finding reads open. Declines carry no decision time, so one added later to an earlier report also covers later rows.
 
 ## Testing
 
