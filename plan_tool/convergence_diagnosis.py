@@ -10,8 +10,8 @@ import difflib
 import json
 import re
 import stat
-from collections import Counter
-from dataclasses import dataclass
+from collections import Counter, deque
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from types import MappingProxyType
@@ -745,6 +745,7 @@ class AuditTrendEvidence:
     qualification: Mapping[str, object] | None
     findings: Sequence[Recommendation] | None
     annotations: Mapping[str, Annotation]
+    replay_position: tuple[datetime | None, str] | None = None
 
     @classmethod
     def from_saved_final(cls, review: SavedReview) -> AuditTrendEvidence:
@@ -755,6 +756,7 @@ class AuditTrendEvidence:
             qualification=review.qualified_result,
             findings=review.recommendations,
             annotations=review.annotations,
+            replay_position=_audit_trend_position(review),
         )
 
 
@@ -765,6 +767,9 @@ class AuditTrendRow:
     counted: bool
     incomplete: bool
     budget_limited: bool
+    new_count: int | None = None
+    recurring_count: int | None = None
+    resolved_count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -806,6 +811,10 @@ def load_audit_trend_history(plan_path: Path) -> AuditTrendHistory:
     finals.sort(key=lambda item: (item[0], item[1]))
     availability = "partial" if partial else ("available" if finals else "empty")
     return AuditTrendHistory(tuple(review for _, _, review in finals), availability)
+
+
+def _audit_trend_position(review: SavedReview) -> tuple[datetime | None, str]:
+    return _parse_saved_created_at(review.created_at), review.path.name if review.path else ""
 
 
 def _audit_trend_revision(evidence: AuditTrendEvidence) -> tuple[str, str] | None:
@@ -863,6 +872,54 @@ def _audit_trend_row(
     return AuditTrendRow(revision, counts, counted, incomplete, budget_limited)
 
 
+def _derive_audit_trend_changes(
+    results: Iterable[tuple[AuditTrendEvidence, AuditTrendRow]],
+) -> tuple[tuple[AuditTrendRow, ...], bool]:
+    rows = []
+    blocking_window: deque[set[str]] = deque(maxlen=3)
+    baseline_found = False
+    previous_ids: set[str] | None = None
+    previous_complete = False
+    for evidence, row in results:
+        if row.counted:
+            open_ids = None
+            blocking_ids = set()
+            if (
+                row.severity_counts is not None
+                and evidence.findings is not None
+                and evidence.stage is not None
+            ):
+                open_findings = [
+                    rec for rec in evidence.findings
+                    if not _is_resolved_in_run(evidence.annotations.get(rec.id))
+                ]
+                open_ids = {rec.id for rec in open_findings}
+                blocking_ids = {
+                    rec.id for rec in open_findings
+                    if is_blocking_finding(
+                        rec, stage=evidence.stage, classify_domain=classify_finding_domain,
+                    )
+                }
+                if not baseline_found:
+                    previous_ids = set()
+                    previous_complete = True
+                    baseline_found = True
+                if previous_ids is not None:
+                    complete = previous_complete and not row.incomplete
+                    row = replace(
+                        row,
+                        new_count=len(open_ids - previous_ids) if complete else None,
+                        recurring_count=len(open_ids & previous_ids),
+                        resolved_count=len(previous_ids - open_ids) if complete else None,
+                    )
+            previous_ids = open_ids
+            previous_complete = not row.incomplete
+            blocking_window.append(blocking_ids)
+        rows.append(row)
+    recurring = len(blocking_window) == 3 and bool(set.intersection(*blocking_window))
+    return tuple(rows), recurring
+
+
 def build_audit_trend(
     history: AuditTrendHistory,
     current: AuditTrendEvidence,
@@ -874,6 +931,7 @@ def build_audit_trend(
     current_revision = _audit_trend_revision(current)
     current_row = _audit_trend_row(current, current_revision, fresh=live_revision_current)
     retained: dict[tuple[str, str], AuditTrendEvidence] = {}
+    before_replay: dict[tuple[str, str], AuditTrendEvidence] = {}
     availability = "unavailable"
     if current_revision is not None:
         for review in history.finals:
@@ -884,17 +942,42 @@ def build_audit_trend(
             if revision is not None and revision != current_revision:
                 retained.pop(revision, None)
                 retained[revision] = evidence
+                if (
+                    current.replay_position is not None
+                    and current.replay_position[0] is not None
+                    and evidence.replay_position is not None
+                    and evidence.replay_position[0] is not None
+                    and evidence.replay_position < current.replay_position
+                ):
+                    before_replay.pop(revision, None)
+                    before_replay[revision] = evidence
         availability = history.availability
         if availability == "available" and not retained:
             availability = "empty"
 
-    rows = tuple(
-        _audit_trend_row(evidence, revision, fresh=True)
-        for revision, evidence in retained.items()
-    ) + (current_row,)
+    def prior_results(selected: Mapping[tuple[str, str], AuditTrendEvidence]):
+        return tuple(
+            (evidence, _audit_trend_row(evidence, revision, fresh=True))
+            for revision, evidence in selected.items()
+        )
+
+    current_result = (current, current_row)
+    if current.replay_position is None:
+        rows, recurring = _derive_audit_trend_changes(prior_results(retained) + (current_result,))
+    else:
+        prior_rows, _ = _derive_audit_trend_changes(prior_results(retained))
+        recurring = False
+        if current.replay_position[0] is not None:
+            replay_rows, recurring = _derive_audit_trend_changes(
+                prior_results(before_replay) + (current_result,)
+            )
+            current_row = replay_rows[-1]
+        rows = prior_rows + (current_row,)
     counted_revisions = sum(row.counted for row in rows)
     if current_headline in {"clean", "advisory-only"}:
         outlook = "converged"
+    elif recurring:
+        outlook = "recurring"
     elif counted_revisions < 3:
         outlook = "too-early"
     else:

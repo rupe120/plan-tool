@@ -3854,6 +3854,9 @@ def test_saved_final_qualification_counts_third_revision_despite_coverage_diagno
         assert row.revision[0] == "B"
         assert row.counted and row.incomplete
         assert row.severity_counts == (None if coverage is None else {})
+        assert (row.new_count, row.recurring_count, row.resolved_count) == (
+            None, None if coverage is None else 0, None,
+        )
         assert trend.counted_revisions == 3
         assert trend.outlook == "open"
 
@@ -3951,3 +3954,142 @@ def test_unprintable_saved_digest_does_not_enter_trend_rows(tmp_path):
     trend = _trend(tmp_path, _trend_evidence("B"))
     assert trend.counted_revisions == 1
     assert [row.revision[0] for row in trend.rows] == ["B"]
+
+
+def _trend_changes(trend):
+    return [(row.new_count, row.recurring_count, row.resolved_count) for row in trend.rows]
+
+
+@pytest.mark.parametrize("headline, outlook", [
+    ("awaiting-human-action", "recurring"),
+    ("clean", "converged"),
+    ("advisory-only", "converged"),
+])
+def test_three_counted_revisions_report_recurring_and_resolved_ids(tmp_path, headline, outlook):
+    a, b = (_correctness_rec(name) for name in "ab")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[a]))
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=[a, b]))
+    current = _trend_evidence("C", findings=[a, b], annotations={"b": Annotation(status="applied")})
+
+    trend = _trend(tmp_path, current, headline=headline)
+    assert _trend_changes(trend) == [(1, 0, 0), (1, 1, 0), (0, 1, 1)]
+    assert trend.counted_revisions == 3
+    assert trend.outlook == outlook
+
+
+def test_equal_severity_totals_with_different_ids_report_turnover(tmp_path):
+    for day, digest in enumerate("AB", 1):
+        _save_trend(tmp_path, day, _trend_evidence(digest, findings=[_correctness_rec(digest)]))
+    trend = _trend(tmp_path, _trend_evidence("C", findings=[_correctness_rec("C")]))
+
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}] * 3
+    assert _trend_changes(trend) == [(1, 0, 0), (1, 0, 1), (1, 0, 1)]
+    assert trend.outlook == "open"
+
+
+def test_change_counts_deduplicate_ids_and_use_owning_result_dispositions(tmp_path):
+    final = _trend_findings_with_dispositions()
+    findings = final["findings"]
+    _save_trend(tmp_path, 1, _trend_evidence(findings=findings[:4] * 2))
+    current = _trend_evidence("B", findings=findings * 2, annotations=final["annotations"])
+
+    assert _trend_changes(_trend(tmp_path, current)) == [(4, 0, 0), (2, 2, 2)]
+
+
+@pytest.mark.parametrize("stage, source, paths, outlook", [
+    (STAGE_DETAIL, "plan-completeness", ["plan_tool/review.py"] * 3, "recurring"),
+    (STAGE_BARE, "plan-completeness", ["plan_tool/review.py"] * 3, "open"),
+    (STAGE_DETAIL, "plan-completeness", ["docs/guide.md"] * 3, "open"),
+    (STAGE_BARE, "plan-correctness", ["plan_tool/review.py"] * 3, "recurring"),
+    (STAGE_DETAIL, "plan-completeness",
+     ["plan_tool/review.py", "docs/guide.md", "plan_tool/review.py"], "open"),
+])
+def test_recurring_outlook_uses_the_stage_blocking_bar_on_every_result(
+    tmp_path, stage, source, paths, outlook
+):
+    results = [
+        _trend_evidence(digest, stage=stage, findings=[
+            replace(_completeness_rec("shared"), source=source, body=f"See `{path}`."),
+        ])
+        for digest, path in zip("ABC", paths, strict=True)
+    ]
+    for day, evidence in enumerate(results[:2], 1):
+        _save_trend(tmp_path, day, evidence)
+    trend = _trend(tmp_path, results[-1])
+
+    assert trend.rows[-1].recurring_count == 1
+    assert trend.outlook == outlook
+
+
+@pytest.mark.parametrize("untimed", [False, True])
+def test_replay_of_an_older_final_compares_only_through_its_own_position(tmp_path, untimed):
+    a, b = (_correctness_rec(name) for name in "ab")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[a, b]))
+    selected = _save_trend(tmp_path, 2, _trend_evidence("B", findings=[a]))
+    _save_trend(tmp_path, 3, _trend_evidence("C", findings=[a]))
+    _save_trend(tmp_path, 4, _trend_evidence(findings=[a]))
+    if untimed:
+        _rewrite_role_payload(selected, created_at="invalid")
+
+    trend = _trend(tmp_path, AuditTrendEvidence.from_saved_final(load_review(selected)))
+    assert [row.revision[0] for row in trend.rows] == ["C", "A", "B"]
+    assert trend.counted_revisions == 3
+    assert trend.outlook == "open"
+    assert _trend_changes(trend)[-1] == ((None, None, None) if untimed else (0, 1, 1))
+
+
+@pytest.mark.parametrize("incomplete_index", [0, 1, 2])
+def test_incomplete_counted_endpoint_preserves_only_observed_recurrence(
+    tmp_path, incomplete_index
+):
+    a, b = (_correctness_rec(name) for name in "ab")
+    results = [
+        _trend_evidence("A", findings=[a]),
+        _trend_evidence("B", findings=[a, b]),
+        _trend_evidence("C", findings=[a]),
+    ]
+    results[incomplete_index] = replace(
+        results[incomplete_index],
+        coverage=_trend_coverage(
+            failed_or_malformed_pass_count=1, early_stop_reason="plan-quota", cap=2, passes_used=2,
+        ),
+    )
+    _save_trend(tmp_path, 1, results[0])
+    _save_trend(tmp_path, 2, results[1])
+    trend = _trend(tmp_path, results[2])
+
+    expected = [(1, 0, 0), (1, 1, 0), (0, 1, 1)]
+    for index in (incomplete_index, incomplete_index + 1):
+        if index < 3:
+            expected[index] = (None, expected[index][1], None)
+    assert _trend_changes(trend) == expected
+    assert trend.counted_revisions == 3
+    assert trend.outlook == "recurring"
+
+
+def test_missing_findings_do_not_supply_a_baseline_or_bridge_counted_rows(tmp_path):
+    blocker = _correctness_rec("shared")
+    for day, digest in enumerate("ABC", 1):
+        coverage = _trend_coverage() if digest == "B" else None
+        evidence = _trend_evidence(digest, findings=[blocker])
+        _save_trend(tmp_path, day, replace(evidence, coverage=coverage))
+    trend = _trend(tmp_path, _trend_evidence("D", findings=[blocker]))
+
+    unavailable = (None, None, None)
+    assert _trend_changes(trend) == [unavailable, (1, 0, 0), unavailable, unavailable]
+    assert trend.counted_revisions == 4
+    assert trend.outlook == "open"
+
+
+def test_changes_compare_adjacent_counted_rows_across_uncounted_budget_limit(tmp_path):
+    a, b = (_correctness_rec(name) for name in "ab")
+    _save_trend(tmp_path, 1, _trend_evidence(findings=[a, b]))
+    budget = _trend_evidence("B", qualified="unconfirmed")
+    coverage = _trend_coverage(budget_limited=True, cap=2, passes_used=2)
+    _save_trend(tmp_path, 2, replace(budget, coverage=coverage))
+    trend = _trend(tmp_path, _trend_evidence("C", findings=[a]))
+
+    assert [row.revision[0] for row in trend.rows] == ["A", "B", "C"]
+    assert _trend_changes(trend) == [(2, 0, 0), (None, None, None), (0, 1, 1)]
+    assert trend.rows[1].budget_limited
+    assert trend.counted_revisions == 2
