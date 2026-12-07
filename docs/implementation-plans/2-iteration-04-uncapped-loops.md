@@ -135,7 +135,7 @@ steps:
   - 3
   - 4
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/05-make-new-budget-default-create-detail.md
-  status: current
+  status: done
   description: Make the new budget the default for create, detail --iterate, completeness-audit
     --iterate, split, and merge at their existing CLI budget boundaries. Update both
     argument parent groups to explain the optional cap and the lowest-count stall
@@ -171,6 +171,7 @@ steps:
     5: Provides the final parser defaults and help text used to regenerate the reference
       pages.
   detail: docs/implementation-plans/plan-details/iteration-04-uncapped-loops/06-update-live-guides-regenerate-five-cli.md
+  status: current
   description: Update the live guides and regenerate the five CLI reference pages
     from argparse. Explain the absent default cap, no complexity scaling, the two-round
     lowest-count stall rule, and the loss of that guarantee with --max-stall-rounds
