@@ -101,6 +101,7 @@ steps:
   - 3
   depends_on_notes:
     3: The shipped text and JSON output supply the examples and field names.
+  detail: docs/implementation-plans/plan-details/iteration-05-recurring-findings/04-update-audit-how-text-example-outlook.md
   description: Update the audit how-to's text example, outlook table, and JSON field
     reference to match the shipped output. Explain exact-ID matching, adjacent counted
     revisions, unavailable comparisons, the incomplete and budget-limited resolution
