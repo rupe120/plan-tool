@@ -16140,7 +16140,7 @@ class TestMergeBridge:
         )
         assert res.outcome == "invalid"
         assert res.merge_result is None
-        assert res.apply_error is None
+        assert res.apply_error == "fold blew up before any write"
         assert plan_path.read_text(encoding="utf-8") == before
 
     def test_merge_bridge_os_error_after_fold_stays_applied(
@@ -17525,3 +17525,20 @@ def test_a_failed_merge_write_puts_the_retired_body_back(
         merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
 
     assert (folder / "02-build-core.md").is_file()
+
+
+def test_the_merge_bridge_keeps_the_reason_a_merge_refused(tmp_path: Path) -> None:
+    # The review walk prints this; a generic "can't be folded" would send the
+    # operator to the step set instead of the folder that needs repair.
+    from plan_tool.detail import merge_bridge
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    (folder / "archive").write_text("a file where the archive folder goes\n")
+
+    result = merge_bridge(
+        plan_path, merge_ids=[2, 3], repo_root=tmp_path, allow_merge=True, yes=True,
+    )
+
+    assert result.outcome == "invalid"
+    assert "could not archive" in (result.apply_error or "")

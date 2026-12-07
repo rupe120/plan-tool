@@ -818,6 +818,20 @@ Durable re-open conditions for retired items are recorded in
 - **Scope for follow-up:** list the `_split_target_bodies` result in the preview.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
+### A failed merge write leaves downstream files renamed, and a shared body is taken over
+
+- **Symptom:** two gaps found by code review, read from the code. (1)
+  `_migrate_downstream_details_after_merge` renames downstream detail files before
+  `write_plan`, and nothing undoes it when the write fails, so the unchanged plan
+  points at a missing file (split journals these renames; `merge_bridge` also
+  reports "nothing mutated"). (2) When another step names the merged step's
+  canonical path, the file is left in place, but `merge --no-detail` followed by
+  `detail` adopts it, and a normal merge archives it and writes the merged body
+  there, so the other step reads the wrong body. Needs a hand-set shared pointer.
+- **Scope for follow-up:** journal the merge renames as split does; refuse a merge
+  whose survivor path another step names.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step

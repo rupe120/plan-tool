@@ -1424,6 +1424,8 @@ def _build_review_action_fn(
                 f"restructure via re-plan instead"
             )
         # invalid
+        if result.apply_error:  # the merge itself refused; say why, not a guess
+            return f"merge not applied for steps {ids_str}: {result.apply_error}"
         return (
             f"merge invalid for steps {ids_str}: the requested set can't be "
             f"folded (need >=2 pending, canonically-numbered, uniform-scope "

@@ -6677,8 +6677,11 @@ def merge_steps(
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
     except Exception:
         for body, archived in retired:
-            if not body.exists():
-                archived.rename(body)
+            try:
+                if not body.exists():
+                    archived.rename(body)
+            except OSError as exc:  # keep the original failure; say where the body is
+                warn(f"could not restore {body} ({exc}); it is at {archived}")
         raise
     _discard_detail_checkpoints(plan_path, repo_root, [step.id for step in member_steps])
     for _body, archived in retired:
@@ -6742,6 +6745,8 @@ class MergeBridgeResult:
         the plan is folded-but-unauthored (complete it with ``plan-tool
         detail``); the outcome stays ``"applied"`` because the structural fold
         (which renumbers step ids) did land and callers must treat it as such.
+      - ``"invalid"`` carries ``apply_error`` too when the merge itself refused
+        before writing.
       - ``"recommended"`` — the merge is valid and safe but not actuated
         (``allow_merge=False`` or a declined / non-TTY confirm); ``merge_result``
         is the dry-run preview so a caller can render what the merge *would* do.
@@ -6908,7 +6913,9 @@ def merge_bridge(
                 apply_error=str(exc),
             )
         if isinstance(exc, DetailError):
-            return MergeBridgeResult(outcome="invalid", requested_ids=requested)
+            return MergeBridgeResult(
+                outcome="invalid", requested_ids=requested, apply_error=str(exc)
+            )
         raise  # pre-write OSError: genuine infra failure, nothing mutated
     return MergeBridgeResult(
         outcome="applied", requested_ids=requested, merge_result=result
