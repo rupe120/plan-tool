@@ -3512,7 +3512,9 @@ Fix in this order:
 2. **Retry with the budget that matches the reported stop** if the loop is
    close to convergence. For `max_iterations`, raise the explicit round cap.
    For `deadline_exceeded`, raise `--iteration-budget`. For
-   `time_budget_exceeded`, raise `--time-budget`. Check the printed hint
+   `time_budget_exceeded`, raise `--time-budget`. A `detail` or
+   `completeness-audit` retry also needs `--iterate`, and `detail` needs
+   `--force` to rewrite a written body. Check the printed hint
    against the saved plan, checkout, step selection, and any intended
    replacements before using it. A `create` retry starts authoring and can
    offer to archive the published plan. See the [shared stop reasons](docs/ITERATION.md#how-the-loop-terminates).

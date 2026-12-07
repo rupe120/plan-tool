@@ -90,7 +90,7 @@ These defaults apply to enabled repair loops in `create`, `detail --iterate`,
 
 | Flag | Default | Source | Effect |
 | --- | --- | --- | --- |
-| `--iterate` / `--no-iterate` | `create`: `--iterate` (on). `detail`, `completeness-audit`: `--no-iterate` (off). | `BooleanOptionalAction` + per-subparser `default=True` on `create`, `default=False` on `detail` | Master switch. Off ⇒ `IterativeBudget(enabled=False)` ⇒ `should_continue` short-circuits with `"disabled"` on the first call. |
+| `--iterate` / `--no-iterate` | `create`, `split`, `merge`: `--iterate` (on). `detail`, `completeness-audit`: `--no-iterate` (off). | `BooleanOptionalAction` + per-subparser `default=True` on `create`, `default=False` on `detail` | Master switch. Off ⇒ `IterativeBudget(enabled=False)` ⇒ `should_continue` short-circuits with `"disabled"` on the first call. |
 | `--max-iterations N` | No round cap | `_resolve_iterative_budget` | Set a positive cap on completed rounds per repair loop after its initial scan. |
 | `--iteration-budget SECONDS` | `1800` | `convergence.DEFAULT_ITERATION_BUDGET_SECONDS` | Debounced no-progress deadline: fires only after SECONDS pass with zero forward progress. It resets on every round and every `apply_finding` call, so a single 15-20+ minute claude call never trips it — this is not a cap on total loop wall-clock (see `--time-budget` for that). |
 | `--time-budget SECONDS` | Off (`0`) unless set through `PLAN_TOOL_TIME_BUDGET` | `convergence.IterativeBudget.hard_budget_seconds` | Stop at a round boundary once elapsed time reaches SECONDS, even if the count is improving. An in-flight model call can finish after the requested time. See [Headless](#headless) for budget scope. |

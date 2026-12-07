@@ -3862,7 +3862,7 @@ def _converge_run_grade_step_detail(
     # --- iteration loop ---------------------------------------
     # Tighten the just-written detail body by feeding it through
     # detail-quality + apply_finding until convergence or budget
-    # exhaustion. No-op when the effective step budget is disabled.
+    # exhaustion. No-op when the supplied budget is disabled.
     #
     # Apply-finding edits the detail file in place via the
     # launcher's snapshot+diff path; iteration N+1's review runs

@@ -29,16 +29,11 @@ if TYPE_CHECKING:
     from plan_tool.review import Recommendation
 
 
-# Default ceiling on per-loop claude-invocation rounds. The 2x case
-# (``cmd_detail`` / ``cmd_run`` reconcile cost ~2 claude calls per
-# iteration — audit + apply — and ``cmd_completeness`` is 2x since the
-# plan-audit pass landed) gets ~1.5 effective convergence rounds at
-# max=3; the 1x case (``cmd_create``) gets 3 rounds. This trades the
-# extra headroom of the old max=5 for lower token/wall-clock cost,
-# since most loops converge or stall well before the cap anyway.
-#
-# Operators wanting more headroom can pass ``--max-iterations N`` to
-# override per-invocation.
+# Round ceiling for the reconcile loops and for direct ``IterativeBudget``
+# construction; also the floor ``larger_max_iterations`` raises a hint above.
+# ``create``, ``detail``, ``completeness-audit``, ``split`` and ``merge`` have no
+# default round cap: the stall rule ends them, and ``--max-iterations N`` adds an
+# opt-in cap.
 DEFAULT_MAX_ITERATIONS = 3
 
 DEFAULT_ITERATION_BUDGET_SECONDS = 1800
@@ -370,10 +365,11 @@ class IterativeBudget:
     fire and the loop burns to ``max_iterations``. This counts rounds
     where the open-finding *count* did not strictly shrink and stops
     once that streak hits the threshold, regardless of whether the IDs
-    line up. ``0`` disables the check (legacy behavior); the default
-    ``2`` means "two consecutive rounds with no net progress -> stop".
-    ``track_lowest_open_count`` compares against the lowest count since the
-    initial scan instead of comparing against the previous round.
+    line up. ``0`` disables the check; the default ``2`` means "two
+    consecutive rounds with no net progress -> stop". By default a round
+    makes progress only when the count falls below the previous round's;
+    ``track_lowest_open_count`` (the uncapped loops) requires a new lowest
+    count since the initial scan, which also guarantees termination.
     """
 
     max_iterations: int | None = DEFAULT_MAX_ITERATIONS
@@ -524,8 +520,10 @@ def should_continue(
         check. Fires only after the first iteration so a round-0 plan
         with only advisory findings still gets one apply pass.
       - ``"marginal"`` -- is_marginal(state) is True
-      - ``"no_progress"`` -- the open-finding count failed to strictly
-        shrink for ``budget.max_stall_rounds`` consecutive rounds
+      - ``"no_progress"`` -- the open-finding count made no progress (it
+        failed to fall below the previous round's, or below its lowest since
+        the initial scan when ``track_lowest_open_count`` is set) for
+        ``budget.max_stall_rounds`` consecutive rounds
         (``record_iteration`` maintains ``state.stall_rounds``). This is
         the ID-agnostic backstop for the case ``is_marginal`` /
         ``"converged"`` can't catch: a subjective claude audit that
