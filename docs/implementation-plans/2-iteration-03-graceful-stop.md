@@ -99,7 +99,7 @@ steps:
   - 1
   - 2
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/04-use-one-request-whole-iterative-audit.md
-  status: current
+  status: done
   description: Use one request for the whole iterative audit, standalone or supplied
     by a parent authoring command. The sampler checks between passes; a request finishes
     the current pass, saves it, retains a resumable checkpoint, and returns without
@@ -129,6 +129,7 @@ steps:
   - 2
   - 4
   detail: docs/implementation-plans/plan-details/iteration-03-graceful-stop/05-make-detail-iterate-detail-only-its.md
+  status: current
   description: Make detail --iterate, and --detail-only with its iterative tail, stop
     the whole batch at a round or step boundary. The active body's write, pointer
     update, checkpoint bookkeeping and per-step commit complete; pointer adoption
