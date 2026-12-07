@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import dataclasses
 import json
 from pathlib import Path
 from typing import Callable, Optional
@@ -4140,8 +4141,59 @@ class TestApplySkipDowngradesAnnotation:
         ann = reloaded.annotations["step8-file-check-abc"]
         assert ann.status == "skip"
         assert ann.note == "path is wrong; nothing moved"
-        # A user/handler decline is not a drift halt.
-        assert ann.halt_reason == ""
+        # No edit landed and nobody declined the finding: not a decline, so the
+        # audit trend keeps it open.
+        assert ann.halt_reason == "not-applied"
+
+    def test_an_apply_all_step_that_lands_nothing_is_also_not_a_decline(
+        self, tmp_path: Path
+    ) -> None:
+        # The apply-all path records its own annotation; it must not turn an
+        # apply that landed nothing into a deliberate decline either.
+        from plan_tool.review_walk import WalkState
+
+        saved = _make_saved_review(tmp_path, self._fc_rec())
+        out_fn, _ = _capture_output()
+        state = WalkState()
+        state.yes_to_all = True
+
+        def handler(rec):
+            state.apply_skip = True
+            return "apply-finding BLOCKED: cannot edit"
+
+        walk_recommendations(
+            saved, input_fn=_queue_input([]), output_fn=out_fn,
+            action_fn=handler, state=state,
+        )
+        ann = load_review(saved.path).annotations["step8-file-check-abc"]
+        assert (ann.status, ann.halt_reason) == ("skip", "not-applied")
+
+    def test_apply_all_does_not_carry_one_findings_outcome_onto_the_next(
+        self, tmp_path: Path
+    ) -> None:
+        # A finding with no handler follows one whose apply landed nothing; it was
+        # never offered an apply, so it must not inherit `not-applied`.
+        from plan_tool.review_walk import WalkState
+
+        first = self._fc_rec()
+        second = dataclasses.replace(
+            first, id="plan-correctness-xyz", source="plan-correctness", file_path=None,
+        )
+        saved = _make_saved_review(tmp_path, first, second)
+        out_fn, _ = _capture_output()
+        state = WalkState()
+        state.yes_to_all = True
+
+        def handler(rec):
+            state.apply_skip = True
+            return "apply-finding BLOCKED"
+
+        walk_recommendations(
+            saved, input_fn=_queue_input([]), output_fn=out_fn,
+            action_fn=handler, state=state,
+        )
+        ann = load_review(saved.path).annotations["plan-correctness-xyz"]
+        assert ann.halt_reason != "not-applied", ann
 
     def test_pre_apply_drift_halt_records_drift_halt_reason(
         self, tmp_path: Path

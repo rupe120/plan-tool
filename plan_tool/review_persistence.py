@@ -798,6 +798,10 @@ def compute_plan_fingerprint(plan_path: Path) -> str:
     return h.hexdigest()
 
 
+# An apply was offered and no edit landed; not a decline (see Annotation).
+HALT_REASON_NOT_APPLIED = "not-applied"
+
+
 @dataclass(frozen=True)
 class Annotation:
     """One user mark on a recommendation, recorded during a walk.
@@ -817,9 +821,10 @@ class Annotation:
     as resolved. For carry-forward it reads as unresolved/open.
 
     ``halt_reason`` disambiguates *why* a ``"skip"`` was recorded:
-    ``""`` (default) means the user declined the rec, while
-    ``"drift"`` means a pre-apply drift halt skipped it for safety (no
-    apply landed, no choice was made). Downstream tooling reading a
+    ``""`` (default) means the user declined the rec; ``"drift"`` means a
+    pre-apply drift halt skipped it for safety; ``"not-applied"`` means an
+    apply was attempted or offered and no edit landed (blocked, empty diff,
+    reverted, escalated, a wrong path). Only ``""`` is a decline. Downstream tooling reading a
     saved review can tell a deliberate decline from a safety skip
     instead of seeing both as plain ``"skip"``.
     """

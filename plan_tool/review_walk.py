@@ -51,6 +51,7 @@ from plan_tool.review import (
     severity_label,
 )
 from plan_tool.review_persistence import (
+    HALT_REASON_NOT_APPLIED,
     Annotation,
     SavedReview,
     update_annotation,
@@ -820,11 +821,13 @@ def _auto_apply(
     """
     output_fn("  (apply-all) auto-applying")
     msg: Optional[str] = None
+    # Reset for every finding, dispatchable or not: a previous one's outcome
+    # must not decide this one's mark.
+    state.apply_skip = False
+    state.apply_failed = False
     if action_fn is not None and is_dispatchable(
         rec, extra_apply_sources=extra_apply_sources
     ):
-        state.apply_skip = False
-        state.apply_failed = False
         try:
             msg = action_fn(rec)
         except (DetailFormatError, UnsupportedPlanFormatVersionError):
@@ -847,7 +850,9 @@ def _auto_apply(
     # file-check create/fix prompt when the path is wrong). No edit
     # landed, so record skip rather than a misleading "applied".
     if state.apply_skip:
-        return Annotation(status="skip", note=note)
+        return Annotation(
+            status="skip", note=note, halt_reason=HALT_REASON_NOT_APPLIED
+        )
     # when action_fn signaled halt because the apply
     # was SKIPPED (pre-apply drift -- no claude tokens spent, no
     # edits landed), persist the rec as "skip" not "applied". The
@@ -1079,7 +1084,9 @@ def _prompt_for_annotation(
                 # (file-check create/fix "path is wrong" branch): no
                 # edit landed, so record skip.
                 if state.apply_skip:
-                    return Annotation(status="skip", note=note)
+                    return Annotation(
+                        status="skip", note=note, halt_reason=HALT_REASON_NOT_APPLIED
+                    )
                 # pre-apply drift halt → "skip" status
                 # (no apply landed). Post-apply drift halt or normal
                 # apply → "applied" status. Same logic as ``_auto_apply``.

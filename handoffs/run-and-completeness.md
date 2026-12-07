@@ -1185,5 +1185,3 @@ Open follow-ups, all filed in `BUG_BACKLOG.md` and none blocking:
 
 - Create's collision scan and artifact classification, and the git eligibility check,
   treat unreadable entries as absent.
-- A walk step that could not apply a finding is recorded as a decline, so the audit
-  trend reads it closed.

@@ -736,22 +736,6 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** `run-reconcile` reports `20261207-031939` through
   `20261207-032637` in the graceful-stop plan details.
 
-### A walk step that could not apply a finding is recorded as a decline
-
-- **Symptom:** `reconcile-plan-walk` records `Annotation(status="skip")` with an
-  empty `halt_reason` both when an operator declines a finding and when a handler
-  downgrades an apply that did not land (BLOCKED or NOT-APPLICABLE, an empty diff, a
-  reverted parse-broken edit, a structural escalation, a missing or stale
-  data-contract payload; `review_walk.py` `state.apply_skip`). `_is_decline_close`
-  reads both as a deliberate decline. Since the audit trend carries a decline
-  forward, such a finding reads closed in every later row and `recurring` cannot
-  fire for it, though the audit still blocks on it. Found by code review of the
-  recurring-findings branch, read from the code; not run.
-- **Scope for follow-up:** decide how the walk records a downgraded apply (for
-  example a non-empty `halt_reason` or a distinct status), check every reader of
-  the field and `DATA_CONTRACT.md`, and test a downgraded apply against the trend.
-- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
-
 ### Branch-switch failure handling trusts Git's text and exit code
 
 - **Symptom:** several places read a switch's outcome from something other than where
@@ -790,6 +774,19 @@ Durable re-open conditions for retired items are recorded in
   there, so the other step reads the wrong body. Needs a hand-set shared pointer.
 - **Scope for follow-up:** journal the merge renames as split does; refuse a merge
   whose survivor path another step names.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+### Some review-walk dispatches mark a finding by the wrong outcome
+
+- **Symptom:** three cases found by code review, read from the code. A nested
+  detail-reconcile walk shares `WalkState`, so the outer finding is marked by the
+  last sub-finding's `apply_skip` / `apply_failed`. Failed or no-op `detail` and
+  `detail-reconcile` dispatches (`review_actions.py`), including the non-TTY "NOT
+  applied" branch, set neither flag and are recorded `applied`. A
+  `BLOCKED-STRUCTURAL` split that did land would be recorded `not-applied` (no
+  CLI caller passes `allow_split` today).
+- **Scope for follow-up:** set the flags from what actually landed on each branch,
+  and test each against the recorded annotation.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
 ## RISK

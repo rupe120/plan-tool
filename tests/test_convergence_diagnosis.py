@@ -4263,3 +4263,19 @@ def test_changes_compare_adjacent_counted_rows_across_uncounted_budget_limit(tmp
     assert _trend_changes(trend) == [(2, 0, 0), (None, None, None), (0, 1, 1)]
     assert trend.rows[1].budget_limited
     assert trend.counted_revisions == 2
+
+
+def test_an_apply_that_never_landed_stays_open_for_recurrence(tmp_path):
+    # Recorded as `not-applied`, not as a decline: the finding is still real, so
+    # three results that report it read recurring.
+    finding = _correctness_rec("blocked")
+    _save_trend(tmp_path, 1, _trend_evidence(
+        findings=[finding],
+        annotations={finding.id: Annotation(status="skip", halt_reason="not-applied")},
+    ))
+    _save_trend(tmp_path, 2, _trend_evidence("B", findings=[finding]))
+
+    trend = _trend(tmp_path, _trend_evidence("C", findings=[finding]))
+
+    assert [row.severity_counts for row in trend.rows] == [{"medium": 1}] * 3
+    assert trend.outlook == "recurring"
