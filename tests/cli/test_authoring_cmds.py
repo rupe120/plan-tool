@@ -7513,3 +7513,43 @@ def test_detail_stop_before_the_tail_is_recorded_in_the_run_log(
         "stop_requested" in str(call.get("stop_reason", "")) + str(call.get("result", ""))
         for call in ended
     ), ended
+
+
+def test_a_refused_branch_restore_is_reported_and_the_binding_is_still_cleared(
+    tmp_path, capsys,
+):
+    import subprocess
+    from types import SimpleNamespace
+
+    from plan_tool.branch_binding import get_binding, set_binding
+    from plan_tool.cli import authoring
+    from plan_tool.cli.gitcommit import current_branch
+
+    def git(*args):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=tmp_path, check=True, capture_output=True,
+        )
+
+    git("init", "-q")
+    (tmp_path / "notes.txt").write_text("tracked\n")
+    git("add", "notes.txt")
+    git("commit", "-qm", "track notes")
+    git("branch", "keep")
+    git("rm", "-q", "notes.txt")
+    (tmp_path / ".gitignore").write_text("notes.txt\n")
+    git("add", ".gitignore")
+    git("commit", "-qm", "ignore notes")
+    notes = tmp_path / "notes.txt"
+    notes.write_text("only copy\n")
+    here = current_branch(tmp_path)
+    set_binding(tmp_path, "demo", here)
+    args = SimpleNamespace(_branch_collision_rollback=("keep", "demo", here))
+
+    authoring._rollback_branch_collision(args, tmp_path)
+
+    err = capsys.readouterr().err
+    assert f"could not restore branch keep; now on {here}" in err
+    assert "restored branch keep" not in err.replace("could not restore branch keep", "")
+    assert get_binding(tmp_path, "demo") is None
+    assert notes.read_text() == "only copy\n"

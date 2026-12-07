@@ -647,12 +647,24 @@ def checkout_existing_branch(repo_root: Path, name: str) -> "tuple[int, str]":
     return proc.returncode, proc.stderr.strip()
 
 
-def restore_branch(repo_root: Path, name: str) -> str:
-    """Best-effort switch back to ``name``; the phrase says whether it happened."""
+def restore_branch(repo_root: Path, name: "str | None") -> str:
+    """Best-effort return to ``name``; the phrase says where HEAD ended up.
+
+    Git's own output goes last, so a multi-line refusal never splits a sentence.
+    """
+    here = current_branch(repo_root)
+    if name is None:
+        return (
+            "no starting branch to restore (HEAD was detached); "
+            f"now on {here or 'a detached HEAD'}"
+        )
+    if here == name:
+        return f"still on branch {name}"
     rc, tail = checkout_existing_branch(repo_root, name)
-    if rc == 0:
-        return f"restored branch {name}"
-    return f"could not restore branch {name}: {tail}"
+    now = current_branch(repo_root)
+    if now == name:  # a failing post-checkout hook exits non-zero after HEAD moved
+        return f"restored branch {name}" + (f" (git reported: {tail})" if rc else "")
+    return f"could not restore branch {name}; now on {now or 'a detached HEAD'}: {tail}"
 
 
 @dataclass(frozen=True)

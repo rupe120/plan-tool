@@ -515,11 +515,7 @@ def cmd_attach_branch(args: argparse.Namespace) -> int:
         # The ``elif`` create can fail after its switch already moved off
         # ``invocation``; best-effort-restore so the developer is never
         # stranded on the colliding branch. No binding persisted.
-        if invocation and invocation != current_branch(ctx.repo_root):
-            restored = restore_branch(ctx.repo_root, invocation)
-        else:
-            restored = f"still on branch {invocation}"
-        error(f"{tail}; {restored}")
+        error(f"{tail}; {restore_branch(ctx.repo_root, invocation)}")
         return 2
 
     try:

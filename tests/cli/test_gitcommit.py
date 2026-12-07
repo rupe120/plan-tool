@@ -1569,23 +1569,22 @@ def test_switching_back_never_overwrites_an_ignored_file(tmp_path: Path) -> None
     assert notes.read_text() == "only copy\n"
 
 
-def test_a_refused_restore_is_reported_and_the_binding_is_still_cleared(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str],
-) -> None:
-    from types import SimpleNamespace
 
-    from plan_tool.branch_binding import get_binding, set_binding
-    from plan_tool.cli import authoring
+def test_restore_branch_reports_where_head_ended_up(tmp_path: Path) -> None:
+    # Every arm names the state the developer is actually left in.
+    from plan_tool.cli.gitcommit import current_branch, restore_branch
 
     notes = _branch_tracking_a_file_ignored_elsewhere(tmp_path)
-    current = _git(tmp_path, "branch", "--show-current").stdout.decode().strip()
-    set_binding(tmp_path, "demo", current)
-    args = SimpleNamespace(_branch_collision_rollback=("keep", "demo", current))
+    start = current_branch(tmp_path)
 
-    authoring._rollback_branch_collision(args, tmp_path)
-
-    err = capsys.readouterr().err
-    assert "could not restore branch keep" in err
-    assert "restored branch keep" not in err
-    assert get_binding(tmp_path, "demo") is None
+    assert restore_branch(tmp_path, start) == f"still on branch {start}"
+    refused = restore_branch(tmp_path, "keep")
+    assert refused.startswith(f"could not restore branch keep; now on {start}: ")
     assert notes.read_text() == "only copy\n"
+
+    detached = restore_branch(tmp_path, None)
+    assert detached.endswith(f"now on {start}") and "was detached" in detached
+
+    notes.unlink()
+    assert restore_branch(tmp_path, "keep") == "restored branch keep"
+    assert current_branch(tmp_path) == "keep"

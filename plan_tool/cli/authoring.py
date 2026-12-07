@@ -674,13 +674,10 @@ def _rollback_branch_collision(args: argparse.Namespace, repo_root: Path) -> Non
         return
     invocation, slug, candidate = ctx
     clear_binding(repo_root, slug)
-    restored = (
-        restore_branch(repo_root, invocation)
-        if invocation else "no invocation branch to restore"
-    )
+    restored = restore_branch(repo_root, invocation)
     warn(
-        f"no plan was created; cleared binding {slug}; {restored}; left empty "
-        f"branch {candidate} — remove it manually if unwanted."
+        f"no plan was created; cleared binding {slug}; left empty branch "
+        f"{candidate} — remove it manually if unwanted; {restored}"
     )
     # Consume the context so a retry / later path doesn't double-roll-back.
     args._branch_collision_rollback = None

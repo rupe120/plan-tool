@@ -807,6 +807,18 @@ Durable re-open conditions for retired items are recorded in
   the field and `DATA_CONTRACT.md`, and test a downgraded apply against the trend.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 
+### `run --switch-branch` misses the worktree hint on newer Git
+
+- **Symptom:** `run_cmd` matches `already checked out` to print its
+  `worktree remove` guidance, but Git 2.42 and later say `is already used by
+  worktree at`, so the user gets the raw fatal. The same assumption that a
+  non-zero switch means HEAD did not move is made in the create branch gate
+  (`authoring.py`, switch to the default branch). Found by code review; the Git
+  message is not reproduced here.
+- **Scope for follow-up:** confirm the message on the installed Git, match both
+  phrasings, and decide the gate's non-zero case by `current_branch`.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
