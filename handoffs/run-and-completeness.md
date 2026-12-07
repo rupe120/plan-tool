@@ -1065,6 +1065,6 @@ implementation is on `feat/iteration-03-graceful-stop`, local only.
 - Filed: continuations drop the original run's flags, backend and model
   (`BUG_BACKLOG.md`).
 - Full suite: 16,087 passed, 65 skipped. Each fix was checked by mutation.
-- Next: owner approves push and the implementation PR; the description names
+- Implementation PR #378 is open (pushed 2026-12-07); the description names
   `changelog.d/iteration-graceful-stop.md`. Then Part 04 (uncapped loops), which
   builds on this plan's stop state.
