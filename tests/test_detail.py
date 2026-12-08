@@ -12298,7 +12298,7 @@ class TestGenerateDetailIterationLoop:
             ending_report = reports[-1]
             assert reason in ending_report
             # After a completed repair the ending must not deny that repair.
-            assert ("no repair applied" in ending_report) is (not completed)
+            assert ("no plan or detail edit" in ending_report) is (not completed)
             assert (
                 f"Repair round: {completed}\nOpen findings: {open_tally}\nResolved: unavailable"
             ) in ending_report
@@ -17033,7 +17033,7 @@ def test_stop_after_quality_scan_or_round_keeps_active_body_and_skips_unstarted_
     assert f"Repair round: {int(stop_in_round)}\n" in err
     expected_resolved = 1 if stop_in_round else "unavailable"
     assert f"Resolved: {expected_resolved}\n" in err
-    assert ("no repair applied: graceful stop requested" in err) is not stop_in_round
+    assert ("no plan or detail edit: graceful stop requested" in err) is not stop_in_round
     assert scans == ([1, 2] if stop_in_round else [1])
     assert applies == ([1] if stop_in_round else [])
     assert [r.step_id for r in results if r.written] == [1]

@@ -3825,7 +3825,7 @@ def _emit_detail_round_summary(
     heading = f"        detail-quality: step {step_id} round summary"
     if reason is not None:
         if completed_rounds:
-            reason = reason.replace("no repair applied", "no further repair", 1)
+            reason = reason.replace("no plan or detail edit", "no further plan or detail edit", 1)
         heading += f" — {reason}"
     print(
         heading,
@@ -4042,7 +4042,7 @@ def _converge_run_grade_step_detail(
                             batch_stop.quality_pending.add(step.id)
                         detail_quality_clean = not open_findings
                         if not reported_round:
-                            report_round(reason="no repair applied: graceful stop requested")
+                            report_round(reason="no plan or detail edit: graceful stop requested")
                         break
                     cont, reason = should_continue(state)
                     if not cont:
@@ -4112,7 +4112,7 @@ def _converge_run_grade_step_detail(
                             file=sys.stderr,
                         )
                         if not reported_round:
-                            report_round(reason=f"no repair applied: {reason}")
+                            report_round(reason=f"no plan or detail edit: {reason}")
                         break
                     # Impact-weighted triage (session 4 follow-up).
                     from plan_tool.review import (
@@ -4197,7 +4197,7 @@ def _converge_run_grade_step_detail(
                         else:
                             detail_quality_clean = True
                             reason = "converged"
-                        report_round(reason=f"no repair applied: {reason}")
+                        report_round(reason=f"no plan or detail edit: {reason}")
                         break
                     round_start = plan_text_state(plan_path, repo_root)
                     for rec in open_apply:
@@ -4454,7 +4454,7 @@ def _converge_run_grade_step_detail(
                                 break
 
                     if detail_drift_halt_reason:
-                        status = "repair round halted" if plan_text_state(plan_path, repo_root) != round_start else "no repair applied"
+                        status = "repair round halted" if plan_text_state(plan_path, repo_root) != round_start else "no plan or detail edit"
                         report_round(reason=f"{status}: {detail_drift_halt_reason}")
                         break
                     if detail_parse_halted:
@@ -5386,7 +5386,7 @@ def _run_grade_detail_lifecycle(
                 if budget.enabled and not recovery_only:
                     _emit_detail_round_summary(
                         step.id, batch_stop,
-                        reason="no repair applied: graceful stop requested before quality scan",
+                        reason="no plan or detail edit: graceful stop requested before quality scan",
                     )
             convergence = _converge_run_grade_step_detail(
                 step=step,

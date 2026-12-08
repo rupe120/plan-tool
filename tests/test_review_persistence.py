@@ -3196,3 +3196,23 @@ def test_legacy_revision_survives_projection_and_annotation_overwrite(audit_repo
         rec.id: {"status": "skip", "note": "reviewed", "halt_reason": ""}
     }
     assert actual == expected
+
+
+def test_plan_text_state_ignores_a_set_aside_collision_copy_but_not_a_real_detail(tmp_path):
+    """An undone edit is moved to a sidecar; it must not read as a surviving edit."""
+    from plan_tool.review_persistence import plan_text_state
+
+    plan = tmp_path / "2-demo.md"
+    plan.write_text("not parsed")
+    bundle = tmp_path / "plan-details" / "demo"
+    bundle.mkdir(parents=True)
+    (bundle / "01-step.md").write_text("original")
+    before = plan_text_state(plan, tmp_path)
+
+    for name in ("01-step-change-collision.md", "01-step-change-collision-2.md"):
+        (bundle / name).write_text("undone edit")
+        assert plan_text_state(plan, tmp_path) == before
+
+    # No original beside it, so this is a real detail file that merely has the words.
+    (bundle / "02-handle-change-collision.md").write_text("a step")
+    assert plan_text_state(plan, tmp_path) != before

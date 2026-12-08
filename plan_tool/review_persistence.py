@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -831,6 +832,9 @@ def compute_plan_fingerprint(plan_path: Path) -> str:
     return h.hexdigest()
 
 
+_COLLISION_COPY = re.compile(r"-change-collision(-\d+)?\.md$")
+
+
 def plan_text_state(plan_path: Path, repo_root: Path) -> str:
     """Digest of a plan and its detail files, so a loop can report "no edit" from disk.
 
@@ -844,7 +848,13 @@ def plan_text_state(plan_path: Path, repo_root: Path) -> str:
     digest = hashlib.sha256()
     try:
         bundle = plan_path.parent / "plan-details" / (slug_from_filename(plan_path) or "")
-        paths = {plan_path, *bundle.glob("*.md")}
+        found = set(bundle.glob("*.md"))
+        # A drift collision sets an undone edit aside next to its original; skip it.
+        paths = {plan_path} | {
+            path for path in found
+            if (original := _COLLISION_COPY.sub(".md", path.name)) == path.name
+            or path.with_name(original) not in found
+        }
         try:
             plan = parse_plan(plan_path)
             # Covers a detail pointer outside the bundle directory.

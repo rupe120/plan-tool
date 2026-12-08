@@ -26116,7 +26116,7 @@ class TestCreateGracefulStop:
         assert re.search(r"Elapsed: \d+\.\ds", stderr)
         assert "Stall progress: 1/2 rounds" in stderr
         # A re-proposal rewrites the plan even when no finding repair landed.
-        assert ("create round applied no edit" in stderr) is (not diff and prose_only)
+        assert ("create round made no plan or detail edit" in stderr) is (not diff and prose_only)
 
     def test_headless_create_announces_under_checkout_lock_and_keeps_published_plan(
         self, checkout, monkeypatch, capsys,
