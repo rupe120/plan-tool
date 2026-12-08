@@ -53,6 +53,7 @@ Iterative and one-shot completeness audits end with one shared console summary t
 - **Give each eligible advisory one live placement.** Use the prepared audit-shape display in the closing block and suppress its live copies in the iterative `console_summary()` and one-shot grouped presentation. Keep the advisory in the saved report and JSON wherever it appears today. Collect history advisories after the final write, retaining `_emit_convergence_loop_advisories()`’s existing skips for reuse without a write, withheld final findings, and failed writes. Show them only when this run wrote a final findings sidecar: a stopped sampler that saves Markdown alone shows none, even when older evidence would qualify. Reuse the existing impact-recurrence and mechanism/edit-drift composition. Protect JSON finalization if advisory history cannot be read and preserve the existing text-path error behavior.
 - **Keep the change local to presentation and the read-only count.** One approach is to collect total and per-stage key sets during the existing revision scan and use the same finalizer for both audit modes. The trend’s `counted_revisions` uses comparison evidence, so it cannot supply the stage revision count. Keep the existing saved report round value, persistence arguments, checkpoint replacement, commit flow, and `_consume_honored_stop()` boundary. The inherited `plan_tool/cli/authoring.py:_run_completeness_tail()` already reaches the common finalizer and supplies the parent’s next-step and result sinks.
 - **Own the result and counts in one place.** The closing block is the only live text that states the audit result and revision counts, so remove them from `console_summary()`'s live output. The report path, stop details and continuation guidance stay visible, and the saved report is unchanged.
+- **Leave neighbors as they are.** The question flow in `plan_tool/questions.py` keeps its total-only revision count, and standalone convergence diagnosis keeps its presentation; this step only reuses its classifiers.
 
 ## Tests
 
@@ -91,5 +92,4 @@ Every listed case must be green before this step is finished.
 
 ## Deferred
 
-- `plan_tool/questions.py`’s `saved_audit_revision_count()` consumer — Continue using the total-only read for its existing question flow.
-- Standalone convergence diagnosis — Keep its existing presentation. This step reuses its classifiers for the completeness closing block.
+None.
