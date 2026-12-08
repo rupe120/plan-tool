@@ -47,6 +47,7 @@ The iteration-done line in `plan_tool/cli/completeness_phases.py`’s `_run_iter
 - **Keep terminal evidence honest.** A no-edit ending uses the current completed-repair count, which can be zero. When the loop has only one scan or stops before collecting repair findings, pass unavailable comparisons or findings as appropriate. Report a stop before the first edit from the existing stop outcome, including the return immediately after conceptual sampling. Use the step 1 path view for graceful-stop instructions.
 - **Keep lifecycle ownership at its current boundaries.** Leave `write_pre_apply_audit_checkpoint()` before apply dispatch. Keep apply, rollback, and post-edit validation at their current sites, so a failed reparse or rescan never produces a completed-round summary. Preserve the stop observations, the `_emit_scope_guard_plan()` tail, and the `iteration_session` exit. The command still owns request consumption.
 - **Keep the change local to presentation.** A direct renderer call at the completed-round site and a small local way to share terminal formatting are enough. A fresh scan or audit-history lookup would read a different comparison and add work without improving the repair summary.
+- **Report a drift halt before the first edit.** When the existing pre-apply drift check ends the loop before any dispatch, print the shared summary with zero completed repairs and the existing halt reason, using the scan already in hand. Leave the halt and write behavior unchanged, and cover this case in this step's tests.
 
 ## Tests
 

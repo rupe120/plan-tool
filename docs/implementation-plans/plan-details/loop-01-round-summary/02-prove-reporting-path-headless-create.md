@@ -48,6 +48,7 @@ A headless `create --iterate` prints the shared summary after each completed rep
 - **Keep reporting at the existing boundaries.** Print to stderr and use the active announced path for the shared stop instruction. Leave request observation and consumption in their current places. Keep the post-apply early exit for deferred or already-dispatched findings, parse rollback, and stage failures on their existing paths. Preserve the plan refresh and `write_plan()` sequence, replacement archival and cleanup in `_publish_create_plan()`, and finalization and checkpoint cleanup in `_finalize_create_plan()` and `create_plan()`.
 
 A small formatter call beside each existing bookkeeping point is enough. A second scan could produce a different snapshot from the one used by the next iteration. A second stop check could change when a request takes effect. Use the existing scan and stop outcome for both reporting and control flow.
+- **Report a drift halt before the first edit.** When the existing pre-apply drift check ends the loop before any dispatch, print the shared summary with zero completed repairs and the existing halt reason, using the scan already in hand. Leave the halt and write behavior unchanged, and cover this case in this step's tests.
 
 ## Tests
 
