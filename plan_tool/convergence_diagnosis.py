@@ -41,6 +41,7 @@ from plan_tool.review_persistence import (
     ReviewLoadError,
     SavedReview,
     audit_coverage_qualifies_sample,
+    audit_revision_for_comparison,
     list_report_artifacts,
     list_saved_reviews,
     load_review,
@@ -817,7 +818,10 @@ def _audit_trend_position(review: SavedReview) -> tuple[datetime | None, str]:
     return _parse_saved_created_at(review.created_at), review.path.name if review.path else ""
 
 
-def _audit_trend_revision(evidence: AuditTrendEvidence) -> tuple[str, str] | None:
+def _audit_trend_revision(
+    evidence: AuditTrendEvidence, path_reference: dict[str, object] | None,
+) -> tuple[tuple[str, str], tuple[str, str]] | None:
+    """Return the grouping key and the saved display pair for attributable evidence."""
     stage = normalize_audit_stage(evidence.stage)
     revision = normalize_audit_revision(evidence.revision)
     if stage is None or revision is None:
@@ -834,7 +838,14 @@ def _audit_trend_revision(evidence: AuditTrendEvidence) -> tuple[str, str] | Non
         for digest in (plan_digest, detail_digest)
     ):
         return None
-    return plan_digest, detail_digest
+    comparison = (
+        audit_revision_for_comparison(revision, path_reference)
+        if path_reference is not None else revision
+    )
+    return (
+        (plan_digest, str(comparison["detail_bundle_digest"])),
+        (plan_digest, detail_digest),
+    )
 
 
 def _audit_trend_row(
@@ -939,14 +950,16 @@ def build_audit_trend(
     *,
     current_headline: str,
     live_revision_current: bool,
+    path_reference: dict[str, object] | None = None,
 ) -> AuditTrend:
     """Use the evidence owner's qualification and the invocation's headline."""
-    current_revision = _audit_trend_revision(current)
-    retained: dict[tuple[str, str], AuditTrendEvidence] = {}
-    before_replay: dict[tuple[str, str], AuditTrendEvidence] = {}
+    current_revision = _audit_trend_revision(current, path_reference)
+    retained: dict[tuple[str, str], tuple[AuditTrendEvidence, tuple[str, str]]] = {}
+    before_replay: dict[tuple[str, str], tuple[AuditTrendEvidence, tuple[str, str]]] = {}
     decline_times: dict[str, datetime] = {}
     availability = "unavailable"
     if current_revision is not None:
+        current_key, _ = current_revision
         for review in history.finals:
             if review.audit_stage != current.stage:
                 continue
@@ -958,10 +971,11 @@ def build_audit_trend(
                         decline_times[finding_id] = min(
                             created_at, decline_times.get(finding_id, created_at)
                         )
-            revision = _audit_trend_revision(evidence)
-            if revision is not None and revision != current_revision:
-                retained.pop(revision, None)
-                retained[revision] = evidence
+            revision = _audit_trend_revision(evidence, path_reference)
+            if revision is not None and revision[0] != current_key:
+                key, display_revision = revision
+                retained.pop(key, None)
+                retained[key] = (evidence, display_revision)
                 if (
                     current.replay_position is not None
                     and current.replay_position[0] is not None
@@ -969,32 +983,35 @@ def build_audit_trend(
                     and evidence.replay_position[0] is not None
                     and evidence.replay_position < current.replay_position
                 ):
-                    before_replay.pop(revision, None)
-                    before_replay[revision] = evidence
+                    before_replay.pop(key, None)
+                    before_replay[key] = (evidence, display_revision)
         availability = history.availability
         if availability == "available" and not retained:
             availability = "empty"
 
-    def prior_results(selected: Mapping[tuple[str, str], AuditTrendEvidence]):
+    def prior_results(selected: Iterable[tuple[AuditTrendEvidence, tuple[str, str]]]):
         return tuple(
             _audit_trend_row(evidence, revision, fresh=True, decline_times=decline_times)
-            for revision, evidence in selected.items()
+            for evidence, revision in selected
         )
 
     current_result = _audit_trend_row(
-        current, current_revision, fresh=live_revision_current, decline_times=decline_times,
+        current, current_revision[1] if current_revision is not None else None,
+        fresh=live_revision_current, decline_times=decline_times,
     )
     if current.replay_position is None:
         rows, recurring = _derive_audit_trend_changes(
-            prior_results(retained) + (current_result,), stage=current.stage,
+            prior_results(retained.values()) + (current_result,), stage=current.stage,
         )
     else:
-        prior_rows, _ = _derive_audit_trend_changes(prior_results(retained), stage=current.stage)
+        prior_rows, _ = _derive_audit_trend_changes(
+            prior_results(retained.values()), stage=current.stage,
+        )
         current_row, _ = current_result
         recurring = False
         if current.replay_position[0] is not None:
             replay_rows, recurring = _derive_audit_trend_changes(
-                prior_results(before_replay) + (current_result,), stage=current.stage,
+                prior_results(before_replay.values()) + (current_result,), stage=current.stage,
             )
             current_row = replay_rows[-1]
         rows = prior_rows + (current_row,)

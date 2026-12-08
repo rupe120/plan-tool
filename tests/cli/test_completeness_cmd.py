@@ -12909,6 +12909,46 @@ class TestAuditTrendFinalization:
         if stage != "bare":
             assert payload["audit_trend"]["history_availability"] == "unavailable"
 
+    def test_pinned_legacy_replay_uses_live_paths_without_writing_a_report(
+        self, audit, registered_plan,
+    ):
+        from plan_tool.review_persistence import _detail_bundle_digest
+
+        _attach_minimal_detail(registered_plan, audit.path)
+        audit.run("--json")
+        (legacy,) = audit.reports.glob("*-completeness.json")
+        data = json.loads(legacy.read_text())
+        qualification = data["qualified_result"]
+        revision = qualification["audit_revision"]
+        (detail,) = revision["details"]
+        assert detail["state"] == "present"
+        assert not Path(detail["path"]).is_absolute()
+
+        audit.findings.append(_rec("low", source="plan-completeness"))
+        audit.run("--json")
+        assert len(list(audit.reports.glob("*-completeness.json"))) == 2
+        detail["path"] = f"/old/checkout/{detail['path']}"
+        revision["detail_bundle_digest"] = _detail_bundle_digest(revision["details"])
+        legacy.write_text(json.dumps(data))
+        files_before = {path: path.read_bytes() for path in audit.reports.iterdir()}
+
+        flags = ("--reuse-audit-id", legacy.stem)
+        replay = audit.run("--json", *flags, fresh=False)
+        output = audit.run(*flags, fresh=False).out
+
+        trend = replay["audit_trend"]
+        assert trend["counted_revisions"] == 1
+        (row,) = trend["rows"]
+        assert row["revision"] == [revision["plan_digest"], revision["detail_bundle_digest"]]
+        plan_digest, detail_digest = row["revision"]
+        assert f"Current ({plan_digest[:12]} / {detail_digest[:12]})" in output
+        assert row["severity_counts"] == {"high": 1}
+        assert row["counted"] and not row["incomplete"]
+        assert replay["qualified_result"]["stage"] == qualification["stage"]
+        assert replay["qualified_result"]["coverage"] == qualification["coverage"]
+        assert len(audit.samples) == 2
+        assert {path: path.read_bytes() for path in audit.reports.iterdir()} == files_before
+
     def test_history_availability_preserves_current_result_and_readable_rows(self, audit):
         assert audit.run("--json")["audit_trend"]["history_availability"] == "empty"
         audit.path.write_text(audit.path.read_text() + "\nAnother revision.\n")

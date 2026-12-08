@@ -803,6 +803,9 @@ def finalize_completeness_run(
             evidence,
             current_headline=_qualified_result.headline,
             live_revision_current=_qualified_result.revision_status == "current",
+            path_reference=(
+                audit_input_snapshot.revision if audit_input_snapshot is not None else None
+            ),
         )
 
     # After the persist above, so a ``--json`` run saves the same report.

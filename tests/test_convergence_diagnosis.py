@@ -3574,18 +3574,21 @@ def _trend_evidence(
     plan_digest="A",
     *,
     detail_digest="detail",
+    details=None,
     stage=STAGE_BARE,
     status="current",
     qualified="confirmed",
     findings=(),
     annotations=None,
 ):
+    if details is None:
+        details = _trend_details(detail_digest)
     revision = {
         "version": 3,
         "detail_grade": "run",
         "plan_digest": plan_digest,
-        "detail_bundle_digest": _trend_detail_digest(_trend_details(detail_digest)),
-        "details": _trend_details(detail_digest),
+        "detail_bundle_digest": _trend_detail_digest(details),
+        "details": details,
         "source_seed_digest": None,
         "project_context_digest": "context",
     }
@@ -3617,13 +3620,92 @@ def _save_trend(repo_root, day, evidence):
     )
 
 
-def _trend(repo_root, current, *, headline="awaiting-human-action", fresh=True):
+def _trend(
+    repo_root, current, *, headline="awaiting-human-action", fresh=True, path_reference=None,
+):
     return build_audit_trend(
         load_audit_trend_history(_plan_abs(repo_root)),
         current,
         current_headline=headline,
         live_revision_current=fresh,
+        path_reference=path_reference,
     )
+
+
+def test_mixed_path_spellings_share_one_revision_without_inflating_recurrence(tmp_path):
+    findings = [_correctness_rec("blocker")]
+    relative = _trend_details("original")
+    absolute = [{**relative[0], "path": "/old/checkout/step-1.md"}]
+    _save_trend(tmp_path, 1, _trend_evidence(details=relative, findings=findings))
+    _save_trend(tmp_path, 2, _trend_evidence(details=absolute, findings=findings))
+    current = _trend_evidence(detail_digest="edited", findings=findings)
+
+    trend = _trend(tmp_path, current, path_reference=current.revision)
+
+    assert [row.revision for row in trend.rows] == [
+        ("A", _trend_detail_digest(absolute)),
+        ("A", current.revision["detail_bundle_digest"]),
+    ]
+    assert trend.counted_revisions == 2
+    assert trend.rows[-1].recurring_count == 1
+    assert trend.outlook == "too-early"
+
+
+def test_matching_detail_converts_independently_of_unmatched_entries(tmp_path):
+    relative = _trend_details("original")
+    external = {**relative[0], "step_id": 2, "path": "/external/detail.md"}
+    absolute = {**relative[0], "path": "/old/checkout/step-1.md"}
+    different_external = {**external, "path": "/elsewhere/detail.md"}
+    _save_trend(tmp_path, 1, _trend_evidence(details=[*relative, external]))
+    _save_trend(tmp_path, 2, _trend_evidence(details=[absolute, external]))
+    _save_trend(tmp_path, 3, _trend_evidence(details=[absolute, different_external]))
+    current = _trend_evidence(details=[*relative, external])
+
+    trend = _trend(tmp_path, current, path_reference=current.revision)
+
+    assert [row.revision for row in trend.rows] == [
+        ("A", _trend_detail_digest([absolute, different_external])),
+        ("A", _trend_detail_digest([*relative, external])),
+    ]
+    assert trend.counted_revisions == 2
+
+
+def test_trend_without_live_reference_preserves_saved_digest_grouping(tmp_path):
+    relative = _trend_details("original")
+    absolute = [{**relative[0], "path": "/old/checkout/step-1.md"}]
+    _save_trend(tmp_path, 1, _trend_evidence(details=absolute))
+    current = _trend_evidence(details=relative)
+
+    trend = _trend(tmp_path, current)
+
+    assert [row.revision for row in trend.rows] == [
+        ("A", _trend_detail_digest(absolute)),
+        ("A", _trend_detail_digest(relative)),
+    ]
+    assert trend.counted_revisions == 2
+
+
+def test_replay_groups_equivalent_revisions_before_its_saved_position(tmp_path):
+    a, b = (_correctness_rec(name) for name in "ab")
+    relative = _trend_details("original")
+    absolute = [{**relative[0], "path": "/old/checkout/step-1.md"}]
+    _save_trend(tmp_path, 1, _trend_evidence("B", details=absolute, findings=[a]))
+    _save_trend(tmp_path, 2, _trend_evidence("B", details=relative, findings=[a, b]))
+    live = _trend_evidence(details=relative, findings=[a])
+    _save_trend(tmp_path, 3, live)
+    selected = _save_trend(tmp_path, 4, _trend_evidence(details=absolute, findings=[a]))
+    _save_trend(tmp_path, 5, _trend_evidence("C", findings=[a]))
+    _save_trend(tmp_path, 6, live)
+    _save_trend(tmp_path, 7, _trend_evidence("B", details=relative, findings=[a]))
+
+    current = AuditTrendEvidence.from_saved_final(load_review(selected))
+    trend = _trend(tmp_path, current, path_reference=live.revision)
+
+    assert [row.revision[0] for row in trend.rows] == ["C", "B", "A"]
+    assert trend.rows[-1].revision == ("A", _trend_detail_digest(absolute))
+    assert trend.counted_revisions == 3
+    assert _trend_changes(trend)[-1] == (0, 1, 1)
+    assert trend.outlook == "open"
 
 
 def test_prior_final_and_current_show_severity_counts_and_too_early(tmp_path):
