@@ -4,7 +4,7 @@ title: Audit Revision Relative Paths
 intent: A saved completeness audit with unchanged inputs (plan, detail files and the
   other files it read) reads as current in any copy of the repository, whether it
   was saved before or after this change.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -163,7 +163,7 @@ steps:
   - 4
   - 5
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/06-document-landed-path-spelling-integrity.md
-  status: current
+  status: done
   description: Document the landed path spelling, integrity check, comparison-only
     compatibility, and saved-digest reporting in DATA_CONTRACT.md. Add a Fixed changelog
     fragment that explains cross-copy freshness and the accepted one-time resume and
