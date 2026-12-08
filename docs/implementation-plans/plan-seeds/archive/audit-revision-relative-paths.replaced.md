@@ -5,7 +5,7 @@
 
 ## Outcome
 
-A saved completeness audit of unchanged plan and detail files reads as current in any copy of the repository, whether it was saved before or after this change.
+A saved completeness audit with unchanged inputs (plan, detail files and the other files it read) reads as current in any copy of the repository, whether it was saved before or after this change.
 
 ## Overview
 
@@ -30,7 +30,8 @@ Settled by the owner on 2026-12-08; do not re-open.
 - An old absolute path is converted in memory when compared. It counts as the same file only when it ends, on a path-segment boundary, with that step's current repository-relative detail path. This works whichever folder recorded it.
 - Accepted limit (owner, 2026-12-08): an old record does not say which folder recorded it, so a saved path with extra folders ahead of the same relative path also matches when the content digests are equal.
 - Conversion follows the existing integrity check of the saved entries against their saved digest, so a revision that fails that check today still fails it. The digest used for comparison is then computed from the converted entries.
-- Step, resolution, state and content digests must still match. Conversion changes path spelling only.
+- Step, resolution, state and content digests must still match. Conversion changes path spelling only, so a difference in any other audit input (source seed, confirmed project context, sibling `creates:` paths) still reads as stale.
+- Each detail entry converts on its own. An entry that is outside the repository or cannot be matched keeps its saved spelling and does not stop the others converting.
 - Saved report files are not rewritten and no migration command is added. A loaded record keeps its saved paths and digest: `update_annotation` writes the loaded record back to its file, so converting on load would rewrite old reports. Conversion applies only to the values being compared.
 - Output that reports a saved digest, such as `gate-status`, keeps reporting the saved value.
 - One owner converts; every comparison uses it.
@@ -60,12 +61,12 @@ None.
 
 ## Testing
 
-Capture one fixture in two directories and expect equal revisions and fingerprints. Save a revision in the old absolute form under one directory and read it from another: unchanged files read as current, and a changed detail file, a changed step selection and a saved entry list that disagrees with its digest do not.
+Capture one fixture in two directories and expect equal revisions and fingerprints. Save a revision in the old absolute form under one directory and read it from another: unchanged files read as current, and a changed detail file, a changed step selection a changed optional audit input and a saved entry list that disagrees with its digest do not. A bundle with one detail inside the repository and one outside counts once in the round count and the trend.
 
 ## Acceptance criteria
 
 - The same files captured in two directories give equal revisions and equal fingerprints.
-- A report saved in the old form reads as current from any copy with unchanged files, in `gate-status`, the saved-review walk, `data-contract apply`, report reuse and the post-authoring check.
+- A report saved in the old form reads as current from any copy with unchanged audit inputs, in `gate-status`, the saved-review walk, `data-contract apply`, report reuse and the post-authoring check.
 - The audit trend and the round count treat an old-form and a new-form audit of unchanged files as one revision while the plan still selects those detail files. After a step selects a different file, an older pair may count twice (accepted by the owner, 2026-12-08).
 - A new report contains no absolute path for a detail file inside the repository.
 - Changed content still reads as stale.
