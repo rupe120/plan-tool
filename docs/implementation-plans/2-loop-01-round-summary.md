@@ -65,6 +65,7 @@ steps:
   change_type: feature
   depends_on:
   - 1
+  detail: docs/implementation-plans/plan-details/loop-01-round-summary/03-use-shared-summary-existing-detail.md
   description: Use the shared summary in the existing detail quality loop, replacing
     its separate round totals while retaining the individual finding messages. Label
     the step and report both completed repair rounds and enabled endings with nothing
