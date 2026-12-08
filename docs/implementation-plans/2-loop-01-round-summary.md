@@ -3,7 +3,7 @@ format_version: 1
 title: Loop 01 Round Summary
 intent: At the end of every iteration round or audit run, the operator can decide
   whether to continue or stop from one short summary, and knows how to stop.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -144,7 +144,7 @@ steps:
   - 3
   - 5
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/06-update-shared-directives-claude-codex.md
-  status: current
+  status: done
   description: Update the shared directives and the Claude, Codex, and Cursor skill
     routers so a driving session relays each round and the closing summary. On a user
     stop request, create the file at the exact active path the command announced and
