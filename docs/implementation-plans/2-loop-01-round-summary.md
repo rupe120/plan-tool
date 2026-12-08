@@ -1,0 +1,213 @@
+---
+format_version: 1
+title: Loop 01 Round Summary
+intent: At the end of every iteration round or audit run, the operator can decide
+  whether to continue or stop from one short summary, and knows how to stop.
+status: planning
+priority: medium
+risk_profile: standard
+risk_profile_rationale: Risk declaration uses standard because --yes does not accept
+  model risk proposals.
+test_command: uv run pytest tests/ -q -n auto
+enforce_step_tests: true
+source_seed: docs/implementation-plans/plan-seeds/archive/loop-01-round-summary.replaced.md
+steps:
+- id: 1
+  intent: Give operators the same decision facts in the same order across repair loops.
+  files:
+  - plan_tool/convergence.py
+  - tests/test_convergence.py
+  complexity: low
+  change_type: feature
+  status: current
+  description: Add a shared round summary renderer in plan_tool/convergence.py. Use
+    the existing finding ID delta, elapsed time, and stall counters where they describe
+    the displayed round. Show the round number, open findings by severity, resolved,
+    new and carried-over counts, elapsed time, stall progress, and graceful-stop instructions
+    in a fixed order. Distinguish unavailable facts from zero and a disabled stall
+    limit from a limit that is about to fire. The existing severity banner only covers
+    open findings, so it cannot supply the full summary. Expose the active announced
+    path through a read-only view of the existing stop request, since a request object
+    can exist even when stop is disabled. Preserve stale-file removal and honored-request
+    consumption at their current boundaries. Unit-test the summary and stop-path availability.
+    Use the standard library and existing dependencies.
+- id: 2
+  intent: Make it clear what create changed and why an enabled repair loop ended.
+  files:
+  - plan_tool/create.py
+  - tests/test_create.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  description: Prove the reporting path with a headless create --iterate using stubbed
+    model calls. After a completed repair and rescan, print the shared summary with
+    the findings the next iteration sees and the stop path already announced by create.
+    Cover both completed-round branches, including the prose-only branch that skips
+    step reproposal. When an enabled loop ends without applying anything, report the
+    existing reason, including a clean initial scan, deferral, or exhausted eligible
+    retries. Keep the existing plan refresh and write-back, apply rollback, replacement
+    archival and cleanup, checkpoint cleanup, and stop-file consumption at their current
+    boundaries. Extend the create tests for a changed round, a no-apply ending, and
+    a stop posted to the announced path.
+- id: 3
+  intent: Show what each detail repair round accomplished, including rounds reached
+    through split and merge.
+  files:
+  - plan_tool/detail.py
+  - tests/test_detail.py
+  - tests/cli/test_authoring_cmds.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  description: Use the shared summary in the existing detail quality loop, replacing
+    its separate round totals while retaining the individual finding messages. Label
+    the step and report both completed repair rounds and enabled endings with nothing
+    applied. Use the full scan for displayed findings and the existing apply-eligible
+    counter for stall progress. Reuse the parent batch's stop request. Split and merge
+    already reach this loop through detail authoring, so prove both routes in the
+    existing CLI integration suite without adding wrapper summaries. Cover changed
+    and no-apply rounds with stubbed calls. Preserve detail writes and overwrites,
+    stale-file archival, split and merge file moves, apply rollback, and request cleanup
+    at their current boundaries.
+- id: 4
+  intent: Show what the completeness loop repaired and why any remaining work stayed
+    open.
+  files:
+  - plan_tool/cli/completeness_phases.py
+  - tests/cli/test_completeness_cmd.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  description: Replace the completeness repair loop's iteration-done line with the
+    shared summary. Use the existing before-and-after finding evidence and report
+    the current reason when the loop ends with no automatic edits, including when
+    conceptual findings remain for session review. Keep the internal repair iteration
+    distinct from the audit run's revision count. Test a changed deterministic round
+    and a no-apply ending with stubbed calls. Preserve checkpoint writes, apply and
+    rollback behavior, and the existing stop observation and cleanup boundaries.
+- id: 5
+  intent: Give the operator the audit result, its stage history, and the warnings
+    that bear on the next round in one place.
+  files:
+  - plan_tool/cli/completeness_cmd.py
+  - plan_tool/cli/completeness_phases.py
+  - plan_tool/completeness_report.py
+  - tests/cli/test_completeness_cmd.py
+  - tests/test_completeness_report.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 4
+  depends_on_notes:
+    4: Establishes the audit loop's round summary before adding the separate run-closing
+      summary.
+  description: Put the shared summary in the closing console output for iterative
+    and one-shot completeness audits. Show the audited stage and its distinct revision
+    count beside the existing total. Extend the existing read-only revision count
+    to use stage evidence already stored in final sidecars, since the total alone
+    cannot tell how many revisions belong to a stage. Keep the total's identity rules
+    and report unavailable when the current audited stage or revision cannot be established.
+    Bring the existing advisories into the closing block once, including edit drift
+    when it fires. Preserve their current eligibility and read them after the final
+    sidecar write where required. Keep stdout machine-readable under --json. Preserve
+    report writes, sidecar replacement, commits, request consumption, saved content,
+    and exit codes. Test stage transitions, unchanged re-audits, missing evidence,
+    advisory placement, and standalone and inherited audit tails with stubbed calls.
+- id: 6
+  intent: Let users follow repair progress and request a graceful stop through the
+    session driving the command.
+  files:
+  - integrations/shared/DIRECTIVES.md
+  - integrations/claude/SKILL.md
+  - integrations/codex/SKILL.md
+  - integrations/cursor/SKILL.md
+  complexity: low
+  change_type: non-code
+  depends_on:
+  - 2
+  - 3
+  - 5
+  description: Update the shared directives and the Claude, Codex, and Cursor skill
+    routers so a driving session relays each round and the closing summary. On a user
+    stop request, create the file at the exact active path the command announced and
+    wait for the command's existing safe boundary and required saves. If graceful
+    stop is unavailable, relay that fact and leave the process running. Reuse the
+    procedure in docs/ITERATION.md and verify the router links and the instructions
+    against the headless create and completeness audit cases, including a path in
+    a different checkout.
+---
+# Loop 01 Round Summary
+
+## Overview
+
+The repair loops in `create`, `detail`, `completeness-audit`, `split` and `merge` print one shared round summary. A session driving these commands relays it and stops on request. `split` and `merge` reach these through their detail and completeness loops. Pausing a loop for review is a separate effort.
+
+## Problem statement
+
+Loops no longer have a default round cap, so continuing is more often the operator's call, and the facts for that call are uneven. `completeness-audit` prints open, resolved and new counts. `detail` prints a severity banner per iteration. A `create` loop with nothing to apply ends without saying that it ran. Warnings that bear on the decision, such as edit drift (new findings that match what was just fixed), print apart from the closing summary and are easy to miss. The skill and shared directives do not tell a session how to request a graceful stop.
+
+## Architecture
+
+- The summary states facts: round number, open findings by severity, resolved, new and carried over, elapsed time, how close the automatic stall stop is, and how to request a graceful stop.
+- A loop that ends without applying anything says so and why.
+- A re-audit names its stage and counts rounds within that stage, beside the existing total.
+- Advisories that already exist, edit drift among them, appear with the closing summary. No new advisory or classifier is added.
+- A driving session reports each audit round to the user, and when told to stop it creates the stop file at the path the command announced. It does not kill the process.
+
+## Scope guardrails
+
+Report existing facts only. Do not change when a loop continues or stops, and do not add judgments about plan quality.
+
+## Audit guardrails
+
+Judge whether the listed facts reach the operator from every listed loop. Wording and layout are outside the audit.
+
+## Expected placement
+
+The shared renderer lives beside the existing convergence state in `plan_tool/convergence.py`, which keeps no runtime first-party imports, since `plan_tool/review.py` (home of the severity banner) imports it.
+
+## References
+
+- Owner request, 2026-12-08: communicate loop progress well enough to judge continuation, and allow graceful cancel in headless and skill-driven work.
+- `plan_tool/cli/completeness_phases.py`: the per-iteration header and "done" line.
+- `plan_tool/detail.py`: the `detail-quality` iteration banner.
+- `plan_tool/create.py`: the create loop's break when nothing is apply-eligible, and its stop banner.
+- `plan_tool/convergence_diagnosis.py`: `classify_edit_drift`.
+- `docs/how-to/pipeline/audit.md` § "Round number — display only".
+- `docs/ITERATION.md` § "Request a graceful stop".
+- `integrations/shared/DIRECTIVES.md`, `integrations/claude/SKILL.md`.
+
+## Steps
+
+See the `steps:` block in the frontmatter.
+
+## Out of scope
+
+- A recommendation or verdict on whether to continue.
+- Any change to stop rules, exit codes, findings, or saved report and JSON shapes.
+- Pausing a loop for review.
+- `run` and the reconcile commands.
+
+## Risks
+
+- A longer summary can bury the facts it is meant to surface.
+- A count that is not available for a loop must say so rather than show zero.
+
+## Testing
+
+Drive each enabled loop with stubbed model calls through a round that changes findings and through one with nothing to apply, and check that the summary reports the same facts in the same order.
+
+## Acceptance criteria
+
+- Every enabled repair loop prints the shared summary, including when it applies nothing.
+- The summary names the stop request path when graceful stop is available, and says so when it is not.
+- An edit-drift warning that fires appears with the closing summary.
+- Exit codes and saved artifacts are unchanged.
+- The directives tell a session to report each round and how to stop one.
+
+## Deferred
+
+None.

@@ -1,0 +1,25 @@
+{
+  "plan_slug": "loop-01-round-summary",
+  "grounded_at": "2026-12-08T19:39:52Z",
+  "plan_fingerprint": "cd07d7478915e0195ea1bf1e36f2258788c33eb10017bc7729ee7d71d8cd35ed",
+  "code_fingerprint": {
+    "integrations/claude/SKILL.md": "ed3296989c28df5446bca5023d810bb36ac5b2a183e3e083f1a30926d174e2cc",
+    "integrations/codex/SKILL.md": "0952ec8566ffcbbbeb65ea8d8621cdc195da15177c76506b1a29879bf0d03228",
+    "integrations/cursor/SKILL.md": "fb248396e59271b4885184dd3ef52f29dbebf0c23e41bdf883e2f5094cb330bc",
+    "integrations/shared/DIRECTIVES.md": "48c35c937dd93f50f6521b5614baa35cad79e1887f1873649d290ced401445b4",
+    "plan_tool/cli/completeness_cmd.py": "7e68c11267bb45a0a651d3ff48139193413f94637fb0ecd0eeb80876bfe6dcc3",
+    "plan_tool/cli/completeness_phases.py": "1b3a599071a10fcbee3ce77b1ddc74fd9fac7b3acb0e7e78b2ca97439a88c2bc",
+    "plan_tool/completeness_report.py": "c9bfac14d35b85d1c14f15232b845f7417ce22468c8e9ae51ce2be4e00fd9414",
+    "plan_tool/convergence.py": "4a21e054a88675e6ac393ef83658484d38549e619f23dc1106e532f7964be96c",
+    "plan_tool/create.py": "767f86287f160db9ef81c7a92290deea7e0dca18fabbc5c2051f8624c3ab5870",
+    "plan_tool/detail.py": "de5e09f20920c4ec9dce65553cbad016bd0cb923af9f77a378dbf0fabdaee1f6",
+    "tests/cli/test_authoring_cmds.py": "95cde39bbef2128f4c2813c69f499c8223dc8b01f471d0bfe0df36718e81c4b1",
+    "tests/cli/test_completeness_cmd.py": "5409d00a3d116eb0b7596888be3647fdb9395ed4eab53263052efad019b60b7f",
+    "tests/test_completeness_report.py": "7c8cfac8274ee875bf513d0a68ec3d3e7aa4d4250b03b6d61ffa93a80f233fcc",
+    "tests/test_convergence.py": "55a56aafa57bcfc2bf25b6d1b9a574dd700b5e94318736a0801080c7236fcd6b",
+    "tests/test_create.py": "b28710329963f647318f26c5f9d45d4ad52df860150a1d916e5981eef5c23342",
+    "tests/test_detail.py": "2c024a402a9ae6a61d8bb0b6eaec2ff3c2b13eaeb8a6d4a3c20359de64c853e2"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}
