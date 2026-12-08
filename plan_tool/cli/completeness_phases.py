@@ -164,6 +164,25 @@ class _DeterministicReport:
     purity_pending: bool = False
 
 
+def _final_open_severities(det: _DeterministicReport, audit_recs, concept_links):
+    """Count the final report's findings, including checks outside the trend."""
+    if det.path_style_hint is not None:
+        yield "medium"
+    for issues in (
+        det.dep_issues, det.body_issues, det.detail_cov_issues,
+        det.detail_body_issues, det.lessons_issues,
+    ):
+        for _ in issues:
+            yield "medium"
+    for issue in det.files_coh_issues:
+        yield "info" if issue.kind == "detail_only" else "nit"
+    for recs in (
+        audit_recs, concept_links, det.data_contract_recs, det.smell_recs,
+        det.self_consistency_recs, det.purity_coverage_recs,
+    ):
+        yield from (rec.severity for rec in recs)
+
+
 @dataclass
 class _IterateOutcome:
     """What the ``--iterate`` convergence loop hands back to the
@@ -210,6 +229,7 @@ class _IterateOutcome:
     sampler_resume_identity: dict | None = None
     stop_detail: str | None = None
     stop_next_steps: list[tuple[str, str]] | None = None
+    stall_rounds: int | None = None
 
 
 def _resolve_plan_for_report(path: Path, outcome: _IterateOutcome, fallback):
@@ -2274,6 +2294,7 @@ def _run_iterate_convergence_loop(
                         stop_reason=f"halted: {reason}",
                         halt_reason=reason,
                         iterations=state.iteration,
+                        stall_rounds=state.stall_rounds if state.iteration else None,
                         audit_recs=_audit_recs_for_report(
                             _audit_recs, applied_fingerprints,
                         ),
@@ -3063,6 +3084,7 @@ def _run_iterate_convergence_loop(
         deferred_recs=_deferred_recs,
         stop_reason=_loop_stop_reason,
         iterations=_loop_iterations,
+        stall_rounds=state.stall_rounds if _loop_iterations else None,
         audit_recs=_iterate_audit_recs,
         plan=plan,
         budget=_audit_budget,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import shlex
 import sys
+import time
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -16,6 +17,7 @@ from plan_tool.convergence import (
     STOP_REQUESTED,
     StopRequest,
     is_blocking,
+    render_round_summary,
     stop_continuation,
 )
 from plan_tool.create import CreateError
@@ -69,6 +71,7 @@ from plan_tool.cli.completeness_phases import (
     _coverage_input_from_reusable_audit,
     _effective_audit_passes,
     _finding_progress_label,
+    _final_open_severities,
     _fmt_finding_counts,
     _has_pending_purity,
     _persist_and_present_report,
@@ -91,7 +94,10 @@ from plan_tool.completeness_report import (
     UNTRUSTED_PERSISTENT,
     UNTRUSTED_STALE_REVISION,
     UNTRUSTED_TRANSIENT,
+    audit_revision_counts,
+    audited_revision_of,
     blocking_verdict_from_gate,
+    render_audit_shape_advisory_console,
 )
 
 
@@ -377,8 +383,9 @@ def _emit_convergence_loop_advisories(
     skip_sidecar_write: bool,
     audit_coverage,
     audit_stage: str,
-) -> None:
-    """Print recommend-only loop advisories after a run-grade sidecar write."""
+    emit: bool = True,
+) -> list[str]:
+    """Collect loop advisories after a final sidecar write and optionally emit them."""
     from plan_tool.review_persistence import (
         audit_coverage_withholds_final_findings_sidecar,
     )
@@ -388,12 +395,12 @@ def _emit_convergence_loop_advisories(
         or audit_coverage_withholds_final_findings_sidecar(audit_coverage)
         or report_path is None
     ):
-        return
-    for line in _convergence_loop_advisory_lines(
-        path,
-        audit_stage=audit_stage,
-    ):
-        print(line, file=sys.stderr)
+        return []
+    lines = _convergence_loop_advisory_lines(path, audit_stage=audit_stage)
+    if emit:
+        for line in lines:
+            print(line, file=sys.stderr)
+    return lines
 
 
 def _audit_selection_is_safe(path, ctx, args, checkout: Path) -> bool:
@@ -467,6 +474,7 @@ def finalize_completeness_run(
     sampled_audit_stage: str | None = None,
     reused_saved_audit=None,
     show_audit_trend: bool = False,
+    started_at: float | None = None,
     stop_request: StopRequest | None = None,
 ) -> int:
     """Deterministic checks, conceptual audit reuse, report persist, and
@@ -735,21 +743,47 @@ def finalize_completeness_run(
     skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
     from plan_tool.convergence_diagnosis import (
         AuditTrendEvidence,
+        _audit_trend_position,
         build_audit_trend,
         load_audit_trend_history,
     )
 
-    prior_trend = load_audit_trend_history(path) if show_audit_trend else None
+    from plan_tool.locator import slug_from_filename
+    from plan_tool.review_persistence import normalize_audit_stage
+
+    path_reference = audit_input_snapshot.revision if audit_input_snapshot is not None else None
+    audited_stage = normalize_audit_stage(
+        getattr(reused_saved_audit, "audit_stage", None)
+        if reused_audit_recs is not None
+        else (None if outcome.sampler_unfinished else sampled_audit_stage)
+    )
+    closing_revision = (
+        getattr(reused_saved_audit, "audit_revision", None)
+        if reused_audit_recs is not None
+        else audited_revision_of(_qualified_result)
+    )
+    try:
+        total_revisions, stage_revisions = audit_revision_counts(
+            slug_from_filename(path), ctx.repo_root, path,
+            audit_revision=closing_revision, audit_stage=audited_stage,
+            path_reference=path_reference,
+        )
+    except Exception:
+        total_revisions = stage_revisions = None
+
+    try:
+        prior_trend = load_audit_trend_history(path)
+    except Exception:
+        prior_trend = None
     sidecar_coverage = None
     sidecar_findings = None
     report_path = None
     try:
         sidecar_coverage = _coverage_for_sidecar(selected_audit_coverage)
-        if show_audit_trend and not skip_sidecar_write:
-            sidecar_findings = _completeness_sidecar_findings(
-                plan, path, args.name, correctness_recs, conceptual_recs,
-                det.data_contract_recs, det.smell_recs,
-            )
+        sidecar_findings = _completeness_sidecar_findings(
+            plan, path, args.name, correctness_recs, conceptual_recs,
+            det.data_contract_recs, det.smell_recs,
+        )
         grouped_md = _render_grouped_report(plan, args, det, **grouped_options)
         embedded_grouped_md = _render_grouped_report(
             plan, args, det, **grouped_options, embedded=True,
@@ -784,6 +818,15 @@ def finalize_completeness_run(
             raise
         warn(f"could not write completeness report: {exc}")
 
+    def trend_for(history, evidence):
+        return build_audit_trend(
+            history,
+            evidence,
+            current_headline=_qualified_result.headline,
+            live_revision_current=_qualified_result.revision_status == "current",
+            path_reference=path_reference,
+        )
+
     audit_trend = None
     if prior_trend is not None:
         if skip_sidecar_write and reused_saved_audit is not None:
@@ -794,19 +837,79 @@ def finalize_completeness_run(
                 revision=_qualified_result.audit_revision,
                 coverage=sidecar_coverage,
                 qualification=_qualified_result.as_dict(),
-                findings=sidecar_findings[1] if sidecar_findings is not None else None,
+                findings=(
+                    sidecar_findings[1]
+                    if sidecar_findings is not None and not skip_sidecar_write
+                    else None
+                ),
                 # The ordinary completeness writer uses save_review's empty default.
                 annotations={},
             )
-        audit_trend = build_audit_trend(
-            prior_trend,
-            evidence,
-            current_headline=_qualified_result.headline,
-            live_revision_current=_qualified_result.revision_status == "current",
-            path_reference=(
-                audit_input_snapshot.revision if audit_input_snapshot is not None else None
+        try:
+            audit_trend = trend_for(prior_trend, evidence)
+        except Exception:
+            if show_audit_trend:
+                raise
+
+    closing_trend = comparison_history = audit_trend
+    if audit_trend is not None and reused_audit_recs is not None and reused_saved_audit is not None:
+        try:
+            replay = AuditTrendEvidence.from_saved_final(reused_saved_audit)
+            position = replay.replay_position
+            # Later finals stay in the public trend, but cannot be a replay's baseline.
+            earlier = tuple(
+                saved for saved in prior_trend.finals
+                if position is not None and position[0] is not None
+                and _audit_trend_position(saved) < position
+            )
+            comparison_history = trend_for(replace(prior_trend, finals=earlier), replay)
+            if not skip_sidecar_write:
+                closing_trend = trend_for(prior_trend, replay)
+        except Exception:
+            comparison_history = None
+    comparison = (
+        closing_trend.rows[-1]
+        if closing_trend is not None and comparison_history is not None
+        and any(row.counted for row in comparison_history.rows[:-1])
+        else None
+    )
+
+    def print_closing_summary(advisories):
+        unavailable = "unavailable"
+        stream = sys.stderr if args.json else sys.stdout
+        print(
+            "\nCompleteness audit summary",
+            f"Result: {_qualified_result.headline}",
+            f"Audited stage: {audited_stage or unavailable} · "
+            f"Stage revisions: {stage_revisions if stage_revisions is not None else unavailable}",
+            render_round_summary(
+                total_revisions,
+                open_severities=_final_open_severities(
+                    det, audit_recs, sidecar_findings[0] if sidecar_findings else (),
+                ),
+                resolved=comparison.resolved_count if comparison else None,
+                new=comparison.new_count if comparison else None,
+                carried_over=comparison.recurring_count if comparison else None,
+                elapsed_seconds=time.monotonic() - started_at if started_at is not None else None,
+                stall_rounds=outcome.stall_rounds,
+                max_stall_rounds=budget.max_stall_rounds if outcome.stall_rounds is not None else None,
+                include_stop=False,
             ),
+            "Audit-to-audit changes cover trend findings.",
+            sep="\n",
+            file=stream,
         )
+        if audit_shape_advisory_display is not None:
+            print(render_audit_shape_advisory_console(audit_shape_advisory_display), file=stream)
+        for line in advisories or ():
+            print(line, file=stream)
+
+    advisory_options = dict(
+        report_path=None if outcome.sampler_unfinished else report_path,
+        skip_sidecar_write=skip_sidecar_write,
+        audit_coverage=selected_audit_coverage,
+        audit_stage=audit_stage,
+    )
 
     # After the persist above, so a ``--json`` run saves the same report.
     if args.json:
@@ -838,22 +941,21 @@ def finalize_completeness_run(
             stop_next_steps=outcome.stop_next_steps,
             finalize_not_clean=exit_not_clean,
             qualified_result=_qualified_result,
-            audit_trend=audit_trend,
+            audit_trend=audit_trend if show_audit_trend else None,
         )
         _consume_honored_stop(outcome, stop_request)
+        try:
+            advisories = _emit_convergence_loop_advisories(path, emit=False, **advisory_options)
+        except Exception:
+            advisories = []
+        print_closing_summary(advisories)
         if outcome.early_exit_code is not None:
             return outcome.early_exit_code
         return rc
 
-    _emit_convergence_loop_advisories(
-        path,
-        report_path=report_path,
-        skip_sidecar_write=skip_sidecar_write,
-        audit_coverage=selected_audit_coverage,
-        audit_stage=audit_stage,
-    )
+    advisories = _emit_convergence_loop_advisories(path, **advisory_options)
 
-    if audit_trend is not None:
+    if show_audit_trend and audit_trend is not None:
         _render_audit_trend(audit_trend)
 
     if getattr(args, "commit", False) and not args.json and budget.enabled:
@@ -867,6 +969,7 @@ def finalize_completeness_run(
         )
         if committed.rc != 0:
             error(committed.describe("completeness edits"))
+            print_closing_summary(advisories)
             return 1
         if committed.committed:
             success("committed completeness edits")
@@ -874,6 +977,7 @@ def finalize_completeness_run(
             info("--commit: nothing to commit (no edits inside the plan footprint)")
 
     _consume_honored_stop(outcome, stop_request)
+    print_closing_summary(advisories)
     if outcome.early_exit_code is not None:
         return outcome.early_exit_code
 
@@ -914,6 +1018,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
 
     See ``docs/reference/contracts/process.md`` for this audit's plan-subject boundary.
     """
+    started_at = time.monotonic()
     selected_plan = getattr(args, "_selected_plan", None)
     if selected_plan is None:
         ctx = _load_context(args)
@@ -1143,6 +1248,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
             sampled_audit_stage=sampled_audit_stage,
             reused_saved_audit=reused_saved_audit,
             stop_request=stop_request,
+            started_at=started_at,
             show_audit_trend=not isinstance(
                 getattr(args, "_next_steps_sink", None), list
             ),
