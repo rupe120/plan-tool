@@ -54,6 +54,7 @@ steps:
   depends_on_notes:
     1: Provides the current repository-relative revision used to match each legacy
       entry.
+  detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/02-save-qualified-audit-old-absolute-paths.md
   description: Save a qualified audit with the old absolute paths in the first folder,
     copy it with the unchanged inputs, and require gate-status to report it current
     and converged in the second folder without a backend call. Put the comparison-only
