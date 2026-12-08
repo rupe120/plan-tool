@@ -109,7 +109,7 @@ steps:
   depends_on_notes:
     2: Provides the comparison-only conversion for legacy revision keys.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/04-use-shared-path-conversion-audit-round.md
-  status: current
+  status: done
   description: Use the shared path conversion in _audit_round_key so a legacy report
     and a new report of unchanged plan and detail files count as one revision. Use
     the caller's current capture when available. The saved-only questions path supplies
@@ -136,6 +136,7 @@ steps:
     2: Provides the comparison-only conversion while retaining the original evidence
       for display.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/05-use-shared-conversion-when-audit-trend.md
+  status: current
   description: Use the shared conversion when audit trend groups revisions and checks
     for recurring findings. Pass the live capture's revision from the existing completeness
     command when available, because the trend's current evidence can itself be a replayed
