@@ -8079,6 +8079,21 @@ working straight down the tiers.
 - **Quality:** `grounding`
 - **Origin:** 2026-12-01, owner question after the "Defend every artifact" directives change: is there value in updating the `create` and `detail` prompts?
 
+**#552 — No flag pauses a headless repair loop for review every N rounds**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` · Tier `experienced` · Principle `keep-the-plan-true-to-code`
+- **What:** a driving session pauses every N audit rounds on request, but a headless run has no equivalent. `--max-iterations N` stops a loop, and its resume command raises the cap instead of allowing another N.
+- **Evidence (2026-12-08):** the six audit runs that planned `audit-revision-relative-paths` each reported 0 repair iterations, and the long loop was audit, hand edit, re-audit across commands, which a flag inside one command cannot count. **Not measured:** other plans' `detail --iterate` round counts.
+- **Reopen condition:** local use shows `detail --iterate` or `completeness-audit --iterate` running enough repair rounds that an operator wants to review partway.
+- **Scope contract:**
+  - **Outcome:** an opt-in `--pause-every N` stops such a loop after N rounds, and rerunning the printed command allows N more.
+  - **In scope:** `detail --iterate` and `completeness-audit --iterate`, whose loops a rerun can continue.
+  - **Out of scope / Non-goals:** `create`, which continues by auditing the saved plan; interactive prompts; a round count stored between commands.
+  - **Allowed behavior changes:** the flag and its stop reason; a paused run is never reported as converged.
+  - **Allowed reorganization:** none.
+  - **Verification:** a stubbed loop needing more than N rounds pauses, keeps its saved work and continues on rerun.
+  - **Stop / defer:** stop if a rerun would repeat or overwrite completed work.
+
 ## Public onboarding and release candidates
 
 These candidates retain clone plus editable `uv` installation. Existing arcs own
