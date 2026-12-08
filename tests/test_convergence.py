@@ -28,6 +28,7 @@ from plan_tool.convergence import (
     larger_max_iterations,
     loop_resume_command,
     record_iteration,
+    render_round_summary,
     should_continue,
     stop_continuation,
     touch,
@@ -37,6 +38,74 @@ from tests.test_review import (
     docs_detail_body_fixture,
     merge_bridge_reauthor_context_fixture,
 )
+
+
+def test_round_summary_renders_known_facts_in_order(tmp_path):
+    root = tmp_path / "selected checkout"
+    root.mkdir()
+    stop = StopRequest.start(root, eligible=True)
+    introduced, resolved, persisted = finding_set_delta(
+        {"a", "b", "c", "d", "e"}, {"c", "d", "e", "f"},
+    )
+    summary = render_round_summary(
+        3,
+        open_severities=["nit", "high", "critical", "high"],
+        resolved=len(resolved),
+        new=len(introduced),
+        carried_over=len(persisted),
+        elapsed_seconds=12.5,
+        stall_rounds=1,
+        max_stall_rounds=2,
+        stop_path=stop.announced_path,
+    )
+    assert summary.splitlines() == [
+        "Round: 3",
+        "Open findings: 1 critical, 2 high, 1 nit",
+        "Resolved: 2",
+        "New: 1",
+        "Carried over: 3",
+        "Elapsed: 12.5s",
+        "Stall progress: 1/2 rounds",
+        f"Graceful stop: touch -- '{stop.path}'",
+        "The request takes effect at the next safe point. "
+        "A late request, or one made after an error, may not be honored.",
+    ]
+
+
+def test_round_summary_distinguishes_unknown_facts_from_zero():
+    introduced, resolved, persisted = finding_set_delta((), ())
+    unknown = render_round_summary(1).splitlines()
+    measured = render_round_summary(
+        1, open_severities=(), resolved=len(resolved), new=len(introduced),
+        carried_over=len(persisted), elapsed_seconds=0, stall_rounds=0, max_stall_rounds=2,
+    ).splitlines()
+    assert unknown[1:7] == [
+        "Open findings: unavailable", "Resolved: unavailable", "New: unavailable",
+        "Carried over: unavailable", "Elapsed: unavailable", "Stall progress: unavailable",
+    ]
+    assert measured[1:7] == [
+        "Open findings: 0", "Resolved: 0", "New: 0", "Carried over: 0",
+        "Elapsed: 0.0s", "Stall progress: 0/2 rounds",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("streak", "limit", "display"),
+    [(None, 0, "disabled"), (1, 2, "1/2 rounds"), (2, 2, "2/2 rounds"),
+     (None, 2, "unavailable"), (1, None, "unavailable")],
+)
+def test_round_summary_distinguishes_disabled_stall_limit_from_threshold_progress(
+    streak, limit, display,
+):
+    summary = render_round_summary(2, stall_rounds=streak, max_stall_rounds=limit)
+    assert f"Stall progress: {display}" in summary.splitlines()
+
+
+def test_round_summary_shows_unavailable_stop_and_supports_closing_without_instructions():
+    repair = render_round_summary(1)
+    closing = render_round_summary(1, include_stop=False)
+    assert repair.splitlines()[-1] == "Graceful stop: unavailable"
+    assert closing.splitlines() == repair.splitlines()[:-1]
 
 
 def test_stale_request_is_cleared_before_the_single_flushed_announcement(
@@ -52,16 +121,22 @@ def test_stale_request_is_cleared_before_the_single_flushed_announcement(
             assert not path.exists()
             announcements.append(self.getvalue())
 
-    monkeypatch.setattr("sys.stderr", RecordingStderr())
+    stderr = RecordingStderr()
+    monkeypatch.setattr("sys.stderr", stderr)
     stop = StopRequest.start(tmp_path, eligible=True)
+    assert stop.announced_path == path
+    assert stop.announced_path == path
     assert not stop.observe()
     assert stop.consume() is None
     assert announcements == [f"Graceful stop request path: {path}\n"]
+    assert stderr.getvalue() == announcements[0]
 
 
 def test_fresh_request_is_consumed_after_bookkeeping_even_on_natural_stop(tmp_path):
     stop = StopRequest.start(tmp_path, eligible=True)
     stop.path.touch()
+    assert stop.announced_path == stop.path
+    assert stop.path.is_file()
     assert stop.observe()
     assert stop.path.is_file()
 
@@ -71,6 +146,7 @@ def test_fresh_request_is_consumed_after_bookkeeping_even_on_natural_stop(tmp_pa
     assert result == "stop_requested"
     assert saved_round.read_text() == "saved"
     assert not stop.path.exists()
+    assert stop.announced_path is None
 
 
 @pytest.mark.parametrize("failure", ["work_failed", "save_failed"])
@@ -121,7 +197,9 @@ def test_invalid_request_entry_disables_stop_support_without_touching_entry_or_t
         path.symlink_to(target)
     if at_startup:
         stop = StopRequest.start(tmp_path, eligible=True)
+    assert stop.announced_path == (None if at_startup else path)
     assert stop.consume() is None
+    assert stop.announced_path is None
     assert not stop.observe()
     stderr = capsys.readouterr().err
     assert "Warning: graceful stop disabled" in stderr
@@ -146,11 +224,17 @@ def test_ineligible_request_is_preserved_without_announcing_support(tmp_path, ca
     path.parent.mkdir()
     path.write_text("tracked")
     stop = StopRequest.start(tmp_path, eligible=False)
+    assert stop.path == path
+    assert stop.announced_path is None
     assert stop.consume() is None
     assert path.read_text() == "tracked"
     stderr = capsys.readouterr().err
     assert "tracked or staged" in stderr
     assert "Graceful stop request path:" not in stderr
+
+
+def test_stop_request_constructed_without_start_has_no_announced_path(tmp_path):
+    assert StopRequest(tmp_path / "stop").announced_path is None
 
 
 def test_stop_continuation_formats_safe_pending_work_or_gives_manual_guidance(tmp_path):

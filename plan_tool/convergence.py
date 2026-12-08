@@ -22,6 +22,7 @@ import shlex
 import stat
 import sys
 import time
+from collections import Counter
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -161,6 +162,7 @@ class StopRequest:
     _enabled: bool = True
     _requested: bool = False
     _consumed: bool = False
+    _announced_path: Path | None = field(default=None, init=False, repr=False, compare=False)
 
     @classmethod
     def start(cls, root: Path, *, eligible: bool) -> StopRequest:
@@ -177,7 +179,15 @@ class StopRequest:
         state._remove_request()
         if state._enabled:
             print(f"Graceful stop request path: {state.path}", file=sys.stderr, flush=True)
+            state._announced_path = state.path
         return state
+
+    @property
+    def announced_path(self) -> Path | None:
+        """Return the announced path while stop support remains active."""
+        if self._enabled and not self._consumed:
+            return self._announced_path
+        return None
 
     @property
     def consumed(self) -> bool:
@@ -538,6 +548,58 @@ def finding_set_delta(
     resolved = prev_set - curr_set
     persisted = curr_set & prev_set
     return introduced, resolved, persisted
+
+
+def render_round_summary(
+    round_number: int | None,
+    *,
+    open_severities: Iterable[str] | None = None,
+    resolved: int | None = None,
+    new: int | None = None,
+    carried_over: int | None = None,
+    elapsed_seconds: float | None = None,
+    stall_rounds: int | None = None,
+    max_stall_rounds: int | None = None,
+    stop_path: Path | None = None,
+    include_stop: bool = True,
+) -> str:
+    """Format caller-supplied round facts, using counts from a comparable delta."""
+    unavailable = "unavailable"
+    open_findings = unavailable
+    if open_severities is not None:
+        counts = Counter(open_severities)
+        severity_order = ("critical", "high", "medium", "nit", "info")
+        ordered = [severity for severity in severity_order if severity in counts]
+        ordered.extend(sorted(counts.keys() - set(severity_order)))
+        open_findings = ", ".join(f"{counts[severity]} {severity}" for severity in ordered) or "0"
+
+    stall = unavailable
+    if max_stall_rounds == 0:
+        stall = "disabled"
+    elif max_stall_rounds is not None and stall_rounds is not None:
+        stall = f"{stall_rounds}/{max_stall_rounds} rounds"
+
+    facts = [
+        ("Round", round_number),
+        ("Open findings", open_findings),
+        ("Resolved", resolved),
+        ("New", new),
+        ("Carried over", carried_over),
+        ("Elapsed", f"{elapsed_seconds:.1f}s" if elapsed_seconds is not None else None),
+        ("Stall progress", stall),
+    ]
+    if include_stop:
+        stop = unavailable
+        if stop_path is not None:
+            stop = (
+                f"touch -- {shlex.quote(str(stop_path))}\n"
+                "The request takes effect at the next safe point. "
+                "A late request, or one made after an error, may not be honored."
+            )
+        facts.append(("Graceful stop", stop))
+    return "\n".join(
+        f"{label}: {value if value is not None else unavailable}" for label, value in facts
+    )
 
 
 def is_marginal(
