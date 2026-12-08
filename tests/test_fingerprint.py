@@ -760,3 +760,91 @@ def test_unknown_sibling_set_keeps_the_record_of_an_empty_one(tmp_path) -> None:
 
     assert digest(None) is None and digest(()) is None
     assert digest(("a.py",)) is not None
+
+
+@pytest.mark.parametrize("state", ["present", "missing", "unreadable"])
+def test_audit_detail_serializers_share_the_captured_path_spelling(
+    tmp_path, monkeypatch, state,
+):
+    import json
+
+    from plan_tool.fingerprint import audit_input_detail_fingerprint
+    from plan_tool.review_persistence import AuditInputSnapshot
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    external_dir = tmp_path / "repo-external"
+    external_dir.mkdir()
+    external = external_dir / "external.md"
+    plan_path = Path("1-demo.md")
+    (root / plan_path).write_text(
+        "---\ntitle: Demo\nstatus: planning\npriority: medium\nsteps:\n"
+        "  - id: 1\n    title: Inside\n    detail: ./inside.md\n"
+        f"  - id: 2\n    title: Outside\n    detail: {external}\n"
+        "  - id: 3\n    title: Repeat\n    detail: inside.md\n"
+        "---\n",
+        encoding="utf-8",
+    )
+    content = b"# Detail\n"
+    if state != "missing":
+        (root / "inside.md").write_bytes(content)
+        external.write_bytes(content)
+    if state == "unreadable":
+        real_read_bytes = Path.read_bytes
+
+        def read_bytes(path):
+            if path.name in {"inside.md", "external.md"}:
+                raise OSError("permission denied")
+            return real_read_bytes(path)
+
+        monkeypatch.setattr(Path, "read_bytes", read_bytes)
+
+    monkeypatch.chdir(external_dir)
+    snapshot = AuditInputSnapshot.capture(plan_path, root)
+    entries = snapshot.revision["details"]
+    external_key = external.resolve().as_posix()
+    assert [entry["path"] for entry in entries] == ["inside.md", external_key, "inside.md"]
+    assert [entry["state"] for entry in entries] == [state] * 3
+    fingerprints = audit_input_detail_fingerprint(snapshot, root)
+    assert fingerprints == audit_input_detail_fingerprint(snapshot)
+    assert list(fingerprints) == ["inside.md", external_key, "3:inside.md"]
+    for key, entry in zip(fingerprints, entries, strict=True):
+        digest_input = (
+            content if state == "present"
+            else json.dumps(entry, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        )
+        assert fingerprints[key] == hashlib.sha256(digest_input).hexdigest()
+
+
+@pytest.mark.parametrize("drift", ["bytes", "availability", "selection"])
+def test_audit_revision_and_fingerprint_change_when_audit_inputs_drift(tmp_path, drift):
+    from plan_tool.review_persistence import AuditInputSnapshot
+
+    plan_path = tmp_path / "1-demo.md"
+    plan_path.write_text(
+        "---\ntitle: Demo\nstatus: planning\npriority: medium\nsteps:\n"
+        "  - id: 1\n    title: First\n---\n",
+        encoding="utf-8",
+    )
+    canonical = tmp_path / "plan-details/demo/01-first.md"
+    canonical.parent.mkdir(parents=True)
+    canonical.write_bytes(b"# Original\n")
+    before = AuditInputSnapshot.capture(plan_path, tmp_path)
+
+    if drift == "bytes":
+        canonical.write_bytes(b"# Changed\n")
+    elif drift == "availability":
+        canonical.unlink()
+    else:
+        moved = canonical.rename(canonical.with_name("moved.md"))
+        canonical.symlink_to(moved.name)
+
+    after = AuditInputSnapshot.capture(plan_path, tmp_path)
+    assert before.revision["plan_digest"] == after.revision["plan_digest"]
+    assert before.revision["detail_bundle_digest"] != after.revision["detail_bundle_digest"]
+    assert before.fingerprint != after.fingerprint
+    if drift == "selection":
+        old_entry, = before.revision["details"]
+        new_entry, = after.revision["details"]
+        assert old_entry["digest"] == new_entry["digest"]
+        assert old_entry["path"] != new_entry["path"]
