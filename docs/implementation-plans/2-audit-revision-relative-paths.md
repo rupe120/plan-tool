@@ -173,6 +173,7 @@ Settled by the owner on 2026-12-08; do not re-open.
 
 - A new revision records a repository-relative POSIX path. A detail file outside the repository keeps its absolute path.
 - An old absolute path is converted in memory when compared. It counts as the same file only when it ends, on a path-segment boundary, with that step's current repository-relative detail path. This works whichever folder recorded it.
+- Accepted limit (owner, 2026-12-08): an old record does not say which folder recorded it, so a saved path with extra folders ahead of the same relative path also matches when the content digests are equal.
 - Conversion follows the existing integrity check of the saved entries against their saved digest, so a revision that fails that check today still fails it. The digest used for comparison is then computed from the converted entries.
 - Step, resolution, state and content digests must still match. Conversion changes path spelling only.
 - Saved report files are not rewritten and no migration command is added. A loaded record keeps its saved paths and digest: `update_annotation` writes the loaded record back to its file, so converting on load would rewrite old reports. Conversion applies only to the values being compared.
@@ -183,7 +184,7 @@ No new hash takes an absolute path for a detail file inside the repository. The 
 
 ## Scope guardrails
 
-Change only how detail paths are recorded in, and read from, the saved audit revision, and how the audit input fingerprint spells them. Preserve the staleness result for any real content or selection change. Do not rewrite saved reports.
+Change only how detail paths are recorded in, and read from, the saved audit revision, and how the audit input fingerprint spells them. Preserve the staleness result for any real content change, and for any selection change outside the accepted old-path limit in Architecture. Do not rewrite saved reports.
 
 ## Audit guardrails
 
@@ -232,7 +233,7 @@ Capture one fixture in two directories and expect equal revisions and fingerprin
 
 - The same files captured in two directories give equal revisions and equal fingerprints.
 - A report saved in the old form reads as current from any copy with unchanged files, in `gate-status`, the saved-review walk, `data-contract apply`, report reuse and the post-authoring check.
-- The audit trend and the round count treat an old-form and a new-form audit of unchanged files as one revision.
+- The audit trend and the round count treat an old-form and a new-form audit of unchanged files as one revision while the plan still selects those detail files. After a step selects a different file, an older pair may count twice (accepted by the owner, 2026-12-08).
 - A new report contains no absolute path for a detail file inside the repository.
 - Changed content still reads as stale.
 - Neither reading nor annotating an old report changes its saved paths or digest.
