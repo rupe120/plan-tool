@@ -36,6 +36,7 @@ from plan_tool.detail_artifacts import (
     DetailFormatError,
     derive_detail_path,
     require_supported_detail_format_version,
+    resolve_detail_artifact,
 )
 from plan_tool.locator import slug_from_filename
 from plan_tool.fileio import durable_write_text
@@ -62,6 +63,8 @@ from plan_tool.review_persistence import (
     COMPLETENESS_SIDECAR_SUFFIX,
     ReviewLoadError,
     SavedReview,
+    audit_detail_path_identity,
+    audit_revision_for_comparison,
     compute_plan_fingerprint,
     list_saved_reviews,
     load_review,
@@ -741,10 +744,11 @@ def resolve_reusable_audit(
                 )
             if current_snapshot.detail_grade != saved.audit_revision["detail_grade"]:
                 current_snapshot = None
-            audit_revision_match = (
-                current_snapshot is not None
-                and current_snapshot.revision == saved.audit_revision
-            )
+            if current_snapshot is not None:
+                current_revision = current_snapshot.revision
+                audit_revision_match = current_revision == audit_revision_for_comparison(
+                    saved.audit_revision, current_revision
+                )
         except Exception:  # noqa: BLE001 — revision freshness fails closed
             audit_revision_match = False
     plan_match = audit_revision_match
@@ -1865,15 +1869,41 @@ def first_saved_plan_mass(
     return None
 
 
-def _audit_round_key(audit_revision: dict) -> tuple[str, str]:
+def _audit_round_key(
+    audit_revision: dict, path_reference: dict | None = None
+) -> tuple[str, str]:
+    if path_reference is not None:
+        audit_revision = audit_revision_for_comparison(audit_revision, path_reference)
     return (
         str(audit_revision["plan_digest"]),
         str(audit_revision["detail_bundle_digest"]),
     )
 
 
+def _live_audit_round_path_reference(plan_path: Path, repo_root: Path) -> dict:
+    """Read only the selected paths needed by the revision comparator."""
+    details = []
+    try:
+        repo_root = repo_root.resolve()
+        plan_path = repo_root / plan_path
+        plan = parse_plan(plan_path)
+    except (OSError, UnicodeError, ParseError, ValidationError):
+        return {"details": details}
+
+    for step in plan.steps:
+        try:
+            selected = resolve_detail_artifact(plan_path, plan, step, repo_root)
+            path = selected.path.resolve(strict=False)
+        except (OSError, ValueError):
+            continue
+        identity = audit_detail_path_identity(path, repo_root)
+        if not Path(identity).is_absolute():
+            details.append({"step_id": step.id, "path": identity})
+    return {"details": details}
+
+
 def _saved_audit_round_keys(
-    plan_slug: str, repo_root: Path, plan_path: Path
+    plan_slug: str, repo_root: Path, plan_path: Path, *, path_reference: dict | None = None
 ) -> set[tuple[str, str]]:
     """Revision keys of saved final sidecars; the one loop both counts share."""
     seen: set[tuple[str, str]] = set()
@@ -1884,8 +1914,14 @@ def _saved_audit_round_keys(
             saved = load_review(candidate)
         except ReviewLoadError:
             continue
-        if is_reusable_audit_sidecar(saved) and saved.audit_revision:
-            seen.add(_audit_round_key(saved.audit_revision))
+        revision = saved.audit_revision
+        if not is_reusable_audit_sidecar(saved) or not revision:
+            continue
+        if path_reference is None and any(
+            entry["path"].startswith("/") for entry in revision["details"]
+        ):
+            path_reference = _live_audit_round_path_reference(plan_path, repo_root)
+        seen.add(_audit_round_key(revision, path_reference))
     return seen
 
 
@@ -1906,7 +1942,9 @@ def audit_round_number(
     docs/how-to/pipeline/audit.md § "Round number — display only"."""
     if not audit_revision:
         raise ValueError("no audited revision to count")
-    saved = _saved_audit_round_keys(plan_slug, repo_root, plan_path)
+    saved = _saved_audit_round_keys(
+        plan_slug, repo_root, plan_path, path_reference=audit_revision
+    )
     return len(saved | {_audit_round_key(audit_revision)})
 
 

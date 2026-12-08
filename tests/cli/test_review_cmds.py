@@ -1204,3 +1204,35 @@ class TestReprocessHelpMentionsRefresh:
             if a.dest == "reprocess"
         )
         assert "reconcile-plan --refresh" in action.help
+
+
+@pytest.mark.integration
+class TestCopiedLegacyAuditWalk:
+    def test_direct_walk_accepts_copied_legacy_qualified_audit(
+        self, registered_plan, monkeypatch, capsys
+    ):
+        from functools import partial
+
+        from plan_tool.review_persistence import load_review
+        from plan_tool.review_walk import walk_recommendations
+        from tests.cli.test_gate_status_cmd import (
+            _copy_cli_audit_repository,
+            _save_cli_absolute_detail_audit,
+        )
+
+        rec = _direct_walk_recommendation("copied-finding")
+        original = _save_cli_absolute_detail_audit(registered_plan, [rec])
+        copied = _copy_cli_audit_repository(registered_plan)
+        sidecar = copied.root / original.relative_to(registered_plan.root)
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd.walk_recommendations",
+            partial(walk_recommendations, input_fn=lambda _: "s"),
+        )
+
+        assert main(copied.argv("review-walk", "demo", "--id", original.stem)) == 0
+
+        saved = load_review(sidecar)
+        assert rec.title in capsys.readouterr().out
+        assert saved.annotations[rec.id].status == "skip"
+        assert saved.audit_revision == load_review(original).audit_revision

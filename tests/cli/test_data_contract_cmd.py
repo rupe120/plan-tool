@@ -5,6 +5,8 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
+
 import plan_tool.cli as cli
 import plan_tool.cli.app as app
 from plan_tool import data_contract as contract
@@ -511,3 +513,49 @@ def test_section_bounds_prefers_backticked_owner_token() -> None:
     assert bounds is not None
     start, end = bounds
     assert text[start:end].startswith("### `Recommendation`")
+
+
+@pytest.mark.integration
+class TestCopiedLegacyAuditDataContractApply:
+    @pytest.mark.parametrize("explicit_id", [False, True])
+    @pytest.mark.parametrize("stale_payload", [False, True])
+    def test_data_contract_apply_accepts_copied_legacy_qualified_audit(
+        self, registered_plan, monkeypatch, capsys, explicit_id, stale_payload
+    ):
+        from functools import partial
+
+        from plan_tool.review_walk import walk_recommendations
+        from tests.cli.test_gate_status_cmd import (
+            _copy_cli_audit_repository,
+            _save_cli_absolute_detail_audit,
+        )
+
+        doc = registered_plan.root / "DATA_CONTRACT.md"
+        doc.write_text(_contract_text(), encoding="utf-8")
+        rec = _rec("copied-contract-finding")
+        original = _save_cli_absolute_detail_audit(registered_plan, [rec])
+        _write_payloads(original, {rec.id: _payload(registered_plan.root)})
+        copied = _copy_cli_audit_repository(registered_plan)
+        sidecar = copied.root / original.relative_to(registered_plan.root)
+        copied_doc = copied.root / doc.name
+        if stale_payload:
+            copied_doc.write_text(_contract_text() + "\nExtra text.\n", encoding="utf-8")
+        before = copied_doc.read_bytes()
+
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        monkeypatch.setattr(
+            data_contract_cmd, "walk_recommendations",
+            partial(walk_recommendations, input_fn=lambda _: "a"),
+        )
+        selector = ["--id", original.stem] if explicit_id else []
+
+        assert cli.main(copied.argv("data-contract-apply", "demo", *selector)) == 0
+
+        saved = load_review(sidecar)
+        if stale_payload:
+            assert "rerun `plan-tool completeness-audit`" in capsys.readouterr().out
+            assert copied_doc.read_bytes() == before
+        else:
+            assert saved.annotations[rec.id].status == "applied"
+            assert "`created_at`" in copied_doc.read_text(encoding="utf-8")
+        assert saved.audit_revision == load_review(original).audit_revision

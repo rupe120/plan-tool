@@ -582,6 +582,12 @@ declared run-grade detail bundle digest identify a revision. Text output shows
 the first 12 characters of each digest. Repeat audits of the same plan and
 detail text and edits to live context alone share a row.
 
+Reports saved with absolute detail paths are converted before grouping, so an
+old report and a new one of unchanged files share a row while the plan still
+selects the same detail files. After a step is removed, renumbered or pointed
+elsewhere, an older pair can show twice. See the matching rule under
+[`DATA_CONTRACT.md` § `completeness-audit --json`](../../../DATA_CONTRACT.md#completeness-audit---json).
+
 The latest attributable saved final represents each prior revision. The trend
 orders those finals from oldest to newest by recorded report time, using the
 sidecar filename in ascending lexical order to break ties both when choosing
@@ -770,6 +776,9 @@ later re-audit of the edited plan are two rounds. Saving or reusing an audit of
 unchanged input does not raise the count, and a detail-only edit does. A plan
 that returns to an earlier revision counts that revision once, so a revert does
 not raise it.
+
+Absolute detail paths in older reports are converted before counting, as for the
+trend above, so the pair is not always the saved digest.
 
 **Deliberately not counted:** checkpoints, unreadable reports, and any report
 with no audited revision (a not-sampled audit, or one saved before audited

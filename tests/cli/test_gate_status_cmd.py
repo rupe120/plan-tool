@@ -1,10 +1,35 @@
 """Public CLI contract for reading saved gate verdicts."""
 
 import json
+import shutil
+from dataclasses import replace
 
 import pytest
 
 from plan_tool.cli import main
+from plan_tool.review_persistence import load_review
+from tests.test_review_persistence import _save_absolute_detail_audit
+
+
+def _save_cli_absolute_detail_audit(repo, recommendations=()):
+    plan = repo.plans[0]
+    plan.write_text(plan.read_text().replace(
+        "    title: Only step\n", "    title: Only step\n    detail: detail.md\n"
+    ))
+    (repo.root / "detail.md").write_text(
+        "<!-- plan-tool:detail-format-version: 1 -->\n\n# Detail\n"
+    )
+    return _save_absolute_detail_audit(repo.root, plan, recommendations)
+
+
+def _copy_cli_audit_repository(repo):
+    root = repo.root.with_name(f"{repo.root.name}-copied-audit")
+    shutil.copytree(repo.root, root)
+    return replace(
+        repo, root=root, plans_dir=root / repo.plans_dir.relative_to(repo.root),
+        manifest_path=root / repo.manifest_path.relative_to(repo.root),
+        plans=[root / path.relative_to(repo.root) for path in repo.plans],
+    )
 
 
 @pytest.mark.integration
@@ -21,6 +46,29 @@ class TestGateStatusReadOnlyJson:
         }
         after = {p.relative_to(repo.root): p.read_bytes() for p in repo.root.rglob('*') if p.is_file()}
         assert after == before
+
+    def test_copied_legacy_audit_is_current_and_converged_with_saved_digest(
+        self, registered_plan, capsys
+    ):
+        original = _save_cli_absolute_detail_audit(registered_plan)
+        revision = load_review(original).audit_revision
+        assert revision["details"][0]["path"] == str(
+            (registered_plan.root / "detail.md").resolve()
+        )
+        copied = _copy_cli_audit_repository(registered_plan)
+        before = {p: p.read_bytes() for p in copied.root.rglob("*") if p.is_file()}
+
+        assert main(copied.argv("gate-status", "demo", "--json")) == 0
+
+        document = json.loads(capsys.readouterr().out)
+        assert document["current_stage"] == "detail"
+        status = document["stages"]["detail"]
+        assert status["view_revision_status"] == "current"
+        assert status["converged"] is True
+        assert status["confirmation_kind"] == "confirmed-dry"
+        assert status["detail_bundle_digest"] == revision["detail_bundle_digest"]
+        assert {p: p.read_bytes() for p in copied.root.rglob("*") if p.is_file()} == before
+
 
 @pytest.mark.integration
 def test_unparseable_plan_has_unknown_current_stage(registered_plan, capsys):

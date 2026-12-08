@@ -124,6 +124,13 @@ def normalize_audit_stage(value: object) -> Optional[str]:
     return None
 
 
+def _detail_bundle_digest(details: list[dict[str, object]]) -> str:
+    from plan_tool.fingerprint import _audit_input_digest
+
+    encoded = json.dumps(details, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return _audit_input_digest(encoded)
+
+
 def normalize_audit_revision(value: object) -> Optional[dict[str, object]]:
     """Return a validated immutable plan/detail audit revision, if present.
 
@@ -223,14 +230,34 @@ def normalize_audit_revision(value: object) -> Optional[dict[str, object]]:
         "project_context_digest": project_context_digest,
         "sibling_paths_digest": sibling_paths_digest,
     }
-    from plan_tool.fingerprint import _audit_input_digest
-
-    encoded = json.dumps(
-        normalized_details, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
-    if normalized["detail_bundle_digest"] != _audit_input_digest(encoded):
+    if normalized["detail_bundle_digest"] != _detail_bundle_digest(normalized_details):
         return None
     return normalized
+
+
+def audit_revision_for_comparison(
+    saved_revision: dict, current_revision: dict
+) -> dict:
+    """Use live relative path spellings in a validated saved revision."""
+    current_paths = {
+        entry["step_id"]: entry["path"]
+        for entry in current_revision["details"]
+        if not entry["path"].startswith("/")
+    }
+    details = []
+    for entry in saved_revision["details"]:
+        path = entry["path"]
+        relative = current_paths.get(entry["step_id"])
+        if relative and path.startswith("/") and path.endswith("/" + relative):
+            entry = {**entry, "path": relative}
+        details.append(entry)
+    if details == saved_revision["details"]:
+        return saved_revision
+    return {
+        **saved_revision,
+        "details": details,
+        "detail_bundle_digest": _detail_bundle_digest(details),
+    }
 
 
 def normalize_qualified_result(value: object) -> Optional[dict[str, object]]:
@@ -477,13 +504,21 @@ def _normalize_checkpoint_role(
     return marker
 
 
+def audit_detail_path_identity(selected: Path, repo_root: Path) -> str:
+    """Spell a resolved detail path as audit revisions record it."""
+    if selected.is_relative_to(repo_root):
+        return selected.relative_to(repo_root).as_posix()
+    return selected.as_posix()
+
+
 @dataclass(frozen=True)
 class AuditInputDetail:
-    """One run-grade detail artifact captured for an audit prompt."""
+    """One captured detail with an absolute access path and a portable identity."""
 
     step_id: int
     resolution: str
     selected_path: str
+    path_identity: str
     state: str
     content: bytes = b""
 
@@ -543,6 +578,8 @@ class AuditInputSnapshot:
         from plan_tool.project_profile import project_profile_context
         from plan_tool.review import _captured_sibling_paths
 
+        repo_root = repo_root.resolve()
+        plan_path = repo_root / plan_path
         plan_bytes = plan_path.read_bytes()
         plan_text = plan_bytes.decode("utf-8")
         plan = parse_plan_text(plan_text)
@@ -555,27 +592,23 @@ class AuditInputSnapshot:
         details: list[AuditInputDetail] = []
         for step in plan.steps:
             resolution = resolve_detail_artifact(plan_path, plan, step, repo_root)
-            selected = resolution.path
-            selected_path = str(selected.resolve(strict=False))
+            selected = resolution.path.resolve()
+            selected_path = str(selected)
+            path_identity = audit_detail_path_identity(selected, repo_root)
             branch = "pointer" if resolution.pointer_set else "canonical"
-            on_disk = resolution.on_disk
-            if not on_disk:
-                details.append(
-                    AuditInputDetail(step.id, branch, selected_path, "missing")
-                )
-                continue
-            try:
-                content = selected.read_bytes()
-            except OSError:
-                details.append(
-                    AuditInputDetail(step.id, branch, selected_path, "unreadable")
-                )
+            content = b""
+            if not resolution.on_disk:
+                state = "missing"
             else:
-                details.append(
-                    AuditInputDetail(
-                        step.id, branch, selected_path, "present", content
-                    )
-                )
+                try:
+                    content = selected.read_bytes()
+                except OSError:
+                    state = "unreadable"
+                else:
+                    state = "present"
+            details.append(
+                AuditInputDetail(step.id, branch, selected_path, path_identity, state, content)
+            )
         # Resolve once and read that path, so the fence check and the
         # fingerprinted bytes cannot come from different files.
         source_seed_path = _resolve_source_seed_path(
@@ -717,7 +750,7 @@ def _audit_input_fingerprint(
     for detail in details:
         add("step", str(detail.step_id).encode("ascii"))
         add("resolution", detail.resolution.encode("utf-8"))
-        add("path", detail.selected_path.encode("utf-8", errors="surrogateescape"))
+        add("path", detail.path_identity.encode("utf-8", errors="surrogateescape"))
         add("state", detail.state.encode("ascii"))
         if detail.state == "present":
             add("content", detail.content)
@@ -1054,9 +1087,11 @@ def project_saved_completeness_result(
         )
     except Exception:  # noqa: BLE001 — saved evidence must fail closed
         return SavedCompletenessResultView(result, "unknown")
+    current_revision = current.revision
+    comparable_revision = audit_revision_for_comparison(audit_revision, current_revision)
     return SavedCompletenessResultView(
         result,
-        "current" if current.revision == audit_revision else "stale",
+        "current" if current_revision == comparable_revision else "stale",
     )
 
 

@@ -40,7 +40,7 @@ def audit_input_detail_revision(snapshot) -> list[dict[str, object]]:
         entry: dict[str, object] = {
             "step_id": detail.step_id,
             "resolution": detail.resolution,
-            "path": detail.selected_path,
+            "path": detail.path_identity,
             "state": detail.state,
             "digest": None,
         }
@@ -56,17 +56,12 @@ def audit_input_detail_fingerprint(snapshot, repo_root: Path | None = None) -> d
     Present artifacts retain the established path→content-digest shape for
     compatibility. Non-present artifacts use a framed digest, while the full
     ordered revision remains the authoritative collision-safe identity.
+    The snapshot already carries the path identity, so repo_root is optional
+    for compatibility with existing callers.
     """
     out: dict[str, str] = {}
     for entry in audit_input_detail_revision(snapshot):
-        path = Path(str(entry["path"]))
-        if repo_root is not None:
-            try:
-                key = path.resolve().relative_to(repo_root.resolve()).as_posix()
-            except ValueError:
-                key = path.as_posix()
-        else:
-            key = path.as_posix()
+        key = str(entry["path"])
         if key in out:
             key = f"{entry['step_id']}:{key}"
         if entry["state"] == "present":

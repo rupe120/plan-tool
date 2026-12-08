@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import os
+import shutil
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -2480,44 +2483,187 @@ def test_supported_v1_to_v4_run_grade_revisions_normalize_with_historical_option
     assert rp.normalize_audit_revision(legacy_v2) == snapshot.revision
 
 
-def test_grade_aware_capture_keeps_missing_and_unreadable_details(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Every selected step stays in the revision even without readable bytes."""
-    from plan_tool.review_persistence import AuditInputSnapshot
-
-    plan_path = tmp_path / "plans" / "1-demo.md"
-    plan_path.parent.mkdir(parents=True)
-    plan_path.write_text(
-        "---\n"
-        "title: Demo\nstatus: planning\npriority: medium\nsteps:\n"
-        "  - id: 1\n    title: Present\n    detail: details/01-present.md\n"
-        "  - id: 2\n    title: Unreadable\n    detail: details/02-unreadable.md\n"
-        "  - id: 3\n    title: Missing\n    detail: details/03-missing.md\n"
+@pytest.fixture
+def audit_repository_copies(tmp_path, monkeypatch):
+    first, second, elsewhere = (tmp_path / name for name in ("first", "second", "elsewhere"))
+    plan_path = Path("plans/1-demo.md")
+    (first / plan_path).parent.mkdir(parents=True)
+    (first / plan_path).write_text(
+        "---\ntitle: Demo\nstatus: planning\npriority: medium\nsteps:\n"
+        "  - id: 1\n    title: Pointer\n    detail: details/pointer.md\n"
+        "  - id: 2\n    title: Canonical\n"
+        "  - id: 3\n    title: Missing\n    detail: details/missing.md\n"
         "---\n\n# Plan\n",
         encoding="utf-8",
     )
-    present = tmp_path / "details" / "01-present.md"
-    unreadable = tmp_path / "details" / "02-unreadable.md"
-    present.parent.mkdir()
-    present.write_text("# present\n", encoding="utf-8")
-    unreadable.write_text("# unreadable\n", encoding="utf-8")
+    for detail_path, body in (
+        ("details/pointer.md", "# Pointer detail\n"),
+        ("plans/plan-details/demo/02-canonical.md", "# Canonical detail\n"),
+        ("plans/plan-details/demo/03-missing.md", "# Unselected fallback\n"),
+    ):
+        detail = first / detail_path
+        detail.parent.mkdir(parents=True, exist_ok=True)
+        detail.write_text(body, encoding="utf-8")
+    shutil.copytree(first, second)
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    return first, second, plan_path
+
+
+def _pre_upgrade_audit_fingerprint(snapshot):
+    """Reconstruct the v3 framing with absolute paths for this fixture."""
+    assert snapshot.source_seed_bytes is None
+    assert not snapshot.project_context
+    assert not snapshot.sibling_creates_paths
+    fields = [("audit-input-v3", b""), ("detail-grade", b"run"), ("plan", snapshot.plan_bytes)]
+    for detail in snapshot.details:
+        fields.extend((
+            ("step", str(detail.step_id).encode("ascii")),
+            ("resolution", detail.resolution.encode("utf-8")),
+            ("path", os.fsencode(detail.selected_path)),
+            ("state", detail.state.encode("ascii")),
+        ))
+        if detail.state == "present":
+            fields.append(("content", detail.content))
+    fields.append(("source-seed-present", b"0"))
+    framed = b"".join(
+        label.encode("utf-8") + b"\0" + str(len(value)).encode("ascii") + b"\0" + value + b"\0"
+        for label, value in fields
+    )
+    return hashlib.sha256(framed).hexdigest()
+
+
+def test_capture_and_saved_revision_match_across_repository_copies(audit_repository_copies):
+    from plan_tool.fingerprint import audit_input_detail_fingerprint
+    from plan_tool.review import _format_audit_detail_bundle
+
+    first, second, plan_path = audit_repository_copies
+    left, right = (rp.AuditInputSnapshot.capture(plan_path, root) for root in (first, second))
+    assert left.revision == right.revision
+    assert left.fingerprint == right.fingerprint
+    assert audit_input_detail_fingerprint(left) == audit_input_detail_fingerprint(right, second)
+
+    expected = ["details/pointer.md", "plans/plan-details/demo/02-canonical.md", "details/missing.md"]
+    assert [entry["path"] for entry in left.revision["details"]] == expected
+    assert [detail.resolution for detail in left.details] == ["pointer", "canonical", "pointer"]
+    for root, snapshot in ((first, left), (second, right)):
+        assert [detail.selected_path for detail in snapshot.details] == [
+            str((root / path).resolve()) for path in expected
+        ]
+        saved = save_review(
+            plan_slug="demo", plan_path=plan_path.as_posix(), repo_root=root,
+            report_md="report", recommendations=[], kind="completeness",
+            qualified_result={
+                "headline": "clean", "stage": "detail", "coverage": "confirmed",
+                "revision_status": "current", "audit_revision": snapshot.revision,
+            },
+        )
+        assert json.loads(saved.read_text())["version"] == 4
+        assert load_review(saved).audit_revision == left.revision
+
+    (second / expected[0]).write_text("# Changed on disk\n", encoding="utf-8")
+    rendered = _format_audit_detail_bundle(
+        right.plan, second / plan_path, second, max_file_bytes=4096,
+        audit_input_snapshot=right,
+    )
+    assert "# Pointer detail" in rendered
+    assert "# Canonical detail" in rendered
+    assert "Changed on disk" not in rendered
+
+
+def test_grade_aware_capture_keeps_missing_and_unreadable_details(
+    audit_repository_copies, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second, plan_path = audit_repository_copies
     real_read_bytes = Path.read_bytes
 
     def read_bytes(path: Path) -> bytes:
-        if path == unreadable:
+        if path.name == "02-canonical.md":
             raise OSError("permission denied")
         return real_read_bytes(path)
 
     monkeypatch.setattr(Path, "read_bytes", read_bytes)
-    snapshot = AuditInputSnapshot.capture(plan_path, tmp_path)
+    left, right = (rp.AuditInputSnapshot.capture(plan_path, root) for root in (first, second))
+    assert left.revision == right.revision
+    assert left.fingerprint == right.fingerprint
+    assert [(entry["path"], entry["state"]) for entry in left.revision["details"]] == [
+        ("details/pointer.md", "present"),
+        ("plans/plan-details/demo/02-canonical.md", "unreadable"),
+        ("details/missing.md", "missing"),
+    ]
+    assert left.details[2].resolution == "pointer"
 
-    assert [detail.state for detail in snapshot.details] == [
-        "present", "unreadable", "missing"
-    ]
-    assert [detail["state"] for detail in snapshot.revision["details"]] == [
-        "present", "unreadable", "missing"
-    ]
+
+@pytest.mark.parametrize("legacy", [False, True], ids=["portable", "pre-upgrade"])
+def test_sampler_resumes_across_copies_with_the_portable_fingerprint(
+    audit_repository_copies, legacy
+):
+    from plan_tool.review import audit_plan_until_stable
+
+    first, second, plan_path = audit_repository_copies
+    snapshot = rp.AuditInputSnapshot.capture(plan_path, first)
+    options = {"max_passes": 3, "dry_rounds": 2}
+    reply = (
+        "## Correctness findings\n\n_(none)_\n\n"
+        "## Completeness findings\n\n- MEDIUM: [durable-gap] gap about ordering\n"
+    )
+    calls = 0
+
+    def interrupt_after_first_pass(_prompt):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return 0, reply
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        audit_plan_until_stable(
+            snapshot.plan, first / plan_path, repo_root=first,
+            invoker=interrupt_after_first_pass, **options,
+        )
+    src = sampler_checkpoint_path(first / plan_path)
+    dst = sampler_checkpoint_path(second / plan_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.loads(src.read_text())
+    identity = payload["sampler_state"]["identity"]
+    assert identity["audit_input_fingerprint"] == snapshot.fingerprint
+    assert payload["sampler_state"]["next_pass"] == 2
+    if legacy:
+        identity["audit_input_fingerprint"] = _pre_upgrade_audit_fingerprint(snapshot)
+    dst.write_text(json.dumps(payload), encoding="utf-8")
+
+    resumed = []
+    log = io.StringIO()
+    prompts = []
+
+    def sample(prompt):
+        prompts.append(prompt)
+        return 0, reply
+
+    audit_plan_until_stable(
+        snapshot.plan, second / plan_path, repo_root=second, invoker=sample,
+        resumed_out=resumed, log_file=log, **options,
+    )
+    assert resumed == [not legacy]
+    assert len(prompts) == (3 if legacy else 2)
+    assert ("[durable-gap]" in prompts[0]) is not legacy
+    assert ("identity mismatch" in log.getvalue()) is legacy
+
+
+def test_audit_shape_display_accepts_copied_inputs_and_omits_old_fingerprints(
+    audit_repository_copies,
+):
+    from plan_tool.completeness_report import prepare_audit_shape_advisory_display
+
+    first, second, plan_path = audit_repository_copies
+    snapshot = rp.AuditInputSnapshot.capture(plan_path, first)
+    portable = replace(_SAMPLE_ADVISORY, source_plan_fingerprint=snapshot.fingerprint)
+    legacy = replace(portable, source_plan_fingerprint=_pre_upgrade_audit_fingerprint(snapshot))
+    args = {"plan": snapshot.plan, "plan_path": second / plan_path, "repo_root": second}
+    display = prepare_audit_shape_advisory_display(portable, **args)
+    assert display is not None
+    assert display.arm_steps == ((1, "Pointer"), (2, "Canonical"))
+    assert prepare_audit_shape_advisory_display(legacy, **args) is None
 
 
 def test_audit_snapshot_rejects_unmatched_archived_source_seed(tmp_path: Path) -> None:
@@ -2891,3 +3037,162 @@ class TestLegacyPlansRelativeSourceSeed:
         assert _resolve_source_seed_path(self._plan(str(missing)), repo, plans_dir=plans) is None
         assert len(calls) == 1
 
+
+
+def _revision_with_details(revision, details):
+    encoded = json.dumps(details, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return {**revision, "details": details, "detail_bundle_digest": hashlib.sha256(encoded).hexdigest()}
+
+
+def _save_absolute_detail_audit(root, plan_path, recommendations=()):
+    snapshot = rp.AuditInputSnapshot.capture(plan_path, root)
+    revision = snapshot.revision
+    absolute_details = [
+        {**entry, "path": detail.selected_path}
+        for entry, detail in zip(revision["details"], snapshot.details, strict=True)
+    ]
+    return save_review(
+        plan_slug="demo", plan_path=plan_path.relative_to(root).as_posix(),
+        repo_root=root, report_md="report", recommendations=list(recommendations),
+        kind="completeness", audit_stage="detail", audit_coverage=_AUDIT_COVERAGE,
+        qualified_result={
+            "headline": "awaiting-human-action" if recommendations else "clean",
+            "stage": "detail", "coverage": "confirmed", "revision_status": "current",
+            "audit_revision": _revision_with_details(revision, absolute_details),
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    "path, step_id, expected",
+    [
+        ("/extra/folders/details/pointer.md", 1, "details/pointer.md"),
+        ("/extra/not-details/pointer.md", 1, "/extra/not-details/pointer.md"),
+        ("/extra/details/pointer.md", 2, "/extra/details/pointer.md"),
+        (r"C:\repo\details\pointer.md", 1, r"C:\repo\details\pointer.md"),
+    ],
+)
+def test_legacy_path_conversion_matches_whole_segments_for_the_same_step(
+    audit_repository_copies, path, step_id, expected
+):
+    _, second, plan_path = audit_repository_copies
+    current = rp.AuditInputSnapshot.capture(plan_path, second).revision
+    entry = {**current["details"][0], "path": path, "step_id": step_id}
+    saved = _revision_with_details(current, [entry])
+
+    assert rp.audit_revision_for_comparison(saved, current) == _revision_with_details(
+        saved, [{**entry, "path": expected}]
+    )
+    assert saved["details"] == [entry]
+
+
+def test_external_and_unmatched_entries_keep_their_saved_paths(audit_repository_copies):
+    first, second, plan_path = audit_repository_copies
+    saved = _save_absolute_detail_audit(first, first / plan_path)
+    revision = load_review(saved).audit_revision
+    current = rp.AuditInputSnapshot.capture(plan_path, second).revision
+    internal, external, _ = current["details"]
+    external = {**external, "path": str(second.parent / "outside" / external["path"])}
+    current = _revision_with_details(current, [internal, external])
+
+    comparison = rp.audit_revision_for_comparison(revision, current)
+    assert comparison["details"] == [internal, *revision["details"][1:]]
+    assert comparison != current
+
+
+def test_outside_record_matches_an_inside_selection_as_the_accepted_limit(
+    audit_repository_copies,
+):
+    first, second, plan_path = audit_repository_copies
+    detail = Path("details/pointer.md")
+    outside = first.parent / "outside" / detail
+    outside.parent.mkdir(parents=True)
+    (first / detail).rename(outside)
+    (first / detail).symlink_to(outside)
+    saved = load_review(_save_absolute_detail_audit(first, first / plan_path))
+
+    assert saved.audit_revision["details"][0]["path"] == str(outside.resolve())
+    assert rp.project_saved_completeness_result(
+        saved, second / plan_path, second
+    ).view_revision_status == "current"
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("digest", "different-content"),
+        ("state", "unreadable"),
+        ("path", "/first/details/other.md"),
+        ("resolution", "canonical"),
+        ("plan_digest", "different-plan"),
+        ("source_seed_digest", "different-seed"),
+        ("project_context_digest", "different-context"),
+        ("sibling_paths_digest", "different-siblings"),
+    ],
+)
+def test_legacy_path_conversion_preserves_freshness_checks_for_other_fields(
+    audit_repository_copies, field, value
+):
+    first, second, plan_path = audit_repository_copies
+    saved = load_review(_save_absolute_detail_audit(first, first / plan_path))
+    revision = saved.audit_revision
+    if field in revision:
+        revision[field] = value
+    else:
+        entries = revision["details"]
+        entries[0][field] = value
+        if field == "state":
+            entries[0]["digest"] = None
+        revision.update(_revision_with_details(revision, entries))
+
+    assert rp.normalize_audit_revision(revision) == revision
+    assert rp.project_saved_completeness_result(
+        saved, second / plan_path, second
+    ).view_revision_status == "stale"
+
+
+def test_bad_saved_bundle_digest_is_unavailable_before_legacy_conversion(
+    audit_repository_copies,
+):
+    first, second, plan_path = audit_repository_copies
+    path = _save_absolute_detail_audit(first, first / plan_path)
+    raw = json.loads(path.read_bytes())
+    revision = raw["qualified_result"]["audit_revision"]
+    revision["details"][0]["path"] = "/different/details/pointer.md"
+    saved = load_review(path)
+    saved.audit_revision["details"][0]["path"] = revision["details"][0]["path"]
+    assert rp.project_saved_completeness_result(
+        saved, second / plan_path, second
+    ).view_revision_status == "unavailable"
+
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    saved = load_review(path)
+    assert rp.project_saved_completeness_result(
+        saved, second / plan_path, second
+    ).view_revision_status == "unavailable"
+
+
+def test_legacy_revision_survives_projection_and_annotation_overwrite(audit_repository_copies):
+    first, second, plan_path = audit_repository_copies
+    rec = _SAMPLE_RECS[0]
+    original = _save_absolute_detail_audit(first, first / plan_path, [rec])
+    copied = second / original.relative_to(first)
+    copied.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(original, copied)
+    before = copied.read_bytes()
+    revision = json.loads(before)["qualified_result"]["audit_revision"]
+
+    saved = load_review(copied)
+    view = rp.project_saved_completeness_result(saved, second / plan_path, second)
+    assert view.view_revision_status == "current"
+    assert saved.audit_revision == revision
+    assert copied.read_bytes() == before
+
+    update_annotation(copied, rec.id, Annotation(status="skip"))
+    update_annotation(copied, rec.id, Annotation(status="skip", note="reviewed"))
+    actual = json.loads(copied.read_bytes())
+    expected = json.loads(before)
+    expected["annotations"] = {
+        rec.id: {"status": "skip", "note": "reviewed", "halt_reason": ""}
+    }
+    assert actual == expected

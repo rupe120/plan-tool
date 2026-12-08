@@ -4,7 +4,7 @@ title: Audit Revision Relative Paths
 intent: A saved completeness audit with unchanged inputs (plan, detail files and the
   other files it read) reads as current in any copy of the repository, whether it
   was saved before or after this change.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -24,7 +24,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/01-capture-same-plan-detail-files-two.md
-  status: current
+  status: done
   description: Capture the same plan and detail files in two repository folders and
     require equal saved revisions and audit input fingerprints. Keep the absolute
     selected path that audit prompt rendering already uses for file access, and use
@@ -55,6 +55,7 @@ steps:
     1: Provides the current repository-relative revision used to match each legacy
       entry.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/02-save-qualified-audit-old-absolute-paths.md
+  status: done
   description: Save a qualified audit with the old absolute paths in the first folder,
     copy it with the unchanged inputs, and require gate-status to report it current
     and converged in the second folder without a backend call. Put the comparison-only
@@ -87,6 +88,7 @@ steps:
   depends_on_notes:
     2: Provides the validated comparison shared by both routes.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md
+  status: done
   description: Use the same comparison owner in resolve_reusable_audit and the post-authoring
     freshness check. These routes already have a current capture or a normalized tail
     result and compare revisions directly, so reuse those inputs and keep each route's
@@ -107,12 +109,14 @@ steps:
   depends_on_notes:
     2: Provides the comparison-only conversion for legacy revision keys.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/04-use-shared-path-conversion-audit-round.md
+  status: done
   description: Use the shared path conversion in _audit_round_key so a legacy report
     and a new report of unchanged plan and detail files count as one revision. Use
     the caller's current capture when available. The saved-only questions path supplies
     a plan path and repository root but no capture, so obtain the live step paths
-    only when needed for legacy keys and convert each entry on its own, so an unmatched entry keeps its saved spelling without blocking the others, and retain
-    the saved identity when no live reference is available. Keep the existing plan-and-detail
+    only when needed for legacy keys and convert each entry on its own, so an unmatched
+    entry keeps its saved spelling without blocking the others, and retain the saved
+    identity when no live reference is available. Keep the existing plan-and-detail
     key, final-role filter, and read-only behavior. Cover both round counts with mixed-format
     reports, a genuine detail edit, and unavailable live input. Existing report and
     payload writes retain their targets and timing.
@@ -132,6 +136,7 @@ steps:
     2: Provides the comparison-only conversion while retaining the original evidence
       for display.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/05-use-shared-conversion-when-audit-trend.md
+  status: done
   description: Use the shared conversion when audit trend groups revisions and checks
     for recurring findings. Pass the live capture's revision from the existing completeness
     command when available, because the trend's current evidence can itself be a replayed
@@ -158,6 +163,7 @@ steps:
   - 4
   - 5
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/06-document-landed-path-spelling-integrity.md
+  status: done
   description: Document the landed path spelling, integrity check, comparison-only
     compatibility, and saved-digest reporting in DATA_CONTRACT.md. Add a Fixed changelog
     fragment that explains cross-copy freshness and the accepted one-time resume and
