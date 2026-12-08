@@ -19,20 +19,21 @@ steps:
   - tests/test_convergence.py
   complexity: low
   change_type: feature
+  detail: docs/implementation-plans/plan-details/loop-01-round-summary/01-shared-round-summary-renderer-plan-tool.md
   status: current
   description: Add a shared round summary renderer in plan_tool/convergence.py. Use
     the existing finding ID delta, elapsed time, and stall counters where they describe
     the displayed round. Show the round number, open findings by severity, resolved,
     new and carried-over counts, elapsed time, stall progress, and graceful-stop instructions
-    in a fixed order. The
-    stop instructions carry the fixed note that a late request, or one made after an
-    error, may not be honored. Distinguish unavailable facts from zero and a disabled stall
-    limit from a limit that is about to fire. The existing severity banner only covers
-    open findings, so it cannot supply the full summary. Expose the active announced
-    path through a read-only view of the existing stop request, since a request object
-    can exist even when stop is disabled. Preserve stale-file removal and honored-request
-    consumption at their current boundaries. Unit-test the summary and stop-path availability.
-    Use the standard library and existing dependencies.
+    in a fixed order. The stop instructions carry the fixed note that a late request,
+    or one made after an error, may not be honored. Distinguish unavailable facts
+    from zero and a disabled stall limit from a limit that is about to fire. The existing
+    severity banner only covers open findings, so it cannot supply the full summary.
+    Expose the active announced path through a read-only view of the existing stop
+    request, since a request object can exist even when stop is disabled. Preserve
+    stale-file removal and honored-request consumption at their current boundaries.
+    Unit-test the summary and stop-path availability. Use the standard library and
+    existing dependencies.
 - id: 2
   intent: Make it clear what create changed and why an enabled repair loop ended.
   files:
@@ -136,13 +137,13 @@ steps:
     routers so a driving session relays each round and the closing summary. On a user
     stop request, create the file at the exact active path the command announced and
     wait for the command's existing safe boundary and required saves. If graceful
-    stop is unavailable, relay that fact and leave the process running. After
-    requesting a stop, check whether the command reported it as honored and say so. When
-    the user asks to pause every N rounds, count completed audit runs (one run is one round), stop after
-    N to review the round summaries with the user, and continue only when told. Reuse the
-    procedure in docs/ITERATION.md and verify the router links and the instructions
-    against the headless create and completeness audit cases, including a path in
-    a different checkout.
+    stop is unavailable, relay that fact and leave the process running. After requesting
+    a stop, check whether the command reported it as honored and say so. When the
+    user asks to pause every N rounds, count completed audit runs (one run is one
+    round), stop after N to review the round summaries with the user, and continue
+    only when told. Reuse the procedure in docs/ITERATION.md and verify the router
+    links and the instructions against the headless create and completeness audit
+    cases, including a path in a different checkout.
 ---
 # Loop 01 Round Summary
 
