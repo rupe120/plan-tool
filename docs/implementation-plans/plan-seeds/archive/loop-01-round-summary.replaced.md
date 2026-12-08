@@ -23,9 +23,10 @@ Loops no longer have a default round cap, so continuing is more often the operat
 
 ## Architecture
 
-- Pausing is a session rule only (owner, 2026-12-08). When the user asks to pause every N rounds, the session counts the audit rounds it drives, stops after N to review the round summaries with the user, and continues only when told. Without that request nothing changes.
+- Pausing is a session rule only (owner, 2026-12-08). When the user asks to pause every N rounds, the session counts the audit runs it completes (each is one round, even on an unchanged revision, whatever round number the tool prints), stops after N to review the round summaries with the user, and continues only when told. Without that request nothing changes.
 - The summary states facts: round number, open findings by severity, resolved, new and carried over, elapsed time, how close the automatic stall stop is, and how to request a graceful stop.
-- A loop that ends without applying anything says so and why.
+- A loop that ends without applying anything says so and why, including when a graceful stop ends it before its first edit.
+- In a repair round, resolved, new and carried over compare with the previous repair round. In the audit's closing summary they compare with the previous audit, using the existing trend's counts, and read as unavailable when there is no comparable audit.
 - A re-audit names its stage and counts rounds within that stage, beside the existing total. The stage count is the distinct revisions with evidence for that stage, including the current audit even when it saves no final result, as the total already does; a reused audit takes its stage from the reused result. A revision with no recorded stage still counts in the total.
 - Round summaries show the announced stop path with a fixed note (owner, 2026-12-08): a request takes effect at the next safe point, and one made too late or after an error may not be honored. The tool does not track whether a given moment can still honor it. When graceful stop is disabled for the run, the summary says it is unavailable. The closing summary gives no stop instruction. A session that requests a stop checks whether the command reported it as honored and tells the user.
 - Under `--json`, the human summary goes to stderr and the JSON on stdout is unchanged. Existing advisories follow their current evidence checks and appear in that stderr summary too.
