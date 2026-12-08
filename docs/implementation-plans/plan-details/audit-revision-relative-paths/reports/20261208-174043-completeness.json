@@ -1,0 +1,138 @@
+{
+  "version": 4,
+  "plan_slug": "audit-revision-relative-paths",
+  "plan_path": "docs/implementation-plans/2-audit-revision-relative-paths.md",
+  "created_at": "2026-12-08T17:40:43Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "d7f3d7b2b11bab0d11a22f667f5b328cc63fd841095f6b98c4dd892ff6a0f954",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cdbfab23f4cf956ba5479794e17703a07ac89c173097f3da73d3ef4f3fa37198",
+    "DATA_CONTRACT.md": "8f4b481691969935ba990ed9d0cc211b6e97e6d27fe5985f165b3085faeed15a",
+    "plan_tool/cli/authoring.py": "4879d0570ed14e313fded4052d88a0d28d18e4cc0a020c7732d32c71b8c40c3c",
+    "plan_tool/cli/completeness_cmd.py": "fa222b43abab6a4966532028bd5ee5d12167087ea15dac884c4fe2457c804e86",
+    "plan_tool/completeness_report.py": "49407eea8235394846c3c234a6de9d10c97e1c7688ec4dcdfaf1b541b1746c6e",
+    "plan_tool/convergence_diagnosis.py": "1b13e44cbfdf123b0abe89e23a38a607391216ea01d6ab47e71cbbabb8826c1b",
+    "plan_tool/fingerprint.py": "f674bf60357e0f3dd889b670c51b8e0de85e83ceb0da4b5b88718c1b6f5c2976",
+    "plan_tool/review_persistence.py": "55a84082ba8c82a073839900e819ccebb6cdcbb74c093f4f8852857ea2b9356a",
+    "tests/cli/test_authoring_cmds.py": "51a63efd7af336fe4e21a738ad519f7aea686ac3a75d36ef375e74334eea80b1",
+    "tests/cli/test_completeness_cmd.py": "a22732fc37e62c2d2858982486f9fcf821672f1285b3ac1bea861276baf52040",
+    "tests/cli/test_data_contract_cmd.py": "d5ee9201f37313ca200139230297bb929cde2251e8015c04677ee9f6430191bb",
+    "tests/cli/test_gate_status_cmd.py": "a0da95c212dfb3dc89827797c0c5d63a842395bdc03156487812fed8bb958adf",
+    "tests/cli/test_review_cmds.py": "0743090dc71abc78fa5f6b7b31f85d7167700074bb77aac79f4d9b01a253e554",
+    "tests/test_completeness_report.py": "9e85a63204a37eceaa9bbf7ed52b3561f5429df1d66c8bab8c879915509d66ee",
+    "tests/test_convergence_diagnosis.py": "1967c1176d07a1231b74bb90189df3009b85a8bc5aa474410fd6e9bc3f3fa2d8",
+    "tests/test_fingerprint.py": "a93460f367bca37929863547245a474cb1998cd8ac0613123b0774ef03bd00d1",
+    "tests/test_review_persistence.py": "c1dbf2a4e4699a8a8b6874e8599124f8a7598e71c835f101f5abbb1b4b407e32"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/01-capture-same-plan-detail-files-two.md": "a0d59d2c2e214e1a8af916407a606bb78008f480c0851f964fd0057c46732ad3",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/02-save-qualified-audit-old-absolute-paths.md": "6e7e56321e208f25a6c16c61d3f1c59857e63a50d639276218d24bb77bd7c194",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md": "99a8cc24b5170352c1e130329f2d9d8fe65909595c1759069d91cb97f72e463d",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/04-use-shared-path-conversion-audit-round.md": "3711360827b51d57db2a3e1515d033fd60c60273d85d2c597d8defc6266b10bc",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/05-use-shared-conversion-when-audit-trend.md": "0cbfc557382f7a402f8898817773e51c9c97db55b286710b45d070f36f01701c",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/06-document-landed-path-spelling-integrity.md": "d8999e0c0d8f906d3b2ee1320d15bf77c66893c70e6da6d49eeea9d3f703e36f"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Audit Revision Relative Paths\n\n`audit-revision-relative-paths` \u00b7 generated 2026-12-08T17:40:43Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[external-path-provenance]` [confidence: limited]: The verification cases leave the owner-approved match for a newly saved external path untested. Architecture says \u201cAny saved absolute path with extra folders ahead of the step's current relative path therefore matches when the content digests are equal, for old records and for new records of outside files.\u201d Step 2 (`Keep copied legacy audits current in saved-result readers`) tests suffix matching and a live selection that stays external. Step 4 (`Count equivalent legacy and current audits as one round`), step 5 (`Count equivalent audit revisions once in the trend`), and step 6 (`Document portable saved audits and close the gate-status bug`) keep the external entry unchanged in their history checks. Those cases could all pass without showing that freshness, round counts, and trend grouping honor the accepted match when an external selection becomes internal.\n  - Fix: Use a fixture in which an unchanged plan selects a symlink that is retargeted from an external detail to an internal detail with the same bytes and a matching path suffix, then require freshness and one history revision in the existing consumer checks.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit audit-revision-relative-paths --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Audit Revision Relative Paths\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[external-path-provenance]` [confidence: limited]: The verification cases leave the owner-approved match for a newly saved external path untested. Architecture says \u201cAny saved absolute path with extra folders ahead of the step's current relative path therefore matches when the content digests are equal, for old records and for new records of outside files.\u201d Step 2 (`Keep copied legacy audits current in saved-result readers`) tests suffix matching and a live selection that stays external. Step 4 (`Count equivalent legacy and current audits as one round`), step 5 (`Count equivalent audit revisions once in the trend`), and step 6 (`Document portable saved audits and close the gate-status bug`) keep the external entry unchanged in their history checks. Those cases could all pass without showing that freshness, round counts, and trend grouping honor the accepted match when an external selection becomes internal.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit audit-revision-relative-paths --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-be8c249b",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The verification cases leave the owner-approved match for a newly saved external path untested. Architecture says \u201cAny s",
+      "body": "The verification cases leave the owner-approved match for a newly saved external path untested. Architecture says \u201cAny saved absolute path with extra folders ahead of the step's current relative path therefore matches when the content digests are equal, for old records and for new records of outside files.\u201d Step 2 (`Keep copied legacy audits current in saved-result readers`) tests suffix matching and a live selection that stays external. Step 4 (`Count equivalent legacy and current audits as one round`), step 5 (`Count equivalent audit revisions once in the trend`), and step 6 (`Document portable saved audits and close the gate-status bug`) keep the external entry unchanged in their history checks. Those cases could all pass without showing that freshness, round counts, and trend grouping honor the accepted match when an external selection becomes internal.",
+      "suggested_action": "Use a fixture in which an unchanged plan selects a symlink that is retargeted from an external detail to an internal detail with the same bytes and a matching path suffix, then require freshness and one history revision in the existing consumer checks.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "external-path-provenance",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "3b856e98a0dead17564bfd6bd435771a1bb3927aa4536e186843e686bf4d03b6",
+    "detail_bundle_digest": "c46ff742475f1ecf32f440678f06092f379fa46c8449dcf2a30388dd5eb893e9",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/01-capture-same-plan-detail-files-two.md",
+        "state": "present",
+        "digest": "a0d59d2c2e214e1a8af916407a606bb78008f480c0851f964fd0057c46732ad3"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/02-save-qualified-audit-old-absolute-paths.md",
+        "state": "present",
+        "digest": "6e7e56321e208f25a6c16c61d3f1c59857e63a50d639276218d24bb77bd7c194"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md",
+        "state": "present",
+        "digest": "99a8cc24b5170352c1e130329f2d9d8fe65909595c1759069d91cb97f72e463d"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/04-use-shared-path-conversion-audit-round.md",
+        "state": "present",
+        "digest": "3711360827b51d57db2a3e1515d033fd60c60273d85d2c597d8defc6266b10bc"
+      },
+      {
+        "step_id": 5,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/05-use-shared-conversion-when-audit-trend.md",
+        "state": "present",
+        "digest": "0cbfc557382f7a402f8898817773e51c9c97db55b286710b45d070f36f01701c"
+      },
+      {
+        "step_id": 6,
+        "resolution": "pointer",
+        "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/06-document-landed-path-spelling-integrity.md",
+        "state": "present",
+        "digest": "d8999e0c0d8f906d3b2ee1320d15bf77c66893c70e6da6d49eeea9d3f703e36f"
+      }
+    ],
+    "source_seed_digest": "8e318466f3d1235f4496457f8eeb942a379339ed4baaae75b313182da161a06d",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}
