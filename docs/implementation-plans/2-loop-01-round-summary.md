@@ -20,7 +20,7 @@ steps:
   complexity: low
   change_type: feature
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/01-shared-round-summary-renderer-plan-tool.md
-  status: current
+  status: done
   description: Add a shared round summary renderer in plan_tool/convergence.py. Use
     the existing finding ID delta, elapsed time, and stall counters where they describe
     the displayed round. Show the round number, open findings by severity, resolved,
@@ -44,6 +44,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/02-prove-reporting-path-headless-create.md
+  status: current
   description: Prove the reporting path with a headless create --iterate using stubbed
     model calls. After a completed repair and rescan, print the shared summary with
     the findings the next iteration sees and the stop path already announced by create.
@@ -117,14 +118,14 @@ steps:
     to use stage evidence already stored in final sidecars, since the total alone
     cannot tell how many revisions belong to a stage. Keep the total's identity rules
     and report unavailable when the current audited stage or revision cannot be established.
-    Add the closing block
-    after the existing output and repeat the existing advisories in it, including edit
-    drift when it fires, without removing or moving any existing line. Preserve their current eligibility and read them after the final
-    sidecar write where required. Keep stdout machine-readable under --json. Preserve
-    report writes, sidecar replacement, commits, request consumption, saved content,
-    and exit codes. Test stage transitions, unchanged re-audits, missing evidence,
-    advisories in the closing
-    block with existing output unchanged, and standalone and inherited audit tails with stubbed calls.
+    Add the closing block after the existing output and repeat the existing advisories
+    in it, including edit drift when it fires, without removing or moving any existing
+    line. Preserve their current eligibility and read them after the final sidecar
+    write where required. Keep stdout machine-readable under --json. Preserve report
+    writes, sidecar replacement, commits, request consumption, saved content, and
+    exit codes. Test stage transitions, unchanged re-audits, missing evidence, advisories
+    in the closing block with existing output unchanged, and standalone and inherited
+    audit tails with stubbed calls.
 - id: 6
   intent: Let users follow repair progress and request a graceful stop through the
     session driving the command.
