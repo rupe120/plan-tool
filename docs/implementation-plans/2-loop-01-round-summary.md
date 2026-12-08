@@ -138,7 +138,7 @@ steps:
     wait for the command's existing safe boundary and required saves. If graceful
     stop is unavailable, relay that fact and leave the process running. After
     requesting a stop, check whether the command reported it as honored and say so. When
-    the user asks to pause every N rounds, count the audit rounds driven, stop after
+    the user asks to pause every N rounds, count completed audit runs (one run is one round), stop after
     N to review the round summaries with the user, and continue only when told. Reuse the
     procedure in docs/ITERATION.md and verify the router links and the instructions
     against the headless create and completeness audit cases, including a path in
