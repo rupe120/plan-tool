@@ -9,7 +9,7 @@ At the end of every iteration round or audit run, the operator can decide whethe
 
 ## Overview
 
-The repair loops in `create`, `detail`, `completeness-audit`, `split` and `merge` print one shared round summary. A session driving these commands relays it and stops on request. `split` and `merge` reach these through their detail and completeness loops. Pausing a loop for review is a separate effort.
+The repair loops in `create`, `detail`, `completeness-audit`, `split` and `merge` print one shared round summary. A session driving these commands relays it and stops on request. `split` and `merge` reach these through their detail and completeness loops. A session also pauses for review every N rounds when the user asks.
 
 ## Problem statement
 
@@ -23,6 +23,7 @@ Loops no longer have a default round cap, so continuing is more often the operat
 
 ## Architecture
 
+- Pausing is a session rule only (owner, 2026-12-08). When the user asks to pause every N rounds, the session counts the audit rounds it drives, stops after N to review the round summaries with the user, and continues only when told. Without that request nothing changes.
 - The summary states facts: round number, open findings by severity, resolved, new and carried over, elapsed time, how close the automatic stall stop is, and how to request a graceful stop.
 - A loop that ends without applying anything says so and why.
 - A re-audit names its stage and counts rounds within that stage, beside the existing total. The stage count is the distinct revisions with evidence for that stage, including the current audit even when it saves no final result, as the total already does; a reused audit takes its stage from the reused result. A revision with no recorded stage still counts in the total.
@@ -43,7 +44,7 @@ One shared renderer for the round summary, because the loops format it separatel
 
 - A recommendation or verdict on whether to continue.
 - Any change to stop rules, exit codes, findings, or saved report and JSON shapes.
-- Pausing a loop for review.
+- A pause flag, stored round count or prompt inside the tool (BACKLOG #552).
 - `run` and the reconcile commands.
 
 ## Risks
@@ -63,7 +64,7 @@ Drive each enabled loop with stubbed model calls through a round that changes fi
 - After a failed apply in `create`, the summary reports graceful stop as unavailable.
 - An edit-drift warning that fires appears with the closing summary.
 - Exit codes and saved artifacts are unchanged.
-- The directives tell a session to report each round and how to stop one.
+- The directives tell a session to report each round, how to stop one, and to pause every N rounds when asked.
 
 ## Deferred
 
