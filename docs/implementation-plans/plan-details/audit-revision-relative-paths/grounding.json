@@ -1,9 +1,9 @@
 {
   "plan_slug": "audit-revision-relative-paths",
-  "grounded_at": "2026-12-08T16:46:09Z",
-  "plan_fingerprint": "79868b9c1e4c8ccaa9aef975a92e5fe362b0738a86eaaecf51e474926dd95f76",
+  "grounded_at": "2026-12-08T17:13:04Z",
+  "plan_fingerprint": "3f3a2cd8505c8a1f64306021bdd05af0084e9ab78b76ec178722eabe2f59a28d",
   "code_fingerprint": {
-    "BUG_BACKLOG.md": "000cc7472f7b61fd172f56f358bd0602bed3da8b7d3a48ec5ffc4edac9243ec6",
+    "BUG_BACKLOG.md": "cdbfab23f4cf956ba5479794e17703a07ac89c173097f3da73d3ef4f3fa37198",
     "DATA_CONTRACT.md": "8f4b481691969935ba990ed9d0cc211b6e97e6d27fe5985f165b3085faeed15a",
     "plan_tool/cli/authoring.py": "4879d0570ed14e313fded4052d88a0d28d18e4cc0a020c7732d32c71b8c40c3c",
     "plan_tool/cli/completeness_cmd.py": "fa222b43abab6a4966532028bd5ee5d12167087ea15dac884c4fe2457c804e86",
@@ -21,6 +21,13 @@
     "tests/test_fingerprint.py": "a93460f367bca37929863547245a474cb1998cd8ac0613123b0774ef03bd00d1",
     "tests/test_review_persistence.py": "c1dbf2a4e4699a8a8b6874e8599124f8a7598e71c835f101f5abbb1b4b407e32"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "90e51042b4dedd8ef8d5efa92f86f1bdc8f611a8267adcafef2a02d96b2b6a2a",
+    "2": "a4ef23dc14de8d93b5e31e01d4d9dfa31f84020e111a24eba48ad8d7cf58ee68",
+    "3": "e891e7d86e76cd8fd7dd1083e597e5807d35235f6ae6a7f65af274ae1356992e",
+    "4": "f67cf72a2824a3d7a218954d594ce08e5f59b014be146d7073111d30f3801fd1",
+    "5": "eec7b0da04700f18219911ce45ea09722dc8a6dfb0ae5d7582cb2814aa290d05",
+    "6": "36a7118864c2ed4f1a143c076874fa22f76babc77bdb1a84cd88f17acd6c6ab8"
+  },
   "schema_version": 1
 }

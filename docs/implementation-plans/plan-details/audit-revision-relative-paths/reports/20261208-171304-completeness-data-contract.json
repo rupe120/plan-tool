@@ -1,0 +1,28 @@
+{
+  "kind": "data-contract",
+  "payloads": {
+    "step3-data-contract-286627e7": {
+      "code_anchor": null,
+      "field_or_key": "audit_revision",
+      "location": "docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": "SavedReview",
+      "path": "docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md",
+      "reason": "`SavedReview.audit_revision` is not a registered persisted field or alias",
+      "step_id": 3,
+      "target": "plan-detail"
+    },
+    "step3-data-contract-805b4a9b": {
+      "code_anchor": null,
+      "field_or_key": "audit_revision_rejected",
+      "location": "docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": "SavedReview",
+      "path": "docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md",
+      "reason": "`SavedReview.audit_revision_rejected` is not a registered persisted field or alias",
+      "step_id": 3,
+      "target": "plan-detail"
+    }
+  },
+  "review_id": "20261208-171304-completeness"
+}
