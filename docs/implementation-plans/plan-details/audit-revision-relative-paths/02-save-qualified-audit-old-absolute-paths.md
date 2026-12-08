@@ -67,7 +67,7 @@ Save the fixture in the first temporary repository with absolute detail paths an
 ### Tests for this step
 
 - `tests/test_review_persistence.py:test_legacy_path_conversion_matches_whole_segments_for_the_same_step` — Accepts extra leading directories before a full component match and rejects a partial component match or a match belonging to another step.
-- `tests/test_review_persistence.py:test_external_and_unmatched_entries_keep_their_saved_paths` — Converts a matching internal entry in a mixed bundle and requires exact identity for external entries, even when two absolute paths share a suffix.
+- `tests/test_review_persistence.py:test_external_and_unmatched_entries_keep_their_saved_paths` — Converts a matching internal entry in a mixed bundle and requires exact identity for entries whose current selection is outside the repository, even when two absolute paths share a suffix.
 - `tests/test_review_persistence.py:test_legacy_path_conversion_preserves_freshness_checks_for_other_fields` — Reports stale for detail content, state, selection path or resolution changes and for a changed plan or optional input digest.
 - `tests/test_review_persistence.py:test_bad_saved_bundle_digest_is_unavailable_before_legacy_conversion` — Rejects tampered absolute entries even when converting them would produce the current paths.
 - `tests/test_review_persistence.py:test_legacy_revision_survives_projection_and_annotation_overwrite` — Compares read-only bytes before and after projection, then records an annotation and verifies that the saved absolute paths and original digest survive the overwrite.

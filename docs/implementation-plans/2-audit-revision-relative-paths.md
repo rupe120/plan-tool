@@ -111,8 +111,7 @@ steps:
     and a new report of unchanged plan and detail files count as one revision. Use
     the caller's current capture when available. The saved-only questions path supplies
     a plan path and repository root but no capture, so obtain the live step paths
-    only when needed for legacy keys and convert each entry on its own, so an external
-    or unmatched entry keeps its saved spelling without blocking the others, and retain
+    only when needed for legacy keys and convert each entry on its own, so an unmatched entry keeps its saved spelling without blocking the others, and retain
     the saved identity when no live reference is available. Keep the existing plan-and-detail
     key, final-role filter, and read-only behavior. Cover both round counts with mixed-format
     reports, a genuine detail edit, and unavailable live input. Existing report and
@@ -185,7 +184,7 @@ Settled by the owner on 2026-12-08; do not re-open.
 - Accepted limit (owner, 2026-12-08): a saved record does not say which folder recorded it, and a new record of a file outside the repository is also absolute, so it cannot be told from an old record. Any saved absolute path with extra folders ahead of the step's current relative path therefore matches when the content digests are equal, for old records and for new records of outside files. No new revision version is added to separate them.
 - Conversion follows the existing integrity check of the saved entries against their saved digest, so a revision that fails that check today still fails it. The digest used for comparison is then computed from the converted entries.
 - Step, resolution, state and content digests must still match. Conversion changes path spelling only, so a difference in any other audit input (source seed, confirmed project context, sibling `creates:` paths) still reads as stale.
-- Each detail entry converts on its own. An entry that is outside the repository or cannot be matched keeps its saved spelling and does not stop the others converting.
+- Each detail entry converts on its own. An entry cannot be matched when its step has no current selection, the current selection is outside the repository, or the suffix differs. Such an entry keeps its saved spelling and does not stop the others converting.
 - The live plan supplies only the relative paths used for conversion. Freshness then compares the converted saved record with the live inputs. History (round count and trend) compares each report's own record with other reports', never with live content.
 - Saved report files are not rewritten and no migration command is added. A loaded record keeps its saved paths and digest: `update_annotation` writes the loaded record back to its file, so converting on load would rewrite old reports. Conversion applies only to the values being compared.
 - Output that reports a saved digest, such as `gate-status`, keeps reporting the saved value.
