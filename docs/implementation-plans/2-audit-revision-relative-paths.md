@@ -24,7 +24,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/01-capture-same-plan-detail-files-two.md
-  status: current
+  status: done
   description: Capture the same plan and detail files in two repository folders and
     require equal saved revisions and audit input fingerprints. Keep the absolute
     selected path that audit prompt rendering already uses for file access, and use
@@ -55,6 +55,7 @@ steps:
     1: Provides the current repository-relative revision used to match each legacy
       entry.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/02-save-qualified-audit-old-absolute-paths.md
+  status: current
   description: Save a qualified audit with the old absolute paths in the first folder,
     copy it with the unchanged inputs, and require gate-status to report it current
     and converged in the second folder without a backend call. Put the comparison-only
@@ -111,8 +112,9 @@ steps:
     and a new report of unchanged plan and detail files count as one revision. Use
     the caller's current capture when available. The saved-only questions path supplies
     a plan path and repository root but no capture, so obtain the live step paths
-    only when needed for legacy keys and convert each entry on its own, so an unmatched entry keeps its saved spelling without blocking the others, and retain
-    the saved identity when no live reference is available. Keep the existing plan-and-detail
+    only when needed for legacy keys and convert each entry on its own, so an unmatched
+    entry keeps its saved spelling without blocking the others, and retain the saved
+    identity when no live reference is available. Keep the existing plan-and-detail
     key, final-role filter, and read-only behavior. Cover both round counts with mixed-format
     reports, a genuine detail edit, and unavailable live input. Existing report and
     payload writes retain their targets and timing.
