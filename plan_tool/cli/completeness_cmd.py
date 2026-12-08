@@ -889,7 +889,8 @@ def finalize_completeness_run(
                 total_revisions,
                 # An audit that did not finish has no measured count.
                 open_severities=(
-                    None if audit_incomplete or audit_input_snapshot is None
+                    None if outcome.sampler_unfinished or audit_input_snapshot is None
+                    or (selected_audit_coverage or {}).get("conforming_pass_count") == 0
                     else _final_open_severities(
                         det, audit_recs, sidecar_findings[0] if sidecar_findings else (),
                     )

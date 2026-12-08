@@ -26051,8 +26051,9 @@ class TestCreateGracefulStop:
         return root
 
     @pytest.mark.parametrize("prose_only", [False, True])
+    @pytest.mark.parametrize("diff", ["-a\n+b\n", ""])
     def test_headless_create_reports_completed_round_from_rescan(
-        self, checkout, monkeypatch, capsys, prose_only,
+        self, checkout, monkeypatch, capsys, prose_only, diff,
     ):
         from dataclasses import replace
 
@@ -26080,7 +26081,7 @@ class TestCreateGracefulStop:
         def apply(path, **kwargs):
             if repaired.body in kwargs["finding_body"]:
                 path.write_text(path.read_text() + "\nSaved repair.\n")
-            return _stub_apply_result()
+            return replace(_stub_apply_result(), diff_text=diff)
 
         step_calls = ref_calls = 0
 
@@ -26113,6 +26114,7 @@ class TestCreateGracefulStop:
         ) in stderr
         assert re.search(r"Elapsed: \d+\.\ds", stderr)
         assert "Stall progress: 1/2 rounds" in stderr
+        assert ("create round applied no edit" in stderr) is (not diff)
 
     def test_headless_create_announces_under_checkout_lock_and_keeps_published_plan(
         self, checkout, monkeypatch, capsys,

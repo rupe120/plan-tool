@@ -10234,7 +10234,8 @@ class TestBarSteeringMidRun:
         assert ("Conceptual findings remain for session review." in err) is has_conceptual_blocker
 
     @pytest.mark.parametrize(
-        "verdict, diff", [("APPLIED", "-a\n+b\n"), ("APPLIED", ""), ("BLOCKED", "")],
+        "verdict, diff",
+        [("APPLIED", "-a\n+b\n"), ("APPLIED", ""), ("BLOCKED", ""), ("UNKNOWN", "-a\n+b\n")],
     )
     def test_completed_repair_summary_uses_deterministic_rescan_and_repair_iteration(
         self, tmp_repo, monkeypatch, capsys, verdict, diff,
@@ -12808,6 +12809,20 @@ class TestAuditTrendFinalization:
         assert "Round: 2" in replay.split("Completeness audit summary")[1]
         assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in replay
         assert json.loads(saved_first.read_text()) == data
+
+    def test_closing_summary_counts_findings_of_a_finished_but_incomplete_audit(
+        self, audit, monkeypatch,
+    ):
+        """A pass-limited or purity-pending audit measured findings; show them."""
+        from plan_tool.cli import completeness_cmd
+
+        bar = completeness_cmd._conceptual_bar_from_audit_recs
+        monkeypatch.setattr(
+            completeness_cmd, "_conceptual_bar_from_audit_recs",
+            lambda *a, **kw: (bar(*a, **kw)[0], True),
+        )
+        closing = audit.run().out.split("Completeness audit summary")[1]
+        assert "Open findings: unavailable" not in closing
 
     def test_closing_summary_needs_an_earlier_audit_with_findings_to_compare(self, audit):
         audit.run()

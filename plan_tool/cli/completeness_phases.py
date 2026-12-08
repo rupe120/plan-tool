@@ -2792,7 +2792,8 @@ def _run_iterate_convergence_loop(
                                 _apply_elapsed,
                                 f"claude exit {apply_result.exit_code}",
                             )
-                        if apply_result.verdict == "APPLIED" and apply_result.diff_text:
+                        changed_before = (edit_survived, round_changed)
+                        if apply_result.diff_text:
                             edit_survived = round_changed = True
                         if apply_result.verdict != "APPLIED":
                             print(
@@ -2937,6 +2938,8 @@ def _run_iterate_convergence_loop(
                                         )
                                         refresh_snapshot(_iter_lock)
                                         break
+                                    # Not merged: the edit moved to a sidecar and the file was restored.
+                                    edit_survived, round_changed = changed_before
                                 # Lesson 13 — see pre-apply
                                 # branch above for the rationale.
                                 if getattr(args, "auto_reconcile_on_drift", True):

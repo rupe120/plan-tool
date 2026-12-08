@@ -4299,8 +4299,9 @@ def _converge_run_grade_step_detail(
                             break
                         if apply_result.verdict == "APPLIED":
                             accepted_plan_edit = True
-                            # A follow-up can restore the original text under APPLIED.
-                            round_applied = round_applied or bool(apply_result.diff_text)
+                        # Reporting follows the surviving diff, whatever the verdict.
+                        applied_before = round_applied
+                        round_applied = round_applied or bool(apply_result.diff_text)
                         # Each apply_finding can take 10-15 min;
                         # debounce the deadline timer.
                         touch(state)
@@ -4439,6 +4440,8 @@ def _converge_run_grade_step_detail(
                                         )
                                         refresh_snapshot(_iter_lock)
                                         break
+                                    # Not merged: the edit moved to a sidecar and the file was restored.
+                                    round_applied = applied_before
                                 if auto_reconcile_on_drift:
                                     from plan_tool.auto_reconcile import (
                                         run_auto_reconcile_on_drift,

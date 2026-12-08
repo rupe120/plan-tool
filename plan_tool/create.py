@@ -11016,6 +11016,7 @@ def _converge_create_plan(
         reason: str | None = None,
         previous_ids: frozenset[str] | None = None,
         early_repair: bool = False,
+        no_edit: bool = False,
     ) -> None:
         new = resolved = carried_over = None
         if previous_ids is not None:
@@ -11025,6 +11026,8 @@ def _converge_create_plan(
             new, resolved, carried_over = len(introduced), len(removed), len(persisted)
         if reason is not None:
             tool(f"create iteration halting -- {reason}")
+        if no_edit:
+            tool("create round applied no edit")
         print(
             render_round_summary(
                 state.iteration + 1 if early_repair else state.iteration,
@@ -11341,8 +11344,10 @@ def _converge_create_plan(
                         apply_failed = True
                     if apply_result.verdict == "APPLIED":
                         applied_sources.add(rec.source)
-                        text_changed = text_changed or bool(apply_result.diff_text)
-                        edit_survived = edit_survived or text_changed
+                    # Reporting follows the surviving diff, whatever the verdict.
+                    changed_before = (edit_survived, text_changed)
+                    text_changed = text_changed or bool(apply_result.diff_text)
+                    edit_survived = edit_survived or text_changed
                     # Mark dispatched regardless of verdict: tokens were spent,
                     # and the same rec.id should not be re-applied this run.
                     applied_fingerprints.add(rec.id)
@@ -11396,6 +11401,8 @@ def _converge_create_plan(
                                     )
                                     refresh_snapshot(_iter_lock)
                                     break
+                                # Not merged: the edit moved to a sidecar and the file was restored.
+                                edit_survived, text_changed = changed_before
                             if auto_reconcile_on_drift:
                                 from plan_tool.auto_reconcile import (
                                     run_auto_reconcile_on_drift,
@@ -11508,7 +11515,10 @@ def _converge_create_plan(
                         plan_name=slug,
                     )
                     record_iteration(state, (r.id for r in current_findings))
-                    report_round(current_findings, previous_ids=state.previous_finding_ids)
+                    report_round(
+                        current_findings, previous_ids=state.previous_finding_ids,
+                        no_edit=not text_changed,
+                    )
                     continue
 
                 # Build the iteration input from the post-apply plan. Generic
@@ -11771,7 +11781,10 @@ def _converge_create_plan(
                     plan_name=slug,
                 )
                 record_iteration(state, (r.id for r in current_findings))
-                report_round(current_findings, previous_ids=state.previous_finding_ids)
+                report_round(
+                        current_findings, previous_ids=state.previous_finding_ids,
+                        no_edit=not text_changed,
+                    )
 
     if (
         stage_failure is None
