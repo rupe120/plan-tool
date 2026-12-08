@@ -106,6 +106,7 @@ steps:
   - 2
   depends_on_notes:
     2: Provides the comparison-only conversion for legacy revision keys.
+  detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/04-use-shared-path-conversion-audit-round.md
   description: Use the shared path conversion in _audit_round_key so a legacy report
     and a new report of unchanged plan and detail files count as one revision. Use
     the caller's current capture when available. The saved-only questions path supplies
