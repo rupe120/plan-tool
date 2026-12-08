@@ -137,6 +137,7 @@ steps:
   - 2
   - 3
   - 5
+  detail: docs/implementation-plans/plan-details/loop-01-round-summary/06-update-shared-directives-claude-codex.md
   description: Update the shared directives and the Claude, Codex, and Cursor skill
     routers so a driving session relays each round and the closing summary. On a user
     stop request, create the file at the exact active path the command announced and
