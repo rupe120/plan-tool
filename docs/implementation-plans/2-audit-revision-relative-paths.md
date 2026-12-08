@@ -136,7 +136,7 @@ steps:
     2: Provides the comparison-only conversion while retaining the original evidence
       for display.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/05-use-shared-conversion-when-audit-trend.md
-  status: current
+  status: done
   description: Use the shared conversion when audit trend groups revisions and checks
     for recurring findings. Pass the live capture's revision from the existing completeness
     command when available, because the trend's current evidence can itself be a replayed
@@ -163,6 +163,7 @@ steps:
   - 4
   - 5
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/06-document-landed-path-spelling-integrity.md
+  status: current
   description: Document the landed path spelling, integrity check, comparison-only
     compatibility, and saved-digest reporting in DATA_CONTRACT.md. Add a Fixed changelog
     fragment that explains cross-copy freshness and the accepted one-time resume and
