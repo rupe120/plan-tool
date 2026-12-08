@@ -114,7 +114,7 @@ steps:
     4: Establishes the audit loop's round summary before adding the separate run-closing
       summary.
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md
-  status: current
+  status: done
   description: Put the shared summary in the closing console output for iterative
     and one-shot completeness audits. Show the audited stage and its distinct revision
     count beside the existing total. Extend the existing read-only revision count
@@ -144,6 +144,7 @@ steps:
   - 3
   - 5
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/06-update-shared-directives-claude-codex.md
+  status: current
   description: Update the shared directives and the Claude, Codex, and Cursor skill
     routers so a driving session relays each round and the closing summary. On a user
     stop request, create the file at the exact active path the command announced and
