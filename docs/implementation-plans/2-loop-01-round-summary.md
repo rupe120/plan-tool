@@ -110,6 +110,7 @@ steps:
   depends_on_notes:
     4: Establishes the audit loop's round summary before adding the separate run-closing
       summary.
+  detail: docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md
   description: Put the shared summary in the closing console output for iterative
     and one-shot completeness audits. Show the audited stage and its distinct revision
     count beside the existing total. Extend the existing read-only revision count
