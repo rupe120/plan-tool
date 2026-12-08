@@ -66,6 +66,7 @@ if TYPE_CHECKING:
 
 from plan_tool.audit_shapes import AuditShapeAdvisory
 from plan_tool.convergence import (
+    CONCEPTUAL_SOURCES,
     STOP_REQUESTED,
     StopRequest,
     ConvergenceState,
@@ -73,6 +74,7 @@ from plan_tool.convergence import (
     is_blocking,
     loop_resume_command,
     record_iteration,
+    render_round_summary,
     should_continue,
     stop_next_step_bullet,
     touch,
@@ -2063,6 +2065,30 @@ def _run_iterate_convergence_loop(
                 _progress = StderrReporter()
 
                 state = ConvergenceState(budget=budget)
+                stop_path = None if stop_request is None else stop_request.announced_path
+
+                def _report_no_repair(reason, findings=None):
+                    print(
+                        f"plan-tool: completeness repair ended without automatic edits · {reason}",
+                        render_round_summary(
+                            state.iteration,
+                            open_severities=(
+                                None if findings is None else (r.severity for r in findings)
+                            ),
+                            elapsed_seconds=time.monotonic() - state.started_at,
+                            stall_rounds=state.stall_rounds,
+                            max_stall_rounds=state.budget.max_stall_rounds,
+                            stop_path=stop_path,
+                        ),
+                        sep="\n",
+                        file=sys.stderr,
+                    )
+                    if any(r.source in CONCEPTUAL_SOURCES for r in _audit_recs):
+                        print(
+                            "Conceptual findings remain for session review.",
+                            file=sys.stderr,
+                        )
+
                 round_limit = (
                     "uncapped" if budget.max_iterations is None
                     else f"≤{budget.max_iterations} iterations"
@@ -2159,6 +2185,7 @@ def _run_iterate_convergence_loop(
                         ):
                             emit_coverage_unconfirmed(_audit_budget)
                 if stop_request is not None and stop_request.observe():
+                    _report_no_repair(STOP_REQUESTED)
                     return _IterateOutcome(
                         stop_reason=STOP_REQUESTED,
                         audit_recs=_audit_recs,
@@ -2623,6 +2650,8 @@ def _run_iterate_convergence_loop(
                                     plan_slug=args.name,
                                     ctx=ctx,
                                 )
+                                if state.iteration == 0 and idx == 1:
+                                    _report_no_repair(HALT_PRE_APPLY_DRIFT, current_findings)
                                 return _halt(HALT_PRE_APPLY_DRIFT)
 
                         pre_snap = snapshot_subtrees(scope_dirs)
@@ -2975,13 +3004,23 @@ def _run_iterate_convergence_loop(
                             "apply_finding"
                         )
                     record_iteration(state, (r.id for r in current_findings))
-                    introduced, resolved, _persisted = finding_set_delta(
+                    introduced, resolved, persisted = finding_set_delta(
                         state.previous_finding_ids, state.current_finding_ids
                     )
                     print(
-                        f"plan-tool: iteration {state.iteration} done · "
-                        f"✓{len(resolved)} resolved · +{len(introduced)} new · "
-                        f"{len(state.current_finding_ids)} open remain",
+                        "plan-tool: completeness repair round summary",
+                        render_round_summary(
+                            state.iteration,
+                            open_severities=(r.severity for r in current_findings),
+                            resolved=len(resolved),
+                            new=len(introduced),
+                            carried_over=len(persisted),
+                            elapsed_seconds=time.monotonic() - state.started_at,
+                            stall_rounds=state.stall_rounds,
+                            max_stall_rounds=state.budget.max_stall_rounds,
+                            stop_path=stop_path,
+                        ),
+                        sep="\n",
                         file=sys.stderr,
                     )
                     # Update has_blocking_findings so should_continue can fire
@@ -2989,6 +3028,9 @@ def _run_iterate_convergence_loop(
                     state.has_blocking_findings = any(
                         is_blocking(r.severity) for r in current_findings
                     )
+
+                if state.iteration == 0:
+                    _report_no_repair(_loop_stop_reason, current_findings)
 
                 # End-of-loop: emit a follow-up plan stub if any out-of-scope
                 # edits were buffered, so reverted code work is captured and

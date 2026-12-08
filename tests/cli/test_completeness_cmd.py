@@ -9915,7 +9915,7 @@ class TestPassConformanceAndConceptualBar:
         assert bar_ids == ("plan-correctness-medium",)
 
     def test_halt_outcome_carries_bar_and_incomplete(
-        self, tmp_repo, monkeypatch
+        self, tmp_repo, monkeypatch, capsys
     ) -> None:
         from plan_tool import review as review_module
         from plan_tool.cli.app import build_parser
@@ -9965,10 +9965,14 @@ class TestPassConformanceAndConceptualBar:
             "plan_tool.drift_detection.check_drift",
             lambda _lock: [drift_path],
         )
+        monkeypatch.setattr(
+            "plan_tool.launcher.apply_finding",
+            lambda *_a, **_kw: pytest.fail("pre-apply drift must prevent dispatch"),
+        )
         args = build_parser().parse_args(
             tmp_repo.argv(
                 "completeness-audit", "demo", "--iterate", "--yes",
-                "--max-iterations", "2",
+                "--max-iterations", "2", "--no-auto-reconcile-on-drift",
             )
         )
         ctx = _load_context(args)
@@ -9986,6 +9990,10 @@ class TestPassConformanceAndConceptualBar:
         assert outcome.early_exit_code == 2
         assert outcome.conceptual_bar_blocking_ids == ("plan-correctness-medium",)
         assert outcome.audit_incomplete is False
+        err = capsys.readouterr().err
+        assert "without automatic edits · pre-apply drift detected" in err
+        assert "Round: 0\nOpen findings: 1 medium" in err
+        assert "Resolved: unavailable" in err
 
     def test_reuse_conformance_reads_coverage_input_not_live_budget_report(
         self, tmp_repo, monkeypatch
@@ -10203,51 +10211,40 @@ class TestBarSteeringMidRun:
             reused_audit_coverage=reused_audit_coverage,
         ), plan_path
 
-    def test_iteration_zero_converged_with_bar_blockers_becomes_terminal_hand_apply(
-        self, tmp_repo, monkeypatch,
+    @pytest.mark.parametrize("has_conceptual_blocker", [True, False])
+    def test_no_apply_summary_reports_current_reason_and_retained_conceptual_findings(
+        self, tmp_repo, monkeypatch, capsys, has_conceptual_blocker,
     ) -> None:
-        corr = _rec("medium", source="plan-correctness")
-        outcome, _ = self._run(tmp_repo, monkeypatch, audit_recs=[corr])
-        assert outcome.stop_reason == "terminal_hand_apply"
-        assert outcome.stop_reason != "converged"
+        audit_recs = (
+            [_rec("medium", source="plan-correctness")] if has_conceptual_blocker else []
+        )
+        monkeypatch.setattr(
+            "plan_tool.launcher.apply_finding",
+            lambda *_a, **_kw: pytest.fail("no automatic findings to apply"),
+        )
+        outcome, _ = self._run(tmp_repo, monkeypatch, audit_recs=audit_recs)
+        reason = "terminal_hand_apply" if has_conceptual_blocker else "converged"
+        assert outcome.stop_reason == reason
+        assert outcome.audit_recs == audit_recs
+        err = capsys.readouterr().err
+        assert f"without automatic edits · {reason}" in err
+        assert "Round: 0\nOpen findings: 0" in err
+        assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in err
+        assert "Graceful stop: unavailable" in err
+        assert ("Conceptual findings remain for session review." in err) is has_conceptual_blocker
 
-    def test_no_blocking_findings_with_conceptual_bar_blockers_remapped(
-        self, tmp_repo, monkeypatch,
+    def test_completed_repair_summary_uses_deterministic_rescan_and_repair_iteration(
+        self, tmp_repo, monkeypatch, capsys,
     ) -> None:
-        from plan_tool import review as review_module
         from plan_tool.launcher import ApplyFindingResult
 
-        corr = _rec("medium", source="plan-correctness")
-        body_issue = Recommendation(
-            id="body-1",
-            source="body-completeness",
-            severity="medium",
-            step_id=None,
-            title="missing risks",
-            body="add ## Risks section",
-        )
-        info_issue = Recommendation(
-            id="info-1",
-            source="body-completeness",
-            severity="info",
-            step_id=None,
-            title="nit",
-            body="minor",
-        )
-        call_count = [0]
-
-        def fake_det(*_a, **_kw):
-            call_count[0] += 1
-            return [body_issue] if call_count[0] == 1 else [info_issue]
-
-        monkeypatch.setattr(
-            review_module, "collect_deterministic_findings", fake_det
-        )
-        monkeypatch.setattr(
-            review_module, "collect_self_consistency_findings", lambda *_a, **_kw: []
-        )
+        issue = _rec("medium", source="body-completeness")
+        carried = dataclasses.replace(issue, id="carried", severity="nit")
+        introduced = dataclasses.replace(issue, id="introduced", severity="info")
+        findings = [issue, carried]
 
         def fake_apply(plan_path_arg, **kwargs):
+            findings[:] = [introduced, carried]
             return ApplyFindingResult(
                 step_id=None,
                 exit_code=0,
@@ -10258,13 +10255,18 @@ class TestBarSteeringMidRun:
                 stdout="",
             )
 
-        monkeypatch.setattr(
-            "plan_tool.launcher.apply_finding", fake_apply,
-        )
+        monkeypatch.setattr("plan_tool.launcher.apply_finding", fake_apply)
+        corr = _rec("medium", source="plan-correctness")
         outcome, _ = self._run(
-            tmp_repo, monkeypatch, audit_recs=[corr], max_iterations=3,
+            tmp_repo, monkeypatch, audit_recs=[corr], det=findings, max_iterations=3,
         )
         assert outcome.stop_reason == "terminal_hand_apply"
+        assert outcome.iterations == 1
+        err = capsys.readouterr().err
+        assert err.count("completeness repair round summary") == 1
+        assert "Round: 1\nOpen findings: 1 nit, 1 info" in err
+        assert "Resolved: 1\nNew: 1\nCarried over: 1" in err
+        assert "iteration 1 done" not in err
 
     def test_all_auto_apply_deferred_with_bar_blockers_remapped(
         self, tmp_repo, monkeypatch,
@@ -12406,7 +12408,7 @@ class TestRunGradeAuditPersistence:
         err = capsys.readouterr().err
         assert "completeness convergence loop (uncapped," in err
         assert re.findall(r"── iteration (.*?) ──", err) == list("123456")
-        assert "iteration 6 done" in err
+        assert "completeness repair round summary\nRound: 6\n" in err
         assert "consecutive completed rounds failed to reach a new lowest open-finding count" in err
         assert re.search(
             r"completeness-audit demo --iterate --max-stall-rounds 0 --max-iterations [1-9]\d*",
@@ -13371,7 +13373,11 @@ class TestGracefulCompletenessStop:
             "completeness-audit", "demo", "--iterate", "--purity", "--json",
             "--audit-passes", "3", "--no-reuse-audit",
         )) == 0
-        payload = json.loads(capsys.readouterr().out)
+        out = capsys.readouterr()
+        payload = json.loads(out.out)
+        assert "without automatic edits · stop_requested" in out.err
+        assert "Round: 0\nOpen findings: unavailable" in out.err
+        assert "Resolved: unavailable" in out.err
         assert len(calls) == 1
         assert payload["stop_reason"] == "stop_requested"
         assert payload["audit_incomplete"]
@@ -13486,6 +13492,7 @@ class TestGracefulCompletenessStop:
         payload = json.loads(out.out)
         if fail:
             assert rc == 2 and len(calls) == 1
+            assert "completeness repair round summary" not in out.err
             assert "post-edit plan failed to parse" in payload["halt_reason"]
             # An iterate halt keeps its own outcome: no stop is reported and the
             # operator's request stays pending for the next participating run.
@@ -13496,7 +13503,9 @@ class TestGracefulCompletenessStop:
         else:
             assert rc == 0 and len(calls) == 2
             assert payload["stop_reason"] == "stop_requested"
-            assert "iteration 1 done" in out.err
+            assert out.err.count("completeness repair round summary") == 1
+            assert "Round: 1\nOpen findings: 1 medium" in out.err
+            assert f"Graceful stop: touch -- {self._request_path(repo)}" in out.err
             assert "Round edit 2." in path.read_text()
 
     def test_a_tail_stop_continuation_keeps_the_parents_commit_request(
