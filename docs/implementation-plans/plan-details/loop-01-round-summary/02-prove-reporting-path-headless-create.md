@@ -49,7 +49,7 @@ A headless `create --iterate` prints the shared summary after each completed rep
 
 A small formatter call beside each existing bookkeeping point is enough. A second scan could produce a different snapshot from the one used by the next iteration. A second stop check could change when a request takes effect. Use the existing scan and stop outcome for both reporting and control flow.
 - **Report a drift halt before the first edit.** When the existing pre-apply drift check ends the loop before any dispatch, print the shared summary with zero completed repairs and the existing halt reason, using the scan already in hand. Leave the halt and write behavior unchanged, and cover this case in this step's tests.
-- **Summarize the repair that ends the loop early.** When `_converge_create_plan()` saves an edit, rescans, and exits because only deferred or already-dispatched findings remain, print the repair summary from the before and after findings with the existing exit reason, even though this exit comes before either `record_iteration()` site. Do not advance the loop counter or move the stop boundary. Cover this branch with a stubbed test, and treat it as a completed repair round in the acceptance criteria.
+- **Summarize the repair that ends the loop early.** When `_converge_create_plan()` saves an edit, rescans, and exits because only deferred or already-dispatched findings remain, print the repair summary from the before and after findings, even though this exit comes before either `record_iteration()` site. Label it with the completed count plus one. Give the retry-blocked or deferral reason when it applies; when the rescan leaves neither, today's code prints nothing, so report that no findings remain. Do not advance the loop counter or move the stop boundary. Cover all three reasons, including the clean rescan, and the round label with a stubbed test, and treat it as a completed repair round in the acceptance criteria.
 
 ## Tests
 
@@ -67,7 +67,7 @@ Keep the existing rollback, replacement restoration, checkpoint retention, and f
 ## Acceptance criteria
 
 - Headless `create --iterate` prints one shared summary on stderr after each completed repair and rescan in either branch.
-- The summary reports the recorded round number, current open severities, matching finding deltas, elapsed time, stall progress, and the announced stop path or its unavailability.
+- The summary reports the recorded round number (the completed count plus one for the early exit), current open severities, matching finding deltas, elapsed time, stall progress, and the announced stop path or its unavailability.
 - An enabled loop that applies nothing reports its existing reason, including a clean first scan, deferral, exhausted eligible retries, or an honored stop before the first edit.
 - A request posted at the announced path during a successful repair is honored after the completed round is saved and reported. Failure and rollback paths retain their existing outcomes and cleanup behavior.
 - The changed-round, no-apply, and graceful-stop tests pass in `tests/test_create.py`.
