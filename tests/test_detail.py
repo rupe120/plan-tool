@@ -9656,6 +9656,11 @@ _ALTITUDE_REGRESSION_DETAIL_BODY = (
 )
 
 
+def _edit_on_disk(plan_path) -> None:
+    """A fake repair must change a file: the loops report edits from disk."""
+    plan_path.write_text(plan_path.read_text() + "\nrepair\n")
+
+
 def _stub_apply_result_detail() -> _ApplyFindingResult:
     """Inert ``ApplyFindingResult`` for fake ``apply_finding`` doubles."""
     return _ApplyFindingResult(
@@ -12264,6 +12269,8 @@ class TestGenerateDetailIterationLoop:
         def apply(*args, **kwargs):
             applies.append(kwargs["finding_body"])
             verdict = "APPLIED" if len(applies) <= completed else "UNKNOWN"
+            if verdict == "APPLIED":
+                _edit_on_disk(args[0])
             return _apply_result_with_verdict(verdict)
 
         monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: next(scans))
@@ -12296,10 +12303,11 @@ class TestGenerateDetailIterationLoop:
                 f"Round: {completed}\nOpen findings: {open_tally}\nResolved: unavailable"
             ) in ending_report
 
-    def test_detail_applied_verdict_that_changed_nothing_is_not_a_repair(
-        self, tmp_path, monkeypatch, capsys,
+    @pytest.mark.parametrize("verdict", ["APPLIED", "UNKNOWN"])
+    def test_detail_edit_undone_on_disk_is_not_a_repair_whatever_the_result_claims(
+        self, tmp_path, monkeypatch, capsys, verdict,
     ):
-        """A follow-up can restore the original text and keep the APPLIED verdict."""
+        """Follow-ups, scope reverts and collisions can all undo a reported change."""
         from dataclasses import replace
 
         from plan_tool import detail
@@ -12308,10 +12316,13 @@ class TestGenerateDetailIterationLoop:
         finding = _quality_rec("first", "medium", "Clarify the initial case.", source="claude")
         scans = iter([[finding], [finding]])
         monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: next(scans))
-        monkeypatch.setattr(
-            detail, "apply_finding",
-            lambda *a, **kw: replace(_stub_apply_result_detail(), diff_text=""),
-        )
+        def apply(path, **kwargs):
+            original = path.read_text()
+            _edit_on_disk(path)
+            path.write_text(original)
+            return replace(_stub_apply_result_detail(), verdict=verdict)
+
+        monkeypatch.setattr(detail, "apply_finding", apply)
         generate_detail(
             plan_path, repo_root=tmp_path, step_id=1,
             invoker=lambda prompt: _GOOD_BODY, extract_lessons=False,
@@ -12529,6 +12540,7 @@ class TestGenerateDetailIterationLoop:
 
             def apply(*args, **kwargs):
                 applies.append(kwargs["finding_body"])
+                _edit_on_disk(args[0])
                 if batch_stop is not None:
                     step = parse_plan(plan_path).step_by_id(1)
                     (tmp_path / step.detail).write_text(
@@ -17002,6 +17014,7 @@ def test_stop_after_quality_scan_or_round_keeps_active_body_and_skips_unstarted_
 
     def apply(*args, **kwargs):
         applies.append(kwargs["step_id"])
+        _edit_on_disk(args[0])
         return _apply_result_with_verdict("APPLIED")
 
     monkeypatch.setattr(detail, "_cached_purity_findings", scan)

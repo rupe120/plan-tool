@@ -15638,7 +15638,7 @@ class TestCreatePlanIterationLoop:
             if collect_calls["n"] == 1:
                 return [_rec("A"), deferred]
             assert collect_calls["n"] == 2
-            assert "Saved early repair." in path.read_text()
+            assert ("Saved early repair." in path.read_text()) is edit_survives
             return {
                 "deferred": [deferred],
                 "retry_blocked": [_rec("A"), deferred],
@@ -15646,8 +15646,9 @@ class TestCreatePlanIterationLoop:
             }[remaining]
 
         def apply(path, **kwargs):
-            path.write_text(path.read_text() + "\nSaved early repair.\n")
-            # An APPLIED verdict with no surviving diff is not a repair.
+            # An APPLIED verdict that leaves the files alone is not a repair.
+            if edit_survives:
+                path.write_text(path.read_text() + "\nSaved early repair.\n")
             diff = {} if edit_survives else {"diff_text": ""}
             return dataclasses.replace(_stub_apply_result(), **diff)
 
@@ -26073,13 +26074,13 @@ class TestCreateGracefulStop:
             if scan_count == 1:
                 return [repaired, carried]
             assert scan_count == 2
-            assert "Saved repair." in path.read_text()
+            assert ("Saved repair." in path.read_text()) is bool(diff)
             assert plan.steps[0].title == ("first" if prose_only else "reproposed")
             assert ("https://updated.example.com" in path.read_text()) is not prose_only
             return [carried, new]
 
         def apply(path, **kwargs):
-            if repaired.body in kwargs["finding_body"]:
+            if diff and repaired.body in kwargs["finding_body"]:
                 path.write_text(path.read_text() + "\nSaved repair.\n")
             return replace(_stub_apply_result(), diff_text=diff)
 
@@ -26105,7 +26106,7 @@ class TestCreateGracefulStop:
 
         assert step_calls == ref_calls == (1 if prose_only else 2)
         (relative_path,) = json.loads((checkout / ".plan-tool" / "plans.json").read_text())["plans"]
-        assert "Saved repair." in (checkout / relative_path).read_text()
+        assert ("Saved repair." in (checkout / relative_path).read_text()) is bool(diff)
         stderr = capsys.readouterr().err
         assert stderr.count("Round:") == 1
         assert (
@@ -26114,7 +26115,8 @@ class TestCreateGracefulStop:
         ) in stderr
         assert re.search(r"Elapsed: \d+\.\ds", stderr)
         assert "Stall progress: 1/2 rounds" in stderr
-        assert ("create round applied no edit" in stderr) is (not diff)
+        # A re-proposal rewrites the plan even when no finding repair landed.
+        assert ("create round applied no edit" in stderr) is (not diff and prose_only)
 
     def test_headless_create_announces_under_checkout_lock_and_keeps_published_plan(
         self, checkout, monkeypatch, capsys,

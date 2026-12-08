@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, Optional, Sequ
 if TYPE_CHECKING:
     from plan_tool.review import Recommendation
 
+from plan_tool.review_persistence import plan_text_state
 from plan_tool.checkpoint import (
     Checkpoint,
     checkpoint_path,
@@ -4198,7 +4199,7 @@ def _converge_run_grade_step_detail(
                             reason = "converged"
                         report_round(reason=f"no repair applied: {reason}")
                         break
-                    round_applied = False
+                    round_start = plan_text_state(plan_path, repo_root)
                     for rec in open_apply:
                         # Pre-apply drift check (task #30 -> #33). Halt
                         # before spending claude tokens on a likely-
@@ -4299,9 +4300,6 @@ def _converge_run_grade_step_detail(
                             break
                         if apply_result.verdict == "APPLIED":
                             accepted_plan_edit = True
-                        # Reporting follows the surviving diff, whatever the verdict.
-                        applied_before = round_applied
-                        round_applied = round_applied or bool(apply_result.diff_text)
                         # Each apply_finding can take 10-15 min;
                         # debounce the deadline timer.
                         touch(state)
@@ -4440,8 +4438,6 @@ def _converge_run_grade_step_detail(
                                         )
                                         refresh_snapshot(_iter_lock)
                                         break
-                                    # Not merged: the edit moved to a sidecar and the file was restored.
-                                    round_applied = applied_before
                                 if auto_reconcile_on_drift:
                                     from plan_tool.auto_reconcile import (
                                         run_auto_reconcile_on_drift,
@@ -4458,7 +4454,7 @@ def _converge_run_grade_step_detail(
                                 break
 
                     if detail_drift_halt_reason:
-                        status = "repair round halted" if round_applied else "no repair applied"
+                        status = "repair round halted" if plan_text_state(plan_path, repo_root) != round_start else "no repair applied"
                         report_round(reason=f"{status}: {detail_drift_halt_reason}")
                         break
                     if detail_parse_halted:
@@ -4510,8 +4506,8 @@ def _converge_run_grade_step_detail(
                         ),
                     )
                     # Rescans still advance policy after unsuccessful dispatches.
-                    reported_round = round_applied
-                    if round_applied:
+                    reported_round = plan_text_state(plan_path, repo_root) != round_start
+                    if reported_round:
                         completed_rounds += 1
                         report_round(previous_findings=previous_findings)
 

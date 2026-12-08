@@ -10249,6 +10249,8 @@ class TestBarSteeringMidRun:
 
         def fake_apply(plan_path_arg, **kwargs):
             findings[:] = [introduced, carried]
+            if diff:
+                plan_path_arg.write_text(plan_path_arg.read_text() + "\nrepair\n")
             return ApplyFindingResult(
                 step_id=None,
                 exit_code=0,
@@ -12438,6 +12440,10 @@ class TestRunGradeAuditPersistence:
                 checkpoint_path, = reports.glob("*-completeness.json")
                 assert load_review(checkpoint_path).is_pre_apply_checkpoint is True
             applied_anchors.append(anchor)
+            # Edit a bundle file the audit did not read, so its revision stays current.
+            notes = path.parent / "plan-details" / "demo" / "repair-notes.md"
+            notes.parent.mkdir(parents=True, exist_ok=True)
+            notes.write_text(f"repair {len(applied_anchors)}\n")
             return ApplyFindingResult(
                 step_id=None, exit_code=0, verdict="APPLIED", summary="Repaired",
                 diff_text="-before\n+after\n", stdout="", pre_snapshot={},

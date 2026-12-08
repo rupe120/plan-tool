@@ -7387,7 +7387,7 @@ def test_structural_authoring_reports_detail_rounds_with_the_parent_stop_path(
     from plan_tool import detail
     from plan_tool.cli import app
     from plan_tool.parser import parse_plan
-    from tests.test_detail import _quality_rec, _stub_apply_result_detail
+    from tests.test_detail import _edit_on_disk, _quality_rec, _stub_apply_result_detail
 
     repo = tmp_repo
     (repo.root / ".git").rmdir()
@@ -7403,6 +7403,7 @@ def test_structural_authoring_reports_detail_rounds_with_the_parent_stop_path(
 
     def apply(*args, **kwargs):
         applies.append(kwargs["step_id"])
+        _edit_on_disk(args[0])
         return _stub_apply_result_detail()
 
     monkeypatch.setattr(detail, "_cached_purity_findings", scan)

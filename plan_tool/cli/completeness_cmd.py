@@ -749,7 +749,10 @@ def finalize_completeness_run(
     )
 
     from plan_tool.locator import slug_from_filename
-    from plan_tool.review_persistence import normalize_audit_stage
+    from plan_tool.review_persistence import (
+        audit_coverage_withholds_final_findings_sidecar,
+        normalize_audit_stage,
+    )
 
     path_reference = audit_input_snapshot.revision if audit_input_snapshot is not None else None
     audited_stage = normalize_audit_stage(
@@ -891,6 +894,7 @@ def finalize_completeness_run(
                 open_severities=(
                     None if outcome.sampler_unfinished or audit_input_snapshot is None
                     or (selected_audit_coverage or {}).get("conforming_pass_count") == 0
+                    or audit_coverage_withholds_final_findings_sidecar(selected_audit_coverage)
                     else _final_open_severities(
                         det, audit_recs, sidecar_findings[0] if sidecar_findings else (),
                     )

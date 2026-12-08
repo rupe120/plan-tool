@@ -64,6 +64,7 @@ from typing import TYPE_CHECKING, Optional
 if TYPE_CHECKING:
     from plan_tool.review import DetailBundleStatus, Recommendation
 
+from plan_tool.review_persistence import plan_text_state
 from plan_tool.audit_shapes import AuditShapeAdvisory
 from plan_tool.convergence import (
     CONCEPTUAL_SOURCES,
@@ -2088,7 +2089,10 @@ def _run_iterate_convergence_loop(
                 _progress = StderrReporter()
 
                 state = ConvergenceState(budget=budget)
-                edit_survived = False
+                loop_start = plan_text_state(path, ctx.repo_root)
+
+                def _unchanged() -> bool:
+                    return plan_text_state(path, ctx.repo_root) == loop_start
 
                 def _stop_path():
                     return None if stop_request is None else stop_request.announced_path
@@ -2294,7 +2298,7 @@ def _run_iterate_convergence_loop(
                 touch(state)
 
                 def _halt(reason: str) -> _IterateOutcome:
-                    if not edit_survived:
+                    if _unchanged():
                         _report_no_repair(reason, current_findings)
                     return _IterateOutcome(
                         applied_outcomes=list(_applied_outcomes),
@@ -2641,7 +2645,7 @@ def _run_iterate_convergence_loop(
                             f"{_finding_progress_label(rec)}",
                             file=sys.stderr,
                         )
-                    round_changed = False
+                    round_start = plan_text_state(path, ctx.repo_root)
                     for idx, rec in enumerate(open_apply, start=1):
                         # Pre-apply drift check (task #30). If the user
                         # edited a watched (step.files) file BEFORE this apply
@@ -2792,9 +2796,6 @@ def _run_iterate_convergence_loop(
                                 _apply_elapsed,
                                 f"claude exit {apply_result.exit_code}",
                             )
-                        changed_before = (edit_survived, round_changed)
-                        if apply_result.diff_text:
-                            edit_survived = round_changed = True
                         if apply_result.verdict != "APPLIED":
                             print(
                                 f"        → {apply_result.verdict}"
@@ -2938,8 +2939,6 @@ def _run_iterate_convergence_loop(
                                         )
                                         refresh_snapshot(_iter_lock)
                                         break
-                                    # Not merged: the edit moved to a sidecar and the file was restored.
-                                    edit_survived, round_changed = changed_before
                                 # Lesson 13 — see pre-apply
                                 # branch above for the rationale.
                                 if getattr(args, "auto_reconcile_on_drift", True):
@@ -3042,7 +3041,10 @@ def _run_iterate_convergence_loop(
                     )
                     print(
                         "plan-tool: completeness repair round summary"
-                        + ("" if round_changed else " — no edit applied"),
+                        + (
+                            " — no edit applied"
+                            if plan_text_state(path, ctx.repo_root) == round_start else ""
+                        ),
                         render_round_summary(
                             state.iteration,
                             open_severities=(r.severity for r in current_findings),
@@ -3063,7 +3065,7 @@ def _run_iterate_convergence_loop(
                         is_blocking(r.severity) for r in current_findings
                     )
 
-                if not edit_survived:
+                if _unchanged():
                     _report_no_repair(_loop_stop_reason, current_findings)
 
                 # End-of-loop: emit a follow-up plan stub if any out-of-scope

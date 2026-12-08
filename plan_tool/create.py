@@ -36,6 +36,7 @@ from pathlib import Path
 from string import Template
 from typing import Any, Callable, Literal, Optional, Protocol, Sequence, TypeVar
 
+from plan_tool.review_persistence import plan_text_state
 from plan_tool.pathutil import display_path, is_within
 from plan_tool.roadmap_artifacts import (
     RoadmapArtifactError,
@@ -11101,7 +11102,7 @@ def _converge_create_plan(
     # current_findings/state so convergence math and final open counts still
     # report it; only re-dispatch is gated.
     applied_fingerprints: set[str] = set()
-    edit_survived = False  # reporting only, across all rounds
+    loop_start = plan_text_state(plan_path, repo_root)
 
     # Stage-failure sentinel. Set when an iteration's generic reference
     # research remains unparseable or its step re-proposal fails. The
@@ -11247,7 +11248,7 @@ def _converge_create_plan(
                 # whether the steps/references re-proposal can be skipped
                 # (a prose-only round cannot change its input).
                 applied_sources: set[str] = set()
-                text_changed = False  # reporting only: did any edit survive?
+                round_start = plan_text_state(plan_path, repo_root)
                 for rec in open_apply:
                     # Pre-apply drift check (task #30 -> #33). Halt before
                     # spending claude tokens on apply_finding when a watched
@@ -11268,7 +11269,7 @@ def _converge_create_plan(
                                 repo_root=repo_root,
                                 file_to_step=_file_to_step,
                             )
-                            if not edit_survived:
+                            if plan_text_state(plan_path, repo_root) == loop_start:
                                 report_round(current_findings)
                             if auto_reconcile_on_drift:
                                 from plan_tool.auto_reconcile import (
@@ -11336,7 +11337,7 @@ def _converge_create_plan(
                             "failed to parse (keeping would wedge the create "
                             "iterate loop); fix the YAML and re-run"
                         )
-                        if not edit_survived:
+                        if plan_text_state(plan_path, repo_root) == loop_start:
                             report_round(current_findings)
                         parse_halted = True
                         break
@@ -11344,10 +11345,6 @@ def _converge_create_plan(
                         apply_failed = True
                     if apply_result.verdict == "APPLIED":
                         applied_sources.add(rec.source)
-                    # Reporting follows the surviving diff, whatever the verdict.
-                    changed_before = (edit_survived, text_changed)
-                    text_changed = text_changed or bool(apply_result.diff_text)
-                    edit_survived = edit_survived or text_changed
                     # Mark dispatched regardless of verdict: tokens were spent,
                     # and the same rec.id should not be re-applied this run.
                     applied_fingerprints.add(rec.id)
@@ -11401,8 +11398,6 @@ def _converge_create_plan(
                                     )
                                     refresh_snapshot(_iter_lock)
                                     break
-                                # Not merged: the edit moved to a sidecar and the file was restored.
-                                edit_survived, text_changed = changed_before
                             if auto_reconcile_on_drift:
                                 from plan_tool.auto_reconcile import (
                                     run_auto_reconcile_on_drift,
@@ -11415,6 +11410,8 @@ def _converge_create_plan(
                                     repo_root=repo_root,
                                     run_logger=run_logger,
                                 )
+                            if plan_text_state(plan_path, repo_root) == loop_start:
+                                report_round(current_findings)
                             drift_halted = True
                             break
 
@@ -11465,13 +11462,15 @@ def _converge_create_plan(
                         if r.id not in applied_fingerprints
                     ]
                     if not post_apply:
+                        changed = plan_text_state(plan_path, repo_root) != round_start
                         report_round(
                             post_apply_findings,
                             reason=no_eligible_reason(
                                 post_apply_findings, post_retry_blocked, post_deferred
                             ),
-                            previous_ids=state.current_finding_ids if text_changed else None,
-                            early_repair=text_changed,
+                            previous_ids=state.current_finding_ids if changed else None,
+                            early_repair=changed,
+                            no_edit=not changed,
                         )
                         break
 
@@ -11517,7 +11516,7 @@ def _converge_create_plan(
                     record_iteration(state, (r.id for r in current_findings))
                     report_round(
                         current_findings, previous_ids=state.previous_finding_ids,
-                        no_edit=not text_changed,
+                        no_edit=plan_text_state(plan_path, repo_root) == round_start,
                     )
                     continue
 
@@ -11783,7 +11782,7 @@ def _converge_create_plan(
                 record_iteration(state, (r.id for r in current_findings))
                 report_round(
                         current_findings, previous_ids=state.previous_finding_ids,
-                        no_edit=not text_changed,
+                        no_edit=plan_text_state(plan_path, repo_root) == round_start,
                     )
 
     if (
