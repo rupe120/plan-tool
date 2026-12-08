@@ -26,8 +26,8 @@ Loops no longer have a default round cap, so continuing is more often the operat
 - The summary states facts: round number, open findings by severity, resolved, new and carried over, elapsed time, how close the automatic stall stop is, and how to request a graceful stop.
 - A loop that ends without applying anything says so and why.
 - A re-audit names its stage and counts rounds within that stage, beside the existing total. The stage count is the distinct revisions with saved evidence for that stage; a reused audit takes its stage from the reused result. A revision with no recorded stage still counts in the total.
-- A stop path is shown only while the command can still honor a new request. After its last stop check, including in the closing summary, it says stopping no longer applies.
-- Under `--json`, the human summary goes to stderr and the JSON on stdout is unchanged.
+- A stop path is shown only while the command can still honor a new request. After its last stop check, including in the closing summary, it says stopping no longer applies. The command decides this at the point of display, not from the stop request alone: after a failed apply, `create` no longer honors a request and its summary says so. A driving session follows the latest summary, not the first announcement.
+- Under `--json`, the human summary goes to stderr and the JSON on stdout is unchanged. Existing advisories follow their current evidence checks and appear in that stderr summary too.
 - Advisories that already exist, edit drift among them, appear with the closing summary. No new advisory or classifier is added.
 - A driving session reports each audit round to the user, and when told to stop it creates the stop file at the path the command announced. It does not kill the process.
 
@@ -59,7 +59,8 @@ Drive each enabled loop with stubbed model calls through a round that changes fi
 
 - Every enabled repair loop prints the shared summary, including when it applies nothing.
 - The summary names the stop request path while the command can still honor a request, and says so when it cannot.
-- Iterative and one-shot `--json` audits print the closing summary on stderr and emit unchanged JSON on stdout.
+- Iterative and one-shot `--json` audits print the closing summary, with any advisory that qualifies, on stderr and emit unchanged JSON on stdout.
+- After a failed apply in `create`, the summary reports graceful stop as unavailable.
 - An edit-drift warning that fires appears with the closing summary.
 - Exit codes and saved artifacts are unchanged.
 - The directives tell a session to report each round and how to stop one.
