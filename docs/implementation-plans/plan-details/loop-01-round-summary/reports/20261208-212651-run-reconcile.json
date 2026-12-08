@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "plan_slug": "loop-01-round-summary",
+  "plan_path": "docs/implementation-plans/2-loop-01-round-summary.md",
+  "created_at": "2026-12-08T21:26:51Z",
+  "kind": "run-reconcile",
+  "step_id": 4,
+  "plan_fingerprint": "759733aa96fbccb937c4aa0eeebf47d53448e4cdc56bf93d8f6d51c5ca7d8d4b",
+  "code_fingerprint": {
+    "integrations/claude/SKILL.md": "cfe13ddb152d8545c8e4582d5242036a4b06acefc9b883a9eca2d02bd3cd9b32",
+    "integrations/codex/SKILL.md": "57e1666a12bc83886473bd256d6d4b1711f9ee2acb390465e8b432c6d64e2836",
+    "integrations/cursor/SKILL.md": "e3e5fcdd4c3b10c652c0f6314a0cd10deee42e7d154c2c14fd9c965a8b9e9f5c",
+    "integrations/shared/DIRECTIVES.md": "aebffe4e5ffc910424f457dd79cbc31b3fba09b4f75b4083903990fb68d22ab2",
+    "plan_tool/cli/completeness_cmd.py": "b55eccdd7312b063ef053ddc3ecd3a192ef7c510c19f1182029dbf7f4904627a",
+    "plan_tool/cli/completeness_phases.py": "061f187f8694b676abef508b480a495701b1207fe1f1b34e82b7351002ed1596",
+    "plan_tool/completeness_report.py": "1f7d632d1d1ed4d7ad3ed3e3bc57a6da25ebe77f170575645e8332c3a3ad7de2",
+    "plan_tool/convergence.py": "4afe7971a9977113148edd443af49a5adf6a3a14fef12d664eb43a222ad5eb5c",
+    "plan_tool/create.py": "7ac2db229516ee25004ce55f565e8aaa4c2ea065307fb45cefd87d543a30a2b5",
+    "plan_tool/detail.py": "984ebd293788899fa0e185d3d177d465e98b4db2af9d9246572c3da0ef5611a3",
+    "tests/cli/test_authoring_cmds.py": "2f063eb62bcac66006d6d391d5ee6e599457204b289837605306efd590db619e",
+    "tests/cli/test_completeness_cmd.py": "bada638a940796161e77947c83fa6b7756876d5d0c7eeda5e5fc7a5372725d1b",
+    "tests/test_completeness_report.py": "30593b85863181c137b52d818e7a637d87eb88b98c5efe9c533fac8d5816edce",
+    "tests/test_convergence.py": "65bffa27f65a37753728c72ecdff575a89f642c047a32d67dececb6f966dd96b",
+    "tests/test_create.py": "433e409f5b0914d9207493d361752ce3289a939f6e03faf2ccd6b26946d1a058",
+    "tests/test_detail.py": "62a65989bd2f0c4228beaf96d02de5b3e4047bdc78a963ee44d70f70acd3e335"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 4 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 5 of 5 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}
