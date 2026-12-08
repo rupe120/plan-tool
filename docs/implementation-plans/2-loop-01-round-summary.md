@@ -86,6 +86,7 @@ steps:
   change_type: feature
   depends_on:
   - 1
+  detail: docs/implementation-plans/plan-details/loop-01-round-summary/04-replace-completeness-repair-loop.md
   description: Replace the completeness repair loop's iteration-done line with the
     shared summary. Use the existing before-and-after finding evidence and report
     the current reason when the loop ends with no automatic edits, including when
