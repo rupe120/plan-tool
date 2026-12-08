@@ -28,7 +28,7 @@ Settled by the owner on 2026-12-08; do not re-open.
 
 - A new revision records a repository-relative POSIX path. A detail file outside the repository keeps its absolute path.
 - An old absolute path is converted in memory when compared. It counts as the same file only when it ends, on a path-segment boundary, with that step's current repository-relative detail path. This works whichever folder recorded it.
-- Accepted limit (owner, 2026-12-08): an old record does not say which folder recorded it, so a saved path with extra folders ahead of the same relative path also matches when the content digests are equal.
+- Accepted limit (owner, 2026-12-08): a saved record does not say which folder recorded it, and a new record of a file outside the repository is also absolute, so it cannot be told from an old record. Any saved absolute path with extra folders ahead of the step's current relative path therefore matches when the content digests are equal, for old records and for new records of outside files. No new revision version is added to separate them.
 - Conversion follows the existing integrity check of the saved entries against their saved digest, so a revision that fails that check today still fails it. The digest used for comparison is then computed from the converted entries.
 - Step, resolution, state and content digests must still match. Conversion changes path spelling only, so a difference in any other audit input (source seed, confirmed project context, sibling `creates:` paths) still reads as stale.
 - Each detail entry converts on its own. An entry that is outside the repository or cannot be matched keeps its saved spelling and does not stop the others converting.
