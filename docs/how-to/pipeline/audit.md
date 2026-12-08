@@ -583,9 +583,10 @@ the first 12 characters of each digest. Repeat audits of the same plan and
 detail text and edits to live context alone share a row.
 
 Reports saved with absolute detail paths are converted before grouping, so an
-old report and a new one of unchanged files share a row. See
-[`DATA_CONTRACT.md`](../../../DATA_CONTRACT.md) for the matching rule and its
-limits.
+old report and a new one of unchanged files share a row while the plan still
+selects the same detail files. After a step is removed, renumbered or pointed
+elsewhere, an older pair can show twice. See the matching rule under
+[`DATA_CONTRACT.md` § `completeness-audit --json`](../../../DATA_CONTRACT.md#completeness-audit---json).
 
 The latest attributable saved final represents each prior revision. The trend
 orders those finals from oldest to newest by recorded report time, using the
