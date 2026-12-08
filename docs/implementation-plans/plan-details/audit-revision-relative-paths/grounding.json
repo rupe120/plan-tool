@@ -1,0 +1,26 @@
+{
+  "plan_slug": "audit-revision-relative-paths",
+  "grounded_at": "2026-12-08T16:46:09Z",
+  "plan_fingerprint": "79868b9c1e4c8ccaa9aef975a92e5fe362b0738a86eaaecf51e474926dd95f76",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "000cc7472f7b61fd172f56f358bd0602bed3da8b7d3a48ec5ffc4edac9243ec6",
+    "DATA_CONTRACT.md": "8f4b481691969935ba990ed9d0cc211b6e97e6d27fe5985f165b3085faeed15a",
+    "plan_tool/cli/authoring.py": "4879d0570ed14e313fded4052d88a0d28d18e4cc0a020c7732d32c71b8c40c3c",
+    "plan_tool/cli/completeness_cmd.py": "fa222b43abab6a4966532028bd5ee5d12167087ea15dac884c4fe2457c804e86",
+    "plan_tool/completeness_report.py": "49407eea8235394846c3c234a6de9d10c97e1c7688ec4dcdfaf1b541b1746c6e",
+    "plan_tool/convergence_diagnosis.py": "1b13e44cbfdf123b0abe89e23a38a607391216ea01d6ab47e71cbbabb8826c1b",
+    "plan_tool/fingerprint.py": "f674bf60357e0f3dd889b670c51b8e0de85e83ceb0da4b5b88718c1b6f5c2976",
+    "plan_tool/review_persistence.py": "55a84082ba8c82a073839900e819ccebb6cdcbb74c093f4f8852857ea2b9356a",
+    "tests/cli/test_authoring_cmds.py": "51a63efd7af336fe4e21a738ad519f7aea686ac3a75d36ef375e74334eea80b1",
+    "tests/cli/test_completeness_cmd.py": "a22732fc37e62c2d2858982486f9fcf821672f1285b3ac1bea861276baf52040",
+    "tests/cli/test_data_contract_cmd.py": "d5ee9201f37313ca200139230297bb929cde2251e8015c04677ee9f6430191bb",
+    "tests/cli/test_gate_status_cmd.py": "a0da95c212dfb3dc89827797c0c5d63a842395bdc03156487812fed8bb958adf",
+    "tests/cli/test_review_cmds.py": "0743090dc71abc78fa5f6b7b31f85d7167700074bb77aac79f4d9b01a253e554",
+    "tests/test_completeness_report.py": "9e85a63204a37eceaa9bbf7ed52b3561f5429df1d66c8bab8c879915509d66ee",
+    "tests/test_convergence_diagnosis.py": "1967c1176d07a1231b74bb90189df3009b85a8bc5aa474410fd6e9bc3f3fa2d8",
+    "tests/test_fingerprint.py": "a93460f367bca37929863547245a474cb1998cd8ac0613123b0774ef03bd00d1",
+    "tests/test_review_persistence.py": "c1dbf2a4e4699a8a8b6874e8599124f8a7598e71c835f101f5abbb1b4b407e32"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}

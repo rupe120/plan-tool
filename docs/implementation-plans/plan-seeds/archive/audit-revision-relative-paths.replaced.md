@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-audit-revision-relative-paths.md`.
+> Preserved here for history; do not edit.
+
 # Saved audits stay current across copies of a repository
 
 ## Outcome
