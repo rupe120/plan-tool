@@ -7378,6 +7378,57 @@ def test_structural_request_state_is_used_only_by_participating_runs(
     assert audits == ([started[0]] if not flags else [None] if flags == ["--no-iterate"] else [])
 
 
+@pytest.mark.parametrize("structural_command", ["split", "merge"], indirect=True)
+def test_structural_authoring_reports_detail_rounds_with_the_parent_stop_path(
+    tmp_repo, monkeypatch, capsys, structural_command, structural_body_stub,
+):
+    import shlex
+
+    from plan_tool import detail
+    from plan_tool.cli import app
+    from plan_tool.parser import parse_plan
+    from tests.test_detail import _quality_rec, _stub_apply_result_detail
+
+    repo = tmp_repo
+    (repo.root / ".git").rmdir()
+    path = _write_multi_step_plan(repo)
+    applies = []
+
+    def scan(path, step, *, iteration, **kwargs):
+        if iteration == 1:
+            return [_quality_rec(
+                f"finding-{step.id}", "medium", "Clarify the replacement.", source="claude",
+            )]
+        return []
+
+    def apply(*args, **kwargs):
+        applies.append(kwargs["step_id"])
+        return _stub_apply_result_detail()
+
+    monkeypatch.setattr(detail, "_cached_purity_findings", scan)
+    monkeypatch.setattr(detail, "apply_finding", apply)
+    monkeypatch.setattr(app, "cmd_completeness", lambda args: 0)
+    assert main(repo.argv(*structural_command, "--max-iterations", "2")) == 0
+    expected = [1, 2] if structural_command[0] == "split" else [1]
+    saved = parse_plan(path)
+    assert [step.id for step in saved.steps if step.detail] == expected == applies
+    assert all((repo.root / saved.step_by_id(step_id).detail).is_file() for step_id in expected)
+
+    err = capsys.readouterr().err
+    request = structural_body_stub[0].request
+    assert err.count("Graceful stop request path:") == 1
+    assert str(request.path) in err.split("Graceful stop request path:", 1)[1].splitlines()[0]
+    assert err.count("round summary") == len(expected)
+    for step_id in expected:
+        assert (
+            f"detail-quality: step {step_id} round summary\n"
+            "Round: 1\nOpen findings: 0\nResolved: 1"
+        ) in err
+    assert err.count(f"Graceful stop: touch -- {shlex.quote(str(request.path))}") == len(expected)
+    assert err.count("The request takes effect at the next safe point.") == len(expected)
+    assert not request.path.exists()
+
+
 @pytest.mark.parametrize(
     ("structural_command", "boundary"),
     [("split", "before"), ("merge", "before"), ("merge", "unsafe"),
@@ -7458,6 +7509,12 @@ def test_structural_stop_chooses_continuation_from_saved_state(
     else:
         assert not any(" detail demo " in line for line in command_lines)
     if boundary == "quality":
+        assert (
+            "detail-quality: step 1 round summary — no repair applied: "
+            "graceful stop requested before quality scan\n"
+            "Round: 0\nOpen findings: unavailable\nResolved: unavailable"
+        ) in captured.err
+        assert (repo.root / saved.step_by_id(1).detail).is_file()
         assert "unfinished quality rounds" in captured.err
         assert "--force" not in captured.err
 
