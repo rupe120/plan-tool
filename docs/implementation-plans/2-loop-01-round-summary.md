@@ -43,6 +43,7 @@ steps:
   change_type: feature
   depends_on:
   - 1
+  detail: docs/implementation-plans/plan-details/loop-01-round-summary/02-prove-reporting-path-headless-create.md
   description: Prove the reporting path with a headless create --iterate using stubbed
     model calls. After a completed repair and rescan, print the shared summary with
     the findings the next iteration sees and the stop path already announced by create.
