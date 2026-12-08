@@ -132,6 +132,7 @@ steps:
   depends_on_notes:
     2: Provides the comparison-only conversion while retaining the original evidence
       for display.
+  detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/05-use-shared-conversion-when-audit-trend.md
   description: Use the shared conversion when audit trend groups revisions and checks
     for recurring findings. Pass the live capture's revision from the existing completeness
     command when available, because the trend's current evidence can itself be a replayed
