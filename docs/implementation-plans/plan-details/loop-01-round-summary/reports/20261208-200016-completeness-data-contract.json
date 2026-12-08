@@ -1,0 +1,39 @@
+{
+  "kind": "data-contract",
+  "payloads": {
+    "step3-data-contract-1c0cf480": {
+      "code_anchor": "plan_tool/detail.py:DetailBatchStop.request",
+      "field_or_key": null,
+      "location": "docs/implementation-plans/plan-details/loop-01-round-summary/03-use-shared-summary-existing-detail.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": null,
+      "path": "docs/implementation-plans/plan-details/loop-01-round-summary/03-use-shared-summary-existing-detail.md",
+      "reason": "code anchor `plan_tool/detail.py:DetailBatchStop.request` does not resolve in HEAD",
+      "step_id": 3,
+      "target": "plan-detail"
+    },
+    "step5-data-contract-118c2caa": {
+      "code_anchor": null,
+      "field_or_key": "audit_revision",
+      "location": "docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": "SavedReview",
+      "path": "docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md",
+      "reason": "`SavedReview.audit_revision` is not a registered persisted field or alias",
+      "step_id": 5,
+      "target": "plan-detail"
+    },
+    "step5-data-contract-f9df7265": {
+      "code_anchor": null,
+      "field_or_key": "audit_stage",
+      "location": "docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": "SavedReview",
+      "path": "docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md",
+      "reason": "`SavedReview.audit_stage` lacks a matching HEAD code-location anchor",
+      "step_id": 5,
+      "target": "plan-detail"
+    }
+  },
+  "review_id": "20261208-200016-completeness"
+}

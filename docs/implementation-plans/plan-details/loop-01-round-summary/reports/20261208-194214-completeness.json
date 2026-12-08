@@ -1,0 +1,169 @@
+{
+  "version": 4,
+  "plan_slug": "loop-01-round-summary",
+  "plan_path": "docs/implementation-plans/2-loop-01-round-summary.md",
+  "created_at": "2026-12-08T19:42:14Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "13ae827ed648e2a0af07b5af80cb39c190090dbf7d4192a42ff033396f176832",
+  "code_fingerprint": {
+    "integrations/claude/SKILL.md": "ed3296989c28df5446bca5023d810bb36ac5b2a183e3e083f1a30926d174e2cc",
+    "integrations/codex/SKILL.md": "0952ec8566ffcbbbeb65ea8d8621cdc195da15177c76506b1a29879bf0d03228",
+    "integrations/cursor/SKILL.md": "fb248396e59271b4885184dd3ef52f29dbebf0c23e41bdf883e2f5094cb330bc",
+    "integrations/shared/DIRECTIVES.md": "48c35c937dd93f50f6521b5614baa35cad79e1887f1873649d290ced401445b4",
+    "plan_tool/cli/completeness_cmd.py": "7e68c11267bb45a0a651d3ff48139193413f94637fb0ecd0eeb80876bfe6dcc3",
+    "plan_tool/cli/completeness_phases.py": "1b3a599071a10fcbee3ce77b1ddc74fd9fac7b3acb0e7e78b2ca97439a88c2bc",
+    "plan_tool/completeness_report.py": "c9bfac14d35b85d1c14f15232b845f7417ce22468c8e9ae51ce2be4e00fd9414",
+    "plan_tool/convergence.py": "4a21e054a88675e6ac393ef83658484d38549e619f23dc1106e532f7964be96c",
+    "plan_tool/create.py": "767f86287f160db9ef81c7a92290deea7e0dca18fabbc5c2051f8624c3ab5870",
+    "plan_tool/detail.py": "de5e09f20920c4ec9dce65553cbad016bd0cb923af9f77a378dbf0fabdaee1f6",
+    "tests/cli/test_authoring_cmds.py": "95cde39bbef2128f4c2813c69f499c8223dc8b01f471d0bfe0df36718e81c4b1",
+    "tests/cli/test_completeness_cmd.py": "5409d00a3d116eb0b7596888be3647fdb9395ed4eab53263052efad019b60b7f",
+    "tests/test_completeness_report.py": "7c8cfac8274ee875bf513d0a68ec3d3e7aa4d4250b03b6d61ffa93a80f233fcc",
+    "tests/test_convergence.py": "55a56aafa57bcfc2bf25b6d1b9a574dd700b5e94318736a0801080c7236fcd6b",
+    "tests/test_create.py": "b28710329963f647318f26c5f9d45d4ad52df860150a1d916e5981eef5c23342",
+    "tests/test_detail.py": "2c024a402a9ae6a61d8bb0b6eaec2ff3c2b13eaeb8a6d4a3c20359de64c853e2"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/loop-01-round-summary/01-shared-round-summary-renderer-plan-tool.md": "77bab423f8c16b7ee8f6a36bfecfcdaa4ab66bf380095ddb5280ac60ad407f71",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/02-prove-reporting-path-headless-create.md": "3cb95cbe29f38641f7ad71114eb1391bc8c3ede47f6db251d5d069fd0a7949aa",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/03-use-shared-summary-existing-detail.md": "cceb4afc4390bdf602918b219b1e5a11cb9a1ad72812495e7b7cfeafe60fc953",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/04-replace-completeness-repair-loop.md": "a4dfcf6e8861b9d59bcccffd00ae56f0b8f8946b914449a16dbc44c80e9ba47a",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md": "e73d4caf1cb95e69b02880baf6b0cb5846ace3dc4a27ecdad46139cf3d40ad6d",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/06-update-shared-directives-claude-codex.md": "3e03f0b49af8c173abfd8a43e3d423a5eef41d9044fec3fdc57121655ce143b2"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Loop 01 Round Summary\n\n`loop-01-round-summary` \u00b7 generated 2026-12-08T19:42:13Z \u00b7 mode: iterate \u00b7 round 2 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `13ae827ed648e2a0af07b5af80cb39c190090dbf7d4192a42ff033396f176832`\n- **Detail bundle digest:** `904151fedf86acd85e6b98fb178aba63cb429d2799ef11c972c2577e9259c2dd`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 6 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.20\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk loop-01-round-summary  # optional interactive review of the saved findings\n\n- HIGH `[active-stop-path]` [confidence: limited]: The announced stop path can stay enabled after the command loses the ability to honor a request. In step 2 (`Prove the reporting path with a headless create --iterate using stubbed model calls`), `plan_tool/create.py:_converge_create_plan` can continue after an apply fails, but it refuses later stop requests and skips its final stop check. The read-only request view in step 1 (`Add a shared round summary renderer in plan_tool/convergence.py`) cannot establish that command-level condition from `plan_tool/convergence.py:StopRequest` alone. Step 6 (`Update the shared directives and the Claude, Codex, and Cursor skill routers`) also needs the latest availability signal so the session does not act on an earlier announcement. Architecture states the governing rule.\n\n  ```\n  A stop path is shown only while the command can still honor a new request.\n  ```\n\n  The Acceptance criteria cover availability in general but do not pin the case where the path was announced and is still enabled after an apply failure.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A repair round can tell the operator and the driving session that graceful stop is available after the command has lost the ability to honor it.\n  - Fix: Make the stop-path contract depend on whether the command can still honor a new request at the point of display, verify the create failure case, and direct sessions to use the latest availability signal.\n- MEDIUM `[json-closing-advisories]` [confidence: limited]: Step 5 (`Put the shared summary in the closing console output for iterative and one-shot completeness audits`) leaves it unclear whether an otherwise eligible edit-drift warning belongs in the `--json` stderr summary. Architecture says \u201cAdvisories that already exist, edit drift among them, appear with the closing summary.\u201d Step 5 also says \u201cPreserve their current eligibility,\u201d while `plan_tool/cli/completeness_cmd.py:finalize_completeness_run` returns from the JSON branch before reaching `_emit_convergence_loop_advisories`, whose own evidence checks are separate. The Acceptance criteria require both a JSON-mode closing summary and placement of an edit-drift warning when it fires, but do not say whether the two requirements apply together.\n  - Fix: State whether the existing evidence checks govern advisory display in the `--json` stderr summary, and make the acceptance test verify that decision alongside unchanged JSON stdout.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit loop-01-round-summary --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Loop 01 Round Summary\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `13ae827ed648e2a0af07b5af80cb39c190090dbf7d4192a42ff033396f176832`\n- **Detail bundle digest:** `904151fedf86acd85e6b98fb178aba63cb429d2799ef11c972c2577e9259c2dd`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 6 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close the 2 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit loop-01-round-summary --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-194b9ea7",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "The announced stop path can stay enabled after the command loses the ability to honor a request. In step 2 (`Prove the r",
+      "body": "The announced stop path can stay enabled after the command loses the ability to honor a request. In step 2 (`Prove the reporting path with a headless create --iterate using stubbed model calls`), `plan_tool/create.py:_converge_create_plan` can continue after an apply fails, but it refuses later stop requests and skips its final stop check. The read-only request view in step 1 (`Add a shared round summary renderer in plan_tool/convergence.py`) cannot establish that command-level condition from `plan_tool/convergence.py:StopRequest` alone. Step 6 (`Update the shared directives and the Claude, Codex, and Cursor skill routers`) also needs the latest availability signal so the session does not act on an earlier announcement. Architecture states the governing rule.\n\n  ```\n  A stop path is shown only while the command can still honor a new request.\n  ```\n\n  The Acceptance criteria cover availability in general but do not pin the case where the path was announced and is still enabled after an apply failure.",
+      "suggested_action": "Make the stop-path contract depend on whether the command can still honor a new request at the point of display, verify the create failure case, and direct sessions to use the latest availability signal.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "active-stop-path",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A repair round can tell the operator and the driving session that graceful stop is available after the command has lost the ability to honor it."
+    },
+    {
+      "id": "plan-plan-correctness-d6926e85",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 5 (`Put the shared summary in the closing console output for iterative and one-shot completeness audits`) leaves it",
+      "body": "Step 5 (`Put the shared summary in the closing console output for iterative and one-shot completeness audits`) leaves it unclear whether an otherwise eligible edit-drift warning belongs in the `--json` stderr summary. Architecture says \u201cAdvisories that already exist, edit drift among them, appear with the closing summary.\u201d Step 5 also says \u201cPreserve their current eligibility,\u201d while `plan_tool/cli/completeness_cmd.py:finalize_completeness_run` returns from the JSON branch before reaching `_emit_convergence_loop_advisories`, whose own evidence checks are separate. The Acceptance criteria require both a JSON-mode closing summary and placement of an edit-drift warning when it fires, but do not say whether the two requirements apply together.",
+      "suggested_action": "State whether the existing evidence checks govern advisory display in the `--json` stderr summary, and make the acceptance test verify that decision alongside unchanged JSON stdout.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "json-closing-advisories",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "13ae827ed648e2a0af07b5af80cb39c190090dbf7d4192a42ff033396f176832",
+      "detail_bundle_digest": "904151fedf86acd85e6b98fb178aba63cb429d2799ef11c972c2577e9259c2dd",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/loop-01-round-summary/01-shared-round-summary-renderer-plan-tool.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/loop-01-round-summary/02-prove-reporting-path-headless-create.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/loop-01-round-summary/03-use-shared-summary-existing-detail.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/loop-01-round-summary/04-replace-completeness-repair-loop.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 5,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 6,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/loop-01-round-summary/06-update-shared-directives-claude-codex.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "7f5a31fd8a7b0cf9beeda525cd3afc3a8e4e4768dd94f5d329c64d7abc140484",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 6,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.2,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
