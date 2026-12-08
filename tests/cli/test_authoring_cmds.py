@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -2921,6 +2922,115 @@ class TestDetailTailAuditFollowUp:
         return QualifiedAuditResult(
             "clean", "detail", "confirmed", "current", snapshot.revision
         )
+
+    @pytest.fixture
+    def copied_legacy_tail(self, registered_plan):
+        from plan_tool.cli.authoring import _CompletenessTailOutcome
+        from plan_tool.completeness_report import blocking_verdict_from_gate
+        from plan_tool.review import DetailBundleStatus
+        from plan_tool.review_persistence import _detail_bundle_digest
+
+        original = registered_plan.root
+        plan_path = registered_plan.plans_dir / "1-demo.md"
+        detail = plan_path.parent / "plan-details/demo/01-only-step.md"
+        detail.parent.mkdir(parents=True)
+        detail.write_text("# Detail\n", encoding="utf-8")
+        result = self._current_result(plan_path, original).as_dict()
+        revision = result["audit_revision"]
+        assert [entry["path"] for entry in revision["details"]] == [
+            detail.relative_to(original).as_posix()
+        ]
+        revision["details"][0]["path"] = detail.resolve().as_posix()
+        revision["detail_bundle_digest"] = _detail_bundle_digest(revision["details"])
+        repo = original.with_name(f"{original.name}-copy")
+        shutil.copytree(original, repo)
+        tail = _CompletenessTailOutcome(
+            [("plan-tool reconcile-plan demo", "keep disposition guidance")],
+            result,
+            blocking_verdict=blocking_verdict_from_gate(()),
+            bundle_status=DetailBundleStatus(1, (1,), ()),
+        )
+        return repo, repo / plan_path.relative_to(original), repo / detail.relative_to(original), tail
+
+    def test_copied_legacy_tail_keeps_current_qualified_guidance(
+        self, copied_legacy_tail, monkeypatch,
+    ):
+        import plan_tool.cli.authoring as authoring
+
+        repo, plan_path, _, tail = copied_legacy_tail
+        before = json.dumps(tail.final_result)
+        capture = authoring.AuditInputSnapshot.capture
+        captures = []
+
+        def record_capture(path, root):
+            captures.append((path, root))
+            return capture(path, root)
+
+        monkeypatch.setattr(authoring.AuditInputSnapshot, "capture", record_capture)
+        follow_up, stages = authoring._authoring_guidance(
+            "demo", path=plan_path, repo_root=repo, tail_outcome=tail,
+        )
+
+        assert follow_up == tail.next_steps
+        assert [command for command, _ in stages] == ["plan-tool run demo"]
+        assert captures == [(plan_path, repo)]
+        assert json.dumps(tail.final_result) == before
+
+    def test_copied_legacy_tail_with_a_real_detail_edit_routes_as_moved(
+        self, copied_legacy_tail,
+    ):
+        import plan_tool.cli.authoring as authoring
+
+        repo, plan_path, detail, tail = copied_legacy_tail
+        detail.write_text("# Changed detail\n", encoding="utf-8")
+        tail.final_result["coverage"] = "unconfirmed"
+
+        follow_up, stages = authoring._authoring_guidance(
+            "demo", path=plan_path, repo_root=repo, tail_outcome=tail,
+        )
+
+        assert follow_up[0][0] == "plan-tool completeness-audit demo --iterate"
+        assert "no current audit evidence for this text" in follow_up[0][1]
+        assert stages == []
+
+    @pytest.mark.parametrize(
+        "evidence", ["bad-digest", "missing", "other-grade", "capture-failed", "unqualified"],
+    )
+    def test_copied_legacy_tail_without_usable_qualification_stays_unproven(
+        self, copied_legacy_tail, monkeypatch, evidence,
+    ):
+        import plan_tool.cli.authoring as authoring
+
+        repo, plan_path, _, tail = copied_legacy_tail
+        result = tail.final_result
+        if evidence == "bad-digest":
+            result["audit_revision"]["detail_bundle_digest"] = "bad"
+        elif evidence == "missing":
+            result.update(
+                headline="no-qualified-current-evidence", stage="not-sampled",
+                coverage="not-sampled", revision_status="not-sampled", audit_revision=None,
+            )
+        elif evidence == "other-grade":
+            result["audit_revision"]["detail_grade"] = "other"
+        elif evidence == "capture-failed":
+            def unavailable(*args):
+                raise OSError("capture unavailable")
+
+            monkeypatch.setattr(authoring.AuditInputSnapshot, "capture", unavailable)
+        else:
+            result["coverage"] = "unconfirmed"
+
+        follow_up, stages = authoring._authoring_guidance(
+            "demo", path=plan_path, repo_root=repo, tail_outcome=tail,
+        )
+
+        assert follow_up == [
+            (
+                "plan-tool completeness-audit demo --iterate",
+                "no current qualified audit result exists; run a fresh audit",
+            )
+        ]
+        assert stages == []
 
     def test_qualified_run_tail_keeps_disposition_commands(
         self,

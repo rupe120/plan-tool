@@ -204,6 +204,7 @@ from plan_tool.reprocess import (
 )
 from plan_tool.review_persistence import (
     AuditInputSnapshot,
+    audit_revision_for_comparison,
     compute_plan_fingerprint,
     normalize_qualified_result,
 )
@@ -2467,7 +2468,7 @@ def _tail_result_freshness(
         ).revision
     except Exception:  # noqa: BLE001 -- authoring guidance must fail closed
         return _FRESHNESS_UNPROVEN
-    if current != revision:
+    if current != audit_revision_for_comparison(revision, current):
         return _FRESHNESS_MOVED
     qualified = (
         normalized["headline"]

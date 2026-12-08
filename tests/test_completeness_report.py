@@ -5,6 +5,8 @@ report assembly, the 'why it wasn't addressed' rationale, and persistence.
 from __future__ import annotations
 
 import json
+import shutil
+from types import SimpleNamespace
 from datetime import datetime, timezone
 from pathlib import Path
 import dataclasses
@@ -3115,6 +3117,99 @@ def test_resolve_reusable_audit_stale_by_plan(tmp_path: Path) -> None:
     assert audit.plan_match is False
     assert audit.fresh is False
     assert audit.drifted_code == []
+
+
+@pytest.fixture
+def copied_legacy_audit(tmp_path):
+    from plan_tool.review_persistence import _detail_bundle_digest
+
+    original = tmp_path / "original"
+    repo = tmp_path / "copy"
+    plan_path = _write_reusable_plan(original)
+    for timestamp, name in ((_T0, "older"), (_T1, "copied")):
+        sidecar = _save_completeness_sidecar(
+            original, plan_path, recs=[_rec(name, "plan-correctness")], now=timestamp
+        )
+    revision = json.loads(sidecar.read_bytes())["audit_revision"]
+    for entry in revision["details"]:
+        entry["path"] = (original / entry["path"]).resolve().as_posix()
+    revision["detail_bundle_digest"] = _detail_bundle_digest(revision["details"])
+    _rewrite_sidecar_payload(sidecar, audit_revision=revision)
+    shutil.copytree(original, repo)
+    return repo, repo / plan_path.relative_to(original), repo / sidecar.relative_to(original)
+
+
+def test_resolve_reusable_audit_matches_copied_legacy_revision_without_writing(
+    copied_legacy_audit, monkeypatch,
+):
+    from plan_tool.review_persistence import AuditInputSnapshot
+
+    repo, plan_path, sidecar = copied_legacy_audit
+    reports = {path: path.read_bytes() for path in sidecar.parent.iterdir()}
+    revision = json.loads(reports[sidecar])["audit_revision"]
+    snapshot = AuditInputSnapshot.capture(plan_path, repo)
+    assert snapshot.revision["details"][0]["path"] != revision["details"][0]["path"]
+
+    def unavailable(*args):
+        pytest.fail("Reuse must use the supplied capture")
+
+    monkeypatch.setattr(AuditInputSnapshot, "capture", unavailable)
+    audit = resolve_reusable_audit(
+        "demo", repo, plan_path=plan_path, audit_input_snapshot=snapshot,
+    )
+
+    assert audit is not None
+    assert audit.fresh and audit.plan_match and audit.audit_revision_match
+    assert audit.saved.audit_revision == revision
+    assert {path: path.read_bytes() for path in sidecar.parent.iterdir()} == reports
+
+
+def test_resolve_reusable_audit_detects_a_real_detail_edit_after_copy(copied_legacy_audit):
+    repo, plan_path, _ = copied_legacy_audit
+    (repo / "plans/plan-details/demo/01-stub.md").write_text("# edited\n", encoding="utf-8")
+
+    audit = resolve_reusable_audit("demo", repo, plan_path=plan_path)
+
+    assert audit is not None
+    assert not audit.fresh and not audit.plan_match and not audit.audit_revision_match
+    assert audit.code_match and audit.drifted_code == []
+
+
+@pytest.mark.parametrize("evidence", ["bad-digest", "missing", "other-grade", "capture-failed"])
+def test_resolve_reusable_audit_preserves_unusable_evidence_verdicts(
+    copied_legacy_audit, monkeypatch, evidence,
+):
+    from plan_tool.review_persistence import AuditInputSnapshot
+
+    repo, plan_path, sidecar = copied_legacy_audit
+    snapshot = None
+    payload = json.loads(sidecar.read_bytes())
+    if evidence == "bad-digest":
+        payload["audit_revision"]["detail_bundle_digest"] = "bad"
+        _rewrite_sidecar_payload(sidecar, audit_revision=payload["audit_revision"])
+        assert load_review(sidecar).audit_revision_rejected
+    elif evidence == "missing":
+        del payload["audit_revision"]
+        sidecar.write_text(json.dumps(payload), encoding="utf-8")
+    elif evidence == "other-grade":
+        current = AuditInputSnapshot.capture(plan_path, repo)
+        snapshot = SimpleNamespace(detail_grade="other", revision=current.revision)
+    else:
+        def unavailable(*args):
+            raise OSError("capture unavailable")
+
+        monkeypatch.setattr(AuditInputSnapshot, "capture", unavailable)
+
+    audit = resolve_reusable_audit(
+        "demo", repo, plan_path=plan_path, audit_input_snapshot=snapshot,
+    )
+
+    if evidence == "bad-digest":
+        assert audit is None  # An older eligible report cannot replace rejected evidence.
+    else:
+        assert audit is not None
+        assert [rec.id for rec in audit.saved.recommendations] == ["copied"]
+        assert not audit.fresh and not audit.plan_match and not audit.audit_revision_match
 
 
 def test_resolve_reusable_audit_stale_by_seed(tmp_path: Path) -> None:

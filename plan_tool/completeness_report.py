@@ -62,6 +62,7 @@ from plan_tool.review_persistence import (
     COMPLETENESS_SIDECAR_SUFFIX,
     ReviewLoadError,
     SavedReview,
+    audit_revision_for_comparison,
     compute_plan_fingerprint,
     list_saved_reviews,
     load_review,
@@ -741,10 +742,11 @@ def resolve_reusable_audit(
                 )
             if current_snapshot.detail_grade != saved.audit_revision["detail_grade"]:
                 current_snapshot = None
-            audit_revision_match = (
-                current_snapshot is not None
-                and current_snapshot.revision == saved.audit_revision
-            )
+            if current_snapshot is not None:
+                current_revision = current_snapshot.revision
+                audit_revision_match = current_revision == audit_revision_for_comparison(
+                    saved.audit_revision, current_revision
+                )
         except Exception:  # noqa: BLE001 — revision freshness fails closed
             audit_revision_match = False
     plan_match = audit_revision_match

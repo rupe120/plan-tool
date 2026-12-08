@@ -88,7 +88,7 @@ steps:
   depends_on_notes:
     2: Provides the validated comparison shared by both routes.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md
-  status: current
+  status: done
   description: Use the same comparison owner in resolve_reusable_audit and the post-authoring
     freshness check. These routes already have a current capture or a normalized tail
     result and compare revisions directly, so reuse those inputs and keep each route's
@@ -109,6 +109,7 @@ steps:
   depends_on_notes:
     2: Provides the comparison-only conversion for legacy revision keys.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/04-use-shared-path-conversion-audit-round.md
+  status: current
   description: Use the shared path conversion in _audit_round_key so a legacy report
     and a new report of unchanged plan and detail files count as one revision. Use
     the caller's current capture when available. The saved-only questions path supplies
