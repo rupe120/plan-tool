@@ -32,6 +32,7 @@ Settled by the owner on 2026-12-08; do not re-open.
 - Conversion follows the existing integrity check of the saved entries against their saved digest, so a revision that fails that check today still fails it. The digest used for comparison is then computed from the converted entries.
 - Step, resolution, state and content digests must still match. Conversion changes path spelling only, so a difference in any other audit input (source seed, confirmed project context, sibling `creates:` paths) still reads as stale.
 - Each detail entry converts on its own. An entry that is outside the repository or cannot be matched keeps its saved spelling and does not stop the others converting.
+- The live plan supplies only the relative paths used for conversion. Freshness then compares the converted saved record with the live inputs. History (round count and trend) compares each report's own record with other reports', never with live content.
 - Saved report files are not rewritten and no migration command is added. A loaded record keeps its saved paths and digest: `update_annotation` writes the loaded record back to its file, so converting on load would rewrite old reports. Conversion applies only to the values being compared.
 - Output that reports a saved digest, such as `gate-status`, keeps reporting the saved value.
 - One owner converts; every comparison uses it.
@@ -61,7 +62,7 @@ None.
 
 ## Testing
 
-Capture one fixture in two directories and expect equal revisions and fingerprints. Save a revision in the old absolute form under one directory and read it from another: unchanged files read as current, and a changed detail file, a changed step selection a changed optional audit input and a saved entry list that disagrees with its digest do not. A bundle with one detail inside the repository and one outside counts once in the round count and the trend.
+Capture one fixture in two directories and expect equal revisions and fingerprints. Save a revision in the old absolute form under one directory and read it from another: unchanged files read as current, and a changed detail file, a changed step selection a changed optional audit input and a saved entry list that disagrees with its digest do not. A bundle with one detail inside the repository and one outside counts once in the round count and the trend. After a content edit at the same path, the earlier old-form and new-form pair still counts once and the edited revision counts separately.
 
 ## Acceptance criteria
 
