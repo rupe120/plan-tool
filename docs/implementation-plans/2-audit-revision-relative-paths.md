@@ -1,7 +1,9 @@
 ---
 format_version: 1
 title: Audit Revision Relative Paths
-intent: A saved completeness audit with unchanged inputs (plan, detail files and the other files it read) reads as current in any copy of the repository, whether it was saved before or after this change.
+intent: A saved completeness audit with unchanged inputs (plan, detail files and the
+  other files it read) reads as current in any copy of the repository, whether it
+  was saved before or after this change.
 status: planning
 priority: medium
 risk_profile: standard
@@ -21,6 +23,7 @@ steps:
   - tests/test_fingerprint.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/01-capture-same-plan-detail-files-two.md
   status: current
   description: Capture the same plan and detail files in two repository folders and
     require equal saved revisions and audit input fingerprints. Keep the absolute
@@ -105,7 +108,9 @@ steps:
     and a new report of unchanged plan and detail files count as one revision. Use
     the caller's current capture when available. The saved-only questions path supplies
     a plan path and repository root but no capture, so obtain the live step paths
-    only when needed for legacy keys and convert each entry on its own, so an external or unmatched entry keeps its saved spelling without blocking the others, and retain the saved identity when no live reference is available. Keep the existing plan-and-detail
+    only when needed for legacy keys and convert each entry on its own, so an external
+    or unmatched entry keeps its saved spelling without blocking the others, and retain
+    the saved identity when no live reference is available. Keep the existing plan-and-detail
     key, final-role filter, and read-only behavior. Cover both round counts with mixed-format
     reports, a genuine detail edit, and unavailable live input. Existing report and
     payload writes retain their targets and timing.
@@ -129,10 +134,12 @@ steps:
     command when available, because the trend's current evidence can itself be a replayed
     legacy sidecar. Use the converted identity for grouping and keep saved digests
     for displayed labels. Preserve stage, qualification, replay order, and report
-    write behavior, including reuse that skips the sidecar write. Convert each entry on its own, keep unmatched historical paths distinct, and preserve the existing outcome when no live reference is available.
-    Test that old-form and new-form evidence for unchanged files occupy one revision,
-    a real content edit remains distinct, and the duplicate cannot inflate the recurring-finding
-    window. Add class-marked integration coverage for the replay wiring.
+    write behavior, including reuse that skips the sidecar write. Convert each entry
+    on its own, keep unmatched historical paths distinct, and preserve the existing
+    outcome when no live reference is available. Test that old-form and new-form evidence
+    for unchanged files occupy one revision, a real content edit remains distinct,
+    and the duplicate cannot inflate the recurring-finding window. Add class-marked
+    integration coverage for the replay wiring.
 - id: 6
   intent: Give operators the audit compatibility contract and close the shipped backlog
     item.
