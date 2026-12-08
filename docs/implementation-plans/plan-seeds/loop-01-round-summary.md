@@ -1,0 +1,90 @@
+# Loop rounds tell the operator enough to continue or stop
+
+## Outcome
+
+At the end of every iteration round or audit run, the operator can decide whether to continue or stop from one short summary, and knows how to stop.
+
+## Overview
+
+The repair loops in `create`, `detail`, `completeness-audit`, `split` and `merge` print one shared round summary. A session driving these commands relays it and stops on request. `split` and `merge` reach these through their detail and completeness loops. Pausing a loop for review is a separate effort.
+
+## Problem statement
+
+Loops no longer have a default round cap, so continuing is more often the operator's call, and the facts for that call are uneven. `completeness-audit` prints open, resolved and new counts. `detail` prints a severity banner per iteration. A `create` loop with nothing to apply ends without saying that it ran. Warnings that bear on the decision, such as edit drift (new findings that match what was just fixed), print apart from the closing summary and are easy to miss. The skill and shared directives do not tell a session how to request a graceful stop.
+
+## In scope
+
+- What each enabled repair loop reports after a round and when it ends.
+- The closing summary of a `completeness-audit` run.
+- The shared directives and skill router for sessions that drive a loop.
+
+## Architecture
+
+- The summary states facts: round number, open findings by severity, resolved, new and carried over, elapsed time, how close the automatic stall stop is, and how to request a graceful stop.
+- A loop that ends without applying anything says so and why.
+- A re-audit names its stage and counts rounds within that stage, beside the existing total.
+- Advisories that already exist, edit drift among them, appear with the closing summary. No new advisory or classifier is added.
+- A driving session reports each audit round to the user, and when told to stop it creates the stop file at the path the command announced. It does not kill the process.
+
+## Allowed behavior changes
+
+Console text for loop rounds and closing summaries, and the session directives.
+
+## Allowed reorganization
+
+One shared renderer for the round summary, because the loops format it separately today.
+
+## Out of scope
+
+- A recommendation or verdict on whether to continue.
+- Any change to stop rules, exit codes, findings, or saved report and JSON shapes.
+- Pausing a loop for review.
+- `run` and the reconcile commands.
+
+## Risks
+
+- A longer summary can bury the facts it is meant to surface.
+- A count that is not available for a loop must say so rather than show zero.
+
+## Testing
+
+Drive each enabled loop with stubbed model calls through a round that changes findings and through one with nothing to apply, and check that the summary reports the same facts in the same order.
+
+## Acceptance criteria
+
+- Every enabled repair loop prints the shared summary, including when it applies nothing.
+- The summary names the stop request path when graceful stop is available, and says so when it is not.
+- An edit-drift warning that fires appears with the closing summary.
+- Exit codes and saved artifacts are unchanged.
+- The directives tell a session to report each round and how to stop one.
+
+## Deferred
+
+None.
+
+## Stop / defer
+
+Record anything outside this fence in `BACKLOG.md` or `BUG_BACKLOG.md`.
+
+## Scope guardrails
+
+Report existing facts only. Do not change when a loop continues or stops, and do not add judgments about plan quality.
+
+## Audit guardrails
+
+Judge whether the listed facts reach the operator from every listed loop. Wording and layout are outside the audit.
+
+## Expected placement
+
+The shared renderer lives beside the existing convergence state in `plan_tool/convergence.py`, which keeps no runtime first-party imports, since `plan_tool/review.py` (home of the severity banner) imports it.
+
+## References
+
+- Owner request, 2026-12-08: communicate loop progress well enough to judge continuation, and allow graceful cancel in headless and skill-driven work.
+- `plan_tool/cli/completeness_phases.py`: the per-iteration header and "done" line.
+- `plan_tool/detail.py`: the `detail-quality` iteration banner.
+- `plan_tool/create.py`: the create loop's break when nothing is apply-eligible, and its stop banner.
+- `plan_tool/convergence_diagnosis.py`: `classify_edit_drift`.
+- `docs/how-to/pipeline/audit.md` § "Round number — display only".
+- `docs/ITERATION.md` § "Request a graceful stop".
+- `integrations/shared/DIRECTIVES.md`, `integrations/claude/SKILL.md`.
