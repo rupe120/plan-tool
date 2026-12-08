@@ -89,7 +89,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/04-replace-completeness-repair-loop.md
-  status: current
+  status: done
   description: Replace the completeness repair loop's iteration-done line with the
     shared summary. Use the existing before-and-after finding evidence and report
     the current reason when the loop ends with no automatic edits, including when
@@ -114,6 +114,7 @@ steps:
     4: Establishes the audit loop's round summary before adding the separate run-closing
       summary.
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md
+  status: current
   description: Put the shared summary in the closing console output for iterative
     and one-shot completeness audits. Show the audited stage and its distinct revision
     count beside the existing total. Extend the existing read-only revision count
