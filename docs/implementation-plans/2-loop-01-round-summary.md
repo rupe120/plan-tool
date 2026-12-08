@@ -67,7 +67,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/03-use-shared-summary-existing-detail.md
-  status: current
+  status: done
   description: Use the shared summary in the existing detail quality loop, replacing
     its separate round totals while retaining the individual finding messages. Label
     the step and report both completed repair rounds and enabled endings with nothing
@@ -89,6 +89,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/04-replace-completeness-repair-loop.md
+  status: current
   description: Replace the completeness repair loop's iteration-done line with the
     shared summary. Use the existing before-and-after finding evidence and report
     the current reason when the loop ends with no automatic edits, including when
