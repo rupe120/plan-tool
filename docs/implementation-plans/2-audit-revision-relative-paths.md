@@ -55,7 +55,7 @@ steps:
     1: Provides the current repository-relative revision used to match each legacy
       entry.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/02-save-qualified-audit-old-absolute-paths.md
-  status: current
+  status: done
   description: Save a qualified audit with the old absolute paths in the first folder,
     copy it with the unchanged inputs, and require gate-status to report it current
     and converged in the second folder without a backend call. Put the comparison-only
@@ -88,6 +88,7 @@ steps:
   depends_on_notes:
     2: Provides the validated comparison shared by both routes.
   detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md
+  status: current
   description: Use the same comparison owner in resolve_reusable_audit and the post-authoring
     freshness check. These routes already have a current capture or a normalized tail
     result and compare revisions directly, so reuse those inputs and keep each route's
