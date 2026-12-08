@@ -3823,6 +3823,8 @@ def _emit_detail_round_summary(
         new, resolved, carried_over = len(introduced), len(removed), len(persisted)
     heading = f"        detail-quality: step {step_id} round summary"
     if reason is not None:
+        if completed_rounds:
+            reason = reason.replace("no repair applied", "no further repair", 1)
         heading += f" — {reason}"
     print(
         heading,

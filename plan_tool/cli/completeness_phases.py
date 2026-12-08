@@ -2088,7 +2088,10 @@ def _run_iterate_convergence_loop(
                 _progress = StderrReporter()
 
                 state = ConvergenceState(budget=budget)
-                stop_path = None if stop_request is None else stop_request.announced_path
+                edit_survived = False
+
+                def _stop_path():
+                    return None if stop_request is None else stop_request.announced_path
 
                 def _report_no_repair(reason, findings=None):
                     print(
@@ -2101,7 +2104,7 @@ def _run_iterate_convergence_loop(
                             elapsed_seconds=time.monotonic() - state.started_at,
                             stall_rounds=state.stall_rounds,
                             max_stall_rounds=state.budget.max_stall_rounds,
-                            stop_path=stop_path,
+                            stop_path=_stop_path(),
                         ),
                         sep="\n",
                         file=sys.stderr,
@@ -2291,6 +2294,8 @@ def _run_iterate_convergence_loop(
                 touch(state)
 
                 def _halt(reason: str) -> _IterateOutcome:
+                    if not edit_survived:
+                        _report_no_repair(reason, current_findings)
                     return _IterateOutcome(
                         applied_outcomes=list(_applied_outcomes),
                         deferred_recs=dict(_deferred_recs),
@@ -2636,6 +2641,7 @@ def _run_iterate_convergence_loop(
                             f"{_finding_progress_label(rec)}",
                             file=sys.stderr,
                         )
+                    round_changed = False
                     for idx, rec in enumerate(open_apply, start=1):
                         # Pre-apply drift check (task #30). If the user
                         # edited a watched (step.files) file BEFORE this apply
@@ -2674,8 +2680,6 @@ def _run_iterate_convergence_loop(
                                     plan_slug=args.name,
                                     ctx=ctx,
                                 )
-                                if state.iteration == 0 and idx == 1:
-                                    _report_no_repair(HALT_PRE_APPLY_DRIFT, current_findings)
                                 return _halt(HALT_PRE_APPLY_DRIFT)
 
                         pre_snap = snapshot_subtrees(scope_dirs)
@@ -2788,6 +2792,8 @@ def _run_iterate_convergence_loop(
                                 _apply_elapsed,
                                 f"claude exit {apply_result.exit_code}",
                             )
+                        if apply_result.verdict == "APPLIED" and apply_result.diff_text:
+                            edit_survived = round_changed = True
                         if apply_result.verdict != "APPLIED":
                             print(
                                 f"        → {apply_result.verdict}"
@@ -3032,7 +3038,8 @@ def _run_iterate_convergence_loop(
                         state.previous_finding_ids, state.current_finding_ids
                     )
                     print(
-                        "plan-tool: completeness repair round summary",
+                        "plan-tool: completeness repair round summary"
+                        + ("" if round_changed else " — no edit applied"),
                         render_round_summary(
                             state.iteration,
                             open_severities=(r.severity for r in current_findings),
@@ -3042,7 +3049,7 @@ def _run_iterate_convergence_loop(
                             elapsed_seconds=time.monotonic() - state.started_at,
                             stall_rounds=state.stall_rounds,
                             max_stall_rounds=state.budget.max_stall_rounds,
-                            stop_path=stop_path,
+                            stop_path=_stop_path(),
                         ),
                         sep="\n",
                         file=sys.stderr,
@@ -3053,7 +3060,7 @@ def _run_iterate_convergence_loop(
                         is_blocking(r.severity) for r in current_findings
                     )
 
-                if state.iteration == 0:
+                if not edit_survived:
                     _report_no_repair(_loop_stop_reason, current_findings)
 
                 # End-of-loop: emit a follow-up plan stub if any out-of-scope

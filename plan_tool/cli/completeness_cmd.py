@@ -887,8 +887,12 @@ def finalize_completeness_run(
             f"Stage revisions: {stage_revisions if stage_revisions is not None else unavailable}",
             render_round_summary(
                 total_revisions,
-                open_severities=_final_open_severities(
-                    det, audit_recs, sidecar_findings[0] if sidecar_findings else (),
+                # An audit that did not finish has no measured count.
+                open_severities=(
+                    None if audit_incomplete or audit_input_snapshot is None
+                    else _final_open_severities(
+                        det, audit_recs, sidecar_findings[0] if sidecar_findings else (),
+                    )
                 ),
                 resolved=comparison.resolved_count if comparison else None,
                 new=comparison.new_count if comparison else None,
@@ -904,11 +908,12 @@ def finalize_completeness_run(
         )
         if audit_shape_advisory_display is not None:
             print(render_audit_shape_advisory_console(audit_shape_advisory_display), file=stream)
-        for line in advisories or ():
+        # Older evidence still prints where it did, but is not this run's summary.
+        for line in () if outcome.sampler_unfinished else advisories or ():
             print(line, file=stream)
 
     advisory_options = dict(
-        report_path=None if outcome.sampler_unfinished else report_path,
+        report_path=report_path,
         skip_sidecar_write=skip_sidecar_write,
         audit_coverage=selected_audit_coverage,
         audit_stage=audit_stage,

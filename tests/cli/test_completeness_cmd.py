@@ -10233,8 +10233,11 @@ class TestBarSteeringMidRun:
         assert "Graceful stop: unavailable" in err
         assert ("Conceptual findings remain for session review." in err) is has_conceptual_blocker
 
+    @pytest.mark.parametrize(
+        "verdict, diff", [("APPLIED", "-a\n+b\n"), ("APPLIED", ""), ("BLOCKED", "")],
+    )
     def test_completed_repair_summary_uses_deterministic_rescan_and_repair_iteration(
-        self, tmp_repo, monkeypatch, capsys,
+        self, tmp_repo, monkeypatch, capsys, verdict, diff,
     ) -> None:
         from plan_tool.launcher import ApplyFindingResult
 
@@ -10248,9 +10251,9 @@ class TestBarSteeringMidRun:
             return ApplyFindingResult(
                 step_id=None,
                 exit_code=0,
-                verdict="APPLIED",
+                verdict=verdict,
                 summary="fixed",
-                diff_text="",
+                diff_text=diff,
                 pre_snapshot={plan_path_arg: plan_path_arg.read_text()},
                 stdout="",
             )
@@ -10267,6 +10270,28 @@ class TestBarSteeringMidRun:
         assert "Round: 1\nOpen findings: 1 nit, 1 info" in err
         assert "Resolved: 1\nNew: 1\nCarried over: 1" in err
         assert "iteration 1 done" not in err
+        # A loop where no edit survived says so, whatever the round counter reads.
+        assert ("round summary — no edit applied" in err) is (not diff)
+        assert ("ended without automatic edits" in err) is (not diff)
+
+    def test_reverted_first_edit_still_reports_that_nothing_was_applied(
+        self, tmp_repo, monkeypatch, capsys,
+    ) -> None:
+        from plan_tool.launcher import ApplyFindingResult
+
+        issue = _rec("medium", source="body-completeness")
+        monkeypatch.setattr(
+            "plan_tool.launcher.apply_finding",
+            lambda *a, **kw: ApplyFindingResult(
+                step_id=None, exit_code=0, verdict="APPLIED", summary="broke it",
+                diff_text="-a\n+b\n", pre_snapshot={}, stdout="",
+            ),
+        )
+        monkeypatch.setattr("plan_tool.launcher.revert_apply_if_parse_broken", lambda r: True)
+        outcome, _ = self._run(tmp_repo, monkeypatch, audit_recs=[], det=[issue])
+        assert outcome.stop_reason.startswith("halted: reverted")
+        err = capsys.readouterr().err
+        assert "ended without automatic edits · reverted" in err
 
     def test_all_auto_apply_deferred_with_bar_blockers_remapped(
         self, tmp_repo, monkeypatch,
@@ -12414,7 +12439,7 @@ class TestRunGradeAuditPersistence:
             applied_anchors.append(anchor)
             return ApplyFindingResult(
                 step_id=None, exit_code=0, verdict="APPLIED", summary="Repaired",
-                diff_text="", stdout="", pre_snapshot={},
+                diff_text="-before\n+after\n", stdout="", pre_snapshot={},
             )
 
         monkeypatch.setattr(review, "audit_plan_until_stable", audit)
@@ -13645,18 +13670,22 @@ class TestGracefulCompletenessStop:
         # The backend preflight needs its binary on PATH; CI has no `codex`.
         monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
         backend = ["--backend", "codex", "--model", "gpt-6.2-sol"]
-        # Older final evidence must not trigger a closing advisory for a Markdown-only stop.
+        # Older final evidence must not enter the summary of a Markdown-only stop.
         with monkeypatch.context() as patch:
             patch.setattr(
                 completeness_cmd, "_convergence_loop_advisory_lines",
-                lambda *_a, **_kw: pytest.fail("stopped sampler read advisory history"),
+                lambda *_a, **_kw: ["older advisory"],
             )
             assert main(backend + repo.argv(
                 "completeness-audit", "demo", "--iterate", "--no-reuse-audit",
                 "--audit-passes", "3", "--audit-dry-rounds", "2", "--purity", "--json",
             )) == 0
         assert sampler_checkpoint_path(path).exists()
-        payload = json.loads(capsys.readouterr().out)
+        captured = capsys.readouterr()
+        assert "older advisory" not in captured.err
+        # The audit never finished, so there is no measured count to show.
+        assert "Open findings: unavailable" in captured.err.split("Completeness audit summary")[1]
+        payload = json.loads(captured.out)
         [continuation] = payload["next_steps"]
         argv = shlex.split(continuation["command"])[1:]
         for flag, value in zip(

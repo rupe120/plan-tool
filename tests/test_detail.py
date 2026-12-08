@@ -12290,6 +12290,8 @@ class TestGenerateDetailIterationLoop:
         if reason is not None:
             ending_report = reports[-1]
             assert reason in ending_report
+            # After a completed repair the ending must not deny that repair.
+            assert ("no repair applied" in ending_report) is (not completed)
             assert (
                 f"Round: {completed}\nOpen findings: {open_tally}\nResolved: unavailable"
             ) in ending_report

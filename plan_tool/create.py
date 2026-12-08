@@ -11024,7 +11024,7 @@ def _converge_create_plan(
             )
             new, resolved, carried_over = len(introduced), len(removed), len(persisted)
         if reason is not None:
-            print(f"create iteration halting -- {reason}", file=sys.stderr)
+            tool(f"create iteration halting -- {reason}")
         print(
             render_round_summary(
                 state.iteration + 1 if early_repair else state.iteration,
@@ -11098,6 +11098,7 @@ def _converge_create_plan(
     # current_findings/state so convergence math and final open counts still
     # report it; only re-dispatch is gated.
     applied_fingerprints: set[str] = set()
+    edit_survived = False  # reporting only, across all rounds
 
     # Stage-failure sentinel. Set when an iteration's generic reference
     # research remains unparseable or its step re-proposal fails. The
@@ -11264,7 +11265,7 @@ def _converge_create_plan(
                                 repo_root=repo_root,
                                 file_to_step=_file_to_step,
                             )
-                            if not applied_fingerprints:
+                            if not edit_survived:
                                 report_round(current_findings)
                             if auto_reconcile_on_drift:
                                 from plan_tool.auto_reconcile import (
@@ -11332,7 +11333,7 @@ def _converge_create_plan(
                             "failed to parse (keeping would wedge the create "
                             "iterate loop); fix the YAML and re-run"
                         )
-                        if not applied_fingerprints:
+                        if not edit_survived:
                             report_round(current_findings)
                         parse_halted = True
                         break
@@ -11341,6 +11342,7 @@ def _converge_create_plan(
                     if apply_result.verdict == "APPLIED":
                         applied_sources.add(rec.source)
                         text_changed = text_changed or bool(apply_result.diff_text)
+                        edit_survived = edit_survived or text_changed
                     # Mark dispatched regardless of verdict: tokens were spent,
                     # and the same rec.id should not be re-applied this run.
                     applied_fingerprints.add(rec.id)
