@@ -28,7 +28,7 @@ With unchanged audit inputs, a copied legacy completeness result is fresh for re
 
 - Step 1 supplies portable current revisions through `plan_tool/review_persistence.py:AuditInputSnapshot.capture`. Reuse can receive that capture through `audit_input_snapshot`. Authoring captures once after it has usable run-grade revision evidence.
 - Step 2 supplies comparison against validated legacy evidence. Use the landed interface in `plan_tool/review_persistence.py`, as used by `project_saved_completeness_result`.
-- Reuse reads `SavedReview.audit_revision` and `SavedReview.audit_revision_rejected` in `plan_tool/review_persistence.py`. Authoring reads the revision, headline, coverage, and revision status from `normalize_qualified_result` in the same module.
+- Reuse reads the audit revision and its rejection flag from the `SavedReview` object that `plan_tool/review_persistence.py:load_review` returns. Authoring reads the revision, headline, coverage, and revision status from `normalize_qualified_result` in the same module.
 
 ## Files (creates vs edits)
 

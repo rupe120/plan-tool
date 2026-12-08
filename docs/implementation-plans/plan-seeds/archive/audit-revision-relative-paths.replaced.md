@@ -37,7 +37,7 @@ Settled by the owner on 2026-12-08; do not re-open.
 - Output that reports a saved digest, such as `gate-status`, keeps reporting the saved value.
 - One owner converts; every comparison uses it.
 
-No new hash takes an absolute path for a detail file inside the repository. The audit input fingerprint, used for mid-run drift detection, interrupted-audit resume and the audit-shape advisory, hashes the relative path. A fingerprint is a one-way hash and cannot be converted, so on upgrade an audit interrupted before it restarts its sampling and an advisory saved before it is no longer shown. Both costs are accepted once; no second, old-form fingerprint is computed.
+No new hash takes an absolute path for a detail file inside the repository. The audit input fingerprint, used for mid-run drift detection, interrupted-audit resume and the audit-shape advisory, hashes the relative path. A fingerprint is a one-way hash and cannot be converted, so on upgrade an audit interrupted before it restarts its sampling and an advisory saved before it is no longer shown. Both costs are accepted once; no second, old-form fingerprint is computed. A plan whose detail files are all outside the repository hashes the same paths as before, so neither effect applies to it.
 
 ## Allowed behavior changes
 
@@ -51,6 +51,7 @@ None.
 
 - Rewriting committed reports or git history.
 - Accepting a fingerprint saved in the old absolute-path form.
+- Converting old records saved on Windows, whose paths use `\` (owner, 2026-12-08). POSIX is the supported runtime; such a record stays stale, as it does today.
 - A new audit-revision or sidecar version, unless the detail stage shows the converted form cannot be read without one.
 - Absolute paths in any other saved field or output.
 

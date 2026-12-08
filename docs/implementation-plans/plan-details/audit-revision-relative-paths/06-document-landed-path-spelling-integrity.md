@@ -56,7 +56,7 @@ Load-time conversion is the rejected placement because `update_annotation` write
 
 **Release note and bug closure**
 
-- Explain that unchanged eligible audits stay current across repository copies, including audits recorded with legacy absolute detail paths. Call out that interrupted sampling tied to an old absolute-path fingerprint restarts once and advisories tied to that fingerprint stop displaying. Verify the distinction between saved revisions and fingerprints against `plan_tool/review.py:_restore_sampler_checkpoint_state` and the advisory display call in `plan_tool/cli/completeness_cmd.py:finalize_completeness_run`.
+- Explain that unchanged eligible audits stay current across repository copies, including audits recorded with legacy absolute detail paths. Call out that interrupted sampling tied to an old absolute-path fingerprint restarts once and advisories tied to that fingerprint stop displaying; a plan whose detail files are all outside the repository is unaffected. Verify the distinction between saved revisions and fingerprints against `plan_tool/review.py:_restore_sampler_checkpoint_state` and the advisory display call in `plan_tool/cli/completeness_cmd.py:finalize_completeness_run`.
 - Use the `gate-status` reproduction in `BUG_BACKLOG.md` as the release check. Once the copied-repository proof and every consumer check below pass, remove only that heading and its entry body. Review the resulting diff to confirm that both neighboring entries are intact.
 
 ## Tests
