@@ -1,0 +1,155 @@
+{
+  "version": 4,
+  "plan_slug": "loop-01-round-summary",
+  "plan_path": "docs/implementation-plans/2-loop-01-round-summary.md",
+  "created_at": "2026-12-08T20:01:43Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "459d6251bbee08186dc37432e8ffacb0f5cea0cb5186047548b76cd1be320265",
+  "code_fingerprint": {
+    "integrations/claude/SKILL.md": "ed3296989c28df5446bca5023d810bb36ac5b2a183e3e083f1a30926d174e2cc",
+    "integrations/codex/SKILL.md": "0952ec8566ffcbbbeb65ea8d8621cdc195da15177c76506b1a29879bf0d03228",
+    "integrations/cursor/SKILL.md": "fb248396e59271b4885184dd3ef52f29dbebf0c23e41bdf883e2f5094cb330bc",
+    "integrations/shared/DIRECTIVES.md": "48c35c937dd93f50f6521b5614baa35cad79e1887f1873649d290ced401445b4",
+    "plan_tool/cli/completeness_cmd.py": "7e68c11267bb45a0a651d3ff48139193413f94637fb0ecd0eeb80876bfe6dcc3",
+    "plan_tool/cli/completeness_phases.py": "1b3a599071a10fcbee3ce77b1ddc74fd9fac7b3acb0e7e78b2ca97439a88c2bc",
+    "plan_tool/completeness_report.py": "c9bfac14d35b85d1c14f15232b845f7417ce22468c8e9ae51ce2be4e00fd9414",
+    "plan_tool/convergence.py": "4a21e054a88675e6ac393ef83658484d38549e619f23dc1106e532f7964be96c",
+    "plan_tool/create.py": "767f86287f160db9ef81c7a92290deea7e0dca18fabbc5c2051f8624c3ab5870",
+    "plan_tool/detail.py": "de5e09f20920c4ec9dce65553cbad016bd0cb923af9f77a378dbf0fabdaee1f6",
+    "tests/cli/test_authoring_cmds.py": "95cde39bbef2128f4c2813c69f499c8223dc8b01f471d0bfe0df36718e81c4b1",
+    "tests/cli/test_completeness_cmd.py": "5409d00a3d116eb0b7596888be3647fdb9395ed4eab53263052efad019b60b7f",
+    "tests/test_completeness_report.py": "7c8cfac8274ee875bf513d0a68ec3d3e7aa4d4250b03b6d61ffa93a80f233fcc",
+    "tests/test_convergence.py": "55a56aafa57bcfc2bf25b6d1b9a574dd700b5e94318736a0801080c7236fcd6b",
+    "tests/test_create.py": "b28710329963f647318f26c5f9d45d4ad52df860150a1d916e5981eef5c23342",
+    "tests/test_detail.py": "2c024a402a9ae6a61d8bb0b6eaec2ff3c2b13eaeb8a6d4a3c20359de64c853e2"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/loop-01-round-summary/01-shared-round-summary-renderer-plan-tool.md": "11157b69151c69a95173ce983e6235e1dda2be6e47595bd000e7ab6b0167fb69",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/02-prove-reporting-path-headless-create.md": "657a729c9f0bc0a2f224e2aa9ea9aaa1fc7909fd900fda583761302f5b53d758",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/03-use-shared-summary-existing-detail.md": "8378be38e8ffd1f8e4719ccec16462aee28ca15d9af28054f7195bda194c2f37",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/04-replace-completeness-repair-loop.md": "f17de0c3475e068b7812fedacab68bf3c37aefe981eb20ee24dfa69612a0ce24",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md": "be183a083acdbe3c940eccc68e42f6538ec8b41f170e21915588c971858c6288",
+    "docs/implementation-plans/plan-details/loop-01-round-summary/06-update-shared-directives-claude-codex.md": "d1c430d346c027b44447ddbc9d9111a2337f18e23afbceb6ecd3fdff1d0c8804"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Loop 01 Round Summary\n\n`loop-01-round-summary` \u00b7 generated 2026-12-08T20:01:43Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- HIGH `[create-post-apply-summary]` [confidence: limited]: Step 2 (`Report create repair rounds and prove the headless path`) leaves a successful repair and rescan without a summary. Its Summary and the plan\u2019s Testing and Acceptance criteria cover every completed repair round, but its Implementation says \u201cKeep the post-apply early exit for deferred or already-dispatched findings\u201d and places both renderer calls after that exit. At HEAD, `plan_tool/create.py:_converge_create_plan()` can save an edit, collect `post_apply_findings`, and break before either `record_iteration()` site when only deferred or already-dispatched findings remain. The operator gets neither the repair\u2019s finding delta nor the stop instructions for that round. Architecture and step 2\u2019s Implementation, Tests, and Acceptance criteria need to cover that branch without advancing the loop\u2019s control counter.\n\n  ```text\n  Every enabled repair loop prints the shared summary, including when it applies nothing.\n  ```\n  - Fix: Define and verify a terminal repair summary for the existing post-apply rescan and early exit, using the saved edit\u2019s before-and-after findings and the existing exit reason while preserving the loop counter and stop boundary.\n- HIGH `[audit-trend-json-preservation]` [confidence: limited]: Step 5 (`Put the shared summary in the completeness audit closing output`) needs audit-trend counts on inherited tails, where HEAD deliberately omits the trend from the JSON payload. Step 5\u2019s Implementation says \u201cInherited tails need those counts for the closing block even though they suppress the separate trend presentation.\u201d At HEAD, `plan_tool/cli/completeness_cmd.py:cmd_completeness()` disables `show_audit_trend` for inherited tails, `finalize_completeness_run()` uses that switch to decide whether to build the trend, and `plan_tool/cli/completeness_phases.py:_print_audit_json()` emits `audit_trend` whenever a trend is passed. Enabling that existing route to supply the closing summary adds a JSON field on inherited tails, contrary to the plan\u2019s Architecture, Out of scope, and Acceptance criteria. Step 5\u2019s Implementation, Tests, and Acceptance criteria should preserve the existing per-route JSON field presence as well as its values.\n\n  ```text\n  Under `--json`, the human summary goes to stderr and the JSON on stdout is unchanged.\n  ```\n  - Fix: Specify that the closing summary may use audit-trend evidence independently of the existing JSON and standalone trend presentation rules, and verify the unchanged payload on an inherited `--json` tail that has comparable history.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit loop-01-round-summary --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Loop 01 Round Summary\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit loop-01-round-summary --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-c6884c53",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 2 (`Report create repair rounds and prove the headless path`) leaves a successful repair and rescan without a summa",
+      "body": "Step 2 (`Report create repair rounds and prove the headless path`) leaves a successful repair and rescan without a summary. Its Summary and the plan\u2019s Testing and Acceptance criteria cover every completed repair round, but its Implementation says \u201cKeep the post-apply early exit for deferred or already-dispatched findings\u201d and places both renderer calls after that exit. At HEAD, `plan_tool/create.py:_converge_create_plan()` can save an edit, collect `post_apply_findings`, and break before either `record_iteration()` site when only deferred or already-dispatched findings remain. The operator gets neither the repair\u2019s finding delta nor the stop instructions for that round. Architecture and step 2\u2019s Implementation, Tests, and Acceptance criteria need to cover that branch without advancing the loop\u2019s control counter.\n\n  ```text\n  Every enabled repair loop prints the shared summary, including when it applies nothing.\n  ```",
+      "suggested_action": "Define and verify a terminal repair summary for the existing post-apply rescan and early exit, using the saved edit\u2019s before-and-after findings and the existing exit reason while preserving the loop counter and stop boundary.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "create-post-apply-summary",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-1e685474",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 5 (`Put the shared summary in the completeness audit closing output`) needs audit-trend counts on inherited tails, ",
+      "body": "Step 5 (`Put the shared summary in the completeness audit closing output`) needs audit-trend counts on inherited tails, where HEAD deliberately omits the trend from the JSON payload. Step 5\u2019s Implementation says \u201cInherited tails need those counts for the closing block even though they suppress the separate trend presentation.\u201d At HEAD, `plan_tool/cli/completeness_cmd.py:cmd_completeness()` disables `show_audit_trend` for inherited tails, `finalize_completeness_run()` uses that switch to decide whether to build the trend, and `plan_tool/cli/completeness_phases.py:_print_audit_json()` emits `audit_trend` whenever a trend is passed. Enabling that existing route to supply the closing summary adds a JSON field on inherited tails, contrary to the plan\u2019s Architecture, Out of scope, and Acceptance criteria. Step 5\u2019s Implementation, Tests, and Acceptance criteria should preserve the existing per-route JSON field presence as well as its values.\n\n  ```text\n  Under `--json`, the human summary goes to stderr and the JSON on stdout is unchanged.\n  ```",
+      "suggested_action": "Specify that the closing summary may use audit-trend evidence independently of the existing JSON and standalone trend presentation rules, and verify the unchanged payload on an inherited `--json` tail that has comparable history.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "audit-trend-json-preservation",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "d73371a7dfaab10df2f8915627049dc5419af7dc7a86bb381282660d440e2a41",
+    "detail_bundle_digest": "9fac289365b2a69277f189dbea27534deb7d70abe52390e0035b4a1516dc37fa",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/loop-01-round-summary/01-shared-round-summary-renderer-plan-tool.md",
+        "state": "present",
+        "digest": "11157b69151c69a95173ce983e6235e1dda2be6e47595bd000e7ab6b0167fb69"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/loop-01-round-summary/02-prove-reporting-path-headless-create.md",
+        "state": "present",
+        "digest": "657a729c9f0bc0a2f224e2aa9ea9aaa1fc7909fd900fda583761302f5b53d758"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/loop-01-round-summary/03-use-shared-summary-existing-detail.md",
+        "state": "present",
+        "digest": "8378be38e8ffd1f8e4719ccec16462aee28ca15d9af28054f7195bda194c2f37"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/loop-01-round-summary/04-replace-completeness-repair-loop.md",
+        "state": "present",
+        "digest": "f17de0c3475e068b7812fedacab68bf3c37aefe981eb20ee24dfa69612a0ce24"
+      },
+      {
+        "step_id": 5,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md",
+        "state": "present",
+        "digest": "be183a083acdbe3c940eccc68e42f6538ec8b41f170e21915588c971858c6288"
+      },
+      {
+        "step_id": 6,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/loop-01-round-summary/06-update-shared-directives-claude-codex.md",
+        "state": "present",
+        "digest": "d1c430d346c027b44447ddbc9d9111a2337f18e23afbceb6ecd3fdff1d0c8804"
+      }
+    ],
+    "source_seed_digest": "5e0bc2a45c7d6102f13cef68d4e94a35c48eb41083e72d7b3e5f6273db1e1be1",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}
