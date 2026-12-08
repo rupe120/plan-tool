@@ -788,7 +788,7 @@ Top-level shape:
 | `plan` | requested plan name/slug |
 | `checks` | deterministic and conceptual finding groups |
 | `coverage` | conceptual-audit pass budget and confidence signal |
-| `audit_trend` | standalone final audit output includes this advisory object with ordered revision rows, history availability, the counted revision total, and the outlook. See [Read the trend in JSON](docs/how-to/pipeline/audit.md#read-the-trend-in-json) for the fields. |
+| `audit_trend` | standalone final audit output includes this advisory object with ordered revision rows, history availability, the counted revision total, and the outlook. When a row has a revision, it displays the selected report's recorded plan and detail bundle digests. See [Read the trend in JSON](docs/how-to/pipeline/audit.md#read-the-trend-in-json) for the fields. |
 | `qualified_result` | additive final decision object with `headline`, `stage`, `coverage`, immutable audit-time `revision_status`, and nullable nested `audit_revision`; it is `null` only when a caller renders recovery-only rather than a final result |
 | `audit_shape_advisory` | present only for a current run-grade saved advisory; its additive object contains `shape_id`, source fingerprint, resolved arm step ids/titles, counts, and axis-grouped anchor slugs (never finding prose or opaque finding ids) |
 | `has_blocking_findings` | `True` when blocking findings are present under the stage bar (conceptual recs use `is_blocking_finding` at the hoisted `stage`; deterministic arms unchanged); process rc remains 0 unless `--fail-on-findings` is set |
@@ -836,6 +836,31 @@ read missing optional digests as `null` rather than getting rejected.
 Rejecting them would cascade through `normalize_qualified_result` and throw
 away the report's whole verdict (`headline`/`stage`/`coverage`/
 `revision_status`), not just its freshness signal.
+
+For each selected detail, a new audit revision records a repository-relative
+POSIX path inside the repository and an absolute path outside it. The audit
+input fingerprint uses the same path spelling.
+
+1. Before comparison, `normalize_audit_revision` checks
+   `detail_bundle_digest` against the ordered recorded `details` entries.
+   A mismatch makes the revision unavailable as freshness evidence.
+2. For comparison, `audit_revision_for_comparison` matches a saved POSIX
+   absolute path to the current repository-relative selection for the same
+   step when the path ends with that selection on a whole path-segment
+   boundary. Each entry matches independently, and unmatched entries keep
+   their recorded spelling. The record carries no original repository root,
+   so extra leading directories can match when the rest of the revision
+   agrees. This also applies to newly recorded external absolute paths.
+   Changes to content, selections outside that suffix rule, or any other
+   audited input still make the result stale.
+3. Readers compute a comparison digest in memory when a spelling changes.
+   Loading and annotation updates preserve the recorded paths and digest.
+   `gate-status` reports the recorded digest.
+
+Audit trends and round counts use live selections as path references and each
+report's own recorded content evidence. Equivalent absolute and relative
+spellings group together while the selections still match. A later selection
+change can leave an older pair counted separately.
 
 `coverage` mirrors the markdown report's coverage-confidence block:
 
