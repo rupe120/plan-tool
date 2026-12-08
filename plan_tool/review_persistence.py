@@ -504,6 +504,13 @@ def _normalize_checkpoint_role(
     return marker
 
 
+def audit_detail_path_identity(selected: Path, repo_root: Path) -> str:
+    """Spell a resolved detail path as audit revisions record it."""
+    if selected.is_relative_to(repo_root):
+        return selected.relative_to(repo_root).as_posix()
+    return selected.as_posix()
+
+
 @dataclass(frozen=True)
 class AuditInputDetail:
     """One captured detail with an absolute access path and a portable identity."""
@@ -587,11 +594,7 @@ class AuditInputSnapshot:
             resolution = resolve_detail_artifact(plan_path, plan, step, repo_root)
             selected = resolution.path.resolve()
             selected_path = str(selected)
-            path_identity = (
-                selected.relative_to(repo_root).as_posix()
-                if selected.is_relative_to(repo_root)
-                else selected.as_posix()
-            )
+            path_identity = audit_detail_path_identity(selected, repo_root)
             branch = "pointer" if resolution.pointer_set else "canonical"
             content = b""
             if not resolution.on_disk:

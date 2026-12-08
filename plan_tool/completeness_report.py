@@ -63,6 +63,7 @@ from plan_tool.review_persistence import (
     COMPLETENESS_SIDECAR_SUFFIX,
     ReviewLoadError,
     SavedReview,
+    audit_detail_path_identity,
     audit_revision_for_comparison,
     compute_plan_fingerprint,
     list_saved_reviews,
@@ -1895,8 +1896,9 @@ def _live_audit_round_path_reference(plan_path: Path, repo_root: Path) -> dict:
             path = selected.path.resolve(strict=False)
         except (OSError, ValueError):
             continue
-        if path.is_relative_to(repo_root):
-            details.append({"step_id": step.id, "path": path.relative_to(repo_root).as_posix()})
+        identity = audit_detail_path_identity(path, repo_root)
+        if not Path(identity).is_absolute():
+            details.append({"step_id": step.id, "path": identity})
     return {"details": details}
 
 
