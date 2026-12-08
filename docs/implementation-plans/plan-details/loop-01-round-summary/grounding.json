@@ -1,7 +1,7 @@
 {
   "plan_slug": "loop-01-round-summary",
-  "grounded_at": "2026-12-08T19:39:52Z",
-  "plan_fingerprint": "cd07d7478915e0195ea1bf1e36f2258788c33eb10017bc7729ee7d71d8cd35ed",
+  "grounded_at": "2026-12-08T20:00:16Z",
+  "plan_fingerprint": "f1aa119bfa6aaf36e98bf81a9ae94140b3b076dcf93d7f9d128703efdcc4186b",
   "code_fingerprint": {
     "integrations/claude/SKILL.md": "ed3296989c28df5446bca5023d810bb36ac5b2a183e3e083f1a30926d174e2cc",
     "integrations/codex/SKILL.md": "0952ec8566ffcbbbeb65ea8d8621cdc195da15177c76506b1a29879bf0d03228",
@@ -20,6 +20,13 @@
     "tests/test_create.py": "b28710329963f647318f26c5f9d45d4ad52df860150a1d916e5981eef5c23342",
     "tests/test_detail.py": "2c024a402a9ae6a61d8bb0b6eaec2ff3c2b13eaeb8a6d4a3c20359de64c853e2"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "49ea4c1dd993666d74b6314a94a036e9225f38e21a9020b9c4bc8f70ca7b737e",
+    "2": "e8ce6b815f62b12d99f43545d6bd6fd5394e5d7d62e8d70a77d13c1ae398e545",
+    "3": "6e1053266c193d55177c6be32635305942ee6feb79093862ed1eb1528af97a6a",
+    "4": "8a6ec53ad142e9050bac9b93b90945666b482b1367f04753c367389de496b28d",
+    "5": "c3508a7a5a2687386736c0b9f1c92565aa0f1aa57679281ce68d1fd2b17186d9",
+    "6": "2025a0e2b9cca5ef32e88e251a6ee03772621f2c0b5408c52a3a0feae5432e17"
+  },
   "schema_version": 1
 }
