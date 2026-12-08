@@ -30,7 +30,7 @@ Loops no longer have a default round cap, so continuing is more often the operat
 - A re-audit names its stage and counts rounds within that stage, beside the existing total. The stage count is the distinct revisions with evidence for that stage, including the current audit even when it saves no final result, as the total already does; a reused audit takes its stage from the reused result. A revision with no recorded stage still counts in the total.
 - Round summaries show the announced stop path with a fixed note (owner, 2026-12-08): a request takes effect at the next safe point, and one made too late or after an error may not be honored. The tool does not track whether a given moment can still honor it. When graceful stop is disabled for the run, the summary says it is unavailable. The closing summary gives no stop instruction. A session that requests a stop checks whether the command reported it as honored and tells the user. For an invocation that accepts no stop request, such as a one-shot audit, it says so at once (`docs/ITERATION.md` lists the modes).
 - Under `--json`, the human summary goes to stderr and the JSON on stdout is unchanged. Existing advisories follow their current evidence checks and appear in that stderr summary too.
-- Advisories that already exist, edit drift among them, appear with the closing summary. No new advisory or classifier is added.
+- The audit's closing summary is add-only (owner, 2026-12-08): a short block printed last. Existing output, saved reports and JSON stay as they are, so the result and some advisories appear twice on screen. The block repeats the advisories that already exist, edit drift among them. No new advisory or classifier is added.
 - A driving session reports each audit round to the user, and when told to stop it creates the stop file at the path the command announced. It does not kill the process.
 
 ## Allowed behavior changes
@@ -62,7 +62,7 @@ Drive each enabled loop with stubbed model calls through a round that changes fi
 - Every enabled repair loop prints the shared summary, including when it applies nothing.
 - Each round summary names the stop request path with the fixed note, or says graceful stop is unavailable when it is disabled for the run.
 - Iterative and one-shot `--json` audits print the closing summary, with any advisory that qualifies, on stderr and emit unchanged JSON on stdout.
-- An edit-drift warning that fires appears with the closing summary.
+- An edit-drift warning that fires appears in the closing summary, and no existing output line is removed or moved.
 - Exit codes and saved artifacts are unchanged.
 - The directives tell a session to report each round, how to stop one, and to pause every N rounds when asked.
 
