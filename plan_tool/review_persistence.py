@@ -124,6 +124,13 @@ def normalize_audit_stage(value: object) -> Optional[str]:
     return None
 
 
+def _detail_bundle_digest(details: list[dict[str, object]]) -> str:
+    from plan_tool.fingerprint import _audit_input_digest
+
+    encoded = json.dumps(details, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return _audit_input_digest(encoded)
+
+
 def normalize_audit_revision(value: object) -> Optional[dict[str, object]]:
     """Return a validated immutable plan/detail audit revision, if present.
 
@@ -223,14 +230,34 @@ def normalize_audit_revision(value: object) -> Optional[dict[str, object]]:
         "project_context_digest": project_context_digest,
         "sibling_paths_digest": sibling_paths_digest,
     }
-    from plan_tool.fingerprint import _audit_input_digest
-
-    encoded = json.dumps(
-        normalized_details, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
-    if normalized["detail_bundle_digest"] != _audit_input_digest(encoded):
+    if normalized["detail_bundle_digest"] != _detail_bundle_digest(normalized_details):
         return None
     return normalized
+
+
+def audit_revision_for_comparison(
+    saved_revision: dict, current_revision: dict
+) -> dict:
+    """Use live relative path spellings in a validated saved revision."""
+    current_paths = {
+        entry["step_id"]: entry["path"]
+        for entry in current_revision["details"]
+        if not entry["path"].startswith("/")
+    }
+    details = []
+    for entry in saved_revision["details"]:
+        path = entry["path"]
+        relative = current_paths.get(entry["step_id"])
+        if relative and path.startswith("/") and path.endswith("/" + relative):
+            entry = {**entry, "path": relative}
+        details.append(entry)
+    if details == saved_revision["details"]:
+        return saved_revision
+    return {
+        **saved_revision,
+        "details": details,
+        "detail_bundle_digest": _detail_bundle_digest(details),
+    }
 
 
 def normalize_qualified_result(value: object) -> Optional[dict[str, object]]:
@@ -1057,9 +1084,11 @@ def project_saved_completeness_result(
         )
     except Exception:  # noqa: BLE001 — saved evidence must fail closed
         return SavedCompletenessResultView(result, "unknown")
+    current_revision = current.revision
+    comparable_revision = audit_revision_for_comparison(audit_revision, current_revision)
     return SavedCompletenessResultView(
         result,
-        "current" if current.revision == audit_revision else "stale",
+        "current" if current_revision == comparable_revision else "stale",
     )
 
 
