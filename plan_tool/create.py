@@ -11243,6 +11243,7 @@ def _converge_create_plan(
                 # whether the steps/references re-proposal can be skipped
                 # (a prose-only round cannot change its input).
                 applied_sources: set[str] = set()
+                text_changed = False  # reporting only: did any edit survive?
                 for rec in open_apply:
                     # Pre-apply drift check (task #30 -> #33). Halt before
                     # spending claude tokens on apply_finding when a watched
@@ -11339,6 +11340,7 @@ def _converge_create_plan(
                         apply_failed = True
                     if apply_result.verdict == "APPLIED":
                         applied_sources.add(rec.source)
+                        text_changed = text_changed or bool(apply_result.diff_text)
                     # Mark dispatched regardless of verdict: tokens were spent,
                     # and the same rec.id should not be re-applied this run.
                     applied_fingerprints.add(rec.id)
@@ -11459,8 +11461,8 @@ def _converge_create_plan(
                             reason=no_eligible_reason(
                                 post_apply_findings, post_retry_blocked, post_deferred
                             ),
-                            previous_ids=state.current_finding_ids if applied_sources else None,
-                            early_repair=bool(applied_sources),
+                            previous_ids=state.current_finding_ids if text_changed else None,
+                            early_repair=text_changed,
                         )
                         break
 

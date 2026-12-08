@@ -166,10 +166,13 @@ class _DeterministicReport:
 
 def _final_open_severities(det: _DeterministicReport, audit_recs, concept_links):
     """Count the final report's findings, including checks outside the trend."""
+    from plan_tool.review import _dep_recommendation, _path_style_recommendation
+
     if det.path_style_hint is not None:
-        yield "medium"
+        yield _path_style_recommendation(det.path_style_hint).severity
+    yield from (_dep_recommendation(dep).severity for dep in det.dep_issues)
     for issues in (
-        det.dep_issues, det.body_issues, det.detail_cov_issues,
+        det.body_issues, det.detail_cov_issues,
         det.detail_body_issues, det.lessons_issues,
     ):
         for _ in issues:

@@ -870,7 +870,10 @@ def finalize_completeness_run(
     comparison = (
         closing_trend.rows[-1]
         if closing_trend is not None and comparison_history is not None
-        and any(row.counted for row in comparison_history.rows[:-1])
+        and any(
+            row.counted and row.severity_counts is not None
+            for row in comparison_history.rows[:-1]
+        )
         else None
     )
 

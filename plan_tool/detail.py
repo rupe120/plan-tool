@@ -4297,7 +4297,8 @@ def _converge_run_grade_step_detail(
                             break
                         if apply_result.verdict == "APPLIED":
                             accepted_plan_edit = True
-                            round_applied = True
+                            # A follow-up can restore the original text under APPLIED.
+                            round_applied = round_applied or bool(apply_result.diff_text)
                         # Each apply_finding can take 10-15 min;
                         # debounce the deadline timer.
                         touch(state)

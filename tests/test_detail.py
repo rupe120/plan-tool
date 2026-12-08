@@ -9663,7 +9663,7 @@ def _stub_apply_result_detail() -> _ApplyFindingResult:
         exit_code=0,
         verdict="APPLIED",
         summary="",
-        diff_text="",
+        diff_text="-before\n+after\n",
         pre_snapshot={},
         stdout="",
     )
@@ -12294,6 +12294,32 @@ class TestGenerateDetailIterationLoop:
                 f"Round: {completed}\nOpen findings: {open_tally}\nResolved: unavailable"
             ) in ending_report
 
+    def test_detail_applied_verdict_that_changed_nothing_is_not_a_repair(
+        self, tmp_path, monkeypatch, capsys,
+    ):
+        """A follow-up can restore the original text and keep the APPLIED verdict."""
+        from dataclasses import replace
+
+        from plan_tool import detail
+
+        plan_path = _write_orchestrator_plan(tmp_path)
+        finding = _quality_rec("first", "medium", "Clarify the initial case.", source="claude")
+        scans = iter([[finding], [finding]])
+        monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: next(scans))
+        monkeypatch.setattr(
+            detail, "apply_finding",
+            lambda *a, **kw: replace(_stub_apply_result_detail(), diff_text=""),
+        )
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda prompt: _GOOD_BODY, extract_lessons=False,
+            budget=_IterativeBudget(enabled=True, max_stall_rounds=0),
+        )
+        err = capsys.readouterr().err
+        assert err.count("detail-quality: step 1 round summary") == 1
+        assert "Round: 0\n" in err
+        assert "Round: 1" not in err
+
     def test_detail_rolled_back_apply_does_not_report_a_completed_repair(
         self, tmp_path, monkeypatch, capsys,
     ):
@@ -13005,7 +13031,7 @@ def _apply_result_with_verdict(verdict: str) -> _ApplyFindingResult:
         exit_code=0,
         verdict=verdict,
         summary="",
-        diff_text="",
+        diff_text="-before\n+after\n" if verdict == "APPLIED" else "",
         pre_snapshot={},
         stdout="",
     )

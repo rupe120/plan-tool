@@ -12784,6 +12784,18 @@ class TestAuditTrendFinalization:
         assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in replay
         assert json.loads(saved_first.read_text()) == data
 
+    def test_closing_summary_needs_an_earlier_audit_with_findings_to_compare(self, audit):
+        audit.run()
+        (earlier,) = audit.reports.glob("*-completeness.json")
+        data = json.loads(earlier.read_text())
+        del data["audit_coverage"]  # counted revision, but its findings are unknown
+        earlier.write_text(json.dumps(data))
+        audit.path.write_text(audit.path.read_text() + "\nSecond revision.\n")
+
+        closing = audit.run().out.split("Completeness audit summary")[1]
+
+        assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in closing
+
     @pytest.mark.parametrize("mode", [(), ("--iterate",)])
     def test_json_audits_close_on_stderr_and_keep_existing_payload(
         self, audit, registered_plan, monkeypatch, capsys, mode,
@@ -14008,3 +14020,18 @@ class TestGracefulCompletenessStop:
         [verdict] = args._blocking_verdict_sink
         assert verdict.state == "set"
         assert bool(verdict.blocking_ids) is blocking
+
+
+def test_closing_severities_match_the_path_style_and_dependency_findings() -> None:
+    from plan_tool.cli.completeness_phases import _final_open_severities
+    from plan_tool.review import DepIssue, PathStyleHint
+
+    det = dataclasses.replace(
+        _empty_det(),
+        path_style_hint=PathStyleHint(
+            missing_count=2, total=2, ratio=1.0, repo_root=Path("/repo"), examples=["a/b.py"],
+        ),
+        dep_issues=[DepIssue(2, 9, "unknown"), DepIssue(3, 1, "blocked")],
+    )
+
+    assert list(_final_open_severities(det, [], [])) == ["critical", "critical", "high"]

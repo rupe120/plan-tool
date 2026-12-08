@@ -1966,6 +1966,9 @@ def audit_revision_counts(
     revision = normalize_audit_revision(audit_revision)
     if revision is None:
         return None, None
+    reports = plan_reports_dir(plan_path)
+    if reports.exists() and not reports.is_dir():
+        return None, None  # unreadable history is not an empty one
     reference = path_reference if path_reference is not None else revision
     saved = _saved_audit_round_keys(
         plan_slug, repo_root, plan_path, path_reference=reference

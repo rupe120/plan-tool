@@ -6,6 +6,7 @@ Never spawns a real claude subprocess or blocks on stdin. `input_fn` and
 
 from __future__ import annotations
 
+import dataclasses
 import copy
 import inspect
 from io import StringIO
@@ -14458,7 +14459,7 @@ def _stub_apply_result() -> _ApplyFindingResult:
         exit_code=0,
         verdict="APPLIED",
         summary="",
-        diff_text="",
+        diff_text="-before\n+after\n",
         pre_snapshot={},
         stdout="",
     )
@@ -15607,6 +15608,7 @@ class TestCreatePlanIterationLoop:
 
     @pytest.mark.parametrize("remaining", ["deferred", "retry_blocked", "clean"])
     @pytest.mark.parametrize("stall_limit", [0, 2])
+    @pytest.mark.parametrize("edit_survives", [True, False])
     def test_early_repair_reports_rescan_without_recording_a_loop_iteration(
         self,
         tmp_path: Path,
@@ -15614,6 +15616,7 @@ class TestCreatePlanIterationLoop:
         capsys: pytest.CaptureFixture[str],
         remaining: str,
         stall_limit: int,
+        edit_survives: bool,
     ) -> None:
         from plan_tool import create as create_module
 
@@ -15644,7 +15647,9 @@ class TestCreatePlanIterationLoop:
 
         def apply(path, **kwargs):
             path.write_text(path.read_text() + "\nSaved early repair.\n")
-            return _stub_apply_result()
+            # An APPLIED verdict with no surviving diff is not a repair.
+            diff = {} if edit_survives else {"diff_text": ""}
+            return dataclasses.replace(_stub_apply_result(), **diff)
 
         monkeypatch.setattr(create_module, "collect_deterministic_findings", fake_collect)
         monkeypatch.setattr(create_module, "apply_finding", apply)
@@ -15687,6 +15692,9 @@ class TestCreatePlanIterationLoop:
         }[remaining]
         assert reason in stderr
         assert stderr.count("Round:") == 1
+        if not edit_survives:
+            assert f"Round: 0\nOpen findings: {severity}\nResolved: unavailable" in stderr
+            return
         assert (
             f"Round: 1\nOpen findings: {severity}\nResolved: {resolved}\n"
             f"New: 0\nCarried over: {carried}"

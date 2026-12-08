@@ -5633,6 +5633,20 @@ def test_stage_counts_share_total_revision_identity(mixed_format_round_inputs):
     assert counts(first, "bare") == (3, 2)
 
 
+def test_stage_counts_are_unavailable_when_the_reports_path_is_not_a_directory(tmp_path):
+    """Unreadable history must not read as an empty one (round 1)."""
+    from plan_tool.review_persistence import plan_reports_dir
+
+    path = _round_plan(tmp_path)
+    reports = plan_reports_dir(path)
+    reports.parent.mkdir(parents=True, exist_ok=True)
+    reports.write_text("not a directory")
+
+    assert audit_revision_counts(
+        "demo", tmp_path, path, audit_revision=_rev("current"), audit_stage="bare",
+    ) == (None, None)
+
+
 def test_stage_counts_use_only_eligible_finals_with_audited_revisions(tmp_path):
     from plan_tool.review_persistence import plan_reports_dir
 
