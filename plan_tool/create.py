@@ -11028,7 +11028,7 @@ def _converge_create_plan(
         if reason is not None:
             tool(f"create iteration halting -- {reason}")
         if no_edit:
-            tool("create round made no plan or detail edit")
+            tool("create round made no repair edit")
         print(
             render_round_summary(
                 state.iteration + 1 if early_repair else state.iteration,

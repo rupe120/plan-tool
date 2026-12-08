@@ -9991,7 +9991,7 @@ class TestPassConformanceAndConceptualBar:
         assert outcome.conceptual_bar_blocking_ids == ("plan-correctness-medium",)
         assert outcome.audit_incomplete is False
         err = capsys.readouterr().err
-        assert "without plan or detail edits · pre-apply drift detected" in err
+        assert "without repair edits · pre-apply drift detected" in err
         assert "Repair round: 0\nOpen findings: 1 medium" in err
         assert "Resolved: unavailable" in err
 
@@ -10227,7 +10227,7 @@ class TestBarSteeringMidRun:
         assert outcome.stop_reason == reason
         assert outcome.audit_recs == audit_recs
         err = capsys.readouterr().err
-        assert f"without plan or detail edits · {reason}" in err
+        assert f"without repair edits · {reason}" in err
         assert "Repair round: 0\nOpen findings: 0" in err
         assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in err
         assert "Graceful stop: unavailable" in err
@@ -10274,8 +10274,8 @@ class TestBarSteeringMidRun:
         assert "Resolved: 1\nNew: 1\nCarried over: 1" in err
         assert "iteration 1 done" not in err
         # A loop where no edit survived says so, whatever the round counter reads.
-        assert ("round summary — no plan or detail edit" in err) is (not diff)
-        assert ("ended without plan or detail edits" in err) is (not diff)
+        assert ("round summary — no repair edit" in err) is (not diff)
+        assert ("ended without repair edits" in err) is (not diff)
 
     def test_reverted_first_edit_still_reports_that_nothing_was_applied(
         self, tmp_repo, monkeypatch, capsys,
@@ -10294,7 +10294,7 @@ class TestBarSteeringMidRun:
         outcome, _ = self._run(tmp_repo, monkeypatch, audit_recs=[], det=[issue])
         assert outcome.stop_reason.startswith("halted: reverted")
         err = capsys.readouterr().err
-        assert "ended without plan or detail edits · reverted" in err
+        assert "ended without repair edits · reverted" in err
 
     def test_all_auto_apply_deferred_with_bar_blockers_remapped(
         self, tmp_repo, monkeypatch,
@@ -12784,7 +12784,7 @@ class TestAuditTrendFinalization:
         if stage_count != "unavailable":
             versions += f" ({stage_count} at {stage} stage)"
         if mode == "quota":
-            versions = "0"  # cut off, so nothing was saved to count
+            versions = "unavailable"  # cut off before a result was saved
         assert f"Audited stage: {stage}\nPlan versions audited: {versions}\n" in closing
         if not fresh:
             assert len(audit.samples) == 1
@@ -13653,7 +13653,7 @@ class TestGracefulCompletenessStop:
         )) == 0
         out = capsys.readouterr()
         payload = json.loads(out.out)
-        assert "without plan or detail edits · stop_requested" in out.err
+        assert "without repair edits · stop_requested" in out.err
         assert "Repair round: 0\nOpen findings: unavailable" in out.err
         assert "Resolved: unavailable" in out.err
         assert len(calls) == 1

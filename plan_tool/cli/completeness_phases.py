@@ -2099,7 +2099,7 @@ def _run_iterate_convergence_loop(
 
                 def _report_no_repair(reason, findings=None):
                     print(
-                        f"plan-tool: completeness repair ended without plan or detail edits · {reason}",
+                        f"plan-tool: completeness repair ended without repair edits · {reason}",
                         render_round_summary(
                             state.iteration,
                             open_severities=(
@@ -3042,7 +3042,7 @@ def _run_iterate_convergence_loop(
                     print(
                         "plan-tool: completeness repair round summary"
                         + (
-                            " — no plan or detail edit"
+                            " — no repair edit"
                             if plan_text_state(path, ctx.repo_root) == round_start else ""
                         ),
                         render_round_summary(

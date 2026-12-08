@@ -95,7 +95,6 @@ from plan_tool.completeness_report import (
     UNTRUSTED_STALE_REVISION,
     UNTRUSTED_TRANSIENT,
     audit_revision_counts,
-    saved_audit_revision_count,
     audited_revision_of,
     blocking_verdict_from_gate,
     render_audit_shape_advisory_console,
@@ -773,11 +772,7 @@ def finalize_completeness_run(
             path_reference=path_reference,
         )
         if audit_coverage_withholds_final_findings_sidecar(selected_audit_coverage):
-            # A cut-off sample saves no result: count only what was saved.
-            total_revisions = saved_audit_revision_count(
-                slug_from_filename(path), ctx.repo_root, path
-            )
-            stage_revisions = None
+            total_revisions = stage_revisions = None  # cut off: no version was audited
     except Exception:
         total_revisions = stage_revisions = None
 

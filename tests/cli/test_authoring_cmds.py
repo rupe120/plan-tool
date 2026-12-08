@@ -7511,7 +7511,7 @@ def test_structural_stop_chooses_continuation_from_saved_state(
         assert not any(" detail demo " in line for line in command_lines)
     if boundary == "quality":
         assert (
-            "detail-quality: step 1 round summary — no plan or detail edit: "
+            "detail-quality: step 1 round summary — no repair edit: "
             "graceful stop requested before quality scan\n"
             "Repair round: 0\nOpen findings: unavailable\nResolved: unavailable"
         ) in captured.err
