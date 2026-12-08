@@ -5349,6 +5349,124 @@ def _saved_count(tmp_path: Path) -> int:
     return saved_audit_revision_count("demo", tmp_path, tmp_path / "1-demo.md")
 
 
+@pytest.fixture
+def mixed_format_round_inputs(tmp_path):
+    from plan_tool.review_persistence import AuditInputSnapshot, _detail_bundle_digest
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    plan_path = _round_plan(repo)
+    plan_path.write_text(
+        _ROUND_PLAN_TEXT.replace(
+            "    title: Step one\n",
+            "    title: Step one\n    detail: linked.md\n"
+            "  - id: 2\n    title: Step two\n    detail: external.md\n",
+        ),
+        encoding="utf-8",
+    )
+    detail = repo / "selected.md"
+    detail.write_text("# Detail\n", encoding="utf-8")
+    (repo / "linked.md").symlink_to(detail)
+    external = tmp_path / "outside.md"
+    external.write_text("# External detail\n", encoding="utf-8")
+    (repo / "external.md").symlink_to(external)
+
+    current = AuditInputSnapshot.capture(plan_path, repo).revision
+    assert [entry["path"] for entry in current["details"]] == [
+        "selected.md", external.resolve().as_posix()
+    ]
+    legacy_details = [
+        {**current["details"][0], "path": "/old/checkout/selected.md"},
+        current["details"][1],
+    ]
+    legacy = {
+        **current,
+        "details": legacy_details,
+        "detail_bundle_digest": _detail_bundle_digest(legacy_details),
+    }
+    return repo, plan_path, detail, legacy, current
+
+
+def _round_artifact_bytes(plan_path: Path) -> dict[Path, bytes]:
+    from plan_tool.review_persistence import plan_reports_dir
+
+    return {path: path.read_bytes() for path in plan_reports_dir(plan_path).iterdir()}
+
+
+def test_both_round_counts_merge_mixed_formats_with_an_unmatched_entry(
+    mixed_format_round_inputs,
+) -> None:
+    repo, plan_path, _, legacy, current = mixed_format_round_inputs
+    _save_round(repo, 1, legacy)
+    _save_round(repo, 2, current)
+    artifacts = _round_artifact_bytes(plan_path)
+
+    assert _round(repo, current) == _saved_count(repo) == 1
+    assert _round_artifact_bytes(plan_path) == artifacts
+
+
+def test_both_round_counts_preserve_a_real_detail_edit_after_merging_formats(
+    mixed_format_round_inputs,
+) -> None:
+    from plan_tool.review_persistence import AuditInputSnapshot
+
+    repo, plan_path, detail, legacy, current = mixed_format_round_inputs
+    _save_round(repo, 1, legacy)
+    _save_round(repo, 2, current)
+    detail.write_text("# Edited detail\n", encoding="utf-8")
+    edited = AuditInputSnapshot.capture(plan_path, repo).revision
+
+    assert _round(repo, edited) == 2
+    _save_round(repo, 3, edited)
+    assert _saved_count(repo) == 2
+
+
+def test_current_round_uses_captured_paths_when_live_input_is_unavailable(
+    mixed_format_round_inputs,
+) -> None:
+    repo, plan_path, _, legacy, current = mixed_format_round_inputs
+    _save_round(repo, 1, legacy)
+    plan_path.unlink()
+
+    assert _round(repo, current) == 1
+
+
+def test_saved_round_count_keeps_saved_keys_when_live_input_is_unavailable(
+    mixed_format_round_inputs,
+) -> None:
+    repo, plan_path, _, legacy, current = mixed_format_round_inputs
+    _save_round(repo, 1, legacy)
+    _save_round(repo, 2, current)
+    plan_path.unlink()
+    artifacts = _round_artifact_bytes(plan_path)
+
+    assert _saved_count(repo) == 2
+    assert _round_artifact_bytes(plan_path) == artifacts
+
+
+def test_saved_round_count_reads_live_paths_only_for_eligible_legacy_keys(
+    mixed_format_round_inputs, monkeypatch,
+) -> None:
+    repo, _, _, legacy, _ = mixed_format_round_inputs
+    _save_round(repo, 1, _rev("relative-only"))
+    _save_round(repo, 2, legacy, checkpoint=True)
+    plan_reads = []
+    parse_plan = completeness_report_module.parse_plan
+
+    def track_plan_read(path):
+        plan_reads.append(path)
+        return parse_plan(path)
+
+    monkeypatch.setattr(completeness_report_module, "parse_plan", track_plan_read)
+
+    assert _saved_count(repo) == 1
+    assert plan_reads == []
+    _save_round(repo, 3, legacy)
+    _save_round(repo, 4, legacy)
+    assert _saved_count(repo) == 2
+    assert plan_reads == [repo.resolve() / "1-demo.md"]
+
+
 def test_saved_revision_count_is_zero_when_no_audit_was_saved(
     tmp_path: Path,
 ) -> None:
