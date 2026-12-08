@@ -15586,7 +15586,7 @@ class TestCreatePlanIterationLoop:
         if expected_signal is not None:
             assert expected_signal in captured.out + captured.err
         if terminal_case == "disabled":
-            assert "Round:" not in captured.err
+            assert "Repair round:" not in captured.err
             assert not apply_calls
         elif terminal_case not in {"marginal", "budget"}:
             round_number = 1 if terminal_case == "retry_blocked" else 0
@@ -15595,7 +15595,7 @@ class TestCreatePlanIterationLoop:
                 "retry_blocked": "2 medium, 1 info",
             }.get(terminal_case, "1 medium")
             assert (
-                f"Round: {round_number}\nOpen findings: {severity}\n"
+                f"Repair round: {round_number}\nOpen findings: {severity}\n"
                 "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable"
             ) in captured.err
             assert len(apply_calls) == (1 if terminal_case in {"parse_halt", "retry_blocked"} else 0)
@@ -15692,12 +15692,12 @@ class TestCreatePlanIterationLoop:
             "clean": ("0", 2, 0, "no findings remain"),
         }[remaining]
         assert reason in stderr
-        assert stderr.count("Round:") == 1
+        assert stderr.count("Repair round:") == 1
         if not edit_survives:
-            assert f"Round: 0\nOpen findings: {severity}\nResolved: unavailable" in stderr
+            assert f"Repair round: 0\nOpen findings: {severity}\nResolved: unavailable" in stderr
             return
         assert (
-            f"Round: 1\nOpen findings: {severity}\nResolved: {resolved}\n"
+            f"Repair round: 1\nOpen findings: {severity}\nResolved: {resolved}\n"
             f"New: 0\nCarried over: {carried}"
         ) in stderr
         assert f"Stall progress: {'unavailable' if stall_limit else 'disabled'}" in stderr
@@ -26108,9 +26108,9 @@ class TestCreateGracefulStop:
         (relative_path,) = json.loads((checkout / ".plan-tool" / "plans.json").read_text())["plans"]
         assert ("Saved repair." in (checkout / relative_path).read_text()) is bool(diff)
         stderr = capsys.readouterr().err
-        assert stderr.count("Round:") == 1
+        assert stderr.count("Repair round:") == 1
         assert (
-            "Round: 1\nOpen findings: 1 high, 1 medium\n"
+            "Repair round: 1\nOpen findings: 1 high, 1 medium\n"
             "Resolved: 1\nNew: 1\nCarried over: 1"
         ) in stderr
         assert re.search(r"Elapsed: \d+\.\ds", stderr)
@@ -26162,11 +26162,11 @@ class TestCreateGracefulStop:
         assert announcement not in stderr
         assert "graceful stop requested before apply" in stderr
         assert (
-            "Round: 0\nOpen findings: 1 medium\n"
+            "Repair round: 0\nOpen findings: 1 medium\n"
             "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable"
         ) in stderr
         assert f"Graceful stop: touch -- {shlex.quote(str(request))}" in stderr
-        assert stderr.index("Round: 0") < stderr.index("create stopped: stop_requested")
+        assert stderr.index("Repair round: 0") < stderr.index("create stopped: stop_requested")
         assert not request.exists()
         assert not mutation_lock_path(checkout).exists()
         (relative_path,) = json.loads(manifest.read_text())["plans"]
@@ -26324,11 +26324,11 @@ class TestCreateGracefulStop:
         import shlex
 
         assert (
-            "Round: 1\nOpen findings: 0\nResolved: 1\nNew: 0\nCarried over: 0"
+            "Repair round: 1\nOpen findings: 0\nResolved: 1\nNew: 0\nCarried over: 0"
         ) in stderr
         assert f"Graceful stop request path: {request}" in stderr
         assert f"Graceful stop: touch -- {shlex.quote(str(request))}" in stderr
-        assert stderr.index("Round: 1") < stderr.index("create stopped: stop_requested")
+        assert stderr.index("Repair round: 1") < stderr.index("create stopped: stop_requested")
         assert "stopped: converged" not in stderr
         self._assert_audit_selects(stderr, result.plan_path, checkout)
 

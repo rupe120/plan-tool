@@ -551,8 +551,9 @@ def finding_set_delta(
 
 
 def render_round_summary(
-    round_number: int | None,
+    round_number: int | str | None,
     *,
+    round_label: str = "Repair round",
     open_severities: Iterable[str] | None = None,
     resolved: int | None = None,
     new: int | None = None,
@@ -580,7 +581,7 @@ def render_round_summary(
         stall = f"{stall_rounds}/{max_stall_rounds} rounds"
 
     facts = [
-        ("Round", round_number),
+        (round_label, round_number),
         ("Open findings", open_findings),
         ("Resolved", resolved),
         ("New", new),

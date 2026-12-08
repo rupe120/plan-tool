@@ -883,13 +883,16 @@ def finalize_completeness_run(
     def print_closing_summary(advisories):
         unavailable = "unavailable"
         stream = sys.stderr if args.json else sys.stdout
+        versions = total_revisions
+        if versions is not None and stage_revisions is not None:
+            versions = f"{versions} ({stage_revisions} at {audited_stage} stage)"
         print(
             "\nCompleteness audit summary",
             f"Result: {_qualified_result.headline}",
-            f"Audited stage: {audited_stage or unavailable} · "
-            f"Stage revisions: {stage_revisions if stage_revisions is not None else unavailable}",
+            f"Audited stage: {audited_stage or unavailable}",
             render_round_summary(
-                total_revisions,
+                versions,
+                round_label="Plan versions audited",
                 # An audit that did not finish has no measured count.
                 open_severities=(
                     None if outcome.sampler_unfinished or audit_input_snapshot is None

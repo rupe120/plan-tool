@@ -12225,11 +12225,11 @@ class TestGenerateDetailIterationLoop:
         err = capsys.readouterr().err
         _, first_report, second_report = err.split("detail-quality: step 1 round summary")
         assert (
-            "Round: 1\nOpen findings: 1 high, 1 info\n"
+            "Repair round: 1\nOpen findings: 1 high, 1 info\n"
             "Resolved: 2\nNew: 1\nCarried over: 1"
         ) in first_report
         assert "Stall progress: 1/2 rounds" in first_report
-        assert "Round: 2\nOpen findings: 0\nResolved: 2\nNew: 0\nCarried over: 0" in second_report
+        assert "Repair round: 2\nOpen findings: 0\nResolved: 2\nNew: 0\nCarried over: 0" in second_report
         assert "Stall progress: 0/2 rounds" in second_report
         assert "Graceful stop: unavailable" in second_report
         assert "- MEDIUM [tests]: Clarify the initial case. [confidence: limited]" in err
@@ -12300,7 +12300,7 @@ class TestGenerateDetailIterationLoop:
             # After a completed repair the ending must not deny that repair.
             assert ("no repair applied" in ending_report) is (not completed)
             assert (
-                f"Round: {completed}\nOpen findings: {open_tally}\nResolved: unavailable"
+                f"Repair round: {completed}\nOpen findings: {open_tally}\nResolved: unavailable"
             ) in ending_report
 
     @pytest.mark.parametrize("verdict", ["APPLIED", "UNKNOWN"])
@@ -12330,8 +12330,8 @@ class TestGenerateDetailIterationLoop:
         )
         err = capsys.readouterr().err
         assert err.count("detail-quality: step 1 round summary") == 1
-        assert "Round: 0\n" in err
-        assert "Round: 1" not in err
+        assert "Repair round: 0\n" in err
+        assert "Repair round: 1" not in err
 
     def test_detail_rolled_back_apply_does_not_report_a_completed_repair(
         self, tmp_path, monkeypatch, capsys,
@@ -12369,7 +12369,7 @@ class TestGenerateDetailIterationLoop:
         err = capsys.readouterr().err
         assert err.count("detail-quality: step 1 round summary") == 1
         assert "apply reverted because the plan failed to parse" in err
-        assert "Round: 0\nOpen findings: 1 medium\nResolved: unavailable" in err
+        assert "Repair round: 0\nOpen findings: 1 medium\nResolved: unavailable" in err
 
     def test_lessons_capture_after_apply_then_converge(
         self,
@@ -12571,7 +12571,7 @@ class TestGenerateDetailIterationLoop:
         assert "step 1 / iter 3-of-3 / scan" in err
         assert "step 1 / convergence check" in err
         assert "stopped for step 1: max_iterations" in err
-        assert "Round: 3\n" in err
+        assert "Repair round: 3\n" in err
 
     def test_uncapped_detail_completes_more_than_three_repair_rounds(self, run_budget_case):
         applies, err, _ = run_budget_case([4, 3, 2, 1, 0], None)
@@ -12579,13 +12579,13 @@ class TestGenerateDetailIterationLoop:
         assert "starting convergence loop (uncapped," in err
         assert "step 1 / iter 4 / scan" in err
         assert "stopped for step 1: converged" in err
-        assert "Round: 4\n" in err
+        assert "Repair round: 4\n" in err
 
     def test_uncapped_detail_stops_when_counts_return_to_an_earlier_low(self, run_budget_case):
         applies, err, _ = run_budget_case([3, 4, 3], None)
         assert applies == 3 + 4
         assert "stopped for step 1: no_progress" in err
-        assert "Round: 2\n" in err
+        assert "Repair round: 2\n" in err
         assert re.search(
             r"plan-tool detail orch --step 1 --iterate --force "
             r"--max-stall-rounds 0 --max-iterations [1-9][0-9]*\b",
@@ -17030,7 +17030,7 @@ def test_stop_after_quality_scan_or_round_keeps_active_body_and_skips_unstarted_
     )
     err = capsys.readouterr().err
     assert err.count("detail-quality: step 1 round summary") == 1
-    assert f"Round: {int(stop_in_round)}\n" in err
+    assert f"Repair round: {int(stop_in_round)}\n" in err
     expected_resolved = 1 if stop_in_round else "unavailable"
     assert f"Resolved: {expected_resolved}\n" in err
     assert ("no repair applied: graceful stop requested" in err) is not stop_in_round

@@ -1128,10 +1128,11 @@ and “Check the saved work and continue.”
 
 ## Trajectory, stopping, and the three exits
 
-**Pause for review when the user asks for a cadence.** Count one round per
-completed audit invocation, including a completed re-audit of the same
-revision. Internal repair rounds, sampler passes, and the displayed revision
-count do not advance this count. After N completed audits, review the summaries
+**Pause for review when the user asks for a cadence.** Count completed audit
+runs, including a re-audit of the same plan version. Neither number the tool
+prints is this count: `Repair round` counts rounds inside one command, and
+`Plan versions audited` counts distinct versions. Sampler passes do not count
+either. After N completed audits, review the summaries
 with the user and wait for explicit direction before starting another audit
 or advancing the workflow. Start a fresh count on continuation. Apply the
 usual convergence rules at each checkpoint and when no cadence is requested.

@@ -7423,7 +7423,7 @@ def test_structural_authoring_reports_detail_rounds_with_the_parent_stop_path(
     for step_id in expected:
         assert (
             f"detail-quality: step {step_id} round summary\n"
-            "Round: 1\nOpen findings: 0\nResolved: 1"
+            "Repair round: 1\nOpen findings: 0\nResolved: 1"
         ) in err
     assert err.count(f"Graceful stop: touch -- {shlex.quote(str(request.path))}") == len(expected)
     assert err.count("The request takes effect at the next safe point.") == len(expected)
@@ -7513,7 +7513,7 @@ def test_structural_stop_chooses_continuation_from_saved_state(
         assert (
             "detail-quality: step 1 round summary — no repair applied: "
             "graceful stop requested before quality scan\n"
-            "Round: 0\nOpen findings: unavailable\nResolved: unavailable"
+            "Repair round: 0\nOpen findings: unavailable\nResolved: unavailable"
         ) in captured.err
         assert (repo.root / saved.step_by_id(1).detail).is_file()
         assert "unfinished quality rounds" in captured.err

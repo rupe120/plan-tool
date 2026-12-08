@@ -9992,7 +9992,7 @@ class TestPassConformanceAndConceptualBar:
         assert outcome.audit_incomplete is False
         err = capsys.readouterr().err
         assert "without automatic edits · pre-apply drift detected" in err
-        assert "Round: 0\nOpen findings: 1 medium" in err
+        assert "Repair round: 0\nOpen findings: 1 medium" in err
         assert "Resolved: unavailable" in err
 
     def test_reuse_conformance_reads_coverage_input_not_live_budget_report(
@@ -10228,7 +10228,7 @@ class TestBarSteeringMidRun:
         assert outcome.audit_recs == audit_recs
         err = capsys.readouterr().err
         assert f"without automatic edits · {reason}" in err
-        assert "Round: 0\nOpen findings: 0" in err
+        assert "Repair round: 0\nOpen findings: 0" in err
         assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in err
         assert "Graceful stop: unavailable" in err
         assert ("Conceptual findings remain for session review." in err) is has_conceptual_blocker
@@ -10270,7 +10270,7 @@ class TestBarSteeringMidRun:
         assert outcome.iterations == 1
         err = capsys.readouterr().err
         assert err.count("completeness repair round summary") == 1
-        assert "Round: 1\nOpen findings: 1 nit, 1 info" in err
+        assert "Repair round: 1\nOpen findings: 1 nit, 1 info" in err
         assert "Resolved: 1\nNew: 1\nCarried over: 1" in err
         assert "iteration 1 done" not in err
         # A loop where no edit survived says so, whatever the round counter reads.
@@ -12466,7 +12466,7 @@ class TestRunGradeAuditPersistence:
         err = capsys.readouterr().err
         assert "completeness convergence loop (uncapped," in err
         assert re.findall(r"── iteration (.*?) ──", err) == list("123456")
-        assert "completeness repair round summary\nRound: 6\n" in err
+        assert "completeness repair round summary\nRepair round: 6\n" in err
         assert "consecutive completed rounds failed to reach a new lowest open-finding count" in err
         assert re.search(
             r"completeness-audit demo --iterate --max-stall-rounds 0 --max-iterations [1-9]\d*",
@@ -12780,8 +12780,10 @@ class TestAuditTrendFinalization:
         closing = audit.run(*flags, fresh=fresh).out.split("Completeness audit summary")[1]
         stage = "unavailable" if mode in {"reuse-no-stage", "no-revision"} else "bare"
         stage_count = "unavailable" if stage == "unavailable" else "1"
-        assert f"Audited stage: {stage} · Stage revisions: {stage_count}" in closing
-        assert f"Round: {'unavailable' if mode == 'no-revision' else '1'}" in closing
+        versions = "unavailable" if mode == "no-revision" else "1"
+        if stage_count != "unavailable":
+            versions += f" ({stage_count} at {stage} stage)"
+        assert f"Audited stage: {stage}\nPlan versions audited: {versions}\n" in closing
         if not fresh:
             assert len(audit.samples) == 1
             assert list(audit.reports.glob("*-completeness.json")) == [saved]
@@ -12812,7 +12814,7 @@ class TestAuditTrendFinalization:
         audit.path.write_text(audit.samples[0])
         replay = audit.run("--reuse-audit-id", saved_first.stem, fresh=False).out
         assert "Current" in replay.split("Completeness audit summary")[0]
-        assert "Round: 2" in replay.split("Completeness audit summary")[1]
+        assert "Plan versions audited: 2 (" in replay.split("Completeness audit summary")[1]
         assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in replay
         assert json.loads(saved_first.read_text()) == data
 
@@ -12946,8 +12948,7 @@ class TestAuditTrendFinalization:
             assert len(finals) == 2
             out = capsys.readouterr().out
         closing = out.split("Completeness audit summary")[1]
-        assert "Stage revisions: unavailable" in closing
-        assert "Round: unavailable" in closing
+        assert "Plan versions audited: unavailable\n" in closing
         assert "Resolved: unavailable" in closing
 
     @pytest.mark.parametrize("iterate", [(), ("--iterate",)])
@@ -13651,7 +13652,7 @@ class TestGracefulCompletenessStop:
         out = capsys.readouterr()
         payload = json.loads(out.out)
         assert "without automatic edits · stop_requested" in out.err
-        assert "Round: 0\nOpen findings: unavailable" in out.err
+        assert "Repair round: 0\nOpen findings: unavailable" in out.err
         assert "Resolved: unavailable" in out.err
         assert len(calls) == 1
         assert payload["stop_reason"] == "stop_requested"
@@ -13792,7 +13793,7 @@ class TestGracefulCompletenessStop:
             assert rc == 0 and len(calls) == 2
             assert payload["stop_reason"] == "stop_requested"
             assert out.err.count("completeness repair round summary") == 1
-            assert "Round: 1\nOpen findings: 1 medium" in out.err
+            assert "Repair round: 1\nOpen findings: 1 medium" in out.err
             assert f"Graceful stop: touch -- {self._request_path(repo)}" in out.err
             assert "Round edit 2." in path.read_text()
 

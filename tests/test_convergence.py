@@ -59,7 +59,7 @@ def test_round_summary_renders_known_facts_in_order(tmp_path):
         stop_path=stop.announced_path,
     )
     assert summary.splitlines() == [
-        "Round: 3",
+        "Repair round: 3",
         "Open findings: 1 critical, 2 high, 1 nit",
         "Resolved: 2",
         "New: 1",
