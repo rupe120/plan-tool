@@ -86,6 +86,7 @@ steps:
   - 2
   depends_on_notes:
     2: Provides the validated comparison shared by both routes.
+  detail: docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md
   description: Use the same comparison owner in resolve_reusable_audit and the post-authoring
     freshness check. These routes already have a current capture or a normalized tail
     result and compare revisions directly, so reuse those inputs and keep each route's
