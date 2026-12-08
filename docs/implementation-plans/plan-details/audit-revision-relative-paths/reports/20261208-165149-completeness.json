@@ -1,0 +1,170 @@
+{
+  "version": 4,
+  "plan_slug": "audit-revision-relative-paths",
+  "plan_path": "docs/implementation-plans/2-audit-revision-relative-paths.md",
+  "created_at": "2026-12-08T16:51:49Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "16ee65129a3e2b8f9884f15fa7ce4e30f7dd7a3b589ebf87b8f71844b0009909",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cdbfab23f4cf956ba5479794e17703a07ac89c173097f3da73d3ef4f3fa37198",
+    "DATA_CONTRACT.md": "8f4b481691969935ba990ed9d0cc211b6e97e6d27fe5985f165b3085faeed15a",
+    "plan_tool/cli/authoring.py": "4879d0570ed14e313fded4052d88a0d28d18e4cc0a020c7732d32c71b8c40c3c",
+    "plan_tool/cli/completeness_cmd.py": "fa222b43abab6a4966532028bd5ee5d12167087ea15dac884c4fe2457c804e86",
+    "plan_tool/completeness_report.py": "49407eea8235394846c3c234a6de9d10c97e1c7688ec4dcdfaf1b541b1746c6e",
+    "plan_tool/convergence_diagnosis.py": "1b13e44cbfdf123b0abe89e23a38a607391216ea01d6ab47e71cbbabb8826c1b",
+    "plan_tool/fingerprint.py": "f674bf60357e0f3dd889b670c51b8e0de85e83ceb0da4b5b88718c1b6f5c2976",
+    "plan_tool/review_persistence.py": "55a84082ba8c82a073839900e819ccebb6cdcbb74c093f4f8852857ea2b9356a",
+    "tests/cli/test_authoring_cmds.py": "51a63efd7af336fe4e21a738ad519f7aea686ac3a75d36ef375e74334eea80b1",
+    "tests/cli/test_completeness_cmd.py": "a22732fc37e62c2d2858982486f9fcf821672f1285b3ac1bea861276baf52040",
+    "tests/cli/test_data_contract_cmd.py": "d5ee9201f37313ca200139230297bb929cde2251e8015c04677ee9f6430191bb",
+    "tests/cli/test_gate_status_cmd.py": "a0da95c212dfb3dc89827797c0c5d63a842395bdc03156487812fed8bb958adf",
+    "tests/cli/test_review_cmds.py": "0743090dc71abc78fa5f6b7b31f85d7167700074bb77aac79f4d9b01a253e554",
+    "tests/test_completeness_report.py": "9e85a63204a37eceaa9bbf7ed52b3561f5429df1d66c8bab8c879915509d66ee",
+    "tests/test_convergence_diagnosis.py": "1967c1176d07a1231b74bb90189df3009b85a8bc5aa474410fd6e9bc3f3fa2d8",
+    "tests/test_fingerprint.py": "a93460f367bca37929863547245a474cb1998cd8ac0613123b0774ef03bd00d1",
+    "tests/test_review_persistence.py": "c1dbf2a4e4699a8a8b6874e8599124f8a7598e71c835f101f5abbb1b4b407e32"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/01-capture-same-plan-detail-files-two.md": "da2d444ee0ea929ef0115cde98c999993f00d44a82a587988d10a9766dadaa09",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/02-save-qualified-audit-old-absolute-paths.md": "c0263a4b066bc8e8c7309733a8f9c44f22358859f05e96dd3e615aa7ef12c6f8",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md": "28d7e1de272b08159df50f45ccb455d7d56000a5937ed6c24d7b4538eddf129d",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/04-use-shared-path-conversion-audit-round.md": "1db21c639d1899990bd9c1296b5db425e109dd09af7eb24992b1c6b0570fc128",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/05-use-shared-conversion-when-audit-trend.md": "058a3ef6c4f43b6c89332279dede7ffb491f084e744c7c433e036cd57cde0878",
+    "docs/implementation-plans/plan-details/audit-revision-relative-paths/06-document-landed-path-spelling-integrity.md": "9f7ba22e36bbb2ef6a2acd8162fe1aa87b031f4dd065648475afb2506dc310bb"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Audit Revision Relative Paths\n\n`audit-revision-relative-paths` \u00b7 generated 2026-12-08T16:51:48Z \u00b7 mode: iterate \u00b7 round 2 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `16ee65129a3e2b8f9884f15fa7ce4e30f7dd7a3b589ebf87b8f71844b0009909`\n- **Detail bundle digest:** `ff72dcddaaa0522bd0732a27537164e9fb0f09900fe14a243f68386599a8aca7`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 6 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.20\n- **Satellite ratio:** 0.17\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk audit-revision-relative-paths  # optional interactive review of the saved findings\n\n- MEDIUM `[cross-copy-audit-inputs]` [confidence: limited]: The cross-copy acceptance criterion leaves out audit inputs that can differ even when the plan and detail files match. `review_persistence.py:AuditInputSnapshot.capture` reads the source seed, confirmed project context, and sibling `creates:` paths, and `fingerprint.py:audit_input_revision` includes their digests. Acceptance criteria says \u201cA report saved in the old form reads as current from any copy with unchanged files,\u201d while Architecture says \u201cConversion changes path spelling only.\u201d Step 1 (`Capture the same plan and detail files in two repository folders\u2026`), step 2 (`Save a qualified audit with the old absolute paths\u2026`), step 3 (`Use the same comparison owner in resolve_reusable_audit\u2026`), and Testing leave room for a copied-repository proof that treats a changed optional input as compatible.\n  - Fix: Make Architecture\u2019s path-only rule explicit in the capture and freshness criteria, and verify that matching plan and detail files still yield stale evidence when a sampled optional input differs.\n- MEDIUM `[mixed-path-history-identity]` [confidence: limited]: History deduplication can leave an unchanged old-form and new-form pair split when a bundle contains both an internal detail and an unchanged external detail. Architecture says \u201cA detail file outside the repository keeps its absolute path,\u201d while step 4 (`Use the shared path conversion in _audit_round_key\u2026`) says \u201cretain the saved identity when a live reference is unavailable or a path cannot be matched,\u201d and step 5 (`Use the shared conversion when audit trend groups revisions\u2026`) says \u201cKeep unmatched historical paths distinct.\u201d `completeness_report.py:_audit_round_key` and `convergence_diagnosis.py:_audit_trend_revision` both key on the whole bundle digest, so keeping the entire saved identity when the external entry has no relative match leaves the internal entry\u2019s old spelling in the key and can inflate both counts.\n  - Fix: Clarify in Architecture, Testing, and steps 4 and 5 that an unchanged external entry keeps its absolute spelling while matching internal entries still convert, and verify that a mixed bundle counts once in both history views.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit audit-revision-relative-paths --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Audit Revision Relative Paths\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `16ee65129a3e2b8f9884f15fa7ce4e30f7dd7a3b589ebf87b8f71844b0009909`\n- **Detail bundle digest:** `ff72dcddaaa0522bd0732a27537164e9fb0f09900fe14a243f68386599a8aca7`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 6 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- Close the 2 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit audit-revision-relative-paths --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-47f67b55",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The cross-copy acceptance criterion leaves out audit inputs that can differ even when the plan and detail files match. `",
+      "body": "The cross-copy acceptance criterion leaves out audit inputs that can differ even when the plan and detail files match. `review_persistence.py:AuditInputSnapshot.capture` reads the source seed, confirmed project context, and sibling `creates:` paths, and `fingerprint.py:audit_input_revision` includes their digests. Acceptance criteria says \u201cA report saved in the old form reads as current from any copy with unchanged files,\u201d while Architecture says \u201cConversion changes path spelling only.\u201d Step 1 (`Capture the same plan and detail files in two repository folders\u2026`), step 2 (`Save a qualified audit with the old absolute paths\u2026`), step 3 (`Use the same comparison owner in resolve_reusable_audit\u2026`), and Testing leave room for a copied-repository proof that treats a changed optional input as compatible.",
+      "suggested_action": "Make Architecture\u2019s path-only rule explicit in the capture and freshness criteria, and verify that matching plan and detail files still yield stale evidence when a sampled optional input differs.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "cross-copy-audit-inputs",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-c7444685",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "History deduplication can leave an unchanged old-form and new-form pair split when a bundle contains both an internal de",
+      "body": "History deduplication can leave an unchanged old-form and new-form pair split when a bundle contains both an internal detail and an unchanged external detail. Architecture says \u201cA detail file outside the repository keeps its absolute path,\u201d while step 4 (`Use the shared path conversion in _audit_round_key\u2026`) says \u201cretain the saved identity when a live reference is unavailable or a path cannot be matched,\u201d and step 5 (`Use the shared conversion when audit trend groups revisions\u2026`) says \u201cKeep unmatched historical paths distinct.\u201d `completeness_report.py:_audit_round_key` and `convergence_diagnosis.py:_audit_trend_revision` both key on the whole bundle digest, so keeping the entire saved identity when the external entry has no relative match leaves the internal entry\u2019s old spelling in the key and can inflate both counts.",
+      "suggested_action": "Clarify in Architecture, Testing, and steps 4 and 5 that an unchanged external entry keeps its absolute spelling while matching internal entries still convert, and verify that a mixed bundle counts once in both history views.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "mixed-path-history-identity",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "16ee65129a3e2b8f9884f15fa7ce4e30f7dd7a3b589ebf87b8f71844b0009909",
+      "detail_bundle_digest": "ff72dcddaaa0522bd0732a27537164e9fb0f09900fe14a243f68386599a8aca7",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/01-capture-same-plan-detail-files-two.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/02-save-qualified-audit-old-absolute-paths.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/03-use-same-comparison-owner-resolve.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/04-use-shared-path-conversion-audit-round.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 5,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/05-use-shared-conversion-when-audit-trend.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 6,
+          "resolution": "canonical",
+          "path": "/Users/joshrusso/temp/plan-tool/plan-tool-clones/plan-tool-2/docs/implementation-plans/plan-details/audit-revision-relative-paths/06-document-landed-path-spelling-integrity.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "7cc1ed1cb6001cd2b9dba2049e903631bd1930f94e528d8e6e3b28b707b9be28",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 6,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.2,
+    "satellite_ratio": 0.16666666666666666,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
