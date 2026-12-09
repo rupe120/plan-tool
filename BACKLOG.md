@@ -350,9 +350,9 @@ priority*; the mission decides.
 **Current queue facts (checked 2026-12-09):**
 
 1. **`BUG_BACKLOG.md` has one `direct` + `ready` entry in `MINOR`, outside
-   the owner-tracked `ROADMAP` section** — on the board's Now lane. Four `plan` + `decision-needed` entries about
-   `create` publication locking form one arc and are decided together, not
-   picked singly. `plan-tool convergence` reporting `converging` for any series
+   the owner-tracked `ROADMAP` section** — on the board's Now lane. Four
+   `plan` + `decision-needed` entries about `create` publication locking form
+   one arc and are decided together, not picked singly. `plan-tool convergence` reporting `converging` for any series
    of three or more runs is `decision-needed` (architect tier). The seventh
    2026-12-01 `MINOR` entry, `review.fenced_spans`, is `decision-needed`. The
    stop-only-plans entry is `evidence-gated` (it did not reproduce on

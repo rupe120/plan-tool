@@ -1698,7 +1698,10 @@ def _record_step_failure_receipt(
     """Keep a failed step's final reply in a sidecar and log its receipt.
 
     Best-effort: a write failure warns and returns, because the receipt is
-    diagnostics and must never replace the step's real result.
+    diagnostics and must never replace the step's real result. Its fields are
+    length-bounded (``run_log._MAX_STRING_LEN_IN_PAYLOAD``), so a line-size
+    ``ValueError`` is not expected; any ``ValueError`` is an invariant failure
+    and propagates.
     """
     repo_root = getattr(run_logger, "repo_root", None)
     if run_logger is None or repo_root is None:
