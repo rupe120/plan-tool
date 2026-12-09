@@ -1542,15 +1542,26 @@ class TestPreflightBranchGuardUnowned:
         assert rec["checkout"] == "plan/feature"
         assert rec["create"] is None
 
+    @pytest.mark.parametrize(
+        "git_message",
+        [
+            "fatal: 'plan/feature' is already checked out at '/wt/feature'",  # git < 2.42
+            "fatal: 'plan/feature' is already used by worktree at '/wt/feature'",  # git >= 2.42
+        ],
+    )
     def test_guard_tier4_switch_branch_already_in_worktree_clean_message(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
+        git_message: str,
     ) -> None:
         # The expected branch is already checked out in a worktree (e.g. from
         # `worktree add`); git refuses. The guard must surface an actionable
-        # message pointing at the worktree, not exit on the raw fatal alone.
+        # message pointing at the worktree, not exit on the raw fatal alone — and
+        # it asks the worktree list, so a reworded git message cannot hide it.
+        from types import SimpleNamespace
+
         _patch_guard_env(
             monkeypatch,
             classification=self._unowned(),
@@ -1558,10 +1569,11 @@ class TestPreflightBranchGuardUnowned:
             expected="plan/feature",
             dirty=False,
             branch_present=True,
-            checkout=(
-                128,
-                "fatal: 'plan/feature' is already checked out at '/wt/feature'",
-            ),
+            checkout=(128, git_message),
+        )
+        monkeypatch.setattr(
+            run_cmd, "worktree_list",
+            lambda _root: [SimpleNamespace(branch="plan/feature", path=str(tmp_path))],
         )
         rc = _preflight_branch_guard(
             _guard_args(switch_branch=True),
@@ -1572,6 +1584,88 @@ class TestPreflightBranchGuardUnowned:
         err = capsys.readouterr().err
         assert "already checked out in another worktree" in err
         assert "plan-tool worktree remove feature" in err
+
+    def test_guard_tier4_switch_failure_without_a_worktree_surfaces_git_text(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # Carve-out: a refusal for any other reason keeps git's own text, even when
+        # that text happens to say "already checked out".
+        _patch_guard_env(
+            monkeypatch,
+            classification=self._unowned(),
+            current="random",
+            expected="plan/feature",
+            dirty=False,
+            branch_present=True,
+            checkout=(128, "fatal: 'plan/feature' is already checked out at '/x'"),
+        )
+        monkeypatch.setattr(run_cmd, "worktree_list", lambda _root: [])
+        rc = _preflight_branch_guard(
+            _guard_args(switch_branch=True), ctx=_ctx(tmp_path), plan_slug="feature",
+        )
+        assert rc == 2
+        err = capsys.readouterr().err
+        assert "another worktree" not in err
+        assert "already checked out at '/x'" in err
+
+    def test_guard_tier4_switch_failure_with_a_stale_worktree_entry_surfaces_git_text(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # Carve-out: a worktree entry whose directory is gone (never pruned) holds
+        # nothing, so the "run from that worktree" advice would be wrong.
+        from types import SimpleNamespace
+
+        _patch_guard_env(
+            monkeypatch,
+            classification=self._unowned(),
+            current="random",
+            expected="plan/feature",
+            dirty=False,
+            branch_present=True,
+            checkout=(128, "fatal: some other refusal"),
+        )
+        monkeypatch.setattr(
+            run_cmd, "worktree_list",
+            lambda _root: [SimpleNamespace(branch="plan/feature", path=str(tmp_path / "gone"))],
+        )
+        rc = _preflight_branch_guard(
+            _guard_args(switch_branch=True), ctx=_ctx(tmp_path), plan_slug="feature",
+        )
+        assert rc == 2
+        err = capsys.readouterr().err
+        assert "another worktree" not in err
+        assert "some other refusal" in err
+
+    def test_guard_tier4_switch_that_moved_head_proceeds_and_surfaces_the_hook_complaint(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # The primitive reports rc 0 with the hook's complaint when HEAD moved; the
+        # guard must proceed (not exit 2 with HEAD already on the branch) and say so.
+        _patch_guard_env(
+            monkeypatch,
+            classification=self._unowned(),
+            current="random",
+            expected="plan/feature",
+            dirty=False,
+            branch_present=True,
+            checkout=(0, "hook-complaint"),
+        )
+        rc = _preflight_branch_guard(
+            _guard_args(switch_branch=True), ctx=_ctx(tmp_path), plan_slug="feature",
+        )
+        captured = capsys.readouterr()
+        assert rc is None
+        assert "hook-complaint" in captured.err
+        assert "switched to branch 'plan/feature'" in captured.out
 
     def test_guard_tier4_switch_refuses_dirty(
         self,

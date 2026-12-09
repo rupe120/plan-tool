@@ -93,6 +93,7 @@ from plan_tool.cli.gitcommit import (
     checkout_existing_branch,
     create_and_checkout_branch,
     current_branch,
+    worktree_list,
 )
 # Re-exported under its historical name so ``run_cmd._working_tree_dirty``
 # stays the patch point the test suite monkeypatches (mirrors authoring.py).
@@ -417,7 +418,13 @@ def _preflight_branch_guard(
             rc, tail = create_and_checkout_branch(ctx.repo_root, expected)
             verb = "created and switched to"
         if rc != 0:
-            if "already checked out" in (tail or "").lower():
+            # Asked of the worktree list, not matched in git's message, which
+            # changed wording in 2.42 ("already used by worktree at").
+            # A stale entry (directory deleted, never pruned) holds nothing.
+            if any(
+                entry.branch == expected and Path(entry.path).exists()
+                for entry in worktree_list(ctx.repo_root)
+            ):
                 # The branch lives in a worktree (e.g. `worktree add` provisioned
                 # it); git refuses to check it out twice. Point the operator at
                 # the worktree instead of surfacing git's raw fatal.
@@ -430,6 +437,8 @@ def _preflight_branch_guard(
             else:
                 error(tail or f"failed to switch to branch '{expected}'.")
             return 2
+        if tail:  # HEAD moved, but a hook complained
+            warn(f"git reported while switching to '{expected}': {tail}")
         print(f"{verb} branch '{expected}' for plan '{plan_slug}'.")
         return None
 

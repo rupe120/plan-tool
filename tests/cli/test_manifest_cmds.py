@@ -675,7 +675,7 @@ class TestAttachBranch:
         monkeypatch.setattr(
             manifest_mod,
             "restore_branch",
-            lambda _root, name: restored_to.append(name) or f"restored branch {name}",
+            lambda _root, name, **_kw: restored_to.append(name) or f"restored branch {name}",
         )
         set_b = _Recorder()
         monkeypatch.setattr(manifest_mod, "set_binding", set_b)
@@ -686,6 +686,103 @@ class TestAttachBranch:
         assert not set_b.called
         assert restored_to == ["main"]
         assert "restored branch main\ncreate failed" in capsys.readouterr().err
+
+    def test_attach_rehome_binds_when_a_hook_complains_after_head_moved(
+        self, registered_plan, monkeypatch, capsys
+    ) -> None:
+        # The primitives report rc 0 with the hook's complaint when HEAD moved: the
+        # re-home binds the new branch (a "not created" report here would leave it
+        # unbound) and surfaces both complaints.
+        _enable_branch_awareness(monkeypatch)
+        monkeypatch.setattr(
+            manifest_mod, "branch_owner",
+            lambda *a, **k: BranchOwner(slug="other", kind=OWNER_CONVENTION),
+        )
+        monkeypatch.setattr(manifest_mod, "working_tree_dirty", lambda r: False)
+        monkeypatch.setattr(manifest_mod, "current_branch", lambda r: "main")
+        monkeypatch.setattr(
+            manifest_mod, "branch_exists", lambda r, name: name == "plan/other"
+        )
+        monkeypatch.setattr(
+            manifest_mod, "checkout_existing_branch", lambda r, name: (0, "first-hook")
+        )
+        monkeypatch.setattr(
+            manifest_mod, "create_and_checkout_branch", lambda r, name: (0, "second-hook")
+        )
+        set_b = _Recorder()
+        monkeypatch.setattr(manifest_mod, "set_binding", set_b)
+
+        rc = manifest_mod.cmd_attach_branch(
+            self._args(registered_plan, "demo", "plan/other", "-y")
+        )
+
+        assert rc == 0
+        assert set_b.called
+        err = capsys.readouterr().err
+        assert "first-hook" in err and "second-hook" in err
+
+    def test_attach_rehome_failure_still_shows_the_first_switch_hook_complaint(
+        self, registered_plan, monkeypatch, capsys
+    ) -> None:
+        _enable_branch_awareness(monkeypatch)
+        monkeypatch.setattr(
+            manifest_mod, "branch_owner",
+            lambda *a, **k: BranchOwner(slug="other", kind=OWNER_CONVENTION),
+        )
+        monkeypatch.setattr(manifest_mod, "working_tree_dirty", lambda r: False)
+        monkeypatch.setattr(manifest_mod, "current_branch", lambda r: "main")
+        monkeypatch.setattr(
+            manifest_mod, "branch_exists", lambda r, name: name == "plan/other"
+        )
+        monkeypatch.setattr(
+            manifest_mod, "checkout_existing_branch", lambda r, name: (0, "first-hook")
+        )
+        monkeypatch.setattr(
+            manifest_mod, "create_and_checkout_branch", lambda r, name: (1, "create failed")
+        )
+        monkeypatch.setattr(
+            manifest_mod, "restore_branch", lambda _r, _n, **_kw: "restored branch main"
+        )
+        monkeypatch.setattr(manifest_mod, "set_binding", _Recorder())
+
+        rc = manifest_mod.cmd_attach_branch(
+            self._args(registered_plan, "demo", "plan/other", "-y")
+        )
+
+        assert rc == 2
+        err = capsys.readouterr().err
+        assert "first-hook" in err and "create failed" in err
+
+    def test_attach_rehome_failure_from_a_detached_head_names_the_start_commit(
+        self, registered_plan, monkeypatch, capsys
+    ) -> None:
+        _enable_branch_awareness(monkeypatch)
+        monkeypatch.setattr(
+            manifest_mod, "branch_owner",
+            lambda *a, **k: BranchOwner(slug="other", kind=OWNER_CONVENTION),
+        )
+        monkeypatch.setattr(manifest_mod, "working_tree_dirty", lambda r: False)
+        monkeypatch.setattr(manifest_mod, "current_branch", lambda r: None)
+        monkeypatch.setattr(manifest_mod, "head_commit", lambda r: "abc123def4567890" * 2 + "abcd")
+        monkeypatch.setattr(manifest_mod, "branch_exists", lambda r, name: False)
+        monkeypatch.setattr(
+            manifest_mod, "create_and_checkout_branch", lambda r, name: (1, "create failed")
+        )
+        seen = {}
+
+        def fake_restore(_root, name, *, start_commit=None):
+            seen["start_commit"] = start_commit
+            return "no starting branch to restore"
+
+        monkeypatch.setattr(manifest_mod, "restore_branch", fake_restore)
+        monkeypatch.setattr(manifest_mod, "set_binding", _Recorder())
+
+        rc = manifest_mod.cmd_attach_branch(
+            self._args(registered_plan, "demo", "plan/other", "-y")
+        )
+
+        assert rc == 2
+        assert seen["start_commit"].startswith("abc123def456")
 
     def test_attach_remote_only_collision_warns_and_binds(
         self, registered_plan, monkeypatch, capsys

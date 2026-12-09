@@ -606,17 +606,38 @@ def remote_collisions(
     return sorted(set(collected))
 
 
+def _switch_outcome(
+    repo_root: Path, name: str, before: "str | None", proc: "subprocess.CompletedProcess[str]"
+) -> "tuple[int, str]":
+    """``(rc, tail)`` decided by where HEAD ended up, not by git's exit code.
+
+    A failing ``post-checkout`` hook exits non-zero after HEAD already moved, so a
+    non-zero exit with HEAD newly on ``name`` reads as success (``rc`` 0) and the
+    complaint stays in ``tail`` for the caller to surface. A switch that left HEAD
+    where it started keeps git's exit code.
+    """
+    tail = proc.stderr.strip()
+    if proc.returncode == 0:
+        return 0, ""  # a clean exit keeps no tail: stderr noise is not a failure
+    if before != name and current_branch(repo_root) == name:
+        return 0, tail or f"git exit {proc.returncode}"  # a silent hook still says why
+    return proc.returncode, tail
+
+
 def create_and_checkout_branch(repo_root: Path, name: str) -> "tuple[int, str]":
     """Create branch ``name`` and switch to it (``git switch -c``).
 
-    Returns ``(rc, stderr-tail)`` and never raises. ``switch -c`` fails when
-    the branch already exists (correct for the create-at-attach path) and
-    refuses to clobber uncommitted work absent ``--discard-changes``/``--merge``
-    (neither passed). ``--quiet`` drops the "Switched to" feedback so a clean
-    success yields an empty tail; real errors still surface. Stays policy-free:
-    the clean-tree precondition is the caller's, so both attach-branch and the
-    create-gate reuse this primitive.
+    Returns ``(rc, stderr-tail)`` and never raises; ``rc`` is 0 exactly when HEAD
+    ended on ``name``, and a non-empty tail with ``rc`` 0 means a failing hook
+    complained after HEAD moved. ``switch -c`` fails when the branch already
+    exists (correct for the create-at-attach path) and refuses to clobber
+    uncommitted work absent ``--discard-changes``/``--merge`` (neither passed).
+    ``--quiet`` drops the "Switched to" feedback so a clean success yields an
+    empty tail; real errors still surface. Stays policy-free: the clean-tree
+    precondition is the caller's, so both attach-branch and the create-gate
+    reuse this primitive.
     """
+    before = current_branch(repo_root)
     proc = subprocess.run(
         ["git", "switch", "--quiet", "-c", name],
         cwd=repo_root,
@@ -624,7 +645,7 @@ def create_and_checkout_branch(repo_root: Path, name: str) -> "tuple[int, str]":
         capture_output=True,
         text=True,
     )
-    return proc.returncode, proc.stderr.strip()
+    return _switch_outcome(repo_root, name, before, proc)
 
 
 def checkout_existing_branch(repo_root: Path, name: str) -> "tuple[int, str]":
@@ -632,11 +653,14 @@ def checkout_existing_branch(repo_root: Path, name: str) -> "tuple[int, str]":
 
     Git replaces an ignored file by default when the target branch tracks that
     path; ``--no-overwrite-ignore`` makes it refuse instead.
-    Returns ``(rc, stderr-tail)`` and never raises. The switch verb, distinct
+    Returns ``(rc, stderr-tail)`` and never raises; ``rc`` is 0 exactly when HEAD
+    ended on ``name``, and a non-empty tail with ``rc`` 0 means a failing hook
+    complained after HEAD moved. The switch verb, distinct
     from ``create_and_checkout_branch``'s create verb: the bound branch already
     exists when the run guard wants to switch to it, so ``switch -c`` would
     error "branch already exists".
     """
+    before = current_branch(repo_root)
     proc = subprocess.run(
         ["git", "switch", "--quiet", "--no-overwrite-ignore", name],
         cwd=repo_root,
@@ -644,27 +668,44 @@ def checkout_existing_branch(repo_root: Path, name: str) -> "tuple[int, str]":
         capture_output=True,
         text=True,
     )
-    return proc.returncode, proc.stderr.strip()
+    return _switch_outcome(repo_root, name, before, proc)
 
 
-def restore_branch(repo_root: Path, name: "str | None") -> str:
+def head_commit(repo_root: Path) -> "str | None":
+    """The full commit id HEAD points at, or ``None`` when undeterminable."""
+    proc = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", "HEAD"],
+        cwd=repo_root,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
+    return proc.stdout.strip() or None if proc.returncode == 0 else None
+
+
+def restore_branch(
+    repo_root: Path, name: "str | None", *, start_commit: "str | None" = None
+) -> str:
     """Best-effort return to ``name``; the phrase says where HEAD ended up.
 
     Git's own output goes last, so a multi-line refusal never splits a sentence.
+    ``start_commit`` is the commit HEAD sat on when it started detached (``name``
+    is ``None``); it is named so the developer can return to it by hand.
     """
     here = current_branch(repo_root)
     if name is None:
+        started = f" at {start_commit[:12]}" if start_commit else ""
         return (
-            "no starting branch to restore (HEAD was detached); "
+            f"no starting branch to restore (HEAD was detached{started}); "
             f"now on {here or 'a detached HEAD'}"
         )
     if here == name:
         return f"still on branch {name}"
     rc, tail = checkout_existing_branch(repo_root, name)
-    tail = tail or f"git exit {rc}"  # a silent hook still says why
     now = current_branch(repo_root)
-    if now == name:  # a failing post-checkout hook exits non-zero after HEAD moved
-        return f"restored branch {name}" + (f" (git reported: {tail})" if rc else "")
+    if now == name:  # a failing post-checkout hook leaves its complaint in the tail
+        return f"restored branch {name}" + (f" (git reported: {tail})" if tail else "")
+    tail = tail or f"git exit {rc}"  # a silent refusal still says why
     return f"could not restore branch {name}; now on {now or 'a detached HEAD'}: {tail}"
 
 

@@ -4221,6 +4221,40 @@ class TestCreateBranchCollisionGate:
         prefixes = branch_prefixes(tmp_path)
         assert expected_branch(tmp_path, "demo", prefixes) == "plan/demo-2"
 
+    def test_a_failing_post_checkout_hook_does_not_hide_the_created_branch(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # A failing post-checkout hook exits non-zero after HEAD already moved, so
+        # the gate decides by where HEAD ended up: the disambiguated branch exists
+        # and is bound (otherwise a later create would pick -3 and never name it).
+        import subprocess
+
+        from plan_tool.branch_ownership import expected_branch
+        from plan_tool.project_config import branch_prefixes
+
+        base = _branch_aware_repo(tmp_path)
+        monkeypatch.setenv("PLAN_TOOL_DEFAULT_BRANCH", base)
+        _make_branch(tmp_path, "plan/demo")
+        subprocess.run(
+            ["git", "switch", "--quiet", "-c", "work"],
+            cwd=tmp_path, check=True, capture_output=True,
+        )
+        hook = tmp_path / ".git" / "hooks" / "post-checkout"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho hook-complaint >&2\nexit 1\n")
+        hook.chmod(0o755)
+
+        rc = self._gate(
+            args=self._args(yes=True), repo_root=tmp_path, slug="demo",
+            registered_slugs=set(),
+        )
+
+        assert rc is None
+        assert _checked_out_branch(tmp_path) == "plan/demo-2"
+        assert expected_branch(tmp_path, "demo", branch_prefixes(tmp_path)) == "plan/demo-2"
+        assert "hook-complaint" in capsys.readouterr().err  # surfaced, not swallowed
+
     def test_disambiguation_skips_taken_suffixes(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
