@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-08 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 4 — Report completeness repair rounds with the shared summary
 
 <!-- plan-tool:detail-format-version: 1 -->
