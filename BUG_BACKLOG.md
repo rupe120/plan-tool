@@ -736,19 +736,6 @@ Durable re-open conditions for retired items are recorded in
 - **Scope for follow-up:** list the `_split_target_bodies` result in the preview.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
-### Some review-walk dispatches mark a finding by the wrong outcome
-
-- **Symptom:** three cases found by code review, read from the code. A nested
-  detail-reconcile walk shares `WalkState`, so the outer finding is marked by the
-  last sub-finding's `apply_skip` / `apply_failed`. Failed or no-op `detail` and
-  `detail-reconcile` dispatches (`review_actions.py`), including the non-TTY "NOT
-  applied" branch, set neither flag and are recorded `applied`. A
-  `BLOCKED-STRUCTURAL` split that did land would be recorded `not-applied` (no
-  CLI caller passes `allow_split` today).
-- **Scope for follow-up:** set the flags from what actually landed on each branch,
-  and test each against the recorded annotation.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
@@ -1103,6 +1090,22 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** direct if the prompt remains. Check whether the no-prompt
   contract in iteration part 04 removes the route before taking a separate fix.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced
+
+### A detail-reconcile sub-walk that was quit or fully skipped still records its outer finding as applied
+
+- **Files:** `plan_tool/cli/review_actions.py` (`_dispatch_detail_reconcile`,
+  `_clear_sub_walk_marks`), `plan_tool/cli/reconcile.py`
+  (`_walk_with_reconcile_phase`), `tests/cli/test_review_actions.py`.
+- **Symptom:** found by code review, read from the code. The nested walk's result
+  (quit early, every sub-finding skipped or failed) is dropped, so the finding that
+  dispatched it is recorded `applied` and the next walk pre-skips it. The saved
+  sub-report still holds the open findings and resumes with `reconcile-plan-walk`.
+  A `detail` dispatch skipped with `already exists` is likewise recorded `skip`
+  though the desired end state holds.
+- **Scope for follow-up:** decide whether the outer finding should follow the
+  sub-walk's outcome (quit or nothing applied reads `skip`) and whether an
+  already-present detail reads resolved; then pin the choice in both dispatches.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 
 ## ROADMAP
 

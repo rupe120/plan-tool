@@ -610,9 +610,9 @@ class TestStructuralEscalation:
         rec = _structural_rec(step_id=4)
         result = action(rec)
         assert "applied a 2-step split at step 4" in result
-        # apply_skip True (pre-set by the BLOCKED-STRUCTURAL arm); no halt, no
+        # A landed split leaves apply_skip False (recorded "applied"); no halt, no
         # recorded id (escalation never records), apply_failed untouched.
-        _assert_walk_state(state, apply_skip=True)
+        _assert_walk_state(state, apply_skip=False)
         assert rec.id not in state.applied_structural_finding_ids
 
     def test_escalation_applied_without_reconcile_guard_does_not_refresh(
@@ -630,7 +630,7 @@ class TestStructuralEscalation:
         action = self._build(tmp_path, monkeypatch, state=state)  # no guard
         result = action(_structural_rec(step_id=4))
         assert "applied a 2-step split at step 4" in result
-        _assert_walk_state(state, apply_skip=True)
+        _assert_walk_state(state, apply_skip=False)
 
     def test_escalation_non_applied_outcomes_full_walk_state(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -918,12 +918,11 @@ class TestSplitEscalationDispatch:
         result = action(_structural_rec(step_id=4))
         assert state.halt_requested is False
         assert state.halt_apply_landed is False
-        # The arm pre-set apply_skip=True before delegating and the applied
-        # branch never resets it — so this route records ``skip``, the opposite
-        # disposition from the halt_on_applied=True router. Step 2's kernel may
-        # only ever SET apply_skip True, never reset it to False on a resolved
-        # outcome, or it would silently flip this route skip→applied.
-        assert state.apply_skip is True
+        # A split that landed is recorded "applied", like the granularity-split
+        # router: "skip" would re-offer a finding whose step was just split and
+        # renumbered. The arm no longer pre-sets apply_skip; the kernel sets it
+        # only for outcomes that did not split (pinned by the non-applied test).
+        assert state.apply_skip is False
         assert "applied a 2-step split at step 4" in result
 
 
@@ -1301,6 +1300,208 @@ class TestCarriedFindingsForwarding:
         )
         action(rec)
         assert captured["carried_findings"] is sentinel
+
+
+class TestDispatchOutcomeMarks:
+    """Each ``detail`` / ``detail-reconcile`` dispatch marks the walk state from
+    what landed: an attempt that errored is ``failed`` (re-prompted), one that
+    wrote nothing is ``skip``, and only a real write is left to read ``applied``."""
+
+    def _action(self, tmp_path: Path, state: WalkState):
+        ctx = PlanToolContext(repo_root=tmp_path, plans_dir=None, entries=[])
+        return _build_review_action_fn(
+            ctx=ctx, plan_path=tmp_path / "demo.md", plan_name="demo", state=state,
+        )
+
+    @staticmethod
+    def _rec(kind: str):
+        flag = " --reconcile" if kind == "reconcile" else ""
+        return Recommendation(
+            id="x-1", source="detail-reconcile", severity="high", step_id=3,
+            title="t", body="b",
+            suggested_action=f"plan-tool detail demo{flag} --step 3",
+        )
+
+    def test_a_detail_error_records_failed(self, tmp_path, monkeypatch) -> None:
+        from plan_tool import detail
+
+        def boom(*_a, **_k):
+            raise detail.DetailError("no body")
+
+        monkeypatch.setattr(detail, "generate_detail", boom)
+        state = WalkState()
+        self._action(tmp_path, state)(self._rec("detail"))
+        assert (state.apply_failed, state.apply_skip) == (True, False)
+
+    def test_a_detail_with_no_result_records_failed(self, tmp_path, monkeypatch) -> None:
+        from plan_tool import detail
+
+        monkeypatch.setattr(detail, "generate_detail", lambda *a, **k: [])
+        state = WalkState()
+        self._action(tmp_path, state)(self._rec("detail"))
+        assert (state.apply_failed, state.apply_skip) == (True, False)
+
+    def test_a_skipped_detail_records_skip_not_applied(self, tmp_path, monkeypatch) -> None:
+        from plan_tool import detail
+
+        result = SimpleNamespace(written=False, skipped_reason="already exists")
+        monkeypatch.setattr(detail, "generate_detail", lambda *a, **k: [result])
+        state = WalkState()
+        self._action(tmp_path, state)(self._rec("detail"))
+        assert (state.apply_failed, state.apply_skip) == (False, True)
+
+    def test_a_written_detail_leaves_the_state_clean_so_it_reads_applied(
+        self, tmp_path, monkeypatch,
+    ) -> None:
+        from plan_tool import detail
+
+        result = SimpleNamespace(
+            written=True, skipped_reason=None, output_path=tmp_path / "03-x.md",
+        )
+        monkeypatch.setattr(detail, "generate_detail", lambda *a, **k: [result])
+        state = WalkState()
+        self._action(tmp_path, state)(self._rec("detail"))
+        assert (state.apply_failed, state.apply_skip) == (False, False)
+
+    @pytest.mark.parametrize("failure", ["launcher-error", "nonzero-exit"])
+    def test_a_failed_detail_reconcile_call_records_failed(
+        self, tmp_path, monkeypatch, failure,
+    ) -> None:
+        from plan_tool import launcher
+
+        def fake_run_step(*_a, **_k):
+            if failure == "launcher-error":
+                raise launcher.LauncherError("spawn failed")
+            return SimpleNamespace(exit_code=2, stdout="")
+
+        monkeypatch.setattr(launcher, "run_step", fake_run_step)
+        state = WalkState()
+        self._action(tmp_path, state)(self._rec("reconcile"))
+        assert (state.apply_failed, state.apply_skip) == (True, False)
+
+    def test_detail_reconcile_findings_saved_but_not_walked_record_skip(
+        self, tmp_path, monkeypatch,
+    ) -> None:
+        import plan_tool.cli.review_actions as ra
+        from plan_tool import launcher
+
+        monkeypatch.setattr(
+            launcher, "run_step", lambda *a, **k: SimpleNamespace(exit_code=0, stdout=""),
+        )
+        monkeypatch.setattr(
+            ra, "parse_plan", lambda *_a, **_k: None,
+        )
+        monkeypatch.setattr(ra, "compute_plan_fingerprint", lambda *_a, **_k: "fp")
+        monkeypatch.setattr(ra, "compute_code_fingerprint", lambda *_a, **_k: "cfp")
+        monkeypatch.setattr(ra, "stamp_target_signatures", lambda _p, recs: recs)
+        monkeypatch.setattr(
+            ra, "save_review", lambda **_k: tmp_path / "saved.json",
+        )
+        one = Recommendation(
+            id="sub-1", source="detail-reconcile", severity="high", step_id=3,
+            title="t", body="b",
+        )
+        import plan_tool.review as review
+
+        monkeypatch.setattr(
+            review, "extract_reconcile_recommendations", lambda *_a, **_k: [one],
+        )
+        state = WalkState()
+        result = self._action(tmp_path, state)(self._rec("reconcile"))
+        assert "NOT applied" in result
+        assert (state.apply_failed, state.apply_skip) == (False, True)
+
+    @pytest.mark.parametrize("sub_mark", ["apply_skip", "apply_failed"])
+    def test_a_sub_walks_last_mark_does_not_decide_the_outer_finding(
+        self, tmp_path, monkeypatch, sub_mark,
+    ) -> None:
+        # The nested walk shares WalkState; its last sub-finding's mark belongs to
+        # that sub-finding's own annotation, so the outer finding must not inherit it.
+        from plan_tool.cli import reconcile
+
+        saved = SimpleNamespace(recommendations=[SimpleNamespace(id="r1")])
+        monkeypatch.setattr(
+            reconcile, "_find_saved_detail_reconcile_for_step",
+            lambda *a, **k: (tmp_path / "saved.json", saved),
+        )
+
+        def sub_walk(_saved, _action, walk_state, **_k):
+            setattr(walk_state, sub_mark, True)
+
+        monkeypatch.setattr(reconcile, "_walk_with_reconcile_phase", sub_walk)
+        state = WalkState(yes_to_all=True)
+        self._action(tmp_path, state)(self._rec("reconcile"))
+        assert (state.apply_failed, state.apply_skip) == (False, False)
+
+    def _stub_fresh_reconcile(self, tmp_path, monkeypatch, recs):
+        import plan_tool.cli.review_actions as ra
+        import plan_tool.review as review
+        from plan_tool import launcher
+
+        monkeypatch.setattr(
+            launcher, "run_step", lambda *a, **k: SimpleNamespace(exit_code=0, stdout=""),
+        )
+        monkeypatch.setattr(ra, "parse_plan", lambda *_a, **_k: None)
+        monkeypatch.setattr(ra, "compute_plan_fingerprint", lambda *_a, **_k: "fp")
+        monkeypatch.setattr(ra, "compute_code_fingerprint", lambda *_a, **_k: "cfp")
+        monkeypatch.setattr(ra, "stamp_target_signatures", lambda _p, r: r)
+        monkeypatch.setattr(ra, "save_review", lambda **_k: tmp_path / "saved.json")
+        monkeypatch.setattr(
+            review, "extract_reconcile_recommendations", lambda *_a, **_k: recs,
+        )
+
+    def test_a_fresh_reconcile_with_zero_recommendations_is_not_marked(
+        self, tmp_path, monkeypatch,
+    ) -> None:
+        # Carve-out on the fresh-run path, beside the reused-saved one below.
+        self._stub_fresh_reconcile(tmp_path, monkeypatch, [])
+        state = WalkState()
+        result = self._action(tmp_path, state)(self._rec("reconcile"))
+        assert "produced 0 recommendations" in result
+        assert (state.apply_failed, state.apply_skip) == (False, False)
+
+    @pytest.mark.parametrize("sub_mark", ["apply_skip", "apply_failed"])
+    def test_a_fresh_sub_walks_last_mark_does_not_decide_the_outer_finding(
+        self, tmp_path, monkeypatch, sub_mark,
+    ) -> None:
+        # The fresh-run branch clears the shared marks after its own nested walk,
+        # separately from the reused-saved branch.
+        import sys
+
+        import plan_tool.cli.review_actions as ra
+        from plan_tool.cli import reconcile
+
+        one = Recommendation(
+            id="sub-1", source="detail-reconcile", severity="high", step_id=3,
+            title="t", body="b",
+        )
+        self._stub_fresh_reconcile(tmp_path, monkeypatch, [one])
+        monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+        monkeypatch.setattr(ra, "load_review", lambda _p: SimpleNamespace(recommendations=[one]))
+
+        def sub_walk(_loaded, _action, walk_state, **_k):
+            setattr(walk_state, sub_mark, True)
+
+        monkeypatch.setattr(reconcile, "_walk_with_reconcile_phase", sub_walk)
+        state = WalkState()
+        self._action(tmp_path, state)(self._rec("reconcile"))
+        assert (state.apply_failed, state.apply_skip) == (False, False)
+
+    def test_a_saved_reconcile_with_zero_recommendations_is_not_marked(
+        self, tmp_path, monkeypatch,
+    ) -> None:
+        # Carve-out: a clean audit found nothing to apply, so the finding that asked
+        # for it is resolved, not failed or skipped.
+        from plan_tool.cli import reconcile
+
+        saved = SimpleNamespace(recommendations=[])
+        monkeypatch.setattr(
+            reconcile, "_find_saved_detail_reconcile_for_step",
+            lambda *a, **k: (tmp_path / "saved.json", saved),
+        )
+        state = WalkState(yes_to_all=True)
+        self._action(tmp_path, state)(self._rec("reconcile"))
+        assert (state.apply_failed, state.apply_skip) == (False, False)
 
 
 # ---------------------------------------------------------------------------

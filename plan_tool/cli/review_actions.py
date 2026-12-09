@@ -241,6 +241,13 @@ def _build_review_action_fn(
         recomputed = compute_target_signature(plan, target_ids)
         return recomputed != rec.target_signature
 
+    def _clear_sub_walk_marks() -> None:
+        # The nested walk shares ``state`` and each sub-finding leaves its own
+        # skip/failed mark behind; those belong to the sub-findings' annotations,
+        # not to the outer finding that dispatched the walk.
+        state.apply_skip = False
+        state.apply_failed = False
+
     def _dispatch_detail_reconcile(step_id: int) -> str:
         # The reconcile reuse helpers live in the upper leaf
         # ``plan_tool.cli.reconcile``; resolve them lazily here at
@@ -293,6 +300,7 @@ def _build_review_action_fn(
                         run_logger=run_logger,
                         step_id=step_id,
                     )
+                    _clear_sub_walk_marks()
                     return (
                         f"← returning to review walk for plan "
                         f"{plan_name!r} (used saved detail-reconcile)"
@@ -309,8 +317,10 @@ def _build_review_action_fn(
                 run_logger=run_logger,
             )
         except LauncherError as exc:
+            state.apply_failed = True
             return f"detail-reconcile launcher error: {exc}"
         if sub_result.exit_code != 0:
+            state.apply_failed = True
             return f"detail-reconcile exited with code {sub_result.exit_code}"
 
         sub_recs = extract_reconcile_recommendations(
@@ -347,6 +357,8 @@ def _build_review_action_fn(
             plan=sub_plan,
         )
         if not sub_recs:
+            # Deliberately not marked skip or failed: the audit ran and found
+            # nothing to apply, so the finding that asked for it is resolved.
             return (
                 f"detail-reconcile on step {step_id} produced 0 "
                 f"recommendations (saved to {sub_saved_path})"
@@ -360,6 +372,7 @@ def _build_review_action_fn(
             resume = with_invocation_flags(
                 f"plan-tool reconcile-plan-walk {plan_name} --id {sub_saved_path.stem}"
             )
+            state.apply_skip = True  # saved, not applied: record skip, not applied
             warn(
                 f"detail-reconcile on step {step_id} saved "
                 f"{len(sub_recs)} finding(s) to {sub_saved_path} but the "
@@ -392,6 +405,7 @@ def _build_review_action_fn(
             run_logger=run_logger,
             step_id=step_id,
         )
+        _clear_sub_walk_marks()
         return f"← returning to review walk for plan {plan_name!r}"
 
     def _dispatch_detail(step_id: int, *, force: bool) -> str:
@@ -412,8 +426,10 @@ def _build_review_action_fn(
                 run_logger=run_logger,
             )
         except _DetailError as exc:
+            state.apply_failed = True
             return f"detail error: {exc}"
         if not results:
+            state.apply_failed = True
             return f"detail produced no result for step {step_id}"
         result = results[0]
         if result.written:
@@ -425,6 +441,7 @@ def _build_review_action_fn(
                 rel = str(result.output_path)
             return f"wrote detail for step {step_id} to {rel}"
         reason = result.skipped_reason or "no reason recorded"
+        state.apply_skip = True  # nothing was written, so not "applied"
         return f"detail for step {step_id} skipped: {reason}"
 
     def _dispatch_apply_finding(rec) -> str:
@@ -657,7 +674,8 @@ def _build_review_action_fn(
                 # and report the wrong message.
                 _revert_snapshot(result.pre_snapshot)
                 phase_outcome = "reverted"
-                state.apply_skip = True
+                # No ``apply_skip`` here: the escalation marks every outcome that
+                # did not split, and a split that landed must stay "applied".
                 return _dispatch_structural_escalation(rec)
 
             if result.verdict in ("BLOCKED", "NOT-APPLICABLE"):
