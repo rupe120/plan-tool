@@ -52,7 +52,6 @@ the orchestrator and passed in, keeping this a pure leaf.
 
 from __future__ import annotations
 
-import collections
 import dataclasses as dc
 import json
 import re
@@ -2495,7 +2494,7 @@ def _run_iterate_convergence_loop(
                     from plan_tool.review import partition_findings_for_triage
                     from plan_tool.completeness_report import (
                         DETAIL_LEVEL_FINDING_SOURCES,
-                        deferred_kind,
+                        deferred_breakdown,
                     )
 
                     bare_detail_level: list = []
@@ -2528,14 +2527,9 @@ def _run_iterate_convergence_loop(
                             _r.id, (CARRIED_RESOLUTION_SKIPPED, "deferred")
                         )
                     if open_deferred:
-                        # A Counter reads 0 for a kind with no findings (or a kind
-                        # added later), so the tally can never raise.
-                        _kc = collections.Counter(deferred_kind(_r) for _r in open_deferred)
                         print(
                             f"plan-tool: deferring {len(open_deferred)} finding(s) "
-                            f"({_kc['concept-link']} missing-concept-link, "
-                            f"{_kc['diagnostic']} structural-diagnostic, "
-                            f"{_kc['info']} info, {_kc['triage']} low-payoff) "
+                            f"({deferred_breakdown(open_deferred)}) "
                             f"— see the completeness report for the full list + "
                             f"why each was deferred",
                             file=sys.stderr,
