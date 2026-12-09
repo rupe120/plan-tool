@@ -6068,6 +6068,8 @@ class SplitResult:
     renumber: list[tuple[int, int]] = field(default_factory=list)
     new_plan: list[tuple[int, str, list[int]]] = field(default_factory=list)
     stopped_before_publication: bool = False
+    # Preview only: the detail bodies a real run would move to ``archive/``.
+    archived_bodies: list[Path] = field(default_factory=list)
 
 
 def split_step(
@@ -6205,6 +6207,9 @@ def split_step(
             dry_run=True,
             renumber=_split_renumber_map(plan.steps, target_id, len(replacements)),
             new_plan=[(s.id, s.title, list(s.depends_on)) for s in new_steps],
+            archived_bodies=_split_target_bodies(
+                plan_path, plan, new_steps, target, repo_root
+            ),
         )
 
     if author_details and batch_stop is not None and batch_stop.observe():
@@ -6479,6 +6484,8 @@ class MergeResult:
     renumber: list[tuple[int, int]] = field(default_factory=list)
     new_plan: list[tuple[int, str, list[int]]] = field(default_factory=list)
     stopped_before_publication: bool = False
+    # Preview only: the existing folded-member bodies a real run would archive.
+    archived_bodies: list[Path] = field(default_factory=list)
 
 
 # Dominant-type / -complexity precedence for the folded set (higher wins).
@@ -6718,6 +6725,13 @@ def merge_steps(
             dry_run=True,
             renumber=renumber,
             new_plan=[(s.id, s.title, list(s.depends_on)) for s in new_steps],
+            archived_bodies=list(dict.fromkeys([
+                *_split_target_bodies(plan_path, plan, new_steps, survivor_step, repo_root),
+                *(
+                    repo_root / step.detail for step in member_steps
+                    if step.detail and (repo_root / step.detail).is_file()
+                ),
+            ])),
         )
 
     # Real run. No confirmation here — step 3's ``cmd_merge`` owns the TTY

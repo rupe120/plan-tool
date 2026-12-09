@@ -17692,6 +17692,67 @@ def test_a_merge_refuses_when_the_adoptable_body_cannot_be_archived(tmp_path: Pa
     assert (folder / "02-build-core.md").is_file()
 
 
+def test_a_merge_dry_run_names_the_bodies_a_real_run_would_archive(tmp_path: Path) -> None:
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    before = plan_path.read_bytes()
+
+    result = merge_steps(
+        plan_path, merge_ids=[2, 3], repo_root=tmp_path,
+        author_details=False, dry_run=True,
+    )
+
+    assert result.archived_bodies == [folder / "02-build-core.md"]
+    assert plan_path.read_bytes() == before
+    assert (folder / "02-build-core.md").is_file()  # a preview moves nothing
+
+
+def test_a_merge_dry_run_with_no_detail_bodies_lists_none(tmp_path: Path) -> None:
+    plan_path = _build_merge_plan(tmp_path)
+
+    result = merge_steps(
+        plan_path, merge_ids=[2, 3], repo_root=tmp_path,
+        author_details=False, dry_run=True,
+    )
+
+    assert result.archived_bodies == []
+
+
+def test_a_split_dry_run_names_the_target_body_a_real_run_would_archive(
+    tmp_path: Path,
+) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    before = plan_path.read_bytes()
+
+    result = split_step(
+        plan_path, target_id=2, new_titles=["Core", "Integration"],
+        repo_root=tmp_path, author_details=False, dry_run=True,
+    )
+
+    assert result.archived_bodies == [folder / "02-build-core.md"]
+    assert plan_path.read_bytes() == before
+    assert (folder / "02-build-core.md").is_file()
+
+
+def test_a_split_dry_run_omits_a_body_another_step_still_names(tmp_path: Path) -> None:
+    # Carve-out: a shared body stays with its other step, so the real run does
+    # not archive it and the preview must not claim it will.
+    from plan_tool.detail import split_step
+
+    plan_path, _folder = _merge_plan_with_member_body(tmp_path, "shared\n")
+    update_step_detail_field(plan_path, 1, "plan-details/merge/02-build-core.md")
+
+    result = split_step(
+        plan_path, target_id=2, new_titles=["Core", "Integration"],
+        repo_root=tmp_path, author_details=False, dry_run=True,
+    )
+
+    assert result.archived_bodies == []
+
+
 def test_a_merge_refuses_when_another_step_names_the_survivors_detail_path(
     tmp_path: Path,
 ) -> None:
