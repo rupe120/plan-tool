@@ -17753,6 +17753,51 @@ def test_a_split_dry_run_omits_a_body_another_step_still_names(tmp_path: Path) -
     assert result.archived_bodies == []
 
 
+def test_a_merge_dry_run_omits_a_member_body_a_remaining_step_also_names(
+    tmp_path: Path,
+) -> None:
+    # The real run renames that shared file down with its other owner instead of
+    # archiving it, so the preview must not claim an archive. (A member body at the
+    # survivor's own path is refused outright, so this uses a different member path.)
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    shared = folder / "03-shared.md"
+    shared.write_text("shared\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 3, "plan-details/merge/03-shared.md")
+    update_step_detail_field(plan_path, 4, "plan-details/merge/03-shared.md")
+
+    result = merge_steps(
+        plan_path, merge_ids=[2, 3], repo_root=tmp_path,
+        author_details=False, dry_run=True,
+    )
+
+    assert shared not in result.archived_bodies
+    assert shared.is_file()
+    # The survivor's own adoptable body (fixture file, no pointer) is still listed.
+    assert result.archived_bodies == [folder / "02-build-core.md"]
+
+
+def test_a_split_dry_run_names_a_stray_file_a_downstream_rename_would_archive(
+    tmp_path: Path,
+) -> None:
+    # The real migration archives whatever already sits at a downstream step's new
+    # path; the preview owes the same disclosure.
+    from plan_tool.detail import split_step
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, "target\n")
+    (folder / "03-add-feature.md").write_text("downstream\n", encoding="utf-8")
+    stray = folder / "04-add-feature.md"
+    stray.write_text("orphan\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 3, "plan-details/merge/03-add-feature.md")
+
+    result = split_step(
+        plan_path, target_id=2, new_titles=["Core", "Integration"],
+        repo_root=tmp_path, author_details=False, dry_run=True,
+    )
+
+    assert stray in result.archived_bodies
+    assert (folder / "03-add-feature.md") not in result.archived_bodies
+
+
 def test_a_merge_refuses_when_another_step_names_the_survivors_detail_path(
     tmp_path: Path,
 ) -> None:

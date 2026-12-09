@@ -2269,6 +2269,8 @@ class TestSplitCmd:
         combined = out.out + out.err
         assert "dry-run" in combined
         assert "step 2 → 3" in combined
+        # Driven through main(): pins that cmd_split's dry-run branch prints it.
+        assert "detail bodies archived: none" in combined
 
     def test_detail_error_returns_2(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch,
@@ -2691,7 +2693,7 @@ class TestMergeCmd:
 
     def test_dry_run_previews_without_writing(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
+        capsys: pytest.CaptureFixture[str], tmp_path: Path,
     ) -> None:
         # Driving the real merge_steps dry-run requires steps 1-2 landed; this
         # routing test patches the orchestrator to return a dry-run result.
@@ -2709,6 +2711,7 @@ class TestMergeCmd:
                 dry_run=True,
                 renumber=[(1, 1), (2, 2), (3, 3), (4, 3), (5, 4)],
                 new_plan=[(3, "Merged", [2])],
+                archived_bodies=[tmp_path / "plan-details" / "demo" / "03-a.md"],
             )
 
         monkeypatch.setattr(authoring, "merge_steps", fake_merge_steps)
@@ -2723,6 +2726,9 @@ class TestMergeCmd:
         assert "dry-run" in combined
         assert "step 4 → 3" in combined
         assert "resulting plan" in combined
+        # Driven through main(): pins that cmd_merge's dry-run branch prints it.
+        assert "detail bodies archived:" in combined
+        assert "03-a.md" in combined
 
     def test_detail_error_returns_2(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch,
