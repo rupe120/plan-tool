@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cut a release commit: derive the next version from the pending changelog fragments.
 
-    uv run scripts/release.py [--minor] [--no-fragment-ok N] [--dry-run]
+    uv run scripts/release.py [--minor | --patch] [--no-fragment-ok N] [--dry-run]
     uv run scripts/release.py --publish [--remote NAME] [--dry-run]
     uv run scripts/release.py --check-fragment BASE
 
@@ -296,8 +296,16 @@ def _read_version(root: Path) -> tuple[str, tuple[int, int, int], tuple[str, ...
 
 
 def cut(
-    root: Path, *, force_minor: bool, dry_run: bool, tool: ToolRunner = run_tool, acknowledged: Sequence[int] = ()
+    root: Path,
+    *,
+    force_minor: bool,
+    dry_run: bool,
+    force_patch: bool = False,
+    tool: ToolRunner = run_tool,
+    acknowledged: Sequence[int] = (),
 ) -> int:
+    if force_minor and force_patch:
+        raise ReleaseError("--minor and --patch cannot be combined")
     current, parts, configured = _read_version(root)
     if set(configured) != set(MAJOR_CATEGORIES + MINOR_CATEGORIES + PATCH_CATEGORIES):
         raise ReleaseError(
@@ -330,17 +338,22 @@ def cut(
         if path.suffix != ".md":
             raise ReleaseError(f"{path.name} is not a Markdown fragment; the script reads .md fragments only")
     bump, by_category = derive({p.name: fragment_sections(p.read_text(encoding="utf-8")) for p in paths})
+    if force_patch and "Breaking" in by_category:
+        raise ReleaseError("--patch cannot override Breaking fragments")
     pre_one_breaking = parts[0] == 0 and bump == "major"
     if pre_one_breaking:
         bump = "minor"
     raised = force_minor and bump == "patch"
     if raised:
         bump = "minor"
+    if force_patch:
+        bump = "patch"
     new = next_version(parts, bump)
     if _git_ok(root, "rev-parse", "--verify", "--quiet", f"refs/tags/v{new}"):
         raise ReleaseError(f"tag v{new} already exists, so v{current} is not the latest release; check the tags")
 
-    print(f"{current} (tag v{current}) -> {new}: {bump}{' (raised by --minor)' if raised else ''}")
+    reason = " (selected by --patch)" if force_patch else " (raised by --minor)" if raised else ""
+    print(f"{current} (tag v{current}) -> {new}: {bump}{reason}")
     if pre_one_breaking:
         print("  Breaking changes before 1.0 use a minor bump.")
     for category in MAJOR_CATEGORIES + MINOR_CATEGORIES + PATCH_CATEGORIES:
@@ -455,7 +468,11 @@ def main(argv: list[str] | None = None) -> int:
         help="tag and push the merged current release on main; on a GitHub remote, also create its GitHub release",
     )
     parser.add_argument("--remote", default=None, help="publication remote (default: origin)")
-    parser.add_argument("--minor", action="store_true", help="raise a patch bump to a minor bump")
+    bump_flags = parser.add_mutually_exclusive_group()
+    bump_flags.add_argument("--minor", action="store_true", help="raise a patch bump to a minor bump")
+    bump_flags.add_argument(
+        "--patch", action="store_true", help="select a patch release unless a fragment declares Breaking"
+    )
     parser.add_argument("--dry-run", action="store_true", help="preview preparation or publication without changing anything")
     parser.add_argument(
         "--no-fragment-ok",
@@ -471,12 +488,12 @@ def main(argv: list[str] | None = None) -> int:
         help="check that this branch's diff against BASE carries a fragment or a `No-changelog:` line; changes nothing",
     )
     args = parser.parse_args(argv)
-    if args.check_fragment and (args.publish or args.minor or args.dry_run or args.remote or args.no_fragment_ok):
+    if args.check_fragment and (args.publish or args.minor or args.patch or args.dry_run or args.remote or args.no_fragment_ok):
         parser.error("--check-fragment takes no other option")
     if args.publish and args.no_fragment_ok:
         parser.error("--no-fragment-ok applies to release preparation, not --publish")
-    if args.publish and args.minor:
-        parser.error("--publish cannot be combined with --minor")
+    if args.publish and (args.minor or args.patch):
+        parser.error("--publish cannot be combined with --minor or --patch")
     if args.remote is not None and not args.publish:
         parser.error("--remote requires --publish")
     try:
@@ -487,7 +504,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.publish:
             return publish(root, remote=args.remote or "origin", dry_run=args.dry_run)
-        return cut(root, force_minor=args.minor, dry_run=args.dry_run, acknowledged=args.no_fragment_ok)
+        return cut(
+            root,
+            force_minor=args.minor,
+            force_patch=args.patch,
+            dry_run=args.dry_run,
+            acknowledged=args.no_fragment_ok,
+        )
     except ReleaseError as exc:
         print(f"release: {exc}", file=sys.stderr)
         return 2

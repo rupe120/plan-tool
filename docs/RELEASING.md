@@ -27,7 +27,11 @@ an explicit `### Breaking` section explaining the incompatibility and the
 user's upgrade action. This section is collected into release notes. Other
 categories alone never declare a breaking change: a public removal belongs
 under **Breaking** even if it also has a **Removed** entry. The script checks
-categories; the author and reviewer judge compatibility.
+categories; the author and reviewer judge compatibility. Use `--patch` to
+explicitly select a patch for compatible changes even when their categories
+would select minor. It refuses any **Breaking** fragment, including before 1.0,
+and cannot be combined with `--minor`. Notes keep their original categories.
+Do not use `--patch` for a format bump or incompatible public change.
 
 Before 1.0, breaking changes still use a minor bump and retain their **Breaking**
 notes. The script does not promote a 0.x release to 1.0 automatically; the first
@@ -75,7 +79,10 @@ label.
    see the derived version and the fragments that force it, then run
    `uv run scripts/release.py`. The dry run makes the tree, branch, tag, and
    fragment checks the real run makes and skips the steps that write, so a
-   preview that passes can still fail in `uv` or scriv.
+   preview that passes can still fail in `uv` or scriv. For an explicit patch,
+   run `uv run scripts/release.py --patch --dry-run`, then
+   `uv run scripts/release.py --patch`. Bump flags apply only to preparation;
+   `--publish` rejects both `--minor` and `--patch`.
 
    The real run sets `[project].version`, runs `uv lock` and
    `uvx scriv collect --no-edit --no-add` (so a `scriv.collect.*` git setting
