@@ -5878,6 +5878,36 @@ def _preview_archived_bodies(
     return unique
 
 
+def _refuse_renames_onto_named_files(
+    new_steps: "list[Step]", repo_root: Path, *, downstream_above: int, verb: str
+) -> None:
+    """Refuse when a downstream rename would archive a file another step names.
+
+    The migrations archive whatever already sits at a rename's destination. That is
+    right for a stray file, but a step that is not itself moving away and names the
+    destination would be left pointing at an archived body. Nothing is changed when
+    this raises.
+    """
+    downstream = [s for s in new_steps if s.id > downstream_above and s.detail]
+    renames = {id(s): _detail_rename(s, repo_root) for s in downstream}
+    moving = {
+        key for key, pair in renames.items() if pair is not None and pair[0] != pair[1]
+    }
+    for step in downstream:
+        pair = renames[id(step)]
+        if pair is None or pair[0] == pair[1] or not pair[1].is_file():
+            continue
+        for other in new_steps:
+            if other is step or id(other) in moving or not other.detail:
+                continue
+            if _same_file(pair[1], repo_root / other.detail):
+                raise DetailError(
+                    f"cannot {verb}: step {other.id} names {pair[1].name}, where step "
+                    f"{step.id}'s detail file would be moved; give one of them a "
+                    "distinct detail path — the plan is unchanged"
+                )
+
+
 def _migrate_downstream_details_after_split(
     new_steps: "list[Step]",
     *,
@@ -6072,7 +6102,7 @@ def _migrate_and_write_split(
             journal.append(_DetailMigration(target, target.detail, stale, archived))
             moved.append(archived)
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
-    except Exception:
+    except BaseException:  # Ctrl-C between the renames and the write must roll back too
         _rollback_detail_migration(journal)
         raise
     _discard_detail_checkpoints(plan_path, repo_root, [target_id])
@@ -6254,6 +6284,9 @@ def split_step(
     # ``pos+1 .. pos+1+shift`` after the renumber.
     shift = len(replacements) - 1
     new_ids = list(range(pos + 1, pos + 1 + len(replacements)))
+    _refuse_renames_onto_named_files(
+        new_steps, repo_root, downstream_above=target_id + shift, verb="split"
+    )
 
     if dry_run:
         # Preview only: the old→new id map and the post-split rows. No write,
@@ -6765,6 +6798,10 @@ def merge_steps(
                 "different merged title — the plan is unchanged"
             )
 
+    _refuse_renames_onto_named_files(
+        new_steps, repo_root, downstream_above=merged_new_id, verb="merge"
+    )
+
     if dry_run:
         # Preview only: restate ``_apply_step_merge``'s renumber arithmetic on
         # a canonical plan. No write, no rename, no authoring.
@@ -6846,7 +6883,7 @@ def merge_steps(
             journal=migrations,
         )
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
-    except Exception:
+    except BaseException:  # Ctrl-C between the renames and the write must roll back too
         _rollback_detail_migration(migrations)
         for body, archived in retired:
             try:

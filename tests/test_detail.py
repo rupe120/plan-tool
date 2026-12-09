@@ -17898,6 +17898,103 @@ def test_a_merge_refuses_a_differently_spelled_pointer_to_the_survivors_path(
         merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
 
 
+def test_a_split_refuses_a_rename_onto_a_file_another_step_names(tmp_path: Path) -> None:
+    # The migration archives whatever sits at a rename's destination; a step that is
+    # not moving away and names that file would be left pointing at an archived body.
+    from plan_tool.detail import split_step
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    moving = folder / "03-add-feature.md"
+    moving.write_text("moving\n", encoding="utf-8")
+    named = folder / "04-add-feature.md"
+    named.write_text("named\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 3, "plan-details/merge/03-add-feature.md")
+    update_step_detail_field(plan_path, 1, "plan-details/merge/04-add-feature.md")
+    before = plan_path.read_bytes()
+
+    for dry_run in (True, False):
+        with pytest.raises(DetailError, match="step 1 names 04-add-feature.md"):
+            split_step(
+                plan_path, target_id=2, new_titles=["Core", "Integration"],
+                repo_root=tmp_path, author_details=False, dry_run=dry_run,
+            )
+
+    assert plan_path.read_bytes() == before
+    assert (moving.read_text(), named.read_text()) == ("moving\n", "named\n")
+    assert not (folder / "archive").exists()
+
+
+def test_a_merge_refuses_a_rename_onto_a_file_another_step_names(tmp_path: Path) -> None:
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    moving = folder / "04-add-feature.md"
+    moving.write_text("moving\n", encoding="utf-8")
+    named = folder / "03-add-feature.md"
+    named.write_text("named\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 4, "plan-details/merge/04-add-feature.md")
+    update_step_detail_field(plan_path, 1, "plan-details/merge/03-add-feature.md")
+    before = plan_path.read_bytes()
+
+    for dry_run in (True, False):
+        with pytest.raises(DetailError, match="step 1 names 03-add-feature.md"):
+            merge_steps(
+                plan_path, merge_ids=[2, 3], repo_root=tmp_path,
+                author_details=False, dry_run=dry_run,
+            )
+
+    assert plan_path.read_bytes() == before
+    assert (moving.read_text(), named.read_text()) == ("moving\n", "named\n")
+
+
+def test_a_ctrl_c_before_the_plan_write_rolls_a_merge_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    downstream = folder / "04-downstream.md"
+    downstream.write_text("downstream\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 4, "plan-details/merge/04-downstream.md")
+    before = plan_path.read_bytes()
+
+    def interrupt(*_a, **_k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(detail_module, "write_plan", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert downstream.read_text() == "downstream\n"
+    assert not (folder / "03-downstream.md").exists()
+    assert plan_path.read_bytes() == before
+
+
+def test_a_ctrl_c_before_the_plan_write_rolls_a_split_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from plan_tool import detail as detail_module
+    from plan_tool.detail import split_step
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    downstream = folder / "03-downstream.md"
+    downstream.write_text("downstream\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 3, "plan-details/merge/03-downstream.md")
+    before = plan_path.read_bytes()
+
+    def interrupt(*_a, **_k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(detail_module, "write_plan", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        split_step(
+            plan_path, target_id=2, new_titles=["Core", "Integration"],
+            repo_root=tmp_path, author_details=False,
+        )
+
+    assert downstream.read_text() == "downstream\n"
+    assert not (folder / "04-downstream.md").exists()
+    assert plan_path.read_bytes() == before
+
+
 def test_a_merge_rename_that_raises_midway_is_undone_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
