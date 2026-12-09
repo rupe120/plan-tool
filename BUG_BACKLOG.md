@@ -682,6 +682,22 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** `run-reconcile` reports `20261207-031939` through
   `20261207-032637` in the graceful-stop plan details.
 
+### `plan-tool convergence` can read `converging` with open critical findings, or over a series that lacks evidence
+
+- **Files:** `plan_tool/convergence_diagnosis.py` (`_fingerprint_stable_streak`,
+  `_VERDICT_RANK`), `tests/test_convergence_diagnosis.py`.
+- **Symptom:** found by code review, read from the code. (1) An unchanged plan
+  whose later audits raise new critical conceptual findings still reads
+  `converging`, above the churn and unresolved-blocking warnings: the streak
+  checks fingerprints and recurring structural findings only. (2) `converging`
+  outranks `insufficient-history`, so an old stable series sets the headline
+  over a newer short series on a changed plan.
+- **Fix:** decide whether an open blocking finding, `finding_churn` or
+  `impact_recurrence` downgrades the verdict, and whether the headline should
+  rank `insufficient-history` higher or name the series it speaks for.
+- **Approach:** decision first.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** architect
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
