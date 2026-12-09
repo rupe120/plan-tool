@@ -617,7 +617,9 @@ def _switch_outcome(
     where it started keeps git's exit code.
     """
     tail = proc.stderr.strip()
-    if proc.returncode != 0 and before != name and current_branch(repo_root) == name:
+    if proc.returncode == 0:
+        return 0, ""  # a clean exit keeps no tail: stderr noise is not a failure
+    if before != name and current_branch(repo_root) == name:
         return 0, tail or f"git exit {proc.returncode}"  # a silent hook still says why
     return proc.returncode, tail
 
@@ -626,14 +628,14 @@ def create_and_checkout_branch(repo_root: Path, name: str) -> "tuple[int, str]":
     """Create branch ``name`` and switch to it (``git switch -c``).
 
     Returns ``(rc, stderr-tail)`` and never raises; ``rc`` is 0 exactly when HEAD
-    ended on ``name`` (a failing hook can leave a non-empty tail with ``rc`` 0).
-    ``switch -c`` fails when
-    the branch already exists (correct for the create-at-attach path) and
-    refuses to clobber uncommitted work absent ``--discard-changes``/``--merge``
-    (neither passed). ``--quiet`` drops the "Switched to" feedback so a clean
-    success yields an empty tail; real errors still surface. Stays policy-free:
-    the clean-tree precondition is the caller's, so both attach-branch and the
-    create-gate reuse this primitive.
+    ended on ``name``, and a non-empty tail with ``rc`` 0 means a failing hook
+    complained after HEAD moved. ``switch -c`` fails when the branch already
+    exists (correct for the create-at-attach path) and refuses to clobber
+    uncommitted work absent ``--discard-changes``/``--merge`` (neither passed).
+    ``--quiet`` drops the "Switched to" feedback so a clean success yields an
+    empty tail; real errors still surface. Stays policy-free: the clean-tree
+    precondition is the caller's, so both attach-branch and the create-gate
+    reuse this primitive.
     """
     before = current_branch(repo_root)
     proc = subprocess.run(
@@ -652,8 +654,8 @@ def checkout_existing_branch(repo_root: Path, name: str) -> "tuple[int, str]":
     Git replaces an ignored file by default when the target branch tracks that
     path; ``--no-overwrite-ignore`` makes it refuse instead.
     Returns ``(rc, stderr-tail)`` and never raises; ``rc`` is 0 exactly when HEAD
-    ended on ``name`` (a failing hook can leave a non-empty tail with ``rc`` 0).
-    The switch verb, distinct
+    ended on ``name``, and a non-empty tail with ``rc`` 0 means a failing hook
+    complained after HEAD moved. The switch verb, distinct
     from ``create_and_checkout_branch``'s create verb: the bound branch already
     exists when the run guard wants to switch to it, so ``switch -c`` would
     error "branch already exists".

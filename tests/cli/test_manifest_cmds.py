@@ -721,6 +721,38 @@ class TestAttachBranch:
         err = capsys.readouterr().err
         assert "first-hook" in err and "second-hook" in err
 
+    def test_attach_rehome_failure_still_shows_the_first_switch_hook_complaint(
+        self, registered_plan, monkeypatch, capsys
+    ) -> None:
+        _enable_branch_awareness(monkeypatch)
+        monkeypatch.setattr(
+            manifest_mod, "branch_owner",
+            lambda *a, **k: BranchOwner(slug="other", kind=OWNER_CONVENTION),
+        )
+        monkeypatch.setattr(manifest_mod, "working_tree_dirty", lambda r: False)
+        monkeypatch.setattr(manifest_mod, "current_branch", lambda r: "main")
+        monkeypatch.setattr(
+            manifest_mod, "branch_exists", lambda r, name: name == "plan/other"
+        )
+        monkeypatch.setattr(
+            manifest_mod, "checkout_existing_branch", lambda r, name: (0, "first-hook")
+        )
+        monkeypatch.setattr(
+            manifest_mod, "create_and_checkout_branch", lambda r, name: (1, "create failed")
+        )
+        monkeypatch.setattr(
+            manifest_mod, "restore_branch", lambda _r, _n, **_kw: "restored branch main"
+        )
+        monkeypatch.setattr(manifest_mod, "set_binding", _Recorder())
+
+        rc = manifest_mod.cmd_attach_branch(
+            self._args(registered_plan, "demo", "plan/other", "-y")
+        )
+
+        assert rc == 2
+        err = capsys.readouterr().err
+        assert "first-hook" in err and "create failed" in err
+
     def test_attach_rehome_failure_from_a_detached_head_names_the_start_commit(
         self, registered_plan, monkeypatch, capsys
     ) -> None:

@@ -1000,6 +1000,18 @@ class TestSwitchOutcomeReadsHead:
         rc, tail = checkout_existing_branch(tmp_path, "target")
         assert (rc, tail) == (0, "git exit 1")
 
+    def test_stderr_noise_on_a_clean_exit_is_not_a_complaint(self, tmp_path: Path) -> None:
+        # A hook that exits 0 but prints must not read as a failure to callers that
+        # warn on a non-empty tail.
+        _init_git_repo(tmp_path)
+        _commit_initial(tmp_path)
+        _git(tmp_path, "branch", "target")
+        hook = tmp_path / ".git" / "hooks" / "post-checkout"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho just-a-note >&2\nexit 0\n")
+        hook.chmod(0o755)
+        assert checkout_existing_branch(tmp_path, "target") == (0, "")
+
     def test_a_refused_switch_keeps_git_s_nonzero_exit_even_with_a_hook(
         self, tmp_path: Path
     ) -> None:

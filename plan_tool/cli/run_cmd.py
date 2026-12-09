@@ -420,7 +420,11 @@ def _preflight_branch_guard(
         if rc != 0:
             # Asked of the worktree list, not matched in git's message, which
             # changed wording in 2.42 ("already used by worktree at").
-            if any(entry.branch == expected for entry in worktree_list(ctx.repo_root)):
+            # A stale entry (directory deleted, never pruned) holds nothing.
+            if any(
+                entry.branch == expected and Path(entry.path).exists()
+                for entry in worktree_list(ctx.repo_root)
+            ):
                 # The branch lives in a worktree (e.g. `worktree add` provisioned
                 # it); git refuses to check it out twice. Point the operator at
                 # the worktree instead of surfacing git's raw fatal.

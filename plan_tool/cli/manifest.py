@@ -516,6 +516,8 @@ def cmd_attach_branch(args: argparse.Namespace) -> int:
         # local branch — nothing to carry; create rehome from current HEAD.
         rc, tail = create_and_checkout_branch(ctx.repo_root, rehome)
 
+    for note in notes:  # shown on failure too: HEAD did move for the first switch
+        warn(f"git reported while re-homing {slug}: {note}")
     if rc != 0:
         # The ``elif`` create can fail after its switch already moved off
         # ``invocation``; best-effort-restore so the developer is never
@@ -524,9 +526,7 @@ def cmd_attach_branch(args: argparse.Namespace) -> int:
         error(f"{restored}\n{tail or f'git exit {rc}'}")
         return 2
     if tail:
-        notes.append(tail)
-    for note in notes:
-        warn(f"git reported while re-homing {slug}: {note}")
+        warn(f"git reported while re-homing {slug}: {tail}")
 
     try:
         set_binding(ctx.repo_root, slug, rehome)

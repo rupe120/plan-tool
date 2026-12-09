@@ -1573,7 +1573,7 @@ class TestPreflightBranchGuardUnowned:
         )
         monkeypatch.setattr(
             run_cmd, "worktree_list",
-            lambda _root: [SimpleNamespace(branch="plan/feature", path="/wt/feature")],
+            lambda _root: [SimpleNamespace(branch="plan/feature", path=str(tmp_path))],
         )
         rc = _preflight_branch_guard(
             _guard_args(switch_branch=True),
@@ -1610,6 +1610,37 @@ class TestPreflightBranchGuardUnowned:
         err = capsys.readouterr().err
         assert "another worktree" not in err
         assert "already checked out at '/x'" in err
+
+    def test_guard_tier4_switch_failure_with_a_stale_worktree_entry_surfaces_git_text(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # Carve-out: a worktree entry whose directory is gone (never pruned) holds
+        # nothing, so the "run from that worktree" advice would be wrong.
+        from types import SimpleNamespace
+
+        _patch_guard_env(
+            monkeypatch,
+            classification=self._unowned(),
+            current="random",
+            expected="plan/feature",
+            dirty=False,
+            branch_present=True,
+            checkout=(128, "fatal: some other refusal"),
+        )
+        monkeypatch.setattr(
+            run_cmd, "worktree_list",
+            lambda _root: [SimpleNamespace(branch="plan/feature", path=str(tmp_path / "gone"))],
+        )
+        rc = _preflight_branch_guard(
+            _guard_args(switch_branch=True), ctx=_ctx(tmp_path), plan_slug="feature",
+        )
+        assert rc == 2
+        err = capsys.readouterr().err
+        assert "another worktree" not in err
+        assert "some other refusal" in err
 
     def test_guard_tier4_switch_that_moved_head_proceeds_and_surfaces_the_hook_complaint(
         self,
