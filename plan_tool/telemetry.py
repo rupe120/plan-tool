@@ -664,7 +664,8 @@ def record_convergence(
     code_fingerprint: Optional[str | Mapping[str, str]] = None,
 ) -> None:
     """Record a ``plan-tool convergence`` verdict (no-history /
-    insufficient-history / converging) and how many saved runs it read.
+    insufficient-history / converging / enough-history) and how many saved
+    runs it read.
 
     ``plan_fingerprint``/``code_fingerprint`` are the defaulted base-event keys."""
     record_decision(
