@@ -1032,8 +1032,31 @@ def test_console_summary_counts_a_deferred_concept_link_finding() -> None:
     )
     assert (
         "deferred  1 (1 missing-concept-link, 0 structural-diagnostic, "
-        "0 info, 0 low-payoff)"
+        "0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)"
     ) in out
+
+
+def test_the_deferred_breakdown_parts_sum_to_the_total_for_every_kind() -> None:
+    """One finding of each ``deferred_kind``, including the two the summary lines
+    used to drop (a ``plan-completeness`` advisory and an eligible, ungated one)."""
+    from plan_tool.completeness_report import deferred_breakdown, deferred_kind
+
+    findings = [
+        _rec("cl", "concept-coverage", "medium"),
+        _rec("fc", "file-check", "high"),
+        _rec("in", "reconcile", "info"),
+        _rec("tr", "reconcile", "high", impact="low", complexity="high"),
+        _rec("ac", "plan-completeness", "medium"),
+        _rec("op", "reconcile", "high"),
+    ]
+    assert sorted(deferred_kind(r) for r in findings) == sorted(
+        ["concept-link", "diagnostic", "info", "triage", "advisory-conceptual", "open"]
+    )
+
+    assert deferred_breakdown(findings) == (
+        "1 missing-concept-link, 1 structural-diagnostic, 1 info, 1 low-payoff, "
+        "1 advisory-conceptual, 1 open"
+    )
 
 
 def test_console_summary_renders_resumed_audit_provenance() -> None:

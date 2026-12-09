@@ -8606,7 +8606,7 @@ class TestCmdCompletenessConceptWiring:
         err = capsys.readouterr().err
         assert (
             "deferring 1 finding(s) (1 missing-concept-link, 0 structural-diagnostic, "
-            "0 info, 0 low-payoff)"
+            "0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)"
         ) in err
         reports = list(
             (tmp_path / "plans" / "plan-details").rglob("*-completeness.md")

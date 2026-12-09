@@ -19,6 +19,7 @@ the ones a reader is most likely to wonder about.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 import json
 import re
@@ -899,6 +900,23 @@ def deferred_kind(rec: Recommendation) -> str:
     # ``## Conceptual correctness``; any other source is listed by the embedded
     # grouped report (``completeness_phases._render_grouped_report``).
     return "open"
+
+
+# One label per ``deferred_kind`` value, so a breakdown's parts sum to its total.
+_DEFERRED_KIND_LABELS = (
+    ("concept-link", "missing-concept-link"),
+    ("diagnostic", "structural-diagnostic"),
+    ("info", "info"),
+    ("triage", "low-payoff"),
+    ("advisory-conceptual", "advisory-conceptual"),
+    ("open", "open"),
+)
+
+
+def deferred_breakdown(deferred: list[Recommendation]) -> str:
+    """``"1 missing-concept-link, 0 structural-diagnostic, …"`` for every kind."""
+    counts = Counter(deferred_kind(rec) for rec in deferred)
+    return ", ".join(f"{counts[kind]} {label}" for kind, label in _DEFERRED_KIND_LABELS)
 
 
 def _blocked_split_targets(
@@ -2154,17 +2172,7 @@ def build_report_md(
         f"- **Conceptual completeness (advisory, not auto-applied):** "
         f"{len(advisory_conceptual)}"
     )
-    by_kind = {"concept-link": 0, "diagnostic": 0, "info": 0, "triage": 0}
-    for rec in deferred:
-        k = deferred_kind(rec)
-        if k in by_kind:
-            by_kind[k] += 1
-    lines.append(
-        f"- **Deferred:** {len(deferred)} "
-        f"({by_kind['concept-link']} missing-concept-link, "
-        f"{by_kind['diagnostic']} structural-diagnostic, "
-        f"{by_kind['info']} info, {by_kind['triage']} low-payoff)"
-    )
+    lines.append(f"- **Deferred:** {len(deferred)} ({deferred_breakdown(deferred)})")
     pending_groups = group_pending_decisions(smells or [])
     if smells is not None:
         pending_count = sum(len(g.recs) for g in pending_groups)
@@ -2437,12 +2445,6 @@ def console_summary(
     keep-or-carve advisory line the report/JSON surfaces; ``None`` omits it.
     ``resumed_from_sampler_checkpoint`` adds presentation-only provenance and
     never changes the final audit decision."""
-    by_kind = {"concept-link": 0, "diagnostic": 0, "info": 0, "triage": 0}
-    for rec in deferred:
-        k = deferred_kind(rec)
-        if k in by_kind:
-            by_kind[k] += 1
-
     blocked_ct = sum(1 for a in applied if a.verdict == "BLOCKED")
 
     lines: list[str] = []
@@ -2530,12 +2532,7 @@ def console_summary(
         )
     if audit_shape_advisory_display is not None:
         lines.append(render_audit_shape_advisory_console(audit_shape_advisory_display))
-    lines.append(
-        f"  deferred  {len(deferred)} "
-        f"({by_kind['concept-link']} missing-concept-link, "
-        f"{by_kind['diagnostic']} structural-diagnostic, "
-        f"{by_kind['info']} info, {by_kind['triage']} low-payoff)"
-    )
+    lines.append(f"  deferred  {len(deferred)} ({deferred_breakdown(deferred)})")
     if open_findings and not blocking_correctness:
         # ``open`` is the correctness-only "eligible but not reached" subset;
         # when the correctness line is shown it already covers them, so only

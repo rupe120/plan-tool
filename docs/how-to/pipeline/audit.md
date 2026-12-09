@@ -385,7 +385,8 @@ missing-`[anchor-slug]` count.
 **Report artifact.** Every `completeness-audit` run writes a markdown report to
 `<plan-dir>/plan-details/<slug>/reports/<ts>-completeness.md`. It records each
 finding's *disposition* — applied (with verdict), deferred (with the reason:
-structural-diagnostic / info / low-payoff), or advisory conceptual-completeness
+missing-concept-link / structural-diagnostic / info / low-payoff), or advisory
+conceptual-completeness
 — and a per-category rationale explaining **why** a finding wasn't auto-applied.
 Under `--iterate` the terminal shows only a concise summary plus the report
 path (the long per-item detail lives in the file, reusable later); audit-only
