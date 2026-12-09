@@ -583,23 +583,6 @@ Durable re-open conditions for retired items are recorded in
   BACKLOG #209). Lands before any widening of `--commit` to more verbs
   (BACKLOG #89).
 
-### `completeness-audit --iterate --commit` says it applied audit findings when it applied none
-
-- **Files:** `plan_tool/cli/completeness_cmd.py` (`_completeness_commit_subject`, the `--commit` branch of
-  `cmd_completeness`, and the `--commit` help text).
-- **Symptom:** a run that applies nothing still commits its saved reports as
-  `plan(<slug>): completeness — applied audit findings`, and prints `committed completeness edits`. History then
-  reads as though the plan changed.
-- **Cause:** the commit runs for any enabled `--iterate` run with something in the plan's footprint, and the subject
-  is fixed. The help text says it commits "after a clean --iterate run that applied findings".
-- **Reproduction (2026-12-08):** the first bare audit of `audit-revision-relative-paths` reported `applied 0` and
-  committed four report files under that subject (`bdcd0edd3`).
-- **Fix:** choose the subject and the printed line from the applied count, so a reports-only commit says it records
-  an audit. Keep committing the reports, and correct the help text to match.
-- **Approach:** direct edit with a test for each subject.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Not checked:** Jira for an existing ticket.
-
 ### `plan-tool convergence` reports `converging` for any series of three or more runs
 
 - **Files:** `plan_tool/convergence_diagnosis.py` (`_series_verdict`),

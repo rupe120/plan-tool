@@ -89,6 +89,7 @@ from plan_tool.cli.completeness_phases import (
     derive_audit_stage,
 )
 from plan_tool.review_persistence import STALE_REVISION_STATUSES
+from plan_tool.review_persistence import plan_text_state
 from plan_tool.completeness_report import (
     DeterministicArmFinding,
     UNTRUSTED_PERSISTENT,
@@ -101,10 +102,13 @@ from plan_tool.completeness_report import (
 )
 
 
-def _completeness_commit_subject(slug: str) -> str:
+def _completeness_commit_subject(slug: str, *, edited: bool = True) -> str:
     """Commit subject for a ``completeness-audit --commit --iterate`` run
-    (pure, so a test can assert the format without shelling out)."""
-    return f"plan({slug}): completeness — applied audit findings"
+    (pure, so a test can assert the format without shelling out). ``edited`` is
+    whether the run changed the plan or its detail files."""
+    if edited:
+        return f"plan({slug}): completeness — applied audit findings"
+    return f"plan({slug}): completeness — record audit report"
 
 
 def _print_stale_detail_preflight(plan, plan_path: Path) -> None:
@@ -475,6 +479,7 @@ def finalize_completeness_run(
     reused_saved_audit=None,
     show_audit_trend: bool = False,
     started_at: float | None = None,
+    plan_state_at_start: str | None = None,
     stop_request: StopRequest | None = None,
 ) -> int:
     """Deterministic checks, conceptual audit reuse, report persist, and
@@ -980,17 +985,22 @@ def finalize_completeness_run(
         from plan_tool.detail import _plan_slug as _detail_plan_slug
         from plan_tool.cli.commit_footprint import plan_commit_footprint
 
+        # Unknown start state keeps the original wording.
+        edited = (
+            plan_state_at_start is None
+            or plan_text_state(path, ctx.repo_root) != plan_state_at_start
+        )
         committed = commit_all(
             ctx.repo_root,
-            _completeness_commit_subject(_detail_plan_slug(path)),
+            _completeness_commit_subject(_detail_plan_slug(path), edited=edited),
             plan_commit_footprint(ctx.repo_root, path),
         )
         if committed.rc != 0:
-            error(committed.describe("completeness edits"))
+            error(committed.describe("completeness edits" if edited else "audit report"))
             print_closing_summary(advisories)
             return 1
         if committed.committed:
-            success("committed completeness edits")
+            success("committed completeness edits" if edited else "committed audit report")
         else:
             info("--commit: nothing to commit (no edits inside the plan footprint)")
 
@@ -1045,6 +1055,10 @@ def cmd_completeness(args: argparse.Namespace) -> int:
     else:
         ctx, path = selected_plan
 
+    # Only a --commit run uses it, to title the commit.
+    plan_state_at_start = (
+        plan_text_state(path, ctx.repo_root) if getattr(args, "commit", False) else None
+    )
     stop_request = None
     if getattr(args, "iterate", False):
         stop_request = getattr(args, "_stop_request", None)
@@ -1267,6 +1281,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
             reused_saved_audit=reused_saved_audit,
             stop_request=stop_request,
             started_at=started_at,
+            plan_state_at_start=plan_state_at_start,
             show_audit_trend=not isinstance(
                 getattr(args, "_next_steps_sink", None), list
             ),
@@ -2035,12 +2050,15 @@ def register(subparsers) -> dict[str, Handler]:
         action="store_true",
         dest="commit",
         help=(
-            "after a clean --iterate run that applied findings, stage only "
+            "after a clean --iterate run, stage only "
             "the plan file, its plan-details/<slug>/ directory, the detail "
             "files and lessons log the plan declares and the files under "
             ".plan-tool/ that .gitignore does not exclude, and "
             "create one commit with subject "
-            "'plan(<slug>): completeness — applied audit findings'. Requires "
+            "'plan(<slug>): completeness — applied audit findings' when the "
+            "run changed the plan or its detail files, otherwise "
+            "'plan(<slug>): completeness — record audit report' (the choice "
+            "looks only at the plan and its detail files). Requires "
             "--iterate (an audit-only run makes no plan edits) and a clean "
             "working tree up front; off by default; ignored with --json."
         ),
