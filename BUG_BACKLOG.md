@@ -716,13 +716,6 @@ Durable re-open conditions for retired items are recorded in
   starting commit where HEAD was detached.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
-### `split --dry-run` does not say which detail bodies it will archive
-
-- **Symptom:** the preview lists the renumber and the new plan only; the real run
-  also moves the split step's own body to `archive/`. Found by code review.
-- **Scope for follow-up:** list the `_split_target_bodies` result in the preview.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
