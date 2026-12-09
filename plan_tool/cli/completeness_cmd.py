@@ -996,7 +996,7 @@ def finalize_completeness_run(
             plan_commit_footprint(ctx.repo_root, path),
         )
         if committed.rc != 0:
-            error(committed.describe("completeness edits"))
+            error(committed.describe("completeness edits" if edited else "audit report"))
             print_closing_summary(advisories)
             return 1
         if committed.committed:
@@ -1055,7 +1055,10 @@ def cmd_completeness(args: argparse.Namespace) -> int:
     else:
         ctx, path = selected_plan
 
-    plan_state_at_start = plan_text_state(path, ctx.repo_root)
+    # Only a --commit run uses it, to title the commit.
+    plan_state_at_start = (
+        plan_text_state(path, ctx.repo_root) if getattr(args, "commit", False) else None
+    )
     stop_request = None
     if getattr(args, "iterate", False):
         stop_request = getattr(args, "_stop_request", None)
@@ -2054,7 +2057,8 @@ def register(subparsers) -> dict[str, Handler]:
             "create one commit with subject "
             "'plan(<slug>): completeness — applied audit findings' when the "
             "run changed the plan or its detail files, otherwise "
-            "'plan(<slug>): completeness — record audit report'. Requires "
+            "'plan(<slug>): completeness — record audit report' (the choice "
+            "looks only at the plan and its detail files). Requires "
             "--iterate (an audit-only run makes no plan edits) and a clean "
             "working tree up front; off by default; ignored with --json."
         ),
