@@ -5823,13 +5823,16 @@ def _migrate_downstream_details_after_split(
     repo_root: Path,
     target_id: int,
     shift: int,
+    journal: "Optional[list[_DetailMigration]]" = None,
 ) -> "list[_DetailMigration]":
     """Rename downstream detail files to their post-split ids and repoint
     ``step.detail``, mutating ``new_steps`` in place.
 
     Returns the applied migrations in order, so a caller whose subsequent plan
     write fails can undo them via :func:`_rollback_detail_migration` —
-    :func:`_migrate_and_write_split` is the pairing that owns that.
+    :func:`_migrate_and_write_split` is the pairing that owns that. A caller
+    that must also undo a rename that raises midway passes its own ``journal``,
+    which each move joins as it lands.
 
     ``_apply_step_split`` renumbers every step after the target by ``shift``
     (= ``len(replacements) - 1``) but leaves their ``detail`` pointer — a
@@ -5852,7 +5855,8 @@ def _migrate_downstream_details_after_split(
         key=lambda s: s.id,
         reverse=True,
     )
-    journal: "list[_DetailMigration]" = []
+    if journal is None:
+        journal = []
     for step in downstream:
         old_path = repo_root / step.detail
         m = _DETAIL_ID_PREFIX_RE.match(old_path.name)
@@ -5988,14 +5992,16 @@ def _migrate_and_write_split(
     long window (a Claude proposal plus an operator confirm). Journal +
     rollback, mirroring ``scope_out.apply_narrow``.
     """
-    journal = _migrate_downstream_details_after_split(
-        new_steps, repo_root=repo_root, target_id=target_id, shift=shift
-    )
+    journal: "list[_DetailMigration]" = []
     # The split step's body describes work no replacement owns whole. Left in
     # place, a replacement keeping its title would adopt it as its own.
     target = next((step for step in plan.steps if step.id == target_id), None)
     moved: list[Path] = []
     try:
+        _migrate_downstream_details_after_split(
+            new_steps, repo_root=repo_root, target_id=target_id, shift=shift,
+            journal=journal,
+        )
         for stale in _split_target_bodies(plan_path, plan, new_steps, target, repo_root):
             archived = _archive_orphan_file(stale)
             if archived is None:
@@ -6356,7 +6362,8 @@ def _migrate_downstream_details_after_merge(
     *,
     repo_root: Path,
     merged_new_id: int,
-) -> None:
+    journal: "Optional[list[_DetailMigration]]" = None,
+) -> "list[_DetailMigration]":
     """Rename downstream detail files to their post-merge ids and repoint
     ``step.detail``, mutating ``new_steps`` in place.
 
@@ -6374,7 +6381,13 @@ def _migrate_downstream_details_after_merge(
     pointer unchanged. ``merged_new_id`` is the survivor id (= ``lo``); the
     merged step at that id is excluded by ``>`` and pre-region steps never
     renumber, so neither is touched here.
+
+    Returns the applied moves (also appended to ``journal`` when the caller
+    passes one) so a failed plan write can undo them via
+    :func:`_rollback_detail_migration`, as a split does.
     """
+    if journal is None:
+        journal = []
     # Downstream = steps strictly above the survivor id. Low→high so a rename
     # never clobbers the next (lower) step's not-yet-moved file.
     downstream = sorted(
@@ -6387,14 +6400,32 @@ def _migrate_downstream_details_after_merge(
         if not m:
             continue  # no NN- prefix to swap; leave the pointer as-is
         new_path = old_path.with_name(f"{step.id:02d}-{m.group(2)}")
+        previous_detail = step.detail
+        renamed = False
         if old_path != new_path and old_path.exists():
             new_path.parent.mkdir(parents=True, exist_ok=True)
             # ``rename`` silently overwrites; archive any stray file already at
             # the destination first (mirroring split's overwrite-time guard).
             if new_path.exists():
-                _archive_existing_detail(new_path)
+                victim = new_path
+                archived = _archive_existing_detail(victim)
+                if archived is not None:
+                    # A folded member's body can sit here and its pointer is still
+                    # in the unchanged plan if the write fails, so it must come back.
+                    journal.append(_DetailMigration(step, previous_detail, victim, archived))
             old_path.rename(new_path)
+            renamed = True
         step.detail = _repo_relative(new_path, repo_root)
+        if step.detail != previous_detail:  # a rename always changes the pointer
+            journal.append(
+                _DetailMigration(
+                    step,
+                    previous_detail,
+                    old_path if renamed else None,
+                    new_path if renamed else None,
+                )
+            )
+    return journal
 
 
 def _confirm_merge(
@@ -6529,8 +6560,9 @@ def merge_steps(
     Raises :class:`DetailError` (before any disk mutation) for fewer than two
     distinct ids, non-canonical numbering, an unknown id, an unsafe
     (run-started) set, a mixed-``scope`` set, an invalid graph surfaced by
-    ``_apply_step_merge``, or a body the merged step would adopt that cannot be
-    archived.
+    ``_apply_step_merge``, another step naming the merged step's canonical detail
+    path (also under ``dry_run``), or a body the merged step would adopt that
+    cannot be archived.
     """
     from plan_tool.create import (  # lazy: avoid create↔detail import cycle
         CreateError,
@@ -6647,6 +6679,25 @@ def merge_steps(
     folded_ids = sorted(members)
     folded_titles = [s.title for s in member_steps]
 
+    # Refuse before any preview or write: another step naming the survivor's
+    # canonical path would read the merged body (or adopt it under ``--no-detail``).
+    survivor_step = next(step for step in new_steps if step.id == merged_new_id)
+    survivor_path = derive_detail_path(plan_path, plan, survivor_step)
+    for other in new_steps:
+        other_path = repo_root / other.detail if other.detail else None
+        if other.id == merged_new_id or other_path is None:
+            continue
+        if os.path.normpath(other_path) == os.path.normpath(survivor_path) or (
+            other_path.exists()
+            and survivor_path.exists()
+            and os.path.samefile(other_path, survivor_path)
+        ):
+            raise DetailError(
+                f"cannot merge: step {other.id} names {survivor_path.name}, the merged "
+                "step's detail path; give one of them a distinct detail path or a "
+                "different merged title — the plan is unchanged"
+            )
+
     if dry_run:
         # Preview only: restate ``_apply_step_merge``'s renumber arithmetic on
         # a canonical plan. No write, no rename, no authoring.
@@ -6716,12 +6767,15 @@ def merge_steps(
         retired.append((body, archived))
 
     # 3. Rename downstream detail files down to their new ids, then persist.
+    migrations: "list[_DetailMigration]" = []
     try:
         _migrate_downstream_details_after_merge(
-            new_steps, repo_root=repo_root, merged_new_id=merged_new_id
+            new_steps, repo_root=repo_root, merged_new_id=merged_new_id,
+            journal=migrations,
         )
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
     except Exception:
+        _rollback_detail_migration(migrations)
         for body, archived in retired:
             try:
                 if not body.exists():
@@ -6799,8 +6853,9 @@ class MergeBridgeResult:
         the ids :func:`_merge_is_safe` named.
       - ``"invalid"`` — malformed input :func:`merge_steps` refuses (fewer than
         two distinct ids, unknown id, non-canonical numbering, mixed scope, or
-        an invalid merge graph), or a merge that refused before writing because
-        an adoptable body could not be archived; the ``DetailError`` is mapped,
+        an invalid merge graph, or another step naming the merged step's detail
+        path), or a merge that refused before writing because an adoptable body
+        could not be archived; the ``DetailError`` is mapped,
         not raised, and its text is on ``apply_error``.
 
     Mints **no** ``review.Recommendation``: unlike

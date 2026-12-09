@@ -736,20 +736,6 @@ Durable re-open conditions for retired items are recorded in
 - **Scope for follow-up:** list the `_split_target_bodies` result in the preview.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
-### A failed merge write leaves downstream files renamed, and a shared body is taken over
-
-- **Symptom:** two gaps found by code review, read from the code. (1)
-  `_migrate_downstream_details_after_merge` renames downstream detail files before
-  `write_plan`, and nothing undoes it when the write fails, so the unchanged plan
-  points at a missing file (split journals these renames; `merge_bridge` also
-  reports "nothing mutated"). (2) When another step names the merged step's
-  canonical path, the file is left in place, but `merge --no-detail` followed by
-  `detail` adopts it, and a normal merge archives it and writes the merged body
-  there, so the other step reads the wrong body. Needs a hand-set shared pointer.
-- **Scope for follow-up:** journal the merge renames as split does; refuse a merge
-  whose survivor path another step names.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ### Some review-walk dispatches mark a finding by the wrong outcome
 
 - **Symptom:** three cases found by code review, read from the code. A nested
@@ -810,6 +796,22 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** decide first whether `detail` and the legacy route refuse like `create` (share the check, per the existing `empty_concept_headings_message` pattern in `concept_bootstrap.py`) or keep their current behavior with a stated reason in `DETAIL_FORMAT.md` or `docs/ARCHITECTURE.md`; then pin either choice with a test on each route.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** review of the repeated-heading refusal in `create`; carried here when its temporary handoff was retired, 2026-11-13.
+
+### A split or merge rename can archive a body another step still names, and Ctrl-C skips the rollback
+
+- **Files:** `plan_tool/detail.py` (`_migrate_downstream_details_after_split`,
+  `_migrate_downstream_details_after_merge`, `_migrate_and_write_split`,
+  `merge_steps`), `tests/test_detail.py`.
+- **Symptom:** two gaps found by code review, read from the code. (1) A downstream
+  rename archives whatever file already sits at its destination, checking only that
+  the file exists. A hand-set pointer from a step outside the split or merge then
+  dangles after a successful run. (2) The rollback runs under `except Exception`, so
+  a `KeyboardInterrupt` between the renames and `write_plan` leaves the files
+  renamed and the plan unchanged.
+- **Scope for follow-up:** refuse (or skip the archive) when another step names the
+  destination, comparing by file identity as `_split_target_bodies` does; catch
+  `BaseException` around the rollback in both paths and re-raise.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
 ## MINOR
 
