@@ -5817,6 +5817,67 @@ class _DetailMigration(NamedTuple):
     dst: Optional[Path]
 
 
+def _detail_rename(step: "Step", repo_root: Path) -> "Optional[tuple[Path, Path]]":
+    """The ``(old, new)`` path a split or merge renames ``step``'s detail file to.
+
+    ``None`` when the pointer carries no ``NN-`` prefix to swap. The slug is kept
+    verbatim; only the prefix follows the step's new id.
+    """
+    old_path = repo_root / step.detail
+    m = _DETAIL_ID_PREFIX_RE.match(old_path.name)
+    if not m:
+        return None
+    return old_path, old_path.with_name(f"{step.id:02d}-{m.group(2)}")
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    """File identity where both exist (a case-insensitive filesystem reaches one
+    body through two spellings), else normalized spelling."""
+    try:
+        if a.exists() and b.exists():
+            return os.path.samefile(a, b)
+    except OSError:
+        return False
+    return os.path.normpath(a) == os.path.normpath(b)
+
+
+def _preview_archived_bodies(
+    plan_path: Path,
+    plan: "Plan",
+    new_steps: "list[Step]",
+    target: "Optional[Step]",
+    repo_root: Path,
+    *,
+    downstream_above: int,
+    member_bodies: "Iterable[Path]" = (),
+) -> list[Path]:
+    """What a real split or merge would move to ``archive/``, for ``--dry-run``.
+
+    The target's adoptable body, any stray file a downstream rename would land on
+    (``_archive_existing_detail`` in the migrations), and ``member_bodies`` (a
+    merge's folded files). A body a remaining step names is never listed: the real
+    run keeps it, or renames it away, instead of archiving it.
+    """
+    named = [repo_root / s.detail for s in new_steps if s.detail]
+
+    def unnamed(path: Path) -> bool:
+        return path.is_file() and not any(_same_file(path, other) for other in named)
+
+    bodies = list(_split_target_bodies(plan_path, plan, new_steps, target, repo_root))
+    for step in new_steps:
+        if step.id <= downstream_above or not step.detail:
+            continue
+        rename = _detail_rename(step, repo_root)
+        if rename is not None and rename[0] != rename[1] and unnamed(rename[1]):
+            bodies.append(rename[1])
+    bodies.extend(path for path in member_bodies if unnamed(path))
+    unique: list[Path] = []
+    for path in bodies:
+        if not any(_same_file(path, kept) for kept in unique):
+            unique.append(path)
+    return unique
+
+
 def _migrate_downstream_details_after_split(
     new_steps: "list[Step]",
     *,
@@ -5858,11 +5919,10 @@ def _migrate_downstream_details_after_split(
     if journal is None:
         journal = []
     for step in downstream:
-        old_path = repo_root / step.detail
-        m = _DETAIL_ID_PREFIX_RE.match(old_path.name)
-        if not m:
+        rename = _detail_rename(step, repo_root)
+        if rename is None:
             continue  # no NN- prefix to swap; leave the pointer as-is
-        new_path = old_path.with_name(f"{step.id:02d}-{m.group(2)}")
+        old_path, new_path = rename
         previous_detail = step.detail
         renamed = False
         if old_path != new_path and old_path.exists():
@@ -6068,6 +6128,8 @@ class SplitResult:
     renumber: list[tuple[int, int]] = field(default_factory=list)
     new_plan: list[tuple[int, str, list[int]]] = field(default_factory=list)
     stopped_before_publication: bool = False
+    # Preview only: the detail bodies a real run would move to ``archive/``.
+    archived_bodies: list[Path] = field(default_factory=list)
 
 
 def split_step(
@@ -6205,6 +6267,10 @@ def split_step(
             dry_run=True,
             renumber=_split_renumber_map(plan.steps, target_id, len(replacements)),
             new_plan=[(s.id, s.title, list(s.depends_on)) for s in new_steps],
+            archived_bodies=_preview_archived_bodies(
+                plan_path, plan, new_steps, target, repo_root,
+                downstream_above=target_id + shift,
+            ),
         )
 
     if author_details and batch_stop is not None and batch_stop.observe():
@@ -6395,11 +6461,10 @@ def _migrate_downstream_details_after_merge(
         key=lambda s: s.id,
     )
     for step in downstream:
-        old_path = repo_root / step.detail
-        m = _DETAIL_ID_PREFIX_RE.match(old_path.name)
-        if not m:
+        rename = _detail_rename(step, repo_root)
+        if rename is None:
             continue  # no NN- prefix to swap; leave the pointer as-is
-        new_path = old_path.with_name(f"{step.id:02d}-{m.group(2)}")
+        old_path, new_path = rename
         previous_detail = step.detail
         renamed = False
         if old_path != new_path and old_path.exists():
@@ -6479,6 +6544,8 @@ class MergeResult:
     renumber: list[tuple[int, int]] = field(default_factory=list)
     new_plan: list[tuple[int, str, list[int]]] = field(default_factory=list)
     stopped_before_publication: bool = False
+    # Preview only: the existing folded-member bodies a real run would archive.
+    archived_bodies: list[Path] = field(default_factory=list)
 
 
 # Dominant-type / -complexity precedence for the folded set (higher wins).
@@ -6718,6 +6785,11 @@ def merge_steps(
             dry_run=True,
             renumber=renumber,
             new_plan=[(s.id, s.title, list(s.depends_on)) for s in new_steps],
+            archived_bodies=_preview_archived_bodies(
+                plan_path, plan, new_steps, survivor_step, repo_root,
+                downstream_above=merged_new_id,
+                member_bodies=[repo_root / s.detail for s in member_steps if s.detail],
+            ),
         )
 
     # Real run. No confirmation here — step 3's ``cmd_merge`` owns the TTY

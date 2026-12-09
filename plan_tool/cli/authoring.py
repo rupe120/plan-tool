@@ -2700,6 +2700,16 @@ def _structural_authoring_tail(
     return None
 
 
+def _print_archive_preview(bodies: "list[Path]", repo_root: Path) -> None:
+    """Name each detail body a split or merge would move to ``archive/``."""
+    if not bodies:
+        info("  detail bodies archived: none")
+        return
+    info("  detail bodies archived:")
+    for body in bodies:
+        info(f"    {literal_path(body, repo_root)}")
+
+
 def cmd_split(args: argparse.Namespace) -> int:
     """Split and renumber steps, author details, then audit the bundle.
 
@@ -2798,6 +2808,7 @@ def cmd_split(args: argparse.Namespace) -> int:
             for sid, title, deps in result.new_plan:
                 dep_txt = f"  (depends_on {deps})" if deps else ""
                 info(f"    {sid:>2}. {title}{dep_txt}")
+            _print_archive_preview(result.archived_bodies, ctx.repo_root)
             rc = 0
             return rc
 
@@ -3018,6 +3029,7 @@ def cmd_merge(args: argparse.Namespace) -> int:
             for sid, title_, deps in result.new_plan:
                 dep_txt = f"  (depends_on {deps})" if deps else ""
                 info(f"    {sid:>2}. {title_}{dep_txt}")
+            _print_archive_preview(result.archived_bodies, ctx.repo_root)
             rc = 0
             return rc
 
