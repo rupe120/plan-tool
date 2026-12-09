@@ -697,25 +697,6 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** `run-reconcile` reports `20261207-031939` through
   `20261207-032637` in the graceful-stop plan details.
 
-### Branch-switch failure handling trusts Git's text and exit code
-
-- **Symptom:** several places read a switch's outcome from something other than where
-  HEAD ended up. `run --switch-branch` matches `already checked out` to print its
-  `worktree remove` guidance, but Git 2.42 and later say `is already used by
-  worktree at`, so the user gets the raw fatal; the same command returns 2 on a
-  failing `post-checkout` hook although HEAD moved; and the create branch gate
-  treats a non-zero switch to the default branch as "did not move", leaving the
-  developer there. `git switch -c` in the create gate and in the `attach-branch`
-  re-home has the same blind spot: a failing hook reports "not created" after the
-  branch exists and HEAD moved, so the new branch is never named (a later create
-  picks `-3`; a later attach never binds). Separately, a failed `attach-branch`
-  re-home from a detached HEAD names no starting commit. Found by code review; not
-  reproduced here.
-- **Scope for follow-up:** confirm the Git message on the installed version, decide
-  each outcome by `current_branch` (as `restore_branch` does), and record the
-  starting commit where HEAD was detached.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
