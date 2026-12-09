@@ -349,11 +349,10 @@ priority*; the mission decides.
 
 **Current queue facts (checked 2026-12-09):**
 
-1. **`BUG_BACKLOG.md` has two `direct` + `ready` entries in `MINOR`, outside
-   the owner-tracked `ROADMAP` section** — listed in order on the board's Now
-   lane. Four `plan` + `decision-needed` entries about
-   `create` publication locking form one arc and are decided together, not
-   picked singly. `plan-tool convergence` reporting `converging` for any series
+1. **`BUG_BACKLOG.md` has one `direct` + `ready` entry in `MINOR`, outside
+   the owner-tracked `ROADMAP` section** — on the board's Now lane. Four
+   `plan` + `decision-needed` entries about `create` publication locking form
+   one arc and are decided together, not picked singly. `plan-tool convergence` reporting `converging` for any series
    of three or more runs is `decision-needed` (architect tier). The seventh
    2026-12-01 `MINOR` entry, `review.fenced_spans`, is `decision-needed`. The
    stop-only-plans entry is `evidence-gated` (it did not reproduce on
@@ -375,7 +374,7 @@ competes for the next session?"
 
 | Lane | Item | Why |
 |---|---|---|
-| **Now — drain candidates (unpicked)** | In drain order (`BUG`, then `RISK`, then `MINOR`; refreshed 2026-12-09): (1) `MINOR` "A failed failure-receipt write can replace a `run` step's real result" · (2) `MINOR` "The deferral summary lines print counts that do not add up to their total" | Both are `direct` + `ready`, tier `experienced`. Not on this lane, deliberately: the four `create` publication-lock entries (one `decision-needed` arc), the `convergence` verdict entry (`decision-needed`), the JSON-stdout collision prompt (waits on iteration part 04, which removes the route), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
+| **Now — drain candidates (unpicked)** | In drain order (`BUG`, then `RISK`, then `MINOR`; refreshed 2026-12-09): (1) `MINOR` "The deferral summary lines print counts that do not add up to their total" | It is `direct` + `ready`, tier `experienced`. Not on this lane, deliberately: the four `create` publication-lock entries (one `decision-needed` arc), the `convergence` verdict entry (`decision-needed`), the JSON-stdout collision prompt (waits on iteration part 04, which removes the route), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
 | **Roadmap — Integration** *(owner-tracked; not re-checked 2026-11-16)* | Replay the prose-only follow-up on candidate c886d0f | The 384 KiB candidate context ceiling shipped (PR #58): the follow-up's 211,712-byte context should now be admitted once this build is installed. The model-aware budget warning shipped (PR #60 and its review follow-up); #472 (a Claude window before the first call) is the next item; #468 (targeted retry) stays parked. Existing ROADMAP bug entries remain tracked. |
 | **Next (idle plans)** | *(none)* | The authored plans below each have a recorded disposition. |
 | **Ready seeds** *(listed seeds judged 2026-09-16; twelve on-disk seeds are not judged ready or blocked: `connectivity-pause-and-poll`, `convergence-handoff-guide`, `convergence-policy-channel-ownership`, `create-detail-phase-decomposition`, `disable-jira-grade-detail-authoring`, `immutable-lifecycle-journal-recovery`, `reconcile-plan-unattended-apply`, `reconcile-recommended-scoring`, `reseed-advisor`, `risk-profile-3-advisory-effectiveness`, `seed-extraction-alias-prefill`, `verify-plan-doc-links`)* | `premise-ledger` · `audit-shape-saturation-and-provenance` · `audit-shape-advisory-generic-walk` · `walk-advisory-chat-mode` · `completeness-output-quality` · `audit-finding-staleness-classification` · `feature-health-2-attribution-and-ledger` · `lessons-store-restructure` | Keep; `create` only when that lane is the pick. Two more seeds sit on disk but are **blocked**, not ready — `jira-sweep-verify-code-truth` and `deferred-findings-digest`, each on the plan it cites |

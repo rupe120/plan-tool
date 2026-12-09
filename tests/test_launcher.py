@@ -3102,6 +3102,70 @@ class TestRunStepReconcileFailureReceipts:
         assert not _sidecar_files(tmp_path)
 
 
+class TestRunStepReceiptWriteFailure:
+    """A failed receipt write must not replace a ``run`` step's real result."""
+
+    @pytest.mark.parametrize(
+        "invoker",
+        [_replying(3, "boom"), _replying(0, "claims done, edited nothing")],
+        ids=["nonzero-exit", "no-edits-applied"],
+    )
+    def test_run_mode_receipt_oserror_warns_and_keeps_the_step_result(
+        self, tmp_path: Path, invoker, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        plan = TestRunStepPostFlight()._setup(tmp_path)
+        expected = run_step(plan, repo_root=tmp_path, invoker=invoker)
+        capsys.readouterr()
+
+        def fail(self, **_kwargs):
+            raise OSError("log unwritable")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", fail)
+        result = run_step(
+            plan, repo_root=tmp_path, invoker=invoker, run_logger=_writer(tmp_path),
+        )
+
+        assert result == expected
+        assert result.exit_code != 0
+        assert "warning: could not record model failure receipt" in capsys.readouterr().err
+
+    def test_run_mode_sidecar_oserror_warns_and_keeps_the_step_result(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # The same guard covers the sidecar write, the first half of the receipt.
+        plan = TestRunStepPostFlight()._setup(tmp_path)
+        invoker = _replying(3, "boom")
+        expected = run_step(plan, repo_root=tmp_path, invoker=invoker)
+        capsys.readouterr()
+
+        def fail(**_kwargs):
+            raise OSError("receipts folder unwritable")
+
+        monkeypatch.setattr("plan_tool.launcher.store_model_response_sidecar", fail)
+        result = run_step(
+            plan, repo_root=tmp_path, invoker=invoker, run_logger=_writer(tmp_path),
+        )
+
+        assert result == expected
+        assert "warning: could not record model failure receipt" in capsys.readouterr().err
+
+    def test_run_mode_receipt_value_error_is_not_swallowed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Carve-out: a builder ValueError is an invariant failure, not a write failure.
+        def fail(self, **_kwargs):
+            raise ValueError("bad receipt")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", fail)
+        with pytest.raises(ValueError, match="bad receipt"):
+            run_step(
+                TestRunStepPostFlight()._setup(tmp_path), repo_root=tmp_path,
+                invoker=_replying(3, "boom"), run_logger=_writer(tmp_path),
+            )
+
+
 class TestRunStepReceiptModeBoundary:
     @pytest.mark.parametrize(
         "invoker",

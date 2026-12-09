@@ -1695,28 +1695,38 @@ def _record_step_failure_receipt(
     reason: str,
     reply: str,
 ) -> None:
-    """Keep a failed step's final reply in a sidecar and log its receipt."""
+    """Keep a failed step's final reply in a sidecar and log its receipt.
+
+    Best-effort: a write failure warns and returns, because the receipt is
+    diagnostics and must never replace the step's real result. Its fields are
+    length-bounded (``run_log._MAX_STRING_LEN_IN_PAYLOAD``), so a line-size
+    ``ValueError`` is not expected; any ``ValueError`` is an invariant failure
+    and propagates.
+    """
     repo_root = getattr(run_logger, "repo_root", None)
     if run_logger is None or repo_root is None:
         return
-    sidecar = store_model_response_sidecar(
-        repo_root=Path(repo_root),
-        # Leading underscore: no create-minted plan slug can collide (see roadmap.py).
-        producer_slug=f"_run/{getattr(run_logger, 'slug', None) or plan_path.stem}",
-        receipt_identity=(
-            f"{getattr(run_logger, 'run_id', 'run')}-step{step.id:02d}-"
-            f"{time.time_ns()}"
-        ),
-        raw_response=reply or None,
-    )
-    run_logger.model_failure_receipt(
-        phase="claude_call",
-        attempt=1,
-        reason=reason,
-        response_bytes=sidecar.response_bytes,
-        response_sha256=sidecar.digest,
-        sidecar_result=sidecar,
-    )
+    try:
+        sidecar = store_model_response_sidecar(
+            repo_root=Path(repo_root),
+            # Leading underscore: no create-minted plan slug can collide (see roadmap.py).
+            producer_slug=f"_run/{getattr(run_logger, 'slug', None) or plan_path.stem}",
+            receipt_identity=(
+                f"{getattr(run_logger, 'run_id', 'run')}-step{step.id:02d}-"
+                f"{time.time_ns()}"
+            ),
+            raw_response=reply or None,
+        )
+        run_logger.model_failure_receipt(
+            phase="claude_call",
+            attempt=1,
+            reason=reason,
+            response_bytes=sidecar.response_bytes,
+            response_sha256=sidecar.digest,
+            sidecar_result=sidecar,
+        )
+    except OSError as exc:
+        print(f"warning: could not record model failure receipt: {exc}", file=sys.stderr)
 
 
 def _record_reconcile_failure_receipt(
@@ -1736,13 +1746,9 @@ def _record_reconcile_failure_receipt(
         or getattr(run_logger, "run_id", None) is None
     ):
         return
-    try:
-        _record_step_failure_receipt(
-            run_logger, plan_path=plan_path, step=step, reason=reason, reply=reply,
-        )
-    except OSError as exc:
-        # Diagnostics must never replace the reconcile's real result.
-        print(f"warning: could not record model failure receipt: {exc}", file=sys.stderr)
+    _record_step_failure_receipt(
+        run_logger, plan_path=plan_path, step=step, reason=reason, reply=reply,
+    )
 
 
 @spawn_cwd_from_repo_root
