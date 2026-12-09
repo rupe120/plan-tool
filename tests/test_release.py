@@ -921,7 +921,7 @@ def test_publish_requires_exact_main_ref_not_a_suffix_match(publication, monkeyp
     assert not repo.git("tag", "--list", "v0.1.0").strip()
 
 
-@pytest.mark.parametrize("argv", [["--publish", "--minor"], ["--remote", "origin"]])
+@pytest.mark.parametrize("argv", [["--publish", "--minor"], ["--publish", "--patch"], ["--minor", "--patch"], ["--remote", "origin"]])
 def test_publication_arguments_cannot_accidentally_prepare_a_release(argv):
     with pytest.raises(SystemExit) as exc:
         release.main(argv)
@@ -1073,3 +1073,59 @@ def test_publish_to_a_non_github_remote_makes_no_gh_call(publication, monkeypatc
 
     assert release.publish(repo.path, remote="origin", dry_run=False) == 0
     assert gh.calls == []
+
+
+@pytest.mark.parametrize("current", ["0.2.0", "1.1.0"])
+@pytest.mark.parametrize("category", ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"])
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_explicit_patch_preserves_categories_and_selects_patch(repo, capsys, current, category, dry_run):
+    _released_base(repo, current)
+    repo.fragment("change", category)
+    repo.commit_all("Pending changes")
+    before = repo.head()
+    tags = repo.git("tag", "--list")
+    expected = current.rsplit(".", 1)[0] + ".1"
+
+    assert release.cut(repo.path, force_minor=False, force_patch=True, dry_run=dry_run,
+                       tool=fake_tools(repo.path)) == 0
+
+    output = capsys.readouterr().out
+    assert f"-> {expected}: patch (selected by --patch)" in output
+    assert "change.md" in output and category in output
+    assert repo.dirty() == "" and repo.git("tag", "--list") == tags
+    if dry_run:
+        assert repo.head() == before
+        assert (repo.path / "changelog.d/change.md").exists()
+    else:
+        assert repo.git("log", "-1", "--format=%s").strip() == f"Release {expected}"
+        assert tomllib.loads((repo.path / "pyproject.toml").read_text())["project"]["version"] == expected
+        assert tomllib.loads((repo.path / "uv.lock").read_text())["package"][0]["version"] == expected
+        assert f"### {category}" in (repo.path / "CHANGELOG.md").read_text()
+        assert not (repo.path / "changelog.d/change.md").exists()
+
+
+@pytest.mark.parametrize("current", ["0.2.0", "1.1.0"])
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_explicit_patch_cannot_hide_breaking_changes(repo, current, dry_run):
+    _released_base(repo, current)
+    repo.fragment("incompatible", "Breaking", "Added")
+    repo.commit_all("Pending changes")
+    before = repo.head()
+    with pytest.raises(release.ReleaseError, match="cannot override Breaking"):
+        release.cut(repo.path, force_minor=False, force_patch=True, dry_run=dry_run)
+    assert repo.head() == before and repo.dirty() == ""
+
+
+def test_release_api_refuses_conflicting_bump_overrides(repo):
+    with pytest.raises(release.ReleaseError, match="cannot be combined"):
+        release.cut(repo.path, force_minor=True, force_patch=True, dry_run=False)
+
+
+def test_patch_cli_dispatches_the_override(repo, monkeypatch, capsys):
+    _released_base(repo, "1.1.0")
+    repo.fragment("change", "Added")
+    repo.commit_all("Pending changes")
+    monkeypatch.chdir(repo.path)
+    assert release.main(["--patch", "--dry-run"]) == 0
+    assert "-> 1.1.1: patch (selected by --patch)" in capsys.readouterr().out
+    assert repo.dirty() == ""
