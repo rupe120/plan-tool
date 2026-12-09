@@ -17692,14 +17692,142 @@ def test_a_merge_refuses_when_the_adoptable_body_cannot_be_archived(tmp_path: Pa
     assert (folder / "02-build-core.md").is_file()
 
 
-def test_a_merge_leaves_a_body_another_step_still_names(tmp_path: Path) -> None:
+def test_a_merge_refuses_when_another_step_names_the_survivors_detail_path(
+    tmp_path: Path,
+) -> None:
+    # Left in place, that step would read the merged body (or `detail` would adopt
+    # the shared file under --no-detail), so the refusal must precede every write.
     plan_path, folder = _merge_plan_with_member_body(tmp_path, "shared\n")
     update_step_detail_field(plan_path, 1, "plan-details/merge/02-build-core.md")
+    before = plan_path.read_bytes()
+
+    for dry_run in (True, False):
+        with pytest.raises(DetailError, match="step 1 names 02-build-core.md"):
+            merge_steps(
+                plan_path, merge_ids=[2, 3], repo_root=tmp_path,
+                author_details=False, dry_run=dry_run,
+            )
+
+    assert plan_path.read_bytes() == before
+    assert (folder / "02-build-core.md").read_text() == "shared\n"
+
+
+def test_a_merge_still_runs_when_another_step_names_a_different_body(
+    tmp_path: Path,
+) -> None:
+    # Carve-out: only the survivor's canonical path is refused; a body another step
+    # names elsewhere is that step's own and stays put, as before.
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, "shared\n")
+    other = folder / "01-setup.md"
+    other.write_text("setup\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 1, "plan-details/merge/01-setup.md")
 
     merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
 
-    pointer = parse_plan(plan_path).step_by_id(1).detail
-    assert (tmp_path / pointer).read_text() == "shared\n"
+    assert other.read_text() == "setup\n"
+
+
+def test_a_failed_merge_write_puts_the_downstream_files_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Class: a rename that lands before write_plan must be undone when the write
+    # fails, or the unchanged plan points at a file that moved (split journals too).
+    from plan_tool import detail as detail_module
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    downstream = folder / "04-downstream.md"
+    downstream.write_text("downstream\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 4, "plan-details/merge/04-downstream.md")
+    before = plan_path.read_bytes()
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(detail_module, "write_plan", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert downstream.read_text() == "downstream\n"
+    assert not (folder / "03-downstream.md").exists()
+    assert plan_path.read_bytes() == before
+
+
+def test_a_merge_rename_that_raises_midway_is_undone_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The journal is filled move by move, so a later rename failing still undoes
+    # the earlier ones; a returned-only journal would be lost with the exception.
+    from plan_tool import detail as detail_module
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    first = folder / "04-first.md"
+    first.write_text("first\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 4, "plan-details/merge/04-first.md")
+    steps = parse_plan(plan_path).steps
+    new_steps = [s.model_copy() for s in steps if s.id in (1, 2, 4)]
+    new_steps = [
+        s.model_copy(update={"id": 3}) if s.id == 4 else s for s in new_steps
+    ]
+    new_steps.append(
+        Step(id=4, title="late", detail="plan-details/merge/05-second.md")
+    )
+    (folder / "05-second.md").write_text("second\n", encoding="utf-8")
+    rename = Path.rename
+
+    def fail_second(self: Path, target):
+        if self.name == "05-second.md":
+            raise OSError("permission denied")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", fail_second)
+    journal: list = []
+    with pytest.raises(OSError, match="permission denied"):
+        detail_module._migrate_downstream_details_after_merge(
+            new_steps, repo_root=tmp_path, merged_new_id=2, journal=journal,
+        )
+    monkeypatch.setattr(Path, "rename", rename)
+    detail_module._rollback_detail_migration(journal)
+
+    assert first.read_text() == "first\n"
+    assert not (folder / "03-first.md").exists()
+
+
+def test_a_split_rename_that_raises_midway_keeps_the_earlier_moves_in_the_journal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Same class as the merge case: split high-to-low renames must stay journaled
+    # when a later one raises, or the caller's rollback has nothing to undo.
+    from plan_tool import detail as detail_module
+
+    folder = tmp_path / "plan-details" / "p"
+    folder.mkdir(parents=True)
+    (folder / "04-top.md").write_text("top\n", encoding="utf-8")
+    (folder / "03-low.md").write_text("low\n", encoding="utf-8")
+    new_steps = [
+        Step(id=1, title="a"),
+        Step(id=2, title="b"),
+        Step(id=3, title="c"),
+        Step(id=5, title="top", detail="plan-details/p/04-top.md"),
+        Step(id=4, title="low", detail="plan-details/p/03-low.md"),
+    ]
+    rename = Path.rename
+
+    def fail_low(self: Path, target):
+        if self.name == "03-low.md":
+            raise OSError("permission denied")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", fail_low)
+    journal: list = []
+    with pytest.raises(OSError, match="permission denied"):
+        detail_module._migrate_downstream_details_after_split(
+            new_steps, repo_root=tmp_path, target_id=2, shift=1, journal=journal,
+        )
+    monkeypatch.setattr(Path, "rename", rename)
+    detail_module._rollback_detail_migration(journal)
+
+    assert (folder / "04-top.md").read_text() == "top\n"
+    assert not (folder / "05-top.md").exists()
 
 
 def test_a_failed_merge_write_puts_the_retired_body_back(
