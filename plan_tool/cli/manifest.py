@@ -30,6 +30,7 @@ from plan_tool.cli.context import _load_context
 from plan_tool.cli.gitcommit import (
     branch_exists,
     checkout_existing_branch,
+    head_commit,
     restore_branch,
     commit_all,
     create_and_checkout_branch,
@@ -495,6 +496,9 @@ def cmd_attach_branch(args: argparse.Namespace) -> int:
     # Capture the branch attach-branch was run on first, so a mid-composition
     # failure can restore the developer rather than strand them.
     invocation = current_branch(ctx.repo_root)
+    # A detached start has no branch to return to; keep the commit to name it.
+    start_commit = head_commit(ctx.repo_root) if invocation is None else None
+    notes: list[str] = []  # a hook can complain after HEAD already moved
 
     if branch_exists(ctx.repo_root, rehome):
         # The plan's own branch already exists — switch to it; nothing to carry.
@@ -504,6 +508,8 @@ def cmd_attach_branch(args: argparse.Namespace) -> int:
         # from its HEAD so the work carries over.
         rc, tail = checkout_existing_branch(ctx.repo_root, branch)
         if rc == 0:
+            if tail:
+                notes.append(tail)
             rc, tail = create_and_checkout_branch(ctx.repo_root, rehome)
     else:
         # The colliding name is a registered plan's convention name but not a
@@ -514,8 +520,13 @@ def cmd_attach_branch(args: argparse.Namespace) -> int:
         # The ``elif`` create can fail after its switch already moved off
         # ``invocation``; best-effort-restore so the developer is never
         # stranded on the colliding branch. No binding persisted.
-        error(f"{restore_branch(ctx.repo_root, invocation)}\n{tail or f'git exit {rc}'}")
+        restored = restore_branch(ctx.repo_root, invocation, start_commit=start_commit)
+        error(f"{restored}\n{tail or f'git exit {rc}'}")
         return 2
+    if tail:
+        notes.append(tail)
+    for note in notes:
+        warn(f"git reported while re-homing {slug}: {note}")
 
     try:
         set_binding(ctx.repo_root, slug, rehome)

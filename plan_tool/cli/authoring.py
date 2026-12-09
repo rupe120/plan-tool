@@ -639,6 +639,8 @@ def _create_branch_collision_gate(
     if rc != 0:
         error(tail or f"failed to switch to default branch '{base}'.")
         return 1
+    if tail:  # HEAD moved to the default branch, but a hook complained
+        warn(f"git reported while switching to '{base}': {tail}")
     rc2, tail2 = create_and_checkout_branch(repo_root, candidate)
     if rc2 != 0:
         # The first switch already left ``invocation`` for ``base`` — restore
@@ -647,6 +649,8 @@ def _create_branch_collision_gate(
         restored = restore_branch(repo_root, invocation)
         error(f"{restored}\n{tail2 or f'failed to create branch {candidate}'}")
         return 1
+    if tail2:  # the branch exists and HEAD is on it, but a hook complained
+        warn(f"git reported while creating '{candidate}': {tail2}")
 
     # Bind the new plan to its disambiguated branch so ``expected_branch`` /
     # the run guard recognize ``candidate`` as Tier-1 owned (not the foreign

@@ -955,6 +955,79 @@ class TestCheckoutExistingBranch:
         assert tail != ""
 
 
+def _failing_post_checkout_hook(root: Path) -> None:
+    hook = root / ".git" / "hooks" / "post-checkout"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\necho hook-complaint >&2\nexit 1\n")
+    hook.chmod(0o755)
+
+
+class TestSwitchOutcomeReadsHead:
+    """The switch primitives decide by where HEAD ended up, not by git's exit code:
+    a failing post-checkout hook exits non-zero after HEAD already moved."""
+
+    def test_create_with_a_failing_hook_reports_success_and_keeps_the_complaint(
+        self, tmp_path: Path
+    ) -> None:
+        _init_git_repo(tmp_path)
+        _commit_initial(tmp_path)
+        _failing_post_checkout_hook(tmp_path)
+        rc, tail = create_and_checkout_branch(tmp_path, "feature-x")
+        assert rc == 0
+        assert "hook-complaint" in tail
+        assert current_branch(tmp_path) == "feature-x"
+
+    def test_switch_with_a_failing_hook_reports_success_and_keeps_the_complaint(
+        self, tmp_path: Path
+    ) -> None:
+        _init_git_repo(tmp_path)
+        _commit_initial(tmp_path)
+        _git(tmp_path, "branch", "target")
+        _failing_post_checkout_hook(tmp_path)
+        rc, tail = checkout_existing_branch(tmp_path, "target")
+        assert rc == 0
+        assert "hook-complaint" in tail
+        assert current_branch(tmp_path) == "target"
+
+    def test_a_silent_failing_hook_still_says_why(self, tmp_path: Path) -> None:
+        _init_git_repo(tmp_path)
+        _commit_initial(tmp_path)
+        _git(tmp_path, "branch", "target")
+        hook = tmp_path / ".git" / "hooks" / "post-checkout"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        rc, tail = checkout_existing_branch(tmp_path, "target")
+        assert (rc, tail) == (0, "git exit 1")
+
+    def test_a_refused_switch_keeps_git_s_nonzero_exit_even_with_a_hook(
+        self, tmp_path: Path
+    ) -> None:
+        # Carve-out: when HEAD did not move the failure is real and stays one.
+        _init_git_repo(tmp_path)
+        _commit_initial(tmp_path)
+        _git(tmp_path, "branch", "dup")
+        _failing_post_checkout_hook(tmp_path)
+        start = current_branch(tmp_path)
+        rc, _tail = create_and_checkout_branch(tmp_path, "dup")
+        assert rc != 0
+        assert current_branch(tmp_path) == start
+
+    def test_head_commit_and_the_detached_restore_phrase_name_the_start(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.cli.gitcommit import head_commit, restore_branch
+
+        _init_git_repo(tmp_path)
+        _commit_initial(tmp_path)
+        sha = head_commit(tmp_path)
+        assert sha is not None and len(sha) == 40
+        phrase = restore_branch(tmp_path, None, start_commit=sha)
+        assert f"HEAD was detached at {sha[:12]}" in phrase
+        # Without a commit the phrase keeps its earlier shape.
+        assert "detached)" in restore_branch(tmp_path, None)
+
+
 class TestListBranches:
     def test_lists_local_branches(self, tmp_path: Path) -> None:
         _init_git_repo(tmp_path)
