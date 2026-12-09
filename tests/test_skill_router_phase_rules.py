@@ -27,8 +27,12 @@ PHASES = {
             "authoring-hygiene",
             "explicit-overengineering-checkpoints",
             "pause-on-a-product-question--ask-dont-infer",
+            "relay-round-summaries-and-handle-stop-requests",
         ),
-        ("Ask the user on a product question instead of inferring the answer.",),
+        (
+            "Relay summaries and handle user stop requests.",
+            "Ask the user on a product question instead of inferring the answer.",
+        ),
     ),
     "Auditing": (
         (
@@ -38,8 +42,10 @@ PHASES = {
             "close-conceptual-gaps-through-judged-hand-edits",
             "before-applying-anything-audit-the-why-not-the-what",
             "trajectory-stopping-and-the-three-exits",
+            "relay-round-summaries-and-handle-stop-requests",
         ),
         (
+            "Relay summaries, handle user stop requests, and honor requested review pauses.",
             "Three audit snapshots are the minimum window; stop only at one of the three exits.",
             "Surface a scope move to the user before making it.",
             "Record an owner's answer to a product question as one dated decision line in the plan.",

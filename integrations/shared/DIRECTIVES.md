@@ -1092,7 +1092,50 @@ symlink".
 Follow the repository's own entry format when it has one. In the plan-tool
 repository that is `docs/TRACKING.md` § "Adding a new entry".
 
+## Relay round summaries and handle stop requests
+
+1. **Relay summaries live.** Keep stderr observable while driving `create`,
+   `detail`, `split`, `merge`, or `completeness-audit`. Relay each completed
+   repair-round summary as it arrives, including any summary explaining why an
+   enabled loop applied nothing. Relay the closing summary when emitted. Include
+   the findings, advisories, and stop availability the command reports. Under
+   `--json`, read the audit's human summary from stderr.
+2. **Use the active command's path.** On a user stop request, touch the exact
+   path printed on stderr as `Graceful stop request path: …`, even when it
+   points to another checkout. If an eligible invocation is still starting,
+   watch for its announcement or for it to finish. If the mode accepts no
+   request or the command reports that graceful stop is unavailable, tell the
+   user immediately and leave the command running.
+
+   | Command | Modes that accept a stop |
+   | --- | --- |
+   | `create` | Iteration is on by default. `--no-iterate` and `--reprocess` do not accept requests. |
+   | `detail` | With `--iterate` or `--detail-only`. |
+   | `completeness-audit` | With `--iterate`. A one-shot audit cannot accept a request. |
+   | `split`, `merge` | With both iteration and detail authoring enabled, as they are by default. |
+
+3. **Wait and report the outcome.** Let the command reach its safe boundary,
+   finish the in-flight work and required saves, and exit. Check the final
+   output for explicit stop evidence such as `stop_requested`, and tell the
+   user whether the command reported the stop as honored. Report save or
+   commit failures separately. If the command ends without confirmation, say
+   the stop was unconfirmed. Creating the file or seeing an exit status cannot
+   establish that the request was honored. Check the saved plan and report
+   before considering any continuation.
+
+See `docs/ITERATION.md` in the plan-tool source for “Request a graceful stop”
+and “Check the saved work and continue.”
+
 ## Trajectory, stopping, and the three exits
+
+**Pause for review when the user asks for a cadence.** Count completed audit
+runs, including a re-audit of the same plan version. Neither number the tool
+prints is this count: `Repair round` counts rounds inside one command, and
+`Plan versions audited` counts distinct versions. Sampler passes do not count
+either. After N completed audits, review the summaries
+with the user and wait for explicit direction before starting another audit
+or advancing the workflow. Start a fresh count on continuation. Apply the
+usual convergence rules at each checkpoint and when no cadence is requested.
 
 **Use three completed audit snapshots as the minimum trajectory window.** One
 establishes a baseline; the second shows whether the correction moved the

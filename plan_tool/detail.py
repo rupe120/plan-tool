@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, Optional, Sequ
 if TYPE_CHECKING:
     from plan_tool.review import Recommendation
 
+from plan_tool.review_persistence import plan_text_state
 from plan_tool.checkpoint import (
     Checkpoint,
     checkpoint_path,
@@ -52,9 +53,11 @@ from plan_tool.convergence import (
     IterativeBudget,
     StopRequest,
     LIMIT_FLAGS,
+    finding_set_delta,
     loop_resume_command,
     with_invocation_flags,
     record_iteration,
+    render_round_summary,
     should_continue,
     touch,
 )
@@ -1334,33 +1337,14 @@ def emit_detail_findings_summary(
     iteration: int,
     stream=None,
 ) -> None:
-    """Stream a severity-tagged summary of a detail-quality scan's findings.
-
-    Mirrors the completeness-audit display so a `detail` convergence loop
-    reads the same as a `completeness-audit`: a one-line severity histogram
-    (:func:`review._render_severity_banner`, the audit's ``Findings:`` banner)
-    followed by one ``- SEVERITY [anchor]: body`` line per gap, most-urgent
-    first. Without this the loop only showed the scan completing and a single
-    truncated apply-finding title — the operator couldn't see *what* was found
-    or *how severe*. No-op on an empty scan: the loop's existing
-    ``converged (0 findings)`` line already names that case.
-    """
+    """Print the individual findings from a nonempty detail scan."""
     if not findings:
         return
-    # Resolve stderr at call time, not as a default arg — a ``sys.stderr``
-    # default binds at definition and bypasses capsys / any later rebind.
     if stream is None:
         stream = sys.stderr
-    from plan_tool.review import (
-        _SEVERITY_BANNER_ORDER,
-        _render_severity_banner,
-    )
+    from plan_tool.review import _SEVERITY_BANNER_ORDER
 
-    banner = _render_severity_banner(findings)
-    print(
-        f"        detail-quality: step {step_id} / iter {iteration} — {banner}",
-        file=stream,
-    )
+    print(f"        detail-quality: step {step_id} / iter {iteration}", file=stream)
     rank = {lvl: i for i, lvl in enumerate(_SEVERITY_BANNER_ORDER)}
     for rec in sorted(
         findings, key=lambda r: (rank.get(r.severity, len(rank)), r.id)
@@ -3822,6 +3806,45 @@ class _StepDetailConvergenceOutcome:
     structural_recommendations: tuple["Recommendation", ...]
 
 
+def _emit_detail_round_summary(
+    step_id: int,
+    batch_stop: DetailBatchStop | None,
+    *,
+    completed_rounds: int = 0,
+    state: ConvergenceState | None = None,
+    findings: list[Recommendation] | None = None,
+    previous_findings: list[Recommendation] | None = None,
+    reason: str | None = None,
+) -> None:
+    new = resolved = carried_over = None
+    if previous_findings is not None and findings is not None:
+        introduced, removed, persisted = finding_set_delta(
+            (rec.id for rec in previous_findings), (rec.id for rec in findings),
+        )
+        new, resolved, carried_over = len(introduced), len(removed), len(persisted)
+    heading = f"        detail-quality: step {step_id} round summary"
+    if reason is not None:
+        if completed_rounds:
+            reason = reason.replace("no repair edit", "no further repair edit", 1)
+        heading += f" — {reason}"
+    print(
+        heading,
+        render_round_summary(
+            completed_rounds,
+            open_severities=None if findings is None else (rec.severity for rec in findings),
+            resolved=resolved,
+            new=new,
+            carried_over=carried_over,
+            elapsed_seconds=None if state is None else time.monotonic() - state.started_at,
+            stall_rounds=None if state is None else state.stall_rounds,
+            max_stall_rounds=None if state is None else state.budget.max_stall_rounds,
+            stop_path=None if batch_stop is None else batch_stop.request.announced_path,
+        ),
+        sep="\n",
+        file=sys.stderr,
+    )
+
+
 def _converge_run_grade_step_detail(
     *,
     step: Step,
@@ -3975,11 +3998,8 @@ def _converge_run_grade_step_detail(
                 # ``open_findings`` (convergence math + the final
                 # open-count still see it), only re-*dispatch* is gated.
                 applied_fingerprints: set[str] = set()
-                # Drift-halt sentinel. Set inside the for-rec loop on
-                # pre- or post-apply drift; the outer while checks it
-                # and exits, leaving the lock release + drift-warning
-                # emit (below) to fire normally.
-                detail_drift_halted = False
+                # Retain the drift phase for reporting at the halt boundary.
+                detail_drift_halt_reason = None
                 # Structural-halt sentinel (trigger 2): set inside the
                 # for-rec loop when a BLOCKED-STRUCTURAL apply escalates
                 # to an applied split; the outer while checks it and
@@ -4002,19 +4022,31 @@ def _converge_run_grade_step_detail(
                 # before the loop applies anything. budget_seconds
                 # measures iteration progress, not the initial scan.
                 touch(state)
+                completed_rounds = 0
+                reported_round = False
+
+                def report_round(
+                    *,
+                    previous_findings: list[Recommendation] | None = None,
+                    reason: str | None = None,
+                ) -> None:
+                    _emit_detail_round_summary(
+                        step.id, batch_stop, completed_rounds=completed_rounds,
+                        state=state, findings=open_findings,
+                        previous_findings=previous_findings, reason=reason,
+                    )
+
                 while True:
                     if batch_stop is not None and batch_stop.observe():
                         if state.current_finding_ids - applied_fingerprints:
                             batch_stop.quality_pending.add(step.id)
                         detail_quality_clean = not open_findings
+                        if not reported_round:
+                            report_round(reason="no repair edit: graceful stop requested")
                         break
                     cont, reason = should_continue(state)
                     if not cont:
                         bar = "─" * 60
-                        # Report the full open set (apply-eligible +
-                        # deferred) so the operator sees everything
-                        # left, even though convergence tracks only
-                        # the apply-eligible ids.
                         open_count = len(open_findings)
                         # Apply-then-empty exits here via
                         # ``should_continue`` → ``converged``, not the
@@ -4075,12 +4107,12 @@ def _converge_run_grade_step_detail(
                             f"\n{bar}\n"
                             f"  detail iteration loop stopped "
                             f"for step {step.id}: {reason}\n"
-                            f"  iteration={state.iteration} · "
-                            f"open_findings={open_count}"
                             f"{hint_block}\n"
                             f"{bar}",
                             file=sys.stderr,
                         )
+                        if not reported_round:
+                            report_round(reason=f"no repair edit: {reason}")
                         break
                     # Impact-weighted triage (session 4 follow-up).
                     from plan_tool.review import (
@@ -4139,6 +4171,7 @@ def _converge_run_grade_step_detail(
                         last_deferred_iter = current_iter
                     if not open_apply:
                         if retry_blocked:
+                            reason = "all remaining apply-eligible findings were already dispatched"
                             # Every apply-eligible finding left was
                             # already dispatched this run and didn't
                             # resolve. An identical re-apply won't help,
@@ -4153,6 +4186,7 @@ def _converge_run_grade_step_detail(
                                 f"manual review."
                             )
                         elif open_deferred:
+                            reason = "remaining findings are triaged-deferred"
                             tool(
                                 f"detail iteration halting "
                                 f"-- all {len(open_deferred)} remaining "
@@ -4161,20 +4195,11 @@ def _converge_run_grade_step_detail(
                                 f"pass --no-triage to force-apply."
                             )
                         else:
-                            # No findings to apply and none deferred. Name
-                            # the silence so the post-loop lessons-distill
-                            # line doesn't look like the convergence loop's
-                            # main work; otherwise this branch breaks with
-                            # zero on-screen signal between the entry
-                            # banner and the distillation pass.
-                            print(
-                                f"        detail-quality: converged "
-                                f"(0 findings at iter "
-                                f"{state.iteration}); skipping apply pass",
-                                file=sys.stderr,
-                            )
                             detail_quality_clean = True
+                            reason = "converged"
+                        report_round(reason=f"no repair edit: {reason}")
                         break
+                    round_start = plan_text_state(plan_path, repo_root)
                     for rec in open_apply:
                         # Pre-apply drift check (task #30 -> #33). Halt
                         # before spending claude tokens on a likely-
@@ -4207,7 +4232,7 @@ def _converge_run_grade_step_detail(
                                         repo_root=repo_root,
                                         run_logger=run_logger,
                                     )
-                                detail_drift_halted = True
+                                detail_drift_halt_reason = "drift detected before apply"
                                 break
 
                         # Wrap the apply in an ``apply_finding_dispatch``
@@ -4389,7 +4414,7 @@ def _converge_run_grade_step_detail(
                                 # Change-collision sidecar +
                                 # pause-for-merge. On merge+continue,
                                 # break the for-rec loop without
-                                # setting ``detail_drift_halted`` so
+                                # setting a drift halt reason so
                                 # the outer while reiterates against
                                 # the merged state. On decline /
                                 # headless / Ctrl-C, fall through to
@@ -4425,19 +4450,28 @@ def _converge_run_grade_step_detail(
                                         repo_root=repo_root,
                                         run_logger=run_logger,
                                     )
-                                detail_drift_halted = True
+                                detail_drift_halt_reason = "drift detected during apply"
                                 break
 
-                    if detail_drift_halted:
+                    if detail_drift_halt_reason:
+                        status = "repair round halted" if plan_text_state(plan_path, repo_root) != round_start else "no repair edit"
+                        report_round(reason=f"{status}: {detail_drift_halt_reason}")
                         break
                     if detail_parse_halted:
+                        report_round(reason="apply reverted because the plan failed to parse")
                         break
                     # Structural halt has its own post-loop handling
                     # (re-author the renumbered halves) — keep it
                     # separate from the drift halt above.
                     if detail_structural_halted:
+                        reason = (
+                            "step split during repair" if did_structural_split
+                            else "graceful stop requested after structural apply was reverted"
+                        )
+                        report_round(reason=reason)
                         break
 
+                    previous_findings = open_findings
                     open_findings = _cached_purity_findings(
                         plan_path,
                         step,
@@ -4471,6 +4505,11 @@ def _converge_run_grade_step_detail(
                             include_info=include_info,
                         ),
                     )
+                    # Rescans still advance policy after unsuccessful dispatches.
+                    reported_round = plan_text_state(plan_path, repo_root) != round_start
+                    if reported_round:
+                        completed_rounds += 1
+                        report_round(previous_findings=previous_findings)
 
     return _StepDetailConvergenceOutcome(
         detail_quality_clean=detail_quality_clean,
@@ -5344,6 +5383,11 @@ def _run_grade_detail_lifecycle(
             )
             if stop_before_quality:
                 batch_stop.quality_pending.add(step.id)
+                if budget.enabled and not recovery_only:
+                    _emit_detail_round_summary(
+                        step.id, batch_stop,
+                        reason="no repair edit: graceful stop requested before quality scan",
+                    )
             convergence = _converge_run_grade_step_detail(
                 step=step,
                 plan=plan,

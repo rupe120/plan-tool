@@ -9915,7 +9915,7 @@ class TestPassConformanceAndConceptualBar:
         assert bar_ids == ("plan-correctness-medium",)
 
     def test_halt_outcome_carries_bar_and_incomplete(
-        self, tmp_repo, monkeypatch
+        self, tmp_repo, monkeypatch, capsys
     ) -> None:
         from plan_tool import review as review_module
         from plan_tool.cli.app import build_parser
@@ -9965,10 +9965,14 @@ class TestPassConformanceAndConceptualBar:
             "plan_tool.drift_detection.check_drift",
             lambda _lock: [drift_path],
         )
+        monkeypatch.setattr(
+            "plan_tool.launcher.apply_finding",
+            lambda *_a, **_kw: pytest.fail("pre-apply drift must prevent dispatch"),
+        )
         args = build_parser().parse_args(
             tmp_repo.argv(
                 "completeness-audit", "demo", "--iterate", "--yes",
-                "--max-iterations", "2",
+                "--max-iterations", "2", "--no-auto-reconcile-on-drift",
             )
         )
         ctx = _load_context(args)
@@ -9986,6 +9990,10 @@ class TestPassConformanceAndConceptualBar:
         assert outcome.early_exit_code == 2
         assert outcome.conceptual_bar_blocking_ids == ("plan-correctness-medium",)
         assert outcome.audit_incomplete is False
+        err = capsys.readouterr().err
+        assert "without repair edits · pre-apply drift detected" in err
+        assert "Repair round: 0\nOpen findings: 1 medium" in err
+        assert "Resolved: unavailable" in err
 
     def test_reuse_conformance_reads_coverage_input_not_live_budget_report(
         self, tmp_repo, monkeypatch
@@ -10203,68 +10211,90 @@ class TestBarSteeringMidRun:
             reused_audit_coverage=reused_audit_coverage,
         ), plan_path
 
-    def test_iteration_zero_converged_with_bar_blockers_becomes_terminal_hand_apply(
-        self, tmp_repo, monkeypatch,
+    @pytest.mark.parametrize("has_conceptual_blocker", [True, False])
+    def test_no_apply_summary_reports_current_reason_and_retained_conceptual_findings(
+        self, tmp_repo, monkeypatch, capsys, has_conceptual_blocker,
     ) -> None:
-        corr = _rec("medium", source="plan-correctness")
-        outcome, _ = self._run(tmp_repo, monkeypatch, audit_recs=[corr])
-        assert outcome.stop_reason == "terminal_hand_apply"
-        assert outcome.stop_reason != "converged"
+        audit_recs = (
+            [_rec("medium", source="plan-correctness")] if has_conceptual_blocker else []
+        )
+        monkeypatch.setattr(
+            "plan_tool.launcher.apply_finding",
+            lambda *_a, **_kw: pytest.fail("no automatic findings to apply"),
+        )
+        outcome, _ = self._run(tmp_repo, monkeypatch, audit_recs=audit_recs)
+        reason = "terminal_hand_apply" if has_conceptual_blocker else "converged"
+        assert outcome.stop_reason == reason
+        assert outcome.audit_recs == audit_recs
+        err = capsys.readouterr().err
+        assert f"without repair edits · {reason}" in err
+        assert "Repair round: 0\nOpen findings: 0" in err
+        assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in err
+        assert "Graceful stop: unavailable" in err
+        assert ("Conceptual findings remain for session review." in err) is has_conceptual_blocker
 
-    def test_no_blocking_findings_with_conceptual_bar_blockers_remapped(
-        self, tmp_repo, monkeypatch,
+    @pytest.mark.parametrize(
+        "verdict, diff",
+        [("APPLIED", "-a\n+b\n"), ("APPLIED", ""), ("BLOCKED", ""), ("UNKNOWN", "-a\n+b\n")],
+    )
+    def test_completed_repair_summary_uses_deterministic_rescan_and_repair_iteration(
+        self, tmp_repo, monkeypatch, capsys, verdict, diff,
     ) -> None:
-        from plan_tool import review as review_module
         from plan_tool.launcher import ApplyFindingResult
 
-        corr = _rec("medium", source="plan-correctness")
-        body_issue = Recommendation(
-            id="body-1",
-            source="body-completeness",
-            severity="medium",
-            step_id=None,
-            title="missing risks",
-            body="add ## Risks section",
-        )
-        info_issue = Recommendation(
-            id="info-1",
-            source="body-completeness",
-            severity="info",
-            step_id=None,
-            title="nit",
-            body="minor",
-        )
-        call_count = [0]
-
-        def fake_det(*_a, **_kw):
-            call_count[0] += 1
-            return [body_issue] if call_count[0] == 1 else [info_issue]
-
-        monkeypatch.setattr(
-            review_module, "collect_deterministic_findings", fake_det
-        )
-        monkeypatch.setattr(
-            review_module, "collect_self_consistency_findings", lambda *_a, **_kw: []
-        )
+        issue = _rec("medium", source="body-completeness")
+        carried = dataclasses.replace(issue, id="carried", severity="nit")
+        introduced = dataclasses.replace(issue, id="introduced", severity="info")
+        findings = [issue, carried]
 
         def fake_apply(plan_path_arg, **kwargs):
+            findings[:] = [introduced, carried]
+            if diff:
+                plan_path_arg.write_text(plan_path_arg.read_text() + "\nrepair\n")
             return ApplyFindingResult(
                 step_id=None,
                 exit_code=0,
-                verdict="APPLIED",
+                verdict=verdict,
                 summary="fixed",
-                diff_text="",
+                diff_text=diff,
                 pre_snapshot={plan_path_arg: plan_path_arg.read_text()},
                 stdout="",
             )
 
-        monkeypatch.setattr(
-            "plan_tool.launcher.apply_finding", fake_apply,
-        )
+        monkeypatch.setattr("plan_tool.launcher.apply_finding", fake_apply)
+        corr = _rec("medium", source="plan-correctness")
         outcome, _ = self._run(
-            tmp_repo, monkeypatch, audit_recs=[corr], max_iterations=3,
+            tmp_repo, monkeypatch, audit_recs=[corr], det=findings, max_iterations=3,
         )
         assert outcome.stop_reason == "terminal_hand_apply"
+        assert outcome.iterations == 1
+        err = capsys.readouterr().err
+        assert err.count("completeness repair round summary") == 1
+        assert "Repair round: 1\nOpen findings: 1 nit, 1 info" in err
+        assert "Resolved: 1\nNew: 1\nCarried over: 1" in err
+        assert "iteration 1 done" not in err
+        # A loop where no edit survived says so, whatever the round counter reads.
+        assert ("round summary — no repair edit" in err) is (not diff)
+        assert ("ended without repair edits" in err) is (not diff)
+
+    def test_reverted_first_edit_still_reports_that_nothing_was_applied(
+        self, tmp_repo, monkeypatch, capsys,
+    ) -> None:
+        from plan_tool.launcher import ApplyFindingResult
+
+        issue = _rec("medium", source="body-completeness")
+        monkeypatch.setattr(
+            "plan_tool.launcher.apply_finding",
+            lambda *a, **kw: ApplyFindingResult(
+                step_id=None, exit_code=0, verdict="APPLIED", summary="broke it",
+                diff_text="-a\n+b\n", pre_snapshot={}, stdout="",
+            ),
+        )
+        monkeypatch.setattr("plan_tool.launcher.revert_apply_if_parse_broken", lambda r: True)
+        outcome, _ = self._run(tmp_repo, monkeypatch, audit_recs=[], det=[issue])
+        assert outcome.stop_reason.startswith("halted: reverted")
+        err = capsys.readouterr().err
+        assert "ended without repair edits · reverted" in err
 
     def test_all_auto_apply_deferred_with_bar_blockers_remapped(
         self, tmp_repo, monkeypatch,
@@ -11129,9 +11159,14 @@ class TestCompletenessStderrConvergenceAdvisories:
         rc = self._run(
             registered_plan, monkeypatch, capsys, audit_recs=third_pass
         )
-        err = capsys.readouterr().err
+        captured = capsys.readouterr()
+        err = captured.err
+        closing = captured.out.split("Completeness audit summary")[1]
         assert rc == 0
         assert "Edit drift" in err
+        assert [line for line in err.splitlines() if "Edit drift" in line] == [
+            line for line in closing.splitlines() if "Edit drift" in line
+        ]
 
     def test_completeness_stderr_prints_standalone_mechanism_advisory_after_one_completed_bare_pass(
         self, registered_plan, monkeypatch, capsys
@@ -11178,10 +11213,15 @@ class TestCompletenessStderrConvergenceAdvisories:
                 _advisory_correctness_rec("fresh", anchor="fresh-gap"),
             ],
         )
-        err = capsys.readouterr().err
+        captured = capsys.readouterr()
+        err = captured.err
+        closing = captured.out.split("Completeness audit summary")[1]
 
         assert rc == 0
         assert "Bare-plan mechanism and edit-drift advisory" in err
+        assert [line for line in err.splitlines() if "Bare-plan mechanism and edit-drift advisory" in line] == [
+            line for line in closing.splitlines() if "Bare-plan mechanism and edit-drift advisory" in line
+        ]
         assert "Select a serializer choice" in err
         assert "\n⚠ Bare-plan mechanism advisory:" not in err
         assert 'Matched findings: "Applied gap restated".' in err
@@ -11218,13 +11258,21 @@ class TestCompletenessStderrConvergenceAdvisories:
                 ),
             ],
         )
-        err = capsys.readouterr().err
+        captured = capsys.readouterr()
+        err = captured.err
+        closing = captured.out.split("Completeness audit summary")[1]
 
         assert rc == 0
         assert "Bare-plan mechanism and edit-drift advisory" in err
         assert "Bare-plan mechanism advisory" in err
+        assert [line for line in err.splitlines() if "Bare-plan mechanism advisory" in line] == [
+            line for line in closing.splitlines() if "Bare-plan mechanism advisory" in line
+        ]
         assert "Select a carrier" in err
         assert "Edit drift" in err
+        assert [line for line in err.splitlines() if "Edit drift" in line] == [
+            line for line in closing.splitlines() if "Edit drift" in line
+        ]
         assert 'Matched findings: "Restated drift gap".' in err
 
     def test_completeness_stderr_omits_mechanism_advisory_for_detail_stage(
@@ -11271,10 +11319,18 @@ class TestCompletenessStderrConvergenceAdvisories:
         rc = self._run(
             registered_plan, monkeypatch, capsys, audit_recs=third
         )
-        err = capsys.readouterr().err
+        captured = capsys.readouterr()
+        err = captured.err
+        closing = captured.out.split("Completeness audit summary")[1]
         assert rc == 0
         assert "High-impact seam recurrence" in err
+        assert [line for line in err.splitlines() if "High-impact seam recurrence" in line] == [
+            line for line in closing.splitlines() if "High-impact seam recurrence" in line
+        ]
         assert "Edit drift" in err
+        assert [line for line in err.splitlines() if "Edit drift" in line] == [
+            line for line in closing.splitlines() if "Edit drift" in line
+        ]
 
     def test_completeness_stderr_silent_when_classifiers_do_not_fire(
         self, registered_plan, monkeypatch, capsys
@@ -12384,9 +12440,13 @@ class TestRunGradeAuditPersistence:
                 checkpoint_path, = reports.glob("*-completeness.json")
                 assert load_review(checkpoint_path).is_pre_apply_checkpoint is True
             applied_anchors.append(anchor)
+            # Edit a bundle file the audit did not read, so its revision stays current.
+            notes = path.parent / "plan-details" / "demo" / "repair-notes.md"
+            notes.parent.mkdir(parents=True, exist_ok=True)
+            notes.write_text(f"repair {len(applied_anchors)}\n")
             return ApplyFindingResult(
                 step_id=None, exit_code=0, verdict="APPLIED", summary="Repaired",
-                diff_text="", stdout="", pre_snapshot={},
+                diff_text="-before\n+after\n", stdout="", pre_snapshot={},
             )
 
         monkeypatch.setattr(review, "audit_plan_until_stable", audit)
@@ -12406,7 +12466,7 @@ class TestRunGradeAuditPersistence:
         err = capsys.readouterr().err
         assert "completeness convergence loop (uncapped," in err
         assert re.findall(r"── iteration (.*?) ──", err) == list("123456")
-        assert "iteration 6 done" in err
+        assert "completeness repair round summary\nRepair round: 6\n" in err
         assert "consecutive completed rounds failed to reach a new lowest open-finding count" in err
         assert re.search(
             r"completeness-audit demo --iterate --max-stall-rounds 0 --max-iterations [1-9]\d*",
@@ -12677,6 +12737,221 @@ class TestAuditTrendFinalization:
             path=path, reports=plan_reports_dir(path), run=run,
             findings=findings, coverage=coverage, samples=samples,
         )
+
+    @pytest.mark.parametrize("mode", ["fresh", "stage-moves", "quota", "no-revision", "reuse", "reuse-no-stage"])
+    def test_closing_summary_uses_stage_and_revision_from_audit_evidence(
+        self, audit, registered_plan, monkeypatch, mode,
+    ):
+        from plan_tool import review
+        from plan_tool.review_persistence import AuditInputSnapshot
+
+        flags = ()
+        fresh = not mode.startswith("reuse")
+        if not fresh:
+            audit.run("--json")
+            (saved,) = audit.reports.glob("*-completeness.json")
+            if mode == "reuse-no-stage":
+                payload = json.loads(saved.read_text())
+                payload["audit_stage"] = None
+                saved.write_text(json.dumps(payload))
+            saved_bytes = saved.read_bytes()
+            flags = ("--reuse-audit-id", saved.stem)
+        elif mode == "stage-moves":
+            sample = review.audit_plan_until_stable
+
+            def sample_then_add_detail(*args, **kwargs):
+                recs = sample(*args, **kwargs)
+                _attach_minimal_detail(registered_plan, audit.path)
+                return recs
+
+            monkeypatch.setattr(review, "audit_plan_until_stable", sample_then_add_detail)
+            flags = ("--iterate",)
+        elif mode == "quota":
+            audit.coverage.update(
+                early_stop_reason="plan-quota", cap=2, passes_used=2,
+                failed_or_malformed_pass_count=1,
+            )
+        elif mode == "no-revision":
+            def fail_capture(*args, **kwargs):
+                raise OSError("capture unavailable")
+
+            monkeypatch.setattr(AuditInputSnapshot, "capture", fail_capture)
+
+        closing = audit.run(*flags, fresh=fresh).out.split("Completeness audit summary")[1]
+        stage = "unavailable" if mode in {"reuse-no-stage", "no-revision"} else "bare"
+        stage_count = "unavailable" if stage == "unavailable" else "1"
+        versions = "unavailable" if mode == "no-revision" else "1"
+        if stage_count != "unavailable":
+            versions += f" ({stage_count} at {stage} stage)"
+        if mode == "quota":
+            versions = "unavailable"  # cut off before a result was saved
+        assert f"Audited stage: {stage}\nPlan versions audited: {versions}\n" in closing
+        if not fresh:
+            assert len(audit.samples) == 1
+            assert list(audit.reports.glob("*-completeness.json")) == [saved]
+            assert saved.read_bytes() == saved_bytes
+        if mode == "quota":
+            assert not list(audit.reports.glob("*-completeness.json"))
+
+    def test_closing_summary_uses_current_trend_row_for_audit_deltas(self, audit, monkeypatch):
+        from plan_tool.cli import completeness_cmd
+
+        first = audit.run().out.split("Completeness audit summary")[1]
+        assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in first
+        (saved_first,) = audit.reports.glob("*-completeness.json")
+        audit.path.write_text(audit.path.read_text() + "\nSecond revision.\n")
+        checks = completeness_cmd._run_deterministic_checks
+        issue = _rec("high", source="self-consistency")
+
+        def checks_with_issue(*args, **kwargs):
+            return dataclasses.replace(checks(*args, **kwargs), self_consistency_recs=[issue])
+
+        monkeypatch.setattr(completeness_cmd, "_run_deterministic_checks", checks_with_issue)
+        second = audit.run().out.split("Completeness audit summary")[1]
+        assert "Resolved: 0\nNew: 0\nCarried over: 1" in second
+        assert "Open findings: 2 high" in second
+
+        # Replaying the first result beside a newer final cannot use the newer final.
+        data = json.loads(saved_first.read_text())
+        audit.path.write_text(audit.samples[0])
+        replay = audit.run("--reuse-audit-id", saved_first.stem, fresh=False).out
+        assert "Current" in replay.split("Completeness audit summary")[0]
+        assert "Plan versions audited: 2 (" in replay.split("Completeness audit summary")[1]
+        assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in replay
+        assert json.loads(saved_first.read_text()) == data
+
+    def test_closing_summary_counts_findings_of_a_finished_but_incomplete_audit(
+        self, audit, monkeypatch,
+    ):
+        """A pass-limited or purity-pending audit measured findings; show them."""
+        from plan_tool.cli import completeness_cmd
+
+        bar = completeness_cmd._conceptual_bar_from_audit_recs
+        monkeypatch.setattr(
+            completeness_cmd, "_conceptual_bar_from_audit_recs",
+            lambda *a, **kw: (bar(*a, **kw)[0], True),
+        )
+        closing = audit.run().out.split("Completeness audit summary")[1]
+        assert "Open findings: unavailable" not in closing
+
+    def test_closing_summary_needs_an_earlier_audit_with_findings_to_compare(self, audit):
+        audit.run()
+        (earlier,) = audit.reports.glob("*-completeness.json")
+        data = json.loads(earlier.read_text())
+        del data["audit_coverage"]  # counted revision, but its findings are unknown
+        earlier.write_text(json.dumps(data))
+        audit.path.write_text(audit.path.read_text() + "\nSecond revision.\n")
+
+        closing = audit.run().out.split("Completeness audit summary")[1]
+
+        assert "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable" in closing
+
+    @pytest.mark.parametrize("mode", [(), ("--iterate",)])
+    def test_json_audits_close_on_stderr_and_keep_existing_payload(
+        self, audit, registered_plan, monkeypatch, capsys, mode,
+    ):
+        from plan_tool.cli import completeness_cmd, main
+
+        calls = []
+
+        def advisory(path, *, audit_stage):
+            assert path == audit.path and audit_stage == "bare"
+            assert any(
+                not load_review(saved).is_pre_apply_checkpoint
+                for saved in audit.reports.glob("*-completeness.json")
+            )
+            calls.append(path)
+            return ["Edit drift test advisory"]
+
+        monkeypatch.setattr(completeness_cmd, "_convergence_loop_advisory_lines", advisory)
+        assert main(registered_plan.argv(
+            "completeness-audit", "demo", "-y", "--no-reuse-audit", "--json", *mode,
+        )) == 0
+        captured = capsys.readouterr()
+        payload = json.loads(captured.out)
+        assert "audit_trend" in payload and "qualified_result" in payload
+        assert "summary" not in payload
+        assert captured.err.count("Completeness audit summary") == 1
+        assert captured.err.endswith("Edit drift test advisory\n")
+        assert calls == [audit.path]
+
+    @pytest.mark.parametrize("stale", [False, True])
+    def test_closing_advisories_repeat_with_existing_eligibility(
+        self, audit, monkeypatch, stale,
+    ):
+        from plan_tool import review
+        from plan_tool.audit_shapes import AuditShapeAdvisory, AuditShapeFindingEvidence
+
+        audit.path.write_text(_sectioned_plan_text(
+            "steps:\n" + "".join(f"  - id: {i}\n    title: Step {i}\n" for i in range(1, 4)),
+            intent=_PLAN_INTENT,
+        ))
+        sample = review.audit_plan_until_stable
+
+        def sample_with_shape(*args, **kwargs):
+            evidence = tuple(
+                AuditShapeFindingEvidence(key, key, "plan-correctness")
+                for key in ("a", "b", "c")
+            )
+            kwargs["advisory_out"].append(AuditShapeAdvisory(
+                shape_id="arm-clustering",
+                source_plan_fingerprint=kwargs["audit_input_snapshot"].fingerprint,
+                arm_step_ids=(1, 2),
+                material_finding_ids=("a", "b", "c"),
+                arm_finding_ids=("a", "b"),
+                material_finding_evidence=evidence,
+                material_finding_count=3,
+                arm_finding_count=2,
+                committed_step_count=3,
+            ))
+            if stale:
+                audit.path.write_text(audit.path.read_text() + "\nEdited after capture.\n")
+            return sample(*args, **kwargs)
+
+        monkeypatch.setattr(review, "audit_plan_until_stable", sample_with_shape)
+        original, closing = audit.run().out.split("Completeness audit summary")
+        assert ("arm-clustering" in original) is not stale
+        assert ("arm-clustering" in closing) is not stale
+        (report,) = audit.reports.glob("*-completeness.md")
+        assert "Completeness audit summary" not in report.read_text()
+
+    @pytest.mark.parametrize("tail", ["inherited", "reuse"])
+    def test_unreadable_closing_history_preserves_existing_finalization(
+        self, audit, registered_plan, monkeypatch, capsys, tail,
+    ):
+        from plan_tool import convergence_diagnosis
+        from plan_tool.cli import completeness_cmd
+        from plan_tool.cli.app import build_parser
+        from plan_tool.cli.authoring import _run_completeness_tail
+
+        audit.run("--json")
+        (saved,) = audit.reports.glob("*-completeness.json")
+        before = saved.read_bytes()
+
+        def unreadable(*args, **kwargs):
+            raise OSError("history read failed")
+
+        monkeypatch.setattr(convergence_diagnosis, "load_audit_trend_history", unreadable)
+        monkeypatch.setattr(completeness_cmd, "audit_revision_counts", unreadable)
+        if tail == "reuse":
+            out = audit.run("--reuse-audit-id", saved.stem, fresh=False).out
+            assert saved.read_bytes() == before
+        else:
+            audit.path.write_text(audit.path.read_text() + "\nAnother revision.\n")
+            args = build_parser().parse_args(registered_plan.argv(
+                "completeness-audit", "demo", "-y", "--iterate", "--no-reuse-audit",
+            ))
+            result = _run_completeness_tail(args, what="detail")
+            assert result.final_result.headline == "awaiting-human-action"
+            finals = [
+                path for path in audit.reports.glob("*-completeness.json")
+                if not load_review(path).is_pre_apply_checkpoint
+            ]
+            assert len(finals) == 2
+            out = capsys.readouterr().out
+        closing = out.split("Completeness audit summary")[1]
+        assert "Plan versions audited: unavailable\n" in closing
+        assert "Resolved: unavailable" in closing
 
     @pytest.mark.parametrize("iterate", [(), ("--iterate",)])
     def test_audit_modes_present_one_final_trend_with_live_and_saved_count_parity(
@@ -13183,6 +13458,8 @@ class TestAuditTrendFinalization:
         from plan_tool.cli.app import build_parser
         from plan_tool.cli.authoring import _run_completeness_tail
 
+        audit.run("--json")
+        audit.path.write_text(audit.path.read_text() + "\nSecond revision.\n")
         args = build_parser().parse_args(registered_plan.argv(
             "completeness-audit", "demo", "-y", "--iterate", "--no-reuse-audit",
         ))
@@ -13191,6 +13468,9 @@ class TestAuditTrendFinalization:
         assert outcome.final_result.headline == "awaiting-human-action"
         assert "result    awaiting-human-action" in captured.out
         assert "Audit trend" not in captured.out
+        assert captured.out.count("Completeness audit summary") == 1
+        assert "Resolved: 0\nNew: 0\nCarried over: 1" in captured.out
+        assert outcome.next_steps
         assert "Next steps:" not in captured.err
 
     def test_finalization_reads_history_before_writing_the_final_report(self, audit, monkeypatch):
@@ -13371,7 +13651,11 @@ class TestGracefulCompletenessStop:
             "completeness-audit", "demo", "--iterate", "--purity", "--json",
             "--audit-passes", "3", "--no-reuse-audit",
         )) == 0
-        payload = json.loads(capsys.readouterr().out)
+        out = capsys.readouterr()
+        payload = json.loads(out.out)
+        assert "without repair edits · stop_requested" in out.err
+        assert "Repair round: 0\nOpen findings: unavailable" in out.err
+        assert "Resolved: unavailable" in out.err
         assert len(calls) == 1
         assert payload["stop_reason"] == "stop_requested"
         assert payload["audit_incomplete"]
@@ -13392,7 +13676,7 @@ class TestGracefulCompletenessStop:
         import shutil
 
         from plan_tool import review
-        from plan_tool.cli import main
+        from plan_tool.cli import completeness_cmd, main
         from plan_tool.review_persistence import sampler_checkpoint_path
 
         repo = registered_plan
@@ -13410,12 +13694,22 @@ class TestGracefulCompletenessStop:
         # The backend preflight needs its binary on PATH; CI has no `codex`.
         monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
         backend = ["--backend", "codex", "--model", "gpt-6.2-sol"]
-        assert main(backend + repo.argv(
-            "completeness-audit", "demo", "--iterate", "--no-reuse-audit",
-            "--audit-passes", "3", "--audit-dry-rounds", "2", "--purity", "--json",
-        )) == 0
+        # Older final evidence must not enter the summary of a Markdown-only stop.
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                completeness_cmd, "_convergence_loop_advisory_lines",
+                lambda *_a, **_kw: ["older advisory"],
+            )
+            assert main(backend + repo.argv(
+                "completeness-audit", "demo", "--iterate", "--no-reuse-audit",
+                "--audit-passes", "3", "--audit-dry-rounds", "2", "--purity", "--json",
+            )) == 0
         assert sampler_checkpoint_path(path).exists()
-        payload = json.loads(capsys.readouterr().out)
+        captured = capsys.readouterr()
+        assert "older advisory" not in captured.err
+        # The audit never finished, so there is no measured count to show.
+        assert "Open findings: unavailable" in captured.err.split("Completeness audit summary")[1]
+        payload = json.loads(captured.out)
         [continuation] = payload["next_steps"]
         argv = shlex.split(continuation["command"])[1:]
         for flag, value in zip(
@@ -13484,8 +13778,12 @@ class TestGracefulCompletenessStop:
         ))
         out = capsys.readouterr()
         payload = json.loads(out.out)
+        closing = out.err.split("Completeness audit summary")[1]
+        assert "Graceful stop" not in closing
+        assert "Stall progress: " + ("unavailable" if fail else "0/2 rounds") in closing
         if fail:
             assert rc == 2 and len(calls) == 1
+            assert "completeness repair round summary" not in out.err
             assert "post-edit plan failed to parse" in payload["halt_reason"]
             # An iterate halt keeps its own outcome: no stop is reported and the
             # operator's request stays pending for the next participating run.
@@ -13496,7 +13794,9 @@ class TestGracefulCompletenessStop:
         else:
             assert rc == 0 and len(calls) == 2
             assert payload["stop_reason"] == "stop_requested"
-            assert "iteration 1 done" in out.err
+            assert out.err.count("completeness repair round summary") == 1
+            assert "Repair round: 1\nOpen findings: 1 medium" in out.err
+            assert f"Graceful stop: touch -- {self._request_path(repo)}" in out.err
             assert "Round edit 2." in path.read_text()
 
     def test_a_tail_stop_continuation_keeps_the_parents_commit_request(
@@ -13543,8 +13843,9 @@ class TestGracefulCompletenessStop:
         if selector != "same-plan":
             assert command.startswith(f"Resume manually in {tmp_path} for plan {plan}")
 
-    def test_failed_commit_after_an_honored_stop_leaves_the_request_pending(
-        self, registered_plan, monkeypatch, capsys,
+    @pytest.mark.parametrize("commit_fails", [False, True])
+    def test_closing_output_preserves_report_and_stop_lifecycle(
+        self, registered_plan, monkeypatch, capsys, commit_fails,
     ):
         # The stop is consumed only after the report and the commit succeed, so a
         # failure there keeps its outcome and the operator's request survives.
@@ -13559,10 +13860,21 @@ class TestGracefulCompletenessStop:
         monkeypatch.setattr(review, "collect_deterministic_findings", lambda *_a, **_kw: [finding])
         monkeypatch.setattr(review, "shell_review_invoker", lambda _: (0, self._DRY_REPLY))
         monkeypatch.setattr(detail, "_cached_purity_findings", lambda *_a, **_kw: [])
-        monkeypatch.setattr(
-            completeness_cmd, "commit_all",
-            lambda *_a, **_kw: CommitOutcome(1, "hook rejected the commit", False),
-        )
+        def commit_after_reports(*args, **kwargs):
+            assert self._request_path(repo).is_file()
+            reports = plan_reports_dir(path)
+            finals = [
+                load_review(sidecar) for sidecar in reports.glob("*-completeness.json")
+                if not load_review(sidecar).is_pre_apply_checkpoint
+            ]
+            (final,) = finals
+            assert "Completeness audit summary" not in final.report_md
+            assert "Audit result" in final.report_md
+            if commit_fails:
+                return CommitOutcome(1, "hook rejected the commit", False)
+            return CommitOutcome(0, "", True)
+
+        monkeypatch.setattr(completeness_cmd, "commit_all", commit_after_reports)
         monkeypatch.setattr(completeness_cmd, "working_tree_dirty", lambda _root: False)
 
         def apply(plan_path, **_kwargs):
@@ -13580,9 +13892,12 @@ class TestGracefulCompletenessStop:
             "completeness-audit", "demo", "--iterate", "--no-reuse-audit",
             "--audit-passes", "1", "--commit",
         ))
-        assert rc == 1
-        assert self._request_path(repo).is_file()
-        assert "hook rejected the commit" in capsys.readouterr().err
+        assert rc == int(commit_fails)
+        assert self._request_path(repo).is_file() is commit_fails
+        captured = capsys.readouterr()
+        message = "hook rejected the commit" if commit_fails else "committed completeness edits"
+        assert message in captured.err + captured.out
+        assert captured.out.index("Audit trend") < captured.out.index("Completeness audit summary")
 
     def test_one_shot_audit_leaves_request_untouched(self, registered_plan, monkeypatch, capsys):
         from plan_tool import review
@@ -13758,3 +14073,18 @@ class TestGracefulCompletenessStop:
         [verdict] = args._blocking_verdict_sink
         assert verdict.state == "set"
         assert bool(verdict.blocking_ids) is blocking
+
+
+def test_closing_severities_match_the_path_style_and_dependency_findings() -> None:
+    from plan_tool.cli.completeness_phases import _final_open_severities
+    from plan_tool.review import DepIssue, PathStyleHint
+
+    det = dataclasses.replace(
+        _empty_det(),
+        path_style_hint=PathStyleHint(
+            missing_count=2, total=2, ratio=1.0, repo_root=Path("/repo"), examples=["a/b.py"],
+        ),
+        dep_issues=[DepIssue(2, 9, "unknown"), DepIssue(3, 1, "blocked")],
+    )
+
+    assert list(_final_open_severities(det, [], [])) == ["critical", "critical", "high"]

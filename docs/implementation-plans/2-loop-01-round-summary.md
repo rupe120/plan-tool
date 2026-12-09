@@ -3,7 +3,7 @@ format_version: 1
 title: Loop 01 Round Summary
 intent: At the end of every iteration round or audit run, the operator can decide
   whether to continue or stop from one short summary, and knows how to stop.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -20,7 +20,7 @@ steps:
   complexity: low
   change_type: feature
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/01-shared-round-summary-renderer-plan-tool.md
-  status: current
+  status: done
   description: Add a shared round summary renderer in plan_tool/convergence.py. Use
     the existing finding ID delta, elapsed time, and stall counters where they describe
     the displayed round. Show the round number, open findings by severity, resolved,
@@ -44,6 +44,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/02-prove-reporting-path-headless-create.md
+  status: done
   description: Prove the reporting path with a headless create --iterate using stubbed
     model calls. After a completed repair and rescan, print the shared summary with
     the findings the next iteration sees and the stop path already announced by create.
@@ -66,6 +67,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/03-use-shared-summary-existing-detail.md
+  status: done
   description: Use the shared summary in the existing detail quality loop, replacing
     its separate round totals while retaining the individual finding messages. Label
     the step and report both completed repair rounds and enabled endings with nothing
@@ -87,6 +89,7 @@ steps:
   depends_on:
   - 1
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/04-replace-completeness-repair-loop.md
+  status: done
   description: Replace the completeness repair loop's iteration-done line with the
     shared summary. Use the existing before-and-after finding evidence and report
     the current reason when the loop ends with no automatic edits, including when
@@ -111,20 +114,21 @@ steps:
     4: Establishes the audit loop's round summary before adding the separate run-closing
       summary.
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/05-put-shared-summary-closing-console.md
+  status: done
   description: Put the shared summary in the closing console output for iterative
     and one-shot completeness audits. Show the audited stage and its distinct revision
     count beside the existing total. Extend the existing read-only revision count
     to use stage evidence already stored in final sidecars, since the total alone
     cannot tell how many revisions belong to a stage. Keep the total's identity rules
     and report unavailable when the current audited stage or revision cannot be established.
-    Add the closing block
-    after the existing output and repeat the existing advisories in it, including edit
-    drift when it fires, without removing or moving any existing line. Preserve their current eligibility and read them after the final
-    sidecar write where required. Keep stdout machine-readable under --json. Preserve
-    report writes, sidecar replacement, commits, request consumption, saved content,
-    and exit codes. Test stage transitions, unchanged re-audits, missing evidence,
-    advisories in the closing
-    block with existing output unchanged, and standalone and inherited audit tails with stubbed calls.
+    Add the closing block after the existing output and repeat the existing advisories
+    in it, including edit drift when it fires, without removing or moving any existing
+    line. Preserve their current eligibility and read them after the final sidecar
+    write where required. Keep stdout machine-readable under --json. Preserve report
+    writes, sidecar replacement, commits, request consumption, saved content, and
+    exit codes. Test stage transitions, unchanged re-audits, missing evidence, advisories
+    in the closing block with existing output unchanged, and standalone and inherited
+    audit tails with stubbed calls.
 - id: 6
   intent: Let users follow repair progress and request a graceful stop through the
     session driving the command.
@@ -140,6 +144,7 @@ steps:
   - 3
   - 5
   detail: docs/implementation-plans/plan-details/loop-01-round-summary/06-update-shared-directives-claude-codex.md
+  status: done
   description: Update the shared directives and the Claude, Codex, and Cursor skill
     routers so a driving session relays each round and the closing summary. On a user
     stop request, create the file at the exact active path the command announced and

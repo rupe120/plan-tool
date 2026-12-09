@@ -6,6 +6,7 @@ Never spawns a real claude subprocess or blocks on stdin. `input_fn` and
 
 from __future__ import annotations
 
+import dataclasses
 import copy
 import inspect
 from io import StringIO
@@ -14458,7 +14459,7 @@ def _stub_apply_result() -> _ApplyFindingResult:
         exit_code=0,
         verdict="APPLIED",
         summary="",
-        diff_text="",
+        diff_text="-before\n+after\n",
         pre_snapshot={},
         stdout="",
     )
@@ -15471,7 +15472,9 @@ class TestCreatePlanIterationLoop:
     @pytest.mark.parametrize(
         ("terminal_case", "expected_signal"),
         [
-            ("converged", None),
+            ("clean_initial", "no findings remain"),
+            ("disabled", None),
+            ("deadline", "iteration loop stopped: deadline_exceeded"),
             ("marginal", "iteration loop stopped: marginal"),
             ("budget", "iteration loop stopped: max_iterations"),
             ("drift", "drift detected"),
@@ -15480,7 +15483,7 @@ class TestCreatePlanIterationLoop:
             ("retry_blocked", "already applied this run"),
         ],
     )
-    def test_create_plan_normal_terminal_paths_discard_checkpoints(
+    def test_create_reports_why_enabled_loop_has_nothing_to_apply(
         self,
         terminal_case: str,
         expected_signal: Optional[str],
@@ -15489,8 +15492,11 @@ class TestCreatePlanIterationLoop:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         """Every normal stop reaches finalization and clears checkpoints."""
+        from dataclasses import replace
+
         from plan_tool import create as create_module
         from plan_tool.checkpoint import checkpoint_dir
+        from plan_tool.launcher import POST_EDIT_PARSE_FAILURE_ID
 
         (tmp_path / ".git").mkdir()
         out_dir = tmp_path / "plans"
@@ -15509,35 +15515,36 @@ class TestCreatePlanIterationLoop:
 
         def collect_terminal_findings(*args, **kwargs):
             collect_calls["n"] += 1
-            if terminal_case == "converged":
+            if terminal_case == "clean_initial":
                 return []
-            if terminal_case == "marginal":
-                return [eligible]
             if terminal_case == "budget":
                 return [_rec(f"budget-{collect_calls['n']}")]
-            if terminal_case in {"drift", "parse_halt"}:
+            if terminal_case in {"deadline", "disabled", "drift", "marginal", "parse_halt"}:
                 return [eligible]
             if terminal_case == "deferred_only":
                 return [deferred]
             assert terminal_case == "retry_blocked"
-            return [eligible, deferred]
+            if collect_calls["n"] == 1:
+                return [eligible]
+            return [eligible, deferred, replace(deferred, id="advisory", severity="info")]
 
-        monkeypatch.setattr(
-            create_module,
-            "collect_deterministic_findings",
-            collect_terminal_findings,
-        )
-        monkeypatch.setattr(
-            create_module,
-            "apply_finding",
-            lambda *args, **kwargs: _stub_apply_result(),
-        )
-        if terminal_case == "parse_halt":
-            monkeypatch.setattr(
-                create_module,
-                "revert_apply_if_parse_broken",
-                lambda _result: True,
-            )
+        apply_calls = []
+
+        def apply(path, **kwargs):
+            apply_calls.append(kwargs["finding_body"])
+            outcome = _stub_apply_result()
+            if terminal_case == "parse_halt":
+                original = path.read_text()
+                path.write_text("---\ntitle: [\n---\n")
+                return replace(
+                    outcome,
+                    pre_snapshot={path: original},
+                    introduced_findings=(_rec(POST_EDIT_PARSE_FAILURE_ID),),
+                )
+            return outcome
+
+        monkeypatch.setattr(create_module, "collect_deterministic_findings", collect_terminal_findings)
+        monkeypatch.setattr(create_module, "apply_finding", apply)
         if terminal_case == "drift":
             from plan_tool import drift_detection
 
@@ -15567,8 +15574,9 @@ class TestCreatePlanIterationLoop:
             input_fn=_queue_input(_basic_metadata_answers()),
             claude_invoker=_iter_invoker({"n": 0}),
             budget=_IterativeBudget(
-                enabled=True,
+                enabled=terminal_case != "disabled",
                 max_iterations=1 if terminal_case == "budget" else 3,
+                budget_seconds=0 if terminal_case == "deadline" else 600,
             ),
             auto_reconcile_on_drift=False,
             skip_prose_reproposal=False,
@@ -15577,24 +15585,39 @@ class TestCreatePlanIterationLoop:
         captured = capsys.readouterr()
         if expected_signal is not None:
             assert expected_signal in captured.out + captured.err
+        if terminal_case == "disabled":
+            assert "Repair round:" not in captured.err
+            assert not apply_calls
+        elif terminal_case not in {"marginal", "budget"}:
+            round_number = 1 if terminal_case == "retry_blocked" else 0
+            severity = {
+                "clean_initial": "0",
+                "retry_blocked": "2 medium, 1 info",
+            }.get(terminal_case, "1 medium")
+            assert (
+                f"Repair round: {round_number}\nOpen findings: {severity}\n"
+                "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable"
+            ) in captured.err
+            assert len(apply_calls) == (1 if terminal_case in {"parse_halt", "retry_blocked"} else 0)
+        if terminal_case == "parse_halt":
+            assert collect_calls["n"] == 1
+            assert parse_plan(result.plan_path).steps
         assert result.iteration_stage_failure is None
         assert seen_terminal_outcomes == [None]
         assert not list(checkpoint_dir(tmp_path, "demo").glob("create-*.json"))
 
-    def test_no_reproposal_when_only_deferred_findings_remain(
+    @pytest.mark.parametrize("remaining", ["deferred", "retry_blocked", "clean"])
+    @pytest.mark.parametrize("stall_limit", [0, 2])
+    @pytest.mark.parametrize("edit_survives", [True, False])
+    def test_early_repair_reports_rescan_without_recording_a_loop_iteration(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        remaining: str,
+        stall_limit: int,
+        edit_survives: bool,
     ) -> None:
-        """Regression for the original bug report. After the apply phase
-        resolves the last apply-eligible finding, leaving only deferred
-        (structural) findings, the loop must STOP without re-proposing the
-        step graph -- the re-proposal is where the invalid-graph failure
-        came from, and it can't fix structural findings anyway.
-
-        Asserts the step-proposal invoker fires exactly once (round 0); a
-        second call would mean the wasted re-proposal ran.
-        """
         from plan_tool import create as create_module
 
         (tmp_path / ".git").mkdir()
@@ -15610,20 +15633,30 @@ class TestCreatePlanIterationLoop:
         )
         collect_calls = {"n": 0}
 
-        def fake_collect(*a, **kw):
+        def fake_collect(plan, path, **kwargs):
             collect_calls["n"] += 1
-            # First (pre-loop) call: one apply-eligible + one deferred.
-            # Second (post-apply) call: the eligible one is resolved, only
-            # the deferred structural finding remains.
             if collect_calls["n"] == 1:
                 return [_rec("A"), deferred]
-            return [deferred]
+            assert collect_calls["n"] == 2
+            assert ("Saved early repair." in path.read_text()) is edit_survives
+            return {
+                "deferred": [deferred],
+                "retry_blocked": [_rec("A"), deferred],
+                "clean": [],
+            }[remaining]
 
+        def apply(path, **kwargs):
+            # An APPLIED verdict that leaves the files alone is not a repair.
+            if edit_survives:
+                path.write_text(path.read_text() + "\nSaved early repair.\n")
+            diff = {} if edit_survives else {"diff_text": ""}
+            return dataclasses.replace(_stub_apply_result(), **diff)
+
+        monkeypatch.setattr(create_module, "collect_deterministic_findings", fake_collect)
+        monkeypatch.setattr(create_module, "apply_finding", apply)
         monkeypatch.setattr(
-            create_module, "collect_deterministic_findings", fake_collect
-        )
-        monkeypatch.setattr(
-            create_module, "apply_finding", lambda *a, **kw: _stub_apply_result()
+            create_module, "record_iteration",
+            lambda *a: pytest.fail("the early exit must leave the round counter intact"),
         )
 
         step_calls = {"n": 0}
@@ -15644,7 +15677,7 @@ class TestCreatePlanIterationLoop:
             from_description="build a thing",
             input_fn=_queue_input(_basic_metadata_answers()),
             claude_invoker=invoker,
-            budget=_IterativeBudget(enabled=True, max_iterations=5),
+            budget=_IterativeBudget(enabled=True, max_iterations=5, max_stall_rounds=stall_limit),
         )
 
         assert result.plan_path.exists()
@@ -15652,6 +15685,22 @@ class TestCreatePlanIterationLoop:
         assert result.iteration_stage_failure is None
         # Step proposal ran only for round 0 -- no wasted iteration re-proposal.
         assert step_calls["n"] == 1
+        stderr = capsys.readouterr().err
+        severity, resolved, carried, reason = {
+            "deferred": ("1 medium", 1, 1, "are triaged-deferred"),
+            "retry_blocked": ("2 medium", 0, 2, "already applied this run"),
+            "clean": ("0", 2, 0, "no findings remain"),
+        }[remaining]
+        assert reason in stderr
+        assert stderr.count("Repair round:") == 1
+        if not edit_survives:
+            assert f"Repair round: 0\nOpen findings: {severity}\nResolved: unavailable" in stderr
+            return
+        assert (
+            f"Repair round: 1\nOpen findings: {severity}\nResolved: {resolved}\n"
+            f"New: 0\nCarried over: {carried}"
+        ) in stderr
+        assert f"Stall progress: {'unavailable' if stall_limit else 'disabled'}" in stderr
 
     def test_iteration_references_patched_despite_step_failure(
         self,
@@ -26002,9 +26051,78 @@ class TestCreateGracefulStop:
         (root / ".plan-tool").mkdir(exist_ok=True)
         return root
 
+    @pytest.mark.parametrize("prose_only", [False, True])
+    @pytest.mark.parametrize("diff", ["-a\n+b\n", ""])
+    def test_headless_create_reports_completed_round_from_rescan(
+        self, checkout, monkeypatch, capsys, prose_only, diff,
+    ):
+        from dataclasses import replace
+
+        from plan_tool.cli.app import main
+
+        repaired = replace(
+            _rec("repair"),
+            source="body-completeness" if prose_only else "plan-correctness",
+        )
+        carried = _rec("carried")
+        new = replace(_rec("new"), source="file-check", severity="high")
+        scan_count = 0
+
+        def collect(plan, path, **kwargs):
+            nonlocal scan_count
+            scan_count += 1
+            if scan_count == 1:
+                return [repaired, carried]
+            assert scan_count == 2
+            assert ("Saved repair." in path.read_text()) is bool(diff)
+            assert plan.steps[0].title == ("first" if prose_only else "reproposed")
+            assert ("https://updated.example.com" in path.read_text()) is not prose_only
+            return [carried, new]
+
+        def apply(path, **kwargs):
+            if diff and repaired.body in kwargs["finding_body"]:
+                path.write_text(path.read_text() + "\nSaved repair.\n")
+            return replace(_stub_apply_result(), diff_text=diff)
+
+        step_calls = ref_calls = 0
+
+        def invoke(prompt):
+            nonlocal step_calls, ref_calls
+            if "Propose an initial plan step-list" in prompt:
+                step_calls += 1
+                return _STEP_JSON if step_calls == 1 else json.dumps([_proposed_step("reproposed")])
+            if "developer and API reference documentation" in prompt:
+                ref_calls += 1
+                return _REF_JSON if ref_calls == 1 else _REF_JSON_ITER
+            return _stdout_for_prompt(prompt)
+
+        monkeypatch.setattr(create_module, "collect_deterministic_findings", collect)
+        monkeypatch.setattr(create_module, "apply_finding", apply)
+        _patch_shell_to_fake_claude(monkeypatch, invoke)
+        assert main([
+            "--backend", "claude", "create", "demo", "--from", "Build a thing",
+            "--no-distill", "--no-fetch-docs", "--yes", "--iterate", "--max-iterations", "1",
+        ]) == 0
+
+        assert step_calls == ref_calls == (1 if prose_only else 2)
+        (relative_path,) = json.loads((checkout / ".plan-tool" / "plans.json").read_text())["plans"]
+        assert ("Saved repair." in (checkout / relative_path).read_text()) is bool(diff)
+        stderr = capsys.readouterr().err
+        assert stderr.count("Repair round:") == 1
+        assert (
+            "Repair round: 1\nOpen findings: 1 high, 1 medium\n"
+            "Resolved: 1\nNew: 1\nCarried over: 1"
+        ) in stderr
+        assert re.search(r"Elapsed: \d+\.\ds", stderr)
+        assert "Stall progress: 1/2 rounds" in stderr
+        # A re-proposal rewrites the plan even when no finding repair landed.
+        assert ("create round made no repair edit" in stderr) is (not diff and prose_only)
+
     def test_headless_create_announces_under_checkout_lock_and_keeps_published_plan(
         self, checkout, monkeypatch, capsys,
     ):
+        import shlex
+
         from plan_tool.cli.app import main
         from plan_tool.repo_lock import mutation_lock_path
 
@@ -26024,8 +26142,12 @@ class TestCreateGracefulStop:
         def invoke(prompt):
             if not seen:
                 assert mutation_lock_path(checkout).is_file()
-                assert announcement in capsys.readouterr().err
-                request.touch()
+                (announced,) = [
+                    line for line in capsys.readouterr().err.splitlines()
+                    if line.startswith("Graceful stop request path: ")
+                ]
+                assert announced == announcement
+                Path(announced.removeprefix("Graceful stop request path: ")).touch()
                 seen.append(prompt)
             return _stdout_for_prompt(prompt)
 
@@ -26033,12 +26155,18 @@ class TestCreateGracefulStop:
         assert main([
             "--backend", "claude", "--repo-root", str(project),
             "create", "demo", "--from", "Build a thing", "--no-distill",
-            "--no-fetch-docs", "--yes",
+            "--no-fetch-docs", "--yes", "--iterate",
         ]) == 0
         assert seen
         stderr = capsys.readouterr().err
         assert announcement not in stderr
-        assert "stop_requested" in stderr
+        assert "graceful stop requested before apply" in stderr
+        assert (
+            "Repair round: 0\nOpen findings: 1 medium\n"
+            "Resolved: unavailable\nNew: unavailable\nCarried over: unavailable"
+        ) in stderr
+        assert f"Graceful stop: touch -- {shlex.quote(str(request))}" in stderr
+        assert stderr.index("Repair round: 0") < stderr.index("create stopped: stop_requested")
         assert not request.exists()
         assert not mutation_lock_path(checkout).exists()
         (relative_path,) = json.loads(manifest.read_text())["plans"]
@@ -26193,6 +26321,14 @@ class TestCreateGracefulStop:
         assert result.iteration_stage_failure is None
         assert not request.exists()
         stderr = capsys.readouterr().err
+        import shlex
+
+        assert (
+            "Repair round: 1\nOpen findings: 0\nResolved: 1\nNew: 0\nCarried over: 0"
+        ) in stderr
+        assert f"Graceful stop request path: {request}" in stderr
+        assert f"Graceful stop: touch -- {shlex.quote(str(request))}" in stderr
+        assert stderr.index("Repair round: 1") < stderr.index("create stopped: stop_requested")
         assert "stopped: converged" not in stderr
         self._assert_audit_selects(stderr, result.plan_path, checkout)
 

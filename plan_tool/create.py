@@ -36,6 +36,7 @@ from pathlib import Path
 from string import Template
 from typing import Any, Callable, Literal, Optional, Protocol, Sequence, TypeVar
 
+from plan_tool.review_persistence import plan_text_state
 from plan_tool.pathutil import display_path, is_within
 from plan_tool.roadmap_artifacts import (
     RoadmapArtifactError,
@@ -128,6 +129,7 @@ from plan_tool.convergence import (
     loop_resume_command,
     with_invocation_flags,
     record_iteration,
+    render_round_summary,
     should_continue,
     stop_continuation,
     touch,
@@ -212,6 +214,7 @@ from plan_tool.repo_lock import (
 from plan_tool.review import (
     FileCheck,
     FileExistence,
+    Recommendation,
     StepFileCheck,
     check_file_existence,
     collect_deterministic_findings,
@@ -11008,6 +11011,60 @@ def _converge_create_plan(
     )
     state.current_finding_ids = frozenset(r.id for r in current_findings)
 
+    def report_round(
+        findings: list[Recommendation],
+        *,
+        reason: str | None = None,
+        previous_ids: frozenset[str] | None = None,
+        early_repair: bool = False,
+        no_edit: bool = False,
+    ) -> None:
+        new = resolved = carried_over = None
+        if previous_ids is not None:
+            introduced, removed, persisted = finding_set_delta(
+                previous_ids, (rec.id for rec in findings)
+            )
+            new, resolved, carried_over = len(introduced), len(removed), len(persisted)
+        if reason is not None:
+            tool(f"create iteration halting -- {reason}")
+        if no_edit:
+            tool("create round made no repair edit")
+        print(
+            render_round_summary(
+                state.iteration + 1 if early_repair else state.iteration,
+                open_severities=(rec.severity for rec in findings),
+                resolved=resolved,
+                new=new,
+                carried_over=carried_over,
+                elapsed_seconds=time.monotonic() - state.started_at,
+                stall_rounds=None if early_repair else state.stall_rounds,
+                max_stall_rounds=budget.max_stall_rounds,
+                stop_path=(
+                    convergence.stop_request.announced_path
+                    if convergence.stop_request is not None else None
+                ),
+            ),
+            file=sys.stderr,
+        )
+
+    def no_eligible_reason(
+        findings: list[Recommendation],
+        retry_blocked: list[Recommendation],
+        deferred: list[Recommendation],
+    ) -> str:
+        if retry_blocked:
+            return (
+                f"all {len(retry_blocked)} remaining apply-eligible finding(s) "
+                "were already applied this run and did not resolve; "
+                "surfaced as open for manual review."
+            )
+        if deferred:
+            return (
+                f"all {len(deferred)} remaining finding(s) are triaged-deferred. "
+                "Apply manually or pass --no-triage to force-apply."
+            )
+        return "no eligible findings to apply" if findings else "no findings remain"
+
     # Iteration lock + drift-watch setup. Acquire the per-repo lock only
     # when iteration is enabled (the disabled-by-default path stays
     # lock-free). ``iteration_session`` below guarantees the lock is
@@ -11045,6 +11102,7 @@ def _converge_create_plan(
     # current_findings/state so convergence math and final open counts still
     # report it; only re-dispatch is gated.
     applied_fingerprints: set[str] = set()
+    loop_start = plan_text_state(plan_path, repo_root)
 
     # Stage-failure sentinel. Set when an iteration's generic reference
     # research remains unparseable or its step re-proposal fails. The
@@ -11069,6 +11127,10 @@ def _converge_create_plan(
             while True:
                 if convergence.stop_request is not None and convergence.stop_request.observe():
                     if not apply_failed:
+                        if state.iteration == 0 and not applied_fingerprints:
+                            report_round(
+                                current_findings, reason="graceful stop requested before apply"
+                            )
                         return STOP_REQUESTED
                     if not stop_ignored_warned:
                         warn(
@@ -11079,6 +11141,8 @@ def _converge_create_plan(
                 cont, reason = should_continue(state)
                 if not cont:
                     if budget.enabled:
+                        if state.iteration == 0 and not applied_fingerprints:
+                            report_round(current_findings)
                         # Visually distinct banner: the loop-stop line is the
                         # most important signal at the end of a long create run
                         # and otherwise gets buried between archive lines and
@@ -11173,25 +11237,18 @@ def _converge_create_plan(
                     iteration_label=f"create iter {state.iteration + 1}",
                 )
                 if not open_apply:
-                    if retry_blocked:
-                        tool(
-                            f"create iteration halting -- all "
-                            f"{len(retry_blocked)} remaining apply-eligible "
-                            f"finding(s) were already applied this run and did "
-                            f"not resolve; surfaced as open for manual review."
-                        )
-                    elif open_deferred:
-                        tool(
-                            f"create iteration halting -- all "
-                            f"{len(open_deferred)} remaining finding(s) are "
-                            f"triaged-deferred. Apply manually or pass "
-                            f"--no-triage to force-apply."
-                        )
+                    report_round(
+                        current_findings,
+                        reason=no_eligible_reason(
+                            current_findings, retry_blocked, open_deferred
+                        ),
+                    )
                     break
                 # Sources of findings applied this round, used below to decide
                 # whether the steps/references re-proposal can be skipped
                 # (a prose-only round cannot change its input).
                 applied_sources: set[str] = set()
+                round_start = plan_text_state(plan_path, repo_root)
                 for rec in open_apply:
                     # Pre-apply drift check (task #30 -> #33). Halt before
                     # spending claude tokens on apply_finding when a watched
@@ -11212,6 +11269,8 @@ def _converge_create_plan(
                                 repo_root=repo_root,
                                 file_to_step=_file_to_step,
                             )
+                            if plan_text_state(plan_path, repo_root) == loop_start:
+                                report_round(current_findings)
                             if auto_reconcile_on_drift:
                                 from plan_tool.auto_reconcile import (
                                     run_auto_reconcile_on_drift,
@@ -11278,6 +11337,8 @@ def _converge_create_plan(
                             "failed to parse (keeping would wedge the create "
                             "iterate loop); fix the YAML and re-run"
                         )
+                        if plan_text_state(plan_path, repo_root) == loop_start:
+                            report_round(current_findings)
                         parse_halted = True
                         break
                     if apply_result.exit_code != 0:
@@ -11349,6 +11410,8 @@ def _converge_create_plan(
                                     repo_root=repo_root,
                                     run_logger=run_logger,
                                 )
+                            if plan_text_state(plan_path, repo_root) == loop_start:
+                                report_round(current_findings)
                             drift_halted = True
                             break
 
@@ -11399,21 +11462,16 @@ def _converge_create_plan(
                         if r.id not in applied_fingerprints
                     ]
                     if not post_apply:
-                        if post_retry_blocked:
-                            tool(
-                                f"create iteration halting -- all "
-                                f"{len(post_retry_blocked)} remaining "
-                                f"apply-eligible finding(s) were already "
-                                f"applied this run and did not resolve; "
-                                f"surfaced as open for manual review."
-                            )
-                        elif post_deferred:
-                            tool(
-                                f"create iteration halting -- all "
-                                f"{len(post_deferred)} remaining finding(s) "
-                                f"are triaged-deferred. Apply manually or "
-                                f"pass --no-triage to force-apply."
-                            )
+                        changed = plan_text_state(plan_path, repo_root) != round_start
+                        report_round(
+                            post_apply_findings,
+                            reason=no_eligible_reason(
+                                post_apply_findings, post_retry_blocked, post_deferred
+                            ),
+                            previous_ids=state.current_finding_ids if changed else None,
+                            early_repair=changed,
+                            no_edit=not changed,
+                        )
                         break
 
                 next_iteration = state.iteration + 1
@@ -11456,6 +11514,10 @@ def _converge_create_plan(
                         plan_name=slug,
                     )
                     record_iteration(state, (r.id for r in current_findings))
+                    report_round(
+                        current_findings, previous_ids=state.previous_finding_ids,
+                        no_edit=plan_text_state(plan_path, repo_root) == round_start,
+                    )
                     continue
 
                 # Build the iteration input from the post-apply plan. Generic
@@ -11718,6 +11780,10 @@ def _converge_create_plan(
                     plan_name=slug,
                 )
                 record_iteration(state, (r.id for r in current_findings))
+                report_round(
+                        current_findings, previous_ids=state.previous_finding_ids,
+                        no_edit=plan_text_state(plan_path, repo_root) == round_start,
+                    )
 
     if (
         stage_failure is None

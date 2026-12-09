@@ -5150,6 +5150,7 @@ def test_authoring_tail_does_not_report_a_saved_v3_no_sibling_report_as_moved(
 # ---------- Audit round number (#547) ----------
 
 from plan_tool.completeness_report import (  # noqa: E402
+    audit_revision_counts,
     audit_round_number,
     saved_audit_revision_count,
 )
@@ -5184,13 +5185,13 @@ def _rev(plan: str, detail: str = "d0") -> dict:
 
 
 def _save_round(
-    tmp_path: Path, day: int, revision, *, plan_fp: str = "", checkpoint=False
+    tmp_path: Path, day: int, revision, *, plan_fp: str = "", checkpoint=False, stage=None
 ) -> None:
     kwargs = dict(
         plan_slug="demo", plan_path="1-demo.md", repo_root=tmp_path,
         report_md=f"r{day}", recommendations=[], kind="completeness",
         now=datetime(2026, 1, day, tzinfo=timezone.utc),
-        plan_fingerprint=plan_fp, is_pre_apply_checkpoint=checkpoint,
+        plan_fingerprint=plan_fp, is_pre_apply_checkpoint=checkpoint, audit_stage=stage,
     )
     if checkpoint:
         kwargs["qualified_result"] = None
@@ -5607,3 +5608,59 @@ def test_audited_revision_reads_a_result_object_and_a_plain_mapping() -> None:
     assert _audited_revision({"audit_revision": {"plan_digest": "q"}}) == {
         "plan_digest": "q"
     }
+
+def test_stage_counts_share_total_revision_identity(mixed_format_round_inputs):
+    from plan_tool.review_persistence import AuditInputSnapshot
+
+    repo, path, detail, legacy, first = mixed_format_round_inputs
+
+    def counts(revision, stage):
+        return audit_revision_counts("demo", repo, path, audit_revision=revision, audit_stage=stage)
+
+    _save_round(repo, 1, _rev("bare"), stage="bare")
+    assert counts(first, "detail") == (2, 1)
+    _save_round(repo, 2, legacy, stage="detail")
+    _save_round(repo, 3, first, stage="detail")
+    _save_round(repo, 4, first, stage="bare")
+    assert counts(first, "bare") == (2, 2)
+    assert counts(first, "detail") == (2, 1)
+
+    detail.write_text("# Detail-only revision\n")
+    second = AuditInputSnapshot.capture(path, repo).revision
+    assert counts(second, "detail") == (3, 2)
+    _save_round(repo, 5, second, stage="detail")
+    assert counts(first, "detail") == (3, 2)
+    assert counts(first, "bare") == (3, 2)
+
+
+def test_stage_counts_are_unavailable_when_the_reports_path_is_not_a_directory(tmp_path):
+    """Unreadable history must not read as an empty one (round 1)."""
+    from plan_tool.review_persistence import plan_reports_dir
+
+    path = _round_plan(tmp_path)
+    reports = plan_reports_dir(path)
+    reports.parent.mkdir(parents=True, exist_ok=True)
+    reports.write_text("not a directory")
+
+    assert audit_revision_counts(
+        "demo", tmp_path, path, audit_revision=_rev("current"), audit_stage="bare",
+    ) == (None, None)
+
+
+def test_stage_counts_use_only_eligible_finals_with_audited_revisions(tmp_path):
+    from plan_tool.review_persistence import plan_reports_dir
+
+    path = _round_plan(tmp_path)
+    _save_round(tmp_path, 1, _rev("unknown"))
+    _save_round(tmp_path, 2, _rev("checkpoint"), checkpoint=True, stage="bare")
+    _save_round(tmp_path, 3, None, stage="bare")
+    (plan_reports_dir(path) / "20000101-000000-completeness.json").write_text("{")
+
+    def counts(revision, stage):
+        return audit_revision_counts(
+            "demo", tmp_path, path, audit_revision=revision, audit_stage=stage,
+        )
+
+    assert counts(_rev("current"), "bare") == (2, 1)
+    assert counts(_rev("current"), None) == (2, None)
+    assert counts(None, "bare") == (None, None)

@@ -69,6 +69,8 @@ from plan_tool.review_persistence import (
     list_saved_reviews,
     load_review,
     normalize_audit_coverage,
+    normalize_audit_revision,
+    normalize_audit_stage,
     plan_reports_dir,
     project_audit_coverage,
     save_review,
@@ -1904,9 +1906,9 @@ def _live_audit_round_path_reference(plan_path: Path, repo_root: Path) -> dict:
 
 def _saved_audit_round_keys(
     plan_slug: str, repo_root: Path, plan_path: Path, *, path_reference: dict | None = None
-) -> set[tuple[str, str]]:
-    """Revision keys of saved final sidecars; the one loop both counts share."""
-    seen: set[tuple[str, str]] = set()
+) -> dict[tuple[str, str], set[str]]:
+    """Index revisions from eligible finals and retain each recorded stage."""
+    seen: dict[tuple[str, str], set[str]] = {}
     for candidate in list_saved_reviews(plan_slug, repo_root, plan_path=plan_path):
         if not candidate.name.endswith(COMPLETENESS_SIDECAR_SUFFIX):
             continue
@@ -1921,7 +1923,10 @@ def _saved_audit_round_keys(
             entry["path"].startswith("/") for entry in revision["details"]
         ):
             path_reference = _live_audit_round_path_reference(plan_path, repo_root)
-        seen.add(_audit_round_key(revision, path_reference))
+        stages = seen.setdefault(_audit_round_key(revision, path_reference), set())
+        stage = normalize_audit_stage(saved.audit_stage)
+        if stage is not None:
+            stages.add(stage)
     return seen
 
 
@@ -1945,7 +1950,35 @@ def audit_round_number(
     saved = _saved_audit_round_keys(
         plan_slug, repo_root, plan_path, path_reference=audit_revision
     )
-    return len(saved | {_audit_round_key(audit_revision)})
+    return len(saved.keys() | {_audit_round_key(audit_revision)})
+
+
+def audit_revision_counts(
+    plan_slug: str,
+    repo_root: Path,
+    plan_path: Path,
+    *,
+    audit_revision: dict | None,
+    audit_stage: str | None,
+    path_reference: dict | None = None,
+) -> tuple[int | None, int | None]:
+    """Return the total and audited-stage revision counts, including this result."""
+    revision = normalize_audit_revision(audit_revision)
+    if revision is None:
+        return None, None
+    reports = plan_reports_dir(plan_path)
+    if reports.exists() and not reports.is_dir():
+        return None, None  # unreadable history is not an empty one
+    reference = path_reference if path_reference is not None else revision
+    saved = _saved_audit_round_keys(
+        plan_slug, repo_root, plan_path, path_reference=reference
+    )
+    stages = saved.setdefault(_audit_round_key(revision, reference), set())
+    stage = normalize_audit_stage(audit_stage)
+    if stage is None:
+        return len(saved), None
+    stages.add(stage)
+    return len(saved), sum(stage in stages for stages in saved.values())
 
 
 def plan_mass_to_json(mass: PlanMass) -> dict:

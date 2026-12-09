@@ -4875,7 +4875,7 @@ class TestGenerateDetailIdempotency:
         assert render_detail_format_version_marker() in text
 
     def test_direct_recovery_archives_a_refused_file_without_reading_any_bundle_detail(
-        self, tmp_path: Path
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         """``generate_detail(..., step_id=1, force=True, recovery_only=True)``
         — the ``detail --recover-refused`` signal — replaces exactly the
@@ -4911,11 +4911,13 @@ class TestGenerateDetailIdempotency:
             step_id=1,
             force=True,
             recovery_only=True,
+            budget=_IterativeBudget(enabled=True),
             invoker=fake,
             extract_lessons=False,
         )
 
         assert results[0].written is True
+        assert "round summary" not in capsys.readouterr().err
         assert len(captured_prompts) == 1
         prompt = captured_prompts[0]
         # No sibling body, already-implemented excerpt, or the siblings'
@@ -9654,6 +9656,11 @@ _ALTITUDE_REGRESSION_DETAIL_BODY = (
 )
 
 
+def _edit_on_disk(plan_path) -> None:
+    """A fake repair must change a file: the loops report edits from disk."""
+    plan_path.write_text(plan_path.read_text() + "\nrepair\n")
+
+
 def _stub_apply_result_detail() -> _ApplyFindingResult:
     """Inert ``ApplyFindingResult`` for fake ``apply_finding`` doubles."""
     return _ApplyFindingResult(
@@ -9661,7 +9668,7 @@ def _stub_apply_result_detail() -> _ApplyFindingResult:
         exit_code=0,
         verdict="APPLIED",
         summary="",
-        diff_text="",
+        diff_text="-before\n+after\n",
         pre_snapshot={},
         stdout="",
     )
@@ -12186,6 +12193,184 @@ class TestGenerateDetailIterationLoop:
         assert "detail iteration loop stopped" in err
         assert "converged" in err
 
+    def test_detail_round_reports_full_scan_deltas_and_apply_eligible_stall_progress(
+        self, tmp_path, monkeypatch, capsys,
+    ):
+        from plan_tool import detail
+
+        plan_path = _write_orchestrator_plan(tmp_path)
+        first = _quality_rec("first", "medium", "Clarify the initial case.", anchor="tests", source="claude")
+        second = _quality_rec("second", "high", "Cover the newly found case.", source="claude")
+        carried = _quality_rec("carried", "info", "Keep the advisory visible.")
+        removed = _quality_rec("removed", "info", "An advisory that clears.")
+        scans = iter([[first, carried, removed], [second, carried], []])
+        applies = []
+
+        def apply(path, **kwargs):
+            applies.append(kwargs["finding_body"])
+            detail_path = tmp_path / parse_plan(path).step_by_id(1).detail
+            with detail_path.open("a") as stream:
+                stream.write(f"\nCompleted repair {len(applies)}.\n")
+            return _stub_apply_result_detail()
+
+        monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: next(scans))
+        monkeypatch.setattr(detail, "apply_finding", apply)
+        result, = generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda prompt: _GOOD_BODY, extract_lessons=False,
+            budget=_IterativeBudget(enabled=True, max_stall_rounds=2),
+        )
+        assert len(applies) == 2
+        assert Path(result.output_path).read_text().endswith("Completed repair 2.\n")
+        err = capsys.readouterr().err
+        _, first_report, second_report = err.split("detail-quality: step 1 round summary")
+        assert (
+            "Repair round: 1\nOpen findings: 1 high, 1 info\n"
+            "Resolved: 2\nNew: 1\nCarried over: 1"
+        ) in first_report
+        assert "Stall progress: 1/2 rounds" in first_report
+        assert "Repair round: 2\nOpen findings: 0\nResolved: 2\nNew: 0\nCarried over: 0" in second_report
+        assert "Stall progress: 0/2 rounds" in second_report
+        assert "Graceful stop: unavailable" in second_report
+        assert "- MEDIUM [tests]: Clarify the initial case. [confidence: limited]" in err
+        assert "- INFO: Keep the advisory visible." in err
+        assert "Findings:" not in err
+        assert "open_findings=" not in err
+
+    @pytest.mark.parametrize(
+        "ending, reason, open_tally",
+        [
+            ("clean", "converged", "0"),
+            ("policy", "time_budget_exceeded", "1 medium"),
+            ("deferred", "remaining findings are triaged-deferred", "1 info"),
+            ("exhausted", "all remaining apply-eligible findings were already dispatched", "1 medium"),
+            ("exhausted-after-repair", "all remaining apply-eligible findings were already dispatched", "1 medium"),
+            ("drift", "drift detected before apply", "1 medium"),
+            ("disabled", None, None),
+        ],
+    )
+    def test_enabled_detail_reports_why_it_ends_without_applying(
+        self, tmp_path, monkeypatch, capsys, ending, reason, open_tally,
+    ):
+        from plan_tool import detail, drift_detection
+
+        plan_path = _write_orchestrator_plan(tmp_path)
+        finding = _quality_rec("first", "medium", "Clarify the initial case.", source="claude")
+        other = _quality_rec("second", "medium", "Clarify the second case.", source="claude")
+        exhausted = ending.startswith("exhausted")
+        completed = int(ending == "exhausted-after-repair")
+        scans = iter({
+            "clean": [[]],
+            "deferred": [[_quality_rec("advisory", "info", "Advisory only.")]],
+            "disabled": [],
+        }.get(ending, [[finding], [other], [finding]] if exhausted else [[finding]]))
+        applies = []
+
+        def apply(*args, **kwargs):
+            applies.append(kwargs["finding_body"])
+            verdict = "APPLIED" if len(applies) <= completed else "UNKNOWN"
+            if verdict == "APPLIED":
+                _edit_on_disk(args[0])
+            return _apply_result_with_verdict(verdict)
+
+        monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: next(scans))
+        monkeypatch.setattr(detail, "apply_finding", apply)
+        if ending == "drift":
+            monkeypatch.setattr(drift_detection, "check_drift", lambda lock: [tmp_path / "watched"])
+        result, = generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda prompt: _GOOD_BODY, extract_lessons=False,
+            auto_reconcile_on_drift=False,
+            budget=_IterativeBudget(
+                enabled=ending != "disabled",
+                hard_budget_seconds=1 if ending == "policy" else 0,
+                op_started_at=0.0 if ending == "policy" else None,
+                max_stall_rounds=0,
+            ),
+        )
+        assert result.written
+        assert Path(result.output_path).read_text() == _GOOD_BODY_STAMPED
+        assert len(applies) == (2 if exhausted else 0)
+        err = capsys.readouterr().err
+        reports = err.split("detail-quality: step 1 round summary")[1:]
+        assert len(reports) == completed + int(reason is not None)
+        if reason is not None:
+            ending_report = reports[-1]
+            assert reason in ending_report
+            # After a completed repair the ending must not deny that repair.
+            assert ("no repair edit" in ending_report) is (not completed)
+            assert (
+                f"Repair round: {completed}\nOpen findings: {open_tally}\nResolved: unavailable"
+            ) in ending_report
+
+    @pytest.mark.parametrize("verdict", ["APPLIED", "UNKNOWN"])
+    def test_detail_edit_undone_on_disk_is_not_a_repair_whatever_the_result_claims(
+        self, tmp_path, monkeypatch, capsys, verdict,
+    ):
+        """Follow-ups, scope reverts and collisions can all undo a reported change."""
+        from dataclasses import replace
+
+        from plan_tool import detail
+
+        plan_path = _write_orchestrator_plan(tmp_path)
+        finding = _quality_rec("first", "medium", "Clarify the initial case.", source="claude")
+        scans = iter([[finding], [finding]])
+        monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: next(scans))
+        def apply(path, **kwargs):
+            original = path.read_text()
+            _edit_on_disk(path)
+            path.write_text(original)
+            return replace(_stub_apply_result_detail(), verdict=verdict)
+
+        monkeypatch.setattr(detail, "apply_finding", apply)
+        generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda prompt: _GOOD_BODY, extract_lessons=False,
+            budget=_IterativeBudget(enabled=True, max_stall_rounds=0),
+        )
+        err = capsys.readouterr().err
+        assert err.count("detail-quality: step 1 round summary") == 1
+        assert "Repair round: 0\n" in err
+        assert "Repair round: 1" not in err
+
+    def test_detail_rolled_back_apply_does_not_report_a_completed_repair(
+        self, tmp_path, monkeypatch, capsys,
+    ):
+        from dataclasses import replace
+
+        from plan_tool import detail
+        from plan_tool.launcher import POST_EDIT_PARSE_FAILURE_ID
+
+        plan_path = _write_orchestrator_plan(tmp_path)
+        finding = _quality_rec("first", "medium", "Clarify the initial case.", source="claude")
+        scans = iter([[finding]])
+        snapshots = {}
+
+        def apply(path, **kwargs):
+            detail_path = tmp_path / parse_plan(path).step_by_id(1).detail
+            snapshots.update({path: path.read_text(), detail_path: detail_path.read_text()})
+            path.write_text("---\nsteps: [\n---\n")
+            detail_path.write_text("Partial edit")
+            return replace(
+                _stub_apply_result_detail(), pre_snapshot=snapshots,
+                introduced_findings=(replace(finding, id=POST_EDIT_PARSE_FAILURE_ID),),
+            )
+
+        monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: next(scans))
+        monkeypatch.setattr(detail, "apply_finding", apply)
+        result, = generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=lambda prompt: _GOOD_BODY, extract_lessons=False,
+            budget=_IterativeBudget(enabled=True),
+        )
+        assert result.written
+        assert set(snapshots) == {plan_path, Path(result.output_path)}
+        assert all(path.read_text() == original for path, original in snapshots.items())
+        err = capsys.readouterr().err
+        assert err.count("detail-quality: step 1 round summary") == 1
+        assert "apply reverted because the plan failed to parse" in err
+        assert "Repair round: 0\nOpen findings: 1 medium\nResolved: unavailable" in err
+
     def test_lessons_capture_after_apply_then_converge(
         self,
         tmp_path: Path,
@@ -12355,6 +12540,7 @@ class TestGenerateDetailIterationLoop:
 
             def apply(*args, **kwargs):
                 applies.append(kwargs["finding_body"])
+                _edit_on_disk(args[0])
                 if batch_stop is not None:
                     step = parse_plan(plan_path).step_by_id(1)
                     (tmp_path / step.detail).write_text(
@@ -12385,7 +12571,7 @@ class TestGenerateDetailIterationLoop:
         assert "step 1 / iter 3-of-3 / scan" in err
         assert "step 1 / convergence check" in err
         assert "stopped for step 1: max_iterations" in err
-        assert "iteration=3" in err
+        assert "Repair round: 3\n" in err
 
     def test_uncapped_detail_completes_more_than_three_repair_rounds(self, run_budget_case):
         applies, err, _ = run_budget_case([4, 3, 2, 1, 0], None)
@@ -12393,13 +12579,13 @@ class TestGenerateDetailIterationLoop:
         assert "starting convergence loop (uncapped," in err
         assert "step 1 / iter 4 / scan" in err
         assert "stopped for step 1: converged" in err
-        assert "iteration=4" in err
+        assert "Repair round: 4\n" in err
 
     def test_uncapped_detail_stops_when_counts_return_to_an_earlier_low(self, run_budget_case):
         applies, err, _ = run_budget_case([3, 4, 3], None)
         assert applies == 3 + 4
         assert "stopped for step 1: no_progress" in err
-        assert "iteration=2" in err
+        assert "Repair round: 2\n" in err
         assert re.search(
             r"plan-tool detail orch --step 1 --iterate --force "
             r"--max-stall-rounds 0 --max-iterations [1-9][0-9]*\b",
@@ -12859,7 +13045,7 @@ def _apply_result_with_verdict(verdict: str) -> _ApplyFindingResult:
         exit_code=0,
         verdict=verdict,
         summary="",
-        diff_text="",
+        diff_text="-before\n+after\n" if verdict == "APPLIED" else "",
         pre_snapshot={},
         stdout="",
     )
@@ -14800,12 +14986,13 @@ def _quality_rec(
     *,
     anchor: Optional[str] = None,
     title: str = "title",
+    source: str = "detail-quality",
 ) -> "Recommendation":
     from plan_tool.review import Recommendation
 
     return Recommendation(
         id=rec_id,
-        source="detail-quality",
+        source=source,
         step_id=1,
         severity=severity,
         title=title,
@@ -14815,10 +15002,9 @@ def _quality_rec(
 
 
 class TestEmitDetailFindingsSummary:
-    """The detail convergence loop surfaces gaps with severity, mirroring
-    the completeness-audit display (severity banner + per-finding lines)."""
+    """The detail convergence loop surfaces individual severity-tagged gaps."""
 
-    def test_renders_banner_and_per_finding_lines_most_urgent_first(
+    def test_renders_individual_findings_most_urgent_first(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
         recs = [
@@ -14827,8 +15013,8 @@ class TestEmitDetailFindingsSummary:
         ]
         emit_detail_findings_summary(recs, step_id=3, iteration=2)
         err = capsys.readouterr().err
-        # Audit-style severity histogram banner.
-        assert "detail-quality: step 3 / iter 2 — Findings: 1 critical · 1 medium" in err
+        assert "detail-quality: step 3 / iter 2\n" in err
+        assert "Findings:" not in err
         # Most-urgent-first ordering: critical precedes medium.
         crit_line = "          - CRITICAL: Missing edge case."
         med_line = "          - MEDIUM [dv]: Decorative vocabulary flagged."
@@ -16804,7 +16990,7 @@ def detail_batch_stop(tmp_path):
 
 @pytest.mark.parametrize("boundary", ["clean-scan", "open-scan", "clean-round", "open-round"])
 def test_stop_after_quality_scan_or_round_keeps_active_body_and_skips_unstarted_work(
-    tmp_path, monkeypatch, detail_batch_stop, boundary,
+    tmp_path, monkeypatch, capsys, detail_batch_stop, boundary,
 ):
     from dataclasses import replace
 
@@ -16828,6 +17014,7 @@ def test_stop_after_quality_scan_or_round_keeps_active_body_and_skips_unstarted_
 
     def apply(*args, **kwargs):
         applies.append(kwargs["step_id"])
+        _edit_on_disk(args[0])
         return _apply_result_with_verdict("APPLIED")
 
     monkeypatch.setattr(detail, "_cached_purity_findings", scan)
@@ -16841,6 +17028,12 @@ def test_stop_after_quality_scan_or_round_keeps_active_body_and_skips_unstarted_
         budget=_IterativeBudget(enabled=True, max_iterations=4), extract_lessons=True,
         batch_stop=detail_batch_stop, allow_drift=True,
     )
+    err = capsys.readouterr().err
+    assert err.count("detail-quality: step 1 round summary") == 1
+    assert f"Repair round: {int(stop_in_round)}\n" in err
+    expected_resolved = 1 if stop_in_round else "unavailable"
+    assert f"Resolved: {expected_resolved}\n" in err
+    assert ("no repair edit: graceful stop requested" in err) is not stop_in_round
     assert scans == ([1, 2] if stop_in_round else [1])
     assert applies == ([1] if stop_in_round else [])
     assert [r.step_id for r in results if r.written] == [1]

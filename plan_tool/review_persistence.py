@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -829,6 +830,46 @@ def compute_plan_fingerprint(plan_path: Path) -> str:
         h.update(b"\0")
         _hash_file_into(h, detail)
     return h.hexdigest()
+
+
+_COLLISION_COPY = re.compile(r"-change-collision(-\d+)?\.md$")
+
+
+def plan_text_state(plan_path: Path, repo_root: Path) -> str:
+    """Digest of a plan and its detail files, so a loop can report "no edit" from disk.
+
+    Reporting only, so it never raises. Kept apart from the saved-evidence
+    fingerprint, whose failures callers handle.
+    """
+    from plan_tool.detail_artifacts import resolve_detail_artifact
+    from plan_tool.locator import slug_from_filename
+    from plan_tool.parser import parse_plan
+
+    digest = hashlib.sha256()
+    try:
+        bundle = plan_path.parent / "plan-details" / (slug_from_filename(plan_path) or "")
+        found = set(bundle.glob("*.md"))
+        # A drift collision sets an undone edit aside next to its original; skip it.
+        paths = {plan_path} | {
+            path for path in found
+            if (original := _COLLISION_COPY.sub(".md", path.name)) == path.name
+            or path.with_name(original) not in found
+        }
+        try:
+            plan = parse_plan(plan_path)
+            # Covers a detail pointer outside the bundle directory.
+            paths.update(
+                resolve_detail_artifact(plan_path, plan, step, repo_root).path
+                for step in plan.steps
+            )
+        except Exception:  # noqa: BLE001 — an unparseable plan still hashes
+            pass
+        for path in sorted(paths, key=str):
+            digest.update(str(path).encode("utf-8", errors="surrogateescape") + b"\0")
+            _hash_file_into(digest, path)
+    except Exception:  # noqa: BLE001 — never let reporting stop a loop
+        pass
+    return digest.hexdigest()
 
 
 # An apply was offered and no edit landed; not a decline (see Annotation).
