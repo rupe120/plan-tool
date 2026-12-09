@@ -1433,6 +1433,60 @@ class TestDispatchOutcomeMarks:
         self._action(tmp_path, state)(self._rec("reconcile"))
         assert (state.apply_failed, state.apply_skip) == (False, False)
 
+    def _stub_fresh_reconcile(self, tmp_path, monkeypatch, recs):
+        import plan_tool.cli.review_actions as ra
+        import plan_tool.review as review
+        from plan_tool import launcher
+
+        monkeypatch.setattr(
+            launcher, "run_step", lambda *a, **k: SimpleNamespace(exit_code=0, stdout=""),
+        )
+        monkeypatch.setattr(ra, "parse_plan", lambda *_a, **_k: None)
+        monkeypatch.setattr(ra, "compute_plan_fingerprint", lambda *_a, **_k: "fp")
+        monkeypatch.setattr(ra, "compute_code_fingerprint", lambda *_a, **_k: "cfp")
+        monkeypatch.setattr(ra, "stamp_target_signatures", lambda _p, r: r)
+        monkeypatch.setattr(ra, "save_review", lambda **_k: tmp_path / "saved.json")
+        monkeypatch.setattr(
+            review, "extract_reconcile_recommendations", lambda *_a, **_k: recs,
+        )
+
+    def test_a_fresh_reconcile_with_zero_recommendations_is_not_marked(
+        self, tmp_path, monkeypatch,
+    ) -> None:
+        # Carve-out on the fresh-run path, beside the reused-saved one below.
+        self._stub_fresh_reconcile(tmp_path, monkeypatch, [])
+        state = WalkState()
+        result = self._action(tmp_path, state)(self._rec("reconcile"))
+        assert "produced 0 recommendations" in result
+        assert (state.apply_failed, state.apply_skip) == (False, False)
+
+    @pytest.mark.parametrize("sub_mark", ["apply_skip", "apply_failed"])
+    def test_a_fresh_sub_walks_last_mark_does_not_decide_the_outer_finding(
+        self, tmp_path, monkeypatch, sub_mark,
+    ) -> None:
+        # The fresh-run branch clears the shared marks after its own nested walk,
+        # separately from the reused-saved branch.
+        import sys
+
+        import plan_tool.cli.review_actions as ra
+        from plan_tool.cli import reconcile
+
+        one = Recommendation(
+            id="sub-1", source="detail-reconcile", severity="high", step_id=3,
+            title="t", body="b",
+        )
+        self._stub_fresh_reconcile(tmp_path, monkeypatch, [one])
+        monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+        monkeypatch.setattr(ra, "load_review", lambda _p: SimpleNamespace(recommendations=[one]))
+
+        def sub_walk(_loaded, _action, walk_state, **_k):
+            setattr(walk_state, sub_mark, True)
+
+        monkeypatch.setattr(reconcile, "_walk_with_reconcile_phase", sub_walk)
+        state = WalkState()
+        self._action(tmp_path, state)(self._rec("reconcile"))
+        assert (state.apply_failed, state.apply_skip) == (False, False)
+
     def test_a_saved_reconcile_with_zero_recommendations_is_not_marked(
         self, tmp_path, monkeypatch,
     ) -> None:

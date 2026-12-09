@@ -357,6 +357,8 @@ def _build_review_action_fn(
             plan=sub_plan,
         )
         if not sub_recs:
+            # Deliberately not marked skip or failed: the audit ran and found
+            # nothing to apply, so the finding that asked for it is resolved.
             return (
                 f"detail-reconcile on step {step_id} produced 0 "
                 f"recommendations (saved to {sub_saved_path})"
