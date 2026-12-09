@@ -349,8 +349,9 @@ priority*; the mission decides.
 
 **Current queue facts (checked 2026-12-09):**
 
-1. **`BUG_BACKLOG.md` has two `direct` + `ready` entries in `MINOR`, all outside the owner-tracked `ROADMAP` section** — listed in order
-   on the board's Now lane. Four `plan` + `decision-needed` entries about
+1. **`BUG_BACKLOG.md` has two `direct` + `ready` entries in `MINOR`, outside
+   the owner-tracked `ROADMAP` section** — listed in order on the board's Now
+   lane. Four `plan` + `decision-needed` entries about
    `create` publication locking form one arc and are decided together, not
    picked singly. `plan-tool convergence` reporting `converging` for any series
    of three or more runs is `decision-needed` (architect tier). The seventh
