@@ -2767,7 +2767,7 @@ It prints one of four headlines:
 
 - **`no-history`** — no completeness/reconcile reports saved yet.
 - **`insufficient-history`** — some runs, but fewer than the 3-audit
-  window the certificate needs.
+  window, and no unchanged-plan streak.
 - **`converging`** — the latest audits ran on an unchanged plan (and code,
   where recorded) with no recurring structural finding.
 - **`enough-history`** — at least 3 audits, without that evidence. It does

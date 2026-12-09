@@ -1472,7 +1472,7 @@ def _fp_snapshot(
     )
 
 
-def test_series_converging_path_a_full_window_no_trip() -> None:
+def test_a_full_window_on_an_unchanged_plan_reads_converging() -> None:
     snaps = [
         _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z"),
         _snapshot([_finding("b", step_id=6)], created_at="2026-06-02T09:00:00Z"),
@@ -1626,7 +1626,7 @@ def test_series_uses_own_run_count_not_global_history() -> None:
     assert diagnosis.structural_recurrence[0].kind == "detail-reconcile"
 
 
-def test_series_converging_path_a_full_window_no_recurrence() -> None:
+def test_an_unchanged_plan_window_without_recurrence_reads_converging() -> None:
     # Companion to test_series_converging_path_a_full_window_no_trip: distinct
     # step ids each run -> no recurrence -> no structural_recurrence advisory.
     snaps = [
@@ -1659,7 +1659,7 @@ def test_headline_converging_outranks_insufficient() -> None:
 
 
 def test_window_keyword_shrinks_threshold() -> None:
-    # The ``window`` keyword lets a 2-run series read converging without 3 runs.
+    # The ``window`` keyword lets a 2-run series count as a full window.
     snaps = [
         _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z"),
         _snapshot([_finding("b", step_id=5)], created_at="2026-06-02T09:00:00Z"),
@@ -1734,6 +1734,21 @@ def test_a_full_series_without_evidence_keeps_the_headline_from_converging() -> 
     assert {s.verdict for s in diagnosis.series} == {
         VERDICT_CONVERGING, VERDICT_ENOUGH_HISTORY,
     }
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
+
+
+def test_recurrence_outside_the_stable_streak_still_denies_converging() -> None:
+    """The finding recurs across the window but only once inside the unchanged
+    streak; ``converging`` above a "recurred without resolving" warning would
+    contradict itself."""
+    runs = [
+        _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z", plan_fingerprint="old"),
+        _snapshot([_finding("a", step_id=5)], created_at="2026-06-02T09:00:00Z", plan_fingerprint="new"),
+        _snapshot([], created_at="2026-06-03T09:00:00Z", plan_fingerprint="new"),
+    ]
+    diagnosis = diagnose_convergence(_hist(runs))
+
+    assert diagnosis.structural_recurrence
     assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
 
 
@@ -2021,8 +2036,8 @@ def test_finding_churn_flags_rising_relocated_findings_without_changing_verdict(
 
 
 def test_structural_recurrence_flags_full_window_recurrence_without_changing_verdict() -> None:
-    """A full-window series whose same structural finding never resolves stays
-    converging, but renders the re-decomposition advisory (BACKLOG #251's
+    """A full-window series whose same structural finding never resolves reads
+    ``enough-history`` and renders the re-decomposition advisory (BACKLOG #251's
     retired ``spinning`` verdict does not come back)."""
     runs = [
         _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z"),
