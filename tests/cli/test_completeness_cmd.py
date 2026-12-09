@@ -6731,6 +6731,9 @@ class TestCompletenessCommitSubjects:
         assert _completeness_commit_subject("demo") == (
             "plan(demo): completeness — applied audit findings"
         )
+        assert _completeness_commit_subject("demo", edited=False) == (
+            "plan(demo): completeness — record audit report"
+        )
 
 
 class TestCompletenessCommitGates:
@@ -6835,6 +6838,28 @@ class TestCompletenessCommitFootprint:
         return subprocess.run(
             ["git", *args], cwd=root, check=True, capture_output=True, text=True
         ).stdout
+
+    @pytest.mark.parametrize("edits_plan", [False, True])
+    def test_commit_subject_says_whether_the_run_changed_the_plan(
+        self, tmp_repo, monkeypatch, capsys, edits_plan,
+    ) -> None:
+        """A reports-only commit must not claim findings were applied."""
+        def edit(root):
+            plan = next(root.glob("**/1-demo.md"))
+            plan.write_text(plan.read_text() + "\nEdited during the run.\n")
+
+        self._setup(tmp_repo, monkeypatch, during_run=edit if edits_plan else None)
+        assert self._run(tmp_repo) == 0
+        subject = self._git(tmp_repo.root, "log", "-1", "--format=%s").strip()
+        names = self._git(tmp_repo.root, "show", "--name-only", "--format=", "HEAD")
+        assert subject.endswith(
+            "completeness — applied audit findings" if edits_plan
+            else "completeness — record audit report"
+        )
+        assert "reports/" in names
+        out = capsys.readouterr()
+        assert ("committed completeness edits" in out.out + out.err) is edits_plan
+        assert ("committed audit report" in out.out + out.err) is not edits_plan
 
     def test_audit_commit_leaves_unrelated_file_dirtied_during_run_uncommitted(
         self, tmp_repo, monkeypatch
@@ -13391,7 +13416,7 @@ class TestAuditTrendFinalization:
 
     @pytest.mark.parametrize(
         ("commit_status", "message"),
-        [("success", "committed completeness edits"),
+        [("success", "committed audit report"),
          ("noop", "nothing to commit"),
          ("failure", "commit rejected")],
     )
