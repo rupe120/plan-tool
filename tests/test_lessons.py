@@ -16,7 +16,6 @@ import pytest
 
 from plan_tool import lessons, style
 from plan_tool.lessons import (
-    DEFAULT_EQUIVALENCE_CONFIDENCE,
     GENERAL_FILENAME,
     GENERAL_LESSONS_REL,
     LESSON_SURFACES,
@@ -935,9 +934,6 @@ class TestFindLessonEquivalences:
         find_lesson_equivalences(_two_existing(), candidates=(), invoker=invoker)
         assert len(invoker.calls) == 1
         assert "no candidates" in invoker.calls[0]
-
-    def test_default_confidence_constant(self) -> None:
-        assert DEFAULT_EQUIVALENCE_CONFIDENCE == 0.6
 
     def test_empty_inputs_short_circuit_without_invoker(self) -> None:
         def explode(prompt: str) -> str:

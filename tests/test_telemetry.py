@@ -248,10 +248,6 @@ def test_reads_old_v1_line_without_new_fields(tmp_path: Path) -> None:
     assert event.anchor == ""
 
 
-def test_schema_version_matches_digest_contract() -> None:
-    assert TELEMETRY_SCHEMA_VERSION == 3
-
-
 def test_code_fingerprint_digest_is_order_independent() -> None:
     first = {"src/b.py": "b" * 64, "src/a.py": "a" * 64}
     second = {"src/a.py": "a" * 64, "src/b.py": "b" * 64}

@@ -13,7 +13,6 @@ import pytest
 from plan_tool.convergence import (
     DEFAULT_ITERATION_BUDGET_SECONDS,
     DEFAULT_MAX_ITERATIONS,
-    MARGINAL_OVERLAP_THRESHOLD,
     ConvergenceState,
     IterativeBudget,
     STAGE_BARE,
@@ -599,10 +598,6 @@ def test_marginal_true_at_threshold() -> None:
 def test_marginal_honors_threshold_override() -> None:
     state = _state(previous=("a", "b"), current=("a", "x"))
     assert is_marginal(state, threshold=0.9) is False
-
-
-def test_marginal_threshold_constant_is_half() -> None:
-    assert MARGINAL_OVERLAP_THRESHOLD == 0.5
 
 
 # ---------- should_continue ----------

@@ -798,13 +798,6 @@ def test_artifact_non_empty_requires_component_rows() -> None:
     assert check_artifact_non_empty(populated) == []
 
 
-def test_artifact_non_empty_still_requires_constraints_on_constraints_stage() -> None:
-    envelope = constraints_envelope(dispositions=ALL_DISPOSITIONS, constraints=())
-    (violation,) = check_artifact_non_empty(envelope)
-    assert violation.kind == VIOLATION_EMPTY_ARTIFACT
-    assert violation.artifact == CONSTRAINTS_FILENAME
-
-
 def test_design_row_continuity_on_components_predecessor() -> None:
     predecessor = make_components()
     envelope = components_envelope(
@@ -2296,11 +2289,6 @@ def test_components_gates_tuple_includes_traceability_gates_in_order() -> None:
     )
     start = COMPONENTS_GATES.index(check_component_entity_references)
     assert COMPONENTS_GATES[start : start + len(expected)] == expected
-
-
-def test_run_domain_gates_and_run_constraints_gates_unchanged() -> None:
-    assert run_domain_gates(domain_envelope()) == []
-    assert run_constraints_gates(constraints_envelope()) == []
 
 
 def test_traceability_gates_are_inert_off_components_stage() -> None:

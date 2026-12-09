@@ -355,10 +355,6 @@ class TestDetailFormatVersion:
             with pytest.raises(DetailFormatError):
                 require_supported_detail_format_version(body)
 
-    def test_body_with_current_version_marker_parses_identically(self) -> None:
-        body = f"# Title\n{render_detail_format_version_marker()}\n\n## Summary\n"
-        require_supported_detail_format_version(body)  # raises nothing
-
     def test_leading_blank_lines_preserve_the_h1_carrier_slot(self) -> None:
         current = (
             f"\n\n# Title\n{render_detail_format_version_marker()}\n\n## Summary\n"

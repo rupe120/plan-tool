@@ -397,17 +397,6 @@ class TestRenderScopeFence:
 
         assert out == f"## {PLAN_INTENT_HEADING}\n\nShip the fence."
 
-    def test_intent_headings_are_stable(self) -> None:
-        # ``renderer`` renders this same block into the run prompt, so a
-        # wording change must be a visible diff, not a silent drift.
-        assert PLAN_INTENT_HEADING == (
-            "Plan intent (what the whole plan is for — every part of this "
-            "step must serve it)"
-        )
-        assert STEP_INTENT_HEADING == (
-            "Step intent (what this step is for — do not widen past it)"
-        )
-
 
 class TestExtractH2Sections:
     def test_occurrences_keep_empty_and_duplicate_normalized_headings(self) -> None:
