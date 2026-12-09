@@ -6407,7 +6407,12 @@ def _migrate_downstream_details_after_merge(
             # ``rename`` silently overwrites; archive any stray file already at
             # the destination first (mirroring split's overwrite-time guard).
             if new_path.exists():
-                _archive_existing_detail(new_path)
+                victim = new_path
+                archived = _archive_existing_detail(victim)
+                if archived is not None:
+                    # A folded member's body can sit here and its pointer is still
+                    # in the unchanged plan if the write fails, so it must come back.
+                    journal.append(_DetailMigration(step, previous_detail, victim, archived))
             old_path.rename(new_path)
             renamed = True
         step.detail = _repo_relative(new_path, repo_root)
@@ -6555,8 +6560,9 @@ def merge_steps(
     Raises :class:`DetailError` (before any disk mutation) for fewer than two
     distinct ids, non-canonical numbering, an unknown id, an unsafe
     (run-started) set, a mixed-``scope`` set, an invalid graph surfaced by
-    ``_apply_step_merge``, or a body the merged step would adopt that cannot be
-    archived.
+    ``_apply_step_merge``, another step naming the merged step's canonical detail
+    path (also under ``dry_run``), or a body the merged step would adopt that
+    cannot be archived.
     """
     from plan_tool.create import (  # lazy: avoid create↔detail import cycle
         CreateError,
@@ -6681,7 +6687,7 @@ def merge_steps(
         other_path = repo_root / other.detail if other.detail else None
         if other.id == merged_new_id or other_path is None:
             continue
-        if other_path == survivor_path or (
+        if os.path.normpath(other_path) == os.path.normpath(survivor_path) or (
             other_path.exists()
             and survivor_path.exists()
             and os.path.samefile(other_path, survivor_path)
@@ -6847,8 +6853,9 @@ class MergeBridgeResult:
         the ids :func:`_merge_is_safe` named.
       - ``"invalid"`` — malformed input :func:`merge_steps` refuses (fewer than
         two distinct ids, unknown id, non-canonical numbering, mixed scope, or
-        an invalid merge graph), or a merge that refused before writing because
-        an adoptable body could not be archived; the ``DetailError`` is mapped,
+        an invalid merge graph, or another step naming the merged step's detail
+        path), or a merge that refused before writing because an adoptable body
+        could not be archived; the ``DetailError`` is mapped,
         not raised, and its text is on ``apply_error``.
 
     Mints **no** ``review.Recommendation``: unlike

@@ -17752,6 +17752,46 @@ def test_a_failed_merge_write_puts_the_downstream_files_back(
     assert plan_path.read_bytes() == before
 
 
+def test_a_failed_merge_write_restores_a_member_body_a_downstream_rename_displaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A folded member's body is no orphan: the unchanged plan still names it, so
+    # archiving it for a downstream rename must be undone with the rename.
+    from plan_tool import detail as detail_module
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    member = folder / "03-same-slug.md"
+    member.write_text("member\n", encoding="utf-8")
+    downstream = folder / "04-same-slug.md"
+    downstream.write_text("downstream\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 3, "plan-details/merge/03-same-slug.md")
+    update_step_detail_field(plan_path, 4, "plan-details/merge/04-same-slug.md")
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(detail_module, "write_plan", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert member.read_text() == "member\n"
+    assert downstream.read_text() == "downstream\n"
+
+
+def test_a_merge_refuses_a_differently_spelled_pointer_to_the_survivors_path(
+    tmp_path: Path,
+) -> None:
+    # The body does not exist yet, so only a normalized comparison can see it.
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, "shared\n")
+    (folder / "02-build-core.md").unlink()
+    update_step_detail_field(
+        plan_path, 1, "plan-details/../plan-details/merge/02-build-core.md"
+    )
+
+    with pytest.raises(DetailError, match="step 1 names"):
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+
 def test_a_merge_rename_that_raises_midway_is_undone_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -797,6 +797,22 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** review of the repeated-heading refusal in `create`; carried here when its temporary handoff was retired, 2026-11-13.
 
+### A split or merge rename can archive a body another step still names, and Ctrl-C skips the rollback
+
+- **Files:** `plan_tool/detail.py` (`_migrate_downstream_details_after_split`,
+  `_migrate_downstream_details_after_merge`, `_migrate_and_write_split`,
+  `merge_steps`), `tests/test_detail.py`.
+- **Symptom:** two gaps found by code review, read from the code. (1) A downstream
+  rename archives whatever file already sits at its destination, checking only that
+  the file exists. A hand-set pointer from a step outside the split or merge then
+  dangles after a successful run. (2) The rollback runs under `except Exception`, so
+  a `KeyboardInterrupt` between the renames and `write_plan` leaves the files
+  renamed and the plan unchanged.
+- **Scope for follow-up:** refuse (or skip the archive) when another step names the
+  destination, comparing by file identity as `_split_target_bodies` does; catch
+  `BaseException` around the rollback in both paths and re-raise.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
 ## MINOR
 
 ### Candidate consolidation: the lenient text-guard group and the inner "outside fenced spans" idiom (strict plan-body boundary shipped 2026-11-30)
