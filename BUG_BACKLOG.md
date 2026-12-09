@@ -1036,20 +1036,6 @@ Durable re-open conditions for retired items are recorded in
   already-present detail reads resolved; then pin the choice in both dispatches.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 
-### The deferral summary lines print counts that do not add up to their total
-
-- **Files:** `plan_tool/cli/completeness_phases.py` (the `deferring N finding(s)`
-  line), `plan_tool/completeness_report.py:console_summary`.
-- **Symptom:** found by code review, read from the code. Both lines print the
-  deferred total followed by named buckets, but the loop line omits
-  `advisory-conceptual` and `open` findings, and the final summary omits those
- . A deferred `plan-completeness` finding reads as
-  `deferring 1 finding(s) (0 missing-concept-link, 0 structural-diagnostic, 0 info,
-  0 low-payoff)`.
-- **Scope for follow-up:** print every bucket the tally counts, or a remainder,
-  so the parts sum to the total; pin the whole line in both places.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the
