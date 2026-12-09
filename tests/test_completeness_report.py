@@ -1020,6 +1020,22 @@ def test_console_summary_concise_and_flags_advisory() -> None:
     assert "title fc" not in out
 
 
+def test_console_summary_counts_a_deferred_concept_link_finding() -> None:
+    """The end-of-run ``deferred`` line names the concept-link bucket, so its
+    parts add up to the total (the loop's own deferral line carries it too)."""
+    out = console_summary(
+        plan_name="p", iterate_enabled=True, stop_reason="marginal",
+        iterations=1, applied=[], deferred=[_rec("cl", "concept-coverage", "medium")],
+        advisory_conceptual=[], open_findings=[],
+        report_path=Path("/tmp/r.md"),
+        verdict=blocking_verdict_from_gate([]),
+    )
+    assert (
+        "deferred  1 (1 missing-concept-link, 0 structural-diagnostic, "
+        "0 info, 0 low-payoff)"
+    ) in out
+
+
 def test_console_summary_renders_resumed_audit_provenance() -> None:
     """Keep sampler recovery visible without changing the result line."""
     common = dict(

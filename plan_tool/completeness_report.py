@@ -2437,7 +2437,7 @@ def console_summary(
     keep-or-carve advisory line the report/JSON surfaces; ``None`` omits it.
     ``resumed_from_sampler_checkpoint`` adds presentation-only provenance and
     never changes the final audit decision."""
-    by_kind = {"diagnostic": 0, "info": 0, "triage": 0}
+    by_kind = {"concept-link": 0, "diagnostic": 0, "info": 0, "triage": 0}
     for rec in deferred:
         k = deferred_kind(rec)
         if k in by_kind:
@@ -2532,7 +2532,8 @@ def console_summary(
         lines.append(render_audit_shape_advisory_console(audit_shape_advisory_display))
     lines.append(
         f"  deferred  {len(deferred)} "
-        f"({by_kind['diagnostic']} structural-diagnostic, "
+        f"({by_kind['concept-link']} missing-concept-link, "
+        f"{by_kind['diagnostic']} structural-diagnostic, "
         f"{by_kind['info']} info, {by_kind['triage']} low-payoff)"
     )
     if open_findings and not blocking_correctness:

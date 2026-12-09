@@ -8568,6 +8568,51 @@ class TestCmdCompletenessConceptWiring:
             "refresh-snapshot wiring did not let iter 2 proceed"
         )
 
+    def test_a_deferred_concept_link_finding_reaches_the_deferral_summary(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """``deferred_kind`` classes a ``concept-coverage`` finding as
+        ``concept-link``; the loop's tally must count it, or the run dies with a
+        ``KeyError`` after writing its checkpoint instead of finalizing."""
+        from plan_tool import review as review_module
+        from plan_tool.review import Recommendation
+
+        plans_dir = self._seed_plan(tmp_path)
+        concept = Recommendation(
+            id="rec-concept", source="concept-coverage",
+            severity="medium", step_id=None,
+            title="missing link", body="concept-body",
+        )
+        monkeypatch.setattr(
+            review_module, "collect_deterministic_findings",
+            lambda *a, **kw: [concept],
+        )
+        monkeypatch.setattr(
+            review_module, "shell_review_invoker",
+            lambda _p: (0, "## Findings\n\n_(none)_\n"),
+        )
+
+        main([
+            "--repo-root", str(tmp_path),
+            "--plans-dir", str(plans_dir),
+            "completeness-audit", "concept-test",
+            "--iterate", "--yes", "--max-iterations", "2",
+            "--no-auto-reconcile-on-drift",
+        ])
+
+        err = capsys.readouterr().err
+        assert (
+            "deferring 1 finding(s) (1 missing-concept-link, 0 structural-diagnostic, "
+            "0 info, 0 low-payoff)"
+        ) in err
+        reports = list(
+            (tmp_path / "plans" / "plan-details").rglob("*-completeness.md")
+        )
+        assert reports, "the run must reach finalization and write its report"
+
     def test_triage_short_circuits_when_all_remaining_are_deferred(
         self,
         tmp_path: Path,
