@@ -5878,6 +5878,47 @@ def _preview_archived_bodies(
     return unique
 
 
+def _refuse_renames_onto_named_files(
+    new_steps: "list[Step]",
+    repo_root: Path,
+    *,
+    downstream_above: int,
+    verb: str,
+    high_first: bool,
+) -> None:
+    """Refuse when a downstream rename would archive a file another step names.
+
+    The migrations archive whatever already sits at a rename's destination. That is
+    right for a stray file, but a step that is not itself moved away *before* that
+    rename and names the destination would be left pointing at an archived body.
+    ``high_first`` is the migration's order (a split renames high to low ids, a
+    merge low to high). Nothing is changed when this raises.
+    """
+    downstream = [s for s in new_steps if s.id > downstream_above and s.detail]
+    renames = {id(s): _detail_rename(s, repo_root) for s in downstream}
+    moving = {
+        key for key, pair in renames.items() if pair is not None and pair[0] != pair[1]
+    }
+    for step in downstream:
+        pair = renames[id(step)]
+        if pair is None or pair[0] == pair[1] or not pair[1].is_file():
+            continue
+        for other in new_steps:
+            if other is step or not other.detail:
+                continue
+            moved_earlier = id(other) in moving and (
+                other.id > step.id if high_first else other.id < step.id
+            )
+            if moved_earlier:
+                continue
+            if _same_file(pair[1], repo_root / other.detail):
+                raise DetailError(
+                    f"cannot {verb}: step {other.id} names {pair[1].name}, where step "
+                    f"{step.id}'s detail file would be moved; give one of them a "
+                    "distinct detail path — the plan is unchanged"
+                )
+
+
 def _migrate_downstream_details_after_split(
     new_steps: "list[Step]",
     *,
@@ -5924,8 +5965,20 @@ def _migrate_downstream_details_after_split(
             continue  # no NN- prefix to swap; leave the pointer as-is
         old_path, new_path = rename
         previous_detail = step.detail
-        renamed = False
-        if old_path != new_path and old_path.exists():
+        will_rename = old_path != new_path and old_path.exists()
+        new_pointer = _repo_relative(new_path, repo_root)
+        # Journaled before the move, so an interrupt between the two still rolls
+        # back (a rollback entry whose move never ran restores nothing).
+        if new_pointer != previous_detail or will_rename:
+            journal.append(
+                _DetailMigration(
+                    step,
+                    previous_detail,
+                    old_path if will_rename else None,
+                    new_path if will_rename else None,
+                )
+            )
+        if will_rename:
             new_path.parent.mkdir(parents=True, exist_ok=True)
             # ``rename`` silently overwrites its destination, so a stray file
             # already sitting at the target prefix (e.g. an orphan from a
@@ -5934,19 +5987,7 @@ def _migrate_downstream_details_after_split(
             if new_path.exists():
                 _archive_existing_detail(new_path)
             old_path.rename(new_path)
-            renamed = True
-        step.detail = _repo_relative(new_path, repo_root)
-        # ``or renamed`` is defensive, not live: a rename implies a changed
-        # pointer, so the first clause already covers it.
-        if step.detail != previous_detail or renamed:
-            journal.append(
-                _DetailMigration(
-                    step,
-                    previous_detail,
-                    old_path if renamed else None,
-                    new_path if renamed else None,
-                )
-            )
+        step.detail = new_pointer
     return journal
 
 
@@ -6052,6 +6093,13 @@ def _migrate_and_write_split(
     long window (a Claude proposal plus an operator confirm). Journal +
     rollback, mirroring ``scope_out.apply_narrow``.
     """
+    # Also checked here: the escalate bridge reaches this function without
+    # ``split_step``, and an interrupt inside ``write_plan`` after its atomic
+    # replace is not undone.
+    _refuse_renames_onto_named_files(
+        new_steps, repo_root, downstream_above=target_id + shift, verb="split",
+        high_first=True,
+    )
     journal: "list[_DetailMigration]" = []
     # The split step's body describes work no replacement owns whole. Left in
     # place, a replacement keeping its title would adopt it as its own.
@@ -6072,7 +6120,7 @@ def _migrate_and_write_split(
             journal.append(_DetailMigration(target, target.detail, stale, archived))
             moved.append(archived)
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
-    except Exception:
+    except BaseException:  # Ctrl-C between the renames and the write must roll back too
         _rollback_detail_migration(journal)
         raise
     _discard_detail_checkpoints(plan_path, repo_root, [target_id])
@@ -6254,6 +6302,10 @@ def split_step(
     # ``pos+1 .. pos+1+shift`` after the renumber.
     shift = len(replacements) - 1
     new_ids = list(range(pos + 1, pos + 1 + len(replacements)))
+    _refuse_renames_onto_named_files(
+        new_steps, repo_root, downstream_above=target_id + shift, verb="split",
+        high_first=True,
+    )
 
     if dry_run:
         # Preview only: the old→new id map and the post-split rows. No write,
@@ -6466,30 +6518,36 @@ def _migrate_downstream_details_after_merge(
             continue  # no NN- prefix to swap; leave the pointer as-is
         old_path, new_path = rename
         previous_detail = step.detail
-        renamed = False
-        if old_path != new_path and old_path.exists():
+        will_rename = old_path != new_path and old_path.exists()
+        new_pointer = _repo_relative(new_path, repo_root)
+        if will_rename:
             new_path.parent.mkdir(parents=True, exist_ok=True)
             # ``rename`` silently overwrites; archive any stray file already at
             # the destination first (mirroring split's overwrite-time guard).
             if new_path.exists():
-                victim = new_path
-                archived = _archive_existing_detail(victim)
+                archived = _archive_existing_detail(new_path)
                 if archived is not None:
                     # A folded member's body can sit here and its pointer is still
                     # in the unchanged plan if the write fails, so it must come back.
-                    journal.append(_DetailMigration(step, previous_detail, victim, archived))
-            old_path.rename(new_path)
-            renamed = True
-        step.detail = _repo_relative(new_path, repo_root)
-        if step.detail != previous_detail:  # a rename always changes the pointer
+                    # Journaled before the rename's own entry: rollback is LIFO, so
+                    # the moved file leaves the slot before the body returns to it.
+                    journal.append(
+                        _DetailMigration(step, previous_detail, new_path, archived)
+                    )
+        # Journaled before the move, so an interrupt between the two still rolls
+        # back (a rollback entry whose move never ran restores nothing).
+        if new_pointer != previous_detail:
             journal.append(
                 _DetailMigration(
                     step,
                     previous_detail,
-                    old_path if renamed else None,
-                    new_path if renamed else None,
+                    old_path if will_rename else None,
+                    new_path if will_rename else None,
                 )
             )
+        if will_rename:
+            old_path.rename(new_path)
+        step.detail = new_pointer
     return journal
 
 
@@ -6765,6 +6823,11 @@ def merge_steps(
                 "different merged title — the plan is unchanged"
             )
 
+    _refuse_renames_onto_named_files(
+        new_steps, repo_root, downstream_above=merged_new_id, verb="merge",
+        high_first=False,
+    )
+
     if dry_run:
         # Preview only: restate ``_apply_step_merge``'s renumber arithmetic on
         # a canonical plan. No write, no rename, no authoring.
@@ -6828,25 +6891,27 @@ def merge_steps(
     #    member bodies stay until authoring returns.
     survivor = next(step for step in new_steps if step.id == merged_new_id)
     retired: list[tuple[Path, Path]] = []
-    for body in _split_target_bodies(plan_path, plan, new_steps, survivor, repo_root):
-        archived = _archive_orphan_file(body)
-        if archived is None:
-            raise DetailError(
-                f"could not archive the detail body the merged step would adopt, {body}; "
-                f"the plan is unchanged — check that {body.parent / 'archive'} is a "
-                "writable folder"
-            )
-        retired.append((body, archived))
-
-    # 3. Rename downstream detail files down to their new ids, then persist.
     migrations: "list[_DetailMigration]" = []
     try:
+        for body in _split_target_bodies(plan_path, plan, new_steps, survivor, repo_root):
+            archived = _archive_orphan_file(body)
+            if archived is None:
+                raise DetailError(
+                    f"could not archive the detail body the merged step would adopt, "
+                    f"{body}; the plan is unchanged — check that "
+                    f"{body.parent / 'archive'} is a writable folder"
+                )
+            retired.append((body, archived))
+
+        # 3. Rename downstream detail files down to their new ids, then persist.
+        # The archive above and the renames share one rollback; an interrupt
+        # inside ``write_plan`` itself, after its atomic replace, is not undone.
         _migrate_downstream_details_after_merge(
             new_steps, repo_root=repo_root, merged_new_id=merged_new_id,
             journal=migrations,
         )
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
-    except Exception:
+    except BaseException:  # Ctrl-C between the renames and the write must roll back too
         _rollback_detail_migration(migrations)
         for body, archived in retired:
             try:
