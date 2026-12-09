@@ -1,3 +1,6 @@
+> **Auto-archived**: this plan was swept on 2026-12-08 after reaching `status: completed` with all steps marked `done`.
+> Preserved here for history; do not edit.
+
 # Step 5 — Put the shared summary in the completeness audit closing output
 
 <!-- plan-tool:detail-format-version: 1 -->
