@@ -583,21 +583,6 @@ Durable re-open conditions for retired items are recorded in
   BACKLOG #209). Lands before any widening of `--commit` to more verbs
   (BACKLOG #89).
 
-### `plan-tool convergence` reports `converging` for any series of three or more runs
-
-- **Files:** `plan_tool/convergence_diagnosis.py` (`_series_verdict`),
-  `tests/test_convergence_diagnosis.py`.
-- **Symptom:** a series with at least `WINDOW_SIZE` saved runs reads
-  `converging` whatever its findings did, so a flat or growing series gets the
-  same verdict as a shrinking one. Checked in code 2026-12-04. A recurring
-  structural finding adds an advisory and leaves the verdict unchanged.
-- **Fix:** decide what the verdict asserts for a full window, then derive it from
-  the findings or rename it to say only that there is enough history.
-- **Approach:** decision first.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** architect
-- **Origin:** 2026-12-04, drafting the audit outlook seed, which leaves this
-  verdict out of scope.
-
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans
