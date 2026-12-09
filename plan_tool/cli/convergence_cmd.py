@@ -64,7 +64,7 @@ def cmd_convergence(args: argparse.Namespace) -> int:
 
     Resolves the plan, loads its saved report history, diagnoses it, and
     prints the rendered verdict. Always returns 0 (``no-history`` /
-    ``insufficient-history`` / ``converging``). Read-only: no Claude call, no
+    ``insufficient-history`` / ``converging`` / ``enough-history``). Read-only: no Claude call, no
     mutation, no run-log entry. An unresolvable ``name`` still surfaces a
     non-zero error from name resolution upstream.
     """

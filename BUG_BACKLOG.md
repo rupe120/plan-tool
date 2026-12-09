@@ -583,21 +583,6 @@ Durable re-open conditions for retired items are recorded in
   BACKLOG #209). Lands before any widening of `--commit` to more verbs
   (BACKLOG #89).
 
-### `plan-tool convergence` reports `converging` for any series of three or more runs
-
-- **Files:** `plan_tool/convergence_diagnosis.py` (`_series_verdict`),
-  `tests/test_convergence_diagnosis.py`.
-- **Symptom:** a series with at least `WINDOW_SIZE` saved runs reads
-  `converging` whatever its findings did, so a flat or growing series gets the
-  same verdict as a shrinking one. Checked in code 2026-12-04. A recurring
-  structural finding adds an advisory and leaves the verdict unchanged.
-- **Fix:** decide what the verdict asserts for a full window, then derive it from
-  the findings or rename it to say only that there is enough history.
-- **Approach:** decision first.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** architect
-- **Origin:** 2026-12-04, drafting the audit outlook seed, which leaves this
-  verdict out of scope.
-
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans
@@ -696,6 +681,22 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 - **Evidence:** `run-reconcile` reports `20261207-031939` through
   `20261207-032637` in the graceful-stop plan details.
+
+### `plan-tool convergence` can read `converging` with open critical findings, or over a series that lacks evidence
+
+- **Files:** `plan_tool/convergence_diagnosis.py` (`_fingerprint_stable_streak`,
+  `_VERDICT_RANK`), `tests/test_convergence_diagnosis.py`.
+- **Symptom:** found by code review, read from the code. (1) An unchanged plan
+  whose later audits raise new critical conceptual findings still reads
+  `converging`, above the churn and unresolved-blocking warnings: the streak
+  checks fingerprints and recurring structural findings only. (2) `converging`
+  outranks `insufficient-history`, so an old stable series sets the headline
+  over a newer short series on a changed plan.
+- **Fix:** decide whether an open blocking finding, `finding_churn` or
+  `impact_recurrence` downgrades the verdict, and whether the headline should
+  rank `insufficient-history` higher or name the series it speaks for.
+- **Approach:** decision first.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** architect
 
 ## RISK
 

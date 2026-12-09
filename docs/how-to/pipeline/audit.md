@@ -394,7 +394,7 @@ Under `--iterate` the terminal shows only a concise summary plus the report
 path (the long per-item detail lives in the file, reusable later); audit-only
 runs still print the grouped report to stdout for interactive reading and also
 persist the file. For a standalone read of loop health over saved report
-history (three-state verdict plus newest-run advisories), run
+history (verdict plus newest-run advisories), run
 `plan-tool convergence <name>` — the completeness report itself does not embed
 that diagnosis.
 

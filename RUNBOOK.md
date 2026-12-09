@@ -2740,7 +2740,7 @@ interchangeable; the wrong one wastes work:
 
 The fresh, smaller steps converge because each is small enough for the
 prose-editor to actually complete. Use `plan-tool convergence` to read
-loop health from saved report history (three-state verdict + advisories);
+loop health from saved report history (verdict + advisories);
 pick split / scope-out / re-seed by judgment from the signatures above —
 see [Diagnosing convergence with `plan-tool convergence`](#diagnosing-convergence-with-plan-tool-convergence).
 
@@ -2750,8 +2750,8 @@ shrinkage is the signal to re-plan, not to patch a fourth time.**
 ### Diagnosing convergence with `plan-tool convergence`
 
 `plan-tool convergence <name>` reads a plan's saved completeness/reconcile
-report sidecars and reports whether the audit/apply loop has enough history
-to look healthy. It is diagnose-only: it does **not** recommend or actuate
+report sidecars and reports how much history there is and whether it shows
+the audit/apply loop converging. It is diagnose-only: it does **not** recommend or actuate
 `split` / `scope-out` / re-seed (those stay on their own commands, chosen by
 operator judgment from the re-decompose section above).
 
@@ -2763,13 +2763,15 @@ It spends **zero Claude**, writes no run-log entry, mutates nothing, and
 **always exits 0** — there is no `--fail-on-findings` and no `--min-runs`.
 The declared run-grade detail bundle determines the bare/detail audit stage.
 
-It prints a three-state headline:
+It prints one of four headlines:
 
 - **`no-history`** — no completeness/reconcile reports saved yet.
 - **`insufficient-history`** — some runs, but fewer than the 3-audit
-  window the certificate needs.
-- **`converging`** — the loop looks healthy on the available history
-  (no re-decomposition signal from this diagnostic).
+  window, and no unchanged-plan streak.
+- **`converging`** — the latest audits ran on an unchanged plan (and code,
+  where recorded) with no recurring structural finding.
+- **`enough-history`** — at least 3 audits, without that evidence. It does
+  not say the loop is converging; compare the findings in the saved reports.
 
 Below the headline it prints a per-series breakdown. On any verdict, three
 newest-run advisories may ride alongside without changing the headline:

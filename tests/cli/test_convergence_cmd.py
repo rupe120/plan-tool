@@ -232,12 +232,12 @@ def test_convergence_loads_each_saved_sidecar_once(
     assert snapshot_calls == 1
 
 
-def test_converging_exits_zero(registered_plan, capsys) -> None:
+def test_full_window_exits_zero(registered_plan, capsys) -> None:
     _seed_three_runs(registered_plan)
     rc = main(registered_plan.argv("convergence", "1-demo"))
     out = capsys.readouterr().out
     assert rc == 0
-    assert "converging" in out
+    assert "convergence: enough-history" in out
 
 
 def test_insufficient_history_exits_zero(registered_plan, capsys) -> None:
@@ -412,7 +412,7 @@ def test_convergence_agrees_with_completeness_audit_detail_stage_demotion(
     rc = main(registered_plan.argv("convergence", "1-demo"))
     out = capsys.readouterr().out
     assert rc == 0
-    assert "converging" in out
+    assert "convergence: enough-history" in out
     assert "rose" not in out.lower()
     assert "churning" not in out.lower()
 
@@ -441,7 +441,7 @@ def test_convergence_fingerprint_failure_keeps_exit_zero(
     rc = main(registered_plan.argv("convergence", "1-demo"))
     out = capsys.readouterr().out
     assert rc == 0
-    assert "converging" in out
+    assert "convergence: enough-history" in out
     conv = [e for e in read_decisions(registered_plan.root) if e.kind == "convergence"]
     assert len(conv) == 1
     assert conv[0].plan_fingerprint == ""
@@ -486,7 +486,7 @@ def test_convergence_prints_impact_recurrence_advisory(registered_plan, capsys) 
     rc = main(registered_plan.argv("convergence", "1-demo"))
     out = capsys.readouterr().out
     assert rc == 0
-    assert "converging" in out
+    assert "convergence: enough-history" in out
     assert "High-impact seam recurrence" in out
 
 
@@ -507,7 +507,7 @@ def test_convergence_ledger_preserves_diagnosis_advisories_and_eligible_run_coun
     ]
 
     assert rc == 0
-    assert "convergence: converging" in out
+    assert "convergence: enough-history" in out
     assert "High-impact seam recurrence" in out
     assert "report-only: filename time 2026-06-04T09:00:00Z" in out
     assert len(events) == 1

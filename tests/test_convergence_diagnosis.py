@@ -14,6 +14,7 @@ from plan_tool.convergence_diagnosis import (
     HISTORY_KINDS,
     TITLE_SIMILARITY_CUTOFF,
     VERDICT_CONVERGING,
+    VERDICT_ENOUGH_HISTORY,
     VERDICT_INSUFFICIENT_HISTORY,
     VERDICT_NO_HISTORY,
     WINDOW_SIZE,
@@ -1072,7 +1073,7 @@ def test_load_report_history_final_snapshot_count_drives_diagnosis(
             history.runs[1],
         ],
     )
-    assert diagnose_convergence(counterfactual).verdict == VERDICT_CONVERGING
+    assert diagnose_convergence(counterfactual).verdict == VERDICT_ENOUGH_HISTORY
 
 
 def test_fixture_loads_into_model(tmp_path: Path) -> None:
@@ -1109,7 +1110,7 @@ def test_fixture_loads_into_model(tmp_path: Path) -> None:
         ],
     )
     assert len(history.runs) == 3
-    assert diagnose_convergence(history).verdict == VERDICT_CONVERGING
+    assert diagnose_convergence(history).verdict == VERDICT_ENOUGH_HISTORY
 
 
 def test_history_kinds_excludes_bare_review() -> None:
@@ -1471,7 +1472,7 @@ def _fp_snapshot(
     )
 
 
-def test_series_converging_path_a_full_window_no_trip() -> None:
+def test_a_full_window_on_an_unchanged_plan_reads_converging() -> None:
     snaps = [
         _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z"),
         _snapshot([_finding("b", step_id=6)], created_at="2026-06-02T09:00:00Z"),
@@ -1480,14 +1481,14 @@ def test_series_converging_path_a_full_window_no_trip() -> None:
     assert diagnose_convergence(_history(snaps)).verdict == VERDICT_CONVERGING
 
 
-def test_series_converges_when_matching_finding_is_missing_from_latest_run() -> None:
+def test_full_window_with_a_finding_missing_from_latest_run_is_only_enough_history() -> None:
     snaps = [
         _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z"),
         _snapshot([_finding("b", step_id=5)], created_at="2026-06-02T09:00:00Z"),
         _snapshot([], created_at="2026-06-03T09:00:00Z"),
     ]
     series = diagnose_convergence(_history(snaps)).series[0]
-    assert series.verdict == VERDICT_CONVERGING
+    assert series.verdict == VERDICT_ENOUGH_HISTORY
 
 
 def test_series_converging_path_b_fingerprint_stable_substhreshold() -> None:
@@ -1615,9 +1616,9 @@ def test_series_uses_own_run_count_not_global_history() -> None:
     ]
     diagnosis = diagnose_convergence(_history(reconcile + newer_completeness))
     by_kind = {series.kind: series.verdict for series in diagnosis.series}
-    assert by_kind["detail-reconcile"] == VERDICT_CONVERGING
+    assert by_kind["detail-reconcile"] == VERDICT_ENOUGH_HISTORY
     assert by_kind["completeness"] == VERDICT_INSUFFICIENT_HISTORY
-    assert diagnosis.verdict == VERDICT_CONVERGING
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
     # Same finder scoped to the same step (5) across all 3 full-window runs:
     # a real recurring structural finding, surfaced as the advisory without
     # downgrading the verdict.
@@ -1625,7 +1626,7 @@ def test_series_uses_own_run_count_not_global_history() -> None:
     assert diagnosis.structural_recurrence[0].kind == "detail-reconcile"
 
 
-def test_series_converging_path_a_full_window_no_recurrence() -> None:
+def test_an_unchanged_plan_window_without_recurrence_reads_converging() -> None:
     # Companion to test_series_converging_path_a_full_window_no_trip: distinct
     # step ids each run -> no recurrence -> no structural_recurrence advisory.
     snaps = [
@@ -1658,12 +1659,12 @@ def test_headline_converging_outranks_insufficient() -> None:
 
 
 def test_window_keyword_shrinks_threshold() -> None:
-    # The ``window`` keyword lets a 2-run series read converging without 3 runs.
+    # The ``window`` keyword lets a 2-run series count as a full window.
     snaps = [
         _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z"),
         _snapshot([_finding("b", step_id=5)], created_at="2026-06-02T09:00:00Z"),
     ]
-    assert diagnose_convergence(_history(snaps), window=2).verdict == VERDICT_CONVERGING
+    assert diagnose_convergence(_history(snaps), window=2).verdict == VERDICT_ENOUGH_HISTORY
     assert diagnose_convergence(_history(snaps)).window == WINDOW_SIZE
 
 
@@ -1686,9 +1687,69 @@ def test_window_one_with_staged_completeness_history_has_no_cross_pass_advisorie
         load_report_history(_plan_abs(tmp_path)), window=1
     )
 
-    assert diagnosis.verdict == VERDICT_CONVERGING
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
     assert diagnosis.impact_recurrence is None
     assert diagnosis.edit_drift is None
+
+
+def test_run_count_alone_reads_enough_history_and_never_claims_convergence() -> None:
+    """Three audits of a changing plan show nothing about convergence, whatever
+    their findings did; the output must not tell the operator the loop is fine."""
+    runs = [
+        _snapshot([], created_at=f"2026-06-0{n}T09:00:00Z", plan_fingerprint=f"p{n}")
+        for n in (1, 2, 3)
+    ]
+    diagnosis = diagnose_convergence(_hist(runs))
+
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
+    rendered = render_diagnosis(diagnosis)
+    assert "does not show the loop is converging" in rendered
+    assert "no re-decomposition needed" not in rendered
+
+
+def test_a_stable_plan_streak_still_reads_converging_with_a_full_window() -> None:
+    runs = [
+        _snapshot([], created_at=f"2026-06-0{n}T09:00:00Z", plan_fingerprint="same")
+        for n in (1, 2, 3)
+    ]
+
+    assert diagnose_convergence(_hist(runs)).verdict == VERDICT_CONVERGING
+
+
+def test_a_full_series_without_evidence_keeps_the_headline_from_converging() -> None:
+    """One converging series must not speak for another that only has run count."""
+    stable = [
+        _snapshot([], created_at=f"2026-06-0{n}T09:00:00Z", plan_fingerprint="same")
+        for n in (1, 2)
+    ]
+    changing = [
+        _snapshot(
+            [], created_at=f"2026-06-0{n}T10:00:00Z", plan_fingerprint=f"p{n}",
+            kind="detail-reconcile", step_id=1,
+        )
+        for n in (1, 2, 3)
+    ]
+    diagnosis = diagnose_convergence(_hist(stable + changing))
+
+    assert {s.verdict for s in diagnosis.series} == {
+        VERDICT_CONVERGING, VERDICT_ENOUGH_HISTORY,
+    }
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
+
+
+def test_recurrence_outside_the_stable_streak_still_denies_converging() -> None:
+    """The finding recurs across the window but only once inside the unchanged
+    streak; ``converging`` above a "recurred without resolving" warning would
+    contradict itself."""
+    runs = [
+        _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z", plan_fingerprint="old"),
+        _snapshot([_finding("a", step_id=5)], created_at="2026-06-02T09:00:00Z", plan_fingerprint="new"),
+        _snapshot([], created_at="2026-06-03T09:00:00Z", plan_fingerprint="new"),
+    ]
+    diagnosis = diagnose_convergence(_hist(runs))
+
+    assert diagnosis.structural_recurrence
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
 
 
 def test_series_diagnosis_shape() -> None:
@@ -1701,7 +1762,7 @@ def test_series_diagnosis_shape() -> None:
     assert isinstance(series, SeriesDiagnosis)
     assert series.key == ("completeness",)
     assert series.run_count == 3
-    assert series.verdict == VERDICT_CONVERGING
+    assert series.verdict == VERDICT_ENOUGH_HISTORY
 
 
 # --- render_diagnosis ------------------------------------------------------ #
@@ -1975,8 +2036,8 @@ def test_finding_churn_flags_rising_relocated_findings_without_changing_verdict(
 
 
 def test_structural_recurrence_flags_full_window_recurrence_without_changing_verdict() -> None:
-    """A full-window series whose same structural finding never resolves stays
-    converging, but renders the re-decomposition advisory (BACKLOG #251's
+    """A full-window series whose same structural finding never resolves reads
+    ``enough-history`` and renders the re-decomposition advisory (BACKLOG #251's
     retired ``spinning`` verdict does not come back)."""
     runs = [
         _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z"),
@@ -1985,11 +2046,11 @@ def test_structural_recurrence_flags_full_window_recurrence_without_changing_ver
     ]
     diagnosis = diagnose_convergence(_hist(runs))
 
-    assert diagnosis.verdict == VERDICT_CONVERGING
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
     assert len(diagnosis.structural_recurrence) == 1
-    assert diagnosis.structural_recurrence[0].verdict == VERDICT_CONVERGING
+    assert diagnosis.structural_recurrence[0].verdict == VERDICT_ENOUGH_HISTORY
     rendered = render_diagnosis(diagnosis)
-    assert "converging" in rendered
+    assert "enough-history" in rendered
     assert "recurred across the trailing window" in rendered
     assert "re-splitting the step or `plan-tool scope-out`" in rendered
 
@@ -2040,10 +2101,7 @@ def test_redecomposition_step_counts_requires_two_known_values() -> None:
 def test_redecomposition_span_labels_full_window_without_changing_verdict_or_run_count() -> None:
     """The concrete historical evidence BACKLOG #166 was written against: an
     18-step, a 10-step, and a 6-step version of one plan, one audit each.
-    The full-window path certifies ``converging`` unconditionally on run
-    count alone — this only labels that certification, it never excludes a
-    run or denies it (contrast the sub-threshold fingerprint-streak path,
-    which is already immune by construction)."""
+    The span only labels the verdict: it never excludes a run or changes it."""
     runs = [
         _snapshot([], created_at="2026-06-01T09:00:00Z", step_ids=tuple(range(18))),
         _snapshot([], created_at="2026-06-02T09:00:00Z", step_ids=tuple(range(10))),
@@ -2056,7 +2114,7 @@ def test_redecomposition_span_labels_full_window_without_changing_verdict_or_run
     assert len(diagnosis.redecomposition_span) == 1
     assert diagnosis.redecomposition_span[0].redecomposition_step_counts == (18, 10, 6)
     rendered = render_diagnosis(diagnosis)
-    assert "converging" in rendered
+    assert render_diagnosis(diagnosis).startswith(f"convergence: {diagnosis.verdict}")
     assert "step IDs varied across runs (step counts: 18 → 10 → 6)" in rendered
     assert "may span a re-decomposition" in rendered
 
@@ -2296,7 +2354,7 @@ def test_render_advisory_recommends_reconcile_on_drift() -> None:
     out = render_diagnosis(_adv_diag(latest_blocking=blocking, code_drift=True))
     # verdict line is unchanged…
     assert out.splitlines()[0].startswith(f"convergence: {VERDICT_CONVERGING}")
-    assert "The audit/apply loop is converging; no re-decomposition needed." in out
+    assert "Converging: the latest audits ran on an unchanged plan" in out
     # …and the advisory makes the rebase recommendation, tying the findings to
     # the drift (coherent head+body — review finding F2).
     assert "⚠" in out
@@ -3242,7 +3300,7 @@ def test_diagnose_populates_impact_recurrence_when_classifier_fires(
         [_high_impact_rec("p3", anchor=seam.anchor)],
     )
     diagnosis = diagnose_convergence(history)
-    assert diagnosis.verdict == VERDICT_CONVERGING
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
     assert diagnosis.impact_recurrence is not None
     assert diagnosis.impact_recurrence.passes_present == 3
     assert diagnosis.impact_recurrence.seam_anchor == seam.anchor
@@ -3268,7 +3326,7 @@ def test_diagnose_populates_edit_drift_when_classifier_fires(tmp_path: Path) -> 
         ],
     )
     diagnosis = diagnose_convergence(history)
-    assert diagnosis.verdict == VERDICT_CONVERGING
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
     assert diagnosis.edit_drift is not None
     assert diagnosis.edit_drift.matched_count == 2
     assert diagnosis.edit_drift.new_eligible_count == 3

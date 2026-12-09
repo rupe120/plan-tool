@@ -752,7 +752,8 @@ level. Observed on `parallel-plan-worktrees` (2026-06-22): 3 bare HIGHs → fixe
   each round + falling severity = converging (keep going / next level). The
   *same* finding recurring without progress means stop patching and consider
   `split` / `scope-out` / re-seed by judgment — `plan-tool convergence` reports
-  loop health (`no-history` / `insufficient-history` / `converging`) plus
+  loop health (`no-history` / `insufficient-history` / `converging` /
+  `enough-history`) plus
   newest-run advisories, not a spinning/`FORK_*` re-decompose verdict
   (region-trending retired with BACKLOG #251, 2026-08-08).
 

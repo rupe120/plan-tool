@@ -1259,32 +1259,37 @@ def _is_decline_close(annotation: Optional[Annotation]) -> bool:
 # Verdict + newest-run advisories
 #
 # Reads each series' snapshots (via ``partition_series``) and decides per
-# series a three-state verdict — ``no-history`` / ``insufficient-history`` /
-# ``converging`` — from run count and fingerprint stability alone, then rolls
-# the per-series calls into one plan-level worst-of headline. Also computes
+# series a verdict — ``no-history`` / ``insufficient-history`` / ``converging`` /
+# ``enough-history`` — from run count and fingerprint stability alone, then rolls
+# the per-series calls into one plan-level headline. Also computes
 # three newest-run advisories (unresolved blocking findings, code drift, and a
 # same-kind open-finding trajectory) that ride along without altering the
 # verdict, and renders the whole diagnosis as the printable block the CLI
 # emits.
 # --------------------------------------------------------------------------- #
 
-# The trailing window N: a series with at least this many runs (or a stable
-# fingerprint streak, see below) reads ``converging``. Plumbed as a keyword on
-# ``diagnose_convergence`` so tests can shrink it without 3+ runs.
+# The trailing window N: a series with at least this many runs, and no stable
+# fingerprint streak, reads ``enough-history`` — run count alone says nothing
+# about convergence. Only a stable streak (see below) reads ``converging``.
+# Plumbed as a keyword on ``diagnose_convergence`` so tests can shrink it.
 WINDOW_SIZE: int = 3
 
-# The three verdict states, as constants the render and CLI key on — do not
+# The verdict states, as constants the render and CLI key on — do not
 # inline the literals downstream.
 VERDICT_NO_HISTORY = "no-history"
 VERDICT_INSUFFICIENT_HISTORY = "insufficient-history"
 VERDICT_CONVERGING = "converging"
+VERDICT_ENOUGH_HISTORY = "enough-history"
 
-# The worst-of ordering ``converging > insufficient-history > no-history``. The
+# The ordering ``enough-history > converging > insufficient-history >
+# no-history``, so one full series without evidence keeps the headline from
+# reading ``converging``. The
 # plan-level headline is the max-rank verdict across the per-series verdicts.
 _VERDICT_RANK: dict[str, int] = {
     VERDICT_NO_HISTORY: 0,
     VERDICT_INSUFFICIENT_HISTORY: 1,
     VERDICT_CONVERGING: 2,
+    VERDICT_ENOUGH_HISTORY: 3,
 }
 
 
@@ -1292,12 +1297,9 @@ _VERDICT_RANK: dict[str, int] = {
 class SeriesDiagnosis:
     """One verdict record per series (one ``kind``, or ``(kind, step_id)``).
 
-    ``structural_recurrence`` is ``True`` when this series certified
-    ``converging`` via the full-window path (``run_count >= window``) *and* a
-    structural finding recurred across the trailing window
-    (:func:`_structural_recurs_in_streak`) — the sub-threshold path
-    (:func:`_fingerprint_stable_streak`) already denies certification in that
-    case, so this only ever fires for a full-window series. Never alters
+    ``structural_recurrence`` is ``True`` when a full-window series
+    (``run_count >= window``) has a structural finding recurring across the
+    trailing window (:func:`_structural_recurs_in_streak`). Never alters
     ``verdict``: the retired ``spinning`` fourth state (BACKLOG #251) is not
     coming back, this only feeds the :class:`ConvergenceDiagnosis`-level
     advisory.
@@ -1322,7 +1324,7 @@ class SeriesDiagnosis:
 class ConvergenceDiagnosis:
     """The full diagnosis the render and the CLI consume.
 
-    ``verdict`` is the worst-of headline; ``window`` is the N actually used (for
+    ``verdict`` is the rolled-up headline (``_VERDICT_RANK``); ``window`` is the N actually used (for
     the render's "… of the last N audits"); ``series`` lists every series'
     verdict in ``partition_series`` order.
 
@@ -1427,7 +1429,7 @@ def _redecomposition_step_counts(
 
 
 def _fingerprint_stable_streak(snapshots: list[RunSnapshot]) -> bool:
-    """The converging certificate for a sub-threshold series.
+    """The converging certificate, the only route to ``converging``.
 
     Needs ≥2 trailing snapshots sharing an identical *non-empty*
     ``plan_fingerprint`` (an all-``""`` streak is not stable evidence), an
@@ -1462,36 +1464,36 @@ def _fingerprint_stable_streak(snapshots: list[RunSnapshot]) -> bool:
 
 
 def _series_verdict(snapshots: list[RunSnapshot], window: int) -> SeriesDiagnosis:
-    """The per-series three-state call over one series' snapshots.
+    """The per-series verdict over one series' snapshots.
 
-    ``run_count >= window`` or a stable fingerprint streak reads
-    ``converging``; any run at all short of that reads ``insufficient-
-    history``; no runs (never reached via ``partition_series``, which always
-    yields ≥1 run per series) reads ``no-history``.
+    A stable fingerprint streak reads ``converging``, unless a structural finding
+    recurs anywhere in the trailing window. Otherwise
+    ``run_count >= window`` reads ``enough-history``, fewer runs read
+    ``insufficient-history``, and no runs (never reached via
+    ``partition_series``, which always yields ≥1 run per series) reads
+    ``no-history``.
 
-    A full-window ``converging`` series (``run_count >= window``) additionally
-    checks whether a structural finding recurred across the trailing window —
-    unlike the sub-threshold path, ``run_count >= window`` certifies
-    unconditionally, so this can't deny the verdict; it only sets
-    :attr:`SeriesDiagnosis.structural_recurrence` for the plan-level advisory.
-    Skipped when certification came via the sub-threshold path instead
-    (``_fingerprint_stable_streak`` already denies certification on the same
-    recurrence, so it is always ``False`` there by construction).
+    A full-window series also reports the recurrence and any differing step-id
+    sets as plan-level advisories.
     """
     run_count = len(snapshots)
-    if run_count >= window or _fingerprint_stable_streak(snapshots):
+    structural_recurrence = False
+    redecomposition_step_counts: tuple[int, ...] = ()
+    if run_count >= window:
+        trailing = list(range(max(0, run_count - window), run_count))
+        structural_recurrence = _structural_recurs_in_streak(snapshots, trailing)
+        redecomposition_step_counts = _redecomposition_step_counts(snapshots, trailing)
+
+    # The streak can be shorter than the window, so the window's recurrence is
+    # checked too: the headline must not contradict the advisory under it.
+    if _fingerprint_stable_streak(snapshots) and not structural_recurrence:
         verdict = VERDICT_CONVERGING
+    elif run_count >= window:
+        verdict = VERDICT_ENOUGH_HISTORY
     elif run_count >= 1:
         verdict = VERDICT_INSUFFICIENT_HISTORY
     else:  # run_count == 0 — never reached via partition_series (always ≥1 run)
         verdict = VERDICT_NO_HISTORY
-
-    structural_recurrence = False
-    redecomposition_step_counts: tuple[int, ...] = ()
-    if verdict == VERDICT_CONVERGING and run_count >= window:
-        trailing = list(range(max(0, run_count - window), run_count))
-        structural_recurrence = _structural_recurs_in_streak(snapshots, trailing)
-        redecomposition_step_counts = _redecomposition_step_counts(snapshots, trailing)
 
     head = snapshots[0]
     return SeriesDiagnosis(
@@ -1928,10 +1930,10 @@ def diagnose_convergence(
     audit_stage: str = STAGE_DETAIL,
     classify_domain: Optional[Callable[[RunFinding], str]] = None,
 ) -> ConvergenceDiagnosis:
-    """The entry point: a three-state verdict over a plan's report history.
+    """The entry point: a verdict over a plan's report history.
 
     Builds a per-series :class:`SeriesDiagnosis` (in ``partition_series`` order)
-    and rolls them into a worst-of headline. An empty history (no saved runs)
+    and rolls them into one headline (``_VERDICT_RANK``). An empty history (no saved runs)
     reads whole-plan ``no-history``.
 
     Also records seven newest-run signals the verdict alone cannot carry —
@@ -2204,8 +2206,7 @@ def _structural_recurrence_lines(series: tuple[SeriesDiagnosis, ...]) -> list[st
     Unlike :func:`_finding_churn_lines`, this *is* a re-decomposition signal —
     it is the narrow, non-actuating remainder of the retired ``spinning``
     verdict (BACKLOG #251): the same structural finding held open, unchanged,
-    across the whole trailing window the ``converging`` headline just
-    certified.
+    across the trailing window.
     """
     labels = ", ".join(
         s.kind if s.step_id is None else f"{s.kind}/step {s.step_id}" for s in series
@@ -2213,9 +2214,8 @@ def _structural_recurrence_lines(series: tuple[SeriesDiagnosis, ...]) -> list[st
     return [
         f"⚠ A structural finding recurred across the trailing window without "
         f"resolving, on: {labels}.",
-        "  Certified converging on run count/fingerprint alone; consider "
-        "re-splitting the step or `plan-tool scope-out` rather than patching "
-        "again.",
+        "  Consider re-splitting the step or `plan-tool scope-out` rather than "
+        "patching again.",
     ]
 
 
@@ -2223,7 +2223,7 @@ def _redecomposition_span_lines(series: tuple[SeriesDiagnosis, ...]) -> list[str
     """Render the re-decomposition span advisory (BACKLOG #166).
 
     A fact for the operator to judge, not a verdict: the trailing window's
-    runs carried different step-id sets, so this ``converging`` certification
+    runs carried different step-id sets, so this verdict
     may span materially different plan versions — or may just be an ordinary
     one-step change. The compact counts give useful context. Never excludes a
     run or changes the headline.
@@ -2237,8 +2237,7 @@ def _redecomposition_span_lines(series: tuple[SeriesDiagnosis, ...]) -> list[str
             f"(step counts: {counts}) — this verdict may span a re-decomposition."
         )
     lines.append(
-        "  Certified converging on run count/fingerprint alone; check "
-        "whether these are the same plan before trusting the trend."
+        "  Check whether these are the same plan before comparing the runs."
     )
     return lines
 
@@ -2246,7 +2245,7 @@ def _redecomposition_span_lines(series: tuple[SeriesDiagnosis, ...]) -> list[str
 def render_diagnosis(diagnosis: ConvergenceDiagnosis) -> str:
     """The full printable block the CLI emits with one ``print(...)``.
 
-    A three-state headline (read straight off the diagnosis — the slug is
+    A headline (read straight off the diagnosis — the slug is
     never recomputed) plus a per-series breakdown. On any verdict, a
     newest-run critical/high finding or code drift appends a run-readiness
     advisory (see :func:`_advisory_lines`), a rising open-medium+ trajectory
@@ -2282,7 +2281,15 @@ def render_diagnosis(diagnosis: ConvergenceDiagnosis) -> str:
             "re-run the audit/apply loop to build history."
         )
     elif diagnosis.verdict == VERDICT_CONVERGING:
-        lines.append("The audit/apply loop is converging; no re-decomposition needed.")
+        lines.append(
+            "Converging: the latest audits ran on an unchanged plan with no "
+            "recurring structural finding."
+        )
+    elif diagnosis.verdict == VERDICT_ENOUGH_HISTORY:
+        lines.append(
+            "Enough audits are saved to compare, which does not show the loop is "
+            "converging; compare the findings in the saved reports."
+        )
 
     # Trajectory advisory: finding-identity matching cannot see a relocating
     # finding set. Deliberately never affects the verdict.
