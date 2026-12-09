@@ -347,15 +347,18 @@ backlog entries below **and the authored plans** in
 mission-aligned one is the cheapest path to shipped value, but *authored ≠
 priority*; the mission decides.
 
-**Current queue facts (checked 2026-12-01):**
+**Current queue facts (checked 2026-12-09):**
 
-1. **`BUG_BACKLOG.md` has no `direct` + `ready` entry outside the owner-tracked
-   `ROADMAP` section** (six `MINOR` entries were fixed 2026-12-01; the seventh,
-   `review.fenced_spans`, is `decision-needed`).
-   One `BUG` entry is `plan` + `ready`: the shared model-failure receipt. Its
-   producer slice shipped 2026-12-01, and seed materialization, annotate,
-   reconcile and completeness remain, each its own plan. The stop-only-plans
-   entry is `evidence-gated` (it did not reproduce on 2026-12-01).
+1. **`BUG_BACKLOG.md` has five `direct` + `ready` entries in `BUG` and one in
+   `MINOR`, all outside the owner-tracked `ROADMAP` section** — listed in order
+   on the board's Now lane. Four `plan` + `decision-needed` entries about
+   `create` publication locking form one arc and are decided together, not
+   picked singly. `plan-tool convergence` reporting `converging` for any series
+   of three or more runs is `decision-needed` (architect tier). The seventh
+   2026-12-01 `MINOR` entry, `review.fenced_spans`, is `decision-needed`. The
+   stop-only-plans entry is `evidence-gated` (it did not reproduce on
+   2026-12-01). The shared model-failure receipt plan entry's remaining slices
+   were not re-checked 2026-12-09.
 2. **#102 is promoted (IPPT-11, 2026-09-27) and remains independent of the
    delivered seed-ingestion route.** Its future alias-matching decision does
    not reopen the source-selection or preparation contract.
@@ -371,7 +374,7 @@ competes for the next session?"
 
 | Lane | Item | Why |
 |---|---|---|
-| **Now — drain candidates (unpicked)** | *(none)* | The board lists unpicked `direct` + `ready` P1 and P2 entries. The remaining matches are routed by an arc (#66 and #488) or are experiments (#534). The ordinary bug drain has no `direct` + `ready` entry. |
+| **Now — drain candidates (unpicked)** | In drain order (`BUG` before `MINOR`; ranked 2026-12-09 by data and record risk, then reporting accuracy, then recoverable aborts, then UX): (1) `BUG_BACKLOG` "A failed merge write leaves downstream files renamed, and a shared body is taken over" · (2) "`completeness-audit --iterate --commit` says it applied audit findings when it applied none" · (3) "Some review-walk dispatches mark a finding by the wrong outcome" (sweep the class with the 2026-12-07 "apply that did not land" fix) · (4) "Iterative completeness audit can halt while summarizing a deferred concept link" · (5) "`split --dry-run` does not say which detail bodies it will archive" · (6) `MINOR` "A failed failure-receipt write can replace a `run` step's real result" | All six are `direct` + `ready`, tier `experienced`. Items 2 and 3 are one defect class (an outcome reported that does not match what landed). Not on this lane, deliberately: the four `create` publication-lock entries (one `decision-needed` arc), the `convergence` verdict entry (`decision-needed`), the JSON-stdout collision prompt (waits on iteration part 04, which removes the route), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
 | **Roadmap — Integration** *(owner-tracked; not re-checked 2026-11-16)* | Replay the prose-only follow-up on candidate c886d0f | The 384 KiB candidate context ceiling shipped (PR #58): the follow-up's 211,712-byte context should now be admitted once this build is installed. The model-aware budget warning shipped (PR #60 and its review follow-up); #472 (a Claude window before the first call) is the next item; #468 (targeted retry) stays parked. Existing ROADMAP bug entries remain tracked. |
 | **Next (idle plans)** | *(none)* | The authored plans below each have a recorded disposition. |
 | **Ready seeds** *(listed seeds judged 2026-09-16; twelve on-disk seeds are not judged ready or blocked: `connectivity-pause-and-poll`, `convergence-handoff-guide`, `convergence-policy-channel-ownership`, `create-detail-phase-decomposition`, `disable-jira-grade-detail-authoring`, `immutable-lifecycle-journal-recovery`, `reconcile-plan-unattended-apply`, `reconcile-recommended-scoring`, `reseed-advisor`, `risk-profile-3-advisory-effectiveness`, `seed-extraction-alias-prefill`, `verify-plan-doc-links`)* | `premise-ledger` · `audit-shape-saturation-and-provenance` · `audit-shape-advisory-generic-walk` · `walk-advisory-chat-mode` · `completeness-output-quality` · `audit-finding-staleness-classification` · `feature-health-2-attribution-and-ledger` · `lessons-store-restructure` | Keep; `create` only when that lane is the pick. Two more seeds sit on disk but are **blocked**, not ready — `jira-sweep-verify-code-truth` and `deferred-findings-digest`, each on the plan it cites |
@@ -400,7 +403,7 @@ consuming repositories remain untested.
 
 **Priority bands:**
 
-Refreshed 2026-12-01. Promotion stubs (the Jira ticket owns the brief) and
+Refreshed 2026-12-09 (the tier lists below are unchanged since 2026-12-01; only the board's Now lane and queue facts moved). Promotion stubs (the Jira ticket owns the brief) and
 entries labelled Readiness `parked` (listed on the board's Parked lane) are
 not ranked here. Entries with Principle `untriaged` are placed once touched and
 triaged (`docs/TRACKING.md` § "Labels every entry carries").
