@@ -1037,8 +1037,7 @@ def test_console_summary_counts_a_deferred_concept_link_finding() -> None:
 
 
 def test_the_deferred_breakdown_parts_sum_to_the_total_for_every_kind() -> None:
-    """One finding of each ``deferred_kind``, including the two the summary lines
-    used to drop (a ``plan-completeness`` advisory and an eligible, ungated one)."""
+    """Every ``deferred_kind`` is counted, advisory-conceptual and open included."""
     from plan_tool.completeness_report import deferred_breakdown, deferred_kind
 
     findings = [
@@ -1057,6 +1056,16 @@ def test_the_deferred_breakdown_parts_sum_to_the_total_for_every_kind() -> None:
         "1 missing-concept-link, 1 structural-diagnostic, 1 info, 1 low-payoff, "
         "1 advisory-conceptual, 1 open"
     )
+
+
+def test_a_deferred_kind_without_a_label_is_still_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(completeness_report_module, "deferred_kind", lambda _r: "new-kind")
+
+    breakdown = completeness_report_module.deferred_breakdown([_rec("n", "x")])
+
+    assert breakdown.endswith("0 open, 1 new-kind")
 
 
 def test_console_summary_renders_resumed_audit_provenance() -> None:

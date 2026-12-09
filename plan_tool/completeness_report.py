@@ -916,7 +916,10 @@ _DEFERRED_KIND_LABELS = (
 def deferred_breakdown(deferred: list[Recommendation]) -> str:
     """``"1 missing-concept-link, 0 structural-diagnostic, …"`` for every kind."""
     counts = Counter(deferred_kind(rec) for rec in deferred)
-    return ", ".join(f"{counts[kind]} {label}" for kind, label in _DEFERRED_KIND_LABELS)
+    parts = [f"{counts.pop(kind, 0)} {label}" for kind, label in _DEFERRED_KIND_LABELS]
+    # A kind without a label still prints under its own name, so the sum holds.
+    parts += [f"{count} {kind}" for kind, count in sorted(counts.items())]
+    return ", ".join(parts)
 
 
 def _blocked_split_targets(

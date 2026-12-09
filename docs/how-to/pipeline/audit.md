@@ -386,8 +386,10 @@ missing-`[anchor-slug]` count.
 `<plan-dir>/plan-details/<slug>/reports/<ts>-completeness.md`. It records each
 finding's *disposition* — applied (with verdict), deferred (with the reason:
 missing-concept-link / structural-diagnostic / info / low-payoff), or advisory
-conceptual-completeness
-— and a per-category rationale explaining **why** a finding wasn't auto-applied.
+conceptual-completeness — and a per-category rationale explaining **why** a
+finding wasn't auto-applied. The deferred counts also show `open`: a finding
+that could be applied but was not in this run, such as a detail-level finding
+held back while the plan is bare.
 Under `--iterate` the terminal shows only a concise summary plus the report
 path (the long per-item detail lives in the file, reusable later); audit-only
 runs still print the grouped report to stdout for interactive reading and also
