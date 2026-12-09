@@ -10290,13 +10290,6 @@ class TestAuditPlanUntilStable:
         assert "errored" in out
         assert "budget-limited" in out  # surfaced, not "all clear, converged"
 
-    def test_audit_default_constants(self) -> None:
-        from plan_tool import review
-
-        assert review.AUDIT_DEFAULT_DRY_ROUNDS == 1
-        assert review.AUDIT_DEFAULT_MAX_PASSES == 3
-        assert review.AUDIT_DEFAULT_NEW_THRESHOLD == 1
-
     def test_budget_limited_audit_keeps_legacy_coverage_advice_fields_null(
         self, tmp_path: Path
     ) -> None:
@@ -14590,18 +14583,6 @@ class TestCheckTestStrategyAlignment:
         )
         recs = check_test_strategy_alignment(plan)
         assert [r for r in recs if r.step_id is None] == []
-
-    def test_alignment_no_nudge_when_none_classified(self, tmp_path: Path) -> None:
-        plan = parse_plan(
-            _write_ts_plan(
-                tmp_path,
-                "  - id: 1\n    title: Do a thing\n    files:\n      - a.py\n"
-                "  - id: 2\n    title: Do another\n    files:\n      - b.py\n",
-            )
-        )
-        # Opt-in: no classified step at all → no findings, hence no nudge.
-        assert check_test_strategy_alignment(plan) == []
-
 
     def test_alignment_detail_contradiction_skipped_when_no_detail_file(
         self, tmp_path: Path

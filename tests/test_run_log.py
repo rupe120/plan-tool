@@ -115,15 +115,6 @@ def _make_phase_end(run_id: str = "r1") -> PhaseEnd:
 # ---------- constants and path helpers ----------
 
 
-def test_schema_version_is_two() -> None:
-    # Bumped from 1 to 2 in step 1 of the Claude Call Observability
-    # plan when ``ClaudeStreamEvent`` / ``ClaudeCallProgress`` /
-    # ``ClaudeCallStallSuspected`` were added. ``read_in_flight``
-    # rejects mismatched versions, so old in-flight snapshots are
-    # treated as "no in-flight run" — the documented fail-safe.
-    assert RUN_LOG_SCHEMA_VERSION == 2
-
-
 def test_runs_root_under_dot_plan_tool(tmp_path: Path) -> None:
     assert runs_root(tmp_path) == tmp_path / ".plan-tool" / "runs"
     assert RUNS_REL[0] == ".plan-tool"

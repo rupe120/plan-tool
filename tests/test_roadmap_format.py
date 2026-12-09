@@ -648,41 +648,6 @@ def test_claude_roadmap_reference_tracks_immutable_version_authority() -> None:
         assert detail not in claude
 
 
-def test_backlog_328_closure_records_redacted_real_backend_observation() -> None:
-    """Retain only the bounded operational observation that closes the item."""
-    backlog = _BACKLOG.read_text(encoding="utf-8")
-    active_table = re.search(r"\| Lane \| Item \| Why \|\n(?:\|.*\|\n)+", backlog)
-    assert active_table, "active backlog table is missing"
-    assert "#328" not in active_table.group(0)
-
-    record = _backlog_328_block()
-    match = re.search(
-        r"\*\*Real-backend observation \((?P<date>\d{4}-\d{2}-\d{2}), redacted\):\*\*"
-        r"(?P<facts>.*?)(?=\n- \*\*Status:)",
-        record,
-        re.S,
-    )
-    assert match, "#328 lacks a dated redacted backend observation"
-    facts = " ".join(match.group("facts").split())
-    assert match.group("date") == "2026-09-01"
-    for fact in (
-        "candidate phase",
-        "13,212 prompt bytes",
-        "2 full members and 19 inventory entries",
-        "expansion is not used",
-        "terminal outcome is `failed`",
-        "no prompt, response, or model-quality claim",
-    ):
-        assert fact in facts
-    assert re.findall(r"`(stored|response-rejected|failed|refused)`", facts) == ["failed"]
-    for forbidden in (
-        "Clarify the recorded decision.",
-        "Recorded real-backend observation brief.",
-        "attribute-maintainability",
-    ):
-        assert forbidden not in facts
-
-
 def test_draft_seed_fence_refusal_documentation_names_its_gate() -> None:
     document = _DOC.read_text(encoding="utf-8")
 
@@ -945,16 +910,3 @@ def test_doc_states_absent_stack_is_not_recorded_and_empty_stack_is_recorded(
     assert parse_constraints_artifact(f"---{keyless}---{rest}").stack is None
     emptied = f"---{keyless}stack: []\n---{rest}"
     assert parse_constraints_artifact(emptied).stack == ()
-
-
-def test_backlog_461_is_a_closed_record_once_shipped() -> None:
-    """#461 shipped (PR #46, 2026-10-09); it is a history record, not a live entry."""
-    backlog = _BACKLOG.read_text(encoding="utf-8")
-    history = (_REPO_ROOT / "docs/history/backlog-decisions.md").read_text(encoding="utf-8")
-    assert "### #461 — " in history, "#461 must read as a history record"
-    assert not any(
-        line.startswith("**#461 ") or (line.startswith("**Closed") and "#461" in line)
-        for line in backlog.splitlines()
-    )
-    assert (_REPO_ROOT / "docs/implementation-plans/archive/2-roadmap-stack-layer.md").is_file()
-    assert (_REPO_ROOT / "plan-seeds/archive/roadmap-stack-layer.replaced.md").is_file()

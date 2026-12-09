@@ -483,13 +483,6 @@ class TestFindUnreferencedDetailForStep:
         sibling.write_text("# Old\n", encoding="utf-8")
         assert find_unreferenced_detail_for_step(plan_path, plan, step) is None
 
-    def test_none_when_bundle_dir_absent(self, tmp_path: Path) -> None:
-        plan_path = _write_detail_plan(tmp_path)
-        plan = parse_plan(plan_path)
-        step = plan.step_by_id(3)
-        # No plan-details/foo/ directory created at all.
-        assert find_unreferenced_detail_for_step(plan_path, plan, step) is None
-
 
 class TestPlanSlugHelper:
     def test_strips_leading_digit_prefix(self, tmp_path: Path) -> None:

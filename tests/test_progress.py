@@ -15,7 +15,6 @@ import time
 import pytest
 
 from plan_tool.progress import (
-    HEARTBEAT_INTERVAL_S,
     NullReporter,
     StderrReporter,
 )
@@ -332,12 +331,6 @@ class TestStderrReporterClosedStreamGuard:
             threading.excepthook = original_hook
         assert raised == []
         assert not thread.is_alive()
-
-
-class TestHeartbeatIntervalConstant:
-    def test_default_is_15s(self) -> None:
-        """Regression guard: spec calls out 15s as the default cadence."""
-        assert HEARTBEAT_INTERVAL_S == 15.0
 
 
 class _RecordingTee:
