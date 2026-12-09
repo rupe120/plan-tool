@@ -1004,22 +1004,6 @@ Durable re-open conditions for retired items are recorded in
 - **Settled so far:** `tests/test_review.py::TestCitationInlineFenceContract` pins the current treatment on purpose (added with IPPT-17, 2026-11-03): citation safety reads a leading triple-backtick inline span as an opener, so the protected `### Fix` after it is never mistaken for the finding's own sub-block. A CommonMark-style fix (a backtick fence's info string holds no backtick) passes the new cases and fails that test; tried 2026-12-01 and reverted. Decide which failure is cheaper (a hidden heading after a rare inline span, or an unprotected citation boundary) before changing `fenced_spans`; if the rule changes, rewrite that test as the new contract.
 - **Origin:** left as separate work when BACKLOG #308 (the fence-scanner relocation) shipped; carried here when its temporary handoff was retired, 2026-11-13.
 
-### A failed failure-receipt write can replace a `run` step's real result
-
-- **Files:** `plan_tool/launcher.py` (`run_step`'s `_record_step_failure_receipt`
-  calls in `run` mode), `tests/test_launcher.py`.
-- **Symptom:** when writing a `model_failure_receipt` to the run log raises
-  `OSError`, the error propagates out of `run_step`. The operator sees a log
-  write error instead of the step's failure and its way forward. Checked in code
-  2026-12-03; not observed in a real run. Step-scoped reconcile calls catch the
-  error and warn.
-- **Fix:** catch `OSError` from the receipt write in `run` mode and warn, as the
-  reconcile calls do. The receipt builder's `ValueError`s still propagate.
-- **Approach:** direct.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced
-- **Origin:** 2026-12-03, drafting the step-scoped reconcile receipt seed, whose
-  scope fence kept `run`-mode behavior unchanged.
-
 ### A terminal collision prompt breaks JSON stdout during a completeness audit
 
 - **Files:** `plan_tool/cli/completeness_phases.py` (`handle_drift_collision` caller),
