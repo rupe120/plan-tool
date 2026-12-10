@@ -1752,6 +1752,51 @@ def test_recurrence_outside_the_stable_streak_still_denies_converging() -> None:
     assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
 
 
+@pytest.mark.parametrize(
+    "severity, annotation, expected",
+    [
+        ("critical", None, VERDICT_INSUFFICIENT_HISTORY),
+        ("high", None, VERDICT_INSUFFICIENT_HISTORY),
+        ("medium", None, VERDICT_CONVERGING),
+        ("critical", Annotation(status="applied"), VERDICT_CONVERGING),
+    ],
+    ids=["open-critical", "open-high", "open-medium", "applied-critical"],
+)
+def test_only_an_open_critical_or_high_in_the_newest_run_denies_converging(
+    severity: str, annotation, expected: str
+) -> None:
+    """An unchanged plan is not "converging" while its newest audit still has a
+    blocking finding open; conceptual findings count, not only structural ones."""
+    finding = _finding("x", source="plan-correctness", severity=severity)
+    runs = [
+        _snapshot([], created_at="2026-06-01T09:00:00Z"),
+        _snapshot(
+            [finding], created_at="2026-06-02T09:00:00Z",
+            annotations={"x": annotation} if annotation else None,
+        ),
+    ]
+
+    assert diagnose_convergence(_hist(runs)).verdict == expected
+
+
+def test_an_open_critical_in_a_short_series_keeps_the_headline_from_converging() -> None:
+    """Another series reading ``converging`` must not print "no open critical or
+    high finding" over one that has one, and the output names which."""
+    clean = [
+        _snapshot([], created_at=f"2026-06-0{n}T09:00:00Z") for n in (1, 2)
+    ]
+    blocked = _snapshot(
+        [_finding("x", source="plan-correctness", severity="critical")],
+        created_at="2026-06-03T09:00:00Z", kind="detail-reconcile", step_id=5,
+    )
+    diagnosis = diagnose_convergence(_hist([*clean, blocked]))
+
+    assert diagnosis.verdict == VERDICT_INSUFFICIENT_HISTORY
+    rendered = render_diagnosis(diagnosis)
+    assert "newest run of: detail-reconcile/step 5" in rendered
+    assert "Converging:" not in rendered
+
+
 def test_series_diagnosis_shape() -> None:
     snaps = [
         _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z"),
@@ -1842,10 +1887,8 @@ def test_render_reads_plan_slug_from_diagnosis() -> None:
 
 # --- newest-run advisory: blocking findings + code-drift recommendation ----- #
 #
-# The verdict is a run-count/fingerprint signal; by design it reads
-# ``converging`` even when the newest audit just surfaced a fresh,
-# unresolved critical. These cover the leaves that let the render flag that
-# and recommend a fix WITHOUT altering the verdict.
+# An open critical/high denies ``converging``; these cover the leaves that let
+# the render name the findings and recommend a fix.
 
 
 def _hist(runs: list[RunSnapshot]) -> ReportHistory:
@@ -1992,11 +2035,11 @@ def test_diagnose_populates_blocking_and_drift() -> None:
 # --- finding trajectory ---------------------------------------------------- #
 
 
-def test_finding_churn_flags_rising_relocated_findings_without_changing_verdict() -> None:
-    """A growing, more-severe non-recurring series remains converging.
+def test_finding_churn_is_flagged_and_its_open_high_denies_converging() -> None:
+    """A growing, more-severe series raises the churn advisory.
 
-    The new signal is informational only: it tells the operator not to
-    mistake a rising open-finding count for a settling audit loop.
+    The advisory is informational only; the verdict is ``enough-history``
+    because the newest run has an open high finding.
     """
     runs = [
         _snapshot(
@@ -2021,7 +2064,7 @@ def test_finding_churn_flags_rising_relocated_findings_without_changing_verdict(
     ]
     diagnosis = diagnose_convergence(_hist(runs))
 
-    assert diagnosis.verdict == VERDICT_CONVERGING
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
     assert diagnosis.finding_churn == FindingChurn(
         kind="completeness",
         prior_open_count=2,

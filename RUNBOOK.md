@@ -2767,14 +2767,18 @@ It prints one of four headlines:
 
 - **`no-history`** — no completeness/reconcile reports saved yet.
 - **`insufficient-history`** — some runs, but fewer than the 3-audit
-  window, and no unchanged-plan streak.
+  window, and not `converging` (no unchanged-plan streak, or a finding
+  still blocks it).
 - **`converging`** — the latest audits ran on an unchanged plan (and code,
-  where recorded) with no recurring structural finding.
+  where recorded) with no recurring structural finding, and the newest one
+  has no open critical or high finding.
 - **`enough-history`** — at least 3 audits, without that evidence. It does
   not say the loop is converging; compare the findings in the saved reports.
 
-Below the headline it prints a per-series breakdown. On any verdict, three
-newest-run advisories may ride alongside without changing the headline:
+Below the headline it prints a per-series breakdown, and names any series
+whose newest run has an open critical or high finding (such a series never
+reads `converging`, nor does the headline). On any verdict, three newest-run
+advisories may ride alongside:
 
 - **`latest_blocking`** — unresolved critical/high findings in the newest
   audit (run-readiness: resolve them before running; see the saved report).
