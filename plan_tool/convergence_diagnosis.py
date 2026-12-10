@@ -1129,9 +1129,9 @@ TITLE_SIMILARITY_CUTOFF: float = 0.85
 # ``KeyError`` without the lowercase guard.
 _SEVERITY_RANK: dict[str, int] = {"medium": 1, "high": 2, "critical": 3}
 
-# Severities worth a run-readiness advisory on an otherwise converging verdict:
+# Severities that deny ``converging`` and raise the run-readiness advisory:
 # ``critical`` / ``high`` only. ``medium`` is an advisory gap most converging
-# plans carry, too noisy to flag here. Keyed lowercase, like every severity
+# plans carry, too noisy to count here. Keyed lowercase, like every severity
 # compare in this module.
 _ADVISORY_SEVERITIES: frozenset[str] = frozenset({"critical", "high"})
 
@@ -1260,11 +1260,12 @@ def _is_decline_close(annotation: Optional[Annotation]) -> bool:
 #
 # Reads each series' snapshots (via ``partition_series``) and decides per
 # series a verdict — ``no-history`` / ``insufficient-history`` / ``converging`` /
-# ``enough-history`` — from run count and fingerprint stability alone, then rolls
-# the per-series calls into one plan-level headline. Also computes
-# three newest-run advisories (unresolved blocking findings, code drift, and a
-# same-kind open-finding trajectory) that ride along without altering the
-# verdict, and renders the whole diagnosis as the printable block the CLI
+# ``enough-history`` — from run count, fingerprint stability, structural
+# recurrence and open critical/high findings, then rolls the per-series calls
+# into one plan-level headline. Also computes three newest-run advisories
+# (unresolved blocking findings, code drift, and a same-kind open-finding
+# trajectory) that ride along without themselves altering the verdict, and
+# renders the whole diagnosis as the printable block the CLI
 # emits.
 # --------------------------------------------------------------------------- #
 
@@ -1318,6 +1319,8 @@ class SeriesDiagnosis:
     run_count: int
     structural_recurrence: bool = False
     redecomposition_step_counts: tuple[int, ...] = ()
+    # The series' newest run has an open critical/high finding.
+    open_blocking: bool = False
 
 
 @dataclass(frozen=True)
@@ -1487,10 +1490,11 @@ def _series_verdict(snapshots: list[RunSnapshot], window: int) -> SeriesDiagnosi
 
     # The streak can be shorter than the window, so the window's recurrence is
     # checked too: the headline must not contradict the advisories under it.
+    open_blocking = bool(snapshots and _open_blocking(snapshots[-1]))
     if (
         _fingerprint_stable_streak(snapshots)
         and not structural_recurrence
-        and not _open_blocking(snapshots[-1])
+        and not open_blocking
     ):
         verdict = VERDICT_CONVERGING
     elif run_count >= window:
@@ -1509,6 +1513,7 @@ def _series_verdict(snapshots: list[RunSnapshot], window: int) -> SeriesDiagnosi
         run_count=run_count,
         structural_recurrence=structural_recurrence,
         redecomposition_step_counts=redecomposition_step_counts,
+        open_blocking=open_blocking,
     )
 
 
@@ -1955,8 +1960,8 @@ def diagnose_convergence(
     seam recurring without shrinkage across compatible completeness passes),
     and ``edit_drift`` (a strict majority of new edit-drift-eligible findings
     matching the window-local prior-apply set) — so the render can surface
-    loop-pattern advisories and run-readiness recommendations on an otherwise
-    ``converging`` plan without changing the verdict.
+    loop-pattern advisories and run-readiness recommendations alongside the
+    verdict.
 
     ``audit_stage`` / ``classify_domain`` feed :func:`_open_medium_plus` (via
     ``finding_churn``) and :func:`classify_edit_drift`; the impact-recurrence
@@ -1996,6 +2001,10 @@ def diagnose_convergence(
         _series_verdict(snapshots, window) for snapshots in series_runs.values()
     ]
     headline = max(series, key=lambda s: _VERDICT_RANK[s.verdict]).verdict
+    blocked = [s for s in series if s.open_blocking]
+    if headline == VERDICT_CONVERGING and blocked:
+        # Another series' ``converging`` must not speak over an open finding.
+        headline = max(blocked, key=lambda s: _VERDICT_RANK[s.verdict]).verdict
     return ConvergenceDiagnosis(
         plan_slug=history.plan_slug,
         verdict=headline,
@@ -2272,6 +2281,16 @@ def render_diagnosis(diagnosis: ConvergenceDiagnosis) -> str:
         f"(window {diagnosis.window})"
     ]
     lines.extend(_series_breakdown_line(s) for s in diagnosis.series)
+
+    blocked = [s for s in diagnosis.series if s.open_blocking]
+    if blocked:
+        labels = ", ".join(
+            s.kind if s.step_id is None else f"{s.kind}/step {s.step_id}" for s in blocked
+        )
+        lines.append(
+            f"⚠ Open critical or high finding(s) in the newest run of: {labels}. "
+            "That series cannot read converging until they are resolved."
+        )
 
     if diagnosis.verdict == VERDICT_NO_HISTORY:
         lines.append(
