@@ -1467,7 +1467,8 @@ def _series_verdict(snapshots: list[RunSnapshot], window: int) -> SeriesDiagnosi
     """The per-series verdict over one series' snapshots.
 
     A stable fingerprint streak reads ``converging``, unless a structural finding
-    recurs anywhere in the trailing window. Otherwise
+    recurs anywhere in the trailing window or the series' newest run has an open
+    critical/high finding. Otherwise
     ``run_count >= window`` reads ``enough-history``, fewer runs read
     ``insufficient-history``, and no runs (never reached via
     ``partition_series``, which always yields ≥1 run per series) reads
@@ -1485,8 +1486,12 @@ def _series_verdict(snapshots: list[RunSnapshot], window: int) -> SeriesDiagnosi
         redecomposition_step_counts = _redecomposition_step_counts(snapshots, trailing)
 
     # The streak can be shorter than the window, so the window's recurrence is
-    # checked too: the headline must not contradict the advisory under it.
-    if _fingerprint_stable_streak(snapshots) and not structural_recurrence:
+    # checked too: the headline must not contradict the advisories under it.
+    if (
+        _fingerprint_stable_streak(snapshots)
+        and not structural_recurrence
+        and not _open_blocking(snapshots[-1])
+    ):
         verdict = VERDICT_CONVERGING
     elif run_count >= window:
         verdict = VERDICT_ENOUGH_HISTORY
@@ -1817,20 +1822,23 @@ def classify_impact_recurrence(
 def _latest_blocking_findings(history: ReportHistory) -> tuple[RunFinding, ...]:
     """The newest saved run's *open* critical/high findings, newest-run-only.
 
-    Lets the render flag run-readiness the verdict can't: the loop signal reads
-    ``converging`` even when the newest audit just surfaced a fresh critical.
+    Lets the render name run-readiness findings under the headline.
+    """
+    return _open_blocking(history.runs[-1]) if history.runs else ()
+
+
+def _open_blocking(snapshot: RunSnapshot) -> tuple[RunFinding, ...]:
+    """The snapshot's unresolved critical/high findings.
+
     Saved annotations retain resolved/open meaning independently of the writer.
     Filter by severity only: nonstructural plan-completeness findings also
     carry resolution evidence.
     """
-    if not history.runs:
-        return ()
-    newest = history.runs[-1]
     return tuple(
         f
-        for f in newest.findings
+        for f in snapshot.findings
         if f.severity.lower() in _ADVISORY_SEVERITIES
-        and not _is_resolved_in_run(newest.annotations.get(f.id))
+        and not _is_resolved_in_run(snapshot.annotations.get(f.id))
     )
 
 
@@ -2283,7 +2291,7 @@ def render_diagnosis(diagnosis: ConvergenceDiagnosis) -> str:
     elif diagnosis.verdict == VERDICT_CONVERGING:
         lines.append(
             "Converging: the latest audits ran on an unchanged plan with no "
-            "recurring structural finding."
+            "recurring structural finding and no open critical or high finding."
         )
     elif diagnosis.verdict == VERDICT_ENOUGH_HISTORY:
         lines.append(

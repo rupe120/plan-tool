@@ -2769,7 +2769,8 @@ It prints one of four headlines:
 - **`insufficient-history`** — some runs, but fewer than the 3-audit
   window, and no unchanged-plan streak.
 - **`converging`** — the latest audits ran on an unchanged plan (and code,
-  where recorded) with no recurring structural finding.
+  where recorded) with no recurring structural finding, and the newest one
+  has no open critical or high finding.
 - **`enough-history`** — at least 3 audits, without that evidence. It does
   not say the loop is converging; compare the findings in the saved reports.
 

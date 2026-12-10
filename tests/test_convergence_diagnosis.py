@@ -1752,6 +1752,33 @@ def test_recurrence_outside_the_stable_streak_still_denies_converging() -> None:
     assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
 
 
+@pytest.mark.parametrize(
+    "severity, annotation, expected",
+    [
+        ("critical", None, VERDICT_INSUFFICIENT_HISTORY),
+        ("high", None, VERDICT_INSUFFICIENT_HISTORY),
+        ("medium", None, VERDICT_CONVERGING),
+        ("critical", Annotation(status="applied"), VERDICT_CONVERGING),
+    ],
+    ids=["open-critical", "open-high", "open-medium", "applied-critical"],
+)
+def test_only_an_open_critical_or_high_in_the_newest_run_denies_converging(
+    severity: str, annotation, expected: str
+) -> None:
+    """An unchanged plan is not "converging" while its newest audit still has a
+    blocking finding open; conceptual findings count, not only structural ones."""
+    finding = _finding("x", source="plan-correctness", severity=severity)
+    runs = [
+        _snapshot([], created_at="2026-06-01T09:00:00Z"),
+        _snapshot(
+            [finding], created_at="2026-06-02T09:00:00Z",
+            annotations={"x": annotation} if annotation else None,
+        ),
+    ]
+
+    assert diagnose_convergence(_hist(runs)).verdict == expected
+
+
 def test_series_diagnosis_shape() -> None:
     snaps = [
         _snapshot([_finding("a", step_id=5)], created_at="2026-06-01T09:00:00Z"),
@@ -1993,10 +2020,10 @@ def test_diagnose_populates_blocking_and_drift() -> None:
 
 
 def test_finding_churn_flags_rising_relocated_findings_without_changing_verdict() -> None:
-    """A growing, more-severe non-recurring series remains converging.
+    """A growing, more-severe series raises the churn advisory.
 
-    The new signal is informational only: it tells the operator not to
-    mistake a rising open-finding count for a settling audit loop.
+    The advisory is informational only; the verdict is ``enough-history``
+    because the newest run has an open high finding.
     """
     runs = [
         _snapshot(
@@ -2021,7 +2048,7 @@ def test_finding_churn_flags_rising_relocated_findings_without_changing_verdict(
     ]
     diagnosis = diagnose_convergence(_hist(runs))
 
-    assert diagnosis.verdict == VERDICT_CONVERGING
+    assert diagnosis.verdict == VERDICT_ENOUGH_HISTORY
     assert diagnosis.finding_churn == FindingChurn(
         kind="completeness",
         prior_open_count=2,
