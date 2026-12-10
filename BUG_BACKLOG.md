@@ -595,7 +595,11 @@ Durable re-open conditions for retired items are recorded in
 - **Part 03 dependency:** replacement creation remains outside stop-request
   participation until ownership is established. Check whether these writers
   can invalidate ownership claimed by new-plan creation.
-- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+- **Decision (2026-12-09, owner):** refuse and report. `create` changes only
+  what it can show it owns inside the checkout it locked; a target in another
+  checkout, occupied, or unreadable stops it before writing, naming the path.
+  Locking every checkout a command might touch was rejected.
+- **Route:** plan · **Readiness:** ready · **Tier:** architect.
 - **Evidence:** create publication lock report
   `20261205-190747-completeness.md` in the plan details.
 
@@ -609,7 +613,11 @@ Durable re-open conditions for retired items are recorded in
 - **Scope for follow-up:** determine when the prepared route can touch the
   normalized path, what authorizes displacing an occupant, and when cleanup
   must preserve it and report a skip. Leave direct create unaffected.
-- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Decision (2026-12-09, owner):** refuse and report. `create` changes only
+  what it can show it owns inside the checkout it locked; a target in another
+  checkout, occupied, or unreadable stops it before writing, naming the path.
+  Locking every checkout a command might touch was rejected.
+- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
 - **Evidence:** the create publication lock
   `20261205-180828-completeness.md` report in its plan details.
 
@@ -630,7 +638,9 @@ Durable re-open conditions for retired items are recorded in
   before claiming graceful-stop exclusion for that route. Confirm any
   additional deferred writers that can invalidate participating commands'
   ownership before resuming Part 03.
-- **Route:** plan · **Readiness:** decision-needed · **Tier:** architect.
+- **Unpark when:** one of these routes is hit in use, or the `create`
+  refuse-and-report plan needs it (parked 2026-12-09).
+- **Route:** plan · **Readiness:** parked · **Tier:** architect.
 - **Evidence:** shared writer-lock audit on 2026-12-04, including
   `docs/implementation-plans/plan-details/shared-plan-writer-lock/reports/20261204-210009-completeness.md`.
 
@@ -639,9 +649,16 @@ Durable re-open conditions for retired items are recorded in
 - **Symptom:** create's no-plan recovery (`_rollback_branch_collision`) clears a branch binding by slug without
   checking that it still holds this run's value, and an interrupt between the
   exclusive open and the ownership record leaves an unreported empty stub and
-  rolls back the binding. Both are from audit reading; neither is reproduced.
-- **Scope for follow-up:** reproduce each before designing a change.
-- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+  rolls back the binding. The binding case reproduced 2026-12-09: a rollback
+  removed a binding naming another branch. The interrupt case is from audit
+  reading and is not reproduced.
+- **Scope for follow-up:** clear a binding only when it still holds this run's
+  value; reproduce the interrupt case before changing it.
+- **Decision (2026-12-09, owner):** refuse and report. `create` changes only
+  what it can show it owns inside the checkout it locked; a target in another
+  checkout, occupied, or unreadable stops it before writing, naming the path.
+  Locking every checkout a command might touch was rejected.
+- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
 
 ### Create's collision scan and artifact classification treat unreadable entries as absent
 
@@ -654,8 +671,15 @@ Durable re-open conditions for retired items are recorded in
   changed in the create-publication-lock branch; every caller shares them.
 - **Scope for follow-up:** decide per caller whether an inspection error refuses
   or is tolerated, then use a probe that distinguishes missing from unreadable.
-  Reproduce an unreadable entry first.
-- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+  Reproduced 2026-12-09:
+  with the plans folder listable but its entries not stat-able,
+  `find_collisions` returned no collision for an existing plan and
+  `_classify_created_artifact` returned none.
+- **Decision (2026-12-09, owner):** refuse and report. `create` changes only
+  what it can show it owns inside the checkout it locked; a target in another
+  checkout, occupied, or unreadable stops it before writing, naming the path.
+  Locking every checkout a command might touch was rejected.
+- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
 - **Evidence:** `run-reconcile` report `20261206-151533` in the create
   publication lock plan details.
 
