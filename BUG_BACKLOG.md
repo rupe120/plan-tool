@@ -1111,54 +1111,6 @@ not include them.
   intentionally unassigned because another branch is updating backlog-arc
   documentation structure; assign it only after that sign-off.
 
-### An enrolled roadmap's candidate promotion never re-checks a settled decision against its predecessor
-
-- **Severity:** BUG
-- **Files:** `plan_tool/roadmap_impact_snapshot.py:_evaluate_full_roadmap_gates`,
-  `plan_tool/roadmap_gates.py:check_settled_decisions`, and their focused
-  gate/impact-snapshot tests.
-- **Symptom:** `_evaluate_full_roadmap_gates` — the shared evaluator
-  `check_complete_roadmap_gates` runs, which backs `promote_review_seal`'s
-  `_recheck_stored_candidate` on every enrolled candidate promotion —
-  unconditionally builds each stage's `ArtifactEnvelope` with
-  `predecessor=None`. `check_settled_decisions` returns immediately whenever
-  `predecessor is None`, so it is a permanent no-op on this path: nothing
-  stops an ordinary candidate proposal and promotion from changing a
-  Roadmap-derived `settled` decision's `id`, `status`, `chosen_option`, or
-  `anchor` back once it is live on an enrolled roadmap. The parallel
-  inherited-decision check (`check_inherited_decisions`) is unaffected — it
-  keys off `envelope.carried_decisions`, a separate argument the caller does
-  populate, not `predecessor` — so this gap is specific to Roadmap-derived
-  settled decisions on the enrolled lineage. It is already live, not
-  dormant: the domain stage prompt already instructs the model to author a
-  decision directly as `settled` during ordinary authoring ("Use `settled`
-  otherwise"), `roadmap_candidate.py` already accepts a `status` change in
-  an ordinary candidate delta with no gating, and an un-enrolled revision
-  can already newly settle a decision — every one of those settled rows is
-  equally unprotected once the roadmap is enrolled. No operator-confirmed
-  route to `settled` has existed until now, but the gap in
-  `check_settled_decisions` itself predates and does not depend on one.
-- **Fix:** give the enrolled candidate-validity check a real predecessor —
-  built from the currently accepted version's own artifacts — for the stage
-  gate set that runs `check_settled_decisions`, without changing the
-  no-fallback, no-substitution contract `check_complete_roadmap_gates`'s
-  docstring already commits to. Verify no other predecessor-keyed gate
-  changes behavior for an ordinary (non-settlement) candidate promotion once
-  a real predecessor is threaded through.
-- **Approach:** `plan-tool` — this changes the shared full-roadmap gate
-  evaluator every candidate promotion runs through; needs its own audited
-  plan rather than a bundled fix inside an unrelated feature.
-- **Route:** plan · **Readiness:** ready · **Tier:** architect.
-- **Origin:** 2026-09-18, found by the bare-plan completeness audit round 3
-  for `roadmap-decision-settlement` (BUG_BACKLOG "Approved roadmap
-  decisions cannot transition from `pending` to `settled`") while designing
-  that plan's enrolled-lineage settlement route; round 5 corrected the
-  initial "dormant until this plan ships" framing — the gap is already
-  live against existing settled-decision producers (ordinary stage
-  authoring, ordinary revision, and an ordinary candidate delta), not one
-  this plan's route is first to reach. That plan documents this as a
-  known, pre-existing limit rather than absorbing the fix.
-
 ### Reverting a settled decision to `pending` by hand fails source admission, same as the forward hand-edit
 
 - **Severity:** BUG
@@ -1759,34 +1711,6 @@ not include them.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 - **Arc assignment:** `backlog-arc-roadmap`.
 - **Origin:** roadmap process review, 2026-10-09.
-
-### A settled decision with no link to the feedback can be rewritten by any candidate operation
-
-- **Severity:** BUG
-- **Files:** `plan_tool/roadmap_candidate_context.py` (the `settled-decision`
-  inclusion), `_full_member_authority` and `_validate_operation_authority` in
-  `plan_tool/roadmap_candidate.py`.
-- **Symptom:** every settled decision is a full capsule member with reason
-  `settled-decision`, and full membership is enough authority to replace a row.
-  A reviewer item about one entity can therefore change `chosen_option`, or set
-  `status` from `settled` back to `pending`, on a settled decision anchored to
-  an unrelated, unreached row. A removal is refused only by the incidence check.
-  `BUG_BACKLOG` "An enrolled roadmap's candidate promotion never re-checks a
-  settled decision" covers the missing promotion-time gate; neither entry names
-  this authority path.
-- **Evidence:** real materializer on batch and selector capsules with the
-  predecessor's existing violations filtered out: replacing an unrelated settled
-  decision and flipping it to `pending` both return `ACCEPTED`.
-- **Fix:** give `settled-decision`-only members read-only authority, so editing
-  one requires `feedback-closure` or `inventory-expansion`. Fix it with the
-  promotion-time entry or state why the two stay apart.
-- **Verification:** replacing or reverting a settled decision with no other
-  inclusion reason is refused on both routes; a settled decision that
-  feedback-closure reaches stays editable.
-- **Approach:** direct.
-- **Route:** direct · **Readiness:** ready · **Tier:** architect.
-- **Arc assignment:** `backlog-arc-roadmap`.
-- **Origin:** roadmap process review, 2026-10-09; reproduced with a probe.
 
 ### Inherited decisions cannot anchor to stack rows, and decision-anchor resolution is defined three ways
 

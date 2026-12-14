@@ -71,7 +71,9 @@ def _digest(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
 
 
-def _resolved(domain_body: str = "domain\n") -> ResolvedRoadmapVersion:
+def _resolved(
+    domain_body: str = "domain\n", domain_decisions: tuple[DecisionRow, ...] = ()
+) -> ResolvedRoadmapVersion:
     domain = DomainArtifact(
         entities=(
             EntityRow(
@@ -84,7 +86,7 @@ def _resolved(domain_body: str = "domain\n") -> ResolvedRoadmapVersion:
         ),
         business_rules=(),
         workflows=(),
-        decisions=(),
+        decisions=domain_decisions,
         body=domain_body,
         feedback=(
             FeedbackRow(
@@ -185,8 +187,102 @@ def _batch_capsule(predecessor: ResolvedRoadmapVersion):
     return result.capsule
 
 
-def _green_gates(evidence, *, stages=STAGES):
+def _green_gates(evidence, *, stages=STAGES, **_kwargs):
     return tuple(RoadmapGateOutcome(stage, ()) for stage in stages)
+
+
+def _settled_gate_only(evidence, *, stages=STAGES, **kwargs):
+    """The real gates, narrowed to the settled-decision kind."""
+    return tuple(
+        replace(
+            outcome,
+            violations=tuple(
+                violation
+                for violation in outcome.violations
+                if violation.kind == roadmap_gates.VIOLATION_ALTERED_SETTLED_DECISION
+            ),
+        )
+        for outcome in _REAL_GATES(evidence, stages=stages, **kwargs)
+    )
+
+
+_REAL_GATES = roadmap_candidate.check_complete_roadmap_gates
+
+
+def _rechoose_decision(anchor: str, **materialize_kwargs):
+    """Replace a settled decision's choice while the feedback targets entity-order."""
+    decision = DecisionRow(
+        id="decision-kept",
+        chosen_option="Keep it.",
+        rejected_alternatives=(),
+        rationale="Settled with the owner.",
+        anchor=anchor,
+        status=DecisionStatus.SETTLED,
+    )
+    predecessor = _resolved(domain_decisions=(decision,))
+    capsule = _capsule(predecessor)
+    delta = roadmap_candidate.CandidateDelta(
+        operations=(
+            roadmap_candidate.CandidateReplaceRow(
+                feedback_id=capsule.feedback.feedback_id,
+                artifact_key="domain",
+                row_type="decisions",
+                row_id=decision.id,
+                row=replace(decision, chosen_option="Changed."),
+            ),
+        )
+    )
+    return materialize_candidate(
+        delta,
+        predecessor=predecessor,
+        capsule=capsule,
+        receipt=capsule.receipt,
+        **materialize_kwargs,
+    )
+
+
+@pytest.mark.parametrize(
+    "anchor,reason",
+    [("entity-compact", "unauthorized-existing-row"), ("entity-order", "gate-failed")],
+    ids=["unrelated", "reached-by-feedback"],
+)
+def test_candidate_cannot_change_a_settled_decision(
+    anchor: str, reason: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A settled choice survives a revision, whether or not the feedback reaches it."""
+    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _settled_gate_only)
+
+    result = _rechoose_decision(anchor)
+
+    assert result.refusal is not None
+    assert result.refusal.reason == reason
+
+
+def test_a_batch_capsule_marks_an_unreached_settled_decision_read_only() -> None:
+    decision = DecisionRow(
+        id="decision-kept",
+        chosen_option="Keep it.",
+        rejected_alternatives=(),
+        rationale="Settled with the owner.",
+        anchor="entity-compact",
+        status=DecisionStatus.SETTLED,
+    )
+    capsule = _batch_capsule(_resolved(domain_decisions=(decision,)))
+
+    assert roadmap_candidate._settled_only_members(capsule) == {
+        ("domain", "DecisionRow", "decision-kept")
+    }
+
+
+def test_replaying_a_stored_candidate_does_not_judge_settled_decisions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A candidate stored earlier must still load, so it can be discarded."""
+    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _settled_gate_only)
+
+    result = _rechoose_decision("entity-compact", enforce_settled=False)
+
+    assert result.refusal is None
 
 
 def _remove_order_relation_delta():
@@ -1168,7 +1264,7 @@ _ORDERING_SLOT_KINDS = frozenset(
 )
 
 
-def _ordering_gate_only(evidence, *, stages=STAGES):
+def _ordering_gate_only(evidence, *, stages=STAGES, **_kwargs):
     """The real gates, narrowed to the ordering-slot kinds this module's fixture can isolate."""
     return tuple(
         replace(
@@ -3056,7 +3152,7 @@ def test_candidate_returns_no_candidate_when_the_complete_gate_bundle_fails(
     original = predecessor.artifact_bytes
     seen = []
 
-    def failing_gates(evidence, *, stages=STAGES):
+    def failing_gates(evidence, *, stages=STAGES, **_kwargs):
         seen.append(evidence)
         return (RoadmapGateOutcome(stages[0], (object(),)),)
 
@@ -4108,7 +4204,7 @@ def test_corrected_body_failing_inventory_gate_refuses_with_gate_failed(
     predecessor, capsule, _artifacts = _correction_fixture()
     span = _issued_span(capsule, _SHARED_BLOCK)
 
-    def inventory_gate(evidence, *, stages=STAGES):
+    def inventory_gate(evidence, *, stages=STAGES, **_kwargs):
         violations = roadmap_gates.check_inventory_has_prose(
             roadmap_gates.ArtifactEnvelope(domain=evidence.artifacts[0])
         )

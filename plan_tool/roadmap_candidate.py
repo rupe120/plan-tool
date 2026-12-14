@@ -868,6 +868,7 @@ def materialize_candidate(
     predecessor: ResolvedRoadmapVersion,
     capsule: CandidateContextCapsule,
     receipt: CandidateContextReceipt,
+    enforce_settled: bool = True,
 ) -> CandidateMaterializationResult:
     """Apply only capsule-authorized typed changes to one immutable predecessor."""
     stages = STAGES
@@ -919,6 +920,7 @@ def materialize_candidate(
         prepared,
         predecessor_artifacts=predecessor_artifacts,
         authority=authority,
+        read_only=_settled_only_members(capsule) if enforce_settled else frozenset(),
         feedback_ids=feedback_ids,
     )
     if validated is not None:
@@ -984,7 +986,11 @@ def materialize_candidate(
         brief_bytes=predecessor.brief_bytes,
     )
     try:
-        outcomes = check_complete_roadmap_gates(evidence, stages=stages)
+        outcomes = check_complete_roadmap_gates(
+            evidence,
+            stages=stages,
+            settled_against=predecessor_artifacts if enforce_settled else None,
+        )
     except RoadmapImpactSnapshotError as exc:
         return _refuse("render-mismatch", str(exc))
     if (
@@ -1732,6 +1738,15 @@ def _full_member_authority(
     }
 
 
+def _settled_only_members(capsule: CandidateContextCapsule) -> frozenset[tuple[str, str, str]]:
+    """Members issued only because they are settled: context, never edit authority."""
+    return frozenset(
+        (member.identity.artifact_key, member.identity.row_type, member.identity.row_id)
+        for member in capsule.full_members
+        if member.inclusion_reasons == ("settled-decision",)
+    )
+
+
 def _prepare_operations(
     operations: tuple[CandidateDeltaOperation, ...],
     *,
@@ -1882,6 +1897,7 @@ def _validate_operation_authority(
     *,
     predecessor_artifacts: Mapping[str, RoadmapArtifact],
     authority: Mapping[tuple[str, str, str], object],
+    read_only: frozenset[tuple[str, str, str]] = frozenset(),
     feedback_ids: tuple[str, ...] | None = None,
     selected_feedback: CandidateContextFeedback | None = None,
 ) -> CandidateRefusal | None:
@@ -1925,6 +1941,11 @@ def _validate_operation_authority(
             return _refusal(
                 "unauthorized-existing-row",
                 "existing rows require exact full-content capsule membership",
+            )
+        if authority_key in read_only:
+            return _refusal(
+                "unauthorized-existing-row",
+                f"decision '{operation.row_id}' is settled and no reviewer item reaches it",
             )
         if isinstance(operation, CandidateReplaceRow):
             if not stage_row_edit_preserves_fixed_fields(

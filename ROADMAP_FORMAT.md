@@ -1441,14 +1441,12 @@ write a `settled` decision, and an operator settles a `pending` decision with
 --settlement-evidence <artifact>:<feedback-id> --confirm-decision-settlement`
 (on a roadmap with a feedback ledger, `<feedback-id>` names an open ledger item
 still eligible for the accepted version) — never by hand, since a stored
-version is immutable. `check_settled_decisions` protects every predecessor
-decision marked `settled` wherever a real predecessor is built; candidate
-promotion's shared gate evaluator always builds `predecessor=None`, so the
-check is a structural no-op there — see
-`BUG_BACKLOG.md`, "An enrolled roadmap's candidate promotion never re-checks a
-settled decision against its predecessor," a tracked, still-open gap this
-capability documents rather than closes. The checker has no author signal to
-distinguish authorship either way. That still makes accepting a `pending`
+version is immutable. A new candidate and its promotion both run `check_settled_decisions`
+against the accepted version, so neither can drop a `settled` decision or change
+its status, chosen option, or anchor. A settled decision that no reviewer item
+reaches is also read-only to a candidate. Loading a stored candidate replays it
+without these two rules, so one saved earlier can still be inspected and
+discarded. The checker has no author signal to distinguish authorship. That still makes accepting a `pending`
 decision a queue an operator works down to zero rather than a tally that only
 rises.
 
@@ -1783,7 +1781,7 @@ check — a `DomainArtifact`, `ConstraintsArtifact`, `ComponentsArtifact`, or
 | Every prose-inventory row id is named in the prose below the fence. Hosting and store rows are identity-only, and a reviewer's feedback is never asked for prose. | `check_inventory_has_prose` | `undescribed-row` | The row's kind and id. |
 | Every removal record carries a non-blank rationale, cites at least one feedback id, and does not name a row the same artifact still declares. **With a predecessor:** every design row the predecessor declares is still here, or a removal record accounts for it and cites feedback that was `open` in the predecessor; a removal names a row the predecessor actually declared; and a row a `settled` decision anchors to may not go at all, with or without a record. | `check_design_row_continuity` | `blank-removal-rationale`, `uncited-removal`, `removal-names-a-present-row`, `dropped-design-row`, `removal-without-a-predecessor-row`, `unresolved-removal-citation` | The dropped row's kind and id, the removal's `removed_id`, the citation that did not resolve, and — on a pinned row — the settled decision to un-settle first. |
 | A feedback id names one row within the artifact. **For a model revision with a predecessor:** every feedback row it carries is still here; a carried row's `target` and `request` are unchanged; the only state move is `open` → `awaiting-review`; a row carried in `awaiting-review` or `deferred` keeps its `proposed_response` verbatim; and a `row`-kind target the predecessor did not carry resolves against a row the predecessor declared or recorded the removal of. The dedicated confirmed reopen remains outside this model gate. | `check_feedback_integrity` | `duplicate-feedback-id`, `dropped-feedback`, `altered-feedback-source`, `disallowed-feedback-state`, `altered-carried-response`, `unresolved-feedback-target` | The feedback id and the field that changed — **never** the request or the response text, which stay the reviewer's and live only in the artifact. |
-| **Predecessor only:** any decision the predecessor marks `settled` — whether a stage or an operator set it — keeps its id, `status`, `chosen_option`, and `anchor`. A cited removal does not excuse dropping it. **Candidate promotion never supplies a predecessor here, so this fence is a structural no-op there** — see `BUG_BACKLOG.md`, "An enrolled roadmap's candidate promotion never re-checks a settled decision against its predecessor." | `check_settled_decisions` | `dropped-settled-decision`, `altered-settled-decision` | The decision id, the fields that changed, and the un-settle the reviewer has to perform first. `rationale` and `rejected_alternatives` are deliberately not compared — the revision prompt asks for them, and equality on prose would fail on rewording alone. |
+| **Predecessor only:** any decision the predecessor marks `settled` — whether a stage or an operator set it — keeps its id, `status`, `chosen_option`, and `anchor`. A cited removal does not excuse dropping it. A new candidate is checked against the version it builds on, and promotion against the accepted version. | `check_settled_decisions` | `dropped-settled-decision`, `altered-settled-decision` | The decision id, the fields that changed, and the un-settle the reviewer has to perform first. `rationale` and `rejected_alternatives` are deliberately not compared — the revision prompt asks for them, and equality on prose would fail on rewording alone. |
 | Every component names at least one entity id `01-domain.md` defines. | `check_component_entity_references` | `no-entity-reference`, `undefined-entity-reference` | The component id and the unresolved entity id. |
 | Every domain entity id appears on at least one component's `entity_ids`. | `check_entity_component_coverage` | `uncovered-entity` | The entity id that no component owns. No row id — the defect is an orphan entity. |
 | Both pattern collections are non-empty, and every component cites at least one defined pattern id from their union. | `check_component_pattern_references` | `empty-pattern-collection`, `no-pattern-reference`, `undefined-pattern-reference` | The empty collection name, or the component id and the unresolved pattern id. `row_id=None` for an empty `system_patterns` or `component_patterns` collection. |

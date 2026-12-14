@@ -21,6 +21,10 @@ artifact collection name, never a Python class name:
 - `components`: `system_patterns`, `component_patterns`, `stores`, `components`, `decisions`
 - `plans`: `plans`, `assumptions`, `decisions`
 
+A `decisions` row whose `status` is `settled` keeps its `status`,
+`chosen_option`, and `anchor`, and is never removed. A settled decision shown
+only because it is settled is context: do not replace it.
+
 ${non_addable_collections_notice}
 
 Each operation has `op`, `feedback_id`, `artifact_key`, and `row_type`.

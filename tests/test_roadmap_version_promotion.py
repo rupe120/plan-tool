@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from plan_tool.roadmap_gates import VIOLATION_ALTERED_SETTLED_DECISION, Violation
 from plan_tool import (
     roadmap_candidate,
     roadmap_candidate_review,
@@ -189,7 +190,7 @@ def _enroll(tmp_path: Path) -> PreparedRoadmapVersion:
     return root
 
 
-def _green_gates(_evidence, *, stages=STAGES):
+def _green_gates(_evidence, *, stages=STAGES, **_kwargs):
     return tuple(RoadmapGateOutcome(stage, ()) for stage in stages)
 
 
@@ -520,7 +521,7 @@ def test_promotion_rechecks_complete_stored_candidate_bytes_raw_brief_and_gates(
 
     artifact_path.write_bytes(original_bytes)
 
-    def gate_failure(_evidence, *, stages):
+    def gate_failure(_evidence, *, stages, **_kwargs):
         return (
             RoadmapGateOutcome(
                 stages[0],
@@ -545,11 +546,16 @@ def test_promotion_uses_one_complete_stage_ordered_gate_input(
     observed: list[tuple[tuple[str, ...], tuple[str, ...]]] = []
     original_gates = roadmap_version_promotion.check_complete_roadmap_gates
 
-    def observe_gates(evidence, *, stages):
+    judged_against: list[object] = []
+
+    def observe_gates(evidence, *, stages, settled_against):
         observed.append((evidence.artifact_keys, evidence.artifact_texts))
-        return original_gates(evidence, stages=stages)
+        judged_against.append(settled_against)
+        return original_gates(evidence, stages=stages, settled_against=settled_against)
 
     monkeypatch.setattr(roadmap_version_promotion, "check_complete_roadmap_gates", observe_gates)
+    head_before = load_accepted_version(plans_dir=tmp_path / "plans", slug=_SLUG)
+    assert head_before is not None
     _promote(tmp_path, seal.seal_id)
 
     assert observed == [
@@ -558,6 +564,36 @@ def test_promotion_uses_one_complete_stage_ordered_gate_input(
             tuple(data.decode("utf-8") for data in replacement.content.artifact_bytes),
         )
     ]
+    # Settled decisions are judged against the accepted version, not the stack below.
+    assert judged_against == [
+        {
+            stage.artifact_key: stage.parse(data.decode("utf-8"))
+            for stage, data in zip(STAGES, head_before.artifact_bytes, strict=True)
+        }
+    ]
+
+
+def test_promotion_names_the_settled_decision_it_refuses_to_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A candidate stored earlier loads fine, so promotion must say what is wrong."""
+    _root_version, _initial, _replacement, seal = _sealed_replacement(tmp_path, monkeypatch)
+    violation = Violation(
+        kind=VIOLATION_ALTERED_SETTLED_DECISION,
+        artifact="01-domain.md",
+        row_id="decision-kept",
+        message="decision 'decision-kept' is settled",
+    )
+
+    def refusing_gates(_evidence, *, stages, **_kwargs):
+        return tuple(RoadmapGateOutcome(stage, (violation,)) for stage in stages)
+
+    monkeypatch.setattr(roadmap_version_promotion, "check_complete_roadmap_gates", refusing_gates)
+
+    with pytest.raises(
+        roadmap_version_promotion.RoadmapVersionPromotionError, match="decision-kept"
+    ):
+        _promote(tmp_path, seal.seal_id)
 
 
 def test_promotion_requires_the_current_head_to_match_the_sealed_candidate_predecessor(

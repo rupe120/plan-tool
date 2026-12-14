@@ -443,7 +443,7 @@ def _store_admission_awaiting_question(tmp_path: Path, monkeypatch: pytest.Monke
     )
 
 
-def _green_gates(_evidence, *, stages=STAGES):
+def _green_gates(_evidence, *, stages=STAGES, **_kwargs):
     return tuple(RoadmapGateOutcome(stage, ()) for stage in stages)
 
 
@@ -1135,7 +1135,7 @@ def test_gate_violation_on_the_settled_content_refuses_before_any_receipt(
     root = roadmap_dir(tmp_path, _SLUG)
     before = _snapshot_tree(root)
 
-    def _failing(_evidence, *, stages=STAGES):
+    def _failing(_evidence, *, stages=STAGES, **_kwargs):
         return tuple(
             RoadmapGateOutcome(
                 stage,
@@ -1163,7 +1163,7 @@ def test_gate_walk_sees_the_settled_bytes_and_the_accepted_brief(
     root = _enroll(tmp_path)
     observed: dict[str, object] = {}
 
-    def _spy(evidence, *, stages=STAGES):
+    def _spy(evidence, *, stages=STAGES, **_kwargs):
         observed["texts"] = evidence.artifact_texts
         observed["brief"] = evidence.brief_bytes
         return tuple(RoadmapGateOutcome(stage, ()) for stage in stages)

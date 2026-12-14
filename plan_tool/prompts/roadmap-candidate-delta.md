@@ -19,6 +19,10 @@ Never use `add`, `replace`, or `remove`.
 
 ${non_addable_collections_notice}
 
+A `decisions` row whose `status` is `settled` keeps its `status`,
+`chosen_option`, and `anchor`, and is never removed. A settled decision shown
+only because it is settled is context: do not replace it.
+
 Use these complete closed operation envelopes. They are writable operations,
 not `existing_rows` discovery records. `ordering` is `null` for every row
 type except `plans`. A `plans` `add-row` or `remove-row` requires an `ordering` object naming
