@@ -42,9 +42,11 @@ ${repository_guidance}
 **For this stage:** plan only the work still to be done. A requirement the code
 already meets gets no plan row; name it in the narrative as already met. A
 component the change leaves untouched still needs a row's `component_ids` to
-list it: put it on the plan that integrates with it, and say in that row's
+list it: put it on the plan that integrates with it, or else the closest plan, and say in that row's
 `non_goals` that its existing behavior stays as it is. A handoff the code already
-handles needs no plan. Do not invent scope the brief does not imply.
+handles needs no plan, including under the handoff rule below. If the code
+already meets every requirement, give one plan that proves it, listing every
+component. Do not invent scope the brief does not imply.
 
 ${smallest_proof_boundary_header} The plan rows collectively deliver every
 requirement the brief states that the code does not already meet, as the

@@ -124,7 +124,7 @@ source-file inventories, or implementation mechanics.
 `Scope guardrails` comes from the plan row's `non_goals` and the settled
 decisions and constraints its components own. It always includes this line, so
 that `create` and `detail` follow it:
-`- Build on implemented code and this roadmap's ordering only. Unimplemented plans from outside this roadmap are not prerequisites.` `Audit guardrails` and
+`- Build on implemented code and this roadmap's ordering only. Unimplemented plans from outside this roadmap are not prerequisites unless this seed states one as an assumption.` `Audit guardrails` and
 `Expected placement` come only from accepted content that states an audit
 boundary or a placement for this row; the roadmap has no field for either, so
 they are usually `None`. Write only fences those sources already imply, and add
