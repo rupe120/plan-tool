@@ -19,6 +19,7 @@ import inspect
 import json
 import os
 import re
+import subprocess
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from string import Template
@@ -27,6 +28,7 @@ from typing import Any, Optional, Sequence
 
 import pytest
 
+from plan_tool.backend import get_active_spawn_cwd
 from plan_tool import backend_runner, claude_errors, roadmap, roadmap_gates, shell
 from plan_tool import model_response_sidecar
 from plan_tool.scope_fence import (
@@ -555,13 +557,15 @@ def _fake_popen_factory(responses: Sequence[Any]):
     """A Popen double yielding canned ``SimpleNamespace(stdout=..., stderr=...,
     returncode=...)`` results in order — the real-invoker tests' analog of
     ``_StubInvoker``, driving ``shell.claude_invoke`` (and so
-    ``roadmap.shell_roadmap_invoker``) instead of bypassing it. No git
-    delegation needed: ``roadmap.py`` never scopes ``spawn_cwd``, so
-    ``claude_invoke``'s partial-mutation retry guard is always ``None`` here
-    and never shells out to git."""
+    ``roadmap.shell_roadmap_invoker``) instead of bypassing it. git passes
+    through: the roadmap scopes ``spawn_cwd``, so the partial-mutation retry
+    guard reads the tree."""
     it = iter(responses)
+    real_popen = subprocess.Popen
 
     def fake_popen(argv, **kwargs):
+        if argv[0] == "git":
+            return real_popen(argv, **kwargs)
         resp = next(it)
         return _FakeProc(
             resp.stdout.splitlines(keepends=True),
@@ -764,6 +768,9 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Env:
     (prompts / roadmap.WRITING_STYLE_PROMPT_FILENAME).write_text(
         "STYLE", encoding="utf-8"
     )
+    (prompts / roadmap.REPOSITORY_PROMPT_FILENAME).write_text(
+        "REPOSITORY", encoding="utf-8"
+    )
     monkeypatch.setattr(roadmap, "prompts_dir", lambda: prompts)
     brief_path = tmp_path / "concept.md"
     brief_path.write_text(BRIEF, encoding="utf-8")
@@ -894,6 +901,7 @@ def _plans_prompt_text() -> str:
 def _allowed_variables(stage: RoadmapStage) -> set[str]:
     """The variable names ``_render_stage_prompt`` supplies to ``stage``."""
     return {
+        "repository_guidance",
         "slug",
         "brief",
         "smallest_proof_boundary_header",
@@ -1007,6 +1015,36 @@ def test_missing_style_fragment_fails_the_stage_before_any_model_call(
         roadmap._render_stage_prompt(
             roadmap.STAGES[0], slug=SLUG, brief="Brief\n", upstream=(), carried_decisions=None
         )
+
+
+@pytest.mark.parametrize("stage", roadmap.STAGES, ids=lambda s: s.name)
+def test_every_stage_reads_the_repository_so_a_roadmap_can_change_existing_code(
+    stage: RoadmapStage,
+) -> None:
+    """A stage that works from the brief alone plans an existing project as new."""
+    prompt = roadmap._render_stage_prompt(
+        stage, slug=SLUG, brief="Brief\n", upstream=(), carried_decisions=None
+    )
+    fragment = (prompts_dir() / roadmap.REPOSITORY_PROMPT_FILENAME).read_text(
+        encoding="utf-8"
+    )
+    assert fragment.strip() in prompt
+    assert "${repository_guidance}" not in prompt
+    assert "Do not read the repository" not in prompt
+
+
+def test_stages_run_in_the_repository_the_roadmap_belongs_to(env: _Env) -> None:
+    """The stages read code, so the backend must start in ``repo_root``, not the
+    caller's working directory."""
+    seen: list[Path | None] = []
+
+    def invoker(prompt: str) -> tuple[int, str]:
+        seen.append(get_active_spawn_cwd())
+        return 1, ""
+
+    env.run(stages=_stages()[:1], invoker=invoker)
+
+    assert seen and set(seen) == {env.repo_root}
 
 
 def _flattened(text: str) -> str:
@@ -1717,8 +1755,8 @@ class TestIntegrationBriefReplayUnderTheInvokerSeam:
 
         prompt = _flattened(invoker.prompts[1])
         assert "no cloud account or specific service is fixed yet" in prompt
-        assert "when the brief leaves that concern undecided" in prompt
-        assert "never invent a vendor, product, or version the brief does not name" in prompt
+        assert "when neither the brief nor the repository decides that concern" in prompt
+        assert "never invent a vendor, product, or version that neither one names" in prompt
 
     def test_integration_brief_replay_invented_vendor_is_not_a_gate_failure(
         self, shipped_env: _Env
@@ -3138,6 +3176,7 @@ class TestUpstreamArtifactReachesTheConstraintsStage:
             "smallest_proof_boundary_header",
             "smallest_proof_boundary_footer",
             "writing_style",
+            "repository_guidance",
         }
         assert not any(
             name.endswith("_artifact") for name in _placeholders(_domain_prompt_text())
@@ -5039,7 +5078,12 @@ class TestRealInvoker:
 
         monkeypatch.setattr(shell.shutil, "which", lambda _name: "/usr/bin/claude")
         proc = _NeverSilentProc()
-        monkeypatch.setattr(backend_runner.subprocess, "Popen", lambda *a, **kw: proc)
+        real_popen = subprocess.Popen
+        monkeypatch.setattr(
+            backend_runner.subprocess,
+            "Popen",
+            lambda argv, **kw: real_popen(argv, **kw) if argv[0] == "git" else proc,
+        )
         monkeypatch.setattr(backend_runner, "_PROGRESS_INTERVAL_S", 0.02)
         monkeypatch.setattr(backend_runner, "_KILL_AFTER_SILENCE_S", 10.0)
         monkeypatch.setattr(backend_runner, "_KILL_GRACE_S", 0.02)
@@ -6642,7 +6686,7 @@ class TestSeedPromptTemplate:
     def test_seed_prompt_invites_repository_inspection(self) -> None:
         text = _seed_prompt_text()
 
-        assert "inspect the **current repository**" in text
+        assert "Inspect the **current repository**" in text
         assert "Do not read the repository" not in text
 
     def test_seed_prompt_cites_no_repo_document(self) -> None:

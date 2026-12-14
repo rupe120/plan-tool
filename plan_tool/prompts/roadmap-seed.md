@@ -4,9 +4,8 @@ The roadmap artifacts below have already been accepted. Draft a seed for only
 the `plans` row whose `id` is `${plan_id}`. Do not revise the roadmap rows,
 plan mapping, or settled decisions, and do not write a seed for another plan.
 
-Unlike normal roadmap stages, inspect the **current repository** before you
-write. Make the implementation-facing language match the code that exists now,
-without broadening the accepted plan because a neighboring repository change is
+Inspect the **current repository** before you write. Make the
+implementation-facing language match the code that exists now, without broadening the accepted plan because a neighboring repository change is
 tempting.
 
 ## Accepted roadmap artifacts
@@ -151,7 +150,9 @@ This seed's requirements are the plan row's `intent` and the parts of the
 accepted artifacts that row covers: its components and the entities,
 constraints, and decisions they own. Keep all of them, and narrow one only where
 the row's `non_goals` or an accepted decision does; leave sibling rows' scope to
-their own seeds. The smallest proof governs how they are met: put an abstraction,
+their own seeds. What the repository already does, including a listed component
+the change leaves untouched, is context and not seed scope. The smallest
+proof governs how they are met: put an abstraction,
 record, boundary, or configuration surface into the seed only when one of those
 requirements cannot be met without it. Do not turn a nearby role, workflow,
 integration, operating mode, or generalized mechanism into seed scope. Stay at

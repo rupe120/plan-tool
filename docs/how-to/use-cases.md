@@ -320,7 +320,8 @@ The [generated command reference](../cli/roadmap.md) lists flags and refusals.
 - **A trivial change.** A one-liner or a single obvious edit costs more to plan
   than to make. Just make it.
 - **No repo to ground against.** The whole value is checking the plan against
-  live code. Pure research or greenfield-with-no-code gets little benefit.
+  live code. Pure research or greenfield-with-no-code gets little benefit. The
+  exception is `roadmap`, which also starts a project from scratch.
 - **An already audited plan bundle.** Resume at execution when both audit
   gates cover the current committed bundle and the user authorizes execution.
   Informal manual verification does not replace those gates.

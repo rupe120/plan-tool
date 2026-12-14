@@ -6261,9 +6261,9 @@ working straight down the tiers.
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
 - **What:** `prompts/roadmap-seed.md` instructs the backend to "inspect the
   **current repository**" and make the seed's implementation-facing language
-  "match the code that exists now." The four stage prompts deliberately never
-  read the repository, so this prompt is the roadmap arc's only repo-aware
-  surface — and it has no posture for a repository with no code yet.
+  "match the code that exists now." The four stage prompts state what to do in
+  a repository with no code (`prompts/roadmap-repository.md`); this prompt has
+  no posture for one.
   `_render_seed_materialize_prompt` (`plan_tool/roadmap.py:3386`) interpolates
   only `slug`, `plan_id`, and the four artifact texts; nothing tells the model
   the tree is empty, so on a greenfield run the model is left to infer
@@ -6291,8 +6291,7 @@ working straight down the tiers.
   - **In scope:** `plan_tool/roadmap.py` (`_render_seed_materialize_prompt`
     and its callers' variable supply), `plan_tool/prompts/roadmap-seed.md`,
     `tests/test_roadmap.py`.
-  - **Out of scope / Non-goals:** the four stage prompts (repo-blind by
-    design — do not add repo state to them); any check of the produced seed's
+  - **Out of scope / Non-goals:** the four stage prompts; any check of the produced seed's
     file references; #271's stage-4 ordering guidance; #272's docs.
   - **Allowed behavior changes:** the rendered seed prompt gains exactly one
     repo-posture line in each arm; no other output changes.
@@ -6357,18 +6356,15 @@ working straight down the tiers.
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
 - **What:** two doc gaps that together argue against a designed use. First,
   `docs/how-to/use-cases.md`'s "When not to use it" says "No repo to ground against …
-  greenfield-with-no-code gets little benefit" with no carve-out — yet all
-  four roadmap stage prompts work from the concept brief alone ("Do not read
-  the repository"), making `roadmap` precisely the greenfield entry point.
-  Second, no doc states the greenfield cadence: stage 4 materializes every
+  greenfield-with-no-code gets little benefit", with a one-line `roadmap`
+  exception and no greenfield path behind it. Second, no doc states the greenfield cadence: stage 4 materializes every
   draft seed eagerly, so later plans' seeds are grounded in a repository that
   does not yet contain their predecessors' output; the re-grounding machinery
   ships (`--refresh-seeds`, `--materialize PLAN_ID`, seed staleness) but the
   loop — execute the first plan, refresh or re-materialize the next seed,
   `create` the next plan — lives in no document.
-- **Fix sketch:** carve the exception into the USE_CASES bullet (roadmap
-  stages read only the brief; grounding value accrues as the repository
-  grows) and add a greenfield section to `docs/how-to/roadmap.md`
+- **Fix sketch:** expand the USE_CASES exception (grounding value accrues as
+  the repository grows) and add a greenfield section to `docs/how-to/roadmap.md`
   stating the cadence.
 - **Effort:** small — two doc edits, no code.
 - **Risks:** none beyond ordinary doc drift.
