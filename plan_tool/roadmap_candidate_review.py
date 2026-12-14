@@ -3057,6 +3057,7 @@ def _validate_replacement_review_requirement(
         predecessor=predecessor,
         capsule=roadmap_candidate_run._hydrate_capsule(capsule),
         receipt=receipt,
+        enforce_settled=False,
     )
     if (
         replayed.review_required is None

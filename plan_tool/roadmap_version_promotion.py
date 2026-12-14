@@ -10,6 +10,10 @@ from typing import Any, Literal, cast
 from plan_tool import roadmap_candidate, roadmap_candidate_review, roadmap_candidate_run
 from plan_tool.roadmap import STAGES, refresh_roadmap_index
 from plan_tool.roadmap_artifacts import roadmap_dir
+from plan_tool.roadmap_gates import (
+    VIOLATION_ALTERED_SETTLED_DECISION,
+    VIOLATION_DROPPED_SETTLED_DECISION,
+)
 from plan_tool.roadmap_impact_snapshot import (
     CompleteRoadmapGateEvidence,
     RoadmapGateOutcome,
@@ -118,6 +122,7 @@ def promote_review_seal(
         _recheck_stored_candidate(
             candidate=candidate,
             source=source,
+            accepted=accepted,
             initial=initial,
         )
         stack_is_structural = _promoted_stack_is_structural(
@@ -645,6 +650,7 @@ def _recheck_stored_candidate(
     candidate: roadmap_candidate_review.StoredCandidateReviewReplacement
     | roadmap_candidate_run.StoredCandidateProposal,
     source: ResolvedRoadmapVersion,
+    accepted: ResolvedRoadmapVersion,
     initial: roadmap_candidate_run.StoredCandidateProposal,
 ) -> None:
     evidence = candidate.evidence
@@ -736,7 +742,30 @@ def _recheck_stored_candidate(
         artifact_digests=tuple(member.digest for member in candidate_members),
         brief_bytes=candidate.content.brief_bytes,
     )
-    outcomes = check_complete_roadmap_gates(gate_evidence, stages=STAGES)
+    outcomes = check_complete_roadmap_gates(
+        gate_evidence,
+        stages=STAGES,
+        # The accepted version, not ``source``: a stacked candidate's source is
+        # itself unaccepted and may already carry a changed decision.
+        settled_against={
+            stage.artifact_key: artifact
+            for stage, artifact in zip(
+                STAGES, _parse_stored_artifacts(accepted.artifact_bytes), strict=True
+            )
+        },
+    )
+    settled_violations = [
+        violation.message
+        for outcome in outcomes
+        for violation in outcome.violations
+        if violation.kind
+        in (VIOLATION_ALTERED_SETTLED_DECISION, VIOLATION_DROPPED_SETTLED_DECISION)
+    ]
+    if settled_violations:
+        raise RoadmapVersionPromotionError(
+            "sealed candidate changes a settled decision; discard it and propose again: "
+            + "; ".join(settled_violations)
+        )
     if (
         len(outcomes) != len(STAGES)
         or any(

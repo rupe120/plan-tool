@@ -226,7 +226,7 @@ def _enroll(tmp_path, domain_body: str = "domain\n") -> PreparedRoadmapVersion:
     return root
 
 
-def _green_gates(_evidence, *, stages=STAGES):
+def _green_gates(_evidence, *, stages=STAGES, **_kwargs):
     return tuple(RoadmapGateOutcome(stage, ()) for stage in stages)
 
 
@@ -2928,7 +2928,7 @@ def _run_batch_with_reply(tmp_path, reply: str):
 _REAL_COMPLETE_GATES = roadmap_candidate.check_complete_roadmap_gates
 
 
-def _ordering_reference_gate_only(evidence, *, stages=STAGES):
+def _ordering_reference_gate_only(evidence, *, stages=STAGES, **_kwargs):
     """The real gates, narrowed to the ordering-reference kind this fixture can isolate."""
     return tuple(
         replace(
@@ -3184,7 +3184,7 @@ def test_batch_gate_correction_identifies_closed_failure_and_stores_candidate(
         "row": {**operation["row"], "fields": []},
     }]}
 
-    def gates(evidence, *, stages=STAGES):
+    def gates(evidence, *, stages=STAGES, **_kwargs):
         domain = evidence.artifacts[0]
         order = next(row for row in domain.entities if row.id == "entity-order")
         if not order.fields:

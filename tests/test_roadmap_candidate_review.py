@@ -1130,7 +1130,7 @@ def _enroll(tmp_path) -> PreparedRoadmapVersion:
     return root
 
 
-def _green_gates(_evidence, *, stages=STAGES):
+def _green_gates(_evidence, *, stages=STAGES, **_kwargs):
     return tuple(RoadmapGateOutcome(stage, ()) for stage in stages)
 
 

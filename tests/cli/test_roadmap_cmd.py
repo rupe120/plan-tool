@@ -2631,7 +2631,7 @@ def _enrolled_roadmap_with_a_proposed_candidate(
     plans_dir.mkdir(parents=True)
     snapshot = _candidate_lifecycle_snapshot()
 
-    def green_gates(_evidence, *, stages=roadmap.STAGES):
+    def green_gates(_evidence, *, stages=roadmap.STAGES, **_kwargs):
         return tuple(RoadmapGateOutcome(stage, ()) for stage in stages)
 
     monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", green_gates)

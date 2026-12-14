@@ -899,8 +899,10 @@ def _validate_candidate_evidence(
             )
         except (CandidateDeltaError, CandidateProposalError) as exc:
             raise CandidateProposalError("candidate review requirement is malformed") from exc
+        # A replay reproduces what was stored; promotion judges settled decisions.
         replayed = materialize_candidate(
-            replay_delta, predecessor=predecessor, capsule=capsule, receipt=evidence.receipt
+            replay_delta, predecessor=predecessor, capsule=capsule, receipt=evidence.receipt,
+            enforce_settled=False,
         )
         if replayed.review_required is None or replayed.refusal is not None:
             raise CandidateProposalError("candidate review requirement cannot be reproduced")

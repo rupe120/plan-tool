@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict
 
 from plan_tool.roadmap import STAGES, RoadmapStage
 from plan_tool.roadmap_artifacts import RoadmapArtifactError
-from plan_tool.roadmap_gates import ArtifactEnvelope, Violation
+from plan_tool.roadmap_gates import ArtifactEnvelope, Violation, check_settled_decisions
 from plan_tool.roadmap_source import (
     CarriedDecisions,
     RoadmapSourceError,
@@ -71,6 +71,7 @@ def check_complete_roadmap_gates(
     evidence: CompleteRoadmapGateEvidence,
     *,
     stages: Sequence[RoadmapStage] = STAGES,
+    settled_against: Mapping[str, object] | None = None,
 ) -> tuple[RoadmapGateOutcome, ...]:
     """Gate one complete in-memory bundle after every member binds exactly.
 
@@ -134,6 +135,7 @@ def check_complete_roadmap_gates(
         stages=stages,
         artifacts=evidence.artifacts,
         carried_decisions=_parse_carried_brief_bytes(evidence.brief_bytes),
+        settled_against=settled_against,
     )
 
 
@@ -142,24 +144,31 @@ def _evaluate_full_roadmap_gates(
     stages: Sequence[RoadmapStage],
     artifacts: Sequence[Any],
     carried_decisions: CarriedDecisions | None = None,
+    settled_against: Mapping[str, object] | None = None,
 ) -> tuple[RoadmapGateOutcome, ...]:
-    """Run every supplied stage gate over its accumulated artifact context."""
+    """Run every supplied stage gate over its accumulated artifact context.
+
+    ``settled_against`` adds only the settled-decision check against those prior
+    artifacts; no other predecessor-keyed gate sees them.
+    """
     envelope_artifacts: dict[str, Any] = {}
     outcomes: list[RoadmapGateOutcome] = []
     for stage, artifact in zip(stages, artifacts, strict=True):
         envelope_artifacts[stage.artifact_key] = artifact
-        outcomes.append(
-            RoadmapGateOutcome(
-                stage=stage,
-                violations=tuple(
-                    stage.gates(
-                        ArtifactEnvelope(
-                            predecessor=None,
-                            carried_decisions=carried_decisions,
-                            **envelope_artifacts,
-                        )
-                    )
-                ),
+        violations = list(
+            stage.gates(
+                ArtifactEnvelope(
+                    predecessor=None,
+                    carried_decisions=carried_decisions,
+                    **envelope_artifacts,
+                )
             )
         )
+        if settled_against is not None:
+            violations += check_settled_decisions(
+                ArtifactEnvelope(
+                    predecessor=settled_against[stage.artifact_key], **envelope_artifacts
+                )
+            )
+        outcomes.append(RoadmapGateOutcome(stage=stage, violations=tuple(violations)))
     return tuple(outcomes)
