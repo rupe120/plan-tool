@@ -8,6 +8,9 @@ Inspect the **current repository** before you write. Make the
 implementation-facing language match the code that exists now, without broadening the accepted plan because a neighboring repository change is
 tempting.
 
+If the repository has no application code yet, name no existing files or modules;
+describe what the plan creates.
+
 Only implemented code counts as existing. A plan, seed, or backlog entry from
 outside this roadmap is not a fact, a requirement, or a prerequisite, whatever
 its status says. If the accepted artifacts name such a plan to build on, carry it

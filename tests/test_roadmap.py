@@ -6700,6 +6700,15 @@ class TestSeedPromptTemplate:
             _flattened(_seed_prompt_text())
         )
 
+    def test_a_project_with_no_code_gets_a_runnable_first_plan_and_no_invented_files(
+        self,
+    ) -> None:
+        """Later plans author tests, so something has to create the harness first."""
+        assert "the first `ordering` entry sets up the runnable skeleton" in _flattened(
+            _plans_prompt_text()
+        )
+        assert "name no existing files or modules" in _flattened(_seed_prompt_text())
+
     def test_seed_prompt_cites_no_repo_document(self) -> None:
         assert "FORMAT.md" not in _seed_prompt_text()
 

@@ -273,6 +273,10 @@ can't yet say what the domain is, which quality attributes it trades on, or how
 many plans it should become. Writing a `create` seed straight from that brief
 means inventing all of it in your head first.
 
+It fits a new project and a large change to an existing one. Build the derived
+plans one at a time and [refresh the seeds](roadmap.md#8-continue-as-an-ordinary-plan)
+after each.
+
 ```bash
 plan-tool roadmap my-project --from-existing path/to/concept.md
 ```
@@ -321,7 +325,8 @@ The [generated command reference](../cli/roadmap.md) lists flags and refusals.
   than to make. Just make it.
 - **No repo to ground against.** The whole value is checking the plan against
   live code. Pure research or greenfield-with-no-code gets little benefit. The
-  exception is `roadmap`, which also starts a project from scratch.
+  exception is `roadmap`, the intended entry point for a new project
+  ([use case 11](#11-ground-a-project-sized-concept-before-you-write-a-seed)).
 - **An already audited plan bundle.** Resume at execution when both audit
   gates cover the current committed bundle and the user authorizes execution.
   Informal manual verification does not replace those gates.

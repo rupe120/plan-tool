@@ -46,7 +46,9 @@ list it: put it on the plan that integrates with it, or else the closest plan, a
 `non_goals` that its existing behavior stays as it is. A handoff the code already
 handles needs no plan, including under the handoff rule below. If the code
 already meets every requirement, give one plan that proves it, listing every
-component. Do not invent scope the brief does not imply.
+component. If there is no application code yet, the first `ordering` entry sets
+up the runnable skeleton, with the toolchain and a test harness, that later plans
+need to verify their work. Do not invent scope the brief does not imply.
 
 ${smallest_proof_boundary_header} The plan rows collectively deliver every
 requirement the brief states that the code does not already meet, as the

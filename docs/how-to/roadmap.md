@@ -657,6 +657,20 @@ procedure above when the accepted scope needs to change.
 
 ## 8. Continue as an ordinary plan
 
+Build one plan at a time, in the roadmap's order. A later seed drafted before its
+predecessors ran describes code that does not exist yet, so refresh the seeds
+once a plan is built, then create the next one:
+
+```bash
+plan-tool run <roadmap-plan-id> --commit
+plan-tool roadmap my-project --refresh-seeds
+plan-tool create <next-roadmap-plan-id> --from-existing <reported-draft-path>
+```
+
+This applies to a new project and to a change in an existing one. The refresh
+reads the current code, keeps the accepted roadmap unchanged, and reports what
+moved in `seed-refresh-report.md`.
+
 After `create`, continue with an ordinary bounded plan grounded against current
 code. Keep the accepted responsibilities, prerequisite boundaries, and eventual
 proof obligations while authoring implementation detail. Audit the bare plan
