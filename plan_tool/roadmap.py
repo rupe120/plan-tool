@@ -65,6 +65,7 @@ from string import Template
 from types import SimpleNamespace
 from typing import Any, Callable, Iterator, Mapping, Optional, Sequence
 
+from plan_tool.backend import spawn_cwd_from_repo_root
 from plan_tool.seed_paths import default_seeds_dir, published_seeds_dir
 from plan_tool.fileio import atomic_write_text, is_write_temp_name
 from plan_tool.model_response_sidecar import store_model_response_sidecar
@@ -244,6 +245,7 @@ SMALLEST_PROOF_BOUNDARY_FOOTER_FILENAME = "roadmap-smallest-proof-boundary-foote
 # Shared "Writing style" body for the four authoring stages; each stage prompt
 # keeps its own one-line lead sentence and includes this via ${writing_style}.
 WRITING_STYLE_PROMPT_FILENAME = "roadmap-writing-style.md"
+REPOSITORY_PROMPT_FILENAME = "roadmap-repository.md"
 
 # How much of a rejected reply travels on the result as its diagnostic. Enough
 # to recognize what the backend actually sent, small enough for one log line.
@@ -1061,6 +1063,10 @@ def _render_stage_prompt(
     style_path = prompts_dir() / WRITING_STYLE_PROMPT_FILENAME
     if not style_path.is_file():
         raise _preflight_prompt_error(f"no shared roadmap writing-style guidance at {style_path}")
+    repository_path = prompts_dir() / REPOSITORY_PROMPT_FILENAME
+    if not repository_path.is_file():
+        raise _preflight_prompt_error(f"no shared roadmap repository guidance at {repository_path}")
+
     def unreadable_prompt_input(exc: OSError | UnicodeDecodeError) -> RoadmapEnvironmentalError:
         return RoadmapEnvironmentalError(
             f"roadmap stage {stage.number} ({stage.name}) prompt input is not "
@@ -1071,8 +1077,10 @@ def _render_stage_prompt(
     footer_text = read_roadmap_text(footer_path, error_for_read_failure=unreadable_prompt_input)
     template_text = read_roadmap_text(template_path, error_for_read_failure=unreadable_prompt_input)
     style_text = read_roadmap_text(style_path, error_for_read_failure=unreadable_prompt_input)
+    repository_text = read_roadmap_text(repository_path, error_for_read_failure=unreadable_prompt_input)
     variables: dict[str, str] = {
         "slug": slug,
+        "repository_guidance": repository_text.rstrip(),
         "writing_style": style_text.rstrip(),
         "brief": _CARRIED_DECISIONS_SECTION.sub("", brief).rstrip() + "\n",
         "smallest_proof_boundary_header": header_text,
@@ -2355,6 +2363,7 @@ def _publish_root_version(
     return prepared.record.version_id
 
 
+@spawn_cwd_from_repo_root
 def run_roadmap(
     slug: str,
     *,
@@ -3447,6 +3456,7 @@ def _render_seed_materialize_prompt(
     return Template(template_text).safe_substitute(variables)
 
 
+@spawn_cwd_from_repo_root
 def materialize_plan_seed(
     slug: str,
     plan_id: str,
@@ -3857,6 +3867,7 @@ def _render_seed_refresh_report(
     return "\n".join(lines)
 
 
+@spawn_cwd_from_repo_root
 def materialize_and_diff_one_plan(
     slug: str,
     row: PlanRow,
@@ -4094,6 +4105,7 @@ def _materialize_seed_rows(
             reset()
 
 
+@spawn_cwd_from_repo_root
 def refresh_roadmap_seeds(
     slug: str,
     *,

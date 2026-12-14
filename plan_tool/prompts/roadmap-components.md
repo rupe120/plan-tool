@@ -49,8 +49,11 @@ Only constraints on attributes this project **prioritized** must appear on some
 component's `constraint_ids` — constraints on `traded-away` attributes need no
 discharger.
 
-Work from those three texts alone. **Do not read the repository** — no file
-reads, no searches. Do not invent scope the brief does not imply.
+${repository_guidance}
+
+**For this stage:** where the code already divides the domain, keep that
+division unless the change requires another, and record why as a decision. Do
+not invent scope the brief does not imply.
 
 ${smallest_proof_boundary_header} Name the ownership, patterns, and stores
 that every requirement the brief states, and every constraint, needs, and no
@@ -177,7 +180,7 @@ At every option point, take a position and record it as a `decisions` row. Do
 not hedge in the prose, and do not ask a question back: nothing answers.
 
 Mark a decision `pending` when it genuinely binds downstream design and the
-brief does not settle it. Use `settled` otherwise. `pending` is never a failure
+brief and repository do not settle it. Use `settled` otherwise. `pending` is never a failure
 — it is how you ask the operator to confirm one specific call, and a run that
 finishes carrying pending decisions is a successful run.
 

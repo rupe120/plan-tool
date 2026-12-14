@@ -48,6 +48,8 @@ Write one markdown brief in your own words. It should state:
 - what has gone wrong before or must not go wrong; and
 - the calls that are still open.
 
+A roadmap starts a project from scratch or applies a large change to an existing one. All four stages and seed materialization read the current repository. For an existing project, write the brief as the change you want: the stages take what exists from the code, and the brief alone sets the requirements. Plans from outside the roadmap do not count as built, even when they sit in the repository. Check the rows in `04-roadmap.md` against what you know is built.
+
 For `cfp-review`, the brief described roughly 1,500 proposals and 400 reviewers, 60% of submissions arriving in the final two days, two volunteer maintainers, blind review in both directions, and an actual colleague-scoring incident. That is enough context for the later artifacts to distinguish a real trade-off from a generic checklist.
 
 ### Reuse the slug, or start a successor
@@ -232,6 +234,10 @@ backend call and names the directory. Pick one:
    start over. Delete only that directory, never the run-log directory
    `.plan-tool/runs/my-project/`, which also holds the run logs.
 3. Start a successor slug (section 1).
+
+The held stages are tied to the brief only. If the code changed since they were
+written, delete the resume directory (step 2 above) so every stage reads the
+current code.
 
 A completed run deletes the resume directory. A stage run beside an accepted
 head refuses (section 2).
@@ -650,6 +656,20 @@ procedure above when the accepted scope needs to change.
 ---
 
 ## 8. Continue as an ordinary plan
+
+Build one plan at a time, in the roadmap's order. A later seed drafted before its
+predecessors ran describes code that does not exist yet, so refresh the seeds
+once a plan is built, then create the next one:
+
+```bash
+plan-tool run <roadmap-plan-id> --commit
+plan-tool roadmap my-project --refresh-seeds
+plan-tool create <next-roadmap-plan-id> --from-existing <reported-draft-path>
+```
+
+This applies to a new project and to a change in an existing one. The refresh
+reads the current code, keeps the accepted roadmap unchanged, and reports what
+moved in `seed-refresh-report.md`.
 
 After `create`, continue with an ordinary bounded plan grounded against current
 code. Keep the accepted responsibilities, prerequisite boundaries, and eventual

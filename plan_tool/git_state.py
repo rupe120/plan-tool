@@ -270,7 +270,8 @@ def make_partial_mutation_retry_guard(
         hint = (
             "aborted turn left uncommitted edits "
             f"({listed}); refusing retry to avoid double-applying them. "
-            "Discard them (git restore / git checkout for modified files; "
+            "These may include your own edits made during the call, so check "
+            "them first. Discard the turn's edits (git restore / git checkout for modified files; "
             "git clean -f / rm for newly-created ones — restore/checkout do "
             "not remove untracked files) and re-run the step, or accept the "
             "partial work as complete and do not re-run. Do not "

@@ -36,8 +36,11 @@ are anchorable — a constraint set that only ever names entities ignores two
 thirds of what is available. An id you invent or misspell is rejected, and the
 stage has only a few attempts to spend.
 
-Work from those two texts alone. **Do not read the repository** — no file reads,
-no searches. Do not invent scope the brief does not imply.
+${repository_guidance}
+
+**For this stage:** existing code shows where the project already runs, what
+holds its data, and what it is written in. Record those as they are unless the
+brief changes them. Do not invent scope the brief does not imply.
 
 ${smallest_proof_boundary_header} Rank and constrain every requirement the
 brief states, as the domain artifact models it. Do not add a quality commitment, hosting shape, or
@@ -94,8 +97,8 @@ vendor-neutral vocabularies — there is no undecided value:
 | `topology` | `single-unit`, `multi-unit` | `multi-unit` records an application with more than one deployable unit. |
 
 `compute: mixed` and `model: bridge` require `topology: multi-unit`. Choose the
-value the brief supports; do not invent a vendor, product detail, a
-deployment unit, or a pending decision to fill this block.
+value the brief or the repository supports; do not invent a vendor, product
+detail, a deployment unit, or a pending decision to fill this block.
 
 ## Stack
 
@@ -105,14 +108,15 @@ data), and `language-runtime` (the language and runtime it is written in).
 
 Each row records either a chosen value or `open`. `open` is a real answer, the
 way `not-load-bearing` is for dispositions, and it is the only honest answer
-when the brief leaves that concern undecided. Write `open: true` and leave the
-`choice` out; a row never carries both.
+when neither the brief nor the repository decides that concern. Write
+`open: true` and leave the `choice` out; a row never carries both.
 
-A chosen value comes from the brief. Never invent a vendor, product, or version
-the brief does not name. When the brief names only a category, such as a
-relational store, record that category or record `open`; do not narrow it to a
-product. A brief that says no account or service is fixed yet gives `open` for
-`platform`, not a vendor. A brief that names a store engine gives that choice.
+A chosen value comes from the brief or from the repository. Never invent a
+vendor, product, or version that neither one names. When the only source names a
+category, such as a relational store, record that category or record `open`; do
+not narrow it to a product. A brief that says no account or service is fixed yet,
+with none in the repository, gives `open` for `platform`, not a vendor. A named
+store engine gives that choice.
 
 The hosting block above stays as it is, and its ban on inventing a vendor or a
 pending decision still stands there. The two blocks differ on purpose: a
@@ -152,7 +156,7 @@ must be present.
   not anchors, feedback targets, or prose-inventory rows.
 - `stack` — the technology concerns. Each row carries `id`, `concern` (one of
   `platform`, `store-engine`, `language-runtime`), and exactly one of `choice`
-  (a short text taken from the brief) or `open` (set to `true` when the brief
+  (a short text taken from the brief or the repository) or `open` (set to `true` when neither
   leaves the concern undecided). Stack ids share the roadmap-wide id namespace
   but are not prose-inventory rows.
 - `dispositions` — one row per quality attribute. Each row carries `id`,
@@ -213,7 +217,7 @@ corrections. The stage gets only a few attempts. Meet all eight the first time.
    see the next section.
 8. **Every stack concern has exactly one stack row** — `platform`,
    `store-engine`, and `language-runtime`, no other concern — and each row
-   carries exactly one of a `choice` or `open: true`. A concern the brief leaves
+   carries exactly one of a `choice` or `open: true`. A concern left
    undecided is recorded as `open`, never as an invented choice.
 
 ## Decide, and say when a decision is provisional
@@ -222,7 +226,7 @@ At every option point, take a position and record it as a `decisions` row. Do
 not hedge in the prose, and do not ask a question back: nothing answers.
 
 Mark a decision `pending` when it genuinely binds downstream design and the
-brief does not settle it. Use `settled` otherwise. `pending` is never a failure
+brief and repository do not settle it. Use `settled` otherwise. `pending` is never a failure
 — it is how you ask the operator to confirm one specific call, and a run that
 finishes carrying pending decisions is a successful run.
 
@@ -273,7 +277,7 @@ stack:
   open: true
 - id: stack-store-engine
   concern: store-engine
-  choice: <the store kind the brief names>
+  choice: <the store kind the brief or the repository names>
 - id: stack-language-runtime
   concern: language-runtime
   open: true

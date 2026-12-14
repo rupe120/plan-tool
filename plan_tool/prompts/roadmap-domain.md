@@ -14,11 +14,11 @@ constraint that cannot be written. A human reads the same file, so the prose has
 ${brief}
 ```
 
-Build the domain model from that text alone. **Do not read the repository** —
-no file reads, no searches. This is a concept with no code to inspect, and a
-stage that goes looking is slower and less reproducible for nothing. Do not
-invent scope the brief does not imply: model what it describes, at the altitude
-it describes it.
+${repository_guidance}
+
+**For this stage:** model the entities, rules, and workflows the change creates,
+changes, or depends on. Do not invent scope the brief does not imply: model what
+it describes, at the altitude it describes it.
 
 ${smallest_proof_boundary_header} Model every entity, rule, workflow, and
 decision the brief's requirements need, each as simply as its requirement
@@ -120,7 +120,7 @@ At every option point, take a position and record it as a `decisions` row.
 Do not hedge in the prose, and do not ask a question back: nothing answers.
 
 Mark a decision `pending` when it genuinely binds downstream design and the
-brief does not settle it. Use `settled` otherwise. `pending` is never a
+brief and repository do not settle it. Use `settled` otherwise. `pending` is never a
 failure — it is how you ask the operator to confirm one specific call, and a
 run that finishes carrying pending decisions is a successful run.
 

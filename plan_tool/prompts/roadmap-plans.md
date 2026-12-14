@@ -37,12 +37,22 @@ ${constraints_artifact}
 ${components_artifact}
 ```
 
-Work from those four texts alone. **Do not read the repository** — no file
-reads, no searches. Do not invent scope the brief does not imply.
+${repository_guidance}
+
+**For this stage:** plan only the work still to be done. A requirement the code
+already meets gets no plan row; name it in the narrative as already met. A
+component the change leaves untouched still needs a row's `component_ids` to
+list it: put it on the plan that integrates with it, or else the closest plan, and say in that row's
+`non_goals` that its existing behavior stays as it is. A handoff the code already
+handles needs no plan, including under the handoff rule below. If the code
+already meets every requirement, give one plan that proves it, listing every
+component. If there is no application code yet, the first `ordering` entry sets
+up the runnable skeleton, with the toolchain and a test harness, that later plans
+need to verify their work. Do not invent scope the brief does not imply.
 
 ${smallest_proof_boundary_header} The plan rows collectively deliver every
-requirement the brief states, as the upstream artifacts carry it, each through
-the simplest route that meets it. When the brief states a requirement that no upstream artifact carries, give it a plan row anyway — `cross-cutting` when no component owns it — and say in the narrative that the upstream artifacts left it out. Each plan's `non_goals` must name the nearby eventual capability it
+requirement the brief states that the code does not already meet, as the
+upstream artifacts carry it, each through the simplest route that meets it. When the brief states a requirement that no upstream artifact carries, give it a plan row anyway — `cross-cutting` when no component owns it — and say in the narrative that the upstream artifacts left it out. Each plan's `non_goals` must name the nearby eventual capability it
 deliberately leaves for later. Do not add later roles, workflows, integrations,
 operating modes, or generalized mechanisms the brief does not ask for. Prefer
 several small plans, each with its own verifiable result, over one broad plan
@@ -219,7 +229,7 @@ corrections. The stage gets only a few attempts. Meet all of them the first time
 
 At every option point, take a position and record it as a `decisions` row. Mark
 a decision `pending` when it genuinely binds downstream design and the brief
-does not settle it. Use `settled` otherwise.
+and repository do not settle it. Use `settled` otherwise.
 
 ## Shape
 
