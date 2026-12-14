@@ -6689,6 +6689,17 @@ class TestSeedPromptTemplate:
         assert "Inspect the **current repository**" in text
         assert "Do not read the repository" not in text
 
+    def test_only_implemented_code_and_this_roadmaps_plans_count(self) -> None:
+        """A repository holds many plans no roadmap started, some never built."""
+        fragment = (prompts_dir() / roadmap.REPOSITORY_PROMPT_FILENAME).read_text(
+            encoding="utf-8"
+        )
+        for text in (fragment, _seed_prompt_text()):
+            assert "outside this roadmap is not a fact" in _flattened(text)
+        assert "unimplemented plans from outside this roadmap are not prerequisites" in (
+            _flattened(_seed_prompt_text())
+        )
+
     def test_seed_prompt_cites_no_repo_document(self) -> None:
         assert "FORMAT.md" not in _seed_prompt_text()
 

@@ -48,7 +48,7 @@ Write one markdown brief in your own words. It should state:
 - what has gone wrong before or must not go wrong; and
 - the calls that are still open.
 
-A roadmap starts a project from scratch or applies a large change to an existing one. All four stages and seed materialization read the current repository. For an existing project, write the brief as the change you want: the stages take what exists from the code, and the brief alone sets the requirements. Check the rows in `04-roadmap.md` against what you know is built.
+A roadmap starts a project from scratch or applies a large change to an existing one. All four stages and seed materialization read the current repository. For an existing project, write the brief as the change you want: the stages take what exists from the code, and the brief alone sets the requirements. Plans from outside the roadmap do not count as built, even when they sit in the repository. Check the rows in `04-roadmap.md` against what you know is built.
 
 For `cfp-review`, the brief described roughly 1,500 proposals and 400 reviewers, 60% of submissions arriving in the final two days, two volunteer maintainers, blind review in both directions, and an actual colleague-scoring incident. That is enough context for the later artifacts to distinguish a real trade-off from a generic checklist.
 

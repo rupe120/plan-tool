@@ -8,6 +8,12 @@ Inspect the **current repository** before you write. Make the
 implementation-facing language match the code that exists now, without broadening the accepted plan because a neighboring repository change is
 tempting.
 
+Only implemented code counts as existing. A plan, seed, or backlog entry from
+outside this roadmap is not a fact, a requirement, or a prerequisite, whatever
+its status says. If the accepted artifacts name such a plan to build on, carry it
+as an assumption. The other rows of this roadmap are reached through its
+`ordering`.
+
 ## Accepted roadmap artifacts
 
 ### `01-domain.md`
@@ -116,7 +122,9 @@ or a simulated result. Keep proof at seed level, without fixture lists,
 source-file inventories, or implementation mechanics.
 
 `Scope guardrails` comes from the plan row's `non_goals` and the settled
-decisions and constraints its components own. `Audit guardrails` and
+decisions and constraints its components own. It always includes this line, so
+that `create` and `detail` follow it:
+`- Build on implemented code and this roadmap's ordering only. Unimplemented plans from outside this roadmap are not prerequisites.` `Audit guardrails` and
 `Expected placement` come only from accepted content that states an audit
 boundary or a placement for this row; the roadmap has no field for either, so
 they are usually `None`. Write only fences those sources already imply, and add
