@@ -97,13 +97,30 @@ are shared. Ergo 1.0 ran `run --all` (no Bash in the build, as in arm 1). No `re
 
 - All 8 steps passed in plan-tool with 0 fix sessions (arm 1 needed 2, by Sonnet).
 - Hidden tests: 6/10, the same score as arm 1. Own tests pass. Same 9 files changed.
-- Build cost $4.19, against about $12 for arm 1's build and fixes. Plan and audits are not included in either figure.
+- Build cost $4.42, against $14.24 for arm 1's build and fixes. Plan and audits are not included in either figure.
 - Same misses in both arms: Ergo failed the same 4 test functions (5 parametrized cases) as Sonnet, checked by
   diffing the two failure lists. The code differs between arms (`backend.py`, `backend_config.py`, `cli/app.py`).
   Read: the plan and audits did not pin these edge cases, so two different builders missed them alike. The
   leverage for passing more hidden tests looks to be at the plan stage, not the build model.
 - Limits: one run per arm, and the builds share a plan, so they are not independent. Ergo needs the
   `myisb_IsbAdminsPS` role.
+
+### Arms 2b and 2c (Qwen and Kimi K3 build the same plan)
+
+Same setup as arm 2: arm 1's workspace at `gate 2 applied`, builder swapped, no `reconcile-code`.
+
+| Builder | Steps done | Fix sessions | Hidden tests | Build cost |
+|---|---|---|---|---|
+| Qwen3 Coder 480B | 1 of 8 | 4 (all failed) | 0/10 | $1.40 |
+| Kimi K3 | 8 of 8 | 0 | 6/10 | $10.92 |
+
+- Qwen stopped on step 2: one test (an empty command key must raise) stayed red through four fix sessions.
+- Kimi K3 failed the same 4 test functions as arms 1 and 2, checked by diffing the failure lists. Three different
+  builders, one shared set of misses, so the plan sets the ceiling here.
+- Kimi K3 cost about 2.5 times Ergo for the same score. Its list price ($3.30 / $16.50 per million tokens) is above
+  Sonnet's.
+- Limits: one run per builder, one shared plan. A Sonnet 4.6 planner (arm 3) failed twice at plan-tool's first call
+  ("response body was not valid JSON"); the cause is not diagnosed and no plan was produced. Logs: `results/replay/arm3-try1/`.
 
 ## Qwen
 

@@ -1,0 +1,232 @@
+step 1: Extend the backend config reader to support `default_backend` and per-command mod…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · 120s elapsed
+        step 1 · 135s elapsed
+        step 1 · 150s elapsed
+        step 1 · 165s elapsed
+        step 1 · 180s elapsed
+        step 1 · done in 185s (3.3 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_backend_config.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 23.4s
+step 2: Add a command-key normalization helper and the supported command-key set. Create …
+        step 2 · 15s elapsed
+        step 2 · 30s elapsed
+        step 2 · 45s elapsed
+        step 2 · 60s elapsed
+        step 2 · 75s elapsed
+        step 2 · 90s elapsed
+        step 2 · 105s elapsed
+        step 2 · 120s elapsed
+        step 2 · 135s elapsed
+        step 2 · 150s elapsed
+        step 2 · 165s elapsed
+        step 2 · 180s elapsed
+        step 2 · 195s elapsed
+        step 2 · 210s elapsed
+        step 2 · 225s elapsed
+        step 2 · 240s elapsed
+        step 2 · 255s elapsed
+        step 2 · 270s elapsed
+        step 2 · 285s elapsed
+        step 2 · done in 285s (3.3 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_backend_config.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 19.5s
+step 3: Thread the project `default_backend` and command-specific model into the backend/…
+        step 3 · 15s elapsed
+        step 3 · 30s elapsed
+        step 3 · 45s elapsed
+        step 3 · 60s elapsed
+        step 3 · 75s elapsed
+        step 3 · 90s elapsed
+        step 3 · 105s elapsed
+        step 3 · 120s elapsed
+        step 3 · 135s elapsed
+        step 3 · 150s elapsed
+        step 3 · 165s elapsed
+        step 3 · 180s elapsed
+        step 3 · 195s elapsed
+        step 3 · 210s elapsed
+        step 3 · 225s elapsed
+        step 3 · 240s elapsed
+        step 3 · 255s elapsed
+        step 3 · 270s elapsed
+        step 3 · 285s elapsed
+        step 3 · 300s elapsed
+        step 3 · 315s elapsed
+        step 3 · 330s elapsed
+        step 3 · 345s elapsed
+        step 3 · 360s elapsed
+        step 3 · 375s elapsed
+        step 3 · done in 383s (5.4 KB response)
+[test-authoring gate] passed: 2 test file(s) touched (tests/cli/test_app.py, tests/test_backend.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 16.3s
+step 4: Preserve rate-limit fallback isolation: the fallback backend selects its own per-…
+        step 4 · 15s elapsed
+        step 4 · 30s elapsed
+        step 4 · 45s elapsed
+        step 4 · 60s elapsed
+        step 4 · 75s elapsed
+        step 4 · 90s elapsed
+        step 4 · 105s elapsed
+        step 4 · 120s elapsed
+        step 4 · 135s elapsed
+        step 4 · 150s elapsed
+        step 4 · 165s elapsed
+        step 4 · 180s elapsed
+        step 4 · 195s elapsed
+        step 4 · 210s elapsed
+        step 4 · 225s elapsed
+        step 4 · 240s elapsed
+        step 4 · 255s elapsed
+        step 4 · 270s elapsed
+        step 4 · 285s elapsed
+        step 4 · 300s elapsed
+        step 4 · done in 302s (5.2 KB response)
+[test-authoring gate] passed: 2 test file(s) touched (tests/test_backend.py, tests/test_launcher.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 26.9s
+step 5: Add CLI integration tests verifying the end-to-end proof: a project file selects …
+        step 5 · 15s elapsed
+        step 5 · 30s elapsed
+        step 5 · 45s elapsed
+        step 5 · 60s elapsed
+        step 5 · 75s elapsed
+        step 5 · 90s elapsed
+        step 5 · 105s elapsed
+        step 5 · 120s elapsed
+        step 5 · 135s elapsed
+        step 5 · 150s elapsed
+        step 5 · 165s elapsed
+        step 5 · 180s elapsed
+        step 5 · 195s elapsed
+        step 5 · 210s elapsed
+        step 5 · 225s elapsed
+        step 5 · 240s elapsed
+        step 5 · 255s elapsed
+        step 5 · 270s elapsed
+        step 5 · 285s elapsed
+        step 5 · 300s elapsed
+        step 5 · 315s elapsed
+        step 5 · 330s elapsed
+        step 5 · 345s elapsed
+        step 5 · 360s elapsed
+        step 5 · 375s elapsed
+        step 5 · 390s elapsed
+        step 5 · 405s elapsed
+        step 5 · 420s elapsed
+        step 5 · 435s elapsed
+        step 5 · 450s elapsed
+        step 5 · done in 463s (3.8 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/cli/test_app.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 16.4s
+step 6: Update the three bundled skill routers (`integrations/claude/SKILL.md`, `integrat…
+        step 6 · 15s elapsed
+        step 6 · 30s elapsed
+        step 6 · 45s elapsed
+        step 6 · 60s elapsed
+        step 6 · 75s elapsed
+        step 6 · 90s elapsed
+        step 6 · 105s elapsed
+        step 6 · 120s elapsed
+        step 6 · 135s elapsed
+        step 6 · 150s elapsed
+        step 6 · 165s elapsed
+        step 6 · 180s elapsed
+        step 6 · 195s elapsed
+        step 6 · 210s elapsed
+        step 6 · 225s elapsed
+        step 6 · 240s elapsed
+        step 6 · 255s elapsed
+        step 6 · 270s elapsed
+        step 6 · 285s elapsed
+        step 6 · 300s elapsed
+        step 6 · 315s elapsed
+        step 6 · 330s elapsed
+        step 6 · done in 337s (5.3 KB response)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 14.5s
+step 7: Update operator documentation in `docs/BACKENDS.md` with configuration examples a…
+        step 7 · 15s elapsed
+        step 7 · 30s elapsed
+        step 7 · 45s elapsed
+        step 7 · 60s elapsed
+        step 7 · 75s elapsed
+        step 7 · 90s elapsed
+        step 7 · 105s elapsed
+        step 7 · 120s elapsed
+        step 7 · 135s elapsed
+        step 7 · 150s elapsed
+        step 7 · 165s elapsed
+        step 7 · 180s elapsed
+        step 7 · 195s elapsed
+        step 7 · 210s elapsed
+        step 7 · 225s elapsed
+        step 7 · 240s elapsed
+        step 7 · 255s elapsed
+        step 7 · 270s elapsed
+        step 7 · 285s elapsed
+        step 7 · 300s elapsed
+        step 7 · 315s elapsed
+        step 7 · 330s elapsed
+        step 7 · 345s elapsed
+        step 7 · 360s elapsed
+        step 7 · 375s elapsed
+        step 7 · 390s elapsed
+        step 7 · 405s elapsed
+        step 7 · 420s elapsed
+        step 7 · 435s elapsed
+        step 7 · 450s elapsed
+        step 7 · 465s elapsed
+        step 7 · 480s elapsed
+        step 7 · 495s elapsed
+        step 7 · 510s elapsed
+        step 7 · 525s elapsed
+        step 7 · 540s elapsed
+        step 7 · 555s elapsed
+        step 7 · 570s elapsed
+        step 7 · 585s elapsed
+        step 7 · 600s elapsed
+        step 7 · done in 611s (4.7 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/cli/package_surface_help.golden.txt)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 14.6s
+step 8: Reconcile BACKLOG.md entry #254 and update the design doc scope. In `BACKLOG.md`,…
+        step 8 · 15s elapsed
+        step 8 · 30s elapsed
+        step 8 · 45s elapsed
+        step 8 · 60s elapsed
+        step 8 · 75s elapsed
+        step 8 · 90s elapsed
+        step 8 · 105s elapsed
+        step 8 · 120s elapsed
+        step 8 · 135s elapsed
+        step 8 · done in 136s (4.8 KB response)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 13.7s
+step 1 done. Advanced to step 2.
+step 2 done. Advanced to step 3.
+step 3 done. Advanced to step 4.
+step 4 done. Advanced to step 5.
+step 5 done. Advanced to step 6.
+step 6 done. Advanced to step 7.
+step 7 done. Advanced to step 8.
+step 8 done. No next runnable step.
+sweep complete: 8 step(s) advanced. No further runnable steps.
