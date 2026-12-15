@@ -1,0 +1,5 @@
+Graceful stop request path: /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-6btdxxvi/w/.plan-tool/stop
+Assessing file-backed source split
+        Assessing file-backed source split · 15s elapsed
+        Assessing file-backed source split · FAILED in 17s: direct source split assessment failed: response body was not valid JSON: Expecting value: line 1 column 1 (char 0)
+error: route: refused — file-backed source: direct source split assessment is invalid; no plan was written: response body was not valid JSON: Expecting value: line 1 column 1 (char 0)
