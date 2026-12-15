@@ -1,0 +1,53 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..3056832 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -957,16 +957,19 @@ def _caller_outside_shell() -> str:
+     """``file.py:lineno`` of the nearest frame outside this module.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+-    is too weak (most unsinked callers never pass one). Only runs on the
+-    once-per-process warn path, so the stack walk costs nothing in steady
+-    state; best-effort, since a diagnostic must never perturb the call.
++    is too weak (most unsinked callers never pass one). Skips known transport
++    frames (shell.py, rate_limit_loop.py) so the caller can find the actual
++    originating code. Only runs on the once-per-process warn path, so the
++    stack walk costs nothing in steady state; best-effort, since a diagnostic
++    must never perturb the call.
+     """
+     try:
+         import traceback
+ 
+         here = __file__
++        _SKIP_FILENAMES = ("shell.py", "rate_limit_loop.py")
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if not any(frame.filename.endswith(s) for s in _SKIP_FILENAMES):
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..def49b1 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,20 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_rate_limit_loop_frame_is_skipped(self) -> None:
++        # Build a fake intermediate frame whose filename looks like rate_limit_loop.py.
++        def via_loop():
++            return shell._caller_outside_shell()
++
++        # Rebind the code object's filename to look like rate_limit_loop.py.
++        fake_code = via_loop.__code__.replace(co_filename="/path/to/rate_limit_loop.py")
++        via_loop.__code__ = fake_code
++
++        result = via_loop()
++        # The result should name test_shell.py (the actual test file), 
++        # not rate_limit_loop.py
++        assert result.startswith("test_shell.py:")
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

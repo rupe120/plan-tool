@@ -1,0 +1,22 @@
+Good — step 7 is now `change_type: feature`. Now let me triage all findings formally and determine which to reject.
+
+**Rejected findings analysis:**
+
+**`data-contract-input-plan-tool-backend-config-py:commandoverride`** (in steps 02, 05, 06, 08): `CommandOverride` is a symbol that step 1 will *create*. It doesn't exist at HEAD because the plan hasn't been implemented yet. Steps 2, 5, 6, 8 reference it in their `## Input` sections as the inter-step dependency they consume. These are correct forward-references describing what the previous step delivers; removing them would destroy the inter-step dependency documentation.
+
+**`data-contract-input-plan-tool-backend-config-py:backendoverride-commands`** (in steps 05, 06): Same situation — `BackendOverride.commands` is added by step 1.
+
+**`data-contract-input-plan-tool-backend-config-py:load-project-backend-default`** (in steps 07, 08): `load_project_backend_default` is added by step 1; correct forward-reference.
+
+**`data-contract-input-plan-tool-backend-config-py:commandoverride-model`** (in step 07): `CommandOverride.model` is added by step 1; correct forward-reference.
+
+**`data-contract-input-tests-cli-test-app-py:testprojectbackendandmodelselectionendtoend`** (in step 08): `TestProjectBackendAndModelSelectionEndToEnd` is added by step 5; step 8's Input section correctly depends on that test class passing. Forward-reference.
+
+**`step1-granularity-merge-2ca8604e`** (INFO advisory): Steps 1 and 2 touch the same files. The plan deliberately splits them (step 1: parsing, step 2: normalization/validation) with step 2 depending on step 1. The advisory says they *could* be merged — but this is purely advisory and the plan author made a deliberate split. This is an INFO advisory, not blocking.
+
+APPLIED: step5-scenario1-argv-assertion-mismatch, data-contract-input-launcher-py, data-contract-input-shell-py, step7-test-strategy-e70314d6
+
+REJECTED: data-contract-input-plan-tool-backend-config-py:commandoverride (steps 02, 05, 06, 08) — `CommandOverride` is a symbol that step 1 creates; these `## Input` references are correct forward-dependencies on a prior step, not stale references to HEAD. data-contract-input-plan-tool-backend-config-py:backendoverride-commands (steps 05, 06) — `BackendOverride.commands` is added by step 1; same reason. data-contract-input-plan-tool-backend-config-py:load-project-backend-default (steps 07, 08) — `load_project_backend_default` is added by step 1; same reason. data-contract-input-plan-tool-backend-config-py:commandoverride-model (step 07) — `CommandOverride.model` is added by step 1; same reason. data-contract-input-tests-cli-test-app-py:testprojectbackendandmodelselectionendtoend (step 08) — `TestProjectBackendAndModelSelectionEndToEnd` is added by step 5; step 8's Input correctly declares this as a step-5 deliverable it depends on. step1-granularity-merge-2ca8604e — INFO advisory only; the deliberate step 1/2 split (parse vs. validate) is an intentional design boundary the plan author chose.
+
+APPLIED: step5-scenario1-argv-assertion-mismatch, data-contract-input-launcher-py, data-contract-input-shell-py, step7-test-strategy-e70314d6
+REJECTED: data-contract-input-plan-tool-backend-config-py:commandoverride (all occurrences in steps 02/05/06/08) — `CommandOverride` is created by step 1; `## Input` references in later steps are correct forward-dependencies on a prior step, not stale HEAD anchors; data-contract-input-plan-tool-backend-config-py:backendoverride-commands (steps 05/06) — `BackendOverride.commands` is created by step 1, same reason; data-contract-input-plan-tool-backend-config-py:load-project-backend-default (steps 07/08) — `load_project_backend_default` is created by step 1, same reason; data-contract-input-plan-tool-backend-config-py:commandoverride-model (step 07) — `CommandOverride.model` is created by step 1, same reason; data-contract-input-tests-cli-test-app-py:testprojectbackendandmodelselectionendtoend (step 08) — class is added by step 5 and step 8 correctly lists it as a prerequisite dependency; step1-granularity-merge-2ca8604e — INFO advisory only; the step 1/2 split between parsing and key-validation is an intentional design boundary

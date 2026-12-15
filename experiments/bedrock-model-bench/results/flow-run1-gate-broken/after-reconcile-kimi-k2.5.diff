@@ -1,0 +1,58 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..2cedb23 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -954,19 +954,20 @@ _warned_no_sink = False
+ 
+ 
+ def _caller_outside_shell() -> str:
+-    """``file.py:lineno`` of the nearest frame outside this module.
++    """``file.py:lineno`` of the nearest frame outside the invoke stack.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+-    is too weak (most unsinked callers never pass one). Only runs on the
+-    once-per-process warn path, so the stack walk costs nothing in steady
+-    state; best-effort, since a diagnostic must never perturb the call.
++    is too weak (most unsinked callers never pass one). Skips frames from this
++    module and the retry/transport layer (e.g. ``rate_limit_loop.py``).
++    Only runs on the once-per-process warn path, so the stack walk costs nothing
++    in steady state; best-effort, since a diagnostic must never perturb the call.
+     """
+     try:
+         import traceback
+ 
+-        here = __file__
++        skip = {"shell.py", "rate_limit_loop.py"}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if Path(frame.filename).name not in skip:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..e6749f1 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,22 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(self) -> None:
++        """When the call stack includes a rate_limit_loop.py frame, the
++        caller outside shell is still identified as the test file."""
++        # Dynamically compile a function whose recorded filename is
++        # "rate_limit_loop.py" so the stack walker must skip it.
++        code = compile(
++            "def _via_loop(fn): return fn()",
++            "rate_limit_loop.py",
++            "exec",
++        )
++        ns: dict = {}
++        exec(code, ns)
++        result = ns["_via_loop"](shell._caller_outside_shell)
++        # The caller should be identified as this test file, not rate_limit_loop.py.
++        assert result.startswith("test_shell.py:"), f"expected test_shell.py, got {result}"
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

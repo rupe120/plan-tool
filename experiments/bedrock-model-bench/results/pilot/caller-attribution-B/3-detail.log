@@ -1,0 +1,15 @@
+step 1: Widen the skip set in `_caller_outside_shell` so the stack walk skips `rate_limit…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · done in 51s (10.4 KB response)
+
+────────────────────────────────────────────────────────────
+  plan-tool detail · caller-attribution
+  wrote 1 detail file(s):
+     1. docs/implementation-plans/plan-details/caller-attribution/01-widen-skip-set-caller-outside-shell-so.md
+────────────────────────────────────────────────────────────
+
+Next steps:
+  plan-tool completeness-audit caller-attribution --iterate   # no current qualified audit result exists; run a fresh audit
+  plan-tool reconcile-plan caller-attribution                 # re-audit the new detail files against the current code

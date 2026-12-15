@@ -1,0 +1,14 @@
+kimi-k3 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k3 caller-attribution 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k3 self-reference 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k3 report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k3 caller-attribution 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k3 self-reference 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k3 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k3 report-deduplication 1 fail {'independent': True, 'project_tests': False, 'in_scope': True} $2.722
+kimi-k3 caller-attribution 2 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $0.788
+kimi-k3 self-reference 2 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $1.442
+kimi-k3 report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $2.153
+kimi-k3 caller-attribution 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k3 self-reference 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k3 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000

@@ -1,0 +1,70 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..c7358af 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -957,7 +957,8 @@ def _caller_outside_shell() -> str:
+     """``file.py:lineno`` of the nearest frame outside this module.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+-    is too weak (most unsinked callers never pass one). Only runs on the
++    is too weak (most unsinked callers never pass one). Skips known transport
++    frames like ``rate_limit_loop.py``. Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
+     """
+@@ -966,7 +967,7 @@ def _caller_outside_shell() -> str:
+ 
+         here = __file__
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename != here and not frame.filename.endswith("rate_limit_loop.py"):
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..7c04ee0 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,42 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(self) -> None:
++        # Create a wrapper function that simulates being called from rate_limit_loop.py
++        def wrapper_calling_inner():
++            # Patch the code object to make it appear as if it's from rate_limit_loop.py
++            def inner_caller():
++                return shell._caller_outside_shell()
++            
++            # Get the current code object and create a new one with modified filename
++            import types
++            original_code = inner_caller.__code__
++            modified_code = types.CodeType(
++                original_code.co_argcount,
++                original_code.co_posonlyargcount,
++                original_code.co_kwonlyargcount,
++                original_code.co_nlocals,
++                original_code.co_stacksize,
++                original_code.co_flags,
++                original_code.co_code,
++                original_code.co_consts,
++                original_code.co_names,
++                original_code.co_varnames,
++                "rate_limit_loop.py",  # Modified filename
++                original_code.co_name,
++                original_code.co_firstlineno,
++                original_code.co_lnotab,
++                original_code.co_freevars,
++                original_code.co_cellvars
++            )
++            inner_caller.__code__ = modified_code
++            return inner_caller()
++
++        # Call through the wrapper and assert the result skips rate_limit_loop.py
++        result = wrapper_calling_inner()
++        assert not result.startswith("rate_limit_loop.py:")
++        assert result.startswith("test_shell.py:")
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

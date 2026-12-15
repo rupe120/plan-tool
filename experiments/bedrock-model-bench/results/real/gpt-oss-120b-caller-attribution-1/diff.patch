@@ -1,0 +1,67 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..ae7a3bf 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,14 +960,26 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    The original implementation returned the first frame whose filename
++    differed from this module, which mistakenly reported frames inside the
++    ``rate_limit_loop`` retry wrapper. Those frames are not the true caller of
++    the unsinked Claude call and confuse developers. This version skips
++    frames belonging to ``rate_limit_loop.py`` (and any future retry/transport
++    wrappers) so that the warning points at the actual external call site.
+     """
+     try:
+         import traceback
+ 
+         here = __file__
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            # Skip frames from this module itself.
++            if frame.filename == here:
++                continue
++            # Skip known retry-loop helper modules that wrap the call.
++            if Path(frame.filename).name == "rate_limit_loop.py":
++                continue
++            return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..097514f 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,29 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_unsinked_warning_skips_rate_limit_loop_frame(self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
++        # Reset the one-shot guard so a warning will be emitted.
++        monkeypatch.setattr(shell, "_warned_no_sink", False)
++        # Ensure the CLI binary is considered present.
++        monkeypatch.setattr(shell.shutil, "which", lambda _n: "/usr/bin/claude")
++        # Stub out the subprocess call used by the rate‑limit loop.
++        monkeypatch.setattr(
++            backend_runner.subprocess,
++            "Popen",
++            _fake_popen_factory(stdout="ok", returncode=0),
++        )
++        # Invoke a claude call without installing a sink; this goes through
++        # ``run_with_rate_limit_recovery`` which adds a ``rate_limit_loop``
++        # frame to the stack. The warning should report the test file, not the
++        # loop implementation.
++        rc, out = shell.claude_invoke("hello")
++        assert (rc, out) == (0, "ok")
++        err = capsys.readouterr().err
++        assert "no run-log sink installed" in err
++        # The warning should reference this test file, not the retry loop.
++        assert "test_shell.py:" in err
++        assert "rate_limit_loop.py:" not in err
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

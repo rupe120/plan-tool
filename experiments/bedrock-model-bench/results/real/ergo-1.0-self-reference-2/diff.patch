@@ -1,0 +1,136 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..514c147 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2538,7 +2538,11 @@ def _same_batch_added_endpoint_identity(
+     operations: tuple[CandidateDeltaOperation, ...],
+     candidate_rows: Mapping[str, tuple[tuple[str, str, str], ...]],
+ ) -> tuple[str, str, str] | None:
+-    """Return an exact added endpoint that matches this relation's typed target."""
++    """Return an exact added endpoint that matches this relation's typed target.
++
++    A distinct add must supply the endpoint. A true self-reference is the one
++    exception: when no distinct add matches, the owner's own exact typed
++    addition may supply it."""
+     expected = _RELATION_ENDPOINT_IDENTITIES.get(relation.kind)
+     identities = (
+         tuple(
+@@ -2548,17 +2552,28 @@ def _same_batch_added_endpoint_identity(
+         if expected is not None
+         else candidate_rows.get(relation.endpoint_id, ())
+     )
+-    exact_additions = tuple(
+-        identity
+-        for identity in identities
+-        if any(
+-            isinstance(operation, CandidateAddRow)
+-            and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
+-            for operation in operations
++    owner_key = (relation.owner_artifact_key, relation.owner_id)
++
++    def matching_additions(*, owner_operation: bool) -> tuple[tuple[str, str, str], ...]:
++        return tuple(
++            identity
++            for identity in identities
++            if any(
++                isinstance(operation, CandidateAddRow)
++                and (operation.artifact_key, type(operation.row).__name__, operation.row.id)
++                == identity
++                and (
++                    (operation.artifact_key, operation.row.id) == owner_key
++                    if owner_operation
++                    else (operation.artifact_key, operation.row.id) != owner_key
++                )
++                for operation in operations
++            )
+         )
+-    )
++
++    exact_additions = matching_additions(owner_operation=False)
++    if not exact_additions and relation.owner_id == relation.endpoint_id:
++        exact_additions = matching_additions(owner_operation=True)
+     if len(exact_additions) != 1:
+         return None
+     identity = exact_additions[0]
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..1f10fca 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2815,6 +2815,75 @@ def test_batch_candidate_mutually_citing_added_entities_are_anchored_by_one_reac
+     assert result.batch_candidate is not None
+ 
+ 
++def test_batch_candidate_added_entity_can_reference_itself_when_it_has_a_reached_anchor(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """The owner's own exact added row can supply a self-reference endpoint."""
++    result = _materialize_batch(
++        [
++            _add_entity(
++                "entity-tree-node",
++                [{"name": "parent", "type": "reference", "entity_id": "entity-tree-node"}],
++                "review-order",
++            ),
++            _order_owned_by("entity-tree-node", "review-order"),
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++    assert any(
++        diff.relation.owner_id == "entity-tree-node"
++        and diff.relation.endpoint_id == "entity-tree-node"
++        for diff in result.batch_candidate.predecessor_diff.added_relations
++    )
++
++
++def test_batch_candidate_self_reference_does_not_anchor_its_own_added_row(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-reference is a real endpoint, but a lone self-loop reaches no predecessor."""
++    result = _materialize_batch(
++        [
++            _add_entity(
++                "entity-loop",
++                [{"name": "parent", "type": "reference", "entity_id": "entity-loop"}],
++                "review-order",
++            )
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++    assert "requires a reached context anchor" in result.refusal.detail
++
++
++def test_batch_candidate_self_id_relation_still_requires_the_typed_endpoint(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """Matching the owner id is not enough when the relation's target type differs."""
++    result = _materialize_batch(
++        [
++            {
++                "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                "row_type": "business_rules",
++                "row": {
++                    "id": "rule-self", "statement": "Govern itself.",
++                    "entity_ids": ["rule-self"],
++                },
++                "prose_amendment": {"row_id": "rule-self", "fragment": "Describe rule-self."},
++            }
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++    assert "names no entity row it may cite" in result.refusal.detail
++
++
+ def test_incoming_relation_from_a_full_but_unreached_owner_does_not_anchor_an_added_entity() -> None:
+     """Full membership authorizes the edit, not the anchor: only a reached owner grounds an addition."""
+     predecessor = _resolved()

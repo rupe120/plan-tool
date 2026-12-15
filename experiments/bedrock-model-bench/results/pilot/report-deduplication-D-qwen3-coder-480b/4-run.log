@@ -1,0 +1,61 @@
+step 1: In `build_report_md`, when embedding the grouped report markdown under `## Full g…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · 120s elapsed
+        step 1 · 135s elapsed
+        step 1 · 150s elapsed
+        step 1 · 165s elapsed
+        step 1 · 180s elapsed
+        step 1 · 195s elapsed
+        step 1 · 210s elapsed
+        step 1 · 225s elapsed
+        step 1 · done in 229s (2.1 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_completeness_report.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] FAILED in 2.6s (rc=1)
+command: uv run pytest tests/ -q -n auto
+tail:
+ng
+>       correctness_rec = _rec("dup-finding", "plan-correctness", "high", body="body dup")
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_completeness_report.py:919: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+rec_id = 'dup-finding', source = 'plan-correctness', severity = 'high'
+kw = {'body': 'body dup', 'step_id': None}
+
+    def _rec(rec_id: str, source: str, severity: str = "medium", **kw):
+        kw.setdefault("step_id", None)
+>       return Recommendation(
+            id=rec_id, source=source, severity=severity,
+            title=f"title {rec_id}", body=f"body {rec_id}", **kw,
+        )
+E       TypeError: plan_tool.review.Recommendation() got multiple values for keyword argument 'body'
+
+tests/test_completeness_report.py:54: TypeError
+=============================== warnings summary ===============================
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_completeness_report.py::test_embedded_grouped_report_strips_correctness_block_when_correctness_nonempty
+1 failed, 417 passed, 22 warnings in 2.17s
+
+
+ERROR: step 1 not advanced. Fix the regression and re-run; after a hand fix is committed, `plan-tool run 2-report-deduplication --step 1 --accept` certifies it without a backend call.
+step 1 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.

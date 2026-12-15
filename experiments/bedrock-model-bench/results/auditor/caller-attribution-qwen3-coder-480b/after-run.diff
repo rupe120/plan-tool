@@ -1,0 +1,96 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..4cdee3f 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -82,6 +82,7 @@ import re
+ import shutil
+ import sys
+ import time
++from pathlib import Path
+ from dataclasses import dataclass
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Callable, Optional
+@@ -964,9 +965,9 @@ def _caller_outside_shell() -> str:
+     try:
+         import traceback
+ 
+-        here = __file__
++        here = {str(__file__), str(Path(__file__).parent / "rate_limit_loop.py")}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename not in here:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..43e029b 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,67 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frames(self) -> None:
++        """Verify _caller_outside_shell implementation includes rate_limit_loop.py in skip set."""
++        # Check that the function creates a set with both shell.py and rate_limit_loop.py
++        import inspect
++        from pathlib import Path
++        
++        # Get the source code of the function
++        source_lines = inspect.getsource(shell._caller_outside_shell).split('\n')
++        
++        # Look for the skip set creation line
++        skip_set_line = None
++        for line in source_lines:
++            if 'here = {' in line and '__file__' in line and 'rate_limit_loop.py' in line:
++                skip_set_line = line.strip()
++                break
++                
++        assert skip_set_line is not None, "Expected to find skip set creation with both files"
++        assert 'rate_limit_loop.py' in skip_set_line, "Skip set should include rate_limit_loop.py"
++        assert '__file__' in skip_set_line, "Skip set should include shell.py (__file__)"
++        
++        # Test that the basic functionality still works
++        result = shell._caller_outside_shell()
++        assert result.startswith("test_shell.py:")
++
++    def test_warning_through_rate_limit_loop_frame_names_test_file(
++        self, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """Test that warnings routed through a rate_limit_loop frame attribute to test file, not rate_limit_loop.py.
++        
++        This test simulates the real stack shape where a call goes 
++        test → rate_limit_loop frame → shell._emit_call_end, and verifies
++        that the warning correctly identifies test_shell.py as the caller,
++        not rate_limit_loop.py.
++        """
++        import types
++        from pathlib import Path
++        
++        # Create a helper function that simulates calling _emit_call_end
++        # from within a rate_limit_loop frame
++        def _simulate_loop_frame():
++            self._emit()
++        
++        # Get the path to rate_limit_loop.py
++        import plan_tool.rate_limit_loop
++        loop_path = str(Path(plan_tool.rate_limit_loop.__file__).resolve())
++        
++        # Modify the helper function's code object to have the rate_limit_loop.py filename
++        # This creates a frame with the right filename when the function is called
++        patched_code = _simulate_loop_frame.__code__.replace(co_filename=loop_path)
++        _simulate_loop_frame.__code__ = patched_code
++        
++        # Call the function, which will trigger the warning with our simulated stack
++        _simulate_loop_frame()
++        
++        # Capture stderr and verify the warning attributes the call to test_shell.py,
++        # not rate_limit_loop.py
++        err = capsys.readouterr().err
++        assert "test_shell.py:" in err, f"Expected test_shell.py in warning, got: {err}"
++        assert "rate_limit_loop.py:" not in err, f"Should not mention rate_limit_loop.py in warning, got: {err}"
++        assert "no run-log sink installed" in err, f"Warning should contain standard text, got: {err}"
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

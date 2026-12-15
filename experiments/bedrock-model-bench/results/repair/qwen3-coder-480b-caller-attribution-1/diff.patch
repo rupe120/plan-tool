@@ -1,0 +1,146 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..a5dd11e 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -965,9 +965,12 @@ def _caller_outside_shell() -> str:
+         import traceback
+ 
+         here = __file__
++        # Skip frames from retry/transport modules to find the actual caller
++        skip_module_names = {"rate_limit_loop.py", "backend_runner.py"}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            filename = Path(frame.filename).name
++            if frame.filename != here and filename not in skip_module_names:
++                return f"{filename}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..280dfe8 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,122 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_transport_frames_when_present(self) -> None:
++        """Test that _caller_outside_shell skips transport frames even in direct calls.
++        
++        This verifies that even in simple direct calls (where rate_limit_loop/backend_runner 
++        aren't actually present), the skip logic still correctly ignores these filenames.
++        This provides base coverage that our skip logic doesn't break normal operations.
++        """
++        # In normal conditions (direct call from test), the caller is test_shell.py
++        result = shell._caller_outside_shell()
++        assert result.startswith("test_shell.py:")
++        # Verify it doesn't return transport module names
++        assert "rate_limit_loop.py" not in result
++        assert "backend_runner.py" not in result
++
++    def test_caller_lookup_exact_filename_matching_only(self, monkeypatch: pytest.MonkeyPatch) -> None:
++        """Test that skip logic only matches exact filenames, not partial matches.
++        
++        Ensures that files like 'my_rate_limit_loop.py' are NOT skipped, only exact matches to 
++        'rate_limit_loop.py' and 'backend_runner.py'.
++        """
++        import traceback
++        from types import SimpleNamespace
++        
++        # Test that only exact matches are skipped, not similar names
++        here = shell.__file__
++        mock_frames = [
++            # Outermost frame: a file with similar name that should NOT be skipped
++            SimpleNamespace(filename="/path/to/my_rate_limit_loop.py", lineno=50),
++            # Frame in shell.py (this would be skipped)
++            SimpleNamespace(filename=here, lineno=800),
++            # Current frame inside _caller_outside_shell (gets sliced off)
++            SimpleNamespace(filename=here, lineno=999),
++        ]
++        
++        def mock_extract_stack():
++            return mock_frames
++            
++        monkeypatch.setattr(traceback, "extract_stack", mock_extract_stack)
++        
++        result = shell._caller_outside_shell()
++        # Should return my_rate_limit_loop.py:50 since it's not an exact match to skip list
++        assert result == "my_rate_limit_loop.py:50"
++
++    def test_caller_lookup_skips_retry_wrapper_and_finds_actual_caller(self, monkeypatch: pytest.MonkeyPatch) -> None:
++        """Test that a call routed through the loop names its caller, not the retry loop.
++        
++        When a call goes through rate_limit_loop.py, the function should skip that frame and
++        identify the actual caller in the warning message.
++        """
++        import traceback
++        from types import SimpleNamespace
++        
++        # Mock a stack trace that includes rate_limit_loop.py between the caller and shell.py
++        # Stack from outermost to innermost (as returned by traceback.extract_stack):
++        # [0] outermost: actual_caller.py (what we want to return)
++        # [1] rate_limit_loop.py (the retry wrapper we want to skip)
++        # [2] shell.py (this module - this would be skipped)
++        # [3] current frame (_caller_outside_shell) - this gets sliced off by [:-1]
++        
++        here = shell.__file__
++        mock_frames = [
++            # Outermost frame: actual caller that should be identified
++            SimpleNamespace(filename="/path/to/actual_caller.py", lineno=42),
++            # Frame in rate_limit_loop.py (should be skipped)
++            SimpleNamespace(filename="/path/to/rate_limit_loop.py", lineno=150),
++            # Frame in shell.py (this would be skipped)
++            SimpleNamespace(filename=here, lineno=800),
++            # Current frame inside _caller_outside_shell (gets sliced off)
++            SimpleNamespace(filename=here, lineno=999),
++        ]
++        
++        def mock_extract_stack():
++            return mock_frames
++            
++        monkeypatch.setattr(traceback, "extract_stack", mock_extract_stack)
++        
++        result = shell._caller_outside_shell()
++        # Should return actual_caller.py:42, having skipped both shell.py and rate_limit_loop.py
++        assert result == "actual_caller.py:42"
++
++    def test_caller_lookup_skips_backend_runner_and_finds_actual_caller(self, monkeypatch: pytest.MonkeyPatch) -> None:
++        """Test that a call routed through backend_runner names its caller, not the runner.
++        
++        Similar to the rate_limit_loop test, but for backend_runner.py frames.
++        """
++        import traceback
++        from types import SimpleNamespace
++        
++        # Mock a stack trace that includes backend_runner.py between the caller and shell.py
++        # Stack from outermost to innermost (as returned by traceback.extract_stack):
++        # [0] outermost: another_caller.py (what we want to return)
++        # [1] backend_runner.py (the runner we want to skip)
++        # [2] shell.py (this module - this would be skipped)
++        # [3] current frame (_caller_outside_shell) - this gets sliced off by [:-1]
++        
++        here = shell.__file__
++        mock_frames = [
++            # Outermost frame: actual caller that should be identified
++            SimpleNamespace(filename="/path/to/another_caller.py", lineno=33),
++            # Frame in backend_runner.py (should be skipped)
++            SimpleNamespace(filename="/path/to/backend_runner.py", lineno=200),
++            # Frame in shell.py (this would be skipped)
++            SimpleNamespace(filename=here, lineno=800),
++            # Current frame inside _caller_outside_shell (gets sliced off)
++            SimpleNamespace(filename=here, lineno=999),
++        ]
++        
++        def mock_extract_stack():
++            return mock_frames
++            
++        monkeypatch.setattr(traceback, "extract_stack", mock_extract_stack)
++        
++        result = shell._caller_outside_shell()
++        # Should return another_caller.py:33, having skipped both shell.py and backend_runner.py
++        assert result == "another_caller.py:33"
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

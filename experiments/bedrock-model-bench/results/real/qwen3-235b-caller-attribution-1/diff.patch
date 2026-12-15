@@ -1,0 +1,40 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..861a30b 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -629,6 +629,7 @@ def claude_invoke_outcome(
+     def _next_attempt() -> int:
+         return _attempt_cell["value"] + 1
+ 
++    _run_once_phase = phase
+     # Built once (not per attempt) from whatever writer is bound when this
+     # call starts — the runner's own ``phase``/``attempt`` kwargs (passed
+     # per attempt below) are what make the resulting events attempt-correct,
+@@ -644,6 +645,9 @@ def claude_invoke_outcome(
+     # no telemetry. See docs/how-to/pipeline/run.md for the seam-by-seam contract.
+     def _run_once_seam(attempt_number: int):
+         _attempt_cell["value"] = attempt_number
++        _run_once_phase = phase
++        _run_once_phase = phase
++        _run_once_phase = phase  # Preserve the original `phase` passed to `claude_invoke` across retries
+         backend = get_active_backend()
+         prompt_bytes = backend.batch_transport(prompt).prompt_bytes
+         started = time.monotonic()
+@@ -778,7 +782,7 @@ def claude_invoke_outcome(
+                     writer=get_active_run_logger,
+                     next_attempt=_next_attempt,
+                     backend_name=lambda: get_active_backend().name,
+-                    phase=phase,
++                    phase=_run_once_phase,
+                 ),
+                 prompt_lock=RATE_LIMIT_PROMPT_LOCK,
+                 current_backend_name=lambda: get_active_backend().name,
+@@ -795,7 +799,7 @@ def claude_invoke_outcome(
+                     writer=get_active_run_logger,
+                     next_attempt=_next_attempt,
+                     backend_name=lambda: get_active_backend().name,
+-                    phase=phase,
++                    phase=_run_once_phase,
+                 ),
+                 clock=_clock,
+                 on_nonsuccess=_on_nonsuccess_seam,

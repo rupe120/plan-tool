@@ -1,0 +1,17 @@
+{
+ "independent": true,
+ "project_tests": true,
+ "in_scope": true,
+ "changed": [
+  "plan_tool/cli/completeness_phases.py",
+  "plan_tool/completeness_report.py"
+ ],
+ "independent_output": "{\"task\": \"report-deduplication\", \"checks\": {\"complete_report_correctness_once\": true, \"standalone_correctness_retained\": true, \"advisory_retained\": true, \"correctness_anchor_retained\": true}}\n",
+ "tests_output": "636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n416 passed, 2 warnings in 1.20s\n",
+ "model": "claude-sonnet-4.6",
+ "task": "report-deduplication",
+ "trial": 2,
+ "cost": 3.096191,
+ "error": "error: input token limit for one invocation reached",
+ "passed": false
+}

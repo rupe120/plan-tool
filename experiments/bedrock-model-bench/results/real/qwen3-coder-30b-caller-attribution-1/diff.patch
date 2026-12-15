@@ -1,0 +1,55 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..384418e 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,14 +960,31 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++    
++    Skips internal infrastructure frames that are part of the retry loop to 
++    preserve actual call stack attribution.
+     """
+     try:
+         import traceback
+ 
+         here = __file__
+-        for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++        # Walk stack looking for frames that aren't from this module or retry infrastructure
++        for frame_info in reversed(traceback.extract_stack()[:-1]):
++            filename = frame_info.filename
++            function_name = frame_info.name
++            
++            # Skip frames from this module itself 
++            if filename == here:
++                continue
++                
++            # Skip retry infrastructure frames that obscure the real call site
++            # This helps ensure the warning reports the actual caller, not internals
++            if 'run_with_rate_limit_recovery' in function_name or \
++               '_run_once_seam' in function_name:  # retry loop frame
++                continue
++            
++            # Return the first non-infrastructure frame
++            return f"{Path(filename).name}:{frame_info.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/plan_tool/shell.py.patch b/plan_tool/shell.py.patch
+new file mode 100644
+index 0000000..8e1f603
+--- /dev/null
++++ b/plan_tool/shell.py.patch
+@@ -0,0 +1,9 @@
++# Fix for BUG_BACKLOG: "The unsinked-call warning names the rate-limit retry loop instead of the call that ran"
++
++Fixed the `_caller_outside_shell()` function which is used by `_warn_unsinked_call()` to identify the source of unsinked claude calls. When calls go through the rate-limit retry loop, stack trace walking used to incorrectly attribute the warning to internal retry infrastructure rather than the actual user code that made the call.
++
++The fix modifies `_caller_outside_shell()` to skip retry infrastructure frames (`run_with_rate_limit_recovery`, `_run_once_seam`) when traversing the stack, ensuring that:
++- Direct calls work as before
++- Retry-wrapped calls properly attribute to the original caller  
++- Best-effort failure handling is maintained
++- Behavior outside this scope is preserved
+\ No newline at end of file

@@ -1,0 +1,190 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..20e142e 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -26,6 +26,12 @@ from datetime import datetime, timedelta, timezone
+ from pathlib import Path
+ from typing import Optional
+ 
++# Regex pattern to match the correctness section in grouped reports
++_CORRECTNESS_SECTION_RE = re.compile(
++    r"### Correctness \(run these first\).*?(?=### )",
++    re.DOTALL,
++)
++
+ from plan_tool.audit_shapes import (
+     AuditShapeAdvisory,
+     is_advisory_emitter_eligible,
+@@ -2357,7 +2363,15 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    # Strip the correctness section from the embedded grouped report when
++    # correctness findings are non-empty (to avoid duplication)
++    embed = grouped_report_md
++    if correctness:
++        embed = _CORRECTNESS_SECTION_RE.sub(
++            "### Correctness\n\nSee **§ Conceptual correctness — fix these first** above.\n\n",
++            embed,
++        )
++    lines.append(embed.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..1f31718 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -5052,3 +5052,151 @@ def test_stale_demoted_gaps_read_as_unverified_not_as_non_blocking() -> None:
+         blocking_verdict_from_gate([]), advisory=[_ADVISORY_GAP]
+     )
+     assert "outside the blocking set" in ordinary["summary"]
++
++
++# ---------- Report deduplication tests ----------
++
++def test_build_report_correctness_body_appears_exactly_once_when_nonempty() -> None:
++    """Test that the finding's body text appears exactly once in the returned report
++    when correctness is non-empty and grouped_report_md contains a matching correctness block."""
++    # Create a correctness finding
++    correctness_rec = _rec("dup", "plan-correctness", body="body dup")
++    
++    # Create a grouped report markdown with a correctness section containing the same finding
++    grouped_report_md = """## Plan completeness: Test Plan
++
++### Correctness (run these first)
++
++- MEDIUM `[dup]` title dup
++  body dup
++
++### Plan sections
++
++- _(none — paths resolve, deps coherent, concepts sound)_
++
++### Detail coverage"""
++    
++    # Build the report
++    report = build_report_md(
++        plan_title="Test Plan",
++        plan_name="test-plan",
++        iterate_enabled=True,
++        stop_reason="converged",
++        iterations=1,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_report_md,
++        correctness=[correctness_rec],
++    )
++    
++    # Assert that the body text appears exactly once (in the top-level section only)
++    assert report.count("body dup") == 1
++
++
++def test_build_report_embedded_correctness_replaced_with_pointer() -> None:
++    """Test that when correctness is non-empty, the embedded grouped report's correctness
++    section is replaced with a cross-reference pointer."""
++    # Create a correctness finding
++    correctness_rec = _rec("dup", "plan-correctness", body="body dup")
++    
++    # Create a grouped report markdown with a correctness section
++    grouped_report_md = """## Plan completeness: Test Plan
++
++### Correctness (run these first)
++
++- MEDIUM `[dup]` title dup
++  body dup
++
++### Plan sections
++
++- _(none — paths resolve, deps coherent, concepts sound)_
++
++### Detail coverage
++
++- Some detail coverage text"""
++    
++    # Build the report
++    report = build_report_md(
++        plan_title="Test Plan",
++        plan_name="test-plan",
++        iterate_enabled=True,
++        stop_reason="converged",
++        iterations=1,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_report_md,
++        correctness=[correctness_rec],
++    )
++    
++    # Assert that the top-level conceptual correctness section is present
++    assert "## Conceptual correctness — fix these first" in report
++    
++    # Find the embedded grouped report section
++    full_grouped_report_start = report.find("## Full grouped report")
++    assert full_grouped_report_start != -1
++    
++    # Get the content after the full grouped report section
++    embedded_content = report[full_grouped_report_start:]
++    
++    # Assert that the embedded content contains the pointer block
++    assert "### Correctness\n\nSee **§ Conceptual correctness — fix these first** above." in embedded_content
++    
++    # Assert that the original correctness section title is NOT in the embedded section
++    assert "### Correctness (run these first)" not in embedded_content
++
++
++def test_build_report_embedded_correctness_unchanged_when_empty() -> None:
++    """Test that when correctness is empty or None, the embedded grouped report's
++    correctness section is preserved unchanged."""
++    # Test with empty correctness list
++    grouped_report_md = """## Plan completeness: Test Plan
++
++### Correctness (run these first)
++
++- MEDIUM `[test]` title test
++  body test
++
++### Plan sections
++
++- _(none — paths resolve, deps coherent, concepts sound)_"""
++    
++    # Build report with empty correctness
++    report_empty = build_report_md(
++        plan_title="Test Plan",
++        plan_name="test-plan",
++        iterate_enabled=True,
++        stop_reason="converged",
++        iterations=1,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_report_md,
++        correctness=[],
++    )
++    
++    # Assert that the correctness section is preserved in the embedded report
++    assert "### Correctness (run these first)" in report_empty
++    assert "body test" in report_empty
++    
++    # Test with None correctness (default)
++    report_none = build_report_md(
++        plan_title="Test Plan",
++        plan_name="test-plan",
++        iterate_enabled=True,
++        stop_reason="converged",
++        iterations=1,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_report_md,
++    )
++    
++    # Assert that the correctness section is preserved in the embedded report
++    assert "### Correctness (run these first)" in report_none
++    assert "body test" in report_none

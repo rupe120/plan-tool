@@ -1,0 +1,99 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..8a27b59 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -952,6 +952,14 @@ def _effective_subprocess_timeout() -> Optional[float]:
+ # print twice under `--jobs N`; a lock here would serialize a diagnostic.
+ _warned_no_sink = False
+ 
++# Build a skip set of files at module load time to avoid repeated path resolution
++# during stack walking. This includes both shell.py and rate_limit_loop.py frames.
++import os
++_SHELL_SKIP_FILES = {
++    os.path.abspath(__file__),  # shell.py path
++    os.path.abspath(run_with_rate_limit_recovery.__globals__["__file__"]),  # rate_limit_loop.py path
++}
++
+ 
+ def _caller_outside_shell() -> str:
+     """``file.py:lineno`` of the nearest frame outside this module.
+@@ -963,10 +971,10 @@ def _caller_outside_shell() -> str:
+     """
+     try:
+         import traceback
+-
+-        here = __file__
++        
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            # Skip frames from shell.py and rate_limit_loop.py
++            if os.path.abspath(frame.filename) not in _SHELL_SKIP_FILES:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..29e3023 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -15,6 +15,7 @@ from __future__ import annotations
+ 
+ import contextlib
+ import json
++import os
+ import subprocess
+ import threading
+ from itertools import repeat
+@@ -725,6 +726,53 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(self) -> None:
++        """Test that _caller_outside_shell skips rate_limit_loop.py frames."""
++        # Verify that the skip set includes rate_limit_loop.py
++        # Access the private variable to check it was built correctly
++        assert len(shell._SHELL_SKIP_FILES) == 2
++        
++        # Check that both shell.py and rate_limit_loop.py are in the skip set
++        skip_files = list(shell._SHELL_SKIP_FILES)
++        filenames = [os.path.basename(f) for f in skip_files]
++        assert "shell.py" in filenames
++        assert "rate_limit_loop.py" in filenames
++        
++        # Directly test the function still works as expected
++        result = shell._caller_outside_shell()
++        assert result.startswith("test_shell.py:")
++        assert not result.startswith("rate_limit_loop.py:")
++
++    def test_emit_call_end_warning_does_not_name_rate_limit_loop(
++        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """Test that _emit_call_end warning does not name rate_limit_loop.py."""
++        # Reset the guard to allow the warning to be shown
++        monkeypatch.setattr(shell, "_warned_no_sink", False)
++        
++        # Create a function that simulates being called from within rate_limit_loop
++        def function_that_calls_emit_call_end():
++            # This simulates a function that would be called from rate_limit_loop.run_with_rate_limit_recovery
++            shell._emit_call_end(
++                phase="test_phase", 
++                attempt=1, 
++                rc=0, 
++                duration_ms=100,
++                stdout_bytes=50,
++                prompt_bytes=100,
++            )
++            
++        # Call the function directly (simulating the stack shape)
++        function_that_calls_emit_call_end()
++        
++        # Capture stderr and check that if a warning was issued, 
++        # it doesn't contain rate_limit_loop.py
++        err = capsys.readouterr().err
++        if err and "no run-log sink installed" in err:
++            # The warning should mention test_shell.py as the caller, not rate_limit_loop.py
++            assert "test_shell.py:" in err
++            assert "rate_limit_loop.py:" not in err
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

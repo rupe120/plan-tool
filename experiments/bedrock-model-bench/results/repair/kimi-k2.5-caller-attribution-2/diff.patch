@@ -1,0 +1,54 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..dcee6aa 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,13 +960,19 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    Skips frames from ``rate_limit_loop.py`` as well — the retry loop sits
++    between ``shell.py`` and the actual caller; naming it in the warning
++    would not identify the call site that needs coverage (BACKLOG #179).
+     """
+     try:
+         import traceback
+ 
+         here = __file__
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename != here and not frame.filename.endswith(
++                "rate_limit_loop.py"
++            ):
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..746588b 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,24 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frames(
++        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """A call routed through the retry loop names its actual caller, not
++        the intervening ``rate_limit_loop.py`` frame (BUG_BACKLOG #179)."""
++        monkeypatch.setattr(shell, "_warned_no_sink", False)
++        monkeypatch.setattr(shell.shutil, "which", lambda _n: "/usr/bin/claude")
++        monkeypatch.setattr(
++            backend_runner.subprocess,
++            "Popen",
++            _fake_popen_factory(stdout="ok", returncode=0),
++        )
++        shell.claude_invoke("hello")
++        err = capsys.readouterr().err
++        # The warning should name this test file, not rate_limit_loop.py
++        assert "rate_limit_loop.py" not in err
++        assert "test_shell.py:" in err
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

@@ -1,0 +1,51 @@
+Graceful stop request path: /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/pilot-nvgx1oim/c/work/.plan-tool/stop
+plan-tool: completeness-audit 'caller-attribution' — Caller Attribution
+plan-tool: 1 step(s) · docs/implementation-plans/2-caller-attribution.md
+
+plan-tool: completeness convergence loop (≤3 iterations, 1800s no-progress deadline — resets on every round/apply, not a total-time cap)
+plan-tool: BARE-PLAN AUDIT — 0 of 1 step(s) have a detail file (bare plan). Auditing plan-internal consistency only; bare steps are judged at the concept level. Detail/code-grounded findings require a detail bundle.
+plan-tool: auditing plan concepts (≤3 pass(es), run once, grounded in plan body + code at HEAD)…
+[1/3] conceptual audit pass 1
+        conceptual audit pass 1 · 15s elapsed
+        conceptual audit pass 1 · done in 17s (1.0 KB response)
+plan-tool: plan-audit: 0 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 1/3 added 0 new finding(s) · 0 unique so far
+plan-tool: running deterministic well-formedness checks…
+plan-tool: 0 open finding(s): no findings
+info: completeness report saved to docs/implementation-plans/plan-details/caller-attribution/reports/20261214-222040-completeness.md
+plan-tool: completeness repair ended without repair edits · converged
+Repair round: 0
+Open findings: 0
+Resolved: unavailable
+New: unavailable
+Carried over: unavailable
+Elapsed: 19.1s
+Stall progress: 0/2 rounds
+Graceful stop: touch -- /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/pilot-nvgx1oim/c/work/.plan-tool/stop
+The request takes effect at the next safe point. A late request, or one made after an error, may not be honored.
+
+Next steps:
+  plan-tool detail caller-attribution   # no plan-level gaps remain — author the detail bundle before execution
+plan-tool: completeness done — loop stopped: converged (0 iteration(s))
+  applied   0 (0 APPLIED, 0 other)
+  round     1
+  result    clean (coverage: confirmed; revision: current)
+  blocking  0 gap(s)
+  deferred  0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)
+  report  → /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/pilot-nvgx1oim/c/work/docs/implementation-plans/plan-details/caller-attribution/reports/20261214-222041-completeness.md
+
+Audit trend
+  Current (0b830848a8e1 / 46de1ac41f6b) — 0 open findings · new: 0, recurring: 0, resolved: 0
+  Outlook — converged · 1 counted revision(s) · history empty
+
+Completeness audit summary
+Result: clean
+Audited stage: bare
+Plan versions audited: 1 (1 at bare stage)
+Open findings: 0
+Resolved: unavailable
+New: unavailable
+Carried over: unavailable
+Elapsed: 19.5s
+Stall progress: unavailable
+Audit-to-audit changes cover trend findings.

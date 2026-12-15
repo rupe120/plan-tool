@@ -1,0 +1,6 @@
+qwen3-coder-480b caller-attribution 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.207
+qwen3-coder-480b caller-attribution 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.338
+qwen3-coder-480b self-reference 1 fail {'independent': True, 'project_tests': False, 'in_scope': True} $0.365
+qwen3-coder-480b self-reference 2 fail {'independent': True, 'project_tests': False, 'in_scope': True} $0.308
+qwen3-coder-480b report-deduplication 1 fail {'independent': True, 'project_tests': False, 'in_scope': False} $1.393
+qwen3-coder-480b report-deduplication 2 fail {'independent': True, 'project_tests': False, 'in_scope': True} $1.053

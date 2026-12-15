@@ -1,0 +1,9 @@
+glm-5 caller-attribution 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $1.281
+glm-5 caller-attribution 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $1.168
+glm-5 caller-attribution 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $1.708
+glm-5 self-reference 1 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $1.538
+glm-5 self-reference 2 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $1.878
+glm-5 self-reference 3 fail {'independent': True, 'project_tests': False, 'in_scope': True} $1.571
+glm-5 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $1.138
+glm-5 report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+glm-5 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000

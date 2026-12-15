@@ -1,0 +1,24 @@
+step 1: Add an `omit_correctness` keyword-only parameter (default `False`) to `_render_gr…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · 120s elapsed
+        step 1 · 135s elapsed
+        step 1 · 150s elapsed
+        step 1 · 165s elapsed
+        step 1 · 180s elapsed
+        step 1 · 195s elapsed
+        step 1 · 210s elapsed
+        step 1 · 225s elapsed
+        step 1 · 240s elapsed
+        step 1 · 255s elapsed
+        step 1 · 270s elapsed
+        step 1 · 285s elapsed
+        step 1 · 300s elapsed
+        step 1 · br-kimi-k2.5 exited with code 1
+        step 1 · FAILED in 313s: br-kimi-k2.5 exited with code 1
+step 1 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.
