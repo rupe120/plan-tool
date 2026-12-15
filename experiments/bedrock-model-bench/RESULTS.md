@@ -129,6 +129,36 @@ Same setup as arm 2: arm 1's workspace at `gate 2 applied`, builder swapped, no 
   refused. Raw reply: `results/replay/arm3-dump/`. Not tested: whether Claude Code's Sonnet does the same.
 - Limits: one run per builder, one shared plan.
 
+### Cheap auditors (gate-1 completeness audit, three plans, clean and flawed)
+
+Can a cheaper model run plan-tool's bare-plan `completeness-audit`? Three saved plans (caller-attribution,
+self-reference, report-deduplication), each audited once as it was and once with two flaws injected by hand: an
+invented identifier, and either a test file dropped from a step's file list or a pointer text that disagrees with the
+step that tests it. Single pass, no `--iterate`, detail files removed. Script: `audit_test.py`; results in
+`results/audit-test/`.
+
+| Auditor | Injected flaws found (of 6) | Findings on unflawed plans (avg, high) | Cost per audit | Total |
+|---|---|---|---|---|
+| Ergo 1.0 | 5 | 3.3 (1.7) | $1.13 | $6.75 |
+| Claude Sonnet 4.6 (control) | 4 | 1.0 (0.0) | $0.90 | $5.40 |
+| Qwen3 Coder 480B | 3 | 3.3 (2.3) | $0.28 | $1.69 |
+
+- Sonnet caught the invented identifier and the pointer mismatch every time and missed the dropped test file both times.
+  Ergo missed only the dropped test file on self-reference. Qwen returned one off-target finding on report-deduplication
+  and caught neither flaw there; on self-reference it missed the invented function.
+- Ergo's findings on unflawed plans read as real plan gaps (a step that cannot pass under its own design, a pointer with no
+  target when there are no findings). Qwen's 7 findings (5 high) on the unflawed self-reference plan include near-duplicates.
+- Read: Ergo is a reasonable cheap auditor on AWS, matching or beating Sonnet at a similar cost. Qwen is a third of
+  the price but inconsistent, so not a sole gate.
+- Limits: three plans, one pass each, flaws chosen by hand. Detection is a keyword rubric, so a miss can be a differently
+  worded finding; the findings behind each miss were read, not every finding. Findings were counted, not graded, and
+  there is no downstream build, so this does not show the audit improves a build. 18 audits, $13.84; about $15.7 of the
+  $30 cap including interrupted runs.
+- Harness notes: three setup attempts on report-deduplication failed because git's background maintenance
+  (`gc --auto`, `maintenance --auto`) deleted loose objects while the workspace was being copied; `audit_test.py` now
+  turns both off. One run stopped when the SSO login expired, with no charge after the expiry; the finished audits were
+  rerun for comparability. Partial files: `results/audit-test/report-deduplication-partial/`.
+
 ## Qwen
 
 | Model | Real repairs passed | Screen |
