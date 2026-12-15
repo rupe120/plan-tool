@@ -1,0 +1,17 @@
+{
+ "task": "self-reference",
+ "variant": "flawed",
+ "model": "claude-sonnet-4.6",
+ "exit": 0,
+ "findings": 2,
+ "high": 1,
+ "cost": 0.628,
+ "titles": [
+  "Step 1 claims \"the fix propagates to both [call sites] without further edits,\" but `_refuse_unanchored_additions` (the s",
+  "Step 1 names one of the two call sites as \"the `_validate_relation_ownership` endpoint-resolution block (line ~2297),\" b"
+ ],
+ "flaws_found": {
+  "fake-helper": true,
+  "test-file-unlisted": false
+ }
+}

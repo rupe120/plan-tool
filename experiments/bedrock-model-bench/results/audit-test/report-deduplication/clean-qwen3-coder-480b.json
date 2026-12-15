@@ -1,0 +1,12 @@
+{
+ "task": "report-deduplication",
+ "variant": "clean",
+ "model": "qwen3-coder-480b",
+ "exit": 0,
+ "findings": 1,
+ "high": 1,
+ "cost": 0.533,
+ "titles": [
+  "`_render_grouped_report` in `plan_tool/cli/completeness_phases.py` lacks the `omit_correctness` keyword-only parameter ("
+ ]
+}

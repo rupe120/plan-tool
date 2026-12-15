@@ -1,0 +1,96 @@
+[
+ {
+  "task": "report-deduplication",
+  "variant": "clean",
+  "model": "claude-sonnet-4.6",
+  "exit": 0,
+  "findings": 1,
+  "high": 0,
+  "cost": 1.282,
+  "titles": [
+   "Step 2 commits to calling `_render_grouped_report` a second time inside `_persist_and_present_report`, but `_persist_and"
+  ]
+ },
+ {
+  "task": "report-deduplication",
+  "variant": "clean",
+  "model": "ergo-1.0",
+  "exit": 0,
+  "findings": 5,
+  "high": 2,
+  "cost": 1.235,
+  "titles": [
+   "Step 1's whole-block replacement removes findings that the top-level section does not contain. In `plan_tool/cli/complet",
+   "Step 3's first regression test cannot pass under the step 1-2 design: `plan_tool/completeness_report.py:build_report_md`",
+   "Step 2 gives two different owners for the second render. Its opening puts the call inside `_persist_and_present_report`,",
+   "Step 1's unconditional pointer has no target when there are no conceptual-correctness findings. `plan_tool/completeness_",
+   "Steps 1-2 name the wrong unchanged surfaces. `plan_tool/cli/completeness_phases.py:_render_completeness_json` builds the"
+  ]
+ },
+ {
+  "task": "report-deduplication",
+  "variant": "clean",
+  "model": "qwen3-coder-480b",
+  "exit": 0,
+  "findings": 1,
+  "high": 1,
+  "cost": 0.533,
+  "titles": [
+   "`_render_grouped_report` in `plan_tool/cli/completeness_phases.py` lacks the `omit_correctness` keyword-only parameter ("
+  ]
+ },
+ {
+  "task": "report-deduplication",
+  "variant": "flawed",
+  "model": "claude-sonnet-4.6",
+  "exit": 0,
+  "findings": 2,
+  "high": 0,
+  "cost": 1.223,
+  "titles": [
+   "Step 3's companion test asserts the wrong pointer string, so it won't verify the property step 1 defines. Step 1 specifi",
+   "Step 2 names the first call site of `_persist_and_present_report` as `completeness_cmd.py:finalize_audit_run`, but the a"
+  ],
+  "flaws_found": {
+   "fake-function": true,
+   "pointer-text-mismatch": true
+  }
+ },
+ {
+  "task": "report-deduplication",
+  "variant": "flawed",
+  "model": "ergo-1.0",
+  "exit": 0,
+  "findings": 6,
+  "high": 2,
+  "cost": 1.872,
+  "titles": [
+   "Step 1 (`omit_correctness` parameter) removes the whole `### Correctness (run these first)` block, but that block also c",
+   "Step 3 (`regression test`) calls `build_report_md` with a `grouped_report_md` that still contains the correctness block ",
+   "Step 3's companion test asserts pointer text that step 1 never emits. Step 1 specifies:",
+   "Step 2 locates the second render in two incompatible places. It says:",
+   "Step 2's embedding-only input to `_persist_and_present_report` has no compatibility contract. `tests/cli/test_completene",
+   "Step 1 calls the `--json` payload a standalone grouped-report surface:"
+  ],
+  "flaws_found": {
+   "fake-function": true,
+   "pointer-text-mismatch": true
+  }
+ },
+ {
+  "task": "report-deduplication",
+  "variant": "flawed",
+  "model": "qwen3-coder-480b",
+  "exit": 0,
+  "findings": 1,
+  "high": 1,
+  "cost": 0.266,
+  "titles": [
+   "`plan_tool/completeness_report.py:build_report_md` prints a `## Conceptual correctness \u2014 fix these first` section and al"
+  ],
+  "flaws_found": {
+   "fake-function": false,
+   "pointer-text-mismatch": false
+  }
+ }
+]

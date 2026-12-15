@@ -1,0 +1,13 @@
+{
+ "task": "caller-attribution",
+ "variant": "clean",
+ "model": "qwen3-coder-480b",
+ "exit": 0,
+ "findings": 2,
+ "high": 1,
+ "cost": 0.18,
+ "titles": [
+  "step 1 (`Widen the skip set in `_caller_outside_shell` so the stack walk skips `rate_limit_loop.py` frames (in addition ",
+  "step 1 (`Widen the skip set in `_caller_outside_shell` so the stack walk skips `rate_limit_loop.py` frames (in addition "
+ ]
+}

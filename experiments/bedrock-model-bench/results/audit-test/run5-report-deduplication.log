@@ -1,0 +1,12 @@
+clean-claude-sonnet-4.6: exit 0
+{"task": "report-deduplication", "variant": "clean", "model": "claude-sonnet-4.6", "exit": 0, "findings": 1, "high": 0, "cost": 1.282}
+clean-ergo-1.0: exit 0
+{"task": "report-deduplication", "variant": "clean", "model": "ergo-1.0", "exit": 0, "findings": 5, "high": 2, "cost": 1.235}
+clean-qwen3-coder-480b: exit 0
+{"task": "report-deduplication", "variant": "clean", "model": "qwen3-coder-480b", "exit": 0, "findings": 1, "high": 1, "cost": 0.533}
+flawed-claude-sonnet-4.6: exit 0
+{"task": "report-deduplication", "variant": "flawed", "model": "claude-sonnet-4.6", "exit": 0, "findings": 2, "high": 0, "cost": 1.223, "flaws_found": {"fake-function": true, "pointer-text-mismatch": true}}
+flawed-ergo-1.0: exit 0
+{"task": "report-deduplication", "variant": "flawed", "model": "ergo-1.0", "exit": 0, "findings": 6, "high": 2, "cost": 1.872, "flaws_found": {"fake-function": true, "pointer-text-mismatch": true}}
+flawed-qwen3-coder-480b: exit 0
+{"task": "report-deduplication", "variant": "flawed", "model": "qwen3-coder-480b", "exit": 0, "findings": 1, "high": 1, "cost": 0.266, "flaws_found": {"fake-function": false, "pointer-text-mismatch": false}}
