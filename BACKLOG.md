@@ -3112,6 +3112,63 @@ working straight down the tiers.
 - **Quality:** convergence — rounds stop when the remaining findings exceed the declared tier.
 - **Status:** folded 2026-11-25 (owner decision) into the decision in `plan-seeds/risk-profile-3-advisory-effectiveness.md` as its question 3, so one decision owns the tier. That seed lists the two consumer facts the decision needs. Not started.
 
+**#553 — One command uses one model for its authoring and its built-in audit loops, so a cheaper model cannot check a stronger author's work**
+
+- **Labels:** Route `plan`
+  · Readiness `evidence-gated` (a comparison showing that a different model for a built-in loop holds quality at lower cost)
+  · Tier `architect`
+  · Principle `untriaged`
+- **What:** `.plan-tool/backends.json` sets a model per command (`commands.<command>.model`). The loops that run inside `create` and `detail` use that command's model. Let a project name a different model for a phase inside a command.
+- **Effort:** medium to large: a phase vocabulary, precedence rules, the call sites that pick a model, run-log fields, and directive wording.
+- **Risks / fallout:** a weaker checker can pass a defective plan, which looks the same as a clean audit; more settings make the effective model harder to see.
+- **Dependencies:** measured results per phase and model (`protagona/model-benchmarking`). #554 and #555 extend the same selection chain and share one precedence rule.
+- **Outcome:** a project can set the model for a named phase of a command, and the run log records the model each call used.
+- **In scope:** `plan_tool/backend_config.py`, backend and model selection, the `create` and `detail` call sites for their built-in loops.
+- **Out of scope / Non-goals:** automatic model routing or ranking; changing which loops run by default.
+- **Allowed behavior changes:** a new optional setting; unset keeps today's selection.
+- **Allowed reorganization:** none.
+- **Verification:** with a phase model set, the run log shows that model for that phase and the command model for every other call.
+- **Stop / defer:** making loops opt-in is separate work.
+- **Status:** not started. `2-project-model-selection` leaves per-phase routing out of scope.
+
+**#554 — Every step runs on the same model, however simple its declared complexity or change type**
+
+- **Labels:** Route `plan`
+  · Readiness `evidence-gated` (results showing which step kinds a cheaper model completes reliably)
+  · Tier `architect`
+  · Principle `untriaged`
+- **What:** plans record `complexity` and `change_type` per step. Let a project choose the `run` model from them, so that simple steps can use a cheaper model.
+- **Effort:** medium: the selection rule, its settings, run-log reporting and directive wording.
+- **Risks / fallout:** a mislabeled step sent to a weaker model; harder to predict cost and behavior from a single setting.
+- **Dependencies:** measured results by step kind (`protagona/model-benchmarking`); shares its precedence rule with #553.
+- **Outcome:** a project can map step attributes to a model, and `run` records the model and the rule that chose it.
+- **In scope:** `plan_tool/backend_config.py`, `plan_tool/launcher.py` step execution.
+- **Out of scope / Non-goals:** inferring complexity; automatic retries on a stronger model.
+- **Allowed behavior changes:** a new optional setting; unset keeps today's selection, and `--model` still wins.
+- **Allowed reorganization:** none.
+- **Verification:** a plan with steps of two complexities runs each on its mapped model.
+- **Stop / defer:** escalation after a failed step is a separate entry.
+- **Status:** not started. `2-project-model-selection` leaves per-step routing out of scope.
+
+**#555 — A project cannot give one command a different backend, so mixing model providers means passing `--backend` on each call**
+
+- **Labels:** Route `plan`
+  · Readiness `evidence-gated` (a second backend that proves worth using for some commands and not others)
+  · Tier `experienced`
+  · Principle `untriaged`
+- **What:** `default_backend` applies to every command, and per-command settings choose only a model within a backend. Let a project name a backend per command, for example one provider for `run` and another for audits.
+- **Effort:** medium: a setting, its precedence against `--backend` and the failover settings, and error messages.
+- **Risks / fallout:** a command silently running on an unexpected provider; authentication failures partway through a multi-command flow.
+- **Dependencies:** a usable backend for any non-default provider; shares its precedence rule with #553.
+- **Outcome:** a project can set the backend for a named command.
+- **In scope:** `plan_tool/backend_config.py`, `plan_tool/cli/app.py` backend selection.
+- **Out of scope / Non-goals:** adding new backends; automatic routing.
+- **Allowed behavior changes:** a new optional setting; `--backend` still wins.
+- **Allowed reorganization:** none.
+- **Verification:** with a command backend set, that command spawns it and every other command spawns the default.
+- **Stop / defer:** a Bedrock backend for non-Claude models is a separate entry.
+- **Status:** not started. `2-project-model-selection` leaves command-specific backends out of scope.
+
 ### B. Significant UX changes
 
 **#262 — Bare-stage report header: one static line that detail is the next step**
