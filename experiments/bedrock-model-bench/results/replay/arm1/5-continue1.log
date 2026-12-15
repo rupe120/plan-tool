@@ -1,0 +1,56 @@
+step 2: Add a command-key normalization helper and the supported command-key set. Create …
+        step 2 · 15s elapsed
+        step 2 · 30s elapsed
+        step 2 · 45s elapsed
+        step 2 · 60s elapsed
+        step 2 · 75s elapsed
+        step 2 · 90s elapsed
+        step 2 · 105s elapsed
+        step 2 · 120s elapsed
+        step 2 · 135s elapsed
+        step 2 · 150s elapsed
+        step 2 · 165s elapsed
+        step 2 · 180s elapsed
+        step 2 · done in 191s (6.1 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_backend_config.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 13.3s
+step 3: Thread the project `default_backend` and command-specific model into the backend/…
+        step 3 · 15s elapsed
+        step 3 · 30s elapsed
+        step 3 · 45s elapsed
+        step 3 · 60s elapsed
+        step 3 · 75s elapsed
+        step 3 · 90s elapsed
+        step 3 · 105s elapsed
+        step 3 · 120s elapsed
+        step 3 · 135s elapsed
+        step 3 · 150s elapsed
+        step 3 · 165s elapsed
+        step 3 · 180s elapsed
+        step 3 · 195s elapsed
+        step 3 · 210s elapsed
+        step 3 · done in 215s (6.6 KB response)
+[test-authoring gate] passed: 2 test file(s) touched (tests/cli/test_app.py, tests/test_backend.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 13.9s
+step 4: Preserve rate-limit fallback isolation: the fallback backend selects its own per-…
+        step 4 · 15s elapsed
+        step 4 · 30s elapsed
+        step 4 · 45s elapsed
+        step 4 · 60s elapsed
+        step 4 · 75s elapsed
+        step 4 · 90s elapsed
+        step 4 · 105s elapsed
+        step 4 · 120s elapsed
+        step 4 · 135s elapsed
+        step 4 · 150s elapsed
+        step 4 · 165s elapsed
+        step 4 · 180s elapsed
+        step 4 · br-claude-sonnet-4.6 exited with code 1
+        step 4 · FAILED in 189s: br-claude-sonnet-4.6 exited with code 1
+step 4 exited with code 1; sweep halted, plan not advanced. 2 step(s) completed before the failure.
+step 2 done. Advanced to step 3.
+step 3 done. Advanced to step 4.

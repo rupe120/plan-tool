@@ -1,0 +1,18 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..5e04bb1 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )

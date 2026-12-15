@@ -1,0 +1,126 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..20b14a4 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,14 +960,27 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    Skips frames from retry/transport layers (rate_limit_loop.py,
++    backend_runner.py) that sit between this module and the actual caller,
++    so when a call is routed through the shared recovery loop, the warning
++    names the code that requested the call, not the loop infrastructure.
+     """
+     try:
+         import traceback
+ 
+         here = __file__
++        # Basenames of retry/transport layers to skip. These sit between
++        # shell.py and the actual caller, so naming them instead of the
++        # caller defeats the warning's purpose (identifying which call ran).
++        _SKIP_FRAMES = {"rate_limit_loop.py", "backend_runner.py"}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            frame_name = Path(frame.filename).name
++            if frame.filename == here:
++                continue
++            if frame_name in _SKIP_FRAMES:
++                continue
++            return f"{frame_name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..29cfd68 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,87 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(
++        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """When a call routes through rate_limit_loop, the warning names its caller.
++
++        The unsinked-call warning exists to identify *which* call ran without a
++        sink. When `claude_invoke` routes through `run_with_rate_limit_recovery`,
++        the stack includes that loop layer — but naming it (e.g.
++        `rate_limit_loop.py:145`) doesn't tell the developer which call was
++        unsinked. The lookup must skip the loop frame and name the caller.
++        """
++        # Simulate a call made from a "caller" that goes through rate_limit_loop.
++        # We'll call _emit_call_end directly with no sink, after routing through
++        # a fake rate_limit_loop frame. The warning should name this test file,
++        # not rate_limit_loop.py.
++        from plan_tool.rate_limit_loop import (
++            AttemptCategory,
++            AttemptClassification,
++            RecoveryAction,
++            run_with_rate_limit_recovery,
++        )
++
++        monkeypatch.setattr(shell, "_warned_no_sink", False)
++
++        # Minimal fake to satisfy run_with_rate_limit_recovery's contract:
++        # run_once returns a result, classify maps it to SUCCESS so loop exits.
++        calls: list[str] = []
++
++        def fake_run_once(attempt: int):
++            calls.append(attempt)
++            # Emit from within the fake loop frame to simulate real stack
++            shell._emit_call_end(
++                phase="test_phase",
++                attempt=attempt,
++                rc=0,
++                duration_ms=1,
++                stdout_bytes=1,
++                prompt_bytes=1,
++            )
++            # Return a tuple the classify seam can unpack
++            return (0, "ok", "")
++
++        def fake_classify(outcome):
++            # Minimal classification showing SUCCESS
++            return AttemptClassification(
++                category=AttemptCategory.SUCCESS,
++                rc=0,
++                payload="ok",
++                failure=None,
++            )
++
++        # Call through the actual rate_limit_loop with minimal seams.
++        # The stack at _emit_call_end includes rate_limit_loop.py frames.
++        rc, payload = run_with_rate_limit_recovery(
++            run_once=fake_run_once,
++            classify=fake_classify,
++            notify=lambda *a, **kw: None,
++            select_backend=lambda name: True,
++            ask_action=lambda: RecoveryAction.WAIT,
++            can_prompt=lambda: False,
++            wait=lambda seconds: True,
++            prompt_lock=contextlib.nullcontext(),
++            current_backend_name=lambda: "claude",
++            recover_rate_limit=False,
++            action=RecoveryAction.WAIT,
++            fallback_backend=None,
++            fallback_seconds=60,
++            max_wait_seconds=300,
++            max_transient_retries=3,
++            transient_base_delay=2.0,
++        )
++
++        err = capsys.readouterr().err
++        # The warning should name this test file, NOT rate_limit_loop.py
++        assert "test_shell.py:" in err, (
++            f"expected warning to name test_shell.py caller, got: {err}"
++        )
++        assert "rate_limit_loop.py" not in err, (
++            f"warning should skip rate_limit_loop.py frame, got: {err}"
++        )
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

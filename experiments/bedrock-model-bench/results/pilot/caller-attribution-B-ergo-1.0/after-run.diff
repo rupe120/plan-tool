@@ -1,0 +1,106 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..d6bfea9 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -956,17 +956,20 @@ _warned_no_sink = False
+ def _caller_outside_shell() -> str:
+     """``file.py:lineno`` of the nearest frame outside this module.
+ 
+-    Names the actual call site in the unsinked-call warning — ``phase`` alone
+-    is too weak (most unsinked callers never pass one). Only runs on the
+-    once-per-process warn path, so the stack walk costs nothing in steady
+-    state; best-effort, since a diagnostic must never perturb the call.
++    Skips the retry/transport frames this module delegates through
++    (``rate_limit_loop.py``) so the warning names the code that asked for the
++    call, not the plumbing. Names the actual call site in the unsinked-call
++    warning — ``phase`` alone is too weak (most unsinked callers never pass
++    one). Only runs on the once-per-process warn path, so the stack walk
++    costs nothing in steady state; best-effort, since a diagnostic must
++    never perturb the call.
+     """
+     try:
+         import traceback
+ 
+-        here = __file__
++        skip_basenames = {Path(__file__).name, "rate_limit_loop.py"}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if Path(frame.filename).name not in skip_basenames:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..53701b3 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -34,7 +34,13 @@ from subprocess_doubles import (
+ from plan_tool import backend_runner, claude_errors, shell, style
+ from plan_tool.backend import CLAUDE_BACKEND, observe_context_window, scoped_active_backend
+ from plan_tool.context_window import active_context_window, context_window_for
+-from plan_tool.rate_limit_loop import RetryPolicy
++from plan_tool.rate_limit_loop import (
++    AttemptCategory,
++    AttemptClassification,
++    RecoveryAction,
++    RetryPolicy,
++    run_with_rate_limit_recovery,
++)
+ from plan_tool.run_log import ClaudeCallEnd
+ from test_backend_runner import (
+     _NeverSilentProc,
+@@ -725,6 +731,55 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_warning_via_rate_limit_loop_names_test_file(
++        self, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        # Drive _emit_call_end from a run_once callback invoked by the
++        # recovery loop and pin the warning's attribution: the named caller
++        # is this test file, never the loop's transport frame.
++        def run_once(attempt: int) -> tuple[int, str, str]:
++            shell._emit_call_end(
++                phase="purity_scan",
++                attempt=attempt,
++                rc=0,
++                duration_ms=1,
++                stdout_bytes=2,
++                prompt_bytes=3,
++            )
++            return 0, "ok", ""
++
++        run_with_rate_limit_recovery(
++            run_once=run_once,
++            classify=lambda outcome: AttemptClassification(
++                category=AttemptCategory.SUCCESS, rc=0, payload=outcome[1]
++            ),
++            notify=lambda *args, **kwargs: None,
++            select_backend=lambda _name: False,
++            ask_action=lambda: RecoveryAction.STOP,
++            can_prompt=lambda: False,
++            wait=lambda _target: True,
++            prompt_lock=contextlib.nullcontext(),
++            current_backend_name=lambda: "claude",
++            recover_rate_limit=True,
++            action=RecoveryAction.STOP,
++            fallback_backend=None,
++            fallback_seconds=1,
++            max_wait_seconds=1,
++            max_transient_retries=1,
++            transient_base_delay=0.0,
++        )
++
++        err = capsys.readouterr().err
++        assert "at test_shell.py:" in err
++        assert "rate_limit_loop.py" not in err
++
++    def test_warning_on_direct_call_names_test_file(
++        self, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        self._emit()
++        err = capsys.readouterr().err
++        assert "at test_shell.py:" in err
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

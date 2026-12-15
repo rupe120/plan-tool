@@ -1,0 +1,9 @@
+kimi-k2.5 caller-attribution 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $1.287
+kimi-k2.5 caller-attribution 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.760
+kimi-k2.5 caller-attribution 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $1.013
+kimi-k2.5 self-reference 1 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $0.609
+kimi-k2.5 self-reference 2 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $0.317
+kimi-k2.5 self-reference 3 fail {'independent': True, 'project_tests': False, 'in_scope': True} $0.332
+kimi-k2.5 report-deduplication 1 fail {'independent': True, 'project_tests': True, 'in_scope': False} $1.424
+kimi-k2.5 report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k2.5 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000

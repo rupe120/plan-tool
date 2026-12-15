@@ -1,0 +1,80 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..6278799 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -954,19 +954,27 @@ _warned_no_sink = False
+ 
+ 
+ def _caller_outside_shell() -> str:
+-    """``file.py:lineno`` of the nearest frame outside this module.
++    """``file.py:lineno`` of the nearest frame outside this module and its
++    retry/transport intermediaries.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    Skips ``rate_limit_loop.py`` frames in addition to ``shell.py`` ones so
++    that a call routed through the shared recovery loop names the caller that
++    asked for the invoke (e.g. ``create.py``) rather than the loop itself
++    (BUG_BACKLOG "The unsinked-call warning names the rate-limit retry loop
++    instead of the call that ran").
+     """
+     try:
+         import traceback
++        from plan_tool import rate_limit_loop as _rll
+ 
+-        here = __file__
++        skip = {__file__, _rll.__file__}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename not in skip:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..e03288d 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,40 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frames(
++        self,
++        monkeypatch: pytest.MonkeyPatch,
++        capsys: pytest.CaptureFixture[str],
++    ) -> None:
++        """A call routed through the shared retry loop names the outer caller,
++        not the loop itself.
++
++        Before the fix ``_caller_outside_shell`` walked the stack and returned
++        the first frame outside ``shell.py``, which is ``rate_limit_loop.py``
++        for every real (non-monkeypatched) recovery-loop call.  The warning
++        therefore printed ``claude call at rate_limit_loop.py:NNN`` instead of
++        naming the caller that actually asked for the invoke.
++
++        Regression: BUG_BACKLOG "The unsinked-call warning names the
++        rate-limit retry loop instead of the call that ran".
++        """
++        # Use the real run_with_rate_limit_recovery (not monkeypatched) so the
++        # rate_limit_loop.py frames actually appear on the call stack.
++        monkeypatch.setattr(shell.shutil, "which", lambda _n: "/usr/bin/claude")
++        monkeypatch.setattr(
++            backend_runner,
++            "run_streaming_once",
++            lambda *_a, **_kw: (0, "ok", "", None),
++        )
++        # No sink installed → _emit_call_end → _warn_unsinked_call fires.
++        shell.claude_invoke("hello")
++
++        err = capsys.readouterr().err
++        assert "no run-log sink installed" in err
++        # Must name this test file (the real outer caller), not the loop.
++        assert "test_shell.py:" in err
++        assert "rate_limit_loop.py" not in err
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

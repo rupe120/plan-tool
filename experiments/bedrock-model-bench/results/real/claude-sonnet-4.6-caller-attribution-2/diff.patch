@@ -1,0 +1,96 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..e6a7ea0 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -954,20 +954,34 @@ _warned_no_sink = False
+ 
+ 
+ def _caller_outside_shell() -> str:
+-    """``file.py:lineno`` of the nearest frame outside this module.
++    """``file.py:lineno`` of the nearest frame outside this module or its
++    retry/transport wrappers.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    ``rate_limit_loop.py`` frames are skipped so a call routed through the
++    shared recovery loop names the first frame owned by the code that asked
++    for the call, not the loop frame (which was printing
++    ``rate_limit_loop.py:145`` instead of the real call site).
+     """
+     try:
++        import sys
+         import traceback
+ 
+         here = __file__
++        # Also skip the rate-limit recovery leaf so a call routed through
++        # run_with_rate_limit_recovery reports its real caller, not the loop.
++        _rll = sys.modules.get("plan_tool.rate_limit_loop")
++        _rll_file = getattr(_rll, "__file__", None) if _rll is not None else None
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            if frame.filename == here:
++                continue
++            if _rll_file is not None and frame.filename == _rll_file:
++                continue
++            return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..15b7ce9 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,49 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frames(
++        self, monkeypatch: pytest.MonkeyPatch
++    ) -> None:
++        """A call routed through run_with_rate_limit_recovery names its real
++        caller, not the loop frame.
++
++        Regression for the unsinked-call warning bug that printed
++        ``rate_limit_loop.py:145 (phase='claude_invoke')`` instead of the
++        module that actually initiated the call.
++        """
++        import traceback
++        from plan_tool import rate_limit_loop as _rll
++
++        rll_file = _rll.__file__
++        shell_file = shell.__file__
++
++        # Simulate the innermost-to-outermost stack that _caller_outside_shell
++        # sees when _emit_call_end is reached through the recovery loop:
++        #   shell.py:_warn_unsinked_call
++        #   shell.py:_emit_call_end
++        #   shell.py:_run_once_seam           (closure in claude_invoke)
++        #   rate_limit_loop.py:145            <- must be skipped, not returned
++        #   shell.py:claude_invoke
++        #   the_real_caller.py:42             <- must be returned
++        #
++        # extract_stack() returns outermost→innermost; [:-1] drops the
++        # _caller_outside_shell frame; reversed() gives innermost→outermost.
++        # Build in outermost→innermost order, ending with the frame that
++        # represents _caller_outside_shell itself (the one [:-1] removes).
++        fake_frames = [
++            SimpleNamespace(filename="the_real_caller.py", lineno=42),
++            SimpleNamespace(filename=shell_file, lineno=500),
++            SimpleNamespace(filename=rll_file, lineno=145),
++            SimpleNamespace(filename=shell_file, lineno=650),
++            SimpleNamespace(filename=shell_file, lineno=1012),
++            SimpleNamespace(filename=shell_file, lineno=995),
++            # _caller_outside_shell's own frame; dropped by [:-1]:
++            SimpleNamespace(filename=shell_file, lineno=960),
++        ]
++        monkeypatch.setattr(traceback, "extract_stack", lambda: fake_frames)
++        result = shell._caller_outside_shell()
++        assert result == "the_real_caller.py:42"
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

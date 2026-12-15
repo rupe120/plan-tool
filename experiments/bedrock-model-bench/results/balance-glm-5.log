@@ -1,0 +1,6 @@
+glm-5 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+glm-5 report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+glm-5 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+glm-5 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': False} $6.053
+glm-5 report-deduplication 2 fail {'independent': True, 'project_tests': True, 'in_scope': False} $3.756
+glm-5 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000

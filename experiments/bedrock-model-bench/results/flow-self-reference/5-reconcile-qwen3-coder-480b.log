@@ -1,0 +1,9 @@
+step 1: In `_same_batch_added_endpoint_identity`, narrow the owner-exclusion predicate so…
+        step 1 · 15s elapsed
+        step 1 · done in 26s (2.2 KB response)
+reconcile-code sweep: 1 step(s) to audit.
+mode 'run-reconcile' finished for step 1. Plan unchanged.
+Step 1 — 0 critical / 0 high / 0 medium / 0 nits
+
+Saved run-reconcile to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/flow-7oq74wzh/run-qwen3-coder-480b/docs/implementation-plans/plan-details/self-reference/reports/20261214-214958-run-reconcile.json (0 recommendations)
+reconcile-code sweep complete: 1 step(s) audited.

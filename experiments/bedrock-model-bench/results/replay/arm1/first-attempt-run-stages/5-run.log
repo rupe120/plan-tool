@@ -1,0 +1,50 @@
+step 1: Extend the backend config reader to support `default_backend` and per-command mod…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · done in 77s (4.6 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_backend_config.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] FAILED in 12.6s (rc=1)
+command: uv run pytest tests/ -q -n auto
+tail:
+w7] darwin -- Python 3.14.7 /Users/joshrusso/.cache/bedrock-model-bench/bin/python3
+
+self = <test_launcher.TestTestAuthoringGate object at 0x10bd4ad50>
+tmp_path = PosixPath('/private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-9j2gc90m/w/pytest-of-joshrusso/pytest-0/popen-gw7/test_git_changed_paths_empty_o0')
+
+    def test_git_changed_paths_empty_outside_git(self, tmp_path: Path) -> None:
+        from plan_tool.launcher import _git_changed_paths
+    
+        # No git metadata means no authorship evidence, not an exemption.
+>       assert _git_changed_paths(tmp_path) == set()
+E       AssertionError: assert {'plan_tool/b...nd_config.py'} == set()
+E         
+E         Extra items in the left set:
+E         'tests/test_backend_config.py'
+E         'plan_tool/backend_config.py'
+E         Use -v to get more diff
+
+tests/test_launcher.py:3341: AssertionError
+=============================== warnings summary ===============================
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_launcher.py::TestTestAuthoringGate::test_git_changed_paths_empty_outside_git
+1 failed, 842 passed, 22 warnings in 11.98s
+
+
+ERROR: step 1 not advanced. Fix the regression and re-run; after a hand fix is committed, `plan-tool run 2-project-model-selection --step 1 --accept` certifies it without a backend call.
+step 1 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.

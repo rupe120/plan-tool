@@ -1,0 +1,86 @@
+step 1: Update `_caller_outside_shell` in `plan_tool/shell.py` to skip `rate_limit_loop.p…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · done in 56s (9.7 KB response)
+
+────────────────────────────────────────────────────────────
+  plan-tool detail · caller-attribution
+  wrote 1 detail file(s):
+     1. docs/implementation-plans/plan-details/caller-attribution/01-update-caller-outside-shell-plan-tool.md
+────────────────────────────────────────────────────────────
+
+plan-tool: detail done — running conceptual completeness audit (pass --no-completeness to skip)…
+plan-tool: completeness-audit 'caller-attribution' — Caller Attribution
+plan-tool: 1 step(s) · docs/implementation-plans/2-caller-attribution.md
+info: saved conceptual audit is stale (plan changed since 2026-12-14T21:00:01Z); re-running
+plan-tool: [1/2] deterministic well-formedness checks (sections, files, deps, lessons; no claude)…
+plan-tool: deterministic checks done · 0 finding(s)
+plan-tool: [2/2] conceptual audit via claude (≤3 pass(es), stops after 1 dry round(s); each pass is one claude call and can take several minutes)…
+[1/3] conceptual audit pass 1
+        conceptual audit pass 1 · 15s elapsed
+        conceptual audit pass 1 · 30s elapsed
+        conceptual audit pass 1 · 45s elapsed
+warning: claude call at review.py:1030 (phase='claude_invoke') ran with no run-log sink installed — its duration, tokens and cost are unrecorded. Later unsinked calls in this process are not reported. See BACKLOG #176-#178.
+        conceptual audit pass 1 · done in 54s (10.4 KB response)
+plan-tool: plan-audit: 0 correctness + 1 completeness finding(s)
+plan-tool: plan-audit: pass 1/3 added 1 new finding(s) · 1 unique so far
+[2/3] conceptual audit pass 2
+        conceptual audit pass 2 · 15s elapsed
+        conceptual audit pass 2 · 30s elapsed
+        conceptual audit pass 2 · done in 34s (2.2 KB response)
+plan-tool: plan-audit: 1 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 2/3 added 1 new finding(s) · 2 unique so far
+[3/3] conceptual audit pass 3
+        conceptual audit pass 3 · 15s elapsed
+        conceptual audit pass 3 · done in 20s (2.9 KB response)
+plan-tool: plan-audit: 1 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 3/3 added 0 new finding(s) · 2 unique so far
+plan-tool: plan-audit: unioned 2 finding(s) over 3 pass(es)
+
+Next steps:
+  plan-tool reconcile-plan caller-attribution   # re-audit the new detail files against the current code
+Plan completeness: Caller Attribution
+
+Audit result
+
+- Result: awaiting-human-action
+- Coverage: confirmed
+- Audit revision: current
+- Audit stage: detail
+- Plan digest: afa11a60d9cee73af122e622725a5155dd7c81548aa155fb46b70de40a321624
+- Detail bundle digest: b99d115a5b35669b61bf04025c1eff80412ea4f4e5f16e12a5d0950f6b0b3d53
+- Detail grade: run
+
+Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD.
+
+Correctness (run these first)
+
+Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound.
+
+- MEDIUM [any-other-transport-frame] [confidence: limited]: The plan body Overview commits to "Skip rate_limit_loop.py frames, and any other retry or transport frame that sits between shell.py and the caller, when walking the stack," but step 1 and its detail file deliver only the rate_limit_loop.py exclusion. The detail file ## Deferred section explicitly sets aside "other transport/infrastructure frames (backend_runner.py, launcher.py)" as a future BACKLOG item, yet the plan body ## Deferred section is empty and does not reflect this deferral. Code inspection confirms no other transport frame appears between shell.py and the real caller on the _emit_call_end warning path today, so the broader Overview promise is currently vacuous — but it leaves the plan body saying something step 1 does not deliver and that no deferred entry tracks.
+
+Conceptual completeness
+
+Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases.
+
+- MEDIUM [any-other-transport-frame] [confidence: limited]: The plan body Overview commits to skipping "any other retry or transport frame that sits between shell.py and the caller, when walking the stack," but the single step 1 delivers only the rate_limit_loop.py exclusion, and the plan body ## Deferred section lists only "Adding sinks to unsinked calls, and changing the warning's phase names" — leaving the broader "any other retry or transport frame" commitment unaccounted for in either the acceptance criteria or the Deferred section. The detail file's own Deferred section correctly notes that skipping backend_runner.py, launcher.py, etc. is out of scope, but this deferral lives only in the detail, not the plan body. The acceptance criteria correctly scope to the rate-limit loop only, but the Overview language creates a gap between what is promised and what is tracked.
+
+Suggested next steps
+
+- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files first (design gaps; not auto-applied under #85), then 1 conceptual-completeness gap(s).
+- plan-tool completeness-audit caller-attribution --iterate — 2 blocking gap(s) open — re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.
+
+Completeness report saved to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/flow-ipkxwybl/work/docs/implementation-plans/plan-details/caller-attribution/reports/20261214-210247-completeness.md
+
+Completeness audit summary
+Result: awaiting-human-action
+Audited stage: detail
+Plan versions audited: 2 (1 at detail stage)
+Open findings: 2 medium
+Resolved: unavailable
+New: unavailable
+Carried over: unavailable
+Elapsed: 109.8s
+Stall progress: unavailable
+Audit-to-audit changes cover trend findings.

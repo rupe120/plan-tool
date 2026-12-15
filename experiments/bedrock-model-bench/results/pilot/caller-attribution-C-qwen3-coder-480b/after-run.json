@@ -1,0 +1,11 @@
+{
+ "independent": false,
+ "project_tests": false,
+ "in_scope": true,
+ "changed": [
+  "plan_tool/shell.py",
+  "tests/test_shell.py"
+ ],
+ "independent_output": "{\"task\": \"caller-attribution\", \"checks\": {\"wrapped_application_caller\": true, \"direct_application_caller\": true, \"foreign_basename_preserved\": false}}\n",
+ "tests_output": ": {key}\\n\")\n\ntests/test_shell.py::TestUnsinkedCallWarning::test_caller_lookup_skips_rate_limit_loop_frame\n  /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/tmp76wggj21/check/tests/test_shell.py:752: DeprecationWarning: co_lnotab is deprecated, use co_lines instead.\n    original_code.co_lnotab,\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_shell.py::TestUnsinkedCallWarning::test_caller_lookup_skips_rate_limit_loop_frame\n1 failed, 161 passed, 3 warnings in 4.17s\n"
+}

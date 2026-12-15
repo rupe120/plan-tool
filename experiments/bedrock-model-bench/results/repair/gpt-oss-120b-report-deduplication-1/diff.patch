@@ -1,0 +1,71 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..60e7a3e 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2357,7 +2357,33 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    # Embed grouped report, but omit duplicate correctness details if present.
++    # The top-level report already includes a full conceptual correctness section.
++    # Remove the "### Correctness (run these first)" block from the embedded report
++    # and replace it with a brief pointer to the section above.
++    _grouped = grouped_report_md.rstrip().splitlines()
++    filtered: list[str] = []
++    i = 0
++    while i < len(_grouped):
++        line = _grouped[i]
++        if line.strip() == "### Correctness (run these first)":
++            # Skip this header and following lines until a next top-level header (starts with "### ")
++            # or end of list.
++            i += 1
++            # Skip blank lines after header
++            while i < len(_grouped) and _grouped[i].strip() == "":
++                i += 1
++            # Skip content lines until next header or end.
++            while i < len(_grouped) and not _grouped[i].startswith("### "):
++                i += 1
++            # Insert pointer line.
++            filtered.append("*See **Conceptual correctness — fix these first** above.*")
++            continue
++        else:
++            filtered.append(line)
++            i += 1
++    lines.append("\n".join(filtered))
++
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..3fe2b84 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -817,15 +817,24 @@ def test_report_correctness_count_omitted_when_untracked() -> None:
+ 
+ 
+ def test_report_correctness_count_nonzero() -> None:
++    """When there are correctness findings, the count appears in the disposition summary."""
+     md = build_report_md(
+-        plan_title="T", plan_name="p", iterate_enabled=False,
+-        stop_reason=None, iterations=0, applied=[], deferred=[],
+-        advisory_conceptual=[], open_findings=[], grouped_report_md="G",
++        plan_title="T",
++        plan_name="p",
++        iterate_enabled=False,
++        stop_reason=None,
++        iterations=0,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md="G",
+         correctness=[_rec("pc", "plan-correctness", "high")],
+     )
+     assert "**Conceptual correctness:** 1" in md
+ 
+ 
++
+ def test_report_renders_dedicated_correctness_section() -> None:
+     """Conceptual-correctness gaps get a first-class section, placed ahead
+     of the completeness section, with the auto-apply remediation commands."""

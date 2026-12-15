@@ -1,0 +1,66 @@
+step 1: In build_report_md, before embedding grouped_report_md under '## Full grouped rep…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · 120s elapsed
+        step 1 · 135s elapsed
+        step 1 · 150s elapsed
+        step 1 · 165s elapsed
+        step 1 · 180s elapsed
+        step 1 · 195s elapsed
+        step 1 · 210s elapsed
+        step 1 · done in 212s (2.5 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_completeness_report.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] FAILED in 1.7s (rc=1)
+command: uv run pytest tests/ -q -n auto
+tail:
+orrectness issue B
+    
+    ### Another section
+    More content"""
+    
+        # Test with empty correctness list
+>       md_empty = build_report_md(
+                   ^^^^^^^^^^^^^^^
+            plan_title="Test Plan",
+            plan_name="test-plan",
+            iterate_enabled=True,
+            stop_reason="converged",
+            iterations=0,
+            applied=[],
+            deferred=[],
+            advisory_conceptual=[],
+            open_findings=[],
+            grouped_report_md=grouped_report_md,
+            correctness=[],  # Empty list
+            now=datetime(2024, 1, 1, tzinfo=timezone.utc),
+        )
+E       NameError: name 'build_report_md' is not defined
+
+tests/test_completeness_report.py:81: NameError
+=============================== warnings summary ===============================
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_completeness_report.py::test_build_report_md_deduplicates_conceptual_correctness_findings_when_correctness_non_empty
+FAILED tests/test_completeness_report.py::test_build_report_md_preserves_grouped_report_when_correctness_empty
+2 failed, 22 warnings in 1.27s
+
+
+ERROR: step 1 not advanced. Fix the regression and re-run; after a hand fix is committed, `plan-tool run 2-report-deduplication --step 1 --accept` certifies it without a backend call.
+step 1 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.

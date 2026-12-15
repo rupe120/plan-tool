@@ -1,0 +1,4 @@
+step 1: Add an `omit_correctness` keyword-only parameter (default `False`) to `_render_gr…
+        step 1 · br-qwen3-coder-480b exited with code 1
+        step 1 · FAILED in 0s: br-qwen3-coder-480b exited with code 1
+step 1 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.

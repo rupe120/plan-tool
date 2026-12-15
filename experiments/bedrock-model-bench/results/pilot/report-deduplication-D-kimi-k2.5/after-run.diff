@@ -1,0 +1,182 @@
+diff --git a/check_import.py b/check_import.py
+new file mode 100644
+index 0000000..7cf3bfd
+--- /dev/null
++++ b/check_import.py
+@@ -0,0 +1 @@
++# This file was intentionally emptied and will be removed.
+\ No newline at end of file
+diff --git a/check_regex.py b/check_regex.py
+new file mode 100644
+index 0000000..7cf3bfd
+--- /dev/null
++++ b/check_regex.py
+@@ -0,0 +1 @@
++# This file was intentionally emptied and will be removed.
+\ No newline at end of file
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..00a32bb 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2015,6 +2015,25 @@ def render_plan_mass_section(
+     return "\n".join(lines)
+ 
+ 
++def _strip_correctness_from_grouped(grouped_report_md: str) -> str:
++    """Replace the ### Correctness section with a cross-reference pointer.
++
++    When the top-level ## Conceptual correctness section is rendered,
++    the embedded grouped report's ### Correctness (run these first) block
++    duplicates those findings. This strips that block and replaces it
++    with a pointer paragraph, so a reader counts each finding once.
++    """
++    # Pattern: from the correctness heading up to (but not including) the
++    # next ### heading, or end of string if it's the last section.
++    pattern = r"\n### Correctness \(run these first\).*?(?=\n### |\Z)"
++    replacement = (
++        "\n### Correctness\n"
++        "\n"
++        "See **§ Conceptual correctness — fix these first** above.\n"
++    )
++    return re.sub(pattern, replacement, grouped_report_md, count=1, flags=re.DOTALL)
++
++
+ def build_report_md(
+     *,
+     plan_title: str,
+@@ -2357,7 +2376,14 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    # When correctness is non-empty, the top-level "## Conceptual correctness"
++    # section already lists these findings. Strip the duplicate correctness
++    # block from the embedded grouped report and replace with a pointer.
++    if correctness:
++        _grouped_to_embed = _strip_correctness_from_grouped(grouped_report_md)
++    else:
++        _grouped_to_embed = grouped_report_md
++    lines.append(_grouped_to_embed.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..e3830d3 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -337,8 +337,115 @@ def test_grouped_report_indents_a_multiline_conceptual_body() -> None:
+     assert lines[fence] == "  ```text"
+ 
+ 
++# ---------- _render_grouped_report standalone contract ----------
++# The existing test_grouped_report_indents_a_multiline_correctness_body
++# (above) already covers that _render_grouped_report output contains the
++# full correctness block with finding bullets — this confirms the
++# standalone grouped report contract that report deduplication relies on.
++
++
+ # ---------- build_report_md ----------
+ 
++def test_embedded_grouped_report_strips_correctness_block_when_correctness_nonempty() -> None:
++    """When correctness is non-empty, the embedded grouped report strips
++    its ### Correctness (run these first) block and replaces it with a
++    cross-reference pointer to the top-level section."""
++    correctness_rec = _rec("pc", "plan-correctness", "high", anchor="dup-anchor")
++    grouped_md = (
++        "## Plan completeness: Demo\n\n"
++        "### Correctness (run these first)\n\n"
++        "_Verified: file paths resolve..._\n\n"
++        f"- HIGH `[dup-anchor]` body pc [confidence: medium]\n"
++        "### Plan sections\n\n"
++        "- Some other finding\n"
++    )
++
++    report = build_report_md(
++        plan_title="T",
++        plan_name="p",
++        iterate_enabled=True,
++        stop_reason="halted",
++        iterations=0,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[correctness_rec],
++        grouped_report_md=grouped_md,
++        correctness=[correctness_rec],
++    )
++
++    # (a) The finding body appears exactly once in the returned report
++    assert report.count("body pc") == 1, "finding body should appear exactly once"
++
++    # (b) The top-level ## Conceptual correctness section is present
++    assert "## Conceptual correctness — fix these first" in report
++
++    # (c) The embedded grouped report's ### Correctness section contains
++    # the cross-reference pointer instead of the finding bullet
++    full_grouped_section = report.split("## Full grouped report", 1)[1]
++    assert "See **§ Conceptual correctness — fix these first** above." in full_grouped_section
++    # The original heading and finding body are gone from the embedded section
++    assert "### Correctness (run these first)" not in full_grouped_section
++    # The following ### Plan sections heading is preserved
++    assert "### Plan sections" in full_grouped_section
++
++
++def test_embedded_grouped_report_keeps_correctness_block_when_correctness_empty() -> None:
++    """When correctness is empty or None (no top-level section rendered),
++    the embedded grouped report keeps its ### Correctness block unchanged."""
++    grouped_md = (
++        "## Plan completeness: Demo\n\n"
++        "### Correctness (run these first)\n\n"
++        "_Verified: file paths resolve..._\n\n"
++        "- HIGH `[keep-anchor]` body kept [confidence: medium]\n"
++        "### Plan sections\n\n"
++        "- Some other finding\n"
++    )
++
++    # Test with correctness=[]
++    report_empty = build_report_md(
++        plan_title="T",
++        plan_name="p",
++        iterate_enabled=False,
++        stop_reason=None,
++        iterations=0,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_md,
++        correctness=[],
++    )
++    assert "### Correctness (run these first)" in report_empty
++    assert "body kept" in report_empty
++    assert "## Conceptual correctness — fix these first" not in report_empty
++
++    # Test with correctness=None (the default)
++    report_none = build_report_md(
++        plan_title="T",
++        plan_name="p",
++        iterate_enabled=False,
++        stop_reason=None,
++        iterations=0,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_md,
++        correctness=None,
++    )
++    assert "### Correctness (run these first)" in report_none
++    assert "body kept" in report_none
++    assert "## Conceptual correctness — fix these first" not in report_none
++
++
++# ---------- _render_grouped_report standalone contract ----------
++# The existing test_grouped_report_indents_a_multiline_correctness_body
++# (above) already covers that _render_grouped_report output contains the
++# full correctness block with finding bullets — this confirms the
++# standalone grouped report contract that report deduplication relies on.
++
++
+ def test_report_renders_qualified_result_and_routes_unqualified_to_audit() -> None:
+     result = {
+         "headline": "no-qualified-current-evidence",

@@ -1,0 +1,8 @@
+gpt-oss-120b-caller-attribution-1 NOT fixed unclean loop-done rounds=0 $0.41
+gpt-oss-120b-self-reference-1 fixed unclean loop-open rounds=2 $1.52
+gpt-oss-120b-report-deduplication-1 fixed clean loop-open rounds=2 $1.31
+gpt-oss-120b-caller-attribution-2 NOT fixed unclean loop-done rounds=2 $0.94
+stopped: error: budget cap $109.63048519 reached
+stopped: error: budget cap $109.63048519 reached
+stopped: error: budget cap $109.63048519 reached
+stopped: error: budget cap $109.63048519 reached

@@ -1,0 +1,74 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..e301d6e 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -953,6 +953,12 @@ def _effective_subprocess_timeout() -> Optional[float]:
+ _warned_no_sink = False
+ 
+ 
++# Retry/transport wrappers that sit between this module and the caller's
++# code. Frames from these files are skipped when walking the stack so the
++# warning names the first frame owned by the code that asked for the call.
++_SKIP_FILENAMES = frozenset({"rate_limit_loop.py"})
++
++
+ def _caller_outside_shell() -> str:
+     """``file.py:lineno`` of the nearest frame outside this module.
+ 
+@@ -966,8 +972,9 @@ def _caller_outside_shell() -> str:
+ 
+         here = __file__
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            frame_name = Path(frame.filename).name
++            if frame.filename != here and frame_name not in _SKIP_FILENAMES:
++                return f"{frame_name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..7933a5f 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,40 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop(self) -> None:
++        """_caller_outside_shell skips rate_limit_loop.py frames so the warning
++        names the first frame owned by the code that asked for the call, not
++        the retry loop that routed it (BACKLOG #179 fix)."""
++        import traceback
++        from unittest.mock import patch, MagicMock
++
++        # Create a mock stack that simulates the real call path:
++        # user_code -> shell.claude_invoke -> rate_limit_loop.run_with_rate_limit_recovery
++        # -> backend -> _emit_call_end -> _warn_unsinked_call -> _caller_outside_shell
++        # The stack should show rate_limit_loop.py as an intermediate frame.
++        mock_frames = [
++            MagicMock(filename="/fake/test_caller.py", lineno=10),  # caller
++            MagicMock(filename="/fake/plan_tool/shell.py", lineno=500),  # shell.py
++            MagicMock(filename="/fake/plan_tool/rate_limit_loop.py", lineno=145),  # rate_limit_loop.py - should be skipped
++            MagicMock(filename="/fake/plan_tool/backend.py", lineno=200),
++            MagicMock(filename="/fake/plan_tool/shell.py", lineno=1000),  # _caller_outside_shell's caller
++        ]
++
++        with patch.object(traceback, "extract_stack", return_value=mock_frames):
++            result = shell._caller_outside_shell()
++
++        # Should return the caller (test_caller.py), NOT rate_limit_loop.py
++        assert result.startswith("test_caller.py:"), (
++            f"expected test_caller.py but got {result!r}; "
++            "rate_limit_loop.py should be skipped"
++        )
++        assert "rate_limit_loop.py" not in result
++
++    def test_skip_filenames_constant_includes_rate_limit_loop(self) -> None:
++        """The _SKIP_FILENAMES constant must include rate_limit_loop.py."""
++        assert hasattr(shell, "_SKIP_FILENAMES")
++        assert "rate_limit_loop.py" in shell._SKIP_FILENAMES
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

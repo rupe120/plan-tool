@@ -1,0 +1,76 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..5e04bb1 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..68ab599 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2815,6 +2815,53 @@ def test_batch_candidate_mutually_citing_added_entities_are_anchored_by_one_reac
+     assert result.batch_candidate is not None
+ 
+ 
++def test_batch_candidate_self_referencing_entity_is_authorized(monkeypatch: pytest.MonkeyPatch) -> None:
++    """A same-batch add-row whose relation targets itself (self-reference) is authorized.
++
++    Regression for: a self-referencing entity (e.g., tree/parent-pointer shape) was wrongly
++    refused because _same_batch_added_endpoint_identity excluded the owning operation from
++    matching its own endpoint, even for a true self-reference.
++    """
++    result = _materialize_batch(
++        [
++            {
++                "op": "add-row",
++                "feedback_id": "review-order",
++                "artifact_key": "domain",
++                "row_type": "entities",
++                "row": {
++                    "id": "entity-self",
++                    "name": "Self-referencing entity",
++                    "fields": [
++                        {"name": "parent", "type": "reference", "entity_id": "entity-self"}
++                    ],
++                },
++                "prose_amendment": {"row_id": "entity-self", "fragment": "Describe entity-self."},
++            },
++            # Ground the self-referencing entity via a reached existing owner
++            {
++                "op": "replace-row",
++                "feedback_id": "review-order",
++                "artifact_key": "domain",
++                "row_type": "entities",
++                "row_id": "entity-order",
++                "row": {
++                    "id": "entity-order",
++                    "name": "Order",
++                    "fields": [
++                        {"name": "customer", "type": "reference", "entity_id": "entity-customer"},
++                        {"name": "self_ref", "type": "reference", "entity_id": "entity-self"},
++                    ],
++                },
++            },
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
+ def test_incoming_relation_from_a_full_but_unreached_owner_does_not_anchor_an_added_entity() -> None:
+     """Full membership authorizes the edit, not the anchor: only a reached owner grounds an addition."""
+     predecessor = _resolved()

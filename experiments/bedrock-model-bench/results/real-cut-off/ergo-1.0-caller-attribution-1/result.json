@@ -1,0 +1,14 @@
+{
+ "independent": false,
+ "project_tests": true,
+ "in_scope": true,
+ "changed": [],
+ "independent_output": "{\"task\": \"caller-attribution\", \"checks\": {\"wrapped_application_caller\": false, \"direct_application_caller\": true, \"foreign_basename_preserved\": true}}\n",
+ "tests_output": "636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n161 passed, 2 warnings in 4.33s\n",
+ "model": "ergo-1.0",
+ "task": "caller-attribution",
+ "trial": 1,
+ "cost": 0.0,
+ "error": "error: An error occurred (AccessDeniedException) when calling the Converse operation: User: arn:aws:sts::<sandbox-account>:assumed-role/AWSReservedSSO_AWSAdministratorAccess_659853f927f9bf4e/josh.russo@protagona.com is not authorized to perform: bedrock:InvokeModel on resource: arn:aws:bedrock:us-west-1::foundation-model/amazon.ergo-1.0 with an explicit deny in a service control policy: arn:aws:organizations::968461871357:policy/o-sl882z96wi/service_control_policy/p-ri63lv65",
+ "passed": false
+}

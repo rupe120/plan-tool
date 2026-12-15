@@ -1,0 +1,1 @@
+{"type": "result", "result": "error: The SSO session associated with this profile has expired or is otherwise invalid. To refresh this SSO session run aws sso login with the corresponding profile.", "usage": {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}, "total_cost_usd": 0.0, "is_error": true}

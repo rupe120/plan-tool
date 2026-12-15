@@ -1,0 +1,60 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..446aba9 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,6 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..6fd3a2b 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2979,6 +2979,42 @@ def test_selector_candidate_same_batch_endpoint_remains_refused(
+     assert result.refusal.reason == "unauthorized-addition"
+ 
+ 
++def test_batch_candidate_self_reference_is_allowed(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A same-batch add-row that references itself should be allowed."""
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                        "row_type": "entities", "row": {
++                            "id": "entity-self-ref", "name": "Self-referencing entity",
++                            "fields": [
++                                {"name": "parent", "type": "reference", "entity_id": "entity-self-ref"}
++                            ],
++                        },
++                        "prose_amendment": {"row_id": "entity-self-ref", "fragment": "Describe self-ref entity."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the self-referencing entity."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
+ def test_candidate_plan_ordering_companion_is_retained_in_the_predecessor_diff() -> None:
+     plan = PlanRow(
+         "plan-order",

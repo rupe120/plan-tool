@@ -1,0 +1,51 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..b21a214 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -956,6 +956,11 @@ _warned_no_sink = False
+ def _caller_outside_shell() -> str:
+     """``file.py:lineno`` of the nearest frame outside this module.
+ 
++    Skips this module's own frames and known transport frames (currently
++    ``rate_limit_loop.py``) so the walk lands on the feature code that
++    actually asked for the call, not the retry/transport infrastructure
++    between ``shell.py`` and its caller.
++
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+@@ -966,7 +971,9 @@ def _caller_outside_shell() -> str:
+ 
+         here = __file__
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename != here and not frame.filename.endswith(
++                "rate_limit_loop.py"
++            ):
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..8ed2de5 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,19 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(self) -> None:
++        # A call routed through the retry leaf must name the feature code that
++        # asked for it, not the transport frame in between.
++        def fake_transport() -> str:
++            return shell._caller_outside_shell()
++
++        fake_transport.__code__ = fake_transport.__code__.replace(
++            co_filename="plan_tool/rate_limit_loop.py"
++        )
++        result = fake_transport()
++        assert result.startswith("test_shell.py:")
++        assert not result.startswith("rate_limit_loop.py:")
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

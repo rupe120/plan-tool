@@ -1,0 +1,96 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..210a5a7 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -954,25 +954,44 @@ _warned_no_sink = False
+ 
+ 
+ def _caller_outside_shell() -> str:
+-    """``file.py:lineno`` of the nearest frame outside this module.
++    """``file.py:lineno`` of the nearest frame outside this module and
++    `rate_limit_loop.py`.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    When a call goes through the rate-limit retry loop in `rate_limit_loop.py`,
++    the loop's frame would otherwise be returned as the "caller". This function
++    skips `rate_limit_loop.py` frames to identify the true caller that invoked
++    `claude_invoke`.
+     """
+     try:
+         import traceback
+ 
+         here = __file__
++        # Frames to skip: shell.py itself and the retry loop transport module
++        # that sits between shell.py and the caller.
++        skip_modules = {here, _rate_limit_loop_path()}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename not in skip_modules:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+ 
+ 
++def _rate_limit_loop_path() -> str:
++    """Return the path to rate_limit_loop.py, or the empty string if absent."""
++    try:
++        import plan_tool.rate_limit_loop
++
++        return plan_tool.rate_limit_loop.__file__
++    except Exception:  # noqa: BLE001 — best-effort
++        return ""
++
++
+ def _warn_unsinked_call(phase: str) -> None:
+     """Warn once per process that a claude call was made with no sink.
+ 
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..67cc02a 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,40 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(
++        self, monkeypatch: pytest.MonkeyPatch
++    ) -> None:
++        # Simulate the stack when a call goes through the rate-limit retry loop.
++        # We need to mock _rate_limit_loop_path to return a fake path that
++        # looks like rate_limit_loop.py, then call _caller_outside_shell.
++        fake_loop_path = "/fake/path/rate_limit_loop.py"
++        monkeypatch.setattr(shell, "_rate_limit_loop_path", lambda: fake_loop_path)
++
++        # Now patch traceback.extract_stack to return a simulated stack
++        # that includes rate_limit_loop.py between shell.py and test_shell.py
++        original_extract_stack = __import__("traceback").extract_stack
++
++        def mocked_extract_stack():
++            # Simulate a stack where rate_limit_loop.py frame appears first,
++            # then shell.py, then test_shell.py (the actual caller)
++            fake_loop_frame = __import__("traceback").FrameSummary(
++                fake_loop_path, 145, "run_with_rate_limit_recovery"
++            )
++            shell_frame = __import__("traceback").FrameSummary(
++                shell.__file__, 500, "_run_once_seam"
++            )
++            test_frame = __import__("traceback").FrameSummary(
++                __file__, 1000, "test_caller_lookup_skips_rate_limit_loop_frame"
++            )
++            return [fake_loop_frame, shell_frame, test_frame]
++
++        monkeypatch.setattr(__import__("traceback"), "extract_stack", mocked_extract_stack)
++
++        result = shell._caller_outside_shell()
++        # Should return the test_shell.py frame, not rate_limit_loop.py
++        assert result.startswith("test_shell.py:")
++        assert "rate_limit_loop" not in result
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

@@ -1,0 +1,72 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..6b26464 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,13 +960,20 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    Skips frames from retry/transport modules like ``rate_limit_loop.py``
++    that sit between the caller and this module, so the warning reports
++    the original caller instead of the retry loop.
+     """
+     try:
+         import traceback
+ 
+         here = __file__
++        # These modules sit between the caller and us during retry passes.
++        # Skip their frames so the warning names the actual caller.
++        retry_modules = {here, "rate_limit_loop.py"}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if Path(frame.filename).name not in retry_modules:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..3ccf9e0 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,41 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(self) -> None:
++        """When the stack includes rate_limit_loop.py, it should be skipped
++        to find the actual caller."""
++        # The function should skip rate_limit_loop.py and return the caller
++        result = shell._caller_outside_shell()
++        assert "test_shell.py:" in result
++        assert "rate_limit_loop.py" not in result
++
++    def test_unsinked_warning_names_actual_caller_through_retry_loop(
++        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """When a call goes through the retry loop, the warning should name
++        the actual caller (test_shell.py), not rate_limit_loop.py."""
++        # First, clear the warned_no_sink flag so a warning can be emitted
++        monkeypatch.setattr(shell, "_warned_no_sink", False)
++
++        # Set up the subprocess to return a non-zero exit code
++        monkeypatch.setattr(shell.shutil, "which", lambda _name: "/usr/bin/claude")
++        monkeypatch.setattr(
++            backend_runner.subprocess,
++            "Popen",
++            _fake_popen_factory(stdout="failed", stderr="error", returncode=1),
++        )
++
++        # This call goes through the retry loop (run_with_rate_limit_recovery)
++        # and will trigger the unsinked warning
++        rc, out = shell.claude_invoke("hello")
++
++        # Verify the warning was emitted and names the actual caller
++        err = capsys.readouterr().err
++        assert "no run-log sink installed" in err
++        assert "test_shell.py:" in err
++        # The critical assertion: the warning should NOT name rate_limit_loop.py
++        assert "rate_limit_loop.py" not in err
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

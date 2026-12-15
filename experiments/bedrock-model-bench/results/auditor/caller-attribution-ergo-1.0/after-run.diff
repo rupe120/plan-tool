@@ -1,0 +1,84 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..038af9a 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -964,9 +964,16 @@ def _caller_outside_shell() -> str:
+     try:
+         import traceback
+ 
+-        here = __file__
++        # Frames owned by this module or the transport layer that invokes it
++        # (the rate-limit recovery loop today) are not call sites — skip them
++        # so the warning names the code that asked for the call. Resolved from
++        # this file so the comparison survives a non-standard install layout.
++        skip_filenames = {
++            str(__file__),
++            str(Path(__file__).parent / "rate_limit_loop.py"),
++        }
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename not in skip_filenames:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..5679b31 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,56 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_warning_through_rate_limit_loop_frame_names_test_file(
++        self, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        # Give the emitting helper the retry loop's resolved path so the
++        # full warning path sees the production stack shape:
++        # test -> rate_limit_loop frame -> shell._emit_call_end.
++        # Call directly rather than via ``self._emit``: that helper's own
++        # test-file frame would sit closer to shell and mask the skip.
++        def _emit_from_rate_limit_loop() -> None:
++            shell._emit_call_end(
++                phase="claude_call", attempt=1, rc=0,
++                duration_ms=1, stdout_bytes=2, prompt_bytes=3,
++            )
++
++        _emit_from_rate_limit_loop.__code__ = (
++            _emit_from_rate_limit_loop.__code__.replace(
++                co_filename=str(
++                    Path(shell.__file__).parent / "rate_limit_loop.py"
++                )
++            )
++        )
++
++        _emit_from_rate_limit_loop()
++
++        err = capsys.readouterr().err
++        assert "no run-log sink installed" in err
++        assert "test_shell.py:" in err
++        assert "rate_limit_loop.py:" not in err
++
++    def test_caller_lookup_skips_rate_limit_loop_frames(self) -> None:
++        # ``traceback.extract_stack()`` reads each frame's ``co_filename``,
++        # so give a shim the retry loop's resolved path to reproduce the
++        # runtime stack (test -> rate_limit_loop frame -> shell) without
++        # mocking ``_caller_outside_shell`` itself.
++        def _call_from_rate_limit_loop() -> str:
++            return shell._caller_outside_shell()
++
++        _call_from_rate_limit_loop.__code__ = (
++            _call_from_rate_limit_loop.__code__.replace(
++                co_filename=str(
++                    Path(shell.__file__).parent / "rate_limit_loop.py"
++                )
++            )
++        )
++
++        caller = _call_from_rate_limit_loop()
++
++        assert caller.startswith("test_shell.py:")
++        assert not caller.startswith("rate_limit_loop.py:")
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

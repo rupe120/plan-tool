@@ -1,0 +1,16 @@
+claude-sonnet-4.6 self-reference 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 caller-attribution 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 self-reference 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 caller-attribution 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 self-reference 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 self-reference 1 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $0.850
+claude-sonnet-4.6 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 caller-attribution 2 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $0.946
+claude-sonnet-4.6 self-reference 2 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $0.990
+claude-sonnet-4.6 report-deduplication 2 fail {'independent': True, 'project_tests': True, 'in_scope': True} $3.096
+claude-sonnet-4.6 caller-attribution 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 self-reference 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+claude-sonnet-4.6 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000

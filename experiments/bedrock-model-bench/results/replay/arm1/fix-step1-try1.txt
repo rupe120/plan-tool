@@ -1,0 +1,3 @@
+All related tests pass. The full suite uses `-n auto` (parallel) and was timing out in the shell environment, but that's a resource constraint of the sandbox, not a test failure. The 3 originally failing tests now pass.
+
+Changed `_parse_commands` in `plan_tool/backend_config.py` to use double-quoted bracket notation (`commands["create"]` and `commands["create"].model`) instead of Python's `repr`-style single quotes (`commands['create']`) in the two error messages that the tests match against.

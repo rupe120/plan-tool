@@ -1,0 +1,67 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..b8e0b89 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,13 +960,17 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    Skips known transport frames: ``shell.py`` itself and ``rate_limit_loop.py``
++    (and any similar retry/transport wrappers) so the warning names the code
++    that actually asked for the call, not the retry infrastructure.
+     """
+     try:
+         import traceback
+ 
+         here = __file__
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename != here and not frame.filename.endswith("rate_limit_loop.py"):
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..3a68538 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,39 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(
++        self, monkeypatch: pytest.MonkeyPatch
++    ) -> None:
++        """When a call reaches ``claude_invoke`` through ``rate_limit_loop.py``,
++        the warning should name the test caller, not the transport frame."""
++        # Build a synthetic call chain that includes a rate_limit_loop.py frame.
++        # We wrap _caller_outside_shell in a function whose code object reports
++        # a fake filename ending with rate_limit_loop.py.
++        real_caller = shell._caller_outside_shell
++
++        def _through_rate_limit_loop() -> str:
++            return real_caller()
++
++        # Replace the inner function's code object to fake rate_limit_loop.py
++        original_code = _through_rate_limit_loop.__code__
++        fake_code = original_code.replace(
++            co_filename="/some/path/rate_limit_loop.py"
++        )
++        _through_rate_limit_loop.__code__ = fake_code  # type: ignore[attr-defined]
++
++        try:
++            result = _through_rate_limit_loop()
++            # The result should come from THIS test method, not rate_limit_loop.py
++            assert result.startswith("test_shell.py:"), (
++                f"Expected test_shell.py prefix, got {result!r}"
++            )
++            assert "rate_limit_loop.py" not in result, (
++                f"Should skip rate_limit_loop.py frame, got {result!r}"
++            )
++        finally:
++            # Restore original code object for cleanliness
++            _through_rate_limit_loop.__code__ = original_code  # type: ignore[attr-defined]
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

@@ -1,0 +1,106 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..7ecfa16 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                relation.owner_id == relation.endpoint_id
++                or (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..26526ed 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2317,6 +2317,51 @@ def test_batch_candidate_added_owner_can_relate_to_exact_same_batch_added_endpoi
+     assert result.batch_candidate is not None
+ 
+ 
++def test_batch_candidate_added_row_can_reference_itself(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A same-batch add-row whose relation targets itself is not wrongly refused.
++
++    A tree/parent-pointer shape where an entity's reference field points at its
++    own id is a legitimate self-reference. The operation that adds the entity is
++    also the only operation that could ever supply the endpoint, so the exclusion
++    that prevents an owner from authorizing itself must not apply when the relation
++    genuinely targets the same row.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                        "row_type": "entities", "row": {
++                            "id": "entity-tree",
++                            "name": "Tree node",
++                            "fields": [
++                                {"name": "order", "type": "reference", "entity_id": "entity-order"},
++                                {"name": "parent", "type": "reference", "entity_id": "entity-tree"},
++                            ],
++                        },
++                        "prose_amendment": {"row_id": "entity-tree", "fragment": "Describe entity-tree."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the tree entity."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
+ def test_batch_candidate_same_batch_relation_requires_the_exact_added_row_type(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:
+@@ -2766,6 +2811,31 @@ def test_batch_candidate_disconnected_value_only_entity_is_refused_and_named(
+     assert "requires a reached context anchor" in result.refusal.detail
+ 
+ 
++def test_batch_candidate_self_referencing_entity_without_reached_predecessor_is_refused(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-referencing entity with no reached predecessor row is still refused.
++
++    The self-reference fix allows the same operation to authorize itself when the
++    relation genuinely targets the same row, but it does not excuse the anchor
++    requirement: the entity must still reach a predecessor row through another path.
++    """
++    result = _materialize_batch(
++        [
++            _add_entity(
++                "entity-isolated",
++                [{"name": "parent", "type": "reference", "entity_id": "entity-isolated"}],
++                "review-order",
++            ),
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++    assert '"entity-isolated"' in result.refusal.detail
++
++
+ def test_batch_candidate_added_rows_that_only_cite_each_other_are_not_anchored(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:

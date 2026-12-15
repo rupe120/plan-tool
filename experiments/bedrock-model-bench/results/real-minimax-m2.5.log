@@ -1,0 +1,9 @@
+minimax-m2.5 caller-attribution 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.285
+minimax-m2.5 caller-attribution 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.419
+minimax-m2.5 caller-attribution 3 fail {'independent': False, 'project_tests': False, 'in_scope': True} $0.197
+minimax-m2.5 self-reference 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+minimax-m2.5 self-reference 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+minimax-m2.5 self-reference 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+minimax-m2.5 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+minimax-m2.5 report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+minimax-m2.5 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000

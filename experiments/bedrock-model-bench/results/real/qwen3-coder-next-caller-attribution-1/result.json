@@ -1,0 +1,17 @@
+{
+ "independent": false,
+ "project_tests": false,
+ "in_scope": true,
+ "changed": [
+  "plan_tool/shell.py",
+  "tests/test_shell.py"
+ ],
+ "independent_output": "{\"task\": \"caller-attribution\", \"checks\": {\"wrapped_application_caller\": false, \"direct_application_caller\": true, \"foreign_basename_preserved\": false}}\n",
+ "tests_output": "bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_shell.py::TestUnsinkedCallWarning::test_warns_once_for_two_unsinked_calls\nFAILED tests/test_shell.py::TestUnsinkedCallWarning::test_unsinked_warning_names_actual_caller_through_retry_loop\n2 failed, 161 passed, 2 warnings in 4.47s\n",
+ "model": "qwen3-coder-next",
+ "task": "caller-attribution",
+ "trial": 1,
+ "cost": 1.529165,
+ "error": "error: input token limit for one invocation reached",
+ "passed": false
+}

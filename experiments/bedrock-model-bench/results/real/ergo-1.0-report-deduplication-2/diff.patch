@@ -1,0 +1,142 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..691a76a 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2015,6 +2015,117 @@ def render_plan_mass_section(
+     return "\n".join(lines)
+ 
+ 
++_GROUPED_CORRECTNESS_HEADING = "### Correctness (run these first)"
++_CONCEPTUAL_CORRECTNESS_HEADING = "## Conceptual correctness — fix these first"
++_EMBEDDED_CORRECTNESS_POINTER = (
++    "_Conceptual-correctness findings are rendered once in the top-level "
++    "[Conceptual correctness — fix these first]"
++    "(#conceptual-correctness--fix-these-first) section above._"
++)
++
++
++def _remove_line_sequence(lines: list[str], sequence: list[str]) -> bool:
++    """Remove one exact newline-stripped line sequence, if present."""
++    if not sequence or len(sequence) > len(lines):
++        return False
++    normalized = [line.rstrip("\r\n") for line in lines]
++    for start in range(len(lines) - len(sequence) + 1):
++        if normalized[start:start + len(sequence)] == sequence:
++            del lines[start:start + len(sequence)]
++            return True
++    return False
++
++
++def _remove_grouped_correctness_finding(
++    lines: list[str], rec: Recommendation
++) -> bool:
++    """Remove one conceptual-correctness bullet from a grouped block."""
++    bullet = format_finding_bullet(rec, rec.anchor or "").splitlines()
++    restated = restated_property_or_none(rec)
++    if restated:
++        combined = bullet + [f"  - {RESTATED_PROPERTY_LABEL}: {restated}"]
++        if _remove_line_sequence(lines, combined):
++            return True
++    return _remove_line_sequence(lines, bullet)
++
++
++def _strip_grouped_correctness_boilerplate(lines: list[str]) -> list[str]:
++    """Keep the non-duplicated findings from a grouped correctness block."""
++    retained: list[str] = []
++    for line in lines:
++        stripped = line.strip()
++        if stripped == _GROUPED_CORRECTNESS_HEADING:
++            continue
++        if stripped == (
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        ):
++            continue
++        if stripped == "- _(none — paths resolve, deps coherent, concepts sound)_":
++            continue
++        retained.append(line)
++    while retained and not retained[0].strip():
++        del retained[0]
++    while retained and not retained[-1].strip():
++        del retained[-1]
++    return retained
++
++
++def _omit_duplicate_correctness_from_grouped(
++    grouped_md: str, correctness: list[Recommendation]
++) -> str:
++    """Move duplicated conceptual-correctness detail out of an embed.
++
++    ``build_report_md`` owns the top-level conceptual-correctness section, so
++    its embedded grouped copy keeps deterministic path/dependency findings
++    but replaces the duplicate conceptual bullets with a pointer. The
++    standalone grouped renderer is unchanged.
++    """
++    if not grouped_md or not correctness:
++        return grouped_md
++
++    lines = grouped_md.splitlines(keepends=True)
++    start = next(
++        (
++            i for i, line in enumerate(lines)
++            if line.strip() == _GROUPED_CORRECTNESS_HEADING
++        ),
++        None,
++    )
++    if start is None:
++        return grouped_md
++    end = start + 1
++    while end < len(lines) and not lines[end].startswith("### "):
++        end += 1
++
++    block = lines[start:end]
++    for rec in correctness:
++        _remove_grouped_correctness_finding(block, rec)
++    retained = _strip_grouped_correctness_boilerplate(block)
++
++    replacement: list[str] = []
++    if retained:
++        replacement.extend(
++            [
++                "### Deterministic correctness checks\n",
++                "\n",
++                "_The deterministic findings from the correctness checks are "
++                "kept here; conceptual-correctness findings render once in "
++                "the top-level section above._\n",
++                "\n",
++            ]
++        )
++        replacement.extend(retained)
++        if not replacement[-1].endswith("\n"):
++            replacement[-1] += "\n"
++        replacement.append("\n")
++    replacement.append(_EMBEDDED_CORRECTNESS_POINTER + "\n")
++    replacement.append("\n")
++
++    lines[start:end] = replacement
++    return "".join(lines)
++
++
+ def build_report_md(
+     *,
+     plan_title: str,
+@@ -2203,7 +2314,7 @@ def build_report_md(
+     # double-list (the dedup filter below is a defensive no-op).
+     if correctness:
+         bare_plan = bool(getattr(bundle_status, "is_bare", False))
+-        lines.append("## Conceptual correctness — fix these first")
++        lines.append(_CONCEPTUAL_CORRECTNESS_HEADING)
+         lines.append("")
+         if jira_grade:
+             intro = _HAND_FIX_INTRO
+@@ -2357,7 +2468,9 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    lines.append(_omit_duplicate_correctness_from_grouped(
++        grouped_report_md, correctness
++    ).rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 

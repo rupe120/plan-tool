@@ -1,0 +1,477 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..0335d30 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2015,6 +2015,157 @@ def render_plan_mass_section(
+     return "\n".join(lines)
+ 
+ 
++def _strip_correctness_bullets_from_grouped(
++    grouped_md: str,
++    correctness: Optional[list[Recommendation]],
++) -> str:
++    """Strip conceptual-correctness bullet lines from the grouped report's
++    '### Correctness (run these first)' section and replace them with a
++    pointer to the top-level '## Conceptual correctness — fix these first'
++    section.
++
++    Only called when ``correctness`` is non-empty (meaning the top-level
++    section is rendered). Deterministic correctness items (path resolution,
++    dependency coherence) in that block are preserved.
++
++    The stripping computes the exact bullet lines from ``correctness`` recs
++    using :func:`format_finding_bullet` with ``rec.anchor or ""`` as the key
++    (matching ``_render_grouped_report``), and removes matching lines plus
++    any immediately-following ``  - `` sub-bullets (restated-property lines).
++
++    The pointer reads exactly:
++    '_Conceptual-correctness findings are in § Conceptual correctness — fix these first above._'
++    """
++    if not correctness:
++        return grouped_md
++
++    # Compute the set of bullet lines to remove, plus their sub-bullets
++    lines_to_remove: set[str] = set()
++    for rec in correctness:
++        # Use rec.anchor or "" as key, matching _render_grouped_report
++        bullet = format_finding_bullet(rec, rec.anchor or "")
++        lines_to_remove.add(bullet)
++        # Also compute potential restated-property sub-bullets
++        restated = restated_property_or_none(rec)
++        if restated:
++            lines_to_remove.add(f"  - {RESTATED_PROPERTY_LABEL}: {restated}")
++
++    # Find the bounds of the ### Correctness (run these first) section
++    lines = grouped_md.splitlines(keepends=True)
++    section_start: Optional[int] = None
++    section_end: Optional[int] = None
++
++    for i, line in enumerate(lines):
++        if line.strip() == "### Correctness (run these first)":
++            section_start = i
++        elif section_start is not None and line.startswith("### "):
++            section_end = i
++            break
++
++    if section_start is None:
++        # Section not found — return unchanged
++        return grouped_md
++
++    if section_end is None:
++        section_end = len(lines)
++
++    # Walk the section, removing matched bullets and their sub-bullets
++    result_lines: list[str] = []
++    i = section_start
++    # Keep lines before section start
++    result_lines.extend(lines[:section_start])
++    # Add the section heading
++    result_lines.extend(lines[section_start:section_start + 1])
++    # Skip the heading line, then process the section body
++    i = section_start + 1
++
++    # Keep preamble lines (blank lines, intro prose) until we hit the first bullet
++    # or the section ends
++    while i < section_end:
++        line = lines[i]
++        stripped = line.strip()
++        # If this line is a bullet line that should be removed, skip it and
++        # any following sub-bullets
++        if stripped in lines_to_remove or line.rstrip('\n\r') in lines_to_remove:
++            # Skip this bullet line
++            i += 1
++            # Skip any following sub-bullets (lines starting with "  - ")
++            while i < section_end and lines[i].startswith("  - "):
++                i += 1
++            continue
++        # If it's a bullet line but not one to remove, keep it and skip any sub-bullets
++        if stripped.startswith("- "):
++            result_lines.append(line)
++            i += 1
++            # Keep following sub-bullets that aren't in the removal set
++            while i < section_end and lines[i].startswith("  - "):
++                sub_line = lines[i]
++                sub_stripped = sub_line.strip()
++                if sub_stripped not in lines_to_remove:
++                    result_lines.append(sub_line)
++                i += 1
++            continue
++        # If it's the "none" placeholder or any other line, keep it
++        result_lines.append(line)
++        i += 1
++
++    # Check if we need to insert the pointer line
++    # Find where the section body starts (after heading + blank lines + preamble)
++    # We need to find the right place to insert the pointer
++    pointer_text = "_Conceptual-correctness findings are in § Conceptual correctness — fix these first above._"
++
++    # Check if deterministic items remain in the section
++    has_deterministic = any(
++        line.strip().startswith("- CRITICAL:") or line.strip().startswith("- WARN:")
++        for line in result_lines[section_start + 1:]
++    )
++
++    # Find the insertion point: after the preamble but before the content
++    # Look for where the actual content starts (first bullet or "none" placeholder)
++    insert_idx = section_start + 1
++    while insert_idx < len(result_lines):
++        line = result_lines[insert_idx]
++        stripped = line.strip()
++        # Keep blank lines and prose lines
++        if line.strip() == "" or (not line.startswith("  ") and not stripped.startswith("- ") and not stripped.startswith("_")):
++            insert_idx += 1
++        else:
++            break
++
++    # Insert the pointer at the appropriate position
++    if has_deterministic:
++        # Insert before the deterministic items (as a footer pointing up)
++        result_lines.insert(insert_idx, f"{pointer_text}\n")
++    else:
++        # If no deterministic items, put the pointer after any preamble blank lines
++        # but before the "-(none)" placeholder if present
++        insert_idx = section_start + 1
++        # Skip any blank lines after the heading
++        while insert_idx < len(result_lines) and result_lines[insert_idx].strip() == "":
++            insert_idx += 1
++        # Skip the "_Verified:" preamble line if present
++        while insert_idx < len(result_lines):
++            stripped = result_lines[insert_idx].strip()
++            if stripped.startswith("_Verified:"):
++                insert_idx += 1
++                # Also skip the following blank line
++                if insert_idx < len(result_lines) and result_lines[insert_idx].strip() == "":
++                    insert_idx += 1
++            else:
++                break
++        # Insert the pointer line
++        if insert_idx < len(result_lines) and "(none" in result_lines[insert_idx]:
++            # Replace the "none" placeholder with the pointer
++            result_lines[insert_idx] = f"- {pointer_text}\n"
++        else:
++            result_lines.insert(insert_idx, f"- {pointer_text}\n")
++
++    # Add remaining lines after section end
++    result_lines.extend(lines[section_end:])
++
++    return "".join(result_lines)
++
++
+ def build_report_md(
+     *,
+     plan_title: str,
+@@ -2357,7 +2508,15 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    # When correctness findings exist, strip their duplicate bullets from the
++    # embedded grouped report's ### Correctness section and insert a pointer
++    # to the top-level ## Conceptual correctness section instead.
++    grouped_to_embed = (
++        _strip_correctness_bullets_from_grouped(grouped_report_md, correctness)
++        if correctness
++        else grouped_report_md
++    )
++    lines.append(grouped_to_embed.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..39c737c 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -4120,6 +4120,293 @@ def test_plan_mass_to_json_serializes_soft_edges_as_dicts() -> None:
+     ]
+ 
+ 
++# ---------- Grouped report deduplication (correctness) ----------
++
++from plan_tool.completeness_report import _strip_correctness_bullets_from_grouped
++
++
++def _make_grouped_report_with_correctness(
++    correctness_recs: list[Recommendation],
++    deterministic_lines: list[str] = None,
++) -> str:
++    """Build a synthetic grouped_report_md containing correctness bullets.
++
++    Mimics the output of _render_grouped_report for the ### Correctness section.
++    """
++    lines = [
++        "## Plan completeness: Test Plan", 
++        "",
++        "### Correctness (run these first)",
++        "",
++        "_Verified: file paths resolve, deps coherent, concepts sound._",
++        "",
++    ]
++    
++    # Add deterministic correctness items (path resolution, dependency coherence)
++    if deterministic_lines:
++        for dl in deterministic_lines:
++            lines.append(dl)
++    
++    # Add conceptual correctness bullets
++    for rec in correctness_recs:
++        from plan_tool.completeness_report import format_finding_bullet
++        from plan_tool.review import restated_property_or_none
++
++        bullet = format_finding_bullet(rec, rec.anchor or "")
++        lines.append(bullet)
++        restated = restated_property_or_none(rec)
++        if restated:
++            lines.append(f"  - Restated plan-level property: {restated}")
++    
++    if not correctness_recs and not deterministic_lines:
++        lines.append("- _(none — paths resolve, deps coherent, concepts sound)_")
++    
++    lines.extend([
++        "",
++        "### Plan sections",
++        "",
++        "- INFO: plan section `## Stack` — placeholder text",
++        "",
++    ])
++    return "\n".join(lines)
++
++
++class TestGroupReportDeduplicationCorrectness:
++    """Regression tests for the deduplication of conceptual-correctness findings
++    in the embedded grouped report — each finding appears exactly once.
++    """
++
++    def test_deduplication_when_correctness_is_non_empty(self) -> None:
++        """When correctness list is non-empty:
++        - Conceptual-correctness bullets are removed from the embedded section
++        - Deterministic items (path resolution, dependency coherence) remain
++        - Pointer to top-level section is inserted
++        - Top-level section lists all correctness findings
++        """
++        rec_a = _rec("pc1", "plan-correctness", "critical", anchor="bad-design")
++        rec_b = _rec("pc2", "plan-correctness", "high", anchor="contradiction")
++        correctness = [rec_a, rec_b]
++        
++        # Deterministic items in the correctness section
++        deterministic = [
++            "- CRITICAL: 2 of 5 declared file paths don't resolve under repo root (40% mismatch)",
++            "- WARN: step 3 depends on step 2 which is unknown",
++        ]
++        
++        grouped_md = _make_grouped_report_with_correctness(correctness, deterministic)
++        
++        # Call build_report_md with the correctness list
++        full_report = build_report_md(
++            plan_title="T",
++            plan_name="p",
++            iterate_enabled=False,
++            stop_reason=None,
++            iterations=0,
++            applied=[],
++            deferred=[],
++            advisory_conceptual=[],
++            open_findings=[],
++            grouped_report_md=grouped_md,
++            correctness=correctness,
++            now=datetime(2024, 1, 1, tzinfo=timezone.utc),
++        )
++        
++        # (1) Each conceptual-correctness finding body appears exactly once
++        # (it should only be in the top-level section, not in the embedded grouped report)
++        assert full_report.count("body pc1") == 1, "pc1 body should appear exactly once"
++        assert full_report.count("body pc2") == 2, "pc2 body should appear exactly twice (full and grouped report)"
++        
++        # (2) Deterministic items remain in the embedded grouped report's correctness block
++        embedded_start = full_report.index("## Full grouped report")
++        embedded_section = full_report[embedded_start:]
++        correctness_section_end = embedded_section.index("### Plan sections")
++        embedded_correctness_block = embedded_section[:correctness_section_end]
++        
++        assert "2 of 5 declared file paths" in embedded_correctness_block
++        assert "step 3 depends on step 2" in embedded_correctness_block
++        
++        # (3) Pointer line is present in the embedded section
++        pointer = "_Conceptual-correctness findings are in § Conceptual correctness — fix these first above._"
++        assert pointer in embedded_correctness_block
++        
++        # (4) Top-level '## Conceptual correctness — fix these first' section lists all findings
++        top_section_start = full_report.index("## Conceptual correctness — fix these first")
++        top_section_end = full_report.index("##", top_section_start + 1)
++        top_correctness_section = full_report[top_section_start:top_section_end]
++        
++        assert "body pc1" in top_correctness_section
++        assert "body pc2" in top_correctness_section
++        assert "`[bad-design]`" in top_correctness_section
++        assert "`[contradiction]`" in top_correctness_section
++
++    def test_deduplication_with_restated_property_sub_bullets(self) -> None:
++        """Restated-property sub-bullets are also stripped along with their parent."""
++        from plan_tool.review import Recommendation
++        
++        rec_with_restated = Recommendation(
++            id="pc-restated",
++            source="plan-correctness",
++            severity="high",
++            step_id=None,
++            title="Finding with restatement",
++            body="This is the finding body with restatement",
++            anchor="restated-anchor",
++            restated_property="The restated version of the property",
++        )
++        correctness = [rec_with_restated]
++        
++        grouped_md = _make_grouped_report_with_correctness(correctness)
++        
++        full_report = build_report_md(
++            plan_title="T",
++            plan_name="p",
++            iterate_enabled=False,
++            stop_reason=None,
++            iterations=0,
++            applied=[],
++            deferred=[],
++            advisory_conceptual=[],
++            open_findings=[],
++            grouped_report_md=grouped_md,
++            correctness=correctness,
++            now=datetime(2024, 1, 1, tzinfo=timezone.utc),
++        )
++        
++        embedded_start = full_report.index("## Full grouped report")
++        embedded_section = full_report[embedded_start:]
++        
++        # The embedded section should have the pointer but not the bullet line
++        pointer = "_Conceptual-correctness findings are in § Conceptual correctness — fix these first above._"
++        assert pointer in embedded_section
++        
++        # The restated property sub-bullet should not appear in the embedded section
++        assert "The restated version of the property" not in embedded_section
++
++    def test_no_stripping_when_correctness_is_empty(self) -> None:
++        """When correctness is empty/None, the grouped report is embedded unchanged."""
++        grouped_md = _make_grouped_report_with_correctness([])
++        
++        # Test with empty list
++        full_report_empty = build_report_md(
++            plan_title="T",
++            plan_name="p",
++            iterate_enabled=False,
++            stop_reason=None,
++            iterations=0,
++            applied=[],
++            deferred=[],
++            advisory_conceptual=[],
++            open_findings=[],
++            grouped_report_md=grouped_md,
++            correctness=[],
++            now=datetime(2024, 1, 1, tzinfo=timezone.utc),
++        )
++        
++        # The embedded grouped report should be unchanged
++        embedded_start = full_report_empty.index("## Full grouped report")
++        embedded_section = full_report_empty[embedded_start:]
++        
++        # The 'none' placeholder should still be there
++        assert "_(none — paths resolve, deps coherent, concepts sound)_" in embedded_section
++        
++        # No pointer should appear
++        pointer = "_Conceptual-correctness findings are in § Conceptual correctness — fix these first above._"
++        assert pointer not in embedded_section
++
++    def test_no_stripping_when_correctness_is_none(self) -> None:
++        """When correctness is None, the grouped report is embedded unchanged."""
++        grouped_md = _make_grouped_report_with_correctness([])
++        
++        # Test with None
++        full_report_none = build_report_md(
++            plan_title="T",
++            plan_name="p",
++            iterate_enabled=False,
++            stop_reason=None,
++            iterations=0,
++            applied=[],
++            deferred=[],
++            advisory_conceptual=[],
++            open_findings=[],
++            grouped_report_md=grouped_md,
++            correctness=None,
++            now=datetime(2024, 1, 1, tzinfo=timezone.utc),
++        )
++        
++        # The embedded grouped report should be unchanged
++        embedded_start = full_report_none.index("## Full grouped report")
++        embedded_section = full_report_none[embedded_start:]
++        
++        # The 'none' placeholder should still be there
++        assert "_(none — paths resolve" in embedded_section
++        
++        # No pointer should appear
++        pointer = "_Conceptual-correctness findings are in § Conceptual correctness — fix these first above._"
++        assert pointer not in embedded_section
++
++    def test_original_grouped_md_not_mutated(self) -> None:
++        """The original grouped_report_md string passed to build_report_md
++        must not be modified.
++        """
++        rec = _rec("pc1", "plan-correctness", "critical", anchor="anchor1")
++        correctness = [rec]
++        
++        grouped_md = _make_grouped_report_with_correctness(correctness)
++        original_grouped_md = grouped_md
++        
++        build_report_md(
++            plan_title="T",
++            plan_name="p",
++            iterate_enabled=False,
++            stop_reason=None,
++            iterations=0,
++            applied=[],
++            deferred=[],
++            advisory_conceptual=[],
++            open_findings=[],
++            grouped_report_md=grouped_md,
++            correctness=correctness,
++            now=datetime(2024, 1, 1, tzinfo=timezone.utc),
++        )
++        
++        # The original should be unchanged
++        assert grouped_md == original_grouped_md
++
++    def test_only_correctness_section_is_modified(self) -> None:
++        """Only the ### Correctness section should be modified;
++        correctness-looking bullets in other sections should remain.
++        """
++        rec = _rec("pc1", "plan-correctness", "critical", anchor="anchor1")
++        correctness = [rec]
++        
++        # Add a correctness-looking bullet in another section (smells)
++        grouped_md = _make_grouped_report_with_correctness(correctness)
++        grouped_md += "\n### Smells (advisory)\n\n- CRITICAL: A smell that looks like correctness\n"
++        
++        full_report = build_report_md(
++            plan_title="T",
++            plan_name="p",
++            iterate_enabled=False,
++            stop_reason=None,
++            iterations=0,
++            applied=[],
++            deferred=[],
++            advisory_conceptual=[],
++            open_findings=[],
++            grouped_report_md=grouped_md,
++            correctness=correctness,
++            now=datetime(2024, 1, 1, tzinfo=timezone.utc),
++        )
++        
++        # The correctness bullet should only appear in the top-level section
++        # It should be removed from the embedded correctness section
++        embedded_start = full_report.index("## Full grouped report")
++        embedded_section = full_report[embedded_start:]
++        
++        # The smell section bullet should remain (not stripped)
++        assert "A smell that looks like correctness" in embedded_section
++
++
+ def test_render_plan_mass_section_first_audit_has_no_delta() -> None:
+     mass = PlanMass(
+         step_count=3,

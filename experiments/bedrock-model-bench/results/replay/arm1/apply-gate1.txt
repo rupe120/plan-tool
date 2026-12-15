@@ -1,0 +1,6 @@
+The edit is confirmed in the plan at line 205. The finding is valid and was correctly applied. Now let me also check the advisory smell finding about steps 1 and 2:
+
+The advisory finding `[step1-granularity-merge-2ca8604e]` is an INFO-level smell advisory — it is explicitly marked as "Advisory plan-structure heuristics... Reported for a human to act on; never auto-applied and never block the run." It suggests merging steps 1 and 2, but steps 1 and 2 have different intents (parsing/validation vs. command-key normalization/validation) and step 2 intentionally depends on step 1. The plan already has `enforce_step_tests: true` and two separate, coherent intents. This is an advisory/smell, not a correctness gap, and merging two conceptually distinct steps (config parsing vs. command-key set validation) would add unnecessary refactoring risk and reduce clarity. It should be rejected.
+
+APPLIED: help-text-precedence-stale
+REJECTED: step1-granularity-merge-2ca8604e — advisory INFO smell only; steps 1 and 2 have distinct intents (config parsing vs. command-key normalization) and the split is intentional.
