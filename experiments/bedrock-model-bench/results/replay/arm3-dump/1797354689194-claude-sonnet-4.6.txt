@@ -1,0 +1,9 @@
+The source provided in the prompt is a self-contained markdown document. Let me analyze it thoroughly against the structure rather than needing to read external files for assessment purposes.
+
+The document has a single `#` title: **"Project backend defaults and command-specific models"**, one **Outcome** statement, one **Overview**, one **Problem statement**, one **Architecture**, one **In scope**, one **Out of scope**, one set of **Scope guardrails**, one **Testing** section, one set of **Acceptance criteria**, one **Deferred** section, and one **Expected placement** section.
+
+Every section of the document is tightly coupled to a single coherent goal: allowing a repository to configure a default backend and per-command models in `.plan-tool/backends.json`, with explicit invocation overrides remaining authoritative. All architecture decisions, risks, testing requirements, acceptance criteria, references, and placement guidance all describe the same feature with no independent deliverables that could stand alone.
+
+There is no fork in scope, no second problem statement, no second outcome, and no independent subsystem that could be extracted as its own plan without being incomplete. Even the reconciliation of backlog #254 is explicitly deferred and subordinated to this plan's shipment — it is not a plan of its own here.
+
+{"outcome":"single"}

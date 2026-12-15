@@ -1,10 +1,15 @@
 {
  "stage": "after-run",
- "hidden_passed": 0,
+ "hidden_passed": 6,
  "hidden_total": 10,
  "own_tests_pass": true,
  "changed_code": [
+  "plan_tool/backend.py",
   "plan_tool/backend_config.py",
-  "tests/test_backend_config.py"
+  "plan_tool/cli/app.py",
+  "tests/cli/test_app.py",
+  "tests/test_backend.py",
+  "tests/test_backend_config.py",
+  "tests/test_launcher.py"
  ]
 }

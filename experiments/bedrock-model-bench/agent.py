@@ -206,6 +206,10 @@ def main():
 
     record({"model": args.model, "tag": os.environ.get("BENCH_TAG", ""), "cost": 0.0, "total_cost": cost, "turns": turns,
             "seconds": round(time.time() - started, 1), "error": error, **usage})
+    if os.environ.get("BENCH_DUMP"):  # diagnosis aid: keep each final reply, off by default
+        dump = Path(os.environ["BENCH_DUMP"])
+        dump.mkdir(parents=True, exist_ok=True)
+        (dump / f"{int(time.time() * 1000)}-{args.model}.txt").write_text(final or "(no final text)")
     emit({"type": "result", "result": final if not error else f"error: {error}", "usage": usage,
           "total_cost_usd": round(cost, 6), "is_error": bool(error)})
     return 1 if error else 0

@@ -1,0 +1,16 @@
+{
+ "run": {
+  "fix_attempts": 4,
+  "finished": false
+ },
+ "after_run": {
+  "stage": "after-run",
+  "hidden_passed": 0,
+  "hidden_total": 10,
+  "own_tests_pass": true,
+  "changed_code": [
+   "plan_tool/backend_config.py",
+   "tests/test_backend_config.py"
+  ]
+ }
+}

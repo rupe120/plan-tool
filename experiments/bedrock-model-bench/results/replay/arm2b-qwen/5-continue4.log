@@ -1,0 +1,12 @@
+step 4: Preserve rate-limit fallback isolation: the fallback backend selects its own per-…
+        step 4 · 15s elapsed
+        step 4 · 30s elapsed
+        step 4 · 45s elapsed
+        step 4 · 60s elapsed
+        step 4 · 75s elapsed
+        step 4 · 90s elapsed
+        step 4 · 105s elapsed
+        step 4 · 120s elapsed
+        step 4 · br-qwen3-coder-480b context window exceeded; narrow the scope — a smaller --step, or split a large seed into multiple plans
+        step 4 · FAILED in 133s: br-qwen3-coder-480b exited with code 1
+step 4 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.
