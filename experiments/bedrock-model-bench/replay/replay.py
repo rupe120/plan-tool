@@ -100,7 +100,7 @@ def run_steps(work: Path, fixes: int = 0, after_accept: bool = False) -> dict:
     while code and fixes < MAX_RERUNS:
         fixes += 1
         log = (OUT / f"{label}.log").read_text(errors="replace")
-        step = (re.findall(r"step (\d+) exited with code", log) or ["1"])[-1]
+        step = (re.findall(r"step (\d+) (?:exited with code|not accepted)", log) or ["1"])[-1]
         agent(f"fix-step{step}-try{fixes}", (
             f"plan-tool's `run` stopped on step {step} of the plan in docs/implementation-plans/*-{SLUG}.md. Its output "
             f"ends:\n\n{log[-3500:]}\n\nFix the code and tests so this step passes: read the step's detail file, run the "

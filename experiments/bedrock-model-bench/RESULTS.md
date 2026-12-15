@@ -111,16 +111,23 @@ Same setup as arm 2: arm 1's workspace at `gate 2 applied`, builder swapped, no 
 
 | Builder | Steps done | Fix sessions | Hidden tests | Build cost |
 |---|---|---|---|---|
-| Qwen3 Coder 480B | 1 of 8 | 4 (all failed) | 0/10 | $1.40 |
+| Qwen3 Coder 480B | 3 of 8 | 4 | 6/10 | $5.22 |
 | Kimi K3 | 8 of 8 | 0 | 6/10 | $10.92 |
 
-- Qwen stopped on step 2: one test (an empty command key must raise) stayed red through four fix sessions.
-- Kimi K3 failed the same 4 test functions as arms 1 and 2, checked by diffing the failure lists. Three different
-  builders, one shared set of misses, so the plan sets the ceiling here.
+- Qwen: steps 1 to 3 each failed in plan-tool and were fixed by a Qwen session, then accepted. Step 4 stopped with
+  "context window exceeded", and the run ended unfinished after four fix sessions. Its 6/10 comes from steps 1 to 3
+  alone, so the hidden tests exercise the early steps and do not show the rest was built.
+- A first Qwen run (0/10, "stopped on step 2") is void: after one failed accept my loop read the step number from the accept log,
+  missed the pattern and told fix sessions 2 to 4 to fix step 1. Fixed in `replay/replay.py`; the run is kept in
+  `results/replay/arm2b-qwen-invalid-harness-step-bug/`.
+- Kimi K3 and Qwen failed the same 4 test functions as arms 1 and 2 (diffed failure lists). Four different builders, one
+  shared set of misses, so the plan sets the ceiling here.
 - Kimi K3 cost about 2.5 times Ergo for the same score. Its list price ($3.30 / $16.50 per million tokens) is above
   Sonnet's.
-- Limits: one run per builder, one shared plan. A Sonnet 4.6 planner (arm 3) failed twice at plan-tool's first call
-  ("response body was not valid JSON"); the cause is not diagnosed and no plan was produced. Logs: `results/replay/arm3-try1/`.
+- Arm 3 (Sonnet 4.6 as planner) failed twice at plan-tool's first call. Cause: Sonnet wrote analysis before its JSON
+  answer (`{"outcome":"single"}`, correct), and plan-tool parses the whole reply with a strict `json.loads`, so `create`
+  refused. Raw reply: `results/replay/arm3-dump/`. Not tested: whether Claude Code's Sonnet does the same.
+- Limits: one run per builder, one shared plan.
 
 ## Qwen
 

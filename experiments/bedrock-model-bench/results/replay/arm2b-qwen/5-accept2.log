@@ -1,1 +1,3 @@
-error: step 1 is done; --accept certifies the step a failed gate left behind (run any other step normally)
+
+[accept] running: uv run pytest tests/ -q -n auto
+✓ step 1 accepted — advanced to step 2

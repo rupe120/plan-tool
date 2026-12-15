@@ -1,10 +1,13 @@
-Updating files:  90% (7579/8382)Updating files:  91% (7628/8382)Updating files:  92% (7712/8382)Updating files:  93% (7796/8382)Updating files:  94% (7880/8382)Updating files:  95% (7963/8382)Updating files:  96% (8047/8382)Updating files:  97% (8131/8382)Updating files:  98% (8215/8382)Updating files:  99% (8299/8382)Updating files: 100% (8382/8382)Updating files: 100% (8382/8382), done.
+Updating files:  83% (7002/8382)Updating files:  84% (7041/8382)Updating files:  85% (7125/8382)Updating files:  86% (7209/8382)Updating files:  87% (7293/8382)Updating files:  88% (7377/8382)Updating files:  89% (7460/8382)Updating files:  90% (7544/8382)Updating files:  91% (7628/8382)Updating files:  92% (7712/8382)Updating files:  93% (7796/8382)Updating files:  94% (7880/8382)Updating files:  95% (7963/8382)Updating files:  96% (8047/8382)Updating files:  97% (8131/8382)Updating files:  98% (8215/8382)Updating files:  99% (8299/8382)Updating files: 100% (8382/8382)Updating files: 100% (8382/8382), done.
 HEAD is now at 646f755 gate 2 applied
-workspace /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay2-r0o8oa20/w
+workspace /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay2-ilrmr80e/w
 5-run: exit 1
 5-accept1: exit 1
-5-accept2: exit 2
-5-accept3: exit 2
-5-accept4: exit 2
-after-run: hidden 0/10, own tests pass=True, files=2
-ledger total 248.76435336999918
+5-accept2: exit 0
+5-continue2: exit 1
+5-accept3: exit 0
+5-continue3: exit 1
+5-accept4: exit 0
+5-continue4: exit 1
+after-run: hidden 6/10, own tests pass=True, files=7
+ledger total 264.92957624499866
