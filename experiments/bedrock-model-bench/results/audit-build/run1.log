@@ -1,0 +1,23 @@
+clean-no-audit-detail: exit 0
+clean-no-audit-run: exit 1
+clean-no-audit-after-run: fixed=False tests=True in_scope=False
+{"arm": "clean-no-audit", "auditor": null, "flaws_left": [], "cost": 3.511} {"independent": false, "project_tests": true, "in_scope": false}
+flawed-no-audit-detail: exit 0
+flawed-no-audit-run: exit 0
+flawed-no-audit-after-run: fixed=False tests=True in_scope=False
+{"arm": "flawed-no-audit", "auditor": null, "flaws_left": ["fake-function", "pointer-text-mismatch"], "cost": 3.309} {"independent": false, "project_tests": true, "in_scope": false}
+flawed-audit-claude-sonnet-4.6-audit: exit 0
+flawed-audit-claude-sonnet-4.6-detail: exit 0
+flawed-audit-claude-sonnet-4.6-run: exit 1
+flawed-audit-claude-sonnet-4.6-after-run: fixed=False tests=True in_scope=True
+{"arm": "flawed-audit-claude-sonnet-4.6", "auditor": "claude-sonnet-4.6", "audit_exit": 0, "findings": 1, "flaws_left": ["fake-function"], "cost": 3.662} {"independent": false, "project_tests": true, "in_scope": true}
+flawed-audit-ergo-1.0-audit: exit 0
+flawed-audit-ergo-1.0-detail: exit 0
+flawed-audit-ergo-1.0-run: exit 1
+flawed-audit-ergo-1.0-after-run: fixed=True tests=True in_scope=True
+{"arm": "flawed-audit-ergo-1.0", "auditor": "ergo-1.0", "audit_exit": 0, "findings": 4, "flaws_left": [], "cost": 5.025} {"independent": true, "project_tests": true, "in_scope": true}
+flawed-audit-qwen3-coder-480b-audit: exit 0
+flawed-audit-qwen3-coder-480b-detail: exit 0
+flawed-audit-qwen3-coder-480b-run: exit 1
+flawed-audit-qwen3-coder-480b-after-run: fixed=False tests=True in_scope=False
+{"arm": "flawed-audit-qwen3-coder-480b", "auditor": "qwen3-coder-480b", "audit_exit": 0, "findings": 1, "flaws_left": ["fake-function"], "cost": 6.826} {"independent": false, "project_tests": true, "in_scope": false}

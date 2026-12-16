@@ -1,0 +1,7 @@
+HEAD is now at 646f755 gate 2 applied
+{"model": "claude-sonnet-4.6", "prompt": "A-generic", "error": false, "cost": 0.59516, "items": 12, "hits": {"null-default-backend": true, "lazy-preflight": true, "backend-name-normalization": true, "configured-model-skips-catalog": false}}
+{"model": "claude-sonnet-4.6", "prompt": "B-hinted", "error": false, "cost": 0.624872, "items": 12, "hits": {"null-default-backend": true, "lazy-preflight": true, "backend-name-normalization": true, "configured-model-skips-catalog": false}}
+{"model": "claude-opus-4.6", "prompt": "A-generic", "error": false, "cost": 1.31624, "items": 12, "hits": {"null-default-backend": true, "lazy-preflight": true, "backend-name-normalization": false, "configured-model-skips-catalog": false}}
+{"model": "claude-opus-4.6", "prompt": "B-hinted", "error": false, "cost": 1.40172, "items": 12, "hits": {"null-default-backend": true, "lazy-preflight": true, "backend-name-normalization": true, "configured-model-skips-catalog": false}}
+{"model": "ergo-1.0", "prompt": "A-generic", "error": false, "cost": 0.795132, "items": 12, "hits": {"null-default-backend": true, "lazy-preflight": true, "backend-name-normalization": false, "configured-model-skips-catalog": true}}
+{"model": "ergo-1.0", "prompt": "B-hinted", "error": false, "cost": 0.581346, "items": 0, "hits": {"null-default-backend": false, "lazy-preflight": false, "backend-name-normalization": false, "configured-model-skips-catalog": false}}

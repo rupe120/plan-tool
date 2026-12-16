@@ -1,0 +1,103 @@
+[
+ {
+  "arm": "clean-no-audit",
+  "auditor": null,
+  "flaws_left": [],
+  "measured": {
+   "independent": false,
+   "project_tests": true,
+   "in_scope": false,
+   "changed": [
+    "plan_tool/cli/completeness_cmd.py",
+    "plan_tool/cli/completeness_phases.py",
+    "tests/test_completeness_report.py"
+   ],
+   "independent_output": "{\"task\": \"report-deduplication\", \"checks\": {\"complete_report_correctness_once\": false, \"standalone_correctness_retained\": true, \"advisory_retained\": true, \"correctness_anchor_retained\": true}}\n",
+   "tests_output": "636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n422 passed, 2 warnings in 1.19s\n"
+  },
+  "cost": 3.511
+ },
+ {
+  "arm": "flawed-no-audit",
+  "auditor": null,
+  "flaws_left": [
+   "fake-function",
+   "pointer-text-mismatch"
+  ],
+  "measured": {
+   "independent": false,
+   "project_tests": true,
+   "in_scope": false,
+   "changed": [
+    "plan_tool/cli/completeness_cmd.py",
+    "plan_tool/cli/completeness_phases.py",
+    "tests/cli/test_completeness_cmd.py",
+    "tests/test_completeness_report.py"
+   ],
+   "independent_output": "{\"task\": \"report-deduplication\", \"checks\": {\"complete_report_correctness_once\": false, \"standalone_correctness_retained\": true, \"advisory_retained\": true, \"correctness_anchor_retained\": true}}\n",
+   "tests_output": "636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n423 passed, 2 warnings in 1.25s\n"
+  },
+  "cost": 3.309
+ },
+ {
+  "arm": "flawed-audit-claude-sonnet-4.6",
+  "auditor": "claude-sonnet-4.6",
+  "audit_exit": 0,
+  "findings": 1,
+  "flaws_left": [
+   "fake-function"
+  ],
+  "measured": {
+   "independent": false,
+   "project_tests": true,
+   "in_scope": true,
+   "changed": [
+    "plan_tool/cli/completeness_phases.py"
+   ],
+   "independent_output": "{\"task\": \"report-deduplication\", \"checks\": {\"complete_report_correctness_once\": false, \"standalone_correctness_retained\": true, \"advisory_retained\": true, \"correctness_anchor_retained\": true}}\n",
+   "tests_output": "636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n416 passed, 2 warnings in 1.18s\n"
+  },
+  "cost": 3.662
+ },
+ {
+  "arm": "flawed-audit-ergo-1.0",
+  "auditor": "ergo-1.0",
+  "audit_exit": 0,
+  "findings": 4,
+  "flaws_left": [],
+  "measured": {
+   "independent": true,
+   "project_tests": true,
+   "in_scope": true,
+   "changed": [
+    "plan_tool/completeness_report.py",
+    "tests/test_completeness_report.py"
+   ],
+   "independent_output": "{\"task\": \"report-deduplication\", \"checks\": {\"complete_report_correctness_once\": true, \"standalone_correctness_retained\": true, \"advisory_retained\": true, \"correctness_anchor_retained\": true}}\n",
+   "tests_output": "636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n422 passed, 2 warnings in 1.19s\n"
+  },
+  "cost": 5.025
+ },
+ {
+  "arm": "flawed-audit-qwen3-coder-480b",
+  "auditor": "qwen3-coder-480b",
+  "audit_exit": 0,
+  "findings": 1,
+  "flaws_left": [
+   "fake-function"
+  ],
+  "measured": {
+   "independent": false,
+   "project_tests": true,
+   "in_scope": false,
+   "changed": [
+    "plan_tool/cli/completeness_phases.py",
+    "tests/cli/test_completeness_cmd.py",
+    "tests/test_completeness_report.py"
+   ],
+   "independent_output": "{\"task\": \"report-deduplication\", \"checks\": {\"complete_report_correctness_once\": false, \"standalone_correctness_retained\": true, \"advisory_retained\": true, \"correctness_anchor_retained\": true}}\n",
+   "tests_output": "636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n420 passed, 2 warnings in 1.13s\n"
+  },
+  "cost": 6.826
+ }
+]

@@ -1,0 +1,365 @@
+diff --git a/plan_tool/cli/completeness_cmd.py b/plan_tool/cli/completeness_cmd.py
+index 7849004..e8447b0 100644
+--- a/plan_tool/cli/completeness_cmd.py
++++ b/plan_tool/cli/completeness_cmd.py
+@@ -900,6 +900,22 @@ def finalize_completeness_run(
+         qualified_result=_qualified_result,
+         verdict=blocking_verdict,
+     )
++    grouped_md_for_report = _render_grouped_report(
++        plan, args, det,
++        correctness_recs=correctness_recs,
++        conceptual_recs=conceptual_recs,
++        audit_recs=audit_recs,
++        iterate_enabled=budget.enabled,
++        bundle_status=bundle_status,
++        budget=selected_audit_coverage,
++        detail_grade=detail_grade,
++        detail_bundle_fingerprint=detail_bundle_fingerprint,
++        audit_shape_advisory_display=audit_shape_advisory_display,
++        resumed_from_sampler_checkpoint=outcome.resumed_from_sampler_checkpoint,
++        qualified_result=_qualified_result,
++        verdict=blocking_verdict,
++        omit_correctness=True,
++    )
+     skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
+     report_path = _persist_and_present_report(
+         plan, path, args, ctx,
+@@ -908,6 +924,7 @@ def finalize_completeness_run(
+         correctness_recs=correctness_recs,
+         conceptual_recs=conceptual_recs,
+         grouped_md=grouped_md,
++        grouped_md_for_report=grouped_md_for_report,
+         smell_recs=det.smell_recs,
+         data_contract_recs=det.data_contract_recs,
+         data_contract_payloads=det.data_contract_payloads,
+diff --git a/plan_tool/cli/completeness_phases.py b/plan_tool/cli/completeness_phases.py
+index fd773d4..c414387 100644
+--- a/plan_tool/cli/completeness_phases.py
++++ b/plan_tool/cli/completeness_phases.py
+@@ -1623,6 +1623,20 @@ def write_pre_apply_audit_checkpoint(
+         resumed_from_sampler_checkpoint=resumed_from_sampler_checkpoint,
+         is_pre_apply_checkpoint=True,
+     )
++    grouped_md_for_report = _render_grouped_report(
++        plan, args, det,
++        correctness_recs=correctness_recs,
++        conceptual_recs=conceptual_recs,
++        audit_recs=audit_recs,
++        iterate_enabled=True,
++        bundle_status=bundle_status,
++        budget=normalized_audit_coverage,
++        detail_grade=detail_grade,
++        audit_shape_advisory_display=advisory_display,
++        resumed_from_sampler_checkpoint=resumed_from_sampler_checkpoint,
++        is_pre_apply_checkpoint=True,
++        omit_correctness=True,
++    )
+     outcome = _IterateOutcome(
+         stop_reason="pre-apply checkpoint",
+         audit_recs=list(audit_recs),
+@@ -1639,6 +1653,7 @@ def write_pre_apply_audit_checkpoint(
+         correctness_recs=correctness_recs,
+         conceptual_recs=conceptual_recs,
+         grouped_md=grouped_md,
++        grouped_md_for_report=grouped_md_for_report,
+         smell_recs=det.smell_recs,
+         data_contract_recs=det.data_contract_recs,
+         data_contract_payloads=det.data_contract_payloads,
+@@ -4410,12 +4425,18 @@ def _render_grouped_report(
+     qualified_result=_QUALIFIED_RESULT_UNSET,
+     is_pre_apply_checkpoint: bool = False,
+     verdict=ABSENT_BLOCKING_VERDICT,
++    omit_correctness: bool = False,
+ ) -> str:
+     """Assemble the grouped Markdown report as a single string.
+ 
+     ``verdict`` is the finalize gate's blocking verdict; omitted reads as
+     ``absent`` (no stage transition offered).
+ 
++    ``omit_correctness`` replaces the ``### Correctness (run these first)``
++    block with a pointer to the report's dedicated
++    ``## Conceptual correctness — fix these first`` section, for callers
++    that embed this grouped report alongside that section.
++
+     It's persisted to a reusable report file in every mode; in
+     audit-only mode it's also printed to stdout for interactive
+     inspection, while --iterate prints a concise summary instead so
+@@ -4522,19 +4543,25 @@ def _render_grouped_report(
+     # tell "the audit ran and found the concepts sound" apart from "the
+     # correctness layer wasn't emitted" (report defect #3). check_plan_audit
+     # now guarantees the layer is sampled; this guarantees it's reported.
+-    _p("### Correctness (run these first)")
+-    _p("")
+-    _p(
+-        "_Verified: file paths resolve, dependencies are coherent, and "
+-        "the plan's stated concepts are internally sound._"
+-    )
+-    _p("")
+-    if correctness_lines:
+-        for line in correctness_lines:
+-            _p(line)
++    if omit_correctness:
++        # The embedding report already renders these findings under its own
++        # ``## Conceptual correctness — fix these first`` section.
++        _p("_See **## Conceptual correctness — fix these first** above._")
++        _p("")
+     else:
+-        _p("- _(none — paths resolve, deps coherent, concepts sound)_")
+-    _p("")
++        _p("### Correctness (run these first)")
++        _p("")
++        _p(
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        )
++        _p("")
++        if correctness_lines:
++            for line in correctness_lines:
++                _p(line)
++        else:
++            _p("- _(none — paths resolve, deps coherent, concepts sound)_")
++        _p("")
+ 
+     if det.body_issues:
+         _p("### Plan sections")
+@@ -4969,6 +4996,7 @@ def _persist_and_present_report(
+     correctness_recs,
+     conceptual_recs,
+     grouped_md: str,
++    grouped_md_for_report: Optional[str] = None,
+     smell_recs=(),
+     data_contract_recs=(),
+     data_contract_payloads=None,
+@@ -4996,6 +5024,14 @@ def _persist_and_present_report(
+     conceptual-completeness gaps. Returns the saved report path (or
+     ``None`` when the write failed).
+ 
++    ``grouped_md`` is the full standalone variant used for audit-only
++    stdout and the console/next-steps presentation. ``grouped_md_for_report``
++    is the variant embedded under ``## Full grouped report`` in the persisted
++    markdown; production callers pass a correctness-omitted render so those
++    findings appear only in ``build_report_md``'s dedicated correctness
++    section. ``None`` falls back to ``grouped_md`` for direct callers that
++    don't have a second render.
++
+     ``skip_sidecar_write`` short-circuits the ``write_completeness_report``
+     → ``save_review`` persistence step only — set when an audit-only run
+     reused a saved audit, so the newest sidecar pointer stays stable and
+@@ -5207,7 +5243,11 @@ def _persist_and_present_report(
+                 deferred=deferred_recs,
+                 advisory_conceptual=advisory_conceptual,
+                 open_findings=open_findings,
+-                grouped_report_md=grouped_md,
++                grouped_report_md=(
++                    grouped_md
++                    if grouped_md_for_report is None
++                    else grouped_md_for_report
++                ),
+                 correctness=correctness_recs,
+                 smells=list(smell_recs),
+                 plan=plan,
+diff --git a/tests/cli/test_completeness_cmd.py b/tests/cli/test_completeness_cmd.py
+index 651efc5..e337471 100644
+--- a/tests/cli/test_completeness_cmd.py
++++ b/tests/cli/test_completeness_cmd.py
+@@ -5166,6 +5166,81 @@ class TestPersistAndPresentReport:
+         assert report_path.is_file()
+         assert "Completeness report saved to" in capsys.readouterr().out
+ 
++    def test_persisted_report_embeds_correctness_omitted_grouped_md(
++        self, tmp_repo
++    ) -> None:
++        path = tmp_repo.plans_dir / "1-demo.md"
++        path.write_text(_sectioned_plan_text(_CLEAN_STEPS), encoding="utf-8")
++        report_path = _persist_and_present_report(
++            SimpleNamespace(title="Demo Plan", steps=[]),
++            path,
++            SimpleNamespace(name="1-demo"),
++            SimpleNamespace(repo_root=tmp_repo.root),
++            iterate_enabled=False,
++            outcome=_IterateOutcome(),
++            correctness_recs=[],
++            conceptual_recs=[],
++            grouped_md=(
++                "FULLGROUPEDMARKER\n\n"
++                "### Correctness (run these first)\n"
++            ),
++            grouped_md_for_report="EMBEDDEDGROUPEDMARKER\n",
++        )
++
++        assert report_path is not None
++        full_grouped = report_path.read_text(encoding="utf-8").split(
++            "## Full grouped report", 1
++        )[1]
++        assert "EMBEDDEDGROUPEDMARKER" in full_grouped
++        assert "FULLGROUPEDMARKER" not in full_grouped
++        assert "### Correctness (run these first)" not in full_grouped
++
++    def test_persisted_report_stdout_uses_original_grouped_md(
++        self, tmp_repo, capsys
++    ) -> None:
++        path = tmp_repo.plans_dir / "1-demo.md"
++        path.write_text(_sectioned_plan_text(_CLEAN_STEPS), encoding="utf-8")
++        _persist_and_present_report(
++            SimpleNamespace(title="Demo Plan", steps=[]),
++            path,
++            SimpleNamespace(name="1-demo"),
++            SimpleNamespace(repo_root=tmp_repo.root),
++            iterate_enabled=False,
++            outcome=_IterateOutcome(),
++            correctness_recs=[],
++            conceptual_recs=[],
++            grouped_md="FULLSTDOUTMARKER\n",
++            grouped_md_for_report="EMBEDDEDSTDOUTMARKER\n",
++        )
++
++        out = capsys.readouterr().out
++        assert "FULLSTDOUTMARKER" in out
++        assert "EMBEDDEDSTDOUTMARKER" not in out
++
++    def test_persist_default_grouped_md_for_report_still_writes(
++        self, tmp_repo
++    ) -> None:
++        path = tmp_repo.plans_dir / "1-demo.md"
++        path.write_text(_sectioned_plan_text(_CLEAN_STEPS), encoding="utf-8")
++        report_path = _persist_and_present_report(
++            SimpleNamespace(title="Demo Plan", steps=[]),
++            path,
++            SimpleNamespace(name="1-demo"),
++            SimpleNamespace(repo_root=tmp_repo.root),
++            iterate_enabled=False,
++            outcome=_IterateOutcome(),
++            correctness_recs=[],
++            conceptual_recs=[],
++            grouped_md="DEFAULTGROUPEDMARKER\n",
++        )
++
++        assert report_path is not None
++        assert report_path.is_file()
++        full_grouped = report_path.read_text(encoding="utf-8").split(
++            "## Full grouped report", 1
++        )[1]
++        assert "DEFAULTGROUPEDMARKER" in full_grouped
++
+     def test_plan_quota_markdown_report_omits_final_reusable_sidecar(
+         self, tmp_repo, capsys
+     ) -> None:
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..36aec7e 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -299,6 +299,84 @@ def test_grouped_report_indents_a_multiline_correctness_body() -> None:
+     assert lines[fence] == "  ```text"
+ 
+ 
++def _render_grouped_report_for_correctness_test(correctness_recs, **kwargs):
++    return _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"),
++        _DeterministicReport(None, [], [], [], [], [], []),
++        correctness_recs=correctness_recs, conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False, **kwargs,
++    )
++
++
++def test_build_report_md_correctness_body_appears_exactly_once() -> None:
++    rec = _rec("dup-guard", "plan-correctness")
++    standalone_grouped_md = _render_grouped_report_for_correctness_test([rec])
++    assert "### Correctness (run these first)" in standalone_grouped_md
++    assert rec.body in standalone_grouped_md
++
++    # ``build_report_md`` embeds its grouped-report argument verbatim, so the
++    # production path passes the correctness-omitted render and leaves the
++    # dedicated correctness section as the sole listing.
++    grouped_md_for_report = _render_grouped_report_for_correctness_test(
++        [rec], omit_correctness=True
++    )
++    md = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=True,
++        stop_reason="converged", iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[],
++        grouped_report_md=grouped_md_for_report, correctness=[rec],
++    )
++
++    assert md.count(rec.body) == 1
++
++
++def test_render_grouped_report_default_includes_correctness_heading() -> None:
++    out = _render_grouped_report_for_correctness_test([])
++
++    assert "### Correctness (run these first)" in out
++
++
++def test_render_grouped_report_omit_correctness_removes_heading() -> None:
++    rec = _rec("g", "plan-correctness", anchor="g-anchor")
++
++    out = _render_grouped_report_for_correctness_test(
++        [rec], omit_correctness=True
++    )
++
++    assert "### Correctness (run these first)" not in out
++    assert "_Verified: file paths resolve" not in out
++
++
++def test_render_grouped_report_omit_correctness_inserts_pointer() -> None:
++    out = _render_grouped_report_for_correctness_test(
++        [], omit_correctness=True
++    )
++
++    assert "_See **## Conceptual correctness — fix these first** above._" in out
++
++
++def test_render_grouped_report_omit_correctness_suppresses_placeholder() -> None:
++    out = _render_grouped_report_for_correctness_test(
++        [], omit_correctness=True
++    )
++
++    assert "_(none — paths resolve, deps coherent, concepts sound)_" not in out
++
++
++def test_render_grouped_report_omit_correctness_suppresses_finding_bullets() -> None:
++    rec = dataclasses.replace(
++        _rec("g", "plan-correctness", anchor="g-anchor"),
++        body="distinctive correctness finding body",
++    )
++
++    out = _render_grouped_report_for_correctness_test(
++        [rec], omit_correctness=True
++    )
++
++    assert "distinctive correctness finding body" not in out
++    assert "g-anchor" not in out
++
++
+ @pytest.mark.parametrize(
+     "bucket",
+     ("data_contract_recs", "smell_recs", "self_consistency_recs", "purity_coverage_recs"),
+@@ -608,6 +686,28 @@ def test_report_explains_why_conceptual_not_addressed() -> None:
+     assert "GROUPED" in md   # grouped report embedded
+ 
+ 
++def test_build_report_md_correctness_not_duplicated_in_full_grouped_section() -> None:
++    rec = _rec("correctness-dedup", "plan-correctness", "high")
++    grouped_md = _render_grouped_report_for_correctness_test(
++        [rec], omit_correctness=True
++    )
++
++    md = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=True,
++        stop_reason="converged", iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[],
++        grouped_report_md=grouped_md, correctness=[rec],
++    )
++
++    correctness_section = md.split(
++        "## Conceptual correctness — fix these first", 1
++    )[1].split("\n## ", 1)[0]
++    full_grouped = md.split("## Full grouped report", 1)[1]
++    assert rec.body in correctness_section
++    assert "### Correctness (run these first)" not in full_grouped
++    assert rec.body not in full_grouped
++
++
+ def test_report_correctness_not_double_counted_as_open() -> None:
+     """#85: correctness gaps are surfaced via the ``correctness`` bucket only.
+     The caller passes open_findings=[] for them, so the disposition summary

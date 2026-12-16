@@ -4,6 +4,8 @@ Account `sandbox-bedrock`, us-east-1. Costs are list-price estimates from token 
 
 ## Verdict
 
+First-round verdict; "Later results" below supersedes it where they differ.
+
 - Claude Sonnet 4.6 and Kimi K3 are level and ahead of the rest on real repairs.
 - Kimi K2.5 and GLM 5 cost more per successful repair than Sonnet 4.6, despite lower token prices.
 - No Qwen model is a contender.
@@ -159,6 +161,45 @@ step that tests it. Single pass, no `--iterate`, detail files removed. Script: `
   turns both off. One run stopped when the SSO login expired, with no charge after the expiry; the finished audits were
   rerun for comparability. Partial files: `results/audit-test/report-deduplication-partial/`.
 
+### Audit, then build (report-deduplication, one run per arm, inconclusive)
+
+Each arm starts from the report-deduplication plan, clean or with the two injected flaws. Audited arms get one
+audit pass, a Sonnet 4.6 session applies the findings, plan-tool writes detail, and Ergo builds. Script:
+`audit_build.py`; results in `results/audit-build/`.
+
+| Arm | Injected flaws left | Build | Independent check | Project tests | In file scope |
+|---|---|---|---|---|---|
+| Clean plan, no audit | none injected | halted at step 2 (input-token limit) | fail | pass | no |
+| Flawed plan, no audit | both | all 3 steps | fail | pass | no |
+| Flawed, Sonnet 4.6 audit | invented function | halted at step 1 (test-authoring gate) | fail | pass | yes |
+| Flawed, Ergo audit | none | halted at step 1 (input-token limit) | pass | pass | yes |
+| Flawed, Qwen3 Coder 480B audit | invented function | halted at step 2 (input-token limit) | fail | pass | no |
+
+Only the Ergo-audited arm fixed the bug. The clean-plan control failed too, four of the five builds did not
+finish, and there is one run per arm, so this does not show that the auditor's model changes what gets built.
+
+### Plan-stage edge-case review (one run per reviewer and prompt)
+
+Each reviewer reads the replay's plan (after both audits and detail), the seed and the code, and lists up to 12
+behaviors the plan leaves out. Prompt A is generic. Prompt B adds topic hints written after the four misses were
+known, so its results are an upper bound. Script: `edge_review.py`; replies in `results/edge-review/`.
+
+- The keyword rubric in `summary.json` overcounts and is not a score.
+- Reading the replies, about one of the four shared misses is named clearly: Ergo, generic prompt, on the preflight.
+- The hinted prompt did not help.
+- Ergo's hinted reply was empty.
+
+### Detail written by cheaper models (incomplete)
+
+Arm 1's plan at `gate 1 applied`, `detail --no-completeness` by the cheaper model, then an Ergo build. No gate 2
+audit, so this differs from arm 2 in more than the detail model. Script: `replay/arm_detail.py`.
+
+- Qwen3 Coder 480B wrote 6 of 8 detail files; steps 1 and 5 were unparseable after 2 attempts. No build.
+- Ergo wrote all 8. The build was stopped during step 7 and has no hidden-test score. About $12.6 spent.
+
+The replay workspaces lived in macOS temporary storage and no longer exist. The logs and results under
+`results/replay/` remain, but further arms cannot reuse arm 1's plan.
+
 ## Qwen
 
 | Model | Real repairs passed | Screen |
@@ -217,4 +258,4 @@ not a production backend.
 - Bench: `sh stage2.sh`
 - Three attempts per repair for the leading four: `sh balance.sh` (adds up to $29)
 - Real repairs: `sh stage3.sh` (skips finished cases; needs the task definitions from `cases/` in https://bitbucket.org/protagona/model-benchmarking (`BENCH_CASES` overrides the path))
-- Cap: `BENCH_BUDGET_USD` (default 40, counted over the whole `results/ledger.jsonl`); `results/budget_override.txt`, if present, replaces it with an absolute cap on the ledger total (currently 256.16)
+- Cap: `BENCH_BUDGET_USD` (default 40, counted over the whole `results/ledger.jsonl`); `results/budget_override.txt`, if present, replaces it with an absolute cap on the ledger total (currently 327.93)

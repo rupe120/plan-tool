@@ -1,0 +1,16 @@
+The fix is correct. Now let me also check the INFO smell advisory about step granularity merge:
+
+The smell `[step1-granularity-merge-2ca8604e]` notes that Steps 1 and 2 touch the same file and are dependency-adjacent, suggesting a possible merge. This is advisory/INFO only — it's explicitly listed as "never auto-applied and never block the run." The finding instructions say such smells are "reported for a human to act on" and should not be applied automatically. The plan already correctly keeps them as separate steps (Step 1 adds the parameter, Step 2 wires it up — a sensible logical separation even in the same file). No change needed for this advisory smell.
+
+---
+
+**Summary of triage:**
+
+**`[duplicate-correctness-section]`** — The finding's stated diagnosis (implementation details entirely missing) was imprecise — Steps 1 and 2 already specify `omit_correctness` and the wiring. However, examining the plan closely revealed a genuine internal inconsistency the finding touched: Step 3 asserts the pointer text `## Correctness summary` which does not exist and contradicts Step 1's specification of `_See **## Conceptual correctness — fix these first** above._`. Fixed by correcting the pointer-text string in Step 3's test assertion.
+
+**`[step1-granularity-merge-2ca8604e]`** — Advisory INFO smell, never auto-applied; the two-step split is a sound logical separation even in one file. Rejected.
+
+---
+
+APPLIED: duplicate-correctness-section (fixed the wrong pointer-text string `## Correctness summary` in Step 3's test assertion to match Step 1's specified pointer `## Conceptual correctness — fix these first`)
+REJECTED: step1-granularity-merge-2ca8604e — advisory INFO smell only; the two-step logical split (add parameter, then wire it) is intentional and sound even though both steps touch the same file.

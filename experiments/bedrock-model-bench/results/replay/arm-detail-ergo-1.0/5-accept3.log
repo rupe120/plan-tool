@@ -1,0 +1,3 @@
+
+[accept] running: uv run pytest tests/ -q -n auto
+✓ step 5 accepted — advanced to step 6
