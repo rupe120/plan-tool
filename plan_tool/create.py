@@ -5067,12 +5067,28 @@ def _render_direct_split_assessment_prompt(source_text: str) -> str:
     )
 
 
+_WHOLE_JSON_FENCE_RE = re.compile(
+    r"\A(?P<fence>`{3,}|~{3,})[ \t]*(?:json)?[ \t]*\r?\n"
+    r"(?P<body>.*)\r?\n(?P=fence)[ \t]*\Z",
+    re.DOTALL | re.IGNORECASE,
+)
+
+
 def _parse_direct_split_assessment_json(
     raw: str, *, total_lines: int
 ) -> tuple[Optional[DirectSplitAssessment], Optional[str]]:
-    """Accept only the direct route's single-or-shared-split decision."""
+    """Accept only the direct route's single-or-shared-split decision.
+
+    One code fence around the whole reply is tolerated: some local models
+    wrap an otherwise exact answer in ```` ```json ````. Text outside the
+    fence still fails.
+    """
+    text = raw.strip()
+    fenced = _WHOLE_JSON_FENCE_RE.match(text)
+    if fenced:
+        text = fenced.group("body")
     try:
-        obj = json.loads(raw.strip())
+        obj = json.loads(text)
     except json.JSONDecodeError as exc:
         return None, f"response body was not valid JSON: {exc}"
     if not isinstance(obj, dict):
