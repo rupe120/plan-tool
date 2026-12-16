@@ -1,0 +1,6 @@
+kimi-k2.5-caller-attribution-1 NOT fixed unclean loop-done rounds=0 $0.39
+kimi-k2.5-report-deduplication-1 fixed unclean loop-open rounds=2 $5.32
+kimi-k2.5-caller-attribution-2 NOT fixed unclean loop-done rounds=0 $0.32
+stopped: error: budget cap $109.63048519 reached
+stopped: error: budget cap $109.63048519 reached
+stopped: error: budget cap $109.63048519 reached

@@ -1,0 +1,117 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..7ecfa16 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                relation.owner_id == relation.endpoint_id
++                or (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..589d96a 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -3642,6 +3642,94 @@ def test_batch_candidate_identity_and_stored_derived_set_ignore_the_models_deriv
+     assert [entry.context_id for entry in forward.derived_feedback] == ["a-first", "b-second"]
+ 
+ 
++def test_batch_candidate_self_referencing_added_entity_is_accepted(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A batch add-row whose REFERENCE field points at its own id is accepted.
++
++    The tree/parent-pointer shape requires the self-reference to resolve
++    within the same batch. The row also needs a grounding relation to a
++    predecessor row to be reachable; the resulting entity-order replacement
++    cites "entity-new" via an incoming OWNER relation, which grounds it.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row",
++                        "feedback_id": "review-order",
++                        "artifact_key": "domain",
++                        "row_type": "entities",
++                        "row": {
++                            "id": "entity-new",
++                            "name": "Tree node",
++                            "fields": [
++                                {"name": "parent", "type": "reference", "entity_id": "entity-new"},
++                            ],
++                        },
++                        "prose_amendment": {"row_id": "entity-new", "fragment": "Describe entity-new."},
++                    },
++                    _order_owned_by("entity-new", "review-order"),
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the tree node."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
++def test_batch_candidate_self_referencing_entity_with_missing_endpoint_is_refused(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-reference to a missing endpoint (not added, not in predecessor)
++    is still refused with unauthorized-addition, guarding the safety boundary."""
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row",
++                        "feedback_id": "review-order",
++                        "artifact_key": "domain",
++                        "row_type": "entities",
++                        "row": {
++                            "id": "entity-new",
++                            "name": "Orphan node",
++                            "fields": [
++                                {"name": "parent", "type": "reference", "entity_id": "entity-missing"},
++                            ],
++                        },
++                        "prose_amendment": {"row_id": "entity-new", "fragment": "Describe entity-new."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the orphan."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++
++
+ # --- correct-prose: replace one issued shared-narrative span ------------------
+ 
+ _SHARED_BLOCK = "entity-order and entity-customer share this decisions paragraph.\n"

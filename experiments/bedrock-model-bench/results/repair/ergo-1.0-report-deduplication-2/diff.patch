@@ -1,0 +1,293 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..725df67 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2015,6 +2015,108 @@ def render_plan_mass_section(
+     return "\n".join(lines)
+ 
+ 
++_GROUPED_CORRECTNESS_HEADING = "### Correctness (run these first)"
++_DETERMINISTIC_CORRECTNESS_HEADING = "### Deterministic correctness checks"
++_CONCEPTUAL_CORRECTNESS_HEADING = "## Conceptual correctness — fix these first"
++_EMBEDDED_CORRECTNESS_POINTER = (
++    "_Conceptual-correctness findings are rendered once in the top-level "
++    "[Conceptual correctness — fix these first]"
++    "(#conceptual-correctness--fix-these-first) section above._"
++)
++# ``_render_grouped_report`` renders deterministic path/dependency findings
++# as ``- SEVERITY: ...`` and conceptual-correctness findings as
++# ``- SEVERITY <tag/confidence>: ...``. The latter are appended last, so the
++# conceptual region is the suffix of the correctness block. Match that
++# structural boundary rather than re-rendering each finding body: a body
++# formatting drift must not leave a conceptual bullet behind in the embed.
++_CONCEPTUAL_FINDING_BULLET_PREFIX = re.compile(r"^- [A-Z][A-Z0-9_]* ")
++
++
++def _strip_grouped_correctness_boilerplate(lines: list[str]) -> list[str]:
++    """Keep the non-duplicated findings from a grouped correctness block."""
++    retained: list[str] = []
++    for line in lines:
++        stripped = line.strip()
++        if stripped == _GROUPED_CORRECTNESS_HEADING:
++            continue
++        if stripped == (
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        ):
++            continue
++        if stripped == "- _(none — paths resolve, deps coherent, concepts sound)_":
++            continue
++        retained.append(line)
++    while retained and not retained[0].strip():
++        del retained[0]
++    while retained and not retained[-1].strip():
++        del retained[-1]
++    return retained
++
++
++def _omit_duplicate_correctness_from_grouped(
++    grouped_md: str, correctness: Optional[list[Recommendation]]
++) -> str:
++    """Move duplicated conceptual-correctness detail out of an embed.
++
++    ``build_report_md`` owns the top-level conceptual-correctness section, so
++    its embedded grouped copy keeps deterministic path/dependency findings
++    but replaces the duplicate conceptual bullets with a pointer. The
++    standalone grouped renderer is unchanged.
++
++    The grouped renderer emits the conceptual bullets as the last lines of
++    its ``### Correctness (run these first)`` block. Drop that whole suffix
++    at its structural boundary so a body-format change cannot leave a
++    conceptual bullet duplicated under the deterministic heading.
++    """
++    if not grouped_md or not correctness:
++        return grouped_md
++
++    lines = grouped_md.splitlines(keepends=True)
++    start = next(
++        (
++            i for i, line in enumerate(lines)
++            if line.strip() == _GROUPED_CORRECTNESS_HEADING
++        ),
++        None,
++    )
++    if start is None:
++        return grouped_md
++    end = start + 1
++    while end < len(lines) and not lines[end].startswith("### "):
++        end += 1
++
++    block = lines[start:end]
++    conceptual_start = next(
++        (
++            i for i, line in enumerate(block)
++            if _CONCEPTUAL_FINDING_BULLET_PREFIX.match(line)
++        ),
++        None,
++    )
++    if conceptual_start is not None:
++        del block[conceptual_start:]
++    retained = _strip_grouped_correctness_boilerplate(block)
++
++    replacement: list[str] = []
++    if retained:
++        replacement.extend(
++            [
++                _DETERMINISTIC_CORRECTNESS_HEADING + "\n",
++                "\n",
++            ]
++        )
++        replacement.extend(retained)
++        if not replacement[-1].endswith("\n"):
++            replacement[-1] += "\n"
++        replacement.append("\n")
++    replacement.append(_EMBEDDED_CORRECTNESS_POINTER + "\n")
++    replacement.append("\n")
++
++    lines[start:end] = replacement
++    return "".join(lines)
++
++
+ def build_report_md(
+     *,
+     plan_title: str,
+@@ -2203,7 +2305,7 @@ def build_report_md(
+     # double-list (the dedup filter below is a defensive no-op).
+     if correctness:
+         bare_plan = bool(getattr(bundle_status, "is_bare", False))
+-        lines.append("## Conceptual correctness — fix these first")
++        lines.append(_CONCEPTUAL_CORRECTNESS_HEADING)
+         lines.append("")
+         if jira_grade:
+             intro = _HAND_FIX_INTRO
+@@ -2357,7 +2459,9 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    lines.append(_omit_duplicate_correctness_from_grouped(
++        grouped_report_md, correctness
++    ).rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..1d590ad 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -910,6 +910,155 @@ def test_report_deferred_correctness_not_double_listed() -> None:
+     assert WHY["triage"] not in md  # not also under the low-payoff bucket
+ 
+ 
++# ---------- Embedded grouped report: no duplicate correctness ----------
++
++def _grouped_for_embed(det, correctness, conceptual=()):
++    """Render the standalone grouped report used by the complete report."""
++    return _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=list(correctness),
++        conceptual_recs=list(conceptual),
++        audit_recs=[*correctness, *conceptual],
++        iterate_enabled=False,
++    )
++
++
++def _complete_report_with_grouped(grouped, correctness, advisory_conceptual=()):
++    return build_report_md(
++        plan_title="Demo", plan_name="demo", iterate_enabled=False,
++        stop_reason=None, iterations=0, applied=[], deferred=[],
++        advisory_conceptual=list(advisory_conceptual), open_findings=[],
++        grouped_report_md=grouped, correctness=correctness,
++    )
++
++
++def test_complete_report_renders_each_correctness_finding_once() -> None:
++    """The complete report's top-level section and the embedded grouped
++    report both used to render the same conceptual-correctness bullet, so a
++    reader counted two findings where there was one."""
++    rec = dataclasses.replace(
++        _rec(
++            "pc", "plan-correctness", "high",
++            anchor="message-delivery-state-finality",
++        ),
++        body="The delivery state is never finalized.",
++    )
++    det = _DeterministicReport(
++        path_style_hint=None,
++        dep_issues=[SimpleNamespace(step_id=2, depends_on=1, reason="unknown")],
++        body_issues=[], detail_cov_issues=[], detail_body_issues=[],
++        files_coh_issues=[], lessons_issues=[],
++    )
++    grouped = _grouped_for_embed(det, [rec])
++
++    md = _complete_report_with_grouped(grouped, [rec])
++    embedded = md.split("## Full grouped report", 1)[1]
++
++    # The finding renders exactly once, in the top-level section.
++    assert md.count("The delivery state is never finalized.") == 1
++    assert md.count("[message-delivery-state-finality]") == 1
++    assert "The delivery state is never finalized." not in embedded
++    assert "message-delivery-state-finality" not in embedded
++    # The embed keeps the deterministic findings and points at the top level.
++    assert "### Deterministic correctness checks" in embedded
++    assert "- CRITICAL: step 2 depends on step 1 which is unknown" in embedded
++    assert "Conceptual-correctness findings are rendered once" in embedded
++    assert "(#conceptual-correctness--fix-these-first)" in embedded
++
++
++def test_complete_report_embed_preserves_completeness_advisory() -> None:
++    correctness = [
++        dataclasses.replace(
++            _rec("pc", "plan-correctness", "high", anchor="bad-concept"),
++            body="Unsound concept.",
++        )
++    ]
++    completeness = [
++        dataclasses.replace(
++            _rec("cc", "plan-completeness", "medium", anchor="coverage-gap"),
++            body="Missing coverage.",
++        )
++    ]
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    grouped = _grouped_for_embed(det, correctness, completeness)
++
++    md = _complete_report_with_grouped(
++        grouped, correctness, advisory_conceptual=completeness
++    )
++    embedded = md.split("## Full grouped report", 1)[1]
++
++    assert "### Conceptual completeness" in embedded
++    assert "Missing coverage." in embedded
++    assert "Unsound concept." not in embedded
++
++
++def test_standalone_grouped_report_keeps_correctness_detail() -> None:
++    """The audit-only console report is rendered by the same function but
++    does not pass through ``build_report_md``; it must keep the full
++    correctness block."""
++    rec = dataclasses.replace(
++        _rec(
++            "pc", "plan-correctness", "high",
++            anchor="message-delivery-state-finality",
++        ),
++        body="The delivery state is never finalized.",
++    )
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++
++    grouped = _grouped_for_embed(det, [rec])
++
++    assert "### Correctness (run these first)" in grouped
++    assert "[message-delivery-state-finality]" in grouped
++    assert "The delivery state is never finalized." in grouped
++
++
++def test_complete_report_embed_drops_multiline_correctness_bullet() -> None:
++    rec = dataclasses.replace(
++        _rec("pc", "plan-correctness", "high", anchor="fenced"),
++        body=_FENCED_BODY,
++        restated_property="The plan must deliver X.",
++    )
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    grouped = _grouped_for_embed(det, [rec])
++
++    md = _complete_report_with_grouped(grouped, [rec])
++    embedded = md.split("## Full grouped report", 1)[1]
++
++    # The whole conceptual bullet — fence, body, and restatement — is gone
++    # from the embed, while the top-level section keeps it.
++    assert "The cited step contradicts the stack." not in embedded
++    assert "```text" not in embedded
++    assert completeness_report_module.RESTATED_PROPERTY_LABEL not in embedded
++    assert "The plan must deliver X." not in embedded
++    assert "The cited step contradicts the stack." in md
++    assert completeness_report_module.RESTATED_PROPERTY_LABEL in md
++
++
++def test_complete_report_keeps_grouped_correctness_when_top_level_untracked() -> None:
++    """With no top-level correctness set there is no duplicate to remove;
++    the embedded grouped report remains the one place the finding renders."""
++    rec = dataclasses.replace(
++        _rec(
++            "pc", "plan-correctness", "high",
++            anchor="message-delivery-state-finality",
++        ),
++        body="The delivery state is never finalized.",
++    )
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    grouped = _grouped_for_embed(det, [rec])
++
++    md = build_report_md(
++        plan_title="Demo", plan_name="demo", iterate_enabled=False,
++        stop_reason=None, iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[],
++        grouped_report_md=grouped,
++    )
++    embedded = md.split("## Full grouped report", 1)[1]
++
++    assert "### Correctness (run these first)" in embedded
++    assert "The delivery state is never finalized." in embedded
++
++
+ # ---------- console_summary ----------
+ 
+ def test_grouped_report_renders_resumed_audit_provenance_only_for_positive_resume() -> None:

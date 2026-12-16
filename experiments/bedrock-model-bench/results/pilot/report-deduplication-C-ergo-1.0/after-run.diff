@@ -1,0 +1,137 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..0c44185 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2015,6 +2015,20 @@ def render_plan_mass_section(
+     return "\n".join(lines)
+ 
+ 
++# ``_render_grouped_report`` repeats the conceptual-correctness findings under
++# this H3. When ``build_report_md`` has already rendered the canonical
++# ``## Conceptual correctness — fix these first`` section, the embedded copy
++# swaps the duplicate block for a pointer so each finding appears once.
++_CORRECTNESS_SECTION_RE = re.compile(
++    r"### Correctness \(run these first\).*?(?=### )",
++    re.DOTALL,
++)
++_CORRECTNESS_POINTER = (
++    "### Correctness\n\n"
++    "See **§ Conceptual correctness — fix these first** above.\n\n"
++)
++
++
+ def build_report_md(
+     *,
+     plan_title: str,
+@@ -2054,6 +2068,10 @@ def build_report_md(
+     reports its count — including ``0`` — so a reader can't mistake "the
+     correctness layer wasn't sampled" for "no correctness issues" (report
+     defect #3). ``None`` omits the line for callers that don't track it.
++    When non-empty, this renderer also emits the canonical
++    ``## Conceptual correctness — fix these first`` section, and the embedded
++    grouped report's duplicate ``### Correctness (run these first)`` block is
++    replaced with a pointer to it so the finding appears only once.
+ 
+     ``smells`` is the advisory plan-structure heuristic set (smell
+     detectors plus cross-step granularity split/merge advice). When
+@@ -2357,7 +2375,15 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    # The standalone grouped report is emitted/printed unchanged by the
++    # caller. Only this embedded copy is rewritten, and only when the
++    # top-level correctness section above already carries the findings.
++    embedded_grouped_report = grouped_report_md
++    if correctness:
++        embedded_grouped_report = _CORRECTNESS_SECTION_RE.sub(
++            _CORRECTNESS_POINTER, embedded_grouped_report
++        )
++    lines.append(embedded_grouped_report.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..09a49ae 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -339,6 +339,79 @@ def test_grouped_report_indents_a_multiline_conceptual_body() -> None:
+ 
+ # ---------- build_report_md ----------
+ 
++def _grouped_report_with_correctness(rec: Recommendation) -> str:
++    """Realistic grouped report whose correctness block repeats ``rec``."""
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    return _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=[rec], conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False,
++    )
++
++
++def _build_report_with_grouped(
++    grouped_report_md: str,
++    correctness: Optional[list[Recommendation]],
++) -> str:
++    return build_report_md(
++        plan_title="Demo",
++        plan_name="demo",
++        iterate_enabled=False,
++        stop_reason=None,
++        iterations=0,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_report_md,
++        correctness=correctness,
++    )
++
++
++def test_build_report_correctness_body_appears_exactly_once_when_nonempty() -> None:
++    rec = _rec("dup", "plan-correctness", anchor="dup-anchor")
++    grouped = _grouped_report_with_correctness(rec)
++    assert "body dup" in grouped
++
++    report = _build_report_with_grouped(grouped, [rec])
++
++    assert report.count("body dup") == 1
++
++
++def test_build_report_embedded_correctness_replaced_with_pointer() -> None:
++    rec = _rec("dup", "plan-correctness", anchor="dup-anchor")
++    grouped = _grouped_report_with_correctness(rec)
++
++    report = _build_report_with_grouped(grouped, [rec])
++
++    assert "## Conceptual correctness — fix these first" in report
++    embedded = report.split("## Full grouped report", 1)[1]
++    assert (
++        "### Correctness\n\n"
++        "See **§ Conceptual correctness — fix these first** above."
++        in embedded
++    )
++    assert "### Correctness (run these first)" not in embedded
++    assert "body dup" not in embedded
++    assert "### Suggested next steps" in embedded
++
++
++@pytest.mark.parametrize("correctness", [None, []], ids=["none", "empty"])
++def test_build_report_embedded_correctness_unchanged_when_empty(
++    correctness: Optional[list[Recommendation]],
++) -> None:
++    rec = _rec("dup", "plan-correctness", anchor="dup-anchor")
++    grouped = _grouped_report_with_correctness(rec)
++
++    report = _build_report_with_grouped(grouped, correctness)
++
++    assert "## Conceptual correctness — fix these first" not in report
++    embedded = report.split("## Full grouped report", 1)[1]
++    assert "### Correctness (run these first)" in embedded
++    assert "body dup" in embedded
++    assert grouped.rstrip() in report
++
++
+ def test_report_renders_qualified_result_and_routes_unqualified_to_audit() -> None:
+     result = {
+         "headline": "no-qualified-current-evidence",

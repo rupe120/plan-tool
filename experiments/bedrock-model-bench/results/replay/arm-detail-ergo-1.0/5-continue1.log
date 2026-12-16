@@ -1,0 +1,22 @@
+step 3: Thread the project `default_backend` and command-specific model into the backend/…
+        step 3 · 15s elapsed
+        step 3 · 30s elapsed
+        step 3 · 45s elapsed
+        step 3 · 60s elapsed
+        step 3 · 75s elapsed
+        step 3 · 90s elapsed
+        step 3 · 105s elapsed
+        step 3 · 120s elapsed
+        step 3 · 135s elapsed
+        step 3 · 150s elapsed
+        step 3 · 165s elapsed
+        step 3 · 180s elapsed
+        step 3 · 195s elapsed
+        step 3 · 210s elapsed
+        step 3 · 225s elapsed
+        step 3 · 240s elapsed
+        step 3 · 255s elapsed
+        step 3 · 270s elapsed
+        step 3 · br-ergo-1.0 exited with code 1
+        step 3 · FAILED in 274s: br-ergo-1.0 exited with code 1
+step 3 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.

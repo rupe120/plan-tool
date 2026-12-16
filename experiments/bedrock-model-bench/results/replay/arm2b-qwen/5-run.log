@@ -1,0 +1,42 @@
+step 1: Extend the backend config reader to support `default_backend` and per-command mod…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · done in 66s (1.9 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_backend_config.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] FAILED in 14.9s (rc=1)
+command: uv run pytest tests/ -q -n auto
+tail:
+th pytest.raises(BackendConfigError, match='commands key ""'):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'commands key ""'
+E         Actual message: "backends['codex'].commands key '' in /private/tmp/mb-sandbox-tymipxal/pytest-of-joshrusso/pytest-0/popen-gw9/test_empty_command_key_raises0/.plan-tool/backends.json: must be a non-empty string"
+
+tests/test_backend_config.py:307: AssertionError
+=============================== warnings summary ===============================
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_backend_config.py::TestCommandOverrides::test_command_model_empty_string_raises
+FAILED tests/test_backend_config.py::TestCommandOverrides::test_command_model_wrong_type_raises
+FAILED tests/test_backend_config.py::TestCommandOverrides::test_commands_not_dict_raises
+FAILED tests/test_backend_config.py::TestCommandOverrides::test_command_entry_not_dict_raises
+FAILED tests/test_backend_config.py::TestCommandOverrides::test_empty_command_key_raises
+5 failed, 838 passed, 22 warnings in 13.92s
+
+
+ERROR: step 1 not advanced. Fix the regression and re-run; after a hand fix is committed, `plan-tool run 2-project-model-selection --step 1 --accept` certifies it without a backend call.
+step 1 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.

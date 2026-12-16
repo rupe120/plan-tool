@@ -1,0 +1,18 @@
+{
+ "independent": false,
+ "project_tests": false,
+ "in_scope": false,
+ "changed": [
+  "final_fix.md",
+  "plan_tool/cli/completeness_phases.py",
+  "plan_tool/completeness_report.py"
+ ],
+ "independent_output": "cent call last):\n  File \"/private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/tmp6rc_zos5/check/_independent_checks.py\", line 52, in <module>\n    grouped = _render_grouped_report(SimpleNamespace(title='Demo'),SimpleNamespace(name='demo'),det,correctness_recs=[rec],conceptual_recs=[advisory],audit_recs=[],iterate_enabled=False)\n  File \"/private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/tmp6rc_zos5/check/plan_tool/cli/completeness_phases.py\", line 4666, in _render_grouped_report\n    if advisory_conceptual:\n       ^^^^^^^^^^^^^^^^^^^\nNameError: name 'advisory_conceptual' is not defined\n",
+ "tests_output": "s_a_multiline_body_in_every_deterministic_bucket[smell_recs]\nFAILED tests/test_completeness_report.py::test_grouped_report_indents_a_multiline_body_in_every_deterministic_bucket[self_consistency_recs]\nFAILED tests/test_completeness_report.py::test_grouped_report_indents_a_multiline_body_in_every_deterministic_bucket[purity_coverage_recs]\nFAILED tests/test_completeness_report.py::test_grouped_report_indents_a_multiline_conceptual_body\nFAILED tests/test_completeness_report.py::test_grouped_report_renders_resumed_audit_provenance_only_for_positive_resume\n7 failed, 409 passed, 2 warnings in 1.70s\n",
+ "model": "qwen3-coder-30b",
+ "task": "report-deduplication",
+ "trial": 1,
+ "cost": 0.223635,
+ "error": null,
+ "passed": false
+}

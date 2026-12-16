@@ -1,0 +1,67 @@
+plan-tool: completeness-audit 'caller-attribution' — Caller Attribution
+plan-tool: 1 step(s) · docs/implementation-plans/2-caller-attribution.md
+plan-tool: [1/2] deterministic well-formedness checks (sections, files, deps, lessons; no claude)…
+plan-tool: deterministic checks done · 0 finding(s)
+plan-tool: BARE-PLAN AUDIT — 0 of 1 step(s) have a detail file (bare plan). Auditing plan-internal consistency only; bare steps are judged at the concept level. Detail/code-grounded findings require a detail bundle.
+plan-tool: [2/2] conceptual audit via claude (≤3 pass(es), stops after 1 dry round(s); each pass is one claude call and can take several minutes)…
+[1/3] conceptual audit pass 1
+        conceptual audit pass 1 · 15s elapsed
+warning: claude call at review.py:1030 (phase='claude_invoke') ran with no run-log sink installed — its duration, tokens and cost are unrecorded. Later unsinked calls in this process are not reported. See BACKLOG #176-#178.
+        conceptual audit pass 1 · done in 23s (4.4 KB response)
+plan-tool: plan-audit: 0 correctness + 2 completeness finding(s)
+plan-tool: plan-audit: pass 1/3 added 2 new finding(s) · 2 unique so far
+[2/3] conceptual audit pass 2
+        conceptual audit pass 2 · 15s elapsed
+        conceptual audit pass 2 · done in 17s (2.0 KB response)
+plan-tool: plan-audit: 0 correctness + 2 completeness finding(s)
+plan-tool: plan-audit: pass 2/3 added 0 new finding(s) · 2 unique so far
+plan-tool: plan-audit: unioned 2 finding(s) over 2 pass(es)
+Plan completeness: Caller Attribution
+
+Audit result
+
+- Result: awaiting-human-action
+- Coverage: confirmed
+- Audit revision: current
+- Audit stage: bare
+- Plan digest: f213be7fa9664c1e964745ebf92d2c9b6d15e098d71fbe8413ff2cce292da584
+- Detail bundle digest: ffd1a63babad97d09a2910293421915d41866b94257f9fb32856a9c7812050b5
+- Detail grade: run
+
+Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. Bare-plan audit — 0 of 1 step(s) detailed (bare): bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle.
+
+Correctness (run these first)
+
+Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound.
+
+- (none — paths resolve, deps coherent, concepts sound)
+
+Conceptual completeness
+
+Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases.
+
+- HIGH [unsinked-call-warning-attribution] [confidence: limited]: step 1 (Widen the skip set in _caller_outside_shell so the stack walk skips rate_limit_loop.py frames (in addition to shell.py frames) when looking for the caller. Currently the function compares each frame's filename against __file__ (shell.py) only; change it to also skip frames from plan_tool/rate_limit_loop.py. The comparison uses Path(frame.filename).name already, so the skip set is a set of basenames. No destructive operations exist in this function — it reads the stack and returns a string. Add a test in the existing TestUnsinkedCallWarning class that exercises the warning through a path routed via the rate-limit loop (using the existing run_with_rate_limit_recovery import and a fake run_once that calls _emit_call_end with no sink) and asserts the warning names the test file, not rate_limit_loop.py. Also add a test that a direct call (not through the loop) still names the caller, to pin the existing behavior alongside the new one. The existing test_caller_lookup_returns_a_non_shell_frame already covers the direct-call case at the _caller_outside_shell level; the new test covers it at the _warn_unsinked_call / warning-output level through the loop.) The plan's step 1 requires modifying _caller_outside_shell to skip rate_limit_loop.py frames when walking the stack, so that warnings name the actual caller instead of the retry loop. Currently, _caller_outside_shell only skips frames from shell.py itself. Tests are required to verify both direct calls and calls through the rate-limit loop. However, the current code for _caller_outside_shell (lines 956-971 in plan_tool/shell.py) does not implement this skipping logic - it only skips frames where frame.filename != here (i.e., not shell.py). The step also requires adding specific tests, which are not present in tests/test_shell.py.
+- MEDIUM [missing-test-rate-limit-loop-attribution] [confidence: limited]: step 1 (Widen the skip set in _caller_outside_shell so the stack walk skips rate_limit_loop.py frames (in addition to shell.py frames) when looking for the caller. Currently the function compares each frame's filename against __file__ (shell.py) only; change it to also skip frames from plan_tool/rate_limit_loop.py. The comparison uses Path(frame.filename).name already, so the skip set is a set of basenames. No destructive operations exist in this function — it reads the stack and returns a string. Add a test in the existing TestUnsinkedCallWarning class that exercises the warning through a path routed via the rate-limit loop (using the existing run_with_rate_limit_recovery import and a fake run_once that calls _emit_call_end with no sink) and asserts the warning names the test file, not rate_limit_loop.py. Also add a test that a direct call (not through the loop) still names the caller, to pin the existing behavior alongside the new one. The existing test_caller_lookup_returns_a_non_shell_frame already covers the direct-call case at the _caller_outside_shell level; the new test covers it at the _warn_unsinked_call / warning-output level through the loop.) The step requires adding a test that verifies the unsinked-call warning correctly attributes calls routed through the rate-limit loop to their actual caller instead of naming rate_limit_loop.py. While tests/test_shell.py contains TestUnsinkedCallWarning with some tests, it is missing the specific test for rate-limit loop attribution as mandated by the step's description. Although there is an existing test test_caller_lookup_returns_a_non_shell_frame that covers direct calls at the _caller_outside_shell level, the additional test covering the _warn_unsinked_call level through the loop is not present.
+
+Suggested next steps
+
+- Close 1 conceptual-completeness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (not auto-applied; each needs your judgment).
+- plan-tool completeness-audit caller-attribution --iterate — 1 blocking gap(s) open — re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.
+
+Completeness report saved to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/audit-test-f8c0ohzy/run-clean-qwen3-coder-480b/docs/implementation-plans/plan-details/caller-attribution/reports/20261215-202844-completeness.md
+
+Audit trend
+  Current (f213be7fa966 / ffd1a63babad) — 1 high, 1 medium · new: 2, recurring: 0, resolved: 0
+  Outlook — too-early · 1 counted revision(s) · history empty
+
+Completeness audit summary
+Result: awaiting-human-action
+Audited stage: bare
+Plan versions audited: 1 (1 at bare stage)
+Open findings: 1 high, 1 medium
+Resolved: unavailable
+New: unavailable
+Carried over: unavailable
+Elapsed: 41.1s
+Stall progress: unavailable
+Audit-to-audit changes cover trend findings.

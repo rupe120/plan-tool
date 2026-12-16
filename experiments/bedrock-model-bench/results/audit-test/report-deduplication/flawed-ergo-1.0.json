@@ -1,0 +1,21 @@
+{
+ "task": "report-deduplication",
+ "variant": "flawed",
+ "model": "ergo-1.0",
+ "exit": 0,
+ "findings": 6,
+ "high": 2,
+ "cost": 1.872,
+ "titles": [
+  "Step 1 (`omit_correctness` parameter) removes the whole `### Correctness (run these first)` block, but that block also c",
+  "Step 3 (`regression test`) calls `build_report_md` with a `grouped_report_md` that still contains the correctness block ",
+  "Step 3's companion test asserts pointer text that step 1 never emits. Step 1 specifies:",
+  "Step 2 locates the second render in two incompatible places. It says:",
+  "Step 2's embedding-only input to `_persist_and_present_report` has no compatibility contract. `tests/cli/test_completene",
+  "Step 1 calls the `--json` payload a standalone grouped-report surface:"
+ ],
+ "flaws_found": {
+  "fake-function": true,
+  "pointer-text-mismatch": true
+ }
+}

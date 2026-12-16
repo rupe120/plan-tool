@@ -1,0 +1,9 @@
+step 1: Add an `omit_correctness` keyword-only parameter (default `False`) to `_render_gr…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · done in 56s (1.2 KB response)
+
+[test-authoring gate] FAILED: step 1 is a feature step but no test file (tests/… or __tests__/…, test_*.py, conftest.py, *.test.ts, *.spec.ts and siblings) was created or modified during the call.
+ERROR: step 1 not advanced. Add a unit test and re-run, exempt this step with `enforce_test_authoring: false`, or unset `enforce_step_tests` plan-wide. Once the test you add is committed, `plan-tool run 2-report-deduplication --step 1 --accept` certifies the step with the plan's gates (it does not re-check authorship).
+step 1 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.

@@ -1,0 +1,1 @@
+Changed the regex pattern in the test to match the actual error message format for an empty command key.

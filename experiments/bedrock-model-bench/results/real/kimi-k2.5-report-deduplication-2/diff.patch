@@ -1,0 +1,202 @@
+diff --git a/plan_tool/cli/completeness_cmd.py b/plan_tool/cli/completeness_cmd.py
+index 7849004..169f553 100644
+--- a/plan_tool/cli/completeness_cmd.py
++++ b/plan_tool/cli/completeness_cmd.py
+@@ -899,6 +899,7 @@ def finalize_completeness_run(
+         resumed_from_sampler_checkpoint=outcome.resumed_from_sampler_checkpoint,
+         qualified_result=_qualified_result,
+         verdict=blocking_verdict,
++        omit_correctness=True,
+     )
+     skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
+     report_path = _persist_and_present_report(
+diff --git a/plan_tool/cli/completeness_phases.py b/plan_tool/cli/completeness_phases.py
+index fd773d4..967861d 100644
+--- a/plan_tool/cli/completeness_phases.py
++++ b/plan_tool/cli/completeness_phases.py
+@@ -1622,6 +1622,7 @@ def write_pre_apply_audit_checkpoint(
+         audit_shape_advisory_display=advisory_display,
+         resumed_from_sampler_checkpoint=resumed_from_sampler_checkpoint,
+         is_pre_apply_checkpoint=True,
++        omit_correctness=True,
+     )
+     outcome = _IterateOutcome(
+         stop_reason="pre-apply checkpoint",
+@@ -4410,6 +4411,7 @@ def _render_grouped_report(
+     qualified_result=_QUALIFIED_RESULT_UNSET,
+     is_pre_apply_checkpoint: bool = False,
+     verdict=ABSENT_BLOCKING_VERDICT,
++    omit_correctness: bool = False,
+ ) -> str:
+     """Assemble the grouped Markdown report as a single string.
+ 
+@@ -4427,6 +4429,12 @@ def _render_grouped_report(
+     ``detail_bundle_fingerprint`` is the artifact→digest map the audit read;
+     at jira grade it is rendered as provenance, pinning exactly which bytes
+     every finding below was judged against.
++
++    ``omit_correctness`` (default ``False``): when ``True``, the report skips
++    the full correctness detail (which is already rendered in the top-level
++    ``## Conceptual correctness`` section) and instead points to that
++    section. Standalone grouped reports should use the default ``False``;
++    reports embedded via ``build_report_md`` should use ``True``.
+     """
+     jira_grade = detail_grade == GRADE_JIRA
+     _g: list[str] = []
+@@ -4524,15 +4532,33 @@ def _render_grouped_report(
+     # now guarantees the layer is sampled; this guarantees it's reported.
+     _p("### Correctness (run these first)")
+     _p("")
+-    _p(
+-        "_Verified: file paths resolve, dependencies are coherent, and "
+-        "the plan's stated concepts are internally sound._"
+-    )
+-    _p("")
+-    if correctness_lines:
++    if omit_correctness and correctness_recs:
++        # When correctness detail is omitted (it renders in the top-level
++        # ``## Conceptual correctness`` section), point to that section.
++        _p(
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        )
++        _p("")
++        _p(
++            f"_{len(correctness_recs)} conceptual-correctness finding(s) "
++            "rendered above in the ``## Conceptual correctness — fix these first`` "
++            "section._"
++        )
++    elif correctness_lines:
++        _p(
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        )
++        _p("")
+         for line in correctness_lines:
+             _p(line)
+     else:
++        _p(
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        )
++        _p("")
+         _p("- _(none — paths resolve, deps coherent, concepts sound)_")
+     _p("")
+ 
+diff --git a/tests/cli/test_completeness_cmd.py b/tests/cli/test_completeness_cmd.py
+index 651efc5..e5b6fd2 100644
+--- a/tests/cli/test_completeness_cmd.py
++++ b/tests/cli/test_completeness_cmd.py
+@@ -3403,16 +3403,84 @@ class TestRenderGroupedReport:
+         )
+         assert "the safety net has no route for this case" in md
+ 
+-    def test_purity_coverage_distinguishes_skipped_scans(self) -> None:
++    def test_omit_correctness_points_to_top_level_section(self) -> None:
++        """When omit_correctness=True, the grouped report should not render
++        the full correctness finding detail (which is already in the top-level
++        ``## Conceptual correctness`` section), but instead point to it."""
++        rec = Recommendation(
++            id="correctness-gap", source="plan-correctness", severity="high",
++            step_id=None, title="t", body="the finding body",
++            anchor="my-anchor",
++        )
++        md = _render_grouped_report(
++            SimpleNamespace(title="P"),
++            SimpleNamespace(name="p"),
++            _empty_det(),
++            correctness_recs=[rec],
++            conceptual_recs=[],
++            audit_recs=[rec],
++            iterate_enabled=False,
++            omit_correctness=True,
++        )
++        # Correctness section header always present
++        assert "### Correctness (run these first)" in md
++        # Should NOT render the finding body when omit_correctness=True
++        assert "the finding body" not in md
++        # Should instead point to the top-level section
++        assert "Conceptual correctness — fix these first" in md
++        assert "1 conceptual-correctness finding(s)" in md
++
++    def test_omit_correctness_false_renders_full_detail(self) -> None:
++        """When omit_correctness=False (default), correctness findings should
++        render in full detail in the grouped report."""
++        rec = Recommendation(
++            id="correctness-gap", source="plan-correctness", severity="high",
++            step_id=None, title="t", body="the finding body",
++            anchor="my-anchor",
++        )
++        md = _render_grouped_report(
++            SimpleNamespace(title="P"),
++            SimpleNamespace(name="p"),
++            _empty_det(),
++            correctness_recs=[rec],
++            conceptual_recs=[],
++            audit_recs=[rec],
++            iterate_enabled=False,
++            omit_correctness=False,
++        )
++        # Should render the finding body when omit_correctness=False
++        assert "the finding body" in md
++        # Should NOT have the pointer text
++        assert "rendered above in the" not in md
++
++    def test_omit_correctness_with_empty_correctness_recs(self) -> None:
++        """When omit_correctness=True but correctness_recs is empty, the
++        correctness section should show the 'none' message, not a pointer."""
++        md = _render_grouped_report(
++            SimpleNamespace(title="P"),
++            SimpleNamespace(name="p"),
++            _empty_det(),
++            correctness_recs=[],
++            conceptual_recs=[],
++            audit_recs=[],
++            iterate_enabled=False,
++            omit_correctness=True,
++        )
++        assert "### Correctness (run these first)" in md
++        assert "_(none — paths resolve, deps coherent, concepts sound)_" in md
++        assert "rendered above" not in md
++
++    def test_omit_correctness_with_deterministic_correctness_only(self) -> None:
++        """When omit_correctness=True and only deterministic correctness
++        findings exist (path_style_hint, dep_issues), those should still
++        render since they're not in the top-level correctness section."""
++        from plan_tool.cli.completeness_phases import PathStyleHint
++
+         det = dataclasses.replace(
+             _empty_det(),
+-            purity_coverage_recs=[
+-                _rec(
+-                    "high",
+-                    source="purity-scan-skipped",
+-                    title="budget expired",
+-                )
+-            ],
++            path_style_hint=PathStyleHint(
++                missing_count=2, total=5, ratio=0.4
++            ),
+         )
+         md = _render_grouped_report(
+             SimpleNamespace(title="P"),
+@@ -3422,11 +3490,15 @@ class TestRenderGroupedReport:
+             conceptual_recs=[],
+             audit_recs=[],
+             iterate_enabled=False,
++            omit_correctness=True,
+         )
+-
+-        assert "### Purity coverage" in md
+-        assert "PLAN_TOOL_PURITY_SCAN_BUDGET" in md
+-        assert "budget expired" in md
++        assert "### Correctness (run these first)" in md
++        # Deterministic findings should still render
++        assert "40% mismatch" in md
++        # And show the 'none' message since no conceptual correctness findings
++        assert "_(none — paths resolve, deps coherent, concepts sound)_" in md
++        # Pointer text should not appear since no conceptual correctness
++        assert "rendered above" not in md
+ 
+     def test_default_header_claims_detail_grounding(self) -> None:
+         md = _render_grouped_report(

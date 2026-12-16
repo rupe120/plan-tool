@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "$HOME/.cache/bedrock-model-bench/bin/python" "$(dirname "$0")/agent.py" "$@"

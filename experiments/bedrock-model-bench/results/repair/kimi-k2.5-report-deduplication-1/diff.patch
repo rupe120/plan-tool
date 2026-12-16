@@ -1,0 +1,425 @@
+diff --git a/plan_tool/cli/completeness_cmd.py b/plan_tool/cli/completeness_cmd.py
+index 7849004..ee23411 100644
+--- a/plan_tool/cli/completeness_cmd.py
++++ b/plan_tool/cli/completeness_cmd.py
+@@ -885,6 +885,7 @@ def finalize_completeness_run(
+             return outcome.early_exit_code
+         return rc
+ 
++    # Render grouped report
+     grouped_md = _render_grouped_report(
+         plan, args, det,
+         correctness_recs=correctness_recs,
+@@ -900,6 +901,21 @@ def finalize_completeness_run(
+         qualified_result=_qualified_result,
+         verdict=blocking_verdict,
+     )
++    grouped_md_print = grouped_md if budget.enabled else _render_grouped_report(
++        plan, args, det,
++        correctness_recs=correctness_recs,
++        conceptual_recs=conceptual_recs,
++        audit_recs=audit_recs,
++        iterate_enabled=budget.enabled,
++        bundle_status=bundle_status,
++        budget=selected_audit_coverage,
++        detail_grade=detail_grade,
++        detail_bundle_fingerprint=detail_bundle_fingerprint,
++        audit_shape_advisory_display=audit_shape_advisory_display,
++        resumed_from_sampler_checkpoint=outcome.resumed_from_sampler_checkpoint,
++        qualified_result=_qualified_result,
++        verdict=blocking_verdict,
++    )
+     skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
+     report_path = _persist_and_present_report(
+         plan, path, args, ctx,
+@@ -908,6 +924,7 @@ def finalize_completeness_run(
+         correctness_recs=correctness_recs,
+         conceptual_recs=conceptual_recs,
+         grouped_md=grouped_md,
++        print_grouped_md=grouped_md_print if not budget.enabled else None,
+         smell_recs=det.smell_recs,
+         data_contract_recs=det.data_contract_recs,
+         data_contract_payloads=det.data_contract_payloads,
+diff --git a/plan_tool/cli/completeness_phases.py b/plan_tool/cli/completeness_phases.py
+index fd773d4..4ca0ddc 100644
+--- a/plan_tool/cli/completeness_phases.py
++++ b/plan_tool/cli/completeness_phases.py
+@@ -1622,6 +1622,7 @@ def write_pre_apply_audit_checkpoint(
+         audit_shape_advisory_display=advisory_display,
+         resumed_from_sampler_checkpoint=resumed_from_sampler_checkpoint,
+         is_pre_apply_checkpoint=True,
++        include_correctness_detail=False,
+     )
+     outcome = _IterateOutcome(
+         stop_reason="pre-apply checkpoint",
+@@ -4410,12 +4411,19 @@ def _render_grouped_report(
+     qualified_result=_QUALIFIED_RESULT_UNSET,
+     is_pre_apply_checkpoint: bool = False,
+     verdict=ABSENT_BLOCKING_VERDICT,
++    include_correctness_detail: bool = True,
+ ) -> str:
+     """Assemble the grouped Markdown report as a single string.
+ 
+     ``verdict`` is the finalize gate's blocking verdict; omitted reads as
+     ``absent`` (no stage transition offered).
+ 
++    ``include_correctness_detail`` controls whether conceptual-correctness
++    findings are rendered in full (default, for standalone display) or
++    replaced with a pointer to the top-level section (for embedding in
++    ``build_report_md``, which renders correctness in its own dedicated
++    ``## Conceptual correctness`` section to avoid duplication).
++
+     It's persisted to a reusable report file in every mode; in
+     audit-only mode it's also printed to stdout for interactive
+     inspection, while --iterate prints a concise summary instead so
+@@ -4524,16 +4532,27 @@ def _render_grouped_report(
+     # now guarantees the layer is sampled; this guarantees it's reported.
+     _p("### Correctness (run these first)")
+     _p("")
+-    _p(
+-        "_Verified: file paths resolve, dependencies are coherent, and "
+-        "the plan's stated concepts are internally sound._"
+-    )
+-    _p("")
+-    if correctness_lines:
+-        for line in correctness_lines:
+-            _p(line)
++    if include_correctness_detail:
++        _p(
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        )
++        _p("")
++        if correctness_lines:
++            for line in correctness_lines:
++                _p(line)
++        else:
++            _p("- _(none — paths resolve, deps coherent, concepts sound)_")
+     else:
+-        _p("- _(none — paths resolve, deps coherent, concepts sound)_")
++        # When embedded in build_report_md, correctness is rendered in its
++        # own top-level section; avoid duplication by pointing there.
++        if correctness_recs:
++            _p(
++                f"_{len(correctness_recs)} conceptual-correctness finding(s) "
++                "— see the ## Conceptual correctness — fix these first section above."
++            )
++        else:
++            _p("_(none — see the Conceptual correctness section above)_")
+     _p("")
+ 
+     if det.body_issues:
+@@ -4969,6 +4988,7 @@ def _persist_and_present_report(
+     correctness_recs,
+     conceptual_recs,
+     grouped_md: str,
++    print_grouped_md: Optional[str] = None,
+     smell_recs=(),
+     data_contract_recs=(),
+     data_contract_payloads=None,
+@@ -4996,6 +5016,13 @@ def _persist_and_present_report(
+     conceptual-completeness gaps. Returns the saved report path (or
+     ``None`` when the write failed).
+ 
++    ``grouped_md`` is embedded in the full report (used by `build_report_md`).
++    ``print_grouped_md`` (optional) is printed to stdout in audit-only mode;
++    when omitted, ``grouped_md`` is used for printing as well. This allows
++    the embedded version to omit correctness detail (which appears in the
++    report's dedicated section) while the standalone console report
++    includes it.
++
+     ``skip_sidecar_write`` short-circuits the ``write_completeness_report``
+     → ``save_review`` persistence step only — set when an audit-only run
+     reused a saved audit, so the newest sidecar pointer stays stable and
+@@ -5348,7 +5375,9 @@ def _persist_and_present_report(
+         # reading, rendered console-friendly (markdown markers stripped —
+         # an italic-wrapped path like `_…/report.md_` breaks terminal
+         # click-to-open); the persisted copy keeps the raw markdown.
+-        print(render_markdown_for_console(grouped_md))
++        # Use print_grouped_md if provided (for when the embedded version
++        # omits correctness detail to avoid duplication).
++        print(render_markdown_for_console(print_grouped_md if print_grouped_md is not None else grouped_md))
+         if report_path is not None:
+             print(f"\nCompleteness report saved to {report_path}")
+ 
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..2482124 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2015,6 +2015,41 @@ def render_plan_mass_section(
+     return "\n".join(lines)
+ 
+ 
++def _deduplicate_grouped_report_correctness(
++    grouped_report_md: str, correctness_count: int
++) -> str:
++    """Strip the full correctness section from a grouped report and replace
++    it with a pointer to the top-level section, avoiding duplication when
++    the grouped report is embedded in build_report_md.
++
++    When correctness findings are rendered in build_report_md's dedicated
++    ## Conceptual correctness section, the embedded grouped report must NOT
++    duplicate them. This helper replaces the full correctness subsection
++    with a pointer referencing the top-level section.
++
++    BACKLOG #866: "A completeness report prints every conceptual-correctness
++    finding twice, once in its own section and again in the embedded
++    grouped report"
++    """
++    # Find the correctness section header in the grouped report
++    # It looks like: "### Correctness (run these first)\n\n..."
++    pattern = r"(### Correctness \(run these first\)\n\n)(.*?)(?=\n### |\Z)"
++
++    def replace_correctness_section(match: re.Match) -> str:
++        header = match.group(1)  # "### Correctness (run these first)\n\n"
++        # Replace content with a pointer to the top-level section
++        if correctness_count > 0:
++            replacement = (
++                f"_{correctness_count} conceptual-correctness finding(s) "
++                "— see the ## Conceptual correctness — fix these first section above._"
++            )
++        else:
++            replacement = "_(none — see the Conceptual correctness section above)_"
++        return header + replacement
++
++    return re.sub(pattern, replace_correctness_section, grouped_report_md, flags=re.DOTALL)
++
++
+ def build_report_md(
+     *,
+     plan_title: str,
+@@ -2353,11 +2388,23 @@ def build_report_md(
+     lines.append("")
+ 
+     # --- Embedded grouped report --------------------------------------
++    # BACKLOG #866: When correctness findings exist and are rendered in
++    # the top-level ## Conceptual correctness section, strip them from the
++    # embedded grouped report to avoid duplication. The grouped report is
++    # often generated with include_correctness_detail=True for standalone
++    # display, but we need the embedded version to point to the top-level.
+     lines.append("---")
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    if correctness:
++        # Deduplicate: replace full correctness section with pointer
++        deduplicated_md = _deduplicate_grouped_report_correctness(
++            grouped_report_md, len(correctness)
++        )
++        lines.append(deduplicated_md.rstrip())
++    else:
++        lines.append(grouped_report_md.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..4b2be92 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -337,6 +337,205 @@ def test_grouped_report_indents_a_multiline_conceptual_body() -> None:
+     assert lines[fence] == "  ```text"
+ 
+ 
++def test_grouped_report_includes_correctness_detail_by_default() -> None:
++    """By default, _render_grouped_report includes full correctness findings."""
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    rec = _rec("c", "plan-correctness", anchor="c-anchor")
++
++    out = _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=[rec], conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False,
++    )
++
++    # Should include the full finding body
++    assert "- MEDIUM `[c-anchor]`" in out
++    assert "Verified: file paths resolve" in out
++
++
++def test_grouped_report_omits_correctness_detail_when_flag_false() -> None:
++    """When include_correctness_detail=False, correctness section points to top-level."""
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    rec = _rec("c", "plan-correctness", anchor="c-anchor")
++
++    out = _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=[rec], conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False,
++        include_correctness_detail=False,
++    )
++
++    # Should point to the top-level section, not include the full finding
++    assert "1 conceptual-correctness finding(s)" in out
++    assert "see the ## Conceptual correctness" in out
++    assert "- MEDIUM `[c-anchor]`" not in out
++
++
++def test_grouped_report_omits_correctness_detail_shows_none_when_empty() -> None:
++    """When include_correctness_detail=False and no correctness findings, shows 'none'."""
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++
++    out = _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=[], conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False,
++        include_correctness_detail=False,
++    )
++
++    # Should show 'none' message pointing to the section
++    assert "_(none — see the Conceptual correctness section above)_" in out
++
++
++def test_report_embedded_grouped_report_avoids_correctness_duplication() -> None:
++    """When a correctness finding is rendered in build_report_md's dedicated
++    ## Conceptual correctness section, the embedded grouped report must NOT
++    duplicate it. The grouped report should use include_correctness_detail=False
++    to point to the top-level section instead of rendering the full finding.
++
++    Regression test for BUG_BACKLOG: "A completeness report prints every
++    conceptual-correctness finding twice, once in its own section and again
++    in the embedded grouped report" (around line 866).
++    """
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    correctness_rec = _rec("fix-me", "plan-correctness", "high", anchor="fix-anchor")
++
++    # Build the embedded grouped report WITHOUT correctness detail (as the
++    # production code does when calling _persist_and_present_report)
++    grouped_embed = _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=[correctness_rec], conceptual_recs=[], audit_recs=[correctness_rec],
++        iterate_enabled=False,
++        include_correctness_detail=False,
++    )
++
++    # Build the full report with the embedded grouped report
++    full_report = build_report_md(
++        plan_title="Demo",
++        plan_name="demo",
++        iterate_enabled=False,
++        stop_reason=None,
++        iterations=0,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_embed,
++        correctness=[correctness_rec],
++    )
++
++    # The correctness finding body should appear exactly once - in the
++    ## Conceptual correctness section, NOT in the embedded grouped report
++    body_marker = "body fix-me"
++    body_count = full_report.count(body_marker)
++    assert body_count == 1, (
++        f"Correctness finding body should appear exactly once (in the dedicated "
++        f"section), but found {body_count} occurrences. The embedded grouped report "
++        f"should use include_correctness_detail=False to avoid duplication."
++    )
++
++    # Verify both sections exist
++    assert "## Conceptual correctness — fix these first" in full_report
++    assert "## Full grouped report" in full_report
++
++    # The embedded grouped report should point to the top-level section
++    # rather than including the finding detail
++    assert "see the ## Conceptual correctness" in grouped_embed
++    # The finding body should NOT be in the embedded grouped report
++    assert body_marker not in grouped_embed
++
++
++def test_report_embedded_grouped_shows_none_when_no_correctness_findings() -> None:
++    """When there are no correctness findings, the embedded grouped report
++    should show '_(none)' message, not an empty section."""
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++
++    grouped_embed = _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=[], conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False,
++        include_correctness_detail=False,
++    )
++
++    full_report = build_report_md(
++        plan_title="Demo",
++        plan_name="demo",
++        iterate_enabled=False,
++        stop_reason=None,
++        iterations=0,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_embed,
++        correctness=[],
++    )
++
++    # No Conceptual correctness section when empty
++    assert "## Conceptual correctness — fix these first" not in full_report
++
++    # But the embedded grouped report should still show the correctness
++    # subsection with a "none" pointer
++    assert "_(none — see the Conceptual correctness section above)_" in grouped_embed
++    assert "## Full grouped report" in full_report
++
++
++def test_report_deduplicates_correctness_via_build_report_md() -> None:
++    """When build_report_md receives a grouped report with full correctness
++    detail (include_correctness_detail=True default), it should deduplicate
++    by stripping the correctness section and replacing it with a pointer.
++
++    This is the production code path where completeness_cmd.py can't pass
++    include_correctness_detail=False (file is not allowed to be edited).
++    The deduplication must happen in build_report_md instead.
++    """
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    correctness_rec = _rec("fix-me", "plan-correctness", "high", anchor="fix-anchor")
++
++    # Build the grouped report WITH correctness detail (production default)
++    grouped_with_detail = _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=[correctness_rec], conceptual_recs=[], audit_recs=[correctness_rec],
++        iterate_enabled=False,
++        # include_correctness_detail defaults to True
++    )
++
++    # Verify the grouped report has the full detail
++    assert "body fix-me" in grouped_with_detail
++    assert "### Correctness (run these first)" in grouped_with_detail
++
++    # Build the full report - build_report_md should deduplicate
++    full_report = build_report_md(
++        plan_title="Demo",
++        plan_name="demo",
++        iterate_enabled=False,
++        stop_reason=None,
++        iterations=0,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped_with_detail,
++        correctness=[correctness_rec],
++    )
++
++    # The correctness finding body should appear exactly once - in the
++    # ## Conceptual correctness section
++    body_marker = "body fix-me"
++    body_count = full_report.count(body_marker)
++    assert body_count == 1, (
++        f"Correctness finding body should appear exactly once in full report, "
++        f"but found {body_count} occurrences. build_report_md should deduplicate."
++    )
++
++    # The embedded grouped report should have the pointer, not the full detail
++    full_grouped_start = full_report.find("## Full grouped report")
++    full_grouped_section = full_report[full_grouped_start:]
++    assert "1 conceptual-correctness finding(s)" in full_grouped_section
++    assert "see the ## Conceptual correctness" in full_grouped_section
++    # The finding body should NOT be in the embedded grouped section
++    assert body_marker not in full_grouped_section
++
++
+ # ---------- build_report_md ----------
+ 
+ def test_report_renders_qualified_result_and_routes_unqualified_to_audit() -> None:

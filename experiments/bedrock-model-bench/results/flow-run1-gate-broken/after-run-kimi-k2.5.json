@@ -1,0 +1,11 @@
+{
+ "independent": true,
+ "project_tests": false,
+ "in_scope": true,
+ "changed": [
+  "plan_tool/shell.py",
+  "tests/test_shell.py"
+ ],
+ "independent_output": "{\"task\": \"caller-attribution\", \"checks\": {\"wrapped_application_caller\": true, \"direct_application_caller\": true, \"foreign_basename_preserved\": true}}\n",
+ "tests_output": "ench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_shell.py::TestUnsinkedCallWarning::test_caller_lookup_skips_rate_limit_loop_frame\n1 failed, 161 passed, 2 warnings in 4.07s\n"
+}

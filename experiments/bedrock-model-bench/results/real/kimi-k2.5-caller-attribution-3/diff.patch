@@ -1,0 +1,95 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..04d1797 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,13 +960,18 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    Skips ``rate_limit_loop.py`` (the shared retry/transport wrapper) so
++    routed calls name the originating code, not the loop frame (BACKLOG #842).
+     """
+     try:
+         import traceback
+ 
+         here = __file__
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename != here and not frame.filename.endswith(
++                "rate_limit_loop.py"
++            ):
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..8c4ff46 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,66 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_via_loop_path(self, monkeypatch: pytest.MonkeyPatch) -> None:
++        """When a call is routed through the retry loop, the caller outside
++        shell is still the originating test code, not rate_limit_loop.py.
++
++        We use the real claude_invoke path: the loop sits between
++        claude_invoke and _run_once_seam. When _emit_call_end fires
++        (triggered from within the loop's run_once callback), the stack
++        has rate_limit_loop.py between shell.py frames. Without the fix,
++        _caller_outside_shell would return rate_limit_loop.py:XXX
++        (BACKLOG #842).
++        """
++        recorded_caller: str = "not-called"
++
++        # Patch _emit_call_end to capture the caller it would report
++        original_emit = shell._emit_call_end
++
++        def capturing_emit(**kwargs):
++            nonlocal recorded_caller
++            # Capture what caller would be reported if _warn_unsinked_call
++            # were triggered (via no sink)
++            recorded_caller = shell._caller_outside_shell()
++            # Continue with original (which will check for sink and potentially warn)
++            return original_emit(**kwargs)
++
++        # Ensure no sink is set so the warn path is reachable
++        monkeypatch.setattr(shell, "_warned_no_sink", True)  # suppress stderr noise
++
++        # Ensure claude is "found" on PATH
++        monkeypatch.setattr(shell.shutil, "which", lambda _name: "/usr/bin/claude")
++
++        # Patch the real run_with_rate_limit_recovery to use our capturing emit
++        # We need to inject our capture into _run_once_seam which is created inside
++        # claude_invoke_outcome. The simplest way: patch _emit_call_end temporarily.
++        monkeypatch.setattr(shell, "_emit_call_end", capturing_emit)
++
++        # Use a fake subprocess that returns immediately
++        def fake_run_streaming(*args, **kwargs):
++            # Return a successful result
++            return (0, "success", "", None)
++
++        monkeypatch.setattr(backend_runner, "run_streaming_once", fake_run_streaming)
++
++        # Trigger the call - this goes through shell.py -> rate_limit_loop.py -> shell.py
++        shell.claude_invoke("hello")
++
++        # The recorded caller should be THIS test method's frame (test_shell.py),
++        # not rate_limit_loop.py. The stack trace includes:
++        # 1. test_caller_lookup_via_loop_path (test_shell.py) <- should be found
++        # 2. claude_invoke (shell.py) <- skipped
++        # 3. claude_invoke_outcome (shell.py) <- skipped
++        # 4. run_with_rate_limit_recovery (rate_limit_loop.py) <- should be skipped
++        # 5. _run_once_seam (shell.py, closure) <- skipped
++        # 6. _emit_call_end (shell.py) <- calls _caller_outside_shell
++        assert recorded_caller.startswith("test_shell.py:"), (
++            f"Expected caller from test_shell.py, got {recorded_caller!r}"
++        )
++        assert not recorded_caller.startswith("rate_limit_loop.py:"), (
++            f"Caller should not be rate_limit_loop.py, got {recorded_caller!r}"
++        )
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

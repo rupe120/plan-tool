@@ -1,0 +1,283 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..cc43c56 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2015,6 +2015,97 @@ def render_plan_mass_section(
+     return "\n".join(lines)
+ 
+ 
++_GROUPED_CORRECTNESS_HEADING = "### Correctness (run these first)"
++_GROUPED_CORRECTNESS_POINTER = (
++    "_Conceptual-correctness findings are in § Conceptual correctness — "
++    "fix these first above._"
++)
++_GROUPED_CORRECTNESS_EMPTY_PLACEHOLDER = (
++    "- _(none — paths resolve, deps coherent, concepts sound)_"
++)
++
++
++def _strip_correctness_bullets_from_grouped(
++    grouped_md: str, correctness: list[Recommendation]
++) -> str:
++    """Return a copy of ``grouped_md`` whose ``### Correctness (run these
++    first)`` section no longer repeats the conceptual-correctness findings.
++
++    ``_render_grouped_report`` renders the same ``plan-correctness`` recs as
++    the report's top-level ``## Conceptual correctness — fix these first``
++    section, so the embedded copy drops those bullets (and their
++    restated-property sub-bullets) and points at the top-level section. The
++    deterministic path-resolution / dependency-coherence bullets stay, and
++    every line outside the section is copied through untouched.
++
++    Matching uses ``format_finding_bullet(rec, rec.anchor or "")`` — the same
++    key the grouped renderer uses — and compares whole line blocks because a
++    multi-line body makes one bullet span several lines. The input string is
++    never mutated, so the caller's standalone grouped report is unaffected.
++    """
++    lines = grouped_md.split("\n")
++    heading_idx = next(
++        (
++            i
++            for i, line in enumerate(lines)
++            if line == _GROUPED_CORRECTNESS_HEADING
++        ),
++        None,
++    )
++    if heading_idx is None:
++        return grouped_md
++
++    section_end = len(lines)
++    for i in range(heading_idx + 1, len(lines)):
++        if lines[i].startswith("### "):
++            section_end = i
++            break
++
++    strip_blocks: list[list[str]] = []
++    for rec in correctness:
++        strip_blocks.append(
++            format_finding_bullet(rec, rec.anchor or "").split("\n")
++        )
++        restated = restated_property_or_none(rec)
++        if restated:
++            strip_blocks.append([f"  - {RESTATED_PROPERTY_LABEL}: {restated}"])
++
++    body: list[str] = []
++    i = heading_idx + 1
++    while i < section_end:
++        matched_len = 0
++        for block in strip_blocks:
++            if (
++                i + len(block) <= section_end
++                and lines[i:i + len(block)] == block
++            ):
++                matched_len = len(block)
++                break
++        if matched_len:
++            i += matched_len
++            # A finding's indented sub-bullets belong to it; drop them with
++            # the parent so no orphan restatement survives.
++            while i < section_end and lines[i].startswith("  - "):
++                i += 1
++            continue
++        body.append(lines[i])
++        i += 1
++
++    # Normalize the section tail: the pointer is the footer, on its own
++    # paragraph, immediately before the section's closing blank line.
++    while body and not body[-1].strip():
++        body.pop()
++    if body and body[-1] == _GROUPED_CORRECTNESS_EMPTY_PLACEHOLDER:
++        body.pop()
++        while body and not body[-1].strip():
++            body.pop()
++    body.append("")
++    body.append(_GROUPED_CORRECTNESS_POINTER)
++    body.append("")
++
++    return "\n".join(lines[: heading_idx + 1] + body + lines[section_end:])
++
++
+ def build_report_md(
+     *,
+     plan_title: str,
+@@ -2054,6 +2145,9 @@ def build_report_md(
+     reports its count — including ``0`` — so a reader can't mistake "the
+     correctness layer wasn't sampled" for "no correctness issues" (report
+     defect #3). ``None`` omits the line for callers that don't track it.
++    When non-empty, the same findings are also removed from the embedded
++    grouped report's ``### Correctness`` block, which points at the
++    top-level section instead; the standalone grouped report is unchanged.
+ 
+     ``smells`` is the advisory plan-structure heuristic set (smell
+     detectors plus cross-step granularity split/merge advice). When
+@@ -2357,7 +2451,17 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    # The grouped renderer repeats the plan-correctness findings in its
++    # ``### Correctness`` block. The full report already lists them in the
++    # top-level section, so the embedded copy drops them and points there.
++    # ``grouped_report_md`` itself is left untouched: audit-only mode prints
++    # it separately as the standalone grouped report.
++    grouped_to_embed = (
++        _strip_correctness_bullets_from_grouped(grouped_report_md, correctness)
++        if correctness
++        else grouped_report_md
++    )
++    lines.append(grouped_to_embed.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..b7c466d 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -910,6 +910,147 @@ def test_report_deferred_correctness_not_double_listed() -> None:
+     assert WHY["triage"] not in md  # not also under the low-payoff bucket
+ 
+ 
++# ---------- build_report_md: embedded grouped-report deduplication ----------
++
++_GROUPED_CORRECTNESS_HEADING = "### Correctness (run these first)"
++_GROUPED_CORRECTNESS_POINTER = (
++    "_Conceptual-correctness findings are in § Conceptual correctness — "
++    "fix these first above._"
++)
++_DETERMINISTIC_CORRECTNESS_LINE = (
++    "- CRITICAL: 2 of 5 declared file paths don't resolve under repo root "
++    "(40% mismatch)"
++)
++
++
++def _correctness_rec(rec_id, *, anchor, body, restated_property=None):
++    return dataclasses.replace(
++        _rec(rec_id, "plan-correctness", "high", anchor=anchor),
++        body=body,
++        restated_property=restated_property,
++    )
++
++
++def _grouped_with_correctness(recs) -> str:
++    """A grouped-report fragment whose correctness section mixes
++    deterministic lines with the same conceptual bullets the grouped
++    renderer emits."""
++    lines = [
++        "## Plan completeness: T",
++        "",
++        _GROUPED_CORRECTNESS_HEADING,
++        "",
++        "_Verified: file paths resolve, dependencies are coherent, and the "
++        "plan's stated concepts are internally sound._",
++        "",
++        _DETERMINISTIC_CORRECTNESS_LINE,
++    ]
++    for rec in recs:
++        lines.append(
++            completeness_report_module.format_finding_bullet(
++                rec, rec.anchor or ""
++            )
++        )
++        restated = completeness_report_module.restated_property_or_none(rec)
++        if restated:
++            lines.append(
++                f"  - {completeness_report_module.RESTATED_PROPERTY_LABEL}: "
++                f"{restated}"
++            )
++    lines.extend(
++        [
++            "",
++            "### Conceptual completeness",
++            "",
++            "- MEDIUM `[other-gap]`: a different finding.",
++        ]
++    )
++    return "\n".join(lines)
++
++
++def _embedded_grouped_report(report_md: str) -> str:
++    return report_md.split("## Full grouped report\n\n", 1)[1]
++
++
++def _embedded_correctness_block(report_md: str) -> str:
++    embedded = _embedded_grouped_report(report_md)
++    return embedded.split(
++        f"{_GROUPED_CORRECTNESS_HEADING}\n", 1
++    )[1].split("\n### ", 1)[0]
++
++
++def test_embedded_grouped_report_dedupes_correctness_findings() -> None:
++    correctness = [
++        _correctness_rec(
++            "pc1",
++            anchor="alpha",
++            body="alpha correctness body",
++            restated_property="alpha restated property",
++        ),
++        _correctness_rec(
++            "pc2", anchor="beta", body="beta correctness body"
++        ),
++    ]
++    grouped = _grouped_with_correctness(correctness)
++    md = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=False,
++        stop_reason=None, iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[],
++        grouped_report_md=grouped, correctness=correctness,
++        now=datetime(2024, 1, 1, tzinfo=timezone.utc),
++    )
++
++    embedded_block = _embedded_correctness_block(md)
++    # Deterministic correctness items stay in the embedded section.
++    assert _DETERMINISTIC_CORRECTNESS_LINE in embedded_block
++    # The conceptual bullets and their restatement sub-bullets are gone.
++    assert "alpha correctness body" not in embedded_block
++    assert "beta correctness body" not in embedded_block
++    assert "alpha restated property" not in embedded_block
++    # A pointer replaces them.
++    assert _GROUPED_CORRECTNESS_POINTER in embedded_block
++
++    # Each conceptual-correctness finding appears exactly once in the full
++    # report — in the top-level section, not the embedded copy.
++    assert md.count("alpha correctness body") == 1
++    assert md.count("beta correctness body") == 1
++    top_level = md.split(
++        "## Conceptual correctness — fix these first", 1
++    )[1].split("\n## ", 1)[0]
++    assert "alpha correctness body" in top_level
++    assert "beta correctness body" in top_level
++    assert "alpha restated property" in top_level
++
++
++@pytest.mark.parametrize(
++    "empty_correctness", ([], None), ids=("empty-list", "none")
++)
++def test_grouped_report_embedded_unchanged_when_correctness_empty(
++    empty_correctness,
++) -> None:
++    recs = [
++        _correctness_rec(
++            "pc1",
++            anchor="alpha",
++            body="alpha correctness body",
++            restated_property="alpha restated property",
++        ),
++    ]
++    grouped = _grouped_with_correctness(recs) + "\n"
++    md = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=False,
++        stop_reason=None, iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[],
++        grouped_report_md=grouped, correctness=empty_correctness,
++        now=datetime(2024, 1, 1, tzinfo=timezone.utc),
++    )
++
++    assert _embedded_grouped_report(md) == grouped
++    assert _GROUPED_CORRECTNESS_POINTER not in md
++    # With no top-level section to point at, the grouped copy is untouched.
++    assert md.count("alpha correctness body") == 1
++
++
+ # ---------- console_summary ----------
+ 
+ def test_grouped_report_renders_resumed_audit_provenance_only_for_positive_resume() -> None:

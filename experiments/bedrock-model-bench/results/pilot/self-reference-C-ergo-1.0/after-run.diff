@@ -1,0 +1,87 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..5e04bb1 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..227fcff 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2725,6 +2725,64 @@ def test_batch_candidate_reached_existing_owner_anchors_an_added_value_only_enti
+     assert result.batch_candidate is not None
+ 
+ 
++def test_batch_candidate_added_entity_can_self_reference_its_own_id(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A tree/parent-pointer add-row may cite itself when a reached predecessor row grounds it."""
++    operations = [
++        _add_entity(
++            "entity-tree",
++            [
++                {"name": "parent", "type": "reference", "entity_id": "entity-tree"},
++                {"name": "domain", "type": "reference", "entity_id": "entity-order"},
++            ],
++            "review-order",
++        )
++    ]
++    result = _materialize_batch(operations, monkeypatch)
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
++def test_batch_candidate_added_entity_self_reference_requires_predecessor_grounding(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-reference alone cannot anchor its row; the reachability gate still refuses it."""
++    operations = [
++        _add_entity(
++            "entity-tree",
++            [{"name": "parent", "type": "reference", "entity_id": "entity-tree"}],
++            "review-order",
++        )
++    ]
++    result = _materialize_batch(operations, monkeypatch)
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++
++
++def test_batch_candidate_added_entity_self_reference_does_not_loosen_missing_endpoint_check(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """Relaxing the owner exclusion for self-references must not admit a genuinely missing endpoint."""
++    operations = [
++        _add_entity(
++            "entity-tree",
++            [
++                {"name": "parent", "type": "reference", "entity_id": "entity-tree"},
++                {"name": "domain", "type": "reference", "entity_id": "entity-order"},
++                {"name": "ghost", "type": "reference", "entity_id": "entity-does-not-exist"},
++            ],
++            "review-order",
++        )
++    ]
++    result = _materialize_batch(operations, monkeypatch)
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++
++
+ def test_selector_candidate_never_anchors_an_added_entity_by_an_incoming_relation(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:

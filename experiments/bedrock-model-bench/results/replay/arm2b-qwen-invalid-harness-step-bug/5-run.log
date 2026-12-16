@@ -1,0 +1,57 @@
+step 1: Extend the backend config reader to support `default_backend` and per-command mod…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · done in 78s (2.7 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_backend_config.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 19.6s
+step 2: Add a command-key normalization helper and the supported command-key set. Create …
+        step 2 · 15s elapsed
+        step 2 · 30s elapsed
+        step 2 · 45s elapsed
+        step 2 · 60s elapsed
+        step 2 · 75s elapsed
+        step 2 · 90s elapsed
+        step 2 · done in 98s (1.6 KB response)
+[test-authoring gate] passed: 2 test file(s) touched (test_temp.py, tests/test_backend_config.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] FAILED in 13.9s (rc=1)
+command: uv run pytest tests/ -q -n auto
+tail:
+                        }
+                    }
+                }
+            },
+        )
+>       with pytest.raises(BackendConfigError, match=r"commands key .*."):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'commands key .*.'
+E         Actual message: "unknown command key ''; valid keys are: annotate, attach-branch, bench, checkpoint, completeness-audit, convergence, create, data-contract-apply, decide, deregister, detach-branch, detail, gate-status, init, install-skill, jira, lessons, list, merge, reconcile-code, reconcile-plan, reconcile-plan-walk, register, roadmap, run, runs, scope-out, scope-review, split, split-criteria, status, suggest-gates, sweep, telemetry, validate, verify-all, withdraw, worktree"
+
+tests/test_backend_config.py:481: AssertionError
+=============================== warnings summary ===============================
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_backend_config.py::TestCommandOverrides::test_empty_command_key_raises
+1 failed, 860 passed, 22 warnings in 13.08s
+
+
+ERROR: step 2 not advanced. Fix the regression and re-run; after a hand fix is committed, `plan-tool run 2-project-model-selection --step 2 --accept` certifies it without a backend call.
+step 2 exited with code 1; sweep halted, plan not advanced. 1 step(s) completed before the failure.
+step 1 done. Advanced to step 2.

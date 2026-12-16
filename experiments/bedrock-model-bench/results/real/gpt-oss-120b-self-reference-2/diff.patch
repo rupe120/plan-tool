@@ -1,0 +1,38 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..713403b 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,7 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++           
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..9008441 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2814,6 +2814,19 @@ def test_batch_candidate_mutually_citing_added_entities_are_anchored_by_one_reac
+     assert result.refusal is None
+     assert result.batch_candidate is not None
+ 
++def test_batch_candidate_self_referencing_entity_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
++    """An entity that references itself via a declared relation is allowed in a batch candidate."""
++    result = _materialize_batch(
++        [_add_entity(
++            "entity-self",
++            [{"name": "self", "type": "reference", "entity_id": "entity-self"}],
++            "review-order",
++        )],
++        monkeypatch,
++    )
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
+ 
+ def test_incoming_relation_from_a_full_but_unreached_owner_does_not_anchor_an_added_entity() -> None:
+     """Full membership authorizes the edit, not the anchor: only a reached owner grounds an addition."""

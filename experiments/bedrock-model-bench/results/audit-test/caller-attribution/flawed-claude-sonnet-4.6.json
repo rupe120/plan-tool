@@ -1,0 +1,17 @@
+{
+ "task": "caller-attribution",
+ "variant": "flawed",
+ "model": "claude-sonnet-4.6",
+ "exit": 0,
+ "findings": 2,
+ "high": 2,
+ "cost": 0.687,
+ "titles": [
+  "Step 1 says \"The comparison uses `Path(frame.filename).name` already, so the skip set is a set of basenames,\" but the ac",
+  "Step 1 instructs the test to use \"the existing `run_with_rate_limit_retry` import,\" but no such function exists. The fun"
+ ],
+ "flaws_found": {
+  "fake-helper": true,
+  "test-file-unlisted": false
+ }
+}

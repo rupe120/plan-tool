@@ -1,0 +1,142 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..d516a44 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,13 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                # Allow a self-referencing row: the owner operation is the only
++                # valid endpoint supplier when owner_id == endpoint_id.
++                relation.owner_id == relation.endpoint_id
++                or (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..c20150e 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2788,6 +2788,117 @@ def test_batch_candidate_added_rows_that_only_cite_each_other_are_not_anchored(
+     assert result.refusal.reason == "unauthorized-addition"
+ 
+ 
++def test_batch_candidate_self_referencing_added_entity_is_accepted_when_grounded(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """Regression: a same-batch add-row whose relation targets itself must not be refused at the
++    endpoint gate.  A self-referencing entity (tree/parent-pointer shape) is valid when an external
++    reached predecessor row also cites it, grounding the addition through the anchor rules."""
++    # entity-self has a REFERENCE field pointing to itself (the self-reference under test).
++    # entity-order (a reached predecessor) is replaced to reference entity-self — that
++    # incoming relation from a reached predecessor grounds entity-self.
++    result = _materialize_batch(
++        [
++            {
++                "op": "add-row",
++                "feedback_id": "review-order",
++                "artifact_key": "domain",
++                "row_type": "entities",
++                "row": {
++                    "id": "entity-self",
++                    "name": "Self-referencing node",
++                    "fields": [{"name": "parent", "type": "reference", "entity_id": "entity-self"}],
++                },
++                "prose_amendment": {"row_id": "entity-self", "fragment": "Describe entity-self."},
++            },
++            {
++                "op": "replace-row",
++                "feedback_id": "review-order",
++                "artifact_key": "domain",
++                "row_type": "entities",
++                "row_id": "entity-order",
++                "row": {
++                    "id": "entity-order",
++                    "name": "Order",
++                    "fields": [
++                        {"name": "customer", "type": "reference", "entity_id": "entity-customer"},
++                        {"name": "node", "type": "reference", "entity_id": "entity-self"},
++                    ],
++                },
++            },
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
++def test_batch_candidate_self_referencing_added_entity_without_external_grounding_is_refused(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-referencing added entity that is not grounded by any reached predecessor relation
++    is still refused — the endpoint gate passes, but the row-anchor gate catches it."""
++    result = _materialize_batch(
++        [
++            {
++                "op": "add-row",
++                "feedback_id": "review-order",
++                "artifact_key": "domain",
++                "row_type": "entities",
++                "row": {
++                    "id": "entity-self",
++                    "name": "Self-referencing node",
++                    "fields": [{"name": "parent", "type": "reference", "entity_id": "entity-self"}],
++                },
++                "prose_amendment": {"row_id": "entity-self", "fragment": "Describe entity-self."},
++            },
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++    assert '"entity-self"' in result.refusal.detail
++    assert "requires a reached context anchor" in result.refusal.detail
++
++
++def test_selector_candidate_self_referencing_entity_is_refused_without_batch_exception(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A selector-era (non-batch) capsule does not receive the same-batch self-reference exception."""
++    predecessor = _resolved()
++    capsule = _capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row",
++                        "feedback_id": "feedback-order",
++                        "artifact_key": "domain",
++                        "row_type": "entities",
++                        "row": {
++                            "id": "entity-self",
++                            "name": "Self-referencing node",
++                            "fields": [{"name": "parent", "type": "reference", "entity_id": "entity-self"}],
++                        },
++                        "prose_amendment": {"row_id": "entity-self", "fragment": "Describe entity-self."},
++                    },
++                ]
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++
++
+ def test_batch_candidate_mutually_citing_added_entities_are_anchored_by_one_reached_member(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:

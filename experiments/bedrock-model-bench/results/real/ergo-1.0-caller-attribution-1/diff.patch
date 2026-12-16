@@ -1,0 +1,139 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..7bcde69 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -96,6 +96,7 @@ if TYPE_CHECKING:
+ 
+ from plan_tool import backend_runner
+ from plan_tool import model_specs
++from plan_tool import rate_limit_loop
+ from plan_tool.backend import (
+     provisional_backend_warning,
+     get_active_backend,
+@@ -953,20 +954,45 @@ def _effective_subprocess_timeout() -> Optional[float]:
+ _warned_no_sink = False
+ 
+ 
++def _caller_frame_key(filename: str) -> str:
++    """Normalize a frame filename for same-file comparison.
++
++    Best-effort: if normalization fails, the raw path still compares equal
++    to an identical raw path.
++    """
++    try:
++        return os.path.normcase(os.path.realpath(filename))
++    except Exception:  # noqa: BLE001 — best-effort
++        return filename
++
++
+ def _caller_outside_shell() -> str:
+     """``file.py:lineno`` of the nearest frame outside this module.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+-    is too weak (most unsinked callers never pass one). Only runs on the
+-    once-per-process warn path, so the stack walk costs nothing in steady
+-    state; best-effort, since a diagnostic must never perturb the call.
++    is too weak (most unsinked callers never pass one). Frames in the retry
++    loop (``rate_limit_loop.py``) are skipped too: the loop invokes this
++    module's per-attempt closure, so without the skip a retry-wrapped call
++    would name the loop's ``run_once`` frame instead of the code that asked
++    for the call. The comparison is by full file identity, so an application
++    module that merely shares one of these basenames is still named.
++
++    Only runs on the once-per-process warn path, so the stack walk costs
++    nothing in steady state; best-effort, since a diagnostic must never
++    perturb the call.
+     """
+     try:
+         import traceback
+ 
+-        here = __file__
++        # Frames that are transport between this module and the caller.
++        # Match full file identity, never basenames: an application module
++        # named ``rate_limit_loop.py`` is a caller, not transport.
++        skip = {
++            _caller_frame_key(__file__),
++            _caller_frame_key(rate_limit_loop.__file__),
++        }
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if _caller_frame_key(frame.filename) not in skip:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..fbd0c22 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,71 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_retry_wrapped_call_names_its_caller(
++        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """A call through the shared retry loop names its caller.
++
++        The loop's ``run_once`` frame is transport between ``shell.py`` and
++        the code that asked for the call; naming it (the old nearest-
++        non-shell behavior) would report the same line for every caller.
++        """
++        monkeypatch.setattr(shell.shutil, "which", lambda _n: "/usr/bin/claude")
++        monkeypatch.setattr(
++            backend_runner.subprocess,
++            "Popen",
++            _fake_popen_factory(stdout="ok", returncode=0),
++        )
++
++        def _invoke_through_retry_loop() -> None:
++            shell.claude_invoke("hello")
++
++        caller_line = _invoke_through_retry_loop.__code__.co_firstlineno + 1
++        _invoke_through_retry_loop()
++
++        err = capsys.readouterr().err
++        assert "no run-log sink installed" in err
++        assert f"test_shell.py:{caller_line}" in err
++        assert "rate_limit_loop.py" not in err
++
++    def test_caller_lookup_skips_only_the_real_retry_loop_file(
++        self, monkeypatch: pytest.MonkeyPatch
++    ) -> None:
++        """An application module named ``rate_limit_loop.py`` is still a
++        caller: only the real retry-loop module is transport."""
++        import traceback
++
++        shell_file = shell.__file__
++        loop_file = shell.rate_limit_loop.__file__
++        app_file = str(Path(shell_file).parent.parent / "app" / "rate_limit_loop.py")
++        frames = [
++            traceback.FrameSummary(app_file, 7, "app_caller"),
++            traceback.FrameSummary(loop_file, 145, "run_with_rate_limit_recovery"),
++            traceback.FrameSummary(shell_file, 682, "_run_once_seam"),
++            traceback.FrameSummary(shell_file, 1035, "_emit_call_end"),
++            traceback.FrameSummary(shell_file, 995, "_warn_unsinked_call"),
++            traceback.FrameSummary(shell_file, 969, "_caller_outside_shell"),
++        ]
++        monkeypatch.setattr(traceback, "extract_stack", lambda: frames)
++        assert shell._caller_outside_shell() == "rate_limit_loop.py:7"
++
++    def test_caller_lookup_does_not_skip_an_unrelated_shell_py(
++        self, monkeypatch: pytest.MonkeyPatch
++    ) -> None:
++        """An application module named ``shell.py`` is not this module."""
++        import traceback
++
++        shell_file = shell.__file__
++        app_file = str(Path(shell_file).parent.parent / "app" / "shell.py")
++        frames = [
++            traceback.FrameSummary(app_file, 9, "app_caller"),
++            traceback.FrameSummary(shell_file, 1035, "_emit_call_end"),
++            traceback.FrameSummary(shell_file, 995, "_warn_unsinked_call"),
++            traceback.FrameSummary(shell_file, 969, "_caller_outside_shell"),
++        ]
++        monkeypatch.setattr(traceback, "extract_stack", lambda: frames)
++        assert shell._caller_outside_shell() == "shell.py:9"
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

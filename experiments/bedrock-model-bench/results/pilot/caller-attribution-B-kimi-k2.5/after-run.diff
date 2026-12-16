@@ -1,0 +1,150 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..9342587 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,13 +960,16 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    Also skips ``rate_limit_loop.py`` frames so warnings through the
++    recovery loop name the actual caller, not the transport frame.
+     """
+     try:
+         import traceback
+ 
+-        here = __file__
++        _skip_basenames = {Path(__file__).name, "rate_limit_loop.py"}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if Path(frame.filename).name not in _skip_basenames:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..51bbff0 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -34,7 +34,7 @@ from subprocess_doubles import (
+ from plan_tool import backend_runner, claude_errors, shell, style
+ from plan_tool.backend import CLAUDE_BACKEND, observe_context_window, scoped_active_backend
+ from plan_tool.context_window import active_context_window, context_window_for
+-from plan_tool.rate_limit_loop import RetryPolicy
++from plan_tool.rate_limit_loop import RetryPolicy, run_with_rate_limit_recovery, AttemptClassification, AttemptCategory
+ from plan_tool.run_log import ClaudeCallEnd
+ from test_backend_runner import (
+     _NeverSilentProc,
+@@ -725,6 +725,113 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_warning_on_direct_call_names_test_file(
++        self, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """Direct call to _emit_call_end with no sink names the test file.
++
++        This is the warning-output-level analog of
++        test_caller_lookup_returns_a_non_shell_frame: it covers the full
++        path from _emit_call_end through _warn_unsinked_call to the
++        warning text, asserting that the named file is test_shell.py,
++        not shell.py.
++        """
++        self._emit()
++        err = capsys.readouterr().err
++        assert "test_shell.py:" in err
++        assert "rate_limit_loop.py:" not in err
++        assert "ran with no run-log sink installed" in err
++
++    def test_warning_via_rate_limit_loop_names_test_file(
++        self, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """Warning through run_with_rate_limit_recovery names the test file.
++
++        When _emit_call_end is called from within a run_once callback
++        passed to run_with_rate_limit_recovery, the stack contains
++        rate_limit_loop.py frames between shell.py and the real caller.
++        The widened skip set ensures the warning names test_shell.py,
++        not the transport frame.
++        """
++        from plan_tool.rate_limit_loop import RecoveryAction
++
++        def run_once(attempt_number: int = 1):
++            # Emit with no sink from deep inside the recovery loop.
++            shell._emit_call_end(
++                phase="test_phase",
++                attempt=attempt_number,
++                rc=0,
++                duration_ms=1,
++                stdout_bytes=2,
++                prompt_bytes=3,
++            )
++            return (0, "ok", "")
++
++        def classify(outcome):
++            return AttemptClassification(
++                category=AttemptCategory.SUCCESS,
++                rc=outcome[0],
++                payload=outcome[1],
++            )
++
++        def notify(message: str, *, kind: str) -> None:
++            pass
++
++        def select_backend(name: str) -> bool:
++            return False
++
++        def ask_action() -> RecoveryAction:
++            return RecoveryAction.STOP
++
++        def can_prompt() -> bool:
++            return False
++
++        def wait(seconds: float) -> bool:
++            return True
++
++        def _sleep(secs: float) -> None:
++            pass
++
++        def _clock() -> float:
++            return 0.0
++
++        def on_nonsuccess(
++            outcome, failure, will_retry: bool, recovery_reinvoke_predicted: bool
++        ) -> None:
++            pass
++
++        # Run with no sink installed (the class fixture ensures _warned_no_sink
++        # is False at the start of every test).
++        run_with_rate_limit_recovery(
++            run_once=run_once,
++            classify=classify,
++            notify=notify,
++            select_backend=select_backend,
++            ask_action=ask_action,
++            can_prompt=can_prompt,
++            wait=wait,
++            prompt_lock=None,
++            current_backend_name=lambda: "test",
++            recover_rate_limit=False,
++            action=RecoveryAction.STOP,
++            fallback_backend=None,
++            fallback_seconds=1.0,
++            max_wait_seconds=60.0,
++            max_transient_retries=0,
++            transient_base_delay=1.0,
++            attempt=1,
++            sleep=_sleep,
++            clock=_clock,
++            on_nonsuccess=on_nonsuccess,
++            retry_guard=None,
++        )
++
++        err = capsys.readouterr().err
++        # The warning names the test file, not the loop file.
++        assert "test_shell.py:" in err
++        assert "rate_limit_loop.py:" not in err
++        assert "ran with no run-log sink installed" in err
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

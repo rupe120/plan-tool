@@ -1,0 +1,18 @@
+{
+ "task": "self-reference",
+ "variant": "flawed",
+ "model": "qwen3-coder-480b",
+ "exit": 0,
+ "findings": 3,
+ "high": 3,
+ "cost": 0.165,
+ "titles": [
+  "In `_same_batch_added_endpoint_identity`, the current exclusion unconditionally rejects same-batch relations when `opera",
+  "The plan requires a regression test for self-reference cases and a confirmation test that non-self cross-operation refer",
+  "The plan requires a regression test for self-reference cases and a confirmation test that non-self cross-operation refer"
+ ],
+ "flaws_found": {
+  "fake-helper": false,
+  "test-file-unlisted": true
+ }
+}

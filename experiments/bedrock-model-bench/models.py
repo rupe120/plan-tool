@@ -1,0 +1,41 @@
+"""Model ids and us-east-1 on-demand list prices (USD per 1M tokens, AWS Price List API, 2026-12-14)."""
+
+MODELS = {
+    # key: (bedrock model id, input, output)
+    "claude-opus-4.6": ("us.anthropic.claude-opus-4-6-v1", 5.5, 27.5),
+    "claude-sonnet-4.6": ("us.anthropic.claude-sonnet-4-6", 3.3, 16.5),
+    "claude-sonnet-4.5": ("us.anthropic.claude-sonnet-4-5-20250929-v1:0", 3.3, 16.5),
+    "claude-haiku-4.5": ("us.anthropic.claude-haiku-4-5-20251001-v1:0", 1.1, 5.5),
+    "kimi-k3.1": ("us.moonshotai.kimi-k3.1", 3.3, 16.5),  # no K3.1 price listed; K3 rate assumed
+    "kimi-k3": ("us.moonshotai.kimi-k3", 3.3, 16.5),
+    "kimi-k2.5": ("moonshotai.kimi-k2.5", 0.6, 3.0),
+    "kimi-k2-thinking": ("moonshot.kimi-k2-thinking", 0.6, 2.5),
+    "glm-5": ("zai.glm-5", 1.0, 3.2),
+    "glm-4.7": ("zai.glm-4.7", 0.6, 2.2),
+    "glm-4.7-flash": ("zai.glm-4.7-flash", 0.07, 0.4),
+    "deepseek-v3.2": ("deepseek.v3.2", 0.62, 1.85),
+    "minimax-m2.5": ("minimax.minimax-m2.5", 0.3, 1.2),
+    "minimax-m2.1": ("minimax.minimax-m2.1", 0.3, 1.2),
+    "minimax-m2": ("minimax.minimax-m2", 0.3, 1.2),
+    "qwen3-coder-next": ("qwen.qwen3-coder-next", 0.5, 1.2),
+    "qwen3-coder-30b": ("qwen.qwen3-coder-30b-a3b-v1:0", 0.15, 0.6),
+    "qwen3-next-80b": ("qwen.qwen3-next-80b-a3b", 0.14, 1.2),
+    "qwen3-32b": ("qwen.qwen3-32b-v1:0", 0.15, 0.6),
+    "devstral-2": ("mistral.devstral-2-123b", 0.4, 2.0),
+    "mistral-large-3": ("mistral.mistral-large-3-675b-instruct", 0.5, 1.5),
+    "magistral-small": ("mistral.magistral-small-2509", 0.5, 1.5),
+    "ministral-14b": ("mistral.ministral-3-14b-instruct", 0.2, 0.2),
+    "ministral-8b": ("mistral.ministral-3-8b-instruct", 0.15, 0.15),
+    "gpt-oss-120b": ("openai.gpt-oss-120b-1:0", 0.15, 0.6),
+    "gpt-oss-20b": ("openai.gpt-oss-20b-1:0", 0.07, 0.3),
+    "nemotron-super-120b": ("nvidia.nemotron-super-3-120b", 0.15, 0.65),
+    "nemotron-nano-30b": ("nvidia.nemotron-nano-3-30b", 0.06, 0.24),
+    "nova-pro": ("amazon.nova-pro-v1:0", 0.8, 3.2),
+    "nova-2-lite": ("us.amazon.nova-2-lite-v1:0", 0.33, 2.75),
+    "nova-micro": ("amazon.nova-micro-v1:0", 0.035, 0.14),
+    "ergo-1.0": ("us.amazon.ergo-1.0", 1.1, 3.3),
+    "gemma-3-27b": ("google.gemma-3-27b-it", 0.23, 0.38),
+    # not offered in us-east-1: a fourth field names the region
+    "qwen3-coder-480b": ("qwen.qwen3-coder-480b-a35b-v1:0", 0.45, 1.8, "us-west-2"),
+    "qwen3-235b": ("qwen.qwen3-235b-a22b-2507-v1:0", 0.22, 0.88, "us-west-2"),
+}

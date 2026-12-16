@@ -1,0 +1,22 @@
+step 1: Widen `_caller_outside_shell` in `plan_tool/shell.py` to skip `rate_limit_loop.py…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · done in 98s (1.7 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_shell.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 4.8s
+step 2: Add a test in `TestUnsinkedCallWarning` that verifies a call routed through `rate…
+        step 2 · 15s elapsed
+        step 2 · done in 18s (1.4 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_shell.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 4.5s
+step 1 done. Advanced to step 2.
+step 2 done. No next runnable step.
+sweep complete: 2 step(s) advanced. No further runnable steps.

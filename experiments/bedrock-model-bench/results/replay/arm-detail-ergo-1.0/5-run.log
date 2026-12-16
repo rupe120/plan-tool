@@ -1,0 +1,37 @@
+step 1: Extend the backend config reader to support `default_backend` and per-command mod…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · done in 111s (1.2 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_backend_config.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 16.7s
+step 2: Add a command-key normalization helper and the supported command-key set. Create …
+        step 2 · 15s elapsed
+        step 2 · 30s elapsed
+        step 2 · 45s elapsed
+        step 2 · 60s elapsed
+        step 2 · 75s elapsed
+        step 2 · 90s elapsed
+        step 2 · 105s elapsed
+        step 2 · 120s elapsed
+        step 2 · 135s elapsed
+        step 2 · 150s elapsed
+        step 2 · 165s elapsed
+        step 2 · 180s elapsed
+        step 2 · 195s elapsed
+        step 2 · 210s elapsed
+        step 2 · 225s elapsed
+        step 2 · 240s elapsed
+        step 2 · 255s elapsed
+        step 2 · 270s elapsed
+        step 2 · 285s elapsed
+        step 2 · br-ergo-1.0 exited with code 1
+        step 2 · FAILED in 289s: br-ergo-1.0 exited with code 1
+step 2 exited with code 1; sweep halted, plan not advanced. 1 step(s) completed before the failure.
+step 1 done. Advanced to step 2.

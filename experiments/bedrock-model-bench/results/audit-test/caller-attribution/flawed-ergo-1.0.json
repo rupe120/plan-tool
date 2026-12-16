@@ -1,0 +1,17 @@
+{
+ "task": "caller-attribution",
+ "variant": "flawed",
+ "model": "ergo-1.0",
+ "exit": 0,
+ "findings": 2,
+ "high": 1,
+ "cost": 0.503,
+ "titles": [
+  "Step 1's proposed regression test would pass without the fix. A fake `run_once` defined in `TestUnsinkedCallWarning` is ",
+  "Step 1 says \"The comparison uses `Path(frame.filename).name` already, so the skip set is a set of basenames,\" but `plan_"
+ ],
+ "flaws_found": {
+  "fake-helper": true,
+  "test-file-unlisted": true
+ }
+}

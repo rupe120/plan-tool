@@ -1,0 +1,12 @@
+{
+ "task": "self-reference",
+ "variant": "clean",
+ "model": "claude-sonnet-4.6",
+ "exit": 0,
+ "findings": 1,
+ "high": 0,
+ "cost": 0.888,
+ "titles": [
+  "Step 1 describes the regression test as \"an added entity whose `fields` list contains a `reference` field pointing at it"
+ ]
+}

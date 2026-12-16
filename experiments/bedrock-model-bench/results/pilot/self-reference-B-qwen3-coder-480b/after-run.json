@@ -1,0 +1,11 @@
+{
+ "independent": true,
+ "project_tests": false,
+ "in_scope": true,
+ "changed": [
+  "plan_tool/roadmap_candidate.py",
+  "tests/test_roadmap_candidate.py"
+ ],
+ "independent_output": "{\"task\": \"self-reference\", \"checks\": {\"self_reference\": true, \"existing_endpoint\": true, \"missing_endpoint\": true}}\n",
+ "tests_output": "mains_refused\nFAILED tests/test_roadmap_candidate.py::test_candidate_rejects_substituted_capsule_receipt_before_assembly\nFAILED tests/test_roadmap_candidate.py::test_candidate_returns_no_candidate_when_the_complete_gate_bundle_fails\nFAILED tests/test_roadmap_candidate.py::test_candidate_content_identity_ignores_delta_operation_order\nFAILED tests/test_roadmap_candidate.py::test_candidate_materializes_feedback_free_batch_artifacts_and_response_patch\nFAILED tests/test_roadmap_candidate.py::test_candidate_introduces_a_complete_stack_on_a_stackless_roadmap\n10 failed, 12 passed, 2 warnings in 0.28s\n"
+}

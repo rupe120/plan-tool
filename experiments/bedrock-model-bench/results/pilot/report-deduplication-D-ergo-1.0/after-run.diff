@@ -1,0 +1,131 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..4509587 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2357,7 +2357,24 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    embedded_grouped_md = grouped_report_md
++    if correctness:
++        # The top-level ``## Conceptual correctness — fix these first``
++        # section already owns these finding bodies. Keep the embedded
++        # copy's section structure, but replace its correctness block with a
++        # pointer so a reader counts each finding once. The
++        # ``grouped_report_md`` parameter is untouched, so the standalone
++        # grouped report (audit-only stdout) keeps the full block.
++        embedded_grouped_md = re.sub(
++            r"^### Correctness \(run these first\)[^\n]*(?:\n|$)"
++            r".*?(?=^### |\n### |\Z)",
++            "### Correctness\n\n"
++            "See **§ Conceptual correctness — fix these first** above.\n",
++            grouped_report_md,
++            count=1,
++            flags=re.MULTILINE | re.DOTALL,
++        )
++    lines.append(embedded_grouped_md.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..36b6f44 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -25,6 +25,7 @@ from plan_tool.completeness_report import (
+     compute_code_fingerprint,
+     console_summary,
+     deferred_kind,
++    format_finding_bullet,
+     next_stage_command,
+     prepare_audit_shape_advisory_display,
+     resolve_reusable_audit,
+@@ -281,6 +282,10 @@ def test_applied_bullet_does_not_append_text_to_a_closing_fence() -> None:
+     assert lines[close + 1].startswith("  — done [confidence:")
+ 
+ 
++# Standalone grouped-report contract: audit-only mode prints this renderer's
++# output and build_report_md receives it unmodified, so it must keep the full
++# correctness block even though the embedded copy is deduplicated. The
++# existing test below is the step's third regression check.
+ def test_grouped_report_indents_a_multiline_correctness_body() -> None:
+     det = _DeterministicReport(None, [], [], [], [], [], [])
+     rec = dataclasses.replace(
+@@ -848,6 +853,77 @@ def test_report_renders_dedicated_correctness_section() -> None:
+     )
+ 
+ 
++def test_embedded_grouped_report_strips_correctness_block_when_correctness_nonempty() -> None:
++    """The embedded grouped copy points to the top-level correctness section
++    instead of repeating the same finding bodies."""
++    correctness = [_rec("dup", "plan-correctness", "high")]
++    grouped_bullet = format_finding_bullet(
++        correctness[0], correctness[0].anchor or correctness[0].id
++    )
++    grouped = (
++        "## Plan completeness: T\n"
++        "\n"
++        "### Correctness (run these first)\n"
++        "\n"
++        f"{grouped_bullet}\n"
++        "\n"
++        "### Plan sections\n"
++        "\n"
++        "- later grouped finding\n"
++    )
++
++    report = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=True,
++        stop_reason="halted", iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[],
++        grouped_report_md=grouped, correctness=correctness,
++    )
++
++    # (a) only the top-level correctness section carries the finding body.
++    assert report.count("body dup") == 1
++    # (b) the top-level section was rendered.
++    assert "## Conceptual correctness — fix these first" in report
++    # (c) the embedded grouped copy keeps the heading and points upward.
++    embedded = report.split("## Full grouped report", 1)[1]
++    assert "### Correctness\n" in embedded
++    assert "### Correctness (run these first)" not in embedded
++    assert "See **§ Conceptual correctness — fix these first** above." in embedded
++    assert "body dup" not in embedded
++    # The boundary is preserved: the next grouped section survives intact.
++    assert "### Plan sections" in embedded
++    assert "- later grouped finding" in embedded
++
++
++def test_embedded_grouped_report_keeps_correctness_block_when_correctness_empty() -> None:
++    """With no top-level correctness section, the embedded grouped copy must
++    keep its original correctness block — there is nothing to point to."""
++    grouped = (
++        "## Plan completeness: T\n"
++        "\n"
++        "### Correctness (run these first)\n"
++        "\n"
++        "- HIGH [kept] [confidence: unknown]: body kept\n"
++        "\n"
++        "### Plan sections\n"
++        "\n"
++        "- later grouped finding\n"
++    )
++
++    for correctness in ([], None):
++        report = build_report_md(
++            plan_title="T", plan_name="p", iterate_enabled=False,
++            stop_reason=None, iterations=0, applied=[], deferred=[],
++            advisory_conceptual=[], open_findings=[],
++            grouped_report_md=grouped, correctness=correctness,
++        )
++
++        assert "## Conceptual correctness — fix these first" not in report
++        embedded = report.split("## Full grouped report", 1)[1]
++        assert "### Correctness (run these first)" in embedded
++        assert "- HIGH [kept] [confidence: unknown]: body kept" in embedded
++        assert "See **§ Conceptual correctness — fix these first** above." not in embedded
++
++
+ def test_correctness_intro_advertises_no_apply_verb() -> None:
+     """CORRECTNESS_INTRO must not advertise a walk that refuses plan-correctness.
+ 

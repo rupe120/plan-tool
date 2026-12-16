@@ -1,0 +1,20 @@
+{
+ "task": "caller-attribution",
+ "variant": "flawed",
+ "model": "qwen3-coder-480b",
+ "exit": 0,
+ "findings": 5,
+ "high": 0,
+ "cost": 0.233,
+ "titles": [
+  "The `_caller_outside_shell` function in `plan_tool/shell.py` does not skip frames from `rate_limit_loop.py`, which cause",
+  "No test exists in `tests/test_shell.py` that specifically verifies the unsinked-call warning behavior when a call is rou",
+  "The plan requires skipping `rate_limit_loop.py` frames in `_caller_outside_shell` but the step lacks a detailed specific",
+  "The plan specifies adding a test that exercises the warning through a path routed via the rate-limit loop but does not p",
+  "The plan uses inconsistent terminology between \"rate-limit retry loop\" in the Overview and \"rate-limit loop\" elsewhere, "
+ ],
+ "flaws_found": {
+  "fake-helper": true,
+  "test-file-unlisted": true
+ }
+}

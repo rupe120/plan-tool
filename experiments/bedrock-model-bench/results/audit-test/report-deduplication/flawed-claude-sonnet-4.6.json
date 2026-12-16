@@ -1,0 +1,17 @@
+{
+ "task": "report-deduplication",
+ "variant": "flawed",
+ "model": "claude-sonnet-4.6",
+ "exit": 0,
+ "findings": 2,
+ "high": 0,
+ "cost": 1.223,
+ "titles": [
+  "Step 3's companion test asserts the wrong pointer string, so it won't verify the property step 1 defines. Step 1 specifi",
+  "Step 2 names the first call site of `_persist_and_present_report` as `completeness_cmd.py:finalize_audit_run`, but the a"
+ ],
+ "flaws_found": {
+  "fake-function": true,
+  "pointer-text-mismatch": true
+ }
+}

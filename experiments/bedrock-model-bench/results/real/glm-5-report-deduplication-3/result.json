@@ -1,0 +1,14 @@
+{
+ "independent": false,
+ "project_tests": true,
+ "in_scope": true,
+ "changed": [],
+ "independent_output": "{\"task\": \"report-deduplication\", \"checks\": {\"complete_report_correctness_once\": false, \"standalone_correctness_retained\": true, \"advisory_retained\": true, \"correctness_anchor_retained\": true}}\n",
+ "tests_output": "636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n416 passed, 2 warnings in 2.23s\n",
+ "model": "glm-5",
+ "task": "report-deduplication",
+ "trial": 3,
+ "cost": 0.0,
+ "error": "error: budget cap $85.09086161999997 reached",
+ "passed": false
+}

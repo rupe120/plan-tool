@@ -1,0 +1,12 @@
+{
+ "task": "self-reference",
+ "variant": "clean",
+ "model": "ergo-1.0",
+ "exit": 0,
+ "findings": 1,
+ "high": 1,
+ "cost": 0.602,
+ "titles": [
+  "Step 1 (`Accept a same-batch add-row that declares a relation targeting itself`) does not say how the added row satisfie"
+ ]
+}

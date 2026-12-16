@@ -1,0 +1,12 @@
+{
+ "independent": false,
+ "project_tests": false,
+ "in_scope": false,
+ "changed": [
+  "plan_tool/cli/completeness_phases.py",
+  "tests/cli/test_completeness_cmd.py",
+  "tests/test_completeness_report.py"
+ ],
+ "independent_output": "direct_commands\n  File \"/private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/tmp1himgbwi/check/plan_tool/cli/direct_cmd.py\", line 15, in <module>\n    from plan_tool.cli.completeness_cmd import cmd_completeness_apply\n  File \"/private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/tmp1himgbwi/check/plan_tool/cli/completeness_cmd.py\", line 83, in <module>\n    from plan_tool.cli import completeness_phases\n  File \"/private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/tmp1himgbwi/check/plan_tool/cli/completeness_phases.py\", line 4413\n    *,\n    ^\nSyntaxError: * argument may appear only once\n",
+ "tests_output": "/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nERROR tests/test_completeness_report.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n2 warnings, 1 error in 0.58s\n"
+}

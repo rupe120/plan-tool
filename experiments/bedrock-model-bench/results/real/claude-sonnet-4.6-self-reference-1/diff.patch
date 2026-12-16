@@ -1,0 +1,132 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..ebfa052 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,17 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                # A true self-reference: the row that owns the relation also
++                # *is* the endpoint, so the owner operation is the only one
++                # that can ever supply the endpoint.  Retain the exclusion for
++                # the normal case (owner != endpoint) to prevent an operation
++                # from authorising its own unrelated endpoint, but lift it
++                # when owner_id == endpoint_id.
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..9a5c9ed 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2979,6 +2979,103 @@ def test_selector_candidate_same_batch_endpoint_remains_refused(
+     assert result.refusal.reason == "unauthorized-addition"
+ 
+ 
++@pytest.mark.parametrize("reverse_operations", (False, True))
++def test_batch_candidate_added_entity_with_self_referencing_field_is_accepted(
++    monkeypatch: pytest.MonkeyPatch, reverse_operations: bool
++) -> None:
++    """Regression: a same-batch add-row whose relation endpoint is itself must not be refused.
++
++    Previously `_same_batch_added_endpoint_identity` unconditionally excluded the
++    owner operation from the endpoint search, so the only valid match was removed and
++    the self-referencing entity was refused with reason='unauthorized-addition'.
++    The fix allows the match when owner_id == endpoint_id (a true self-reference).
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    # entity-tree has a 'parent' field that references itself — a tree/parent-pointer shape.
++    operations_list = [
++        {
++            "op": "add-row",
++            "feedback_id": "review-order",
++            "artifact_key": "domain",
++            "row_type": "entities",
++            "row": {
++                "id": "entity-tree",
++                "name": "Tree node",
++                "fields": [
++                    {"name": "parent", "type": "reference", "entity_id": "entity-tree"},
++                    {"name": "order", "type": "reference", "entity_id": "entity-order"},
++                ],
++            },
++            "prose_amendment": {"row_id": "entity-tree", "fragment": "Describe entity-tree."},
++        },
++    ]
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": operations_list[::-1] if reverse_operations else operations_list,
++                "responses": [{"item_id": "review-order", "response": "Add the tree node."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
++def test_batch_candidate_added_entity_self_reference_without_other_anchor_is_refused(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-referencing add-row still needs at least one reached external anchor.
++
++    The self-reference itself does not reach a predecessor row, so an entity
++    whose only outgoing relation is to itself must still be refused as unanchored.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row",
++                        "feedback_id": "review-order",
++                        "artifact_key": "domain",
++                        "row_type": "entities",
++                        "row": {
++                            "id": "entity-selfonly",
++                            "name": "Self-only node",
++                            "fields": [
++                                {"name": "parent", "type": "reference", "entity_id": "entity-selfonly"},
++                            ],
++                        },
++                        "prose_amendment": {
++                            "row_id": "entity-selfonly",
++                            "fragment": "Describe entity-selfonly.",
++                        },
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the self-only node."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++
++
+ def test_candidate_plan_ordering_companion_is_retained_in_the_predecessor_diff() -> None:
+     plan = PlanRow(
+         "plan-order",

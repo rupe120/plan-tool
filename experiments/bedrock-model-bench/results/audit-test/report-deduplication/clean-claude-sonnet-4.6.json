@@ -1,0 +1,12 @@
+{
+ "task": "report-deduplication",
+ "variant": "clean",
+ "model": "claude-sonnet-4.6",
+ "exit": 0,
+ "findings": 1,
+ "high": 0,
+ "cost": 1.282,
+ "titles": [
+  "Step 2 commits to calling `_render_grouped_report` a second time inside `_persist_and_present_report`, but `_persist_and"
+ ]
+}

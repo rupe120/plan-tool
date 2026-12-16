@@ -1,0 +1,107 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..a04e275 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -96,6 +96,7 @@ if TYPE_CHECKING:
+ 
+ from plan_tool import backend_runner
+ from plan_tool import model_specs
++from plan_tool import rate_limit_loop
+ from plan_tool.backend import (
+     provisional_backend_warning,
+     get_active_backend,
+@@ -954,19 +955,28 @@ _warned_no_sink = False
+ 
+ 
+ def _caller_outside_shell() -> str:
+-    """``file.py:lineno`` of the nearest frame outside this module.
++    """``file.py:lineno`` of the nearest frame owned by the caller.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+-    is too weak (most unsinked callers never pass one). Only runs on the
+-    once-per-process warn path, so the stack walk costs nothing in steady
++    is too weak (most unsinked callers never pass one). The recovery loop
++    (``rate_limit_loop.py``) sits between this module and the caller on every
++    retry-wrapped call, so its frames are skipped too; otherwise the warning
++    names the loop instead of the code that asked for the call. Only runs on
++    the once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
+     """
+     try:
+         import traceback
+ 
+-        here = __file__
++        # Compare full paths, not basenames: an application file that happens
++        # to be named ``shell.py`` or ``rate_limit_loop.py`` is still the
++        # caller and must be reported.
++        transport_files = {os.path.abspath(__file__)}
++        loop_file = getattr(rate_limit_loop, "__file__", None)
++        if loop_file:
++            transport_files.add(os.path.abspath(loop_file))
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if os.path.abspath(frame.filename) not in transport_files:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..90fc9d6 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,56 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_names_the_caller_through_the_retry_loop(
++        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        # Regression: the recovery loop's run_once frame used to be the
++        # nearest non-shell frame, so every retry-wrapped call named
++        # rate_limit_loop.py instead of the code that requested it.
++        monkeypatch.setattr(shell.shutil, "which", lambda _n: "/usr/bin/claude")
++        monkeypatch.setattr(
++            backend_runner.subprocess,
++            "Popen",
++            _fake_popen_factory(stdout="ok", returncode=0),
++        )
++
++        rc, out = shell.claude_invoke("hello")
++
++        assert (rc, out) == (0, "ok")
++        err = capsys.readouterr().err
++        assert "rate_limit_loop.py" not in err
++        assert "test_shell.py:" in err
++
++    @pytest.mark.parametrize("basename", ["rate_limit_loop.py", "shell.py"])
++    def test_caller_lookup_keeps_an_unrelated_same_basename_file(
++        self,
++        monkeypatch: pytest.MonkeyPatch,
++        tmp_path: Path,
++        basename: str,
++    ) -> None:
++        import traceback
++
++        # Only the real transport modules are skipped; a caller that happens
++        # to share a basename must still be named.
++        unrelated = tmp_path / basename
++        frames = [
++            traceback.FrameSummary(str(unrelated), 12, "caller"),
++            traceback.FrameSummary(
++                str(Path(shell.__file__).with_name("rate_limit_loop.py")),
++                145,
++                "run_with_rate_limit_recovery",
++            ),
++            traceback.FrameSummary(str(Path(shell.__file__)), 682, "_run_once_seam"),
++            traceback.FrameSummary(str(Path(shell.__file__)), 1035, "_emit_call_end"),
++            traceback.FrameSummary(str(Path(shell.__file__)), 995, "_warn_unsinked_call"),
++            traceback.FrameSummary(
++                str(Path(shell.__file__)), 956, "_caller_outside_shell"
++            ),
++        ]
++        monkeypatch.setattr(traceback, "extract_stack", lambda: frames)
++
++        assert shell._caller_outside_shell() == f"{basename}:12"
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

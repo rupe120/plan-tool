@@ -1,0 +1,204 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..ad0ce9c 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -953,6 +953,23 @@ def _effective_subprocess_timeout() -> Optional[float]:
+ _warned_no_sink = False
+ 
+ 
++# Set of filenames to skip when walking the stack for caller attribution
++# in unsinked-call warnings. Includes this module (shell.py) and the
++# rate-limit recovery loop (rate_limit_loop.py) so warnings name the
++# actual call site, not the retry infrastructure. Built at module load
++# time to avoid runtime overhead in steady state.
++_SHELL_SKIP_FILES: set[str] = {__file__}
++
++try:
++    # rate_limit_loop.py is already imported at module top; get its __file__
++    # from sys.modules to avoid a redundant import statement.
++    _rate_limit_loop_file = sys.modules.get("plan_tool.rate_limit_loop").__file__
++    if _rate_limit_loop_file:
++        _SHELL_SKIP_FILES.add(_rate_limit_loop_file)
++except (AttributeError, TypeError, KeyError):
++    pass  # Best-effort: if we can't get the file, we skip only shell.py
++
++
+ def _caller_outside_shell() -> str:
+     """``file.py:lineno`` of the nearest frame outside this module.
+ 
+@@ -964,9 +981,8 @@ def _caller_outside_shell() -> str:
+     try:
+         import traceback
+ 
+-        here = __file__
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename not in _SHELL_SKIP_FILES:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..94413ee 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,160 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(
++        self, monkeypatch: pytest.MonkeyPatch
++    ) -> None:
++        """When called from within run_with_rate_limit_recovery, the caller
++        attribution should skip the rate_limit_loop.py frame and name the
++        actual caller (test_shell.py)."""
++        results: list[str] = []
++
++        def capture_caller(attempt_number: int):
++            results.append(shell._caller_outside_shell())
++            return 0, "ok", ""
++
++        def classify(outcome):
++            from plan_tool.claude_errors import ClaudeFailure, ClaudeFailureKind
++            from plan_tool.rate_limit_loop import AttemptCategory, AttemptClassification
++
++            return AttemptClassification(
++                category=AttemptCategory.SUCCESS,
++                rc=0,
++                payload="ok",
++                failure=ClaudeFailure(ClaudeFailureKind.SUCCESS, None),
++            )
++
++        def notify(message: str, *, kind: str) -> None:
++            pass
++
++        def select_backend(name: str) -> bool:
++            return False
++
++        def ask_action():
++            from plan_tool.rate_limit_loop import RecoveryAction
++
++            return RecoveryAction.WAIT
++
++        def can_prompt() -> bool:
++            return False
++
++        def wait(secs: float) -> None:
++            pass
++
++        from plan_tool.rate_limit_loop import run_with_rate_limit_recovery, RecoveryAction
++
++        run_with_rate_limit_recovery(
++            run_once=capture_caller,
++            classify=classify,
++            notify=notify,
++            select_backend=select_backend,
++            ask_action=ask_action,
++            can_prompt=can_prompt,
++            wait=wait,
++            prompt_lock=None,
++            current_backend_name=lambda: "claude",
++            recover_rate_limit=False,
++            action=RecoveryAction.WAIT,
++            fallback_backend=None,
++            fallback_seconds=60,
++            max_wait_seconds=300,
++            max_transient_retries=2,
++            transient_base_delay=2.0,
++        )
++
++        assert len(results) == 1
++        caller = results[0]
++        # Should NOT start with rate_limit_loop.py
++        assert not caller.startswith("rate_limit_loop.py"), (
++            f"Expected caller outside rate_limit_loop.py but got: {caller}"
++        )
++        # Should name the actual caller (this test file)
++        assert caller.startswith("test_shell.py:"), (
++            f"Expected caller in test_shell.py but got: {caller}"
++        )
++
++    def test_emit_call_end_warning_does_not_name_rate_limit_loop(
++        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """The unsinked-call warning triggered from within the rate-limit
++        retry loop should name the actual call site, not rate_limit_loop.py."""
++        # Ensure the warning hasn't been burned yet
++        monkeypatch.setattr(shell, "_warned_no_sink", False)
++
++        emitted: list[dict] = []
++
++        def inner_emit():
++            # This function emulates what _run_once_seam does: it calls
++            # _emit_call_end from inside the rate-limit loop.
++            shell._emit_call_end(
++                phase="test_phase",
++                attempt=1,
++                rc=0,
++                duration_ms=1,
++                stdout_bytes=2,
++                prompt_bytes=3,
++            )
++
++        def classify(outcome):
++            from plan_tool.claude_errors import ClaudeFailure, ClaudeFailureKind
++            from plan_tool.rate_limit_loop import AttemptCategory, AttemptClassification
++
++            return AttemptClassification(
++                category=AttemptCategory.SUCCESS,
++                rc=0,
++                payload=(0, "", ""),
++                failure=ClaudeFailure(ClaudeFailureKind.SUCCESS, None),
++            )
++
++        def notify(message: str, *, kind: str) -> None:
++            pass
++
++        def select_backend(name: str) -> bool:
++            return False
++
++        def ask_action():
++            from plan_tool.rate_limit_loop import RecoveryAction
++
++            return RecoveryAction.WAIT
++
++        def can_prompt() -> bool:
++            return False
++
++        def wait(secs: float) -> None:
++            pass
++
++        from plan_tool.rate_limit_loop import run_with_rate_limit_recovery, RecoveryAction
++
++        # Run the emitter inside the rate-limit loop
++        run_with_rate_limit_recovery(
++            run_once=lambda _attempt: (inner_emit(), (0, "", ""))[1],
++            classify=classify,
++            notify=notify,
++            select_backend=select_backend,
++            ask_action=ask_action,
++            can_prompt=can_prompt,
++            wait=wait,
++            prompt_lock=None,
++            current_backend_name=lambda: "claude",
++            recover_rate_limit=False,
++            action=RecoveryAction.WAIT,
++            fallback_backend=None,
++            fallback_seconds=60,
++            max_wait_seconds=300,
++            max_transient_retries=2,
++            transient_base_delay=2.0,
++        )
++
++        err = capsys.readouterr().err
++        # The warning should have fired (no sink installed)
++        assert "no run-log sink installed" in err
++        # It should NOT name rate_limit_loop.py
++        assert "rate_limit_loop.py" not in err, (
++            f"Warning incorrectly named rate_limit_loop.py: {err}"
++        )
++        # It should name this test
++        assert "test_shell.py:" in err
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

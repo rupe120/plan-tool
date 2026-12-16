@@ -1,0 +1,105 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..7ecfa16 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                relation.owner_id == relation.endpoint_id
++                or (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..00e7378 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2317,9 +2317,82 @@ def test_batch_candidate_added_owner_can_relate_to_exact_same_batch_added_endpoi
+     assert result.batch_candidate is not None
+ 
+ 
++def test_batch_candidate_added_row_can_reference_itself(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A same-batch add-row whose relation targets itself is authorized.
++
++    A self-referencing entity (e.g. a tree/parent-pointer shape where an entity's
++    reference field points at its own id) must be authorized by the same operation
++    that creates it. The original exclusion that prevented an operation from
++    authorizing its own relations erroneously blocked this valid self-reference
++    case. See BUG_BACKLOG "A same-batch add-row whose relation targets itself is
++    wrongly refused as unauthorized".
++
++    The entity must also relate to a reached predecessor row to satisfy anchor
++    requirements, so this test adds a reference to the existing entity-order
++    alongside the self-reference.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row",
++                        "feedback_id": "review-order",
++                        "artifact_key": "domain",
++                        "row_type": "entities",
++                        "row": {
++                            "id": "entity-tree-node",
++                            "name": "Tree Node",
++                            "fields": [
++                                {
++                                    "name": "parent",
++                                    "type": "reference",
++                                    "entity_id": "entity-tree-node",
++                                },
++                                {
++                                    "name": "root_order",
++                                    "type": "reference",
++                                    "entity_id": "entity-order",
++                                },
++                            ],
++                        },
++                        "prose_amendment": {
++                            "row_id": "entity-tree-node",
++                            "fragment": "Describe entity-tree-node.",
++                        },
++                    },
++                ],
++                "responses": [
++                    {"item_id": "review-order", "response": "Add the tree node entity."}
++                ],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
+ def test_batch_candidate_same_batch_relation_requires_the_exact_added_row_type(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:
++    """A wrongly-typed same-batch addition cannot satisfy a relation endpoint.
++
++    This test also implicitly verifies that the self-reference fix does not
++    broaden to allow a non-self-referencing endpoint: the replace-row creates
++    a relation whose endpoint_id differs from its owner_id, so it must continue
++    to require an exact _different_ same-batch addition, not the wrong-typed one.
++    """
+     predecessor = _resolved()
+     capsule = _batch_capsule(predecessor)
+     delta = parse_candidate_delta(

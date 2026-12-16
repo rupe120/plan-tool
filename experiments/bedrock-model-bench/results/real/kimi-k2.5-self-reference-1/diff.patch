@@ -1,0 +1,76 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..5e04bb1 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..cc6b8a7 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2979,6 +2979,53 @@ def test_selector_candidate_same_batch_endpoint_remains_refused(
+     assert result.refusal.reason == "unauthorized-addition"
+ 
+ 
++def test_batch_candidate_self_referencing_same_batch_add_row_is_authorized(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A same-batch add-row whose own declared relation targets itself is authorized.
++
++    The exclusion `(operation.artifact_key, operation.row.id) != (relation.owner_artifact_key,
++    relation.owner_id)` in `_same_batch_added_endpoint_identity` must not remove the only valid
++    match for a true self-reference (tree/parent-pointer shape). The owner operation is the
++    sole source for the endpoint, so the match is permitted when `owner_id == endpoint_id`.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                        "row_type": "entities", "row": {
++                            "id": "entity-self", "name": "Self-referencing entity",
++                            "fields": [{"name": "parent", "type": "reference", "entity_id": "entity-self"}],
++                        },
++                        "prose_amendment": {"row_id": "entity-self", "fragment": "Describe entity-self."},
++                    },
++                    {
++                        "op": "replace-row", "feedback_id": "review-order", "artifact_key": "domain",
++                        "row_type": "entities", "row_id": "entity-order", "row": {
++                            "id": "entity-order", "name": "Order",
++                            "fields": [{"name": "self_ref", "type": "reference", "entity_id": "entity-self"}],
++                        },
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add self-referencing entity."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
+ def test_candidate_plan_ordering_companion_is_retained_in_the_predecessor_diff() -> None:
+     plan = PlanRow(
+         "plan-order",

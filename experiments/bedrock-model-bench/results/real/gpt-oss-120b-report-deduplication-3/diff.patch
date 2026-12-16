@@ -1,0 +1,126 @@
+diff --git a/plan_tool/cli/completeness_cmd.py b/plan_tool/cli/completeness_cmd.py
+index 7849004..5cfcb2b 100644
+--- a/plan_tool/cli/completeness_cmd.py
++++ b/plan_tool/cli/completeness_cmd.py
+@@ -899,6 +899,7 @@ def finalize_completeness_run(
+         resumed_from_sampler_checkpoint=outcome.resumed_from_sampler_checkpoint,
+         qualified_result=_qualified_result,
+         verdict=blocking_verdict,
++        embed_in_report=True,
+     )
+     skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
+     report_path = _persist_and_present_report(
+diff --git a/plan_tool/cli/completeness_phases.py b/plan_tool/cli/completeness_phases.py
+index fd773d4..ebf4f27 100644
+--- a/plan_tool/cli/completeness_phases.py
++++ b/plan_tool/cli/completeness_phases.py
+@@ -1622,6 +1622,7 @@ def write_pre_apply_audit_checkpoint(
+         audit_shape_advisory_display=advisory_display,
+         resumed_from_sampler_checkpoint=resumed_from_sampler_checkpoint,
+         is_pre_apply_checkpoint=True,
++        embed_in_report=True,
+     )
+     outcome = _IterateOutcome(
+         stop_reason="pre-apply checkpoint",
+@@ -4410,6 +4411,7 @@ def _render_grouped_report(
+     qualified_result=_QUALIFIED_RESULT_UNSET,
+     is_pre_apply_checkpoint: bool = False,
+     verdict=ABSENT_BLOCKING_VERDICT,
++    embed_in_report: bool = False,
+ ) -> str:
+     """Assemble the grouped Markdown report as a single string.
+ 
+@@ -4529,11 +4531,18 @@ def _render_grouped_report(
+         "the plan's stated concepts are internally sound._"
+     )
+     _p("")
+-    if correctness_lines:
+-        for line in correctness_lines:
+-            _p(line)
++    if embed_in_report:
++        # When embedding this grouped report into the full completeness report,
++        # avoid duplicating the conceptual‑correctness findings. Instead, point
++        # the reader to the top‑level section that already contains the full
++        # detail.
++        _p("- _(see the top‑level **Conceptual correctness** section above)_")
+     else:
+-        _p("- _(none — paths resolve, deps coherent, concepts sound)_")
++        if correctness_lines:
++            for line in correctness_lines:
++                _p(line)
++        else:
++            _p("- _(none — paths resolve, deps coherent, concepts sound)_")
+     _p("")
+ 
+     if det.body_issues:
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..9f2dad6 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -2108,6 +2108,66 @@ def test_write_report_emits_json_sidecar_when_recommendations_given(
+     assert saved.is_pre_apply_checkpoint is False
+ 
+ 
++def test_build_report_md_avoids_duplicate_correctness_detail() -> None:
++    """Ensure conceptual correctness findings appear only once in the full report.
++
++    The embedded grouped report should reference the top‑level section rather
++    than repeat the finding body.
++    """
++    from plan_tool.review import Recommendation
++    from plan_tool.cli.completeness_phases import _DeterministicReport, _render_grouped_report
++    from types import SimpleNamespace
++
++    rec = Recommendation(
++        id="c1",
++        source="plan-correctness",
++        severity="high",
++        title="A correctness issue",
++        body="This is the detailed correctness finding.",
++        step_id=None,
++    )
++    det = _DeterministicReport(
++        path_style_hint=None,
++        dep_issues=[],
++        body_issues=[],
++        detail_cov_issues=[],
++        detail_body_issues=[],
++        files_coh_issues=[],
++        lessons_issues=[],
++    )
++    grouped = _render_grouped_report(
++        SimpleNamespace(title="TestPlan"),
++        SimpleNamespace(name="test"),
++        det,
++        correctness_recs=[rec],
++        conceptual_recs=[],
++        audit_recs=[],
++        iterate_enabled=False,
++        embed_in_report=True,
++    )
++    md = build_report_md(
++        plan_title="TestPlan",
++        plan_name="test",
++        iterate_enabled=False,
++        stop_reason=None,
++        iterations=0,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[],
++        open_findings=[],
++        grouped_report_md=grouped,
++        correctness=[rec],
++        smells=None,
++    )
++    # The body should appear exactly once (in the top‑level conceptual correctness section)
++    assert md.count(rec.body) == 1
++    # The grouped part should not contain the full body
++    assert rec.body not in grouped
++    # The reference line should be present in the full report
++    assert "Conceptual correctness" in md
++
++
++
+ def test_write_completeness_report_derives_audit_stage_when_omitted(
+     tmp_path: Path,
+ ) -> None:

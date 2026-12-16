@@ -1,0 +1,3 @@
+kimi-k3 caller-attribution 1 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $0.959
+kimi-k3 self-reference 1 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $1.313
+kimi-k3 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $1.405

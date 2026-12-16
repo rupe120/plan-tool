@@ -1,0 +1,1 @@
+I updated the test expectation in `tests/test_backend_config.py` to match the actual error message format produced by the `validate_command_keys` function, changing from "commands key ''" to "unknown command key ''; valid keys are: ".

@@ -1,0 +1,77 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..05fc6e0 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2548,14 +2548,18 @@ def _same_batch_added_endpoint_identity(
+         if expected is not None
+         else candidate_rows.get(relation.endpoint_id, ())
+     )
++    is_self_reference = relation.owner_id == relation.endpoint_id
+     exact_additions = tuple(
+         identity
+         for identity in identities
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                is_self_reference
++                or (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..a360ba3 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2317,6 +2317,47 @@ def test_batch_candidate_added_owner_can_relate_to_exact_same_batch_added_endpoi
+     assert result.batch_candidate is not None
+ 
+ 
++def test_batch_candidate_self_reference_same_batch_row_is_allowed(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A same-batch added entity with a self-referencing REFERENCE field.
++
++    Regression for BUG_BACKLOG: "A same-batch add-row whose relation targets
++    itself is wrongly refused as unauthorized". The self-reference should be
++    allowed because the same operation that creates the row is legitimately
++    creating the endpoint it references (itself).
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                        "row_type": "entities", "row": {
++                            "id": "entity-tree", "name": "Tree node",
++                            # Self-reference: parent pointer to the same entity
++                            "fields": [{"name": "parent", "type": "reference", "entity_id": "entity-tree"}],
++                        },
++                        "prose_amendment": {"row_id": "entity-tree", "fragment": "A tree node with optional parent."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the tree node."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
+ def test_batch_candidate_same_batch_relation_requires_the_exact_added_row_type(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:

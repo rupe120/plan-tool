@@ -1,0 +1,113 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..5e04bb1 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..5fa433c 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -4173,3 +4173,90 @@ def test_normalized_operations_include_corrections_and_reparse_round_trip(
+         json.dumps({**payload, "operations": roadmap_candidate._operations_wire_for_reparse(stored)})
+     )
+     assert replayed.operations == stored
++
++
++def test_batch_candidate_added_entity_can_self_reference_its_own_id(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A same-batch add-row whose reference field points to its own id is valid.
++
++    This is a self-reference (tree/parent-pointer) pattern where an entity's
++    field declares a reference to its own row id within the same add-row.
++    The owner-exclusion in ``_same_batch_added_endpoint_identity`` must allow
++    the match when owner_id == endpoint_id (the self-reference case).
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row",
++                        "feedback_id": "review-order",
++                        "artifact_key": "domain",
++                        "row_type": "entities",
++                        "row": {
++                            "id": "entity-parent",
++                            "name": "Parent",
++                            "fields": [{"name": "self", "type": "reference", "entity_id": "entity-parent"}],
++                        },
++                        "prose_amendment": {"row_id": "entity-parent", "fragment": "Describe entity-parent."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the parent entity."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
++def test_batch_candidate_cross_operation_unauthorized_endpoint_is_refused(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A cross-operation reference to a missing or unauthorized endpoint is refused.
++
++    If an add-row declares a reference to an id that doesn't exist in the
++    predecessor and isn't added in the same batch, the candidate must be
++    refused with 'unauthorized-addition'.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row",
++                        "feedback_id": "review-order",
++                        "artifact_key": "domain",
++                        "row_type": "entities",
++                        "row": {
++                            "id": "entity-orphan",
++                            "name": "Orphan",
++                            "fields": [{"name": "missing", "type": "reference", "entity_id": "entity-nonexistent"}],
++                        },
++                        "prose_amendment": {"row_id": "entity-orphan", "fragment": "Describe entity-orphan."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the orphan entity."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"

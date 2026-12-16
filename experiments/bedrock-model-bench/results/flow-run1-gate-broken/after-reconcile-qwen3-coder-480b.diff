@@ -1,0 +1,56 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..b581afb 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -954,7 +954,7 @@ _warned_no_sink = False
+ 
+ 
+ def _caller_outside_shell() -> str:
+-    """``file.py:lineno`` of the nearest frame outside this module.
++    """``file.py:lineno`` of the nearest frame outside the invoke stack.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+     is too weak (most unsinked callers never pass one). Only runs on the
+@@ -965,8 +965,9 @@ def _caller_outside_shell() -> str:
+         import traceback
+ 
+         here = __file__
++        skip_files = {Path(here).name, "rate_limit_loop.py"}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if Path(frame.filename).name not in skip_files:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..f5b9564 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,27 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(self) -> None:
++        """Test that _caller_outside_shell skips frames from rate_limit_loop.py.
++        
++        Uses dynamic compilation to create a function whose stack frame appears
++        as 'rate_limit_loop.py', verifying that the caller attribution looks
++        past the rate limit loop to the actual test file.
++        """
++        # Compile a function that mimics being in rate_limit_loop.py
++        code = compile(
++            "def _via_loop(fn): return fn()",
++            "rate_limit_loop.py",
++            "exec",
++        )
++        ns: dict = {}
++        exec(code, ns)
++        result = ns["_via_loop"](shell._caller_outside_shell)
++        
++        # Should identify the test file, not the rate_limit_loop
++        assert result.startswith("test_shell.py:"), f"Expected result to start with 'test_shell.py:' but got '{result}'"
++        assert not result.startswith("rate_limit_loop.py:"), f"Result should not start with 'rate_limit_loop.py:' but got '{result}'"
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 
