@@ -224,15 +224,20 @@ def fetch_catalog(
 _BACKEND_PROVIDER_ALIASES = {
     "claude": "anthropic",
     "codex": "openai",
+    "agy": "google",
+    # Explicit ``--backend gemini`` stays provisional and still sources a
+    # Google catalog default. It is not a family key: ``_MODEL_BACKEND_ALIASES``
+    # collapses two family keys that share one provider.
     "gemini": "google",
     "gemini-cli": "google",
 }
 
-# Canonical backend names and their unambiguous model-family prefixes. Gemini
-# remains provisional until it has a packaged integration.
+# Canonical backend names and their unambiguous model-family prefixes.
+# ``agy`` owns the ``gemini`` prefix (Antigravity CLI). Explicit
+# ``--backend gemini`` is the provisional descriptor whose binary is ``gemini``.
 _MODEL_FAMILY_PREFIXES = {
     "claude": ("claude",),
-    "gemini": ("gemini",),
+    "agy": ("gemini",),
     "codex": ("gpt", "chatgpt", "codex", "o1", "o3", "o4"),
 }
 
@@ -278,9 +283,10 @@ def synthesize_model_family_backend(name: str) -> "CliBackend":
 
     Retries the registry with the normalized name first, so a case mismatch
     against an already-registered family (``Claude`` -> ``claude``) returns
-    the real backend's argv instead of a generic, broken stand-in. Only a
-    family with no registered integration yet (e.g. ``gemini``) falls
-    through to a provisional descriptor.
+    the real backend's argv instead of a generic, broken stand-in. A family
+    key with no registered integration falls through to a provisional
+    descriptor. ``gemini`` is not a family key; explicit ``--backend gemini``
+    uses :func:`plan_tool.backend.synthesize_backend` directly.
     """
     normalized = name.strip().lower()
     if normalized not in _MODEL_FAMILY_PREFIXES:

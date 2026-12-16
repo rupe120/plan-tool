@@ -20,6 +20,7 @@ import pytest
 
 from plan_tool import backend
 from plan_tool.backend import (
+    AGY_BACKEND,
     CLAUDE_BACKEND,
     CODEX_BACKEND,
     CURSOR_BACKEND,
@@ -48,6 +49,7 @@ from plan_tool.progress import ProgressReporter, StepHandle
 
 _CODEX_FIXTURES = Path(__file__).parent / "fixtures" / "codex"
 _CURSOR_FIXTURES = Path(__file__).parent / "fixtures" / "cursor"
+_AGY_FIXTURES = Path(__file__).parent / "fixtures" / "agy"
 
 
 def _parse_cursor_fixture(name: str) -> list:
@@ -59,6 +61,21 @@ def _parse_cursor_fixture(name: str) -> list:
             continue
         parsed.append(
             CURSOR_BACKEND.parse_stream_line(
+                line, bytes_in=len(line.encode("utf-8"))
+            )
+        )
+    return parsed
+
+
+def _parse_agy_fixture(name: str) -> list:
+    """Drive every line of an agy fixture through the agy parser."""
+    path = _AGY_FIXTURES / name
+    parsed = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        parsed.append(
+            AGY_BACKEND.parse_stream_line(
                 line, bytes_in=len(line.encode("utf-8"))
             )
         )
@@ -176,10 +193,20 @@ def test_prompt_transport_can_append_flags_to_stdin_prompt() -> None:
     assert updated.prompt_bytes == 1
 
 
+def test_bound_flag_prompt_bytes_count_the_prompt_not_the_flag() -> None:
+    """``--print=<prompt>`` is eight extra argv bytes; the log counts the prompt."""
+    transport = PromptTransport(["agy", "--print=P"], prompt_text="P")
+    assert transport.prompt_bytes == 1
+    updated = transport.with_args_before_prompt(["--model", "m"])
+    assert updated.argv == ["agy", "--model", "m", "--print=P"]
+    assert updated.prompt_text == "P"
+    assert updated.prompt_bytes == 1
+
+
 def test_registered_binaries_contains_claude() -> None:
     bins = registered_binaries()
     assert "claude" in bins
-    assert bins == {"claude", "codex", "agent"}
+    assert bins == {"claude", "codex", "agent", "agy"}
 
 
 def test_parse_stream_line_result_envelope_extracts_stats() -> None:
@@ -720,6 +747,35 @@ def test_codex_terminal_envelope_extracts_stats() -> None:
     assert stats.is_error is False
 
 
+def test_codex_reasoning_item_is_activity_and_excluded_from_the_answer() -> None:
+    """An unrecognized reasoning item is activity and does not become the answer."""
+    line = (
+        '{"type":"item.completed","item":{"type":"reasoning",'
+        '"text":"hidden chain of thought"}}'
+    )
+    parsed = CODEX_BACKEND.parse_stream_line(
+        line, bytes_in=len(line.encode("utf-8"))
+    )
+    assert parsed is not None
+    assert parsed.last_activity_kind == "reasoning"
+    assert parsed.text_chunks == ()
+
+
+def test_codex_reasoning_output_tokens_are_not_added_to_output_tokens() -> None:
+    """reasoning_output_tokens stays separate from tokens_output."""
+    lines = (
+        '{"type":"thread.started","thread_id":"thread-1"}',
+        '{"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":4,'
+        '"cached_input_tokens":1,"reasoning_output_tokens":25}}',
+    )
+    parsed = [
+        CODEX_BACKEND.parse_stream_line(line, bytes_in=len(line.encode("utf-8")))
+        for line in lines
+    ]
+    stats = _first_stats(parsed)
+    assert stats.tokens_output == 4
+
+
 def test_codex_stats_cost_and_cache_are_none() -> None:
     stats = _first_stats(_parse_codex_fixture("exec-result-envelope.jsonl"))
     assert stats.cost_usd is None
@@ -807,6 +863,21 @@ def test_claude_has_no_auth_pattern() -> None:
     )
 
 
+def test_claude_thinking_block_is_activity_and_excluded_from_the_answer() -> None:
+    """A thinking content block is activity and does not become the answer."""
+    line = (
+        '{"type":"assistant","message":{"role":"assistant","content":['
+        '{"type":"thinking","thinking":"hidden chain of thought"}]}}'
+    )
+    parsed = CLAUDE_BACKEND.parse_stream_line(
+        line, bytes_in=len(line.encode("utf-8"))
+    )
+    assert parsed is not None
+    assert parsed.last_activity_kind == "thinking"
+    assert parsed.text_chunks == ()
+    assert any(event.get("kind") == "thinking" for event in parsed.events)
+
+
 # ---------------------------------------------------------------------------
 # Cursor Agent backend. Fixture-driven — no real agent subprocess.
 # ---------------------------------------------------------------------------
@@ -850,6 +921,7 @@ def test_cursor_plan_quota_pattern_rejects_unrelated_marker_fragments() -> None:
 def test_non_cursor_backends_have_no_plan_quota_pattern() -> None:
     assert CLAUDE_BACKEND.plan_quota_pattern is None
     assert CODEX_BACKEND.plan_quota_pattern is None
+    assert AGY_BACKEND.plan_quota_pattern is None
     assert backend.synthesize_backend("generic").plan_quota_pattern is None
     assert _make_fake_backend("fake", "fakebin").plan_quota_pattern is None
 
@@ -883,16 +955,35 @@ def test_cursor_assistant_text_and_terminal_stats() -> None:
     parsed = _parse_cursor_fixture("agent-result-envelope.jsonl")
     assert any("backend probe ok" in c for p in parsed for c in p.text_chunks)
     stats = _first_stats(parsed)
-    assert stats.tokens_input == 48299
-    assert stats.tokens_output == 40
-    assert stats.cache_read_tokens == 1152
+    assert stats.tokens_input == 53082
+    assert stats.tokens_output == 36
+    assert stats.cache_read_tokens == 4352
     # Deliberately not asserted for cursor: its input accounting is unmeasured.
     assert stats.input_includes_cached is None
     assert stats.cache_creation_tokens == 0
     assert stats.final_text == "backend probe ok"
-    assert stats.request_id == "00000000-0000-4000-8000-00000000000a"
+    assert stats.request_id == "00000000-0000-4000-8000-000000000002"
     assert stats.is_error is False
     assert stats.cost_usd is None
+
+
+def test_cursor_thinking_text_is_activity_and_excluded_from_the_answer() -> None:
+    """A thinking delta keeps the call alive and stays out of the answer.
+
+    The terminal result string is the text a caller receives. Folding the
+    delta into text_chunks would write chain-of-thought into plans and
+    detail files.
+    """
+    parsed = _parse_cursor_fixture("agent-result-envelope.jsonl")
+    thinking = [
+        p for p in parsed if p is not None and p.last_activity_kind == "thinking"
+    ]
+    assert thinking
+    joined = "".join(
+        chunk for p in parsed if p is not None for chunk in p.text_chunks
+    )
+    assert "wants me to reply" not in joined
+    assert "backend probe ok" in joined
 
 
 def test_cursor_non_json_line_returns_none() -> None:
@@ -908,7 +999,8 @@ def _cursor_active(_restore_backend_state):
 def test_cursor_classify_auth_failure(_cursor_active) -> None:
     failure = classify(
         1,
-        "Authentication required. Please run 'agent login' first.",
+        "Authentication required. Please run 'cursor agent login' first, "
+        "or set CURSOR_API_KEY environment variable.",
         "",
     )
     assert failure.kind is ClaudeFailureKind.AUTH
@@ -917,6 +1009,130 @@ def test_cursor_classify_auth_failure(_cursor_active) -> None:
 
 def test_resolve_backend_cursor() -> None:
     assert resolve_backend("cursor") == CURSOR_BACKEND
+
+
+# ---------------------------------------------------------------------------
+# Antigravity CLI backend. Fixture-driven — no real agy subprocess.
+# ---------------------------------------------------------------------------
+
+
+def test_agy_backend_registered() -> None:
+    assert "agy" in registered_binaries()
+    assert backend._REGISTRY["agy"] == AGY_BACKEND
+    assert AGY_BACKEND.name == "agy"
+    assert AGY_BACKEND.binary == "agy"
+    assert AGY_BACKEND.default_model is None
+    assert AGY_BACKEND.auth_pattern is not None
+
+
+def test_agy_print_binding_keeps_logged_size_equal_to_the_prompt() -> None:
+    prompt = "line1\nline2"
+    argv = AGY_BACKEND.batch_argv(prompt)
+    assert argv[0] == "agy"
+    assert argv[1:8] == [
+        "--output-format",
+        "stream-json",
+        "--print-timeout",
+        "0s",
+        "--mode",
+        "accept-edits",
+        "--dangerously-skip-permissions",
+    ]
+    assert argv[-1] == f"--print={prompt}"
+    assert AGY_BACKEND.streaming_argv(prompt) == argv
+    transport = AGY_BACKEND.batch_transport(prompt)
+    assert transport.prompt_bytes == len(prompt.encode("utf-8"))
+    effective = build_effective_backend(
+        AGY_BACKEND,
+        model="gemini-4-hydrogen-low",
+        extra_batch_argv=[],
+        extra_streaming_argv=[],
+    )
+    assert effective.streaming_argv(prompt)[-3:] == [
+        "--model",
+        "gemini-4-hydrogen-low",
+        f"--print={prompt}",
+    ]
+    assert effective.streaming_transport(prompt).prompt_bytes == len(
+        prompt.encode("utf-8")
+    )
+
+
+def test_agy_reply_uses_result_response_and_drops_text_delta() -> None:
+    """``text_delta`` stays out of the answer. ``result.response`` is the text."""
+    parsed = _parse_agy_fixture("reply-ok.jsonl")
+    deltas = [
+        p for p in parsed if p is not None and p.last_activity_kind == "text_delta"
+    ]
+    assert deltas
+    assert all(p.text_chunks == () for p in deltas)
+    joined = "".join(
+        chunk for p in parsed if p is not None for chunk in p.text_chunks
+    )
+    stats = _first_stats(parsed)
+    assert stats.final_text == "ok\n"
+    assert joined == "ok\n"
+    assert stats.is_error is False
+    assert stats.tokens_input == 15030
+    assert stats.tokens_output == 18
+    assert stats.cache_read_tokens == 0
+    assert stats.cache_creation_tokens is None
+    assert stats.cost_usd is None
+    assert stats.request_id == "00000000-0000-4000-8000-0000000000a1"
+
+
+def test_agy_tool_step_maps_command_and_keeps_one_copy_of_the_answer() -> None:
+    parsed = _parse_agy_fixture("tool-run.jsonl")
+    events = _all_events(parsed)
+    tool_uses = [e for e in events if e.get("kind") == "tool_use"]
+    assert len(tool_uses) == 1
+    assert tool_uses[0]["tool_name"] == "run_command"
+    assert tool_uses[0]["tool_input_summary"] == "echo hello"
+    assert any(e.get("kind") == "tool_result" for e in events)
+    joined = "".join(
+        chunk for p in parsed if p is not None for chunk in p.text_chunks
+    )
+    stats = _first_stats(parsed)
+    assert stats.final_text == joined
+    assert joined.count("The output o") == 1
+    assert "hello" in stats.final_text
+    assert stats.is_error is False
+    assert stats.tokens_input == 17333
+    assert stats.tokens_output == 95
+    assert stats.cache_read_tokens == 12832
+    assert stats.input_includes_cached is None
+
+
+def test_agy_error_status_surfaces_result_error() -> None:
+    line = (_AGY_FIXTURES / "unknown-model.jsonl").read_text(encoding="utf-8").strip()
+    obj = json.loads(line)
+    parsed = AGY_BACKEND.parse_stream_line(line, bytes_in=len(line.encode("utf-8")))
+    assert parsed is not None and parsed.stats is not None
+    assert obj["result"]["status"] == "ERROR"
+    assert obj["result"]["response"] == ""
+    assert parsed.stats.is_error is True
+    assert parsed.stats.final_text == obj["result"]["error"]
+    assert "".join(parsed.text_chunks).strip() == obj["result"]["error"].strip()
+
+
+def test_agy_non_json_line_returns_none() -> None:
+    assert AGY_BACKEND.parse_stream_line("not json\n", bytes_in=8) is None
+
+
+@pytest.fixture
+def _agy_active(_restore_backend_state):
+    set_active_backend(AGY_BACKEND)
+    yield
+
+
+def test_agy_classify_provisional_auth_failure(_agy_active) -> None:
+    for text in (
+        "You are not logged into Antigravity.",
+        "authentication required",
+    ):
+        failure = classify(1, text, "")
+        assert failure.kind is ClaudeFailureKind.AUTH
+        assert "agy" in failure.hint
 
 
 # ---------------------------------------------------------------------------
@@ -1389,6 +1605,27 @@ def test_load_backend_from_dir_codex_round_trips() -> None:
     assert loaded.auth_pattern.flags == CODEX_BACKEND.auth_pattern.flags
 
 
+def test_load_backend_from_dir_agy_round_trips() -> None:
+    loaded = load_backend_from_dir(_INTEGRATIONS / "agy")
+    assert loaded == AGY_BACKEND
+    prompt = "hello\n"
+    assert loaded.batch_argv(prompt) == AGY_BACKEND.batch_argv(prompt)
+    assert loaded.streaming_argv(prompt) == AGY_BACKEND.streaming_argv(prompt)
+    assert loaded.batch_transport(prompt).prompt_bytes == len(prompt.encode("utf-8"))
+    assert loaded.streaming_transport("P").prompt_bytes == 1
+    assert loaded.batch_argv("P")[-1] == "--print=P"
+    _assert_patterns_value_equal(loaded, AGY_BACKEND)
+    assert loaded.default_model is None
+
+
+def test_load_backend_rejects_prompt_binding_that_is_not_a_flag(tmp_path: Path) -> None:
+    manifest = _claude_manifest_dict()
+    manifest["prompt_binding"] = "print"
+    d = _write_manifest(tmp_path, manifest)
+    with pytest.raises(BackendManifestError, match="prompt_binding"):
+        load_backend_from_dir(d)
+
+
 def test_load_backend_from_dir_cursor_round_trips() -> None:
     loaded = load_backend_from_dir(_INTEGRATIONS / "cursor")
     assert loaded == CURSOR_BACKEND
@@ -1465,6 +1702,7 @@ def test_parser_registry_keys() -> None:
     assert backend._PARSER_REGISTRY["claude"] is backend._claude_parse_stream_line
     assert backend._PARSER_REGISTRY["codex"] is backend._codex_parse_stream_line
     assert backend._PARSER_REGISTRY["cursor"] is backend._cursor_parse_stream_line
+    assert backend._PARSER_REGISTRY["agy"] is backend._agy_parse_stream_line
 
 
 def test_claude_backend_model_fields() -> None:
@@ -1590,7 +1828,7 @@ def test_discover_missing_root_is_noop(
     tmp_path: Path, _restore_backend_state
 ) -> None:
     discover_and_register_backends(tmp_path / "nope")
-    assert registered_binaries() == {"claude", "codex", "agent"}
+    assert registered_binaries() == {"claude", "codex", "agent", "agy"}
 
 
 def test_discover_iterates_multiple_dirs(

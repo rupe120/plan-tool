@@ -220,35 +220,46 @@ class PromptTransport:
     """Concrete command + optional stdin payload for one backend prompt.
 
     Most shipped backends receive the prompt as their final argv element.
-    Some CLI shapes are cleaner when the prompt travels on stdin. This
-    small value object is the shared contract between backend descriptors
-    and the two subprocess sites, so neither caller has to infer prompt
-    placement from ``argv[-1]``.
+    Some CLI shapes are cleaner when the prompt travels on stdin. A bound
+    flag (``--print=<prompt>``) keeps that flag as the last argv element
+    and sets ``prompt_text`` so the logged size is the prompt itself.
     """
 
     argv: list[str]
     stdin_text: Optional[str] = None
+    # Raw prompt when ``argv[-1]`` is a bound flag such as ``--print=<prompt>``.
+    # ``len("--print=")`` would otherwise inflate the logged size.
+    prompt_text: Optional[str] = None
 
     @property
     def prompt_bytes(self) -> int:
         """Bytes of the transported prompt payload for run-log accounting."""
-        prompt_text = (
-            self.stdin_text if self.stdin_text is not None else self.argv[-1]
-        )
-        return len(prompt_text.encode("utf-8"))
+        if self.prompt_text is not None:
+            payload = self.prompt_text
+        elif self.stdin_text is not None:
+            payload = self.stdin_text
+        else:
+            payload = self.argv[-1]
+        return len(payload.encode("utf-8"))
 
     def with_args_before_prompt(self, args: Sequence[str]) -> "PromptTransport":
         """Insert argv flags before the argv-carried prompt, or at argv tail.
 
         For stdin-carried prompts there is no argv prompt sentinel, so extra
         flags are appended to the command head. For argv-carried prompts the
-        historical splice point remains immediately before ``argv[-1]``.
+        historical splice point remains immediately before ``argv[-1]``,
+        including when that element is a bound flag. ``prompt_text`` is kept.
         """
         if not args:
             return self
         if self.stdin_text is not None:
-            return PromptTransport([*self.argv, *args], self.stdin_text)
-        return PromptTransport([*self.argv[:-1], *args, self.argv[-1]])
+            return PromptTransport(
+                [*self.argv, *args], self.stdin_text, self.prompt_text
+            )
+        return PromptTransport(
+            [*self.argv[:-1], *args, self.argv[-1]],
+            prompt_text=self.prompt_text,
+        )
 
 
 def _summarize_tool_input(tool_name: str, inp: object) -> str:
@@ -1703,6 +1714,201 @@ register_backend(CURSOR_BACKEND)
 
 
 # ---------------------------------------------------------------------------
+# Antigravity CLI backend.
+#
+# Flags, the ``event`` discriminator, and token fields are read from
+# ``docs/reference/contracts/antigravity-cli.md`` and the transcripts under
+# ``tests/fixtures/agy/`` (agy 1.5.32). The answer is ``result.response``.
+# ``text_delta`` on ``step_update`` is stream activity and stays out of it.
+# ---------------------------------------------------------------------------
+
+# Headless print mode. ``--print=<prompt>`` is one argv element: a separate
+# trailing prompt makes ``--print`` consume the next flag (exit 2). ``0s``
+# is the 1.5.32 help default and means wait until the turn completes.
+# ``--mode accept-edits`` plus ``--dangerously-skip-permissions`` is what
+# the captured tool step ran under (``permission_mode`` ``always-proceed``).
+_AGY_COMMON_FLAGS = [
+    "--output-format", "stream-json",
+    "--print-timeout", "0s",
+    "--mode", "accept-edits",
+    "--dangerously-skip-permissions",
+]
+
+_AGY_PROMPT_BINDING = "--print"
+
+
+def _agy_transport(prompt: str) -> PromptTransport:
+    """Argv for ``agy`` with the prompt bound to ``--print``."""
+    return PromptTransport(
+        ["agy", *_AGY_COMMON_FLAGS, f"{_AGY_PROMPT_BINDING}={prompt}"],
+        prompt_text=prompt,
+    )
+
+
+def _agy_argv(prompt: str) -> list[str]:
+    return _agy_transport(prompt).argv
+
+
+def _agy_tool_summary(step: dict) -> tuple[str, str]:
+    """Map a captured ``run_command`` step to ``(tool_name, command)``."""
+    tool_name = step.get("tool_name")
+    name = tool_name if isinstance(tool_name, str) and tool_name else "tool"
+    info = step.get("tool_info")
+    params = info.get("parameters") if isinstance(info, dict) else None
+    command = params.get("CommandLine") if isinstance(params, dict) else None
+    if isinstance(command, str) and command:
+        return name, _redact_secrets(command)[:_TOOL_INPUT_SUMMARY_CAP]
+    return name, ""
+
+
+def _agy_usage_number(usage: dict, key: str) -> Optional[int]:
+    value = usage.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return int(value)
+
+
+def _agy_parse_stream_line(
+    line: str, *, bytes_in: int
+) -> Optional[_StreamLineParse]:
+    """Parse one Antigravity ``stream-json`` NDJSON line.
+
+    See ``docs/reference/contracts/antigravity-cli.md``.
+    """
+    stripped = line.strip()
+    if not stripped:
+        return None
+    try:
+        obj = json.loads(stripped)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(obj, dict):
+        return None
+
+    events: list[dict[str, object]] = []
+    text_chunks: list[str] = []
+    stats: Optional[ClaudeRunStats] = None
+    last_tool: Optional[str] = None
+    last_activity_kind: Optional[str] = None
+    request_id_hint: Optional[str] = None
+
+    event = obj.get("event")
+    if event == "init":
+        events.append({"kind": "system", "bytes_in_delta": bytes_in})
+        last_activity_kind = "system"
+        cid = obj.get("conversation_id")
+        if isinstance(cid, str) and cid:
+            request_id_hint = cid
+    elif event == "step_update":
+        step_raw = obj.get("step_update")
+        step = step_raw if isinstance(step_raw, dict) else {}
+        step_type = step.get("step_type")
+        state = step.get("state")
+        if step_type == "tool":
+            if state == "ACTIVE":
+                name, summary = _agy_tool_summary(step)
+                events.append({
+                    "kind": "tool_use",
+                    "tool_name": name or None,
+                    "tool_input_summary": summary or None,
+                    "bytes_in_delta": bytes_in,
+                })
+                if name:
+                    last_tool = name
+                last_activity_kind = "tool_use"
+            elif state == "DONE":
+                events.append({"kind": "tool_result", "bytes_in_delta": bytes_in})
+                last_activity_kind = "tool_result"
+            else:
+                kind = f"tool.{state}" if state else "tool"
+                events.append({"kind": kind, "bytes_in_delta": bytes_in})
+                last_activity_kind = kind
+        elif "text_delta" in step:
+            # Stream activity only. The answer is ``result.response``.
+            events.append({"kind": "text_delta", "bytes_in_delta": bytes_in})
+            last_activity_kind = "text_delta"
+        else:
+            kind = str(step_type) if step_type else "step_update"
+            events.append({"kind": kind, "bytes_in_delta": bytes_in})
+            last_activity_kind = kind
+    elif event == "result":
+        result_raw = obj.get("result")
+        result = result_raw if isinstance(result_raw, dict) else {}
+        status = result.get("status")
+        response = result.get("response")
+        error = result.get("error")
+        response_text = response if isinstance(response, str) else ""
+        error_text = error if isinstance(error, str) else ""
+        is_error = status != "SUCCESS"
+        surfaced = error_text if is_error and error_text else response_text
+        if surfaced:
+            text_chunks.append(surfaced)
+            if not surfaced.endswith("\n"):
+                text_chunks.append("\n")
+        usage_raw = result.get("usage")
+        usage = usage_raw if isinstance(usage_raw, dict) else {}
+        cid = result.get("conversation_id")
+        if not isinstance(cid, str) or not cid:
+            cid = obj.get("conversation_id")
+        if isinstance(cid, str) and cid:
+            request_id_hint = cid
+        stats = ClaudeRunStats(
+            final_text=surfaced,
+            tokens_input=_agy_usage_number(usage, "input_tokens"),
+            tokens_output=_agy_usage_number(usage, "output_tokens"),
+            cache_creation_tokens=None,
+            cache_read_tokens=_agy_usage_number(usage, "cache_read_tokens"),
+            cost_usd=None,
+            request_id=request_id_hint,
+            is_error=is_error,
+        )
+        events.append({"kind": "result", "bytes_in_delta": bytes_in})
+        last_activity_kind = "result"
+    else:
+        kind = str(event) if event else "unknown"
+        events.append({"kind": kind, "bytes_in_delta": bytes_in})
+        last_activity_kind = kind
+
+    return _StreamLineParse(
+        events=tuple(events),
+        text_chunks=tuple(text_chunks),
+        stats=stats,
+        last_tool=last_tool,
+        last_activity_kind=last_activity_kind,
+        request_id_hint=request_id_hint,
+    )
+
+
+# Provisional until a logged-out run is captured. The sandboxed probe printed
+# the first phrase; the headless docs name the second. See the contract.
+_AGY_AUTH_PATTERN = re.compile(
+    r"(you are not logged into antigravity|authentication required)",
+    re.IGNORECASE,
+)
+
+
+AGY_BACKEND = CliBackend(
+    name="agy",
+    binary="agy",
+    batch_argv=_agy_argv,
+    streaming_argv=_agy_argv,
+    parse_stream_line=_agy_parse_stream_line,
+    rate_limit_pattern=_CLAUDE_RATE_LIMIT_PATTERN,
+    provider_limit_pattern=_CLAUDE_PROVIDER_LIMIT_PATTERN,
+    context_overflow_pattern=_CLAUDE_CONTEXT_OVERFLOW_PATTERN,
+    transient_pattern=_CLAUDE_TRANSIENT_PATTERN,
+    auth_pattern=_AGY_AUTH_PATTERN,
+    model_flag="--model",
+    default_model=None,
+    batch_output="json",
+    batch_prompt_transport=_agy_transport,
+    streaming_prompt_transport=_agy_transport,
+)
+
+register_backend(AGY_BACKEND)
+
+
+# ---------------------------------------------------------------------------
 # Manifest loader.
 #
 # Turns an ``integrations/<backend>/backend.json`` directory into a
@@ -1721,6 +1927,7 @@ _PARSER_REGISTRY: dict[str, Callable[..., Optional[_StreamLineParse]]] = {
     "claude": _claude_parse_stream_line,
     "codex": _codex_parse_stream_line,
     "cursor": _cursor_parse_stream_line,
+    "agy": _agy_parse_stream_line,
 }
 
 # Required top-level manifest keys; absence of any raises a typed error
@@ -1777,6 +1984,29 @@ def _argv_closure(binary: str, flags: list[str]) -> Callable[[str], list[str]]:
     """
     head = [binary, *flags]
     return lambda prompt: [*head, prompt]
+
+
+def _bound_prompt_builders(
+    binary: str, flags: list[str], binding: str
+) -> tuple[Callable[[str], list[str]], Callable[[str], PromptTransport]]:
+    """Argv and transport for a prompt bound as ``binding=<prompt>``.
+
+    The last element stays one flag, so model injection still splices
+    immediately before it. ``prompt_text`` keeps the logged size equal to
+    the prompt.
+    """
+    head = [binary, *flags]
+
+    def transport(prompt: str) -> PromptTransport:
+        return PromptTransport(
+            [*head, f"{binding}={prompt}"],
+            prompt_text=prompt,
+        )
+
+    def argv(prompt: str) -> list[str]:
+        return transport(prompt).argv
+
+    return argv, transport
 
 
 def load_backend_from_dir(path: Path) -> CliBackend:
@@ -1836,6 +2066,29 @@ def load_backend_from_dir(path: Path) -> CliBackend:
 
     parse_stream_line = _resolve_parser(data["parser"])
 
+    binding = data.get("prompt_binding")
+    batch_transport = None
+    streaming_transport = None
+    if binding is None:
+        batch_argv = _argv_closure(data["binary"], data["batch_argv"])
+        streaming_argv = _argv_closure(data["binary"], data["streaming_argv"])
+    else:
+        if (
+            not isinstance(binding, str)
+            or not binding.startswith("--")
+            or "=" in binding
+        ):
+            raise BackendManifestError(
+                f"'prompt_binding' in {manifest_file} must be a flag name "
+                f"such as '--print', got {binding!r}"
+            )
+        batch_argv, batch_transport = _bound_prompt_builders(
+            data["binary"], data["batch_argv"], binding
+        )
+        streaming_argv, streaming_transport = _bound_prompt_builders(
+            data["binary"], data["streaming_argv"], binding
+        )
+
     def _compile(value: str) -> "re.Pattern[str]":
         return re.compile(value, re.IGNORECASE)
 
@@ -1849,8 +2102,8 @@ def load_backend_from_dir(path: Path) -> CliBackend:
     return CliBackend(
         name=data["name"],
         binary=data["binary"],
-        batch_argv=_argv_closure(data["binary"], data["batch_argv"]),
-        streaming_argv=_argv_closure(data["binary"], data["streaming_argv"]),
+        batch_argv=batch_argv,
+        streaming_argv=streaming_argv,
         parse_stream_line=parse_stream_line,
         rate_limit_pattern=_compile(classification["rate_limit"]),
         provider_limit_pattern=_compile(classification["provider_limit"]),
@@ -1861,6 +2114,8 @@ def load_backend_from_dir(path: Path) -> CliBackend:
         model_flag=data.get("model_flag"),
         default_model=data.get("default_model"),
         batch_output=data.get("batch_output", "stdout"),
+        batch_prompt_transport=batch_transport,
+        streaming_prompt_transport=streaming_transport,
     )
 
 

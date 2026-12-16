@@ -88,7 +88,7 @@ for selection policy and the recommended models. The host
 integration does not force the execution backend. Install and authenticate the
 selected provider CLI separately. For an explicit `--model`, the recognized
 families are `gpt-*`, `chatgpt-*`, `codex-*`, `o1`/`o3`/`o4` (Codex),
-`claude-*` (Claude), and `gemini-*` (provisional Gemini); Cursor has no inferred
+`claude-*` (Claude), and `gemini-*` (`agy`, the Antigravity CLI); Cursor has no inferred
 family. An explicit `--backend` wins over family inference.
 
 Rate-limit recovery remains separate: `--on-rate-limit wait|switch|stop|ask`
