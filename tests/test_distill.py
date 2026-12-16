@@ -556,49 +556,65 @@ class TestProposeDistilledSeed:
         assert calls == 1
         assert outcome.is_normalized
 
-    def test_invalid_cached_direct_assessment_is_discarded_and_refused(
+    def test_invalid_direct_cache_is_discarded_and_gets_one_repair(
         self, tmp_path: Path
     ) -> None:
         from plan_tool.checkpoint import Checkpoint, checkpoint_path, save_checkpoint
 
         repo, out_dir, _ = _repo(tmp_path)
-        source_text = _direct_file_seed()
-        source = repo / "seed.md"
-        source.write_text(source_text, encoding="utf-8")
-        prompt = create_module._render_direct_split_assessment_prompt(source_text)
-        input_hash = _direct_assessment_input_hash(
-            "demo", source_text, prompt, out_dir, repo
-        )
+        prompt = create_module._render_direct_split_assessment_prompt("seed")
         cache_path = checkpoint_path(repo, "demo", "create-direct-assessment")
         save_checkpoint(
             cache_path,
             Checkpoint(
-                input_hash=input_hash,
+                input_hash=_direct_assessment_input_hash(
+                    "demo", "seed", prompt, out_dir, repo
+                ),
                 payload="not valid JSON",
                 created_at=datetime.now(timezone.utc).isoformat(),
             ),
         )
+        prompts: list[str] = []
 
-        result = create_plan(
-            "demo",
-            repo_root=repo,
-            output_dir_override=out_dir,
-            from_description=source_text,
-            from_existing_path=source,
-            yes=True,
-            claude_invoker=lambda _prompt: (_ for _ in ()).throw(
-                AssertionError("invalid direct cache must not invoke a repair")
-            ),
+        def invoke(sent: str) -> str:
+            prompts.append(sent)
+            return '{"outcome":"single"}'
+
+        result = assess_direct_source_split_from_claude(
+            "seed", invoke, slug="demo", output_dir=out_dir, repo_root=repo
         )
 
-        assert result.file_backed_route is FileBackedSourceRoute.REFUSED
-        assert result.plan_path is None
-        assert not cache_path.exists()
+        assert result.is_single
+        assert len(prompts) == 1 and "## Repair retry" in prompts[0]
+        assert json.loads(cache_path.read_text())["payload"] == '{"outcome":"single"}'
 
-    def test_direct_assessment_cache_rejects_invalid_payload_without_repair(
+    def test_direct_assessment_repair_accepts_a_corrected_reply(
         self, tmp_path: Path
     ) -> None:
-        """Keep the low-level direct contract fail-closed for standalone callers."""
+        """A correct decision wrapped in prose costs one retry, not the run."""
+        repo, out_dir, _ = _repo(tmp_path)
+        rejected = 'The source is cohesive.\n\n{"outcome":"single"}'
+        replies = [rejected, '{"outcome":"single"}']
+        prompts: list[str] = []
+
+        def invoke(sent: str) -> str:
+            prompts.append(sent)
+            return replies[len(prompts) - 1]
+
+        result = assess_direct_source_split_from_claude(
+            "seed", invoke, slug="demo", output_dir=out_dir, repo_root=repo
+        )
+
+        assert result.is_single
+        assert len(prompts) == 2
+        assert "## Repair retry" not in prompts[0]
+        assert rejected in prompts[1] and "not valid JSON" in prompts[1]
+
+    def test_direct_assessment_fails_closed_after_one_repair(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.checkpoint import checkpoint_path
+
         repo, out_dir, _ = _repo(tmp_path)
         calls = 0
 
@@ -609,13 +625,10 @@ class TestProposeDistilledSeed:
 
         with pytest.raises(CreateError, match="no plan was written"):
             assess_direct_source_split_from_claude(
-                "seed",
-                invoke,
-                slug="demo",
-                output_dir=out_dir,
-                repo_root=repo,
+                "seed", invoke, slug="demo", output_dir=out_dir, repo_root=repo
             )
-        assert calls == 1
+        assert calls == 2
+        assert not checkpoint_path(repo, "demo", "create-direct-assessment").exists()
 
 
 # --------------------------------------------------------------------------
