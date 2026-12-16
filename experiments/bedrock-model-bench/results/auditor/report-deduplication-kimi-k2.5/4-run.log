@@ -1,0 +1,64 @@
+step 1: In build_report_md, before embedding grouped_report_md under '## Full grouped rep…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · 120s elapsed
+        step 1 · 135s elapsed
+        step 1 · 150s elapsed
+        step 1 · 165s elapsed
+        step 1 · 180s elapsed
+        step 1 · 195s elapsed
+        step 1 · 210s elapsed
+        step 1 · 225s elapsed
+        step 1 · 240s elapsed
+        step 1 · 255s elapsed
+        step 1 · 270s elapsed
+        step 1 · 285s elapsed
+        step 1 · 300s elapsed
+        step 1 · 315s elapsed
+        step 1 · 330s elapsed
+        step 1 · 345s elapsed
+        step 1 · 360s elapsed
+        step 1 · 375s elapsed
+        step 1 · 390s elapsed
+        step 1 · 405s elapsed
+        step 1 · 420s elapsed
+        step 1 · done in 427s (2.9 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_completeness_report.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] FAILED in 4.3s (rc=1)
+command: uv run pytest tests/ -q -n auto
+tail:
+e top-level section, not in the embedded grouped report)
+        assert full_report.count("body pc1") == 1, "pc1 body should appear exactly once"
+>       assert full_report.count("body pc2") == 2, "pc2 body should appear exactly twice (full and grouped report)"
+E       AssertionError: pc2 body should appear exactly twice (full and grouped report)
+E       assert 1 == 2
+E        +  where 1 = <built-in method count of str object at 0x795aa78000>('body pc2')
+E        +    where <built-in method count of str object at 0x795aa78000> = '# Completeness report: T\n\n`p` · generated 2024-01-01T00:00:00Z · mode: audit-only\n\n## Disposition summary\n\n- **...step 3 depends on step 2 which is unknown\n\n### Plan sections\n\n- INFO: plan section `## Stack` — placeholder text\n'.count
+
+tests/test_completeness_report.py:4217: AssertionError
+=============================== warnings summary ===============================
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_completeness_report.py::TestGroupReportDeduplicationCorrectness::test_deduplication_when_correctness_is_non_empty
+1 failed, 421 passed, 22 warnings in 3.48s
+
+
+ERROR: step 1 not advanced. Fix the regression and re-run; after a hand fix is committed, `plan-tool run 2-report-deduplication --step 1 --accept` certifies it without a backend call.
+step 1 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.

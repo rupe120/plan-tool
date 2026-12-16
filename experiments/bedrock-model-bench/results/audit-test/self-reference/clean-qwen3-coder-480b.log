@@ -1,0 +1,83 @@
+plan-tool: completeness-audit 'self-reference' — Self Reference
+plan-tool: 1 step(s) · docs/implementation-plans/2-self-reference.md
+plan-tool: [1/2] deterministic well-formedness checks (sections, files, deps, lessons; no claude)…
+plan-tool: deterministic checks done · 0 finding(s)
+plan-tool: BARE-PLAN AUDIT — 0 of 1 step(s) have a detail file (bare plan). Auditing plan-internal consistency only; bare steps are judged at the concept level. Detail/code-grounded findings require a detail bundle.
+plan-tool: [2/2] conceptual audit via claude (≤3 pass(es), stops after 1 dry round(s); each pass is one claude call and can take several minutes)…
+[1/3] conceptual audit pass 1
+        conceptual audit pass 1 · 15s elapsed
+warning: claude call at review.py:1030 (phase='claude_invoke') ran with no run-log sink installed — its duration, tokens and cost are unrecorded. Later unsinked calls in this process are not reported. See BACKLOG #176-#178.
+        conceptual audit pass 1 · done in 19s (1.6 KB response)
+plan-tool: plan-audit: 0 correctness + 3 completeness finding(s)
+plan-tool: plan-audit: pass 1/3 added 3 new finding(s) · 3 unique so far
+[2/3] conceptual audit pass 2
+        conceptual audit pass 2 · 15s elapsed
+        conceptual audit pass 2 · done in 29s (2.0 KB response)
+plan-tool: plan-audit: 2 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 2/3 added 2 new finding(s) · 5 unique so far
+[3/3] conceptual audit pass 3
+        conceptual audit pass 3 · 15s elapsed
+        conceptual audit pass 3 · done in 20s (1.9 KB response)
+plan-tool: plan-audit: 0 correctness + 2 completeness finding(s)
+plan-tool: plan-audit: pass 3/3 added 2 new finding(s) · 7 unique so far
+plan-tool: warning: plan-audit: coverage budget-limited — stopped at the 3-pass cap with convergence unconfirmed
+plan-tool: plan-audit: unioned 7 finding(s) over 3 pass(es)
+plan-tool: ⚠ COVERAGE UNCONFIRMED — conceptual sampling ended at the pass cap (still discovering) at 3 pass(es). A clean/`converging` verdict here is not fully validated.
+Plan completeness: Self Reference
+
+Audit result
+
+- Result: no-qualified-current-evidence
+- Coverage: unconfirmed
+- Audit revision: current
+- Audit stage: bare
+- Plan digest: 135585339f98f765faefaf8f3a4e757dc551e3efa475b780a61ed43c2c4b72e7
+- Detail bundle digest: 77104389157b4cc12e26cdcdaba65d89be970f4288aff6401ffe77d6fa7abe0f
+- Detail grade: run
+
+Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. Bare-plan audit — 0 of 1 step(s) detailed (bare): bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle.
+
+> Coverage unconfirmed: this audit was budget-limited at 3 pass(es) (still discovering at the pass cap) — a clean/converging verdict here is not fully validated.
+
+Correctness (run these first)
+
+Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound.
+
+- HIGH [self-reference-case-unhandled] [confidence: limited]: The plan requires allowing a self-reference where relation.owner_id == relation.endpoint_id, but the current implementation in _same_batch_added_endpoint_identity unconditionally excludes the owner from matching, which prevents self-references from being authorized. The line != (relation.owner_artifact_key, relation.owner_id) removes the sole valid match for self-references, making them incorrectly refused as unauthorized-addition.
+  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Accepting a self-reference (relation.owner_id == relation.endpoint_id) requires modifying the exclusion logic that currently prevents an operation from referencing itself, which causes valid self-references to be refused.
+- HIGH [missing-self-reference-test] [confidence: limited]: The plan mandates a regression test for the self-reference case, but lacks a test verifying that a non-self cross-operation reference to a missing or unauthorized endpoint is still refused (result.refusal.reason == 'unauthorized-addition'). While the existing test pattern (e.g., test_batch_candidate_added_owner_can_relate_to_exact_same_batch_added_endpoint) covers same-batch relations, it does not specifically cover this distinction.
+  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): Ensuring non-self cross-operation references to missing or unauthorized endpoints are still refused requires an explicit test covering that refusal path, independent of self-reference acceptance.
+
+Conceptual completeness
+
+Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases.
+
+- HIGH [self-reference-test-case] [confidence: limited]: The plan requires adding a regression test for self-reference cases but does not specify a test for non-self cross-operation references that should still be refused (result.refusal.reason == 'unauthorized-addition'), contrary to the step's detail requiring both test cases.
+- MEDIUM [ambiguous-self-reference-condition] [confidence: limited]: The plan does not clarify the behavior when relation.owner_id == relation.endpoint_id holds, but the operation that owns the relation is not the one adding the referenced row—i.e., under what exact conditions the match should be allowed is unclear beyond a basic equality check.
+- MEDIUM [existing-test-pattern-reuse] [confidence: limited]: The plan suggests following an existing test pattern but doesn't ensure that the new test for self-reference sufficiently covers the unique edge case without redundancy, potentially leading to test overlap or gaps.
+- HIGH [self-reference-case-unhandled] [confidence: limited]: The plan requires allowing a self-reference where relation.owner_id == relation.endpoint_id, but the current implementation in _same_batch_added_endpoint_identity unconditionally excludes the owner from matching, which prevents self-references from being authorized. The line at 2557 unconditionally excludes (operation.artifact_key, operation.row.id) != (relation.owner_artifact_key, relation.owner_id), which removes the sole valid match when relation.owner_id == relation.endpoint_id. The step's fix is to relax this owner-exclusion so a self-referencing add-row can authorize its own endpoint. Without this fix, a batch add-row declaring a relation targeting itself will still be refused as unauthorized-addition.
+- HIGH [missing-self-reference-test] [confidence: limited]: The plan mandates a regression test for the self-reference case, but lacks a test verifying that a non-self cross-operation reference to a missing or unauthorized endpoint is still refused (result.refusal.reason == 'unauthorized-addition'). While the existing test pattern (e.g. test_batch_candidate_added_owner_can_relate_to_exact_same_batch_added_endpoint) covers same-batch authorization, it does not assert that non-self references to unauthorized endpoints are properly refused. This test gap leaves the negative case unverified.
+
+Suggested next steps
+
+- Close the 2 conceptual-correctness gap(s) above through a session-directed edit to the plan body (the non-blocking completeness gaps stay informational until a detail bundle exists).
+- Close 3 conceptual-completeness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (not auto-applied; each needs your judgment).
+- plan-tool completeness-audit self-reference --iterate — 5 blocking gap(s) open — re-auditing unchanged text reproduces this result — triage the saved report's findings, correct them in a session-directed edit, commit, then re-audit the changed snapshot; no stage transition is offered while the blocking verdict is open or unavailable.
+
+Completeness report saved to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/audit-test-xc4sqinp/run-clean-qwen3-coder-480b/docs/implementation-plans/plan-details/self-reference/reports/20261215-204341-completeness.md
+
+Audit trend
+  Current (135585339f98 / 77104389157b) — 5 high, 2 medium · incomplete · budget-limited · new: unavailable, recurring: unavailable, resolved: unavailable
+  Outlook — too-early · 0 counted revision(s) · history empty
+
+Completeness audit summary
+Result: no-qualified-current-evidence
+Audited stage: bare
+Plan versions audited: 1 (1 at bare stage)
+Open findings: 5 high, 2 medium
+Resolved: unavailable
+New: unavailable
+Carried over: unavailable
+Elapsed: 69.6s
+Stall progress: unavailable
+Audit-to-audit changes cover trend findings.

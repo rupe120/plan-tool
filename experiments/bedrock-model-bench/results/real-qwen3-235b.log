@@ -1,0 +1,6 @@
+qwen3-235b caller-attribution 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.531
+qwen3-235b caller-attribution 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.071
+qwen3-235b self-reference 1 fail {'independent': True, 'project_tests': False, 'in_scope': True} $0.090
+qwen3-235b self-reference 2 fail {'independent': True, 'project_tests': False, 'in_scope': True} $0.023
+qwen3-235b report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.682
+qwen3-235b report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.671

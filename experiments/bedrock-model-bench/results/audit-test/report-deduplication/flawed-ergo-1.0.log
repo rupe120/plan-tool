@@ -1,0 +1,134 @@
+plan-tool: completeness-audit 'report-deduplication' — Report Deduplication
+plan-tool: 3 step(s) · docs/implementation-plans/2-report-deduplication.md
+plan-tool: [1/2] deterministic well-formedness checks (sections, files, deps, lessons; no claude)…
+plan-tool: deterministic checks done · 0 finding(s)
+plan-tool: BARE-PLAN AUDIT — 0 of 3 step(s) have a detail file (bare plan). Auditing plan-internal consistency only; bare steps are judged at the concept level. Detail/code-grounded findings require a detail bundle.
+plan-tool: [2/2] conceptual audit via claude (≤3 pass(es), stops after 1 dry round(s); each pass is one claude call and can take several minutes)…
+[1/3] conceptual audit pass 1
+        conceptual audit pass 1 · 15s elapsed
+        conceptual audit pass 1 · 30s elapsed
+        conceptual audit pass 1 · 45s elapsed
+        conceptual audit pass 1 · 60s elapsed
+        conceptual audit pass 1 · 75s elapsed
+        conceptual audit pass 1 · 90s elapsed
+        conceptual audit pass 1 · 105s elapsed
+        conceptual audit pass 1 · 120s elapsed
+        conceptual audit pass 1 · 135s elapsed
+        conceptual audit pass 1 · 150s elapsed
+        conceptual audit pass 1 · 165s elapsed
+        conceptual audit pass 1 · 180s elapsed
+        conceptual audit pass 1 · 195s elapsed
+warning: claude call at review.py:1030 (phase='claude_invoke') ran with no run-log sink installed — its duration, tokens and cost are unrecorded. Later unsinked calls in this process are not reported. See BACKLOG #176-#178.
+        conceptual audit pass 1 · done in 198s (4.5 KB response)
+plan-tool: plan-audit: 4 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 1/3 added 4 new finding(s) · 4 unique so far
+[2/3] conceptual audit pass 2
+        conceptual audit pass 2 · 15s elapsed
+        conceptual audit pass 2 · 30s elapsed
+        conceptual audit pass 2 · 45s elapsed
+        conceptual audit pass 2 · 60s elapsed
+        conceptual audit pass 2 · 75s elapsed
+        conceptual audit pass 2 · 90s elapsed
+        conceptual audit pass 2 · 105s elapsed
+        conceptual audit pass 2 · 120s elapsed
+        conceptual audit pass 2 · 135s elapsed
+        conceptual audit pass 2 · 150s elapsed
+        conceptual audit pass 2 · 165s elapsed
+        conceptual audit pass 2 · 180s elapsed
+        conceptual audit pass 2 · 195s elapsed
+        conceptual audit pass 2 · 210s elapsed
+        conceptual audit pass 2 · 225s elapsed
+        conceptual audit pass 2 · 240s elapsed
+        conceptual audit pass 2 · 255s elapsed
+        conceptual audit pass 2 · 270s elapsed
+        conceptual audit pass 2 · 285s elapsed
+        conceptual audit pass 2 · 300s elapsed
+        conceptual audit pass 2 · 315s elapsed
+        conceptual audit pass 2 · 330s elapsed
+        conceptual audit pass 2 · done in 330s (7.0 KB response)
+plan-tool: plan-audit: 6 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 2/3 added 2 new finding(s) · 6 unique so far
+[3/3] conceptual audit pass 3
+        conceptual audit pass 3 · 15s elapsed
+        conceptual audit pass 3 · 30s elapsed
+        conceptual audit pass 3 · 45s elapsed
+        conceptual audit pass 3 · 60s elapsed
+        conceptual audit pass 3 · 75s elapsed
+        conceptual audit pass 3 · 90s elapsed
+        conceptual audit pass 3 · 105s elapsed
+        conceptual audit pass 3 · 120s elapsed
+        conceptual audit pass 3 · 135s elapsed
+        conceptual audit pass 3 · 150s elapsed
+        conceptual audit pass 3 · 165s elapsed
+        conceptual audit pass 3 · 180s elapsed
+        conceptual audit pass 3 · done in 183s (7.6 KB response)
+plan-tool: plan-audit: 6 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 3/3 added 0 new finding(s) · 6 unique so far
+plan-tool: plan-audit: unioned 6 finding(s) over 3 pass(es)
+Plan completeness: Report Deduplication
+
+Audit result
+
+- Result: awaiting-human-action
+- Coverage: confirmed
+- Audit revision: current
+- Audit stage: bare
+- Plan digest: 6e486d3998dfc991ebee7f3e0bf60703b556ef055f9d791223aace462c5d3f3f
+- Detail bundle digest: 1ff4a1f98debbcaaa7eae7cf3ffd7e02198072b1555f78723c68af0eb7d15f7d
+- Detail grade: run
+
+Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. Bare-plan audit — 0 of 3 step(s) detailed (bare): bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle.
+
+Correctness (run these first)
+
+Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound.
+
+- HIGH [embedded-correctness-block-scope] [confidence: limited]: Step 1 (omit_correctness parameter) removes the whole ### Correctness (run these first) block, but that block also carries findings the full report keeps nowhere else. In plan_tool/cli/completeness_phases.py:_render_grouped_report, correctness_lines starts with det.path_style_hint and det.dep_issues; plan_tool/completeness_report.py:build_report_md renders only the conceptual correctness list under ## Conceptual correctness — fix these first and has no path/dependency section, so an audit-only run (empty _IterateOutcome in completeness_cmd.py:finalize_audit_run) and write_pre_apply_audit_checkpoint would persist reports with those deterministic findings silently gone. The unconditional pointer also dangles whenever correctness is empty, because build_report_md renders its target section only under if correctness:. This breaks the Risks commitment:
+  The standalone grouped report must keep its correctness block, and no other finding may be lost from the embedded one.
+  Sites: step 1, step 2, step 3, Risks, Acceptance criteria, _render_grouped_report, build_report_md, and _persist_and_present_report.
+- HIGH [dedup-test-input-contract] [confidence: limited]: Step 3 (regression test) calls build_report_md with a grouped_report_md that still contains the correctness block and expects deduplication, but steps 1–2 put that behavior upstream and build_report_md appends grouped_report_md.rstrip() verbatim under ## Full grouped report. The body therefore appears twice and the exact-once assertion fails as specified:
+  calls `build_report_md` with a non-empty `correctness` list and a `grouped_report_md` string that contains `### Correctness (run these first)` with the same finding body, and asserts the finding body appears exactly once in the returned markdown.
+  Step 3 is the wrong side of this mismatch; the producer-side design in steps 1–2 and the verbatim embed in build_report_md are authoritative.
+- MEDIUM [correctness-pointer-text] [confidence: limited]: Step 3's companion test asserts pointer text that step 1 never emits. Step 1 specifies:
+  `_See **## Conceptual correctness — fix these first** above._`
+  Step 3 instead says:
+  asserts the `### Correctness (run these first)` heading is absent and the pointer text `## Correctness summary` is present.
+  No ## Correctness summary string exists in _render_grouped_report, build_report_md, or the plan body, so the test fails as written.
+- MEDIUM [second-render-ownership] [confidence: limited]: Step 2 locates the second render in two incompatible places. It says:
+  In `plan_tool/cli/completeness_phases.py:_persist_and_present_report`, call `_render_grouped_report` a second time with `omit_correctness=True`
+  but at HEAD _persist_and_present_report has no det, audit_recs, budget, or detail_bundle_fingerprint inputs; the two render calls live at completeness_cmd.py:finalize_audit_run and completeness_phases.py:write_pre_apply_audit_checkpoint, which do have them. The same step's later statement that it "threads the second variant through _persist_and_present_report" is the workable design, and its claim that the console summary path uses grouped_md is also inaccurate because console_summary takes no such argument.
+- MEDIUM [persist-caller-compatibility] [confidence: limited]: Step 2's embedding-only input to _persist_and_present_report has no compatibility contract. tests/cli/test_completeness_cmd.py:TestPersistAndPresentReport calls the function directly 22 times with only grouped_md; a required new parameter or required renderer inputs would raise TypeError and break the Acceptance criterion:
+  The existing tests still pass.
+  Editing those tests is outside ## Scope guardrails, which permits only tests/test_completeness_report.py. Sites: step 2, step 3, Acceptance criteria, Scope guardrails, _persist_and_present_report, and tests/cli/test_completeness_cmd.py:TestPersistAndPresentReport.
+- MEDIUM [standalone-report-surfaces] [confidence: limited]: Step 1 calls the --json payload a standalone grouped-report surface:
+  The standalone grouped report (audit-only stdout, the `--json` payload) is unaffected because existing callers keep the default.
+  At HEAD _render_completeness_json builds a separate structured dict, and finalize_completeness_run returns from its JSON branch before calling _render_grouped_report; no grouped markdown reaches the JSON payload. The payload is unaffected by construction, not because existing callers keep the default. Sites: step 1, _render_completeness_json, and finalize_completeness_run.
+
+Smells (advisory)
+
+Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery — a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run.
+
+- INFO [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/cli/completeness_phases.py']).
+
+Suggested next steps
+
+- Close the 6 conceptual-correctness gap(s) above through a session-directed edit to the plan body.
+- plan-tool completeness-audit report-deduplication --iterate — 6 blocking gap(s) open — re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.
+
+Completeness report saved to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/audit-test-_x6z36yo/run-flawed-ergo-1.0/docs/implementation-plans/plan-details/report-deduplication/reports/20261215-213941-completeness.md
+
+Audit trend
+  Current (6e486d3998df / 1ff4a1f98deb) — 2 high, 4 medium · new: 6, recurring: 0, resolved: 0
+  Outlook — too-early · 1 counted revision(s) · history empty
+
+Completeness audit summary
+Result: awaiting-human-action
+Audited stage: bare
+Plan versions audited: 1 (1 at bare stage)
+Open findings: 2 high, 4 medium, 1 info
+Resolved: unavailable
+New: unavailable
+Carried over: unavailable
+Elapsed: 713.1s
+Stall progress: unavailable
+Audit-to-audit changes cover trend findings.

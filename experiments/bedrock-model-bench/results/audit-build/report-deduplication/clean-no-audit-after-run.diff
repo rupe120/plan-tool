@@ -1,0 +1,240 @@
+diff --git a/plan_tool/cli/completeness_cmd.py b/plan_tool/cli/completeness_cmd.py
+index 7849004..043ae4b 100644
+--- a/plan_tool/cli/completeness_cmd.py
++++ b/plan_tool/cli/completeness_cmd.py
+@@ -908,6 +908,7 @@ def finalize_completeness_run(
+         correctness_recs=correctness_recs,
+         conceptual_recs=conceptual_recs,
+         grouped_md=grouped_md,
++        det=det,
+         smell_recs=det.smell_recs,
+         data_contract_recs=det.data_contract_recs,
+         data_contract_payloads=det.data_contract_payloads,
+diff --git a/plan_tool/cli/completeness_phases.py b/plan_tool/cli/completeness_phases.py
+index fd773d4..4b57268 100644
+--- a/plan_tool/cli/completeness_phases.py
++++ b/plan_tool/cli/completeness_phases.py
+@@ -1639,6 +1639,7 @@ def write_pre_apply_audit_checkpoint(
+         correctness_recs=correctness_recs,
+         conceptual_recs=conceptual_recs,
+         grouped_md=grouped_md,
++        det=det,
+         smell_recs=det.smell_recs,
+         data_contract_recs=det.data_contract_recs,
+         data_contract_payloads=det.data_contract_payloads,
+@@ -4410,6 +4411,7 @@ def _render_grouped_report(
+     qualified_result=_QUALIFIED_RESULT_UNSET,
+     is_pre_apply_checkpoint: bool = False,
+     verdict=ABSENT_BLOCKING_VERDICT,
++    omit_correctness: bool = False,
+ ) -> str:
+     """Assemble the grouped Markdown report as a single string.
+ 
+@@ -4427,6 +4429,10 @@ def _render_grouped_report(
+     ``detail_bundle_fingerprint`` is the artifact→digest map the audit read;
+     at jira grade it is rendered as provenance, pinning exactly which bytes
+     every finding below was judged against.
++    ``omit_correctness`` replaces the ``### Correctness (run these first)``
++    block with a pointer to the standalone conceptual-correctness section;
++    used when this grouped report is embedded beneath that section so the
++    same findings are not rendered twice.
+     """
+     jira_grade = detail_grade == GRADE_JIRA
+     _g: list[str] = []
+@@ -4522,19 +4528,25 @@ def _render_grouped_report(
+     # tell "the audit ran and found the concepts sound" apart from "the
+     # correctness layer wasn't emitted" (report defect #3). check_plan_audit
+     # now guarantees the layer is sampled; this guarantees it's reported.
+-    _p("### Correctness (run these first)")
+-    _p("")
+-    _p(
+-        "_Verified: file paths resolve, dependencies are coherent, and "
+-        "the plan's stated concepts are internally sound._"
+-    )
+-    _p("")
+-    if correctness_lines:
+-        for line in correctness_lines:
+-            _p(line)
++    # When ``omit_correctness`` is set, the whole block is replaced by a
++    # pointer to the standalone conceptual-correctness section above.
++    if omit_correctness:
++        _p("_See **## Conceptual correctness — fix these first** above._")
++        _p("")
+     else:
+-        _p("- _(none — paths resolve, deps coherent, concepts sound)_")
+-    _p("")
++        _p("### Correctness (run these first)")
++        _p("")
++        _p(
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        )
++        _p("")
++        if correctness_lines:
++            for line in correctness_lines:
++                _p(line)
++        else:
++            _p("- _(none — paths resolve, deps coherent, concepts sound)_")
++        _p("")
+ 
+     if det.body_issues:
+         _p("### Plan sections")
+@@ -4969,6 +4981,7 @@ def _persist_and_present_report(
+     correctness_recs,
+     conceptual_recs,
+     grouped_md: str,
++    det: Optional[_DeterministicReport] = None,
+     smell_recs=(),
+     data_contract_recs=(),
+     data_contract_payloads=None,
+@@ -4996,6 +5009,15 @@ def _persist_and_present_report(
+     conceptual-completeness gaps. Returns the saved report path (or
+     ``None`` when the write failed).
+ 
++    ``det`` is the same deterministic report the caller rendered into
++    ``grouped_md``. It lets this tail render a second, correctness-omitted
++    variant for the persisted report's embedded ``## Full grouped report``
++    section, so those findings are not duplicated below the dedicated
++    ``## Conceptual correctness — fix these first`` section. ``grouped_md``
++    itself stays the caller's full render: the audit-only stdout print and
++    the console summary path keep using it unchanged. ``None`` (direct
++    callers that predate the parameter) embeds ``grouped_md`` as-is.
++
+     ``skip_sidecar_write`` short-circuits the ``write_completeness_report``
+     → ``save_review`` persistence step only — set when an audit-only run
+     reused a saved audit, so the newest sidecar pointer stays stable and
+@@ -5197,6 +5219,43 @@ def _persist_and_present_report(
+                         plan_mass_first_detail_bytes = first_mass.get(
+                             "detail_bundle_bytes"
+                         )
++            # The persisted report already renders the conceptual-correctness
++            # findings in their own top-level section, so embed a variant
++            # with that block replaced by a pointer. ``grouped_md`` (the
++            # caller's full render) stays the source for stdout and the
++            # console summary below.
++            grouped_md_for_report = grouped_md
++            if det is not None:
++                grouped_md_for_report = _render_grouped_report(
++                    plan, args, det,
++                    correctness_recs=correctness_recs,
++                    conceptual_recs=conceptual_recs,
++                    audit_recs=(
++                        outcome.audit_recs
++                        if outcome.audit_recs is not None
++                        else [*correctness_recs, *conceptual_recs]
++                    ),
++                    iterate_enabled=iterate_enabled,
++                    bundle_status=bundle_status,
++                    budget=audit_coverage,
++                    detail_grade=detail_grade,
++                    detail_bundle_fingerprint=(
++                        None if is_pre_apply_checkpoint else detail_bundle_fp
++                    ),
++                    audit_shape_advisory_display=audit_shape_advisory_display,
++                    resumed_from_sampler_checkpoint=(
++                        outcome.resumed_from_sampler_checkpoint
++                    ),
++                    qualified_result=(
++                        _QUALIFIED_RESULT_UNSET
++                        if is_pre_apply_checkpoint
++                        or outcome.qualified_result is None
++                        else outcome.qualified_result
++                    ),
++                    is_pre_apply_checkpoint=is_pre_apply_checkpoint,
++                    verdict=verdict,
++                    omit_correctness=True,
++                )
+             report_md = build_report_md(
+                 plan_title=plan.title,
+                 plan_name=args.name,
+@@ -5207,7 +5266,7 @@ def _persist_and_present_report(
+                 deferred=deferred_recs,
+                 advisory_conceptual=advisory_conceptual,
+                 open_findings=open_findings,
+-                grouped_report_md=grouped_md,
++                grouped_report_md=grouped_md_for_report,
+                 correctness=correctness_recs,
+                 smells=list(smell_recs),
+                 plan=plan,
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..26f07f0 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -43,6 +43,8 @@ from plan_tool.review_persistence import (
+ from plan_tool.schema import Plan, Step
+ from plan_tool.cli.completeness_phases import (
+     _DeterministicReport,
++    _IterateOutcome,
++    _persist_and_present_report,
+     _render_completeness_json,
+     _render_coverage_confidence_markdown,
+     _render_grouped_report,
+@@ -299,6 +301,68 @@ def test_grouped_report_indents_a_multiline_correctness_body() -> None:
+     assert lines[fence] == "  ```text"
+ 
+ 
++_OMIT_CORRECTNESS_POINTER = (
++    "_See **## Conceptual correctness — fix these first** above._"
++)
++
++
++def _render_grouped_for_correctness(correctness_recs, **kwargs) -> str:
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    return _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=correctness_recs, conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False, **kwargs,
++    )
++
++
++@pytest.mark.parametrize("with_finding", (False, True), ids=("empty", "non-empty"))
++def test_omit_correctness_suppresses_heading(with_finding: bool) -> None:
++    correctness_recs = (
++        [_rec("c", "plan-correctness")] if with_finding else []
++    )
++
++    out = _render_grouped_for_correctness(
++        correctness_recs, omit_correctness=True
++    )
++
++    assert "### Correctness (run these first)" not in out
++
++
++@pytest.mark.parametrize("with_finding", (False, True), ids=("empty", "non-empty"))
++def test_omit_correctness_inserts_pointer_line(with_finding: bool) -> None:
++    correctness_recs = (
++        [_rec("c", "plan-correctness")] if with_finding else []
++    )
++
++    out = _render_grouped_for_correctness(
++        correctness_recs, omit_correctness=True
++    )
++
++    assert out.count(_OMIT_CORRECTNESS_POINTER) == 1
++
++
++def test_omit_correctness_does_not_affect_default() -> None:
++    default = _render_grouped_for_correctness(
++        [_rec("c", "plan-correctness")]
++    )
++    explicit_false = _render_grouped_for_correctness(
++        [_rec("c", "plan-correctness")], omit_correctness=False
++    )
++
++    assert default == explicit_false
++    assert "### Correctness (run these first)" in default
++    assert _OMIT_CORRECTNESS_POINTER not in default
++
++
++def test_omit_correctness_suppresses_placeholder_bullet() -> None:
++    # The correctness block always renders its "none" placeholder when empty;
++    # omission is unconditional, so that placeholder disappears with the block.
++    out = _render_grouped_for_correctness([], omit_correctness=True)
++
++    assert "_(none — paths resolve, deps coherent, concepts sound)_" not in out
++    assert _OMIT_CORRECTNESS_POINTER in out
++
++
+ @pytest.mark.parametrize(
+     "bucket",
+     ("data_contract_recs", "smell_recs", "self_consistency_recs", "purity_coverage_recs"),

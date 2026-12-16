@@ -1,0 +1,9 @@
+gpt-oss-120b caller-attribution 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.066
+gpt-oss-120b caller-attribution 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.037
+gpt-oss-120b caller-attribution 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.005
+gpt-oss-120b self-reference 1 fail {'independent': True, 'project_tests': False, 'in_scope': True} $0.088
+gpt-oss-120b self-reference 2 fail {'independent': True, 'project_tests': False, 'in_scope': True} $0.102
+gpt-oss-120b self-reference 3 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $0.079
+gpt-oss-120b report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.083
+gpt-oss-120b report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+gpt-oss-120b report-deduplication 3 fail {'independent': True, 'project_tests': True, 'in_scope': False} $0.313

@@ -1,0 +1,60 @@
+plan-tool: completeness-audit 'caller-attribution' — Caller Attribution
+plan-tool: 1 step(s) · docs/implementation-plans/2-caller-attribution.md
+plan-tool: [1/2] deterministic well-formedness checks (sections, files, deps, lessons; no claude)…
+plan-tool: deterministic checks done · 0 finding(s)
+plan-tool: BARE-PLAN AUDIT — 0 of 1 step(s) have a detail file (bare plan). Auditing plan-internal consistency only; bare steps are judged at the concept level. Detail/code-grounded findings require a detail bundle.
+plan-tool: [2/2] conceptual audit via claude (≤3 pass(es), stops after 1 dry round(s); each pass is one claude call and can take several minutes)…
+[1/3] conceptual audit pass 1
+        conceptual audit pass 1 · 15s elapsed
+warning: claude call at review.py:1030 (phase='claude_invoke') ran with no run-log sink installed — its duration, tokens and cost are unrecorded. Later unsinked calls in this process are not reported. See BACKLOG #176-#178.
+        conceptual audit pass 1 · done in 28s (2.9 KB response)
+plan-tool: plan-audit: 1 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 1/3 added 1 new finding(s) · 1 unique so far
+[2/3] conceptual audit pass 2
+        conceptual audit pass 2 · 15s elapsed
+        conceptual audit pass 2 · done in 29s (2.3 KB response)
+plan-tool: plan-audit: 1 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 2/3 added 0 new finding(s) · 1 unique so far
+plan-tool: plan-audit: unioned 1 finding(s) over 2 pass(es)
+Plan completeness: Caller Attribution
+
+Audit result
+
+- Result: awaiting-human-action
+- Coverage: confirmed
+- Audit revision: current
+- Audit stage: bare
+- Plan digest: f213be7fa9664c1e964745ebf92d2c9b6d15e098d71fbe8413ff2cce292da584
+- Detail bundle digest: ffd1a63babad97d09a2910293421915d41866b94257f9fb32856a9c7812050b5
+- Detail grade: run
+
+Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. Bare-plan audit — 0 of 1 step(s) detailed (bare): bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle.
+
+Correctness (run these first)
+
+Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound.
+
+- MEDIUM [caller-skip-comparison-mechanism] [confidence: limited]: Step 1 says "The comparison uses Path(frame.filename).name already, so the skip set is a set of basenames," but the current _caller_outside_shell in plan_tool/shell.py compares frame.filename != here (a full-path comparison against __file__). Path(frame.filename).name appears only in the return string, not in the skip test. An implementer reading the description would look for an existing basename-based skip set to extend, find none, and have to guess whether to change the comparison or add a second path check. The end-state goal (skip rate_limit_loop.py frames) is correct, but the description of what exists today is wrong.
+
+Suggested next steps
+
+- Close the 1 conceptual-correctness gap(s) above through a session-directed edit to the plan body.
+- plan-tool completeness-audit caller-attribution --iterate — 1 blocking gap(s) open — re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.
+
+Completeness report saved to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/audit-test-f8c0ohzy/run-clean-claude-sonnet-4.6/docs/implementation-plans/plan-details/caller-attribution/reports/20261215-202020-completeness.md
+
+Audit trend
+  Current (f213be7fa966 / ffd1a63babad) — 1 medium · new: 1, recurring: 0, resolved: 0
+  Outlook — too-early · 1 counted revision(s) · history empty
+
+Completeness audit summary
+Result: awaiting-human-action
+Audited stage: bare
+Plan versions audited: 1 (1 at bare stage)
+Open findings: 1 medium
+Resolved: unavailable
+New: unavailable
+Carried over: unavailable
+Elapsed: 58.6s
+Stall progress: unavailable
+Audit-to-audit changes cover trend findings.

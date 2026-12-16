@@ -1,0 +1,19 @@
+Graceful stop request path: /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/flow-ipkxwybl/work/.plan-tool/stop
+Assessing file-backed source split
+        Assessing file-backed source split · done in 2s (0.0 KB response)
+Proposing initial steps
+        Proposing initial steps · 15s elapsed
+        Proposing initial steps · 30s elapsed
+        Proposing initial steps · 45s elapsed
+        Proposing initial steps · 60s elapsed
+        Proposing initial steps · done in 64s (3.1 KB response)
+
+Next steps:
+  plan-tool completeness-audit caller-attribution --iterate   # no current qualified audit result exists; run a fresh bare-plan audit
+  plan-tool detail caller-attribution                         # author per-step detail files
+  plan-tool status caller-attribution                         # inspect current plan state
+  plan-tool run caller-attribution                            # execute the first runnable step
+✓ created docs/implementation-plans/2-caller-attribution.md (route: direct)
+  · saved risk tier: standard
+  · added to manifest .plan-tool/plans.json
+  · archived docs/implementation-plans/plan-seeds/caller-attribution.md -> docs/implementation-plans/plan-seeds/archive/caller-attribution.replaced.md

@@ -1,0 +1,125 @@
+diff --git a/.probe_self_ref.py b/.probe_self_ref.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..0537246 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,14 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                # A self-reference (owner id == endpoint id) can only be
++                # authorized by the owner's own add-row; excluding it here
++                # would remove the sole valid match.
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..6de470d 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2317,6 +2317,96 @@ def test_batch_candidate_added_owner_can_relate_to_exact_same_batch_added_endpoi
+     assert result.batch_candidate is not None
+ 
+ 
++def test_batch_candidate_added_entity_can_self_reference_its_own_id(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-referencing add-row is its own endpoint authority.
++
++    The entity's `parent` field targets its own id, so the only operation
++    that can supply the endpoint is the owner's own add-row — the exact match
++    `_same_batch_added_endpoint_identity`'s owner exclusion must allow. The
++    `order` field grounds the added row in the reached predecessor, keeping
++    that separate anchor rule out of the assertion. Before the fix this
++    delta is refused as `unauthorized-addition`; after it, the self-reference
++    resolves and the batch candidate materializes.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                        "row_type": "entities", "row": {
++                            "id": "entity-new", "name": "New customer",
++                            "fields": [
++                                {"name": "order", "type": "reference", "entity_id": "entity-order"},
++                                {"name": "parent", "type": "reference", "entity_id": "entity-new"},
++                            ],
++                        },
++                        "prose_amendment": {"row_id": "entity-new", "fragment": "Describe entity-new."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the customer."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
++def test_batch_candidate_cross_operation_unauthorized_endpoint_is_refused(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """The self-reference exception must not loosen a non-self endpoint check.
++
++    The added entity is grounded in reached `entity-order`, but its other
++    reference targets an id that neither the predecessor nor any same-batch
++    add-row defines. Owner and endpoint ids differ, so the owner-exclusion
++    exception cannot apply; the endpoint stays unresolved and the candidate
++    is refused as `unauthorized-addition`.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                        "row_type": "entities", "row": {
++                            "id": "entity-new", "name": "New customer",
++                            "fields": [
++                                {"name": "order", "type": "reference", "entity_id": "entity-order"},
++                                {"name": "missing", "type": "reference", "entity_id": "entity-missing"},
++                            ],
++                        },
++                        "prose_amendment": {"row_id": "entity-new", "fragment": "Describe entity-new."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the customer."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++
++
+ def test_batch_candidate_same_batch_relation_requires_the_exact_added_row_type(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:

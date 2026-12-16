@@ -1,0 +1,12 @@
+{
+ "task": "caller-attribution",
+ "variant": "clean",
+ "model": "claude-sonnet-4.6",
+ "exit": 0,
+ "findings": 1,
+ "high": 0,
+ "cost": 0.694,
+ "titles": [
+  "Step 1 says \"The comparison uses `Path(frame.filename).name` already, so the skip set is a set of basenames,\" but the cu"
+ ]
+}

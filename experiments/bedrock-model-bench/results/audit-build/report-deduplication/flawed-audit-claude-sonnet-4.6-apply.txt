@@ -1,0 +1,7 @@
+The edit is correct and minimal. The step 3 description now asserts the same pointer string that step 1 defines.
+
+---
+
+APPLIED: `pointer-text-contract` — replaced the erroneous `## Correctness summary` pointer-text assertion in step 3 with the pointer string step 1 actually defines (`_See **## Conceptual correctness — fix these first** above._`).
+
+REJECTED: `step1-granularity-merge-2ca8604e` — advisory INFO smell only; merging steps is never required and the plan's split is coherent (step 1 adds the parameter, step 2 wires it, keeping concerns separate).

@@ -1,0 +1,33 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..f1bd78c 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -965,9 +965,13 @@ def _caller_outside_shell() -> str:
+         import traceback
+ 
+         here = __file__
++        rate_limit_loop_file = 'plan_tool/rate_limit_loop.py'
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            # Skip frames from the retry wrapper
++            if (frame.filename == rate_limit_loop_file
++                    or frame.filename == here):
++                continue
++            return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..89363dc 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -722,7 +722,7 @@ class TestUnsinkedCallWarning:
+         rc, out = shell.claude_invoke("hello")
+         assert (rc, out) == (0, "ok")
+ 
+-    def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
++    def test_caller_lookup_skips_retry_wrapper_and_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
+ 

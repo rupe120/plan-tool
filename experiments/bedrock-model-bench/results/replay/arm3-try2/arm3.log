@@ -1,0 +1,3 @@
+1-create: exit 2
+create failed; see 1-create.log
+ledger total 247.36103511999914

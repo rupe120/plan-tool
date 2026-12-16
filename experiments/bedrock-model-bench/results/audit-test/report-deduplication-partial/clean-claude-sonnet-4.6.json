@@ -1,0 +1,12 @@
+{
+ "task": "report-deduplication",
+ "variant": "clean",
+ "model": "claude-sonnet-4.6",
+ "exit": 0,
+ "findings": 1,
+ "high": 1,
+ "cost": 1.415,
+ "titles": [
+  "Step 2 (`In _persist_and_present_report, call _render_grouped_report a second time with omit_correctness=True`) cannot f"
+ ]
+}

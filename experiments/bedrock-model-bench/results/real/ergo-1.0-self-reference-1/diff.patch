@@ -1,0 +1,121 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..71958b7 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,12 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                # A true self-reference has no distinct operation to supply its endpoint.
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..4f6c184 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2815,6 +2815,97 @@ def test_batch_candidate_mutually_citing_added_entities_are_anchored_by_one_reac
+     assert result.batch_candidate is not None
+ 
+ 
++def test_batch_candidate_added_entity_can_reference_itself_when_grounded_in_a_reached_row(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """An added entity may resolve its own reference once another relation grounds it."""
++    result = _materialize_batch(
++        [
++            _add_entity(
++                "entity-tree",
++                [
++                    {"name": "parent", "type": "reference", "entity_id": "entity-tree"},
++                    {"name": "order", "type": "reference", "entity_id": "entity-order"},
++                ],
++                "review-order",
++            )
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
++def test_batch_candidate_self_reference_does_not_ground_its_own_added_row(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-loop supplies no reached predecessor anchor."""
++    result = _materialize_batch(
++        [
++            _add_entity(
++                "entity-tree",
++                [{"name": "parent", "type": "reference", "entity_id": "entity-tree"}],
++                "review-order",
++            )
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++    assert '"entity-tree"' in result.refusal.detail
++    assert "requires a reached context anchor" in result.refusal.detail
++
++
++def test_batch_candidate_self_reference_does_not_admit_another_missing_endpoint(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """The valid self-reference does not make a sibling reference fail open."""
++    result = _materialize_batch(
++        [
++            _add_entity(
++                "entity-tree",
++                [
++                    {"name": "parent", "type": "reference", "entity_id": "entity-tree"},
++                    {"name": "order", "type": "reference", "entity_id": "entity-order"},
++                    {"name": "missing", "type": "reference", "entity_id": "entity-missing"},
++                ],
++                "review-order",
++            )
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++    assert 'reference "entity-missing" names no entity row it may cite' in result.refusal.detail
++
++
++def test_batch_candidate_same_id_relation_does_not_bypass_endpoint_type(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """An owner id matching the endpoint id does not turn a business rule into an entity."""
++    result = _materialize_batch(
++        [
++            {
++                "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                "row_type": "business_rules",
++                "row": {
++                    "id": "rule-self", "statement": "Govern itself.",
++                    "entity_ids": ["entity-order", "rule-self"],
++                },
++                "prose_amendment": {"row_id": "rule-self", "fragment": "Describe rule-self."},
++            }
++        ],
++        monkeypatch,
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++    assert 'reference "rule-self" names no entity row it may cite' in result.refusal.detail
++
++
+ def test_incoming_relation_from_a_full_but_unreached_owner_does_not_anchor_an_added_entity() -> None:
+     """Full membership authorizes the edit, not the anchor: only a reached owner grounds an addition."""
+     predecessor = _resolved()

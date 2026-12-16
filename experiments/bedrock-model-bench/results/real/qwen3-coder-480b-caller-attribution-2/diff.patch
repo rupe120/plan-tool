@@ -1,0 +1,44 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..8fc426f 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,14 +960,23 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++    
++    Skips retry/transport frames (rate_limit_loop.py, backend_runner.py) to
++    identify the original caller rather than the retry loop frame.
+     """
+     try:
+         import traceback
+ 
+         here = __file__
++        # Skip known retry/transport modules when looking for the actual caller
++        skip_modules = {
++            "rate_limit_loop.py",
++            "backend_runner.py",
++        }
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            filename = Path(frame.filename).name
++            if frame.filename != here and filename not in skip_modules:
++                return f"{filename}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..0a66718 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -726,9 +726,6 @@ class TestUnsinkedCallWarning:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
+ 
+-# ---------- claude_invoke: failure recovery ----------
+-
+-
+ def test_claude_invoke_routes_through_shared_leaf(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:

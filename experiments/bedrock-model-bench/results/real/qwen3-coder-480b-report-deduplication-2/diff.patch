@@ -1,0 +1,214 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..db88b00 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2015,6 +2015,66 @@ def render_plan_mass_section(
+     return "\n".join(lines)
+ 
+ 
++def _process_embedded_grouped_report(grouped_report_md: str, has_correctness_findings: bool) -> str:
++    """Process the grouped report for embedding to avoid duplicating correctness findings.
++    
++    When the complete report already displays conceptual correctness findings in a dedicated 
++    top-level section, the embedded grouped report should omit duplicate correctness detail 
++    and point to the top-level section. Standalone grouped reports retain correctness detail.
++    
++    Args:
++        grouped_report_md: The full grouped report markdown content
++        has_correctness_findings: Whether the main report has correctness findings to avoid duplication
++        
++    Returns:
++        Processed markdown with conceptual correctness findings handled appropriately
++    """
++    if not has_correctness_findings:
++        # No correctness findings to worry about duplication, return as-is
++        return grouped_report_md
++    
++    lines = grouped_report_md.splitlines()
++    processed_lines = []
++    
++    # Track whether we're in the correctness section
++    in_correctness_section = False
++    
++    for line in lines:
++        # Detect the start of the correctness section
++        if line.strip() == "### Correctness (run these first)":
++            in_correctness_section = True
++            processed_lines.append(line)
++            # Add a note directing readers to the top-level section
++            processed_lines.append("")
++            processed_lines.append(
++                "_Conceptual correctness findings are displayed in the dedicated "
++                "top-level section above — see \"## Conceptual correctness — fix these first\"._"
++            )
++            processed_lines.append("")
++            continue
++            
++        # Detect when we've left the correctness section (next ### heading)
++        if in_correctness_section and line.startswith("### ") and "Correctness" not in line:
++            in_correctness_section = False
++            
++        # Skip lines that contain correctness findings when in the correctness section
++        # but preserve section structure and introductory text
++        if in_correctness_section:
++            # Keep the explanatory text and section structure
++            stripped_line = line.strip()
++            if ("_Verified: file paths resolve, dependencies are coherent" in line or
++                stripped_line == "- _(none — paths resolve, deps coherent, concepts sound)_" or
++                stripped_line == "" or
++                line.startswith("### ")):  # Section headers
++                processed_lines.append(line)
++            # Skip all other lines in the correctness section (the actual findings)
++            continue
++        else:
++            processed_lines.append(line)
++    
++    return "\n".join(processed_lines)
++
++
+ def build_report_md(
+     *,
+     plan_title: str,
+@@ -2357,7 +2417,14 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    
++    # Process grouped_report_md to avoid duplicating conceptual correctness findings
++    # that are already displayed in the top-level "Conceptual correctness" section
++    processed_grouped_report = _process_embedded_grouped_report(
++        grouped_report_md, 
++        bool(correctness)
++    )
++    lines.append(processed_grouped_report.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..0d34dc7 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -4197,6 +4197,122 @@ def test_build_report_md_omits_plan_mass_section_when_none() -> None:
+     assert "## Plan mass" not in md
+ 
+ 
++def test_build_report_md_omits_duplicate_correctness_findings_in_embedded_grouped_report() -> None:
++    """Test that conceptual correctness findings appear once in the dedicated section
++    and are referenced (not duplicated) in the embedded grouped report."""
++    # Create some conceptual correctness findings
++    correctness_findings = [
++        _rec("c1", "plan-correctness", "high", title="Contradiction found", body="Plan has contradictory concepts"),
++        _rec("c2", "plan-correctness", "medium", title="Inconsistency detected", body="Steps are inconsistent")
++    ]
++    
++    # Create a sample grouped report markdown that contains a correctness section
++    grouped_report_with_correctness = """## Plan completeness: Test Plan
++
++_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._
++
++### Correctness (run these first)
++
++_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._
++
++- HIGH: Contradiction found
++  - Fix: Plan has contradictory concepts
++
++- MEDIUM: Inconsistency detected  
++  - Fix: Steps are inconsistent
++
++### Conceptual completeness
++
++_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._
++
++- MEDIUM: Missing edge case identified
++  - Fix: Add edge case coverage
++  
++### Suggested next steps
++
++- Address the correctness gaps first through a session-directed edit
++"""
++
++    # Build the complete report
++    md = build_report_md(
++        plan_title="Test Plan",
++        plan_name="test-plan",
++        iterate_enabled=True,
++        stop_reason="converged",
++        iterations=1,
++        applied=[],
++        deferred=[],
++        advisory_conceptual=[_rec("comp1", "plan-completeness")],
++        open_findings=[],
++        grouped_report_md=grouped_report_with_correctness,
++        correctness=correctness_findings,
++    )
++    
++    # The report should have the dedicated correctness section
++    assert "## Conceptual correctness — fix these first" in md
++    
++    # The correctness findings should appear in the dedicated section
++    assert "Contradiction found" in md
++    assert "Plan has contradictory concepts" in md
++    assert "Inconsistency detected" in md
++    assert "Steps are inconsistent" in md
++    
++    # The embedded grouped report should mention correctness findings are in the top-level section
++    assert "Full grouped report" in md
++    assert "Conceptual correctness findings are displayed in the dedicated top-level section above" in md
++    
++    # The embedded grouped report should NOT contain the actual correctness findings
++    # (should not have the full details that are already in the top-level section)
++    grouped_report_start = md.find("## Full grouped report")
++    assert grouped_report_start != -1
++    
++    # Look at content after the grouped report header
++    grouped_content = md[grouped_report_start:]
++    
++    # The specific correctness finding details should not appear in the embedded grouped report
++    # Check that actual finding bodies don't appear after we mention they're in the top section
++    assert grouped_content.count("Plan has contradictory concepts") < md.count("Plan has contradictory concepts")
++    assert grouped_content.count("Steps are inconsistent") < md.count("Steps are inconsistent")
++
++
++def test_process_embedded_grouped_report_handles_correctness_section() -> None:
++    """Unit test for the _process_embedded_grouped_report helper function."""
++    from plan_tool.completeness_report import _process_embedded_grouped_report
++    
++    # Test with correctness findings present
++    grouped_report = """## Plan completeness: Test
++
++### Correctness (run these first)
++
++_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._
++
++- HIGH: Contradiction found
++  - Fix: Plan has contradictory concepts
++
++### Conceptual completeness
++
++_Coverage gaps in the plan's own ideas._
++
++- MEDIUM: Missing edge case  
++"""
++
++    processed = _process_embedded_grouped_report(grouped_report, has_correctness_findings=True)
++    
++    # Should still have the section header
++    assert "### Correctness (run these first)" in processed
++    
++    # Should have explanatory text pointing to top-level section
++    assert "Conceptual correctness findings are displayed in the dedicated top-level section above" in processed
++    
++    # Should not contain the actual correctness findings
++    assert "Contradiction found" not in processed
++    assert "Plan has contradictory concepts" not in processed
++    
++    # Should still have other sections untouched
++    assert "### Conceptual completeness" in processed
++    assert "Missing edge case" in processed
++
++
+ def test_first_saved_plan_mass_returns_earliest_snapshot(tmp_path: Path) -> None:
+     plan_path = tmp_path / "1-demo.md"
+     plan_path.write_text(

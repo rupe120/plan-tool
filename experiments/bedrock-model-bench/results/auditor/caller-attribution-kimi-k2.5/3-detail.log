@@ -1,0 +1,21 @@
+[1/2] step 1: Widen `_caller_outside_shell` in `plan_tool/shell.py` to skip `rate_limit_loop.py…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · done in 46s (8.8 KB response)
+[2/2] step 2: Add a test in `TestUnsinkedCallWarning` that verifies a call routed through `rate…
+        step 2 · 15s elapsed
+        step 2 · 30s elapsed
+        step 2 · 45s elapsed
+        step 2 · done in 49s (8.6 KB response)
+
+────────────────────────────────────────────────────────────
+  plan-tool detail · caller-attribution
+  wrote 2 detail file(s) in docs/implementation-plans/plan-details/caller-attribution/
+     1. 01-widen-caller-outside-shell-plan-tool.md
+     2. 02-test-testunsinkedcallwarning-that.md
+────────────────────────────────────────────────────────────
+
+Next steps:
+  plan-tool completeness-audit caller-attribution --iterate   # no current qualified audit result exists; run a fresh audit
+  plan-tool reconcile-plan caller-attribution                 # re-audit the new detail files against the current code

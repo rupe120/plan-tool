@@ -1,0 +1,18 @@
+{
+ "task": "self-reference",
+ "variant": "clean",
+ "model": "qwen3-coder-480b",
+ "exit": 0,
+ "findings": 7,
+ "high": 5,
+ "cost": 0.308,
+ "titles": [
+  "The plan requires allowing a self-reference where `relation.owner_id == relation.endpoint_id`, but the current implement",
+  "The plan mandates a regression test for the self-reference case, but lacks a test verifying that a non-self cross-operat",
+  "The plan requires adding a regression test for self-reference cases but does not specify a test for non-self cross-opera",
+  "The plan does not clarify the behavior when `relation.owner_id == relation.endpoint_id` holds, but the operation that ow",
+  "The plan suggests following an existing test pattern but doesn't ensure that the new test for self-reference sufficientl",
+  "The plan requires allowing a self-reference where `relation.owner_id == relation.endpoint_id`, but the current implement",
+  "The plan mandates a regression test for the self-reference case, but lacks a test verifying that a non-self cross-operat"
+ ]
+}

@@ -1,0 +1,120 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..5e04bb1 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..ba8bce2 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2317,6 +2317,97 @@ def test_batch_candidate_added_owner_can_relate_to_exact_same_batch_added_endpoi
+     assert result.batch_candidate is not None
+ 
+ 
++def test_batch_candidate_added_entity_self_referencing_field_is_accepted(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A same-batch add-row whose relation targets itself is accepted.
++
++    A true self-reference (e.g. an entity with a REFERENCE field pointing at its
++    own id — a tree/parent-pointer shape) must not be refused. Before this fix,
++    `_same_batch_added_endpoint_identity` unconditionally excluded same-operation
++    matches, removing the sole valid match for self-reference cases.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row",
++                        "feedback_id": "review-order",
++                        "artifact_key": "domain",
++                        "row_type": "entities",
++                        "row": {
++                            "id": "entity-tree-node",
++                            "name": "Tree Node",
++                            "fields": [
++                                {"name": "parent", "type": "reference", "entity_id": "entity-tree-node"}
++                            ],
++                        },
++                        "prose_amendment": {"row_id": "entity-tree-node", "fragment": "Describe entity-tree-node."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the tree node entity."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
++def test_batch_candidate_added_entity_self_reference_preserves_other_endpoint_checks(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-referencing entity that also references a non-existent endpoint is refused.
++
++    The self-reference fix must not weaken other endpoint checks: a valid self-reference
++    combined with a reference to a non-existent endpoint must still be refused.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row",
++                        "feedback_id": "review-order",
++                        "artifact_key": "domain",
++                        "row_type": "entities",
++                        "row": {
++                            "id": "entity-tree-node",
++                            "name": "Tree Node",
++                            "fields": [
++                                {"name": "parent", "type": "reference", "entity_id": "entity-tree-node"},
++                                {"name": "other", "type": "reference", "entity_id": "entity-nonexistent"},
++                            ],
++                        },
++                        "prose_amendment": {"row_id": "entity-tree-node", "fragment": "Describe entity-tree-node."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the tree node entity."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++
++
+ def test_batch_candidate_same_batch_relation_requires_the_exact_added_row_type(
+     monkeypatch: pytest.MonkeyPatch,
+ ) -> None:

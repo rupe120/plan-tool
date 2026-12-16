@@ -1,0 +1,67 @@
+step 4: Preserve rate-limit fallback isolation: the fallback backend selects its own per-…
+        step 4 · 15s elapsed
+        step 4 · 30s elapsed
+        step 4 · 45s elapsed
+        step 4 · 60s elapsed
+        step 4 · 75s elapsed
+        step 4 · 90s elapsed
+        step 4 · 105s elapsed
+        step 4 · 120s elapsed
+        step 4 · 135s elapsed
+        step 4 · 150s elapsed
+        step 4 · 165s elapsed
+        step 4 · 180s elapsed
+        step 4 · 195s elapsed
+        step 4 · 210s elapsed
+        step 4 · 225s elapsed
+        step 4 · 240s elapsed
+        step 4 · 255s elapsed
+        step 4 · 270s elapsed
+        step 4 · 285s elapsed
+        step 4 · 300s elapsed
+        step 4 · 315s elapsed
+        step 4 · done in 328s (1.9 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_backend.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 17.6s
+step 5: Add CLI integration tests verifying the end-to-end proof: a project file selects …
+        step 5 · 15s elapsed
+        step 5 · 30s elapsed
+        step 5 · 45s elapsed
+        step 5 · 60s elapsed
+        step 5 · 75s elapsed
+        step 5 · 90s elapsed
+        step 5 · 105s elapsed
+        step 5 · 120s elapsed
+        step 5 · 135s elapsed
+        step 5 · 150s elapsed
+        step 5 · 165s elapsed
+        step 5 · 180s elapsed
+        step 5 · 195s elapsed
+        step 5 · 210s elapsed
+        step 5 · 225s elapsed
+        step 5 · 240s elapsed
+        step 5 · 255s elapsed
+        step 5 · 270s elapsed
+        step 5 · 285s elapsed
+        step 5 · 300s elapsed
+        step 5 · 315s elapsed
+        step 5 · 330s elapsed
+        step 5 · 345s elapsed
+        step 5 · 360s elapsed
+        step 5 · 375s elapsed
+        step 5 · 390s elapsed
+        step 5 · 405s elapsed
+        step 5 · 420s elapsed
+        step 5 · 435s elapsed
+        step 5 · 450s elapsed
+        step 5 · 465s elapsed
+        step 5 · 480s elapsed
+        step 5 · 495s elapsed
+        step 5 · 510s elapsed
+        step 5 · 525s elapsed
+        step 5 · br-ergo-1.0 exited with code 1
+        step 5 · FAILED in 527s: br-ergo-1.0 exited with code 1
+step 5 exited with code 1; sweep halted, plan not advanced. 1 step(s) completed before the failure.
+step 4 done. Advanced to step 5.

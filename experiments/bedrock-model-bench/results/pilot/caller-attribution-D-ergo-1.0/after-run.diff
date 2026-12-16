@@ -1,0 +1,59 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..91226dd 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -954,7 +954,11 @@ _warned_no_sink = False
+ 
+ 
+ def _caller_outside_shell() -> str:
+-    """``file.py:lineno`` of the nearest frame outside this module.
++    """``file.py:lineno`` of the nearest frame outside known transport frames.
++
++    Skips this module (``shell.py``) and known transport frames
++    (``rate_limit_loop.py``) so the warning names the code that actually asked
++    for the call, not the retry infrastructure sitting between it and here.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+     is too weak (most unsinked callers never pass one). Only runs on the
+@@ -965,9 +969,13 @@ def _caller_outside_shell() -> str:
+         import traceback
+ 
+         here = __file__
++        transport_suffixes = ("rate_limit_loop.py",)
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            if frame.filename == here:
++                continue
++            if frame.filename.endswith(transport_suffixes):
++                continue
++            return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..d60fc3e 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,21 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_rate_limit_loop_frame_is_skipped(self) -> None:
++        # ``claude_invoke`` can be reached through the retry loop, so a
++        # rate_limit_loop.py frame can sit between shell.py and the real
++        # caller. The warning must name the caller, not the transport.
++        def via_loop() -> str:
++            return shell._caller_outside_shell()
++
++        via_loop.__code__ = via_loop.__code__.replace(
++            co_filename="/path/to/rate_limit_loop.py"
++        )
++
++        result = via_loop()
++        assert result.startswith("test_shell.py:")
++        assert "rate_limit_loop.py" not in result
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

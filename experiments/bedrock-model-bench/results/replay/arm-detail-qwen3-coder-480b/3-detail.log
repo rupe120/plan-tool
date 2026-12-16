@@ -1,0 +1,62 @@
+[1/8] step 1: Extend the backend config reader to support `default_backend` and per-command mod…
+        step 1 · 15s elapsed
+        step 1 · step 1: response failed parse (attempt 1/2); retrying with template-conformance reminder; logged to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-detail-yvpcz1n9/w/.plan-tool/parse-failures/project-model-selection/01-attempt1-20261216T012340251454Z.txt
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · FAILED in 104s: claude returned an unparseable response
+[2/8] step 2: Add a command-key normalization helper and the supported command-key set. Create …
+        step 2 · 15s elapsed
+        step 2 · done in 28s (8.3 KB response)
+[3/8] step 3: Thread the project `default_backend` and command-specific model into the backend/…
+        step 3 · 15s elapsed
+        step 3 · 30s elapsed
+        step 3 · 45s elapsed
+        step 3 · br-qwen3-coder-480b exited with code 1
+        step 3 · br-qwen3-coder-480b context window exceeded; narrow the scope — a smaller --step, or split a large seed into multiple plans
+        step 3 · step 3: response failed parse (attempt 1/2); retrying with template-conformance reminder; logged to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-detail-yvpcz1n9/w/.plan-tool/parse-failures/project-model-selection/03-attempt1-20261216T012613873072Z.txt
+        step 3 · 60s elapsed
+        step 3 · done in 66s — recovered after 1 retry (7.5 KB response)
+[4/8] step 4: Preserve rate-limit fallback isolation: the fallback backend selects its own per-…
+        step 4 · 15s elapsed
+        step 4 · done in 28s (5.4 KB response)
+[5/8] step 5: Add CLI integration tests verifying the end-to-end proof: a project file selects …
+        step 5 · 15s elapsed
+        step 5 · 30s elapsed
+        step 5 · 45s elapsed
+        step 5 · step 5: response failed parse (attempt 1/2); retrying with template-conformance reminder; logged to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-detail-yvpcz1n9/w/.plan-tool/parse-failures/project-model-selection/05-attempt1-20261216T012802064894Z.txt
+        step 5 · 60s elapsed
+        step 5 · 75s elapsed
+        step 5 · FAILED in 82s: claude returned an unparseable response
+[6/8] step 6: Update the three bundled skill routers (`integrations/claude/SKILL.md`, `integrat…
+        step 6 · 15s elapsed
+        step 6 · 30s elapsed
+        step 6 · done in 32s (10.1 KB response)
+[7/8] step 7: Update operator documentation in `docs/BACKENDS.md` with configuration examples a…
+        step 7 · 15s elapsed
+        step 7 · 30s elapsed
+        step 7 · done in 36s (9.2 KB response)
+[8/8] step 8: Reconcile BACKLOG.md entry #254 and update the design doc scope. In `BACKLOG.md`,…
+        step 8 · 15s elapsed
+        step 8 · 30s elapsed
+        step 8 · 45s elapsed
+        step 8 · step 8: response failed parse (attempt 1/2); retrying with template-conformance reminder; logged to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-detail-yvpcz1n9/w/.plan-tool/parse-failures/project-model-selection/08-attempt1-20261216T013029753402Z.txt
+        step 8 · 60s elapsed
+        step 8 · 75s elapsed
+        step 8 · done in 82s — recovered after 1 retry (7.8 KB response)
+
+────────────────────────────────────────────────────────────
+  plan-tool detail · project-model-selection
+  wrote (with errors) 6 detail file(s) in docs/implementation-plans/plan-details/project-model-selection/
+     2. 02-command-key-normalization-helper.md
+     3. 03-thread-project-default-backend-command.md
+     4. 04-preserve-rate-limit-fallback-isolation.md
+     6. 06-update-three-bundled-skill-routers.md
+     7. 07-update-operator-documentation-docs.md
+     8. 08-reconcile-backlog-md-entry-254-update.md
+
+  skipped 2 step(s):
+    steps 1, 5: claude returned an unparseable response (missing required H2 sections, or no `#` heading) after 2 attempt(s)
+────────────────────────────────────────────────────────────

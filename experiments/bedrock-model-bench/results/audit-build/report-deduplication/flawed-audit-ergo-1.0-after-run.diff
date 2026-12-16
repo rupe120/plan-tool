@@ -1,0 +1,190 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..52ae3a5 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -2357,7 +2357,62 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    if correctness:
++        # The dedicated ``## Conceptual correctness`` section above already
++        # renders every correctness finding, and ``_render_grouped_report``
++        # repeats the same bullets in its ``### Correctness (run these
++        # first)`` block. Build the exact rendered forms (the same calls the
++        # grouped renderer uses) and drop only those blocks from the embedded
++        # copy: the heading, intro, deterministic path/dependency bullets,
++        # and every other section pass through unchanged.
++        #
++        # A rendered bullet can span lines (a fenced body), so match whole
++        # blocks rather than individual lines: a shared line like ``"  ```"``
++        # from another finding's fence must never be stripped on its own.
++        duplicate_blocks: list[list[str]] = []
++        for rec in correctness:
++            for rendered in (
++                # ``_render_grouped_report`` tags with ``anchor or ""``;
++                # the top-level section's ``_fmt_finding_line`` falls back to
++                # the id for an anchorless finding. Cover both forms.
++                format_finding_bullet(rec, rec.anchor or ""),
++                _fmt_finding_line(rec),
++                _fmt_restated_line(rec),
++                _fmt_fix_line(rec),
++            ):
++                if rendered:
++                    duplicate_blocks.append(rendered.split("\n"))
++        blocks_by_first_line: dict[str, list[list[str]]] = {}
++        for block in duplicate_blocks:
++            blocks_by_first_line.setdefault(block[0], []).append(block)
++        # When one rendered bullet is a prefix of another (same first line,
++        # extra continuation lines), the longer block must win or the
++        # shorter match would leave the longer bullet's tail behind.
++        for blocks in blocks_by_first_line.values():
++            blocks.sort(key=len, reverse=True)
++
++        grouped_lines = grouped_report_md.splitlines(keepends=True)
++        bare_lines = [line.rstrip("\r\n") for line in grouped_lines]
++        kept_lines: list[str] = []
++        line_index = 0
++        while line_index < len(grouped_lines):
++            for block in blocks_by_first_line.get(
++                bare_lines[line_index], ()
++            ):
++                if (
++                    bare_lines[line_index:line_index + len(block)]
++                    == block
++                ):
++                    line_index += len(block)
++                    break
++            else:
++                kept_lines.append(grouped_lines[line_index])
++                line_index += 1
++        lines.append("".join(kept_lines).rstrip())
++    else:
++        # ``correctness`` empty/None means the dedicated section was not
++        # rendered, so the grouped report is embedded verbatim.
++        lines.append(grouped_report_md.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..649da49 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -910,6 +910,117 @@ def test_report_deferred_correctness_not_double_listed() -> None:
+     assert WHY["triage"] not in md  # not also under the low-payoff bucket
+ 
+ 
++# ---------- embedded grouped-report deduplication ----------
++
++def _grouped_report_with_correctness(*recs: Recommendation, det=None) -> str:
++    """The real grouped-report renderer's output for ``recs`` — the string
++    ``build_report_md`` embeds under ``## Full grouped report``."""
++    return _render_grouped_report(
++        SimpleNamespace(title="T"),
++        SimpleNamespace(name="p"),
++        det or _DeterministicReport(None, [], [], [], [], [], []),
++        correctness_recs=list(recs),
++        conceptual_recs=[],
++        audit_recs=[],
++        iterate_enabled=False,
++    )
++
++
++def _build_full_report(grouped_report_md: str, *, correctness) -> str:
++    return build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=False,
++        stop_reason=None, iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[],
++        grouped_report_md=grouped_report_md, correctness=correctness,
++    )
++
++
++def test_correctness_finding_appears_once_in_full_report() -> None:
++    rec = _rec("pc", "plan-correctness", "high", anchor="pc-anchor")
++    grouped = _grouped_report_with_correctness(rec)
++
++    md = _build_full_report(grouped, correctness=[rec])
++
++    assert md.count("body pc") == 1
++    assert "### Correctness (run these first)" in md
++
++
++def test_all_correctness_findings_stripped_from_grouped_section() -> None:
++    recs = [
++        _rec("pc1", "plan-correctness", "high", anchor="pc-one"),
++        _rec("pc2", "plan-correctness", "critical", anchor="pc-two"),
++    ]
++    grouped = _grouped_report_with_correctness(*recs)
++
++    md = _build_full_report(grouped, correctness=recs)
++
++    assert md.count("body pc1") == 1
++    assert md.count("body pc2") == 1
++
++
++def test_deterministic_correctness_lines_survive_in_grouped_section() -> None:
++    rec = _rec("pc", "plan-correctness", "high", anchor="pc-anchor")
++    det = _DeterministicReport(
++        SimpleNamespace(ratio=0.6, missing_count=3, total=5),
++        [], [], [], [], [], [],
++    )
++    grouped = _grouped_report_with_correctness(rec, det=det)
++
++    md = _build_full_report(grouped, correctness=[rec])
++
++    assert (
++        "- CRITICAL: 3 of 5 declared file paths don't resolve under repo root"
++        in md
++    )
++    assert md.count("body pc") == 1
++
++
++def test_grouped_report_embedded_unchanged_when_correctness_empty() -> None:
++    rec = _rec("pc", "plan-correctness", "high", anchor="pc-anchor")
++    grouped = _grouped_report_with_correctness(rec)
++
++    md = _build_full_report(grouped, correctness=[])
++
++    assert grouped.rstrip() in md
++    assert md.count("body pc") == 1
++
++
++def test_grouped_report_embedded_unchanged_when_correctness_none() -> None:
++    rec = _rec("pc", "plan-correctness", "high", anchor="pc-anchor")
++    grouped = _grouped_report_with_correctness(rec)
++
++    md = _build_full_report(grouped, correctness=None)
++
++    assert grouped.rstrip() in md
++    assert md.count("body pc") == 1
++
++
++def test_correctness_fix_subbullet_stripped_from_grouped_section() -> None:
++    rec = _rec(
++        "pc", "plan-correctness", "high", anchor="pc-anchor",
++        suggested_action="apply the targeted fix",
++    )
++    grouped = "\n".join(
++        [
++            "## Plan completeness: T",
++            "",
++            "### Correctness (run these first)",
++            "",
++            "_Verified: file paths resolve, dependencies are coherent._",
++            "",
++            completeness_report_module.format_finding_bullet(
++                rec, rec.anchor or ""
++            ),
++            completeness_report_module._fmt_fix_line(rec),
++        ]
++    )
++
++    md = _build_full_report(grouped, correctness=[rec])
++
++    assert md.count("body pc") == 1
++    assert md.count("  - Fix: apply the targeted fix") == 1
++
++
+ # ---------- console_summary ----------
+ 
+ def test_grouped_report_renders_resumed_audit_provenance_only_for_positive_resume() -> None:

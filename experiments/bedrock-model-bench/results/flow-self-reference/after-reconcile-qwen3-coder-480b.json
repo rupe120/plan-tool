@@ -1,0 +1,12 @@
+{
+ "independent": true,
+ "project_tests": false,
+ "in_scope": false,
+ "changed": [
+  "plan_tool/roadmap_candidate.py",
+  "tests/test_roadmap_candidate.py",
+  "tests/test_roadmap_candidate.py.tmp"
+ ],
+ "independent_output": "{\"task\": \"self-reference\", \"checks\": {\"self_reference\": true, \"existing_endpoint\": true, \"missing_endpoint\": true}}\n",
+ "tests_output": "-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_roadmap_candidate.py::test_batch_candidate_self_referencing_add_row_is_accepted\n1 failed, 184 passed, 2 warnings in 1.72s\n"
+}

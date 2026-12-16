@@ -1,0 +1,6 @@
+qwen3-coder-480b-caller-attribution-1 NOT fixed unclean loop-done rounds=2 $0.93
+qwen3-coder-480b-self-reference-1 fixed unclean loop-open rounds=2 $1.96
+qwen3-coder-480b-report-deduplication-1 fixed unclean loop-open rounds=2 $4.32
+qwen3-coder-480b-caller-attribution-2 NOT fixed unclean loop-open rounds=2 $2.25
+stopped: error: budget cap $109.63048519 reached
+stopped: error: budget cap $109.63048519 reached

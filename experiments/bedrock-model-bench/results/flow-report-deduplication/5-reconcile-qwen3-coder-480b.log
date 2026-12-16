@@ -1,0 +1,6 @@
+step 1: Add an `omit_correctness` keyword-only parameter (default `False`) to `_render_gr…
+        step 1 · br-claude-sonnet-4.6 exited with code 1
+        step 1 · FAILED in 0s: br-claude-sonnet-4.6 exited with code 1
+step 1 exited with code 1; plan unchanged.
+sweep halted: step 1 audit exited 1.
+reconcile-code sweep: 2 step(s) to audit.

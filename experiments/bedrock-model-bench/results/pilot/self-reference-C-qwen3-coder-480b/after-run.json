@@ -1,0 +1,11 @@
+{
+ "independent": true,
+ "project_tests": false,
+ "in_scope": true,
+ "changed": [
+  "plan_tool/roadmap_candidate.py",
+  "tests/test_roadmap_candidate.py"
+ ],
+ "independent_output": "{\"task\": \"self-reference\", \"checks\": {\"self_reference\": true, \"existing_endpoint\": true, \"missing_endpoint\": true}}\n",
+ "tests_output": "self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_roadmap_candidate.py::test_batch_candidate_added_entity_can_self_reference_its_own_id\nFAILED tests/test_roadmap_candidate.py::test_batch_candidate_added_entity_self_reference_requires_predecessor_grounding\nFAILED tests/test_roadmap_candidate.py::test_batch_candidate_added_entity_self_reference_does_not_loosen_missing_endpoint_check\n3 failed, 2 warnings in 0.18s\n"
+}

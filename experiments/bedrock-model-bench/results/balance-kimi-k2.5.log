@@ -1,0 +1,6 @@
+kimi-k2.5 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k2.5 report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k2.5 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+kimi-k2.5 report-deduplication 1 fail {'independent': True, 'project_tests': True, 'in_scope': False} $3.461
+kimi-k2.5 report-deduplication 2 fail {'independent': True, 'project_tests': True, 'in_scope': False} $2.784
+kimi-k2.5 report-deduplication 3 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000

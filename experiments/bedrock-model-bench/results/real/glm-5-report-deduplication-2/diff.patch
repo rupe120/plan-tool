@@ -1,0 +1,177 @@
+diff --git a/plan_tool/cli/completeness_cmd.py b/plan_tool/cli/completeness_cmd.py
+index 7849004..5b6e2f2 100644
+--- a/plan_tool/cli/completeness_cmd.py
++++ b/plan_tool/cli/completeness_cmd.py
+@@ -899,6 +899,7 @@ def finalize_completeness_run(
+         resumed_from_sampler_checkpoint=outcome.resumed_from_sampler_checkpoint,
+         qualified_result=_qualified_result,
+         verdict=blocking_verdict,
++        is_embedded=True,
+     )
+     skip_sidecar_write = reused_audit_recs is not None and not budget.enabled
+     report_path = _persist_and_present_report(
+diff --git a/plan_tool/cli/completeness_phases.py b/plan_tool/cli/completeness_phases.py
+index fd773d4..335209e 100644
+--- a/plan_tool/cli/completeness_phases.py
++++ b/plan_tool/cli/completeness_phases.py
+@@ -1622,6 +1622,7 @@ def write_pre_apply_audit_checkpoint(
+         audit_shape_advisory_display=advisory_display,
+         resumed_from_sampler_checkpoint=resumed_from_sampler_checkpoint,
+         is_pre_apply_checkpoint=True,
++        is_embedded=True,
+     )
+     outcome = _IterateOutcome(
+         stop_reason="pre-apply checkpoint",
+@@ -4410,6 +4411,7 @@ def _render_grouped_report(
+     qualified_result=_QUALIFIED_RESULT_UNSET,
+     is_pre_apply_checkpoint: bool = False,
+     verdict=ABSENT_BLOCKING_VERDICT,
++    is_embedded: bool = False,
+ ) -> str:
+     """Assemble the grouped Markdown report as a single string.
+ 
+@@ -4427,6 +4429,13 @@ def _render_grouped_report(
+     ``detail_bundle_fingerprint`` is the artifact→digest map the audit read;
+     at jira grade it is rendered as provenance, pinning exactly which bytes
+     every finding below was judged against.
++
++    ``is_embedded`` indicates this grouped report will be embedded in a
++    complete report (``build_report_md``). When True, the correctness section
++    is replaced with a pointer to the top-level ``## Conceptual correctness —
++    fix these first`` section, avoiding duplicate rendering of conceptual-
++    correctness findings. Standalone grouped reports (``is_embedded=False``,
++    the default) render the full correctness detail.
+     """
+     jira_grade = detail_grade == GRADE_JIRA
+     _g: list[str] = []
+@@ -4522,19 +4531,29 @@ def _render_grouped_report(
+     # tell "the audit ran and found the concepts sound" apart from "the
+     # correctness layer wasn't emitted" (report defect #3). check_plan_audit
+     # now guarantees the layer is sampled; this guarantees it's reported.
++    # When embedded in the complete report, omit correctness detail (the
++    # top-level "## Conceptual correctness — fix these first" section already
++    # renders it) and point to that section instead.
+     _p("### Correctness (run these first)")
+     _p("")
+-    _p(
+-        "_Verified: file paths resolve, dependencies are coherent, and "
+-        "the plan's stated concepts are internally sound._"
+-    )
+-    _p("")
+-    if correctness_lines:
+-        for line in correctness_lines:
+-            _p(line)
++    if is_embedded:
++        _p(
++            "_Correctness findings are reported in the top-level "
++            "section above. See **Conceptual correctness — fix these first**._"
++        )
++        _p("")
+     else:
+-        _p("- _(none — paths resolve, deps coherent, concepts sound)_")
+-    _p("")
++        _p(
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        )
++        _p("")
++        if correctness_lines:
++            for line in correctness_lines:
++                _p(line)
++        else:
++            _p("- _(none — paths resolve, deps coherent, concepts sound)_")
++        _p("")
+ 
+     if det.body_issues:
+         _p("### Plan sections")
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..a1776ee 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -337,6 +337,47 @@ def test_grouped_report_indents_a_multiline_conceptual_body() -> None:
+     assert lines[fence] == "  ```text"
+ 
+ 
++def test_grouped_report_standalone_renders_correctness_detail() -> None:
++    """A standalone grouped report (is_embedded=False, the default) renders
++    the full correctness findings, including conceptual-correctness recs."""
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    correctness = [_rec("pc", "plan-correctness", "critical", anchor="bad-concept")]
++
++    out = _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=correctness, conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False,
++    )
++
++    assert "### Correctness (run these first)" in out
++    assert "_Verified: file paths resolve" in out
++    assert "body pc" in out
++    assert "[bad-concept]" in out
++
++
++def test_grouped_report_embedded_omits_correctness_detail() -> None:
++    """An embedded grouped report (is_embedded=True) omits the correctness
++    findings and points to the top-level section instead, avoiding duplicate
++    rendering when the complete report has a dedicated correctness section."""
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    correctness = [_rec("pc", "plan-correctness", "critical", anchor="bad-concept")]
++
++    out = _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=correctness, conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False,
++        is_embedded=True,
++    )
++
++    assert "### Correctness (run these first)" in out
++    # Pointer to the top-level section instead of correctness detail
++    assert "Conceptual correctness — fix these first" in out
++    # Correctness findings are not rendered in detail
++    assert "body pc" not in out
++    assert "[bad-concept]" not in out
++    assert "_Verified: file paths resolve" not in out
++
++
+ # ---------- build_report_md ----------
+ 
+ def test_report_renders_qualified_result_and_routes_unqualified_to_audit() -> None:
+@@ -891,6 +932,38 @@ def test_report_omits_correctness_section_when_empty() -> None:
+     assert "## Conceptual correctness — fix these first" not in md
+ 
+ 
++def test_report_correctness_not_duplicated_in_embedded_grouped_report() -> None:
++    """The complete report should render each correctness finding once.
++
++    The top-level "## Conceptual correctness — fix these first" section
++    renders correctness findings, and the embedded grouped report's
++    correctness section should point to that section instead of repeating
++    the same findings.
++    """
++    correctness = [_rec("pc", "plan-correctness", "critical", anchor="bad-concept")]
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    # Simulate the call path: _render_grouped_report with is_embedded=True,
++    # then build_report_md with the resulting grouped report.
++    grouped_md = _render_grouped_report(
++        SimpleNamespace(title="T"), SimpleNamespace(name="p"), det,
++        correctness_recs=correctness, conceptual_recs=[], audit_recs=[],
++        iterate_enabled=True,
++        is_embedded=True,
++    )
++    md = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=True,
++        stop_reason="halted", iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=correctness,
++        grouped_report_md=grouped_md,
++        correctness=correctness,
++    )
++    # Correctness finding appears exactly once in the full report.
++    assert md.count("body pc") == 1
++    assert "## Conceptual correctness — fix these first" in md
++    # The embedded grouped report points to the top-level section.
++    assert "Correctness findings are reported in the top-level section" in md
++
++
+ def test_report_deferred_correctness_not_double_listed() -> None:
+     """A triaged (low-payoff) correctness finding renders only in the
+     dedicated correctness section, not also under a deferred bucket."""

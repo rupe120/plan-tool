@@ -1,0 +1,132 @@
+[1/8] step 1: Extend the backend config reader to support `default_backend` and per-command mod…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · done in 110s (16.7 KB response)
+[2/8] step 2: Add a command-key normalization helper and the supported command-key set. Create …
+        step 2 · 15s elapsed
+        step 2 · 30s elapsed
+        step 2 · 45s elapsed
+        step 2 · 60s elapsed
+        step 2 · 75s elapsed
+        step 2 · 90s elapsed
+        step 2 · 105s elapsed
+        step 2 · 120s elapsed
+        step 2 · 135s elapsed
+        step 2 · done in 147s (17.6 KB response)
+[3/8] step 3: Thread the project `default_backend` and command-specific model into the backend/…
+        step 3 · 15s elapsed
+        step 3 · 30s elapsed
+        step 3 · 45s elapsed
+        step 3 · 60s elapsed
+        step 3 · 75s elapsed
+        step 3 · 90s elapsed
+        step 3 · 105s elapsed
+        step 3 · 120s elapsed
+        step 3 · 135s elapsed
+        step 3 · 150s elapsed
+        step 3 · 165s elapsed
+        step 3 · 180s elapsed
+        step 3 · done in 182s (18.2 KB response)
+[4/8] step 4: Preserve rate-limit fallback isolation: the fallback backend selects its own per-…
+        step 4 · 15s elapsed
+        step 4 · 30s elapsed
+        step 4 · 45s elapsed
+        step 4 · 60s elapsed
+        step 4 · 75s elapsed
+        step 4 · 90s elapsed
+        step 4 · 105s elapsed
+        step 4 · 120s elapsed
+        step 4 · 135s elapsed
+        step 4 · 150s elapsed
+        step 4 · 165s elapsed
+        step 4 · 180s elapsed
+        step 4 · 195s elapsed
+        step 4 · 210s elapsed
+        step 4 · done in 215s (12.6 KB response)
+[5/8] step 5: Add CLI integration tests verifying the end-to-end proof: a project file selects …
+        step 5 · 15s elapsed
+        step 5 · 30s elapsed
+        step 5 · 45s elapsed
+        step 5 · 60s elapsed
+        step 5 · 75s elapsed
+        step 5 · 90s elapsed
+        step 5 · 105s elapsed
+        step 5 · 120s elapsed
+        step 5 · 135s elapsed
+        step 5 · 150s elapsed
+        step 5 · 165s elapsed
+        step 5 · 180s elapsed
+        step 5 · 195s elapsed
+        step 5 · 210s elapsed
+        step 5 · possible missed rate-limit: exit 1 classified UNKNOWN_NONZERO but output mentions a limit/reset — NOT waiting. Report so the detection pattern can be extended. output tail: error: input token limit for one invocation reached
+        step 5 · br-ergo-1.0 exited with code 1
+        step 5 · br-ergo-1.0 exited with code 1
+        step 5 · step 5: response failed parse (attempt 1/2); retrying with template-conformance reminder; logged to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-detail-nbxa7rrk/w/.plan-tool/parse-failures/project-model-selection/05-attempt1-20261216T014541523890Z.txt
+        step 5 · 225s elapsed
+        step 5 · 240s elapsed
+        step 5 · 255s elapsed
+        step 5 · 270s elapsed
+        step 5 · 285s elapsed
+        step 5 · 300s elapsed
+        step 5 · 315s elapsed
+        step 5 · 330s elapsed
+        step 5 · 345s elapsed
+        step 5 · 360s elapsed
+        step 5 · 375s elapsed
+        step 5 · 390s elapsed
+        step 5 · 405s elapsed
+        step 5 · 420s elapsed
+        step 5 · 435s elapsed
+        step 5 · done in 450s — recovered after 1 retry (15.5 KB response)
+[6/8] step 6: Update the three bundled skill routers (`integrations/claude/SKILL.md`, `integrat…
+        step 6 · 15s elapsed
+        step 6 · 30s elapsed
+        step 6 · 45s elapsed
+        step 6 · 60s elapsed
+        step 6 · 75s elapsed
+        step 6 · 90s elapsed
+        step 6 · done in 104s (18.2 KB response)
+[7/8] step 7: Update operator documentation in `docs/BACKENDS.md` with configuration examples a…
+        step 7 · 15s elapsed
+        step 7 · 30s elapsed
+        step 7 · 45s elapsed
+        step 7 · 60s elapsed
+        step 7 · 75s elapsed
+        step 7 · 90s elapsed
+        step 7 · 105s elapsed
+        step 7 · 120s elapsed
+        step 7 · 135s elapsed
+        step 7 · 150s elapsed
+        step 7 · done in 163s (21.3 KB response)
+[8/8] step 8: Reconcile BACKLOG.md entry #254 and update the design doc scope. In `BACKLOG.md`,…
+        step 8 · 15s elapsed
+        step 8 · 30s elapsed
+        step 8 · 45s elapsed
+        step 8 · 60s elapsed
+        step 8 · 75s elapsed
+        step 8 · 90s elapsed
+        step 8 · 105s elapsed
+        step 8 · step 8: response failed parse (attempt 1/2); retrying with envelope-only repair; logged to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-detail-nbxa7rrk/w/.plan-tool/parse-failures/project-model-selection/08-attempt1-20261216T015605919136Z.txt
+        step 8 · done in 117s — recovered after 1 retry (14.5 KB response)
+
+────────────────────────────────────────────────────────────
+  plan-tool detail · project-model-selection
+  wrote 8 detail file(s) in docs/implementation-plans/plan-details/project-model-selection/
+     1. 01-extend-backend-config-reader-support.md
+     2. 02-command-key-normalization-helper.md
+     3. 03-thread-project-default-backend-command.md
+     4. 04-preserve-rate-limit-fallback-isolation.md
+     5. 05-cli-integration-tests-verifying-end-end.md
+     6. 06-update-three-bundled-skill-routers.md
+     7. 07-update-operator-documentation-docs.md
+     8. 08-reconcile-backlog-md-entry-254-update.md
+────────────────────────────────────────────────────────────
+
+Next steps:
+  plan-tool completeness-audit project-model-selection --iterate   # no current qualified audit result exists; run a fresh audit
+  plan-tool reconcile-plan project-model-selection                 # re-audit the new detail files against the current code

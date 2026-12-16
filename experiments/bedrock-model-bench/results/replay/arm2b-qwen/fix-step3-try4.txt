@@ -1,0 +1,7 @@
+Excellent! The fix is working correctly. 
+
+To summarize what I did:
+
+I moved the call to `load_project_backend_default(repo_root)` inside the existing `try/except BackendConfigError` block in `plan_tool/cli/app.py`. This ensures that when the function encounters a malformed JSON file (like in the test case), the `BackendConfigError` is properly caught and handled by returning exit code 2, which is the expected behavior.
+
+The issue was that `load_project_backend_default` was being called outside the try/except block, so when it threw a `BackendConfigError` due to the malformed JSON, it wasn't being caught and handled properly, causing the test to fail.

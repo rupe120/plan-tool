@@ -1,0 +1,110 @@
+diff --git a/plan_tool/roadmap_candidate.py b/plan_tool/roadmap_candidate.py
+index 80bffe4..5e04bb1 100644
+--- a/plan_tool/roadmap_candidate.py
++++ b/plan_tool/roadmap_candidate.py
+@@ -2554,8 +2554,11 @@ def _same_batch_added_endpoint_identity(
+         if any(
+             isinstance(operation, CandidateAddRow)
+             and (operation.artifact_key, type(operation.row).__name__, operation.row.id) == identity
+-            and (operation.artifact_key, operation.row.id)
+-            != (relation.owner_artifact_key, relation.owner_id)
++            and (
++                (operation.artifact_key, operation.row.id)
++                != (relation.owner_artifact_key, relation.owner_id)
++                or relation.owner_id == relation.endpoint_id
++            )
+             for operation in operations
+         )
+     )
+diff --git a/tests/test_roadmap_candidate.py b/tests/test_roadmap_candidate.py
+index 9be4486..aa86b92 100644
+--- a/tests/test_roadmap_candidate.py
++++ b/tests/test_roadmap_candidate.py
+@@ -2570,6 +2570,87 @@ def test_candidate_same_batch_relation_endpoint_without_valid_addition_is_refuse
+     assert result.refusal.reason == "relation-authority"
+ 
+ 
++def test_batch_candidate_self_referencing_add_row_is_accepted(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A batch add-row whose REFERENCE field points at its own row id is accepted.
++
++    The owner-exclusion guard in `_same_batch_added_endpoint_identity` previously
++    removed the only valid match for a self-referencing relation, causing the row
++    to be refused as `unauthorized-addition`. The fix narrows that guard so it
++    still excludes the owner operation for non-self-referencing cases but allows
++    it when `relation.owner_id == relation.endpoint_id`.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                        "row_type": "entities", "row": {
++                            "id": "entity-self", "name": "Self-referencing entity",
++                            "fields": [{"name": "self", "type": "reference", "entity_id": "entity-self"}],
++                        },
++                        "prose_amendment": {"row_id": "entity-self", "fragment": "Describe entity-self."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the self-referencing entity."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is None
++    assert result.batch_candidate is not None
++
++
++def test_batch_candidate_self_referencing_add_row_still_refuses_missing_endpoint(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A self-referencing relation whose endpoint id does NOT match the owner's row
++    id is still refused as `unauthorized-addition`.
++
++    This guards against the fix over-widening the owner-exclusion guard to cover
++    any relation whose endpoint is absent.
++    """
++    predecessor = _resolved()
++    capsule = _batch_capsule(predecessor)
++    delta = parse_candidate_delta(
++        json.dumps(
++            {
++                "operations": [
++                    {
++                        "op": "add-row", "feedback_id": "review-order", "artifact_key": "domain",
++                        "row_type": "entities", "row": {
++                            "id": "entity-self", "name": "Self-referencing entity",
++                            # Points at a non-existent row, not at itself
++                            "fields": [{"name": "other", "type": "reference", "entity_id": "entity-nowhere"}],
++                        },
++                        "prose_amendment": {"row_id": "entity-self", "fragment": "Describe entity-self."},
++                    },
++                ],
++                "responses": [{"item_id": "review-order", "response": "Add the entity with missing reference."}],
++                "derived_feedback": [],
++            }
++        )
++    )
++    monkeypatch.setattr(roadmap_candidate, "check_complete_roadmap_gates", _green_gates)
++
++    result = materialize_candidate(
++        delta, predecessor=predecessor, capsule=capsule, receipt=capsule.receipt
++    )
++
++    assert result.refusal is not None
++    assert result.refusal.reason == "unauthorized-addition"
++
++
+ def test_candidate_predecessor_relation_endpoint_still_requires_full_membership() -> None:
+     """The same-batch exception leaves ordinary predecessor membership intact."""
+     predecessor = _resolved()

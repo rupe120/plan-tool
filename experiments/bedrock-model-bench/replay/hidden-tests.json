@@ -1,0 +1,71 @@
+{
+ "behavior": [
+  "tests/cli/test_app.py::test_project_selection_preserves_explicit_override_authority",
+  "tests/cli/test_app.py::test_project_selection_uses_resolved_repository_without_cross_invocation_leakage",
+  "tests/cli/test_app.py::test_invalid_project_selection_returns_usage_error_before_dispatch",
+  "tests/cli/test_app.py::test_project_defaults_preflight_but_model_only_claude_stays_lazy",
+  "tests/cli/test_app.py::test_mixed_case_default_backend_does_not_raise_a_spurious_model_hint",
+  "tests/cli/test_app.py::test_create_and_detail_inherit_distinct_project_models_with_fake_invokers",
+  "tests/cli/test_app.py::test_modes_and_aliases_keep_parent_command_model",
+  "tests/cli/test_app.py::test_configured_provisional_model_skips_catalog_discovery_and_keeps_warnings",
+  "tests/cli/test_app.py::test_sequential_repository_invocations_keep_models_isolated",
+  "tests/cli/test_app.py::test_project_model_family_never_selects_a_different_backend",
+  "tests/cli/test_skill_cmd.py::TestInstallSkill::test_installed_router_ships_the_single_selection_rule_with_project_opt_in"
+ ],
+ "needs_original_names": [
+  "tests/test_backend.py::test_command_model_precedence_preserves_registry_and_noop_identity",
+  "tests/test_backend_config.py::test_explicit_config_path_wins_over_project_convention",
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_explicit_default_requires_nonempty_string",
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_alias_models_normalize_and_null_inherits",
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_invalid_commands_fail_without_changing_file",
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_missing_config_does_not_create_files",
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_command_identity_comes_from_parsers_not_shared_handlers",
+  "tests/test_launcher.py::test_shell_invoker_switch_policy_switches_without_prompt",
+  "tests/test_launcher.py::test_shell_invoker_switch_policy_restores_after_fallback_rate_limit",
+  "tests/test_shell.py::test_claude_invoke_switch_policy_switches_backend_without_prompt",
+  "tests/test_shell.py::test_claude_invoke_scoped_switch_restores_after_fallback_failure"
+ ],
+ "passes_without_feature": [],
+ "fails_on_original": [],
+ "original_names": {
+  "tests/test_backend.py::test_command_model_precedence_preserves_registry_and_noop_identity": [
+   "command_model"
+  ],
+  "tests/test_backend_config.py::test_explicit_config_path_wins_over_project_convention": [
+   "command_names",
+   "load_project_backend_config"
+  ],
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_explicit_default_requires_nonempty_string": [
+   "command_names",
+   "load_project_backend_config"
+  ],
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_alias_models_normalize_and_null_inherits": [
+   "command_names",
+   "load_project_backend_config"
+  ],
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_invalid_commands_fail_without_changing_file": [
+   "command_names",
+   "load_project_backend_config"
+  ],
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_missing_config_does_not_create_files": [
+   "ProjectBackendConfig",
+   "command_names",
+   "load_project_backend_config"
+  ],
+  "tests/test_backend_config.py::TestProjectBackendConfig::test_command_identity_comes_from_parsers_not_shared_handlers": [
+   "command_name_map"
+  ],
+  "tests/test_launcher.py::test_shell_invoker_switch_policy_switches_without_prompt": [
+   "command_model"
+  ],
+  "tests/test_launcher.py::test_shell_invoker_switch_policy_restores_after_fallback_rate_limit": [
+   "command_model"
+  ],
+  "tests/test_shell.py::test_claude_invoke_switch_policy_switches_backend_without_prompt": [
+   "command_model"
+  ],
+  "tests/test_shell.py::test_claude_invoke_scoped_switch_restores_after_fallback_failure": [
+   "command_model"
+  ]
+ }
+}

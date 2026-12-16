@@ -1,0 +1,14 @@
+{
+ "independent": false,
+ "project_tests": true,
+ "in_scope": true,
+ "changed": [],
+ "independent_output": "{\"task\": \"self-reference\", \"checks\": {\"self_reference\": false, \"existing_endpoint\": true, \"missing_endpoint\": true}}\n",
+ "tests_output": "636: PytestConfigWarning: Unknown config option: timeout\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n183 passed, 2 warnings in 1.99s\n",
+ "model": "kimi-k3",
+ "task": "self-reference",
+ "trial": 3,
+ "cost": 0.0,
+ "error": "error: budget cap $85.09086161999997 reached",
+ "passed": false
+}

@@ -1,0 +1,77 @@
+step 1: Extend the backend config reader to support `default_backend` and per-command mod…
+        step 1 · 15s elapsed
+        step 1 · done in 22s (3.7 KB response)
+step 2: Add a command-key normalization helper and the supported command-key set. Create …
+        step 2 · 15s elapsed
+        step 2 · 30s elapsed
+        step 2 · 45s elapsed
+        step 2 · 60s elapsed
+        step 2 · 75s elapsed
+        step 2 · 90s elapsed
+        step 2 · 105s elapsed
+        step 2 · 120s elapsed
+        step 2 · done in 130s (3.0 KB response)
+step 3: Thread the project `default_backend` and command-specific model into the backend/…
+        step 3 · 15s elapsed
+        step 3 · 30s elapsed
+        step 3 · 45s elapsed
+        step 3 · 60s elapsed
+        step 3 · 75s elapsed
+        step 3 · 90s elapsed
+        step 3 · 105s elapsed
+        step 3 · 120s elapsed
+        step 3 · 135s elapsed
+        step 3 · 150s elapsed
+        step 3 · 165s elapsed
+        step 3 · 180s elapsed
+        step 3 · 195s elapsed
+        step 3 · 210s elapsed
+        step 3 · done in 217s (9.2 KB response)
+step 4: Preserve rate-limit fallback isolation: the fallback backend selects its own per-…
+        step 4 · 15s elapsed
+        step 4 · 30s elapsed
+        step 4 · 45s elapsed
+        step 4 · 60s elapsed
+        step 4 · 75s elapsed
+        step 4 · done in 83s (5.5 KB response)
+step 5: Add CLI integration tests verifying the end-to-end proof: a project file selects …
+        step 5 · 15s elapsed
+        step 5 · 30s elapsed
+        step 5 · 45s elapsed
+        step 5 · 60s elapsed
+        step 5 · done in 73s (5.3 KB response)
+step 7: Update operator documentation in `docs/BACKENDS.md` with configuration examples a…
+        step 7 · 15s elapsed
+        step 7 · 30s elapsed
+        step 7 · 45s elapsed
+        step 7 · 60s elapsed
+        step 7 · 75s elapsed
+        step 7 · 90s elapsed
+        step 7 · 105s elapsed
+        step 7 · done in 116s (7.6 KB response)
+reconcile-code sweep: 6 step(s) to audit (2 non-code step(s) skipped).
+mode 'run-reconcile' finished for step 1. Plan unchanged.
+Step 1 — 0 critical / 0 high / 0 medium / 0 nits
+
+Saved run-reconcile to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-9j2gc90m/w/docs/implementation-plans/plan-details/project-model-selection/reports/20261215-133602-run-reconcile.json (0 recommendations)
+mode 'run-reconcile' finished for step 2. Plan unchanged.
+Step 2 — 0 critical / 0 high / 0 medium / 0 nits
+
+Saved run-reconcile to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-9j2gc90m/w/docs/implementation-plans/plan-details/project-model-selection/reports/20261215-133812-run-reconcile.json (0 recommendations)
+mode 'run-reconcile' finished for step 3. Plan unchanged.
+Step 3 — 0 critical / 5 high / 0 medium / 0 nits
+
+Saved run-reconcile to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-9j2gc90m/w/docs/implementation-plans/plan-details/project-model-selection/reports/20261215-134149-run-reconcile.json (5 recommendations)
+mode 'run-reconcile' finished for step 4. Plan unchanged.
+Step 4 — 0 critical / 2 high / 0 medium / 0 nits
+
+Saved run-reconcile to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-9j2gc90m/w/docs/implementation-plans/plan-details/project-model-selection/reports/20261215-134313-run-reconcile.json (2 recommendations)
+mode 'run-reconcile' finished for step 5. Plan unchanged.
+Step 5 — 0 critical / 1 high / 0 medium / 0 nits
+
+Saved run-reconcile to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-9j2gc90m/w/docs/implementation-plans/plan-details/project-model-selection/reports/20261215-134427-run-reconcile.json (1 recommendation)
+mode 'run-reconcile' finished for step 7. Plan unchanged.
+Step 7 — 0 critical / 1 high / 3 medium / 0 nits
+
+Saved run-reconcile to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/replay-9j2gc90m/w/docs/implementation-plans/plan-details/project-model-selection/reports/20261215-134623-run-reconcile.json (4 recommendations)
+reconcile-code sweep complete: 6 step(s) audited.

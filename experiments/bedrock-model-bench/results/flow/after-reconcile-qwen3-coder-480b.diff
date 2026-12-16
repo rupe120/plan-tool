@@ -1,0 +1,178 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..ee11c7d 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -952,6 +952,13 @@ def _effective_subprocess_timeout() -> Optional[float]:
+ # print twice under `--jobs N`; a lock here would serialize a diagnostic.
+ _warned_no_sink = False
+ 
++# Build a skip set of files at module load time to avoid repeated path resolution
++# during stack walking. This includes both shell.py and rate_limit_loop.py frames.
++_SHELL_SKIP_FILES = {
++    os.path.abspath(__file__),  # shell.py path
++    os.path.abspath(run_with_rate_limit_recovery.__globals__["__file__"]),  # rate_limit_loop.py path
++}
++
+ 
+ def _caller_outside_shell() -> str:
+     """``file.py:lineno`` of the nearest frame outside this module.
+@@ -963,10 +970,10 @@ def _caller_outside_shell() -> str:
+     """
+     try:
+         import traceback
+-
+-        here = __file__
++        
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            # Skip frames from shell.py and rate_limit_loop.py
++            if os.path.abspath(frame.filename) not in _SHELL_SKIP_FILES:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..4bacf42 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -15,6 +15,7 @@ from __future__ import annotations
+ 
+ import contextlib
+ import json
++import os
+ import subprocess
+ import threading
+ from itertools import repeat
+@@ -725,6 +726,133 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(self) -> None:
++        """_caller_outside_shell skips rate_limit_loop.py frames on the stack.
++
++        Calls the function from inside a ``run_once`` seam passed to the real
++        ``run_with_rate_limit_recovery`` so the call stack contains an actual
++        frame from ``rate_limit_loop.py``.  The returned string must name
++        ``test_shell.py``, not ``rate_limit_loop.py``.
++        """
++        from plan_tool.rate_limit_loop import (
++            AttemptCategory,
++            AttemptClassification,
++            RecoveryAction,
++            run_with_rate_limit_recovery,
++        )
++        import threading
++
++        result_holder: list[str] = []
++
++        def run_once(attempt_number: int):
++            # This closure is called from within run_with_rate_limit_recovery,
++            # so rate_limit_loop.py is on the call stack here.
++            result_holder.append(shell._caller_outside_shell())
++            return (0, "ok", "")
++
++        def classify(outcome):
++            return AttemptClassification(
++                category=AttemptCategory.SUCCESS,
++                rc=outcome[0],
++                payload=outcome[1],
++            )
++
++        run_with_rate_limit_recovery(
++            run_once=run_once,
++            classify=classify,
++            notify=lambda msg, *, kind: None,
++            select_backend=lambda name: False,
++            ask_action=lambda: RecoveryAction.STOP,
++            can_prompt=lambda: False,
++            wait=lambda attempt: False,
++            prompt_lock=threading.Lock(),
++            current_backend_name=lambda: "claude",
++            recover_rate_limit=False,
++            action=RecoveryAction.STOP,
++            fallback_backend=None,
++            fallback_seconds=60,
++            max_wait_seconds=3600,
++            max_transient_retries=1,
++            transient_base_delay=0.0,
++        )
++
++        assert result_holder, "run_once was never called"
++        caller = result_holder[0]
++        assert caller.startswith("test_shell.py:"), (
++            f"expected test_shell.py:..., got {caller!r}"
++        )
++        assert not caller.startswith("rate_limit_loop.py:"), (
++            f"caller must not name rate_limit_loop.py, got {caller!r}"
++        )
++
++    def test_emit_call_end_warning_does_not_name_rate_limit_loop(
++        self, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """The unsinked-call warning names the real caller, not rate_limit_loop.py.
++
++        Calls ``_emit_call_end`` from within the real
++        ``run_with_rate_limit_recovery`` so the warning's call-site lookup
++        walks a stack that includes a frame from ``rate_limit_loop.py``.
++        Asserts the emitted stderr names ``test_shell.py`` and does not
++        contain ``rate_limit_loop.py:``.
++        """
++        from plan_tool.rate_limit_loop import (
++            AttemptCategory,
++            AttemptClassification,
++            RecoveryAction,
++            run_with_rate_limit_recovery,
++        )
++        import threading
++
++        def run_once(attempt_number: int):
++            # rate_limit_loop.py is on the call stack here.
++            shell._emit_call_end(
++                phase="test_phase",
++                attempt=attempt_number,
++                rc=0,
++                duration_ms=1,
++                stdout_bytes=2,
++                prompt_bytes=3,
++            )
++            return (0, "ok", "")
++
++        def classify(outcome):
++            return AttemptClassification(
++                category=AttemptCategory.SUCCESS,
++                rc=outcome[0],
++                payload=outcome[1],
++            )
++
++        run_with_rate_limit_recovery(
++            run_once=run_once,
++            classify=classify,
++            notify=lambda msg, *, kind: None,
++            select_backend=lambda name: False,
++            ask_action=lambda: RecoveryAction.STOP,
++            can_prompt=lambda: False,
++            wait=lambda attempt: False,
++            prompt_lock=threading.Lock(),
++            current_backend_name=lambda: "claude",
++            recover_rate_limit=False,
++            action=RecoveryAction.STOP,
++            fallback_backend=None,
++            fallback_seconds=60,
++            max_wait_seconds=3600,
++            max_transient_retries=1,
++            transient_base_delay=0.0,
++        )
++
++        err = capsys.readouterr().err
++        assert "no run-log sink installed" in err, (
++            "expected the unsinked-call warning to appear in stderr"
++        )
++        assert "test_shell.py:" in err, (
++            f"warning must name test_shell.py as the caller, got: {err!r}"
++        )
++        assert "rate_limit_loop.py:" not in err, (
++            f"warning must not name rate_limit_loop.py, got: {err!r}"
++        )
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

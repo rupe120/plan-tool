@@ -1,0 +1,89 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..30051e8 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -964,9 +964,9 @@ def _caller_outside_shell() -> str:
+     try:
+         import traceback
+ 
+-        here = __file__
++        here = {str(__file__), str(Path(__file__).parent / "rate_limit_loop.py")}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename not in here:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..68f197f 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,68 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frames(
++        self, monkeypatch: pytest.MonkeyPatch
++    ) -> None:
++        """Frames from rate_limit_loop.py are skipped to find the real caller.
++
++        The batch recovery loop (run_with_rate_limit_recovery) lives in
++        rate_limit_loop.py; when a claude call goes through it, the loop's
++        frames sit between shell.py and the actual call site. The caller
++        lookup must skip past them to name the real site, not the transport
++        loop.
++        """
++        # Build a function whose code object reports rate_limit_loop.py as
++        # its filename. compile() with a custom filename lets us set this
++        # declaratively; exec() then binds the function in the namespace.
++        rate_limit_path = str(Path(shell.__file__).parent / "rate_limit_loop.py")
++        code = compile(
++            "def _intermediate():\n    return _caller_outside_shell()",
++            rate_limit_path,
++            "exec",
++        )
++        ns: dict = {"_caller_outside_shell": shell._caller_outside_shell}
++        exec(code, ns)
++        result = ns["_intermediate"]()
++        # Should skip past rate_limit_loop.py and find test_shell.py
++        assert result.startswith("test_shell.py:"), f"got {result}"
++
++    def test_warning_through_rate_limit_loop_frame_names_test_file(
++        self, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """A call routed through rate_limit_loop attributes the warning to test file.
++
++        When run_with_rate_limit_recovery routes a call through its frames,
++        the unsinked-call warning must still name the real caller, not the
++        transport loop. This test simulates that stack shape by putting a
++        frame with rate_limit_loop.py's filename between the test body and
++        _emit_call_end, then asserts stderr names test_shell.py.
++        """
++        # Build a wrapper function whose code object reports rate_limit_loop.py
++        # as its filename, matching the real stack shape after step 1's skip-set
++        # expansion in _caller_outside_shell.
++        rate_limit_path = str(Path(shell.__file__).parent / "rate_limit_loop.py")
++
++        def _simulate_loop_frame():
++            # This frame carries rate_limit_loop.py's filename after patch
++            self._emit(phase="retry_test_phase")
++
++        # Replace the code object's co_filename to simulate the real loop frame
++        # Python 3.8+: code.replace() creates a new code object with the filename
++        patched_code = _simulate_loop_frame.__code__.replace(co_filename=rate_limit_path)
++        _simulate_loop_frame.__code__ = patched_code
++
++        # Execute the simulated loop frame; _emit calls _emit_call_end
++        _simulate_loop_frame()
++
++        # The warning must name test_shell.py (the real caller), not rate_limit_loop.py
++        err = capsys.readouterr().err
++        assert "test_shell.py:" in err, f"Expected test_shell.py in stderr, got: {err}"
++        assert "rate_limit_loop.py:" not in err, f"Unexpected rate_limit_loop.py in stderr: {err}"
++        # Confirm the warning actually ran
++        assert "no run-log sink installed" in err, f"Expected warning text in stderr: {err}"
++        assert "phase='retry_test_phase'" in err, f"Expected phase name in stderr: {err}"
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

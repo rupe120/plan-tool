@@ -1,0 +1,98 @@
+[1/2] step 1: Add an `omit_correctness` keyword-only parameter (default `False`) to `_render_gr…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · done in 106s (12.1 KB response)
+[2/2] step 2: Add a regression test in `tests/test_completeness_report.py` that calls `build_re…
+        step 2 · 15s elapsed
+        step 2 · 30s elapsed
+        step 2 · 45s elapsed
+        step 2 · 60s elapsed
+        step 2 · done in 62s (10.4 KB response)
+
+────────────────────────────────────────────────────────────
+  plan-tool detail · report-deduplication
+  wrote 2 detail file(s) in docs/implementation-plans/plan-details/report-deduplication/
+     1. 01-omit-correctness-keyword-only-parameter.md
+     2. 02-regression-test-tests-test-completeness.md
+────────────────────────────────────────────────────────────
+
+plan-tool: detail done — running conceptual completeness audit (pass --no-completeness to skip)…
+plan-tool: completeness-audit 'report-deduplication' — Report Deduplication
+plan-tool: 2 step(s) · docs/implementation-plans/2-report-deduplication.md
+info: saved conceptual audit is stale (plan changed since 2026-12-14T21:56:03Z); re-running
+plan-tool: [1/2] deterministic well-formedness checks (sections, files, deps, lessons; no claude)…
+plan-tool: deterministic checks done · 0 finding(s)
+plan-tool: [2/2] conceptual audit via claude (≤3 pass(es), stops after 1 dry round(s); each pass is one claude call and can take several minutes)…
+[1/3] conceptual audit pass 1
+        conceptual audit pass 1 · 15s elapsed
+        conceptual audit pass 1 · 30s elapsed
+        conceptual audit pass 1 · 45s elapsed
+        conceptual audit pass 1 · 60s elapsed
+        conceptual audit pass 1 · 75s elapsed
+        conceptual audit pass 1 · 90s elapsed
+        conceptual audit pass 1 · 105s elapsed
+        conceptual audit pass 1 · 120s elapsed
+warning: claude call at review.py:1030 (phase='claude_invoke') ran with no run-log sink installed — its duration, tokens and cost are unrecorded. Later unsinked calls in this process are not reported. See BACKLOG #176-#178.
+        conceptual audit pass 1 · done in 132s (6.9 KB response)
+plan-tool: plan-audit: 3 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 1/3 added 3 new finding(s) · 3 unique so far
+[2/3] conceptual audit pass 2
+        conceptual audit pass 2 · 15s elapsed
+        conceptual audit pass 2 · 30s elapsed
+        conceptual audit pass 2 · 45s elapsed
+        conceptual audit pass 2 · 60s elapsed
+        conceptual audit pass 2 · 75s elapsed
+        conceptual audit pass 2 · 90s elapsed
+        conceptual audit pass 2 · 105s elapsed
+        conceptual audit pass 2 · done in 108s (5.5 KB response)
+plan-tool: plan-audit: 3 correctness + 0 completeness finding(s)
+plan-tool: plan-audit: pass 2/3 added 0 new finding(s) · 3 unique so far
+plan-tool: plan-audit: unioned 3 finding(s) over 2 pass(es)
+
+Next steps:
+  plan-tool reconcile-plan report-deduplication   # re-audit the new detail files against the current code
+Plan completeness: Report Deduplication
+
+Audit result
+
+- Result: awaiting-human-action
+- Coverage: confirmed
+- Audit revision: current
+- Audit stage: detail
+- Plan digest: 02596f33e26489f68938e895e1012c19a7233ce3824bccbbc618c4675e1502ff
+- Detail bundle digest: 4b1bbc5ae8764622d02e0f06dcc007ef6d76037019e5176dda2c867f474891a8
+- Detail grade: run
+
+Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD.
+
+Correctness (run these first)
+
+Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound.
+
+- HIGH [omit-correctness-heading-behavior] [confidence: limited]: Step 1 (01-omit-correctness-keyword-only-parameter.md) acceptance criteria says _render_grouped_report(..., omit_correctness=True) output "DOES contain ### Correctness (run these first)". Step 2's test test_omit_correctness_true_heading_absent_pointer_present (in tests/cli/test_completeness_cmd.py) and the plan body step 2 intent both say the heading is absent when omit_correctness=True — the plan body step 2 reads: "one case with omit_correctness=True asserting the ### Correctness heading is absent". If step 1 is built to keep the heading, step 2's test will fail on the first assertion; if step 1 is built to drop the heading, its own acceptance criterion is violated. One of the two must specify the authoritative behavior; the other must be corrected to match.
+- MEDIUM [scope-guardrails-file-set] [confidence: limited]: The ## Scope guardrails section — authoritative per plan rules — restricts edits to plan_tool/completeness_report.py, plan_tool/cli/completeness_phases.py, and tests/test_completeness_report.py only. Step 1 (01-omit-correctness-keyword-only-parameter.md, "Files" section) explicitly edits plan_tool/cli/completeness_cmd.py (:888 call site); step 2 (02-regression-test-tests-test-completeness.md, "Files" section) explicitly edits tests/cli/test_completeness_cmd.py. Both detail files acknowledge the divergence. The :888 call site in completeness_cmd.py is mechanically required for the deduplication fix to work; excluding it from scope means either (a) the scope guardrail must be expanded to include both files, or (b) the :888 call site must be moved to a file already in scope.
+- MEDIUM [standalone-grouped-report-correctness] [confidence: limited]: The plan body ## Risks states: "The standalone grouped report must keep its correctness block". The design passes omit_correctness=True at both call sites (:1613 in completeness_phases.py:write_pre_apply_audit_checkpoint and :888 in completeness_cmd.py:finalize_completeness_run). Both call sites build grouped_md and pass the same string to both build_report_md (embedded path) and the audit-only stdout print (print(render_markdown_for_console(grouped_md)) in _persist_and_present_report). On a fresh audit-only run where skip_sidecar_write=False, build_report_md is called, so the same grouped_md with omit_correctness=True would be printed to stdout showing the pointer line instead of findings. Step 1's detail defers this in its "Deferred" section ("the stdout deduplication is a separate UX decision") — but that leaves the plan body risk unmet. The plan's stated risk and the design's actual behavior are in direct conflict.
+
+Suggested next steps
+
+- Close 3 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).
+- plan-tool completeness-audit report-deduplication --iterate — 3 blocking gap(s) open — re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.
+
+Completeness report saved to /private/var/folders/xn/rr2mj2bn27g626g7pqqjdndm0000gn/T/flow-5izjh0bs/work/docs/implementation-plans/plan-details/report-deduplication/reports/20261214-220256-completeness.md
+
+Completeness audit summary
+Result: awaiting-human-action
+Audited stage: detail
+Plan versions audited: 2 (1 at detail stage)
+Open findings: 1 high, 2 medium
+Resolved: unavailable
+New: unavailable
+Carried over: unavailable
+Elapsed: 241.8s
+Stall progress: unavailable
+Audit-to-audit changes cover trend findings.

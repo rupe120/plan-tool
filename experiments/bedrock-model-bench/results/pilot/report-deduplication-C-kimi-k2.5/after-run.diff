@@ -1,0 +1,150 @@
+diff --git a/plan_tool/completeness_report.py b/plan_tool/completeness_report.py
+index cbf68f9..19a316f 100644
+--- a/plan_tool/completeness_report.py
++++ b/plan_tool/completeness_report.py
+@@ -82,6 +82,14 @@ _QUALIFIED_RESULT_UNSET = object()
+ BLOCKING_STATE_SET = "set"
+ BLOCKING_STATE_INCOMPLETE = "incomplete"
+ BLOCKING_STATE_ABSENT = "absent"
++
++# Pattern to strip the correctness section from embedded grouped reports when
++# the top-level "## Conceptual correctness — fix these first" section is rendered.
++# Matches from "### Correctness (run these first)" up to (but not including) the next "### " heading.
++_CORRECTNESS_SECTION_RE = re.compile(
++    r"### Correctness \(run these first\).*?(?=### )",
++    re.DOTALL,
++)
+ # Why an ``incomplete`` verdict is untrusted. ``transient``: the run was cut
+ # short, so re-auditing continues it. ``persistent``: re-auditing unchanged
+ # text reproduces the same result, so the reader prescribes hand triage first.
+@@ -2357,7 +2365,15 @@ def build_report_md(
+     lines.append("")
+     lines.append("## Full grouped report")
+     lines.append("")
+-    lines.append(grouped_report_md.rstrip())
++    # Strip duplicate correctness section when correctness findings are already
++    # rendered in the top-level "## Conceptual correctness — fix these first" section
++    embed = grouped_report_md
++    if correctness:
++        embed = _CORRECTNESS_SECTION_RE.sub(
++            "### Correctness\n\nSee **§ Conceptual correctness — fix these first** above.\n\n",
++            embed,
++        )
++    lines.append(embed.rstrip())
+     lines.append("")
+     return "\n".join(lines)
+ 
+diff --git a/test_implementation.py b/test_implementation.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..079c4ff 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -910,6 +910,106 @@ def test_report_deferred_correctness_not_double_listed() -> None:
+     assert WHY["triage"] not in md  # not also under the low-payoff bucket
+ 
+ 
++# ---------- Report deduplication (embedded grouped report) ----------
++
++def test_build_report_correctness_body_appears_exactly_once_when_nonempty() -> None:
++    """When correctness is non-empty, the embedded grouped report's correctness
++    section is replaced with a cross-reference pointer, so the finding body
++    appears exactly once (in the top-level section)."""
++    rec = _rec("dup", "plan-correctness", anchor="dup-anchor")
++    # Create a grouped_report_md that contains the correctness section with the same finding
++    grouped_md = (
++        "### Correctness (run these first)\n\n"
++        "- MEDIUM `[dup-anchor]` title dup — body dup\n\n"
++        "### Plan sections\n\nSome other content.\n"
++    )
++    md = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=True,
++        stop_reason="halted", iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[], grouped_report_md=grouped_md,
++        correctness=[rec],
++    )
++    # The finding body should appear exactly once (top-level section only)
++    assert md.count("body dup") == 1
++
++
++def test_build_report_embedded_correctness_replaced_with_pointer() -> None:
++    """When correctness is non-empty, the embedded grouped report's
++    ### Correctness (run these first) section is replaced with a pointer."""
++    rec = _rec("dup", "plan-correctness", anchor="dup-anchor")
++    grouped_md = (
++        "### Correctness (run these first)\n\n"
++        "- MEDIUM `[dup-anchor]` title dup — body dup\n\n"
++        "### Plan sections\n\nSome other content.\n"
++    )
++    md = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=True,
++        stop_reason="halted", iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[], grouped_report_md=grouped_md,
++        correctness=[rec],
++    )
++    # Top-level correctness section is present
++    assert "## Conceptual correctness — fix these first" in md
++    # Embedded grouped report has the pointer instead of the full correctness block
++    assert "### Correctness\n\nSee **§ Conceptual correctness — fix these first** above." in md
++    # The original heading with "(run these first)" should not appear in the embedded section
++    # (it may appear once in the top-level conceptual correctness section header, but that's unavoidable)
++    # The key thing is the embedded section is replaced
++    assert "### Correctness (run these first)" not in md.split("## Full grouped report")[1]
++
++
++def test_build_report_embedded_correctness_unchanged_when_empty() -> None:
++    """When correctness is empty or None, the embedded grouped report's
++    ### Correctness (run these first) section is preserved unchanged."""
++    grouped_md = (
++        "### Correctness (run these first)\n\n"
++        "- MEDIUM `[some-anchor]` title some — body some\n\n"
++        "### Plan sections\n\nSome other content.\n"
++    )
++    # Test with empty list
++    md_empty = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=True,
++        stop_reason="halted", iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[], grouped_report_md=grouped_md,
++        correctness=[],
++    )
++    # The original correctness heading should be preserved in the embedded report
++    assert "### Correctness (run these first)" in md_empty.split("## Full grouped report")[1]
++    assert "body some" in md_empty.split("## Full grouped report")[1]
++
++    # Test with None
++    md_none = build_report_md(
++        plan_title="T", plan_name="p", iterate_enabled=True,
++        stop_reason="halted", iterations=0, applied=[], deferred=[],
++        advisory_conceptual=[], open_findings=[], grouped_report_md=grouped_md,
++        correctness=None,
++    )
++    # The original correctness heading should be preserved in the embedded report
++    assert "### Correctness (run these first)" in md_none.split("## Full grouped report")[1]
++    assert "body some" in md_none.split("## Full grouped report")[1]
++
++
++def test_standalone_grouped_renderer_unaffected_by_embed_dedup() -> None:
++    """The standalone _render_grouped_report output is unchanged — only the
++    copy embedded inside build_report_md's output is modified. This is
++    verified by the existing test_grouped_report_indents_a_multiline_correctness_body
++    which asserts correctness findings appear in _render_grouped_report output."""
++    # This test documents that the existing test covers the requirement.
++    # Run the actual standalone renderer and verify correctness block is present.
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    rec = dataclasses.replace(
++        _rec("g", "plan-correctness", anchor="g-anchor"), body="body g"
++    )
++    out = _render_grouped_report(
++        SimpleNamespace(title="Demo"), SimpleNamespace(name="demo"), det,
++        correctness_recs=[rec], conceptual_recs=[], audit_recs=[],
++        iterate_enabled=False,
++    )
++    # Standalone renderer still contains the full correctness block
++    assert "### Correctness (run these first)" in out
++    assert "body g" in out
++
++
+ # ---------- console_summary ----------
+ 
+ def test_grouped_report_renders_resumed_audit_provenance_only_for_positive_resume() -> None:

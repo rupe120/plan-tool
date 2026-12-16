@@ -1,0 +1,37 @@
+
+[accept] running: uv run pytest tests/ -q -n auto
+[accept] FAILED in 14.2s (rc=1)
+command: uv run pytest tests/ -q -n auto
+tail:
+"}
+                        }
+                    }
+                }
+            },
+        )
+>       with pytest.raises(BackendConfigError, match=r"commands key ''"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: "commands key ''"
+E         Actual message: "unknown command key ''; valid keys are: annotate, attach-branch, bench, checkpoint, completeness-audit, convergence, create, data-contract-apply, decide, deregister, detach-branch, detail, gate-status, init, install-skill, jira, lessons, list, merge, reconcile-code, reconcile-plan, reconcile-plan-walk, register, roadmap, run, runs, scope-out, scope-review, split, split-criteria, status, suggest-gates, sweep, telemetry, validate, verify-all, withdraw, worktree"
+
+tests/test_backend_config.py:481: AssertionError
+=============================== warnings summary ===============================
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_backend_config.py::TestCommandOverrides::test_empty_command_key_raises
+1 failed, 860 passed, 22 warnings in 13.56s
+
+
+ERROR: step 2 not accepted; the plan is unchanged.
+✗ step 2 not accepted; plan unchanged.

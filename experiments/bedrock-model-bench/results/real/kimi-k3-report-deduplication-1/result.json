@@ -1,0 +1,18 @@
+{
+ "independent": true,
+ "project_tests": false,
+ "in_scope": true,
+ "changed": [
+  "plan_tool/cli/completeness_phases.py",
+  "plan_tool/completeness_report.py",
+  "tests/test_completeness_report.py"
+ ],
+ "independent_output": "{\"task\": \"report-deduplication\", \"checks\": {\"complete_report_correctness_once\": true, \"standalone_correctness_retained\": true, \"advisory_retained\": true, \"correctness_anchor_retained\": true}}\n",
+ "tests_output": "del-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636\n  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_completeness_report.py::test_embedded_dedup_matches_a_multi_line_fenced_body\n1 failed, 422 passed, 2 warnings in 1.25s\n",
+ "model": "kimi-k3",
+ "task": "report-deduplication",
+ "trial": 1,
+ "cost": 2.721981,
+ "error": null,
+ "passed": false
+}

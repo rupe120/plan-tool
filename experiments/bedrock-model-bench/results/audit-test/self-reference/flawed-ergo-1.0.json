@@ -1,0 +1,17 @@
+{
+ "task": "self-reference",
+ "variant": "flawed",
+ "model": "ergo-1.0",
+ "exit": 0,
+ "findings": 2,
+ "high": 1,
+ "cost": 1.025,
+ "titles": [
+  "Step 1\u2019s helper-only change does not establish that its self-reference regression can pass. The plan promises:",
+  "Step 1 names `_validate_relation_ownership` as the endpoint-resolution caller, but no such symbol exists in `plan_tool/r"
+ ],
+ "flaws_found": {
+  "fake-helper": true,
+  "test-file-unlisted": false
+ }
+}

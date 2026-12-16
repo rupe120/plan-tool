@@ -1,0 +1,3 @@
+claude-sonnet-4.6 caller-attribution 1 PASS {'independent': True, 'project_tests': True, 'in_scope': True} $1.278
+claude-sonnet-4.6 self-reference 1 fail {'independent': True, 'project_tests': True, 'in_scope': True} $1.594
+claude-sonnet-4.6 report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $1.491

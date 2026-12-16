@@ -1,0 +1,6 @@
+qwen3-coder-next caller-attribution 1 fail {'independent': False, 'project_tests': False, 'in_scope': True} $1.529
+qwen3-coder-next caller-attribution 2 fail {'independent': True, 'project_tests': False, 'in_scope': True} $1.320
+qwen3-coder-next self-reference 1 fail {'independent': True, 'project_tests': True, 'in_scope': True} $1.546
+qwen3-coder-next self-reference 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+qwen3-coder-next report-deduplication 1 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000
+qwen3-coder-next report-deduplication 2 fail {'independent': False, 'project_tests': True, 'in_scope': True} $0.000

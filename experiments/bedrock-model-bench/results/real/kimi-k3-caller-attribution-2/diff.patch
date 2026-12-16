@@ -1,0 +1,105 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..7977fc8 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -96,6 +96,7 @@ if TYPE_CHECKING:
+ 
+ from plan_tool import backend_runner
+ from plan_tool import model_specs
++from plan_tool import rate_limit_loop
+ from plan_tool.backend import (
+     provisional_backend_warning,
+     get_active_backend,
+@@ -953,20 +954,31 @@ def _effective_subprocess_timeout() -> Optional[float]:
+ _warned_no_sink = False
+ 
+ 
++# Modules whose frames are call machinery rather than the call site: this
++# module (``claude_invoke`` and its seams) plus the shared rate-limit /
++# transient retry loop it routes through. Compared as full module paths —
++# never basenames — so an unrelated application file that happens to share
++# one of these names still counts as the caller.
++_CALL_MACHINERY_FILES = frozenset({__file__, rate_limit_loop.__file__})
++
++
+ def _caller_outside_shell() -> str:
+-    """``file.py:lineno`` of the nearest frame outside this module.
++    """``file.py:lineno`` of the nearest frame outside the call machinery.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+-    is too weak (most unsinked callers never pass one). Only runs on the
+-    once-per-process warn path, so the stack walk costs nothing in steady
+-    state; best-effort, since a diagnostic must never perturb the call.
++    is too weak (most unsinked callers never pass one). A retry-wrapped call
++    routes through ``rate_limit_loop.py``, whose frame sits between this
++    module and the caller at emit time; skipping it is what keeps the
++    warning aimed at the code that asked for the call instead of the loop's
++    ``run_once`` line. Only runs on the once-per-process warn path, so the
++    stack walk costs nothing in steady state; best-effort, since a
++    diagnostic must never perturb the call.
+     """
+     try:
+         import traceback
+ 
+-        here = __file__
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
++            if frame.filename not in _CALL_MACHINERY_FILES:
+                 return f"{Path(frame.filename).name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..1ae82d2 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,50 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_retry_wrapped_call_names_its_caller(
++        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """A call routed through the rate-limit retry loop names the code
++        that asked for the call, not the loop's ``run_once`` frame.
++
++        Drives the real ``claude_invoke`` → ``run_with_rate_limit_recovery``
++        → ``_run_once_seam`` path (only the subprocess is faked), so the
++        leaf's frame genuinely sits between ``shell.py`` and this test on
++        the stack at emit time — the stack shape that used to report
++        ``rate_limit_loop.py`` instead of the call site.
++        """
++        monkeypatch.setattr(shell.shutil, "which", lambda _n: "/usr/bin/claude")
++        monkeypatch.setattr(
++            backend_runner.subprocess,
++            "Popen",
++            _fake_popen_factory(stdout="ok", returncode=0),
++        )
++        rc, out = shell.claude_invoke("hello")
++        assert (rc, out) == (0, "ok")
++        err = capsys.readouterr().err
++        assert "no run-log sink installed" in err
++        assert "test_shell.py:" in err
++        assert "rate_limit_loop.py" not in err
++
++    def test_caller_lookup_keeps_same_basename_app_frame(
++        self, monkeypatch: pytest.MonkeyPatch
++    ) -> None:
++        """An unrelated application file that shares a machinery basename is
++        still named as the caller — the skip list matches full module
++        paths, never basenames."""
++        import traceback
++
++        other_tree = Path(shell.__file__).parent.parent / "other_app"
++        fake_stack = [
++            traceback.FrameSummary(str(other_tree / "shell.py"), 11, "main"),
++            traceback.FrameSummary(
++                str(other_tree / "rate_limit_loop.py"), 22, "drive"
++            ),
++            traceback.FrameSummary(shell.__file__, 33, "_caller_outside_shell"),
++        ]
++        monkeypatch.setattr(traceback, "extract_stack", lambda: fake_stack)
++        assert shell._caller_outside_shell() == "rate_limit_loop.py:22"
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

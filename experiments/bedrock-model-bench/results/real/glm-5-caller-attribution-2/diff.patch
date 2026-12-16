@@ -1,0 +1,90 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..296b30e 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -954,20 +954,28 @@ _warned_no_sink = False
+ 
+ 
+ def _caller_outside_shell() -> str:
+-    """``file.py:lineno`` of the nearest frame outside this module.
++    """``file.py:lineno`` of the nearest frame outside this module and
++    ``rate_limit_loop.py``.
+ 
+     Names the actual call site in the unsinked-call warning — ``phase`` alone
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    Skips ``rate_limit_loop.py`` because calls routed through the shared
++    retry loop would name that frame instead of the caller that initiated
++    the request.
+     """
+     try:
+         import traceback
+ 
+-        here = __file__
++        # Skip both shell.py and rate_limit_loop.py to name the actual caller
++        # when routed through the shared retry loop.
++        skip_names = {"shell.py", "rate_limit_loop.py"}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            name = Path(frame.filename).name
++            if name not in skip_names:
++                return f"{name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..135c0b5 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,48 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(
++        self, monkeypatch: pytest.MonkeyPatch
++    ) -> None:
++        """A call routed through rate_limit_loop.py names its caller, not the loop.
++
++        The unsinked-call warning exists to help developers locate gaps in
++        run-log coverage. A call through the shared retry loop that named
++        rate_limit_loop.py:145 (phase='claude_invoke') would not identify
++        which caller was unsinked — every batch invocation shows that frame.
++        """
++        import traceback
++
++        # Build a synthetic stack that includes rate_limit_loop.py between
++        # shell.py and this test. The helper walks the stack from deepest to
++        # most recent, so we need shell.py deepest, rate_limit_loop.py in the
++        # middle, and this test on top.
++        here = __file__
++        shell_path = str(Path(shell.__file__))
++        rate_limit_loop_path = str(
++            Path(shell_path).parent / "rate_limit_loop.py"
++        )
++
++        # Simulate: test_shell.py called rate_limit_loop.py which called shell.py
++        fake_stack = [
++            traceback.FrameSummary(shell_path, 1, "shell_func"),  # deepest
++            traceback.FrameSummary(rate_limit_loop_path, 145, "run_with_rate_limit_recovery"),
++            traceback.FrameSummary(here, 123, "test_caller_lookup_skips_rate_limit_loop_frame"),
++            traceback.FrameSummary(here, 456, "some_other_frame_in_test"),  # closest to top
++        ]
++
++        def fake_extract_stack():
++            return fake_stack
++
++        monkeypatch.setattr(traceback, "extract_stack", fake_extract_stack)
++
++        # Should skip both shell.py and rate_limit_loop.py, landing on test_shell.py
++        result = shell._caller_outside_shell()
++        # Should name the test file, NOT rate_limit_loop.py
++        assert result.startswith("test_shell.py:"), (
++            f"expected test_shell.py frame, got {result}"
++        )
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

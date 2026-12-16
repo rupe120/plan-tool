@@ -1,0 +1,17 @@
+step 1: Widen the skip set in `_caller_outside_shell` so the stack walk skips `rate_limit…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · 120s elapsed
+        step 1 · 135s elapsed
+        step 1 · done in 135s (1.1 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_shell.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 4.9s
+step 1 done. No next runnable step.
+sweep complete: 1 step(s) advanced. No further runnable steps.

@@ -1,0 +1,1 @@
+Added the CLI’s real `root` primary command to `SUPPORTED_COMMAND_KEYS` via `UNLISTED_PRIMARY_COMMANDS` and updated the step’s set-expectation tests; `tests/test_backend_config.py` now passes all 105 tests.

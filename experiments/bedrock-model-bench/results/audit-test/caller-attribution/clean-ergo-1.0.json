@@ -1,0 +1,15 @@
+{
+ "task": "caller-attribution",
+ "variant": "clean",
+ "model": "ergo-1.0",
+ "exit": 0,
+ "findings": 4,
+ "high": 2,
+ "cost": 1.517,
+ "titles": [
+  "Step 1 (`Widen the skip set in _caller_outside_shell`) prescribes a fake `run_once` that calls `_emit_call_end` from `te",
+  "Step 1 (`Widen the skip set in _caller_outside_shell`) claims \"The comparison uses `Path(frame.filename).name` already, ",
+  "Step 1 (`Widen the skip set in _caller_outside_shell`) says \"using the existing `run_with_rate_limit_recovery` import\", ",
+  "Step 1's basename skip set does not reach the logical caller on the plan's motivating `create` path. `plan_tool/create.p"
+ ]
+}

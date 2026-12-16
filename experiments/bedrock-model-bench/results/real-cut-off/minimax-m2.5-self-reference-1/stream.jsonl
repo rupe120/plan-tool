@@ -1,0 +1,1 @@
+{"type": "result", "result": "error: budget cap $40.0 reached", "usage": {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}, "total_cost_usd": 0.0, "is_error": true}

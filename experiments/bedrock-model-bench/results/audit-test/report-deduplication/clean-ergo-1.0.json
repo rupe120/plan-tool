@@ -1,0 +1,16 @@
+{
+ "task": "report-deduplication",
+ "variant": "clean",
+ "model": "ergo-1.0",
+ "exit": 0,
+ "findings": 5,
+ "high": 2,
+ "cost": 1.235,
+ "titles": [
+  "Step 1's whole-block replacement removes findings that the top-level section does not contain. In `plan_tool/cli/complet",
+  "Step 3's first regression test cannot pass under the step 1-2 design: `plan_tool/completeness_report.py:build_report_md`",
+  "Step 2 gives two different owners for the second render. Its opening puts the call inside `_persist_and_present_report`,",
+  "Step 1's unconditional pointer has no target when there are no conceptual-correctness findings. `plan_tool/completeness_",
+  "Steps 1-2 name the wrong unchanged surfaces. `plan_tool/cli/completeness_phases.py:_render_completeness_json` builds the"
+ ]
+}

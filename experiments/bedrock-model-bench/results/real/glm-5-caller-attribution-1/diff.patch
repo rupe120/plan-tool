@@ -1,0 +1,69 @@
+diff --git a/plan_tool/shell.py b/plan_tool/shell.py
+index e964338..5f93caa 100644
+--- a/plan_tool/shell.py
++++ b/plan_tool/shell.py
+@@ -960,14 +960,24 @@ def _caller_outside_shell() -> str:
+     is too weak (most unsinked callers never pass one). Only runs on the
+     once-per-process warn path, so the stack walk costs nothing in steady
+     state; best-effort, since a diagnostic must never perturb the call.
++
++    Skips frames in rate_limit_loop.py (and any other retry/transport layer)
++    so calls routed through that loop name their actual caller, not the loop.
+     """
+     try:
+         import traceback
+ 
+         here = __file__
++        # Basenames of modules that sit between shell.py and the actual caller.
++        # Calls routed through the rate-limit retry loop report the loop frame
++        # unless we skip it, and phase='claude_invoke' is too generic to locate.
++        # Using basenames preserves behavior for test files with the same basename
++        # as application files they test, without importing those modules.
++        skip_basenames = {"rate_limit_loop.py"}
+         for frame in reversed(traceback.extract_stack()[:-1]):
+-            if frame.filename != here:
+-                return f"{Path(frame.filename).name}:{frame.lineno}"
++            frame_name = Path(frame.filename).name
++            if frame.filename != here and frame_name not in skip_basenames:
++                return f"{frame_name}:{frame.lineno}"
+     except Exception:  # noqa: BLE001 — best-effort
+         pass
+     return "unknown"
+diff --git a/tests/test_shell.py b/tests/test_shell.py
+index 4acdd72..d0c93d1 100644
+--- a/tests/test_shell.py
++++ b/tests/test_shell.py
+@@ -725,6 +725,33 @@ class TestUnsinkedCallWarning:
+     def test_caller_lookup_returns_a_non_shell_frame(self) -> None:
+         assert shell._caller_outside_shell().startswith("test_shell.py:")
+ 
++    def test_caller_lookup_skips_rate_limit_loop_frame(
++        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
++    ) -> None:
++        """A call routed through rate_limit_loop names its caller, not the loop.
++
++        The warning promised to name "the actual call site" — a call whose
++        stack passes through rate_limit_loop.py should report the caller
++        above that loop (e.g. create.py), not rate_limit_loop.py:NNN.
++        """
++        monkeypatch.setattr(shell.shutil, "which", lambda _n: "/usr/bin/claude")
++        monkeypatch.setattr(
++            backend_runner.subprocess,
++            "Popen",
++            _fake_popen_factory(stdout="ok", returncode=0),
++        )
++
++        # Direct call through the real rate_limit_loop path
++        rc, out = shell.claude_invoke("hello")
++        assert (rc, out) == (0, "ok")
++
++        err = capsys.readouterr().err
++        # The warning should name this test file, not rate_limit_loop.py
++        assert "rate_limit_loop.py" not in err, (
++            f"warning named rate_limit_loop.py instead of caller: {err}"
++        )
++        assert "test_shell.py:" in err
++
+ 
+ # ---------- claude_invoke: failure recovery ----------
+ 

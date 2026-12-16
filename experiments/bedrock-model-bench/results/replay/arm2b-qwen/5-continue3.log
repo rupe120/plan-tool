@@ -1,0 +1,57 @@
+step 3: Thread the project `default_backend` and command-specific model into the backend/…
+        step 3 · 15s elapsed
+        step 3 · 30s elapsed
+        step 3 · 45s elapsed
+        step 3 · 60s elapsed
+        step 3 · 75s elapsed
+        step 3 · 90s elapsed
+        step 3 · 105s elapsed
+        step 3 · 120s elapsed
+        step 3 · 135s elapsed
+        step 3 · 150s elapsed
+        step 3 · 165s elapsed
+        step 3 · 180s elapsed
+        step 3 · 195s elapsed
+        step 3 · done in 202s (6.3 KB response)
+[test-authoring gate] passed: 2 test file(s) touched (tests/cli/test_app.py, tests/test_backend.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] FAILED in 20.4s (rc=1)
+command: uv run pytest tests/ -q -n auto
+tail:
+sent or null.
+    
+        Validates that ``default_backend`` is a non-empty string when present.
+        Raises :class:`BackendConfigError` for empty, whitespace-only, or
+        non-string non-null values.
+        """
+        mf = path or default_backends_config_path(repo_root)
+        if not mf.is_file():
+            return None
+    
+        try:
+            data = json.loads(mf.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+>           raise BackendConfigError(f"invalid JSON in {mf}: {exc}") from exc
+E           plan_tool.backend_config.BackendConfigError: invalid JSON in /private/tmp/mb-sandbox-f3574e9y/pytest-of-joshrusso/pytest-0/popen-gw4/test_malformed_backends_json_r0/.plan-tool/backends.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+
+plan_tool/backend_config.py:307: BackendConfigError
+=============================== warnings summary ===============================
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../../../Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: 11 warnings
+  /Users/joshrusso/.cache/bedrock-model-bench/lib/python3.14/site-packages/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: timeout_method
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/cli/test_package_surface.py::TestModelSelection::test_malformed_backends_json_returns_2
+1 failed, 867 passed, 22 warnings in 19.42s
+
+
+ERROR: step 3 not advanced. Fix the regression and re-run; after a hand fix is committed, `plan-tool run 2-project-model-selection --step 3 --accept` certifies it without a backend call.
+step 3 exited with code 1; sweep halted, plan not advanced. 0 step(s) completed before the failure.

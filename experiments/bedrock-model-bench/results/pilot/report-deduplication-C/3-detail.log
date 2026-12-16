@@ -1,0 +1,21 @@
+step 1: In `build_report_md`, when embedding the grouped report markdown under `## Full g…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · 75s elapsed
+        step 1 · 90s elapsed
+        step 1 · 105s elapsed
+        step 1 · 120s elapsed
+        step 1 · 135s elapsed
+        step 1 · done in 135s (11.9 KB response)
+
+────────────────────────────────────────────────────────────
+  plan-tool detail · report-deduplication
+  wrote 1 detail file(s):
+     1. docs/implementation-plans/plan-details/report-deduplication/01-build-report-md-when-embedding-grouped.md
+────────────────────────────────────────────────────────────
+
+Next steps:
+  plan-tool completeness-audit report-deduplication --iterate   # no current qualified audit result exists; run a fresh audit
+  plan-tool reconcile-plan report-deduplication                 # re-audit the new detail files against the current code
