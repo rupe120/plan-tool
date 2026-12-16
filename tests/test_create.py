@@ -26456,3 +26456,39 @@ class TestCreateGracefulStop:
         assert main(["create", "demo", "--reprocess"]) == 0
         assert request.read_text() == "pending"
         assert "Graceful stop request path" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"outcome":"single"}',
+        '```json\n{"outcome":"single"}\n```',
+        '  ```JSON\r\n{"outcome":"single"}\r\n```\n',
+        '```\n{"outcome":"single"}\n```',
+        '~~~json\n{"outcome":"single"}\n~~~',
+    ],
+)
+def test_direct_split_assessment_accepts_a_whole_reply_code_fence(raw):
+    assessment, error = create_module._parse_direct_split_assessment_json(
+        raw, total_lines=10
+    )
+    assert error is None
+    assert assessment == DirectSplitAssessment()
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        'Here it is:\n```json\n{"outcome":"single"}\n```',
+        '```json\n{"outcome":"single"}\n```\nDone.',
+        '```json\n{"outcome":"single"}',
+        '```python\n{"outcome":"single"}\n```',
+        '```json\n{"outcome":"single"}\n```\n```json\n{"outcome":"single"}\n```',
+    ],
+)
+def test_direct_split_assessment_rejects_anything_beyond_one_wrapper(raw):
+    assessment, error = create_module._parse_direct_split_assessment_json(
+        raw, total_lines=10
+    )
+    assert assessment is None
+    assert error.startswith("response body was not valid JSON")
