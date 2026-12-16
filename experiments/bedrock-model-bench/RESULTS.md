@@ -200,6 +200,29 @@ audit, so this differs from arm 2 in more than the detail model. Script: `replay
 The replay workspaces lived in macOS temporary storage and no longer exist. The logs and results under
 `results/replay/` remain, but further arms cannot reuse arm 1's plan.
 
+### Were the four shared misses knowable? (2026-12-16, no model runs)
+
+Each failed behavior compared with the seed (`2ab152336`) and the code before the feature (`d858703b1`).
+
+| Missed behavior | Knowable | Evidence |
+|---|---|---|
+| `null` `default_backend` is an error | stated | The seed says it "must be a non-empty string when present"; review replies show the replay plan said so too |
+| A project default does not force a preflight when `--model` selects Claude | implied | The seed keeps preflight behavior; the code comments that a model-only Claude selection stays lazy |
+| A configured model skips catalog discovery | inferred | The code fetches the catalog only when no model is supplied |
+| `Codex` or ` codex ` raises no `--model` hint | partly | Backend lookup ignores case and spaces, but the existing hint comparison does not |
+
+The hidden tests are a fair measure. For preflight, the review replies quote detail files prescribing
+`or project_default_backend is not None`, which forces the preflight even when `--model` overrides the project
+default, so that error was in the detail files and the audits passed it. "The plan sets the ceiling" above means
+the planning artifacts, detail included, not the seed.
+
+Candidate next test (not run): detail checks each piece of code it prescribes against the seed's "preserve" and
+validation rules, with a test case for each.
+
+Limits: one feature and one plan. The replay plan and code no longer exist, so this rests on the recorded failure
+descriptions and on quotes in `results/edge-review/`. For the `null` case it cannot be told whether detail or
+the builders dropped the rule.
+
 ## Qwen
 
 | Model | Real repairs passed | Screen |
