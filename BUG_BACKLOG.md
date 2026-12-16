@@ -718,31 +718,6 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** decision first.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** architect
 
-### `create` refuses a correct source-split answer when the model writes analysis before its JSON object
-
-- **Files:** `plan_tool/create.py` (`_parse_direct_split_assessment_json`, which calls
-  `json.loads(raw.strip())` on the whole reply, and `_render_direct_split_assessment_prompt`, whose
-  instruction is "Return exactly one JSON object and nothing else"), `tests/test_distill.py`
-  (`test_direct_split_assessment_accepts_only_single_or_valid_shared_split`, which pins only
-  well-formed input).
-- **Symptom:** confirmed by calling the parser directly. `'{"outcome":"single"}'` parses; `'The document is
-  cohesive.\n\n{"outcome":"single"}'` returns `response body was not valid JSON: Expecting value: line 1
-  column 1 (char 0)`, and `create` then stops with `no plan was written`. Observed twice with Claude
-  Sonnet 4.6 on a file-backed seed, run through a Bedrock-based backend outside Claude Code: the reply was a
-  paragraph of analysis ending in the correct `{"outcome":"single"}`, so a right answer was refused. Claude Opus
-  4.6 on the same seed returned bare JSON. Whether Sonnet does this under the `claude` backend is untested.
-- **Fix:** accept a reply whose decision object is marked structurally, not by position: either the whole reply is
-  one JSON object, or the reply contains exactly one fenced `json` block holding the object (the prompt then
-  asks for that fence). A reply with zero or more than one candidate stays refused with the existing
-  message. Deliberately not: taking the last `{...}` in the reply, because prose can quote an example object
-  after the real one; and not loosening the `single` and `split` shape checks.
-- **Approach:** `direct`. Find the fence with the existing line-based scanner `plan_tool/review.py:fenced_spans`, not a new
-  regex.
-- **Verification:** unit tests in `tests/test_distill.py` for bare JSON, a fenced block after prose, prose that quotes
-  an example object beside a fenced real one, two fenced blocks, a fence with no object, and an unclosed fence;
-  the prose-then-bare-JSON case stays refused with the current message.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced
-
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step

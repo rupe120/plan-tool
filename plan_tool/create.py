@@ -5047,8 +5047,37 @@ def _render_distill_prompt(
     )
 
 
-def _render_direct_split_assessment_prompt(source_text: str) -> str:
-    """Render the direct route's decision-only raw-source prompt."""
+def _render_direct_split_assessment_prompt(
+    source_text: str,
+    *,
+    repair_error: Optional[str] = None,
+    prior_response: Optional[str] = None,
+) -> str:
+    """Render the direct route's decision-only raw-source prompt.
+
+    Passing both ``repair_error`` and ``prior_response`` appends the retry block.
+    """
+    if (repair_error is None) != (prior_response is None):
+        raise ValueError(
+            "repair_error and prior_response must both be set or both be None"
+        )
+    repair_block = ""
+    if repair_error is not None and prior_response is not None:
+        # Longer than any backtick run in the reply, so it cannot close early.
+        runs = [len(run) for run in re.findall(r"`+", prior_response)]
+        fence = "`" * max([3, *(length + 1 for length in runs)])
+        repair_block = (
+            "\n## Repair retry\n\n"
+            "Your prior response failed validation:\n\n"
+            f"    {repair_error}\n\n"
+            "Prior response:\n\n"
+            f"{fence}\n"
+            f"{prior_response.strip()}\n"
+            f"{fence}\n\n"
+            "Respond again with exactly one JSON object and no other text. "
+            "Keep your single-or-split decision; correct only what failed "
+            "validation. This is the last retry.\n"
+        )
     return (
         "Assess whether this file-backed plan source is one cohesive plan or "
         "must be split into multiple independent plans. Preserve the source; "
@@ -5064,6 +5093,7 @@ def _render_direct_split_assessment_prompt(source_text: str) -> str:
         "```markdown\n"
         f"{source_text.rstrip()}\n"
         "```\n"
+        f"{repair_block}"
     )
 
 
@@ -5124,7 +5154,7 @@ def assess_direct_source_split_from_claude(
     input_fn: Optional[InputFn] = None,
     run_logger: Optional[RunLoggerLike] = None,
 ) -> DirectSplitAssessment:
-    """Make one fail-closed single-versus-split decision for raw source text."""
+    """Make a fail-closed single-versus-split decision, with one repair retry."""
     if reporter is None:
         reporter = StderrReporter(run_log=run_logger)
     prompt = _render_direct_split_assessment_prompt(source_text)
@@ -5199,8 +5229,9 @@ def assess_direct_source_split_from_claude(
             if run_logger is not None:
                 run_logger.uninstall_call_end_sink()
         elapsed = time.monotonic() - started
+    total_lines = len(source_text.splitlines())
     assessment, error = _parse_direct_split_assessment_json(
-        raw, total_lines=len(source_text.splitlines())
+        raw, total_lines=total_lines
     )
     if assessment is None:
         if cached is not None and ckpt_path is not None:
@@ -5209,14 +5240,56 @@ def assess_direct_source_split_from_claude(
                 run_logger.checkpoint_discard(
                     _DIRECT_ASSESSMENT_CHECKPOINT_NAME, "invalid"
                 )
-        handle.fail(elapsed, f"direct source split assessment failed: {error}")
-        if run_logger is not None:
+            cached = None
+        elif run_logger is not None:
             run_logger.attempt_failed(
                 phase="assess_direct_source_split", attempt=1, failure_kind="parse"
             )
+        tool(f"direct source split assessment failed ({error}); retrying once")
+        repair_prompt = _render_direct_split_assessment_prompt(
+            source_text, repair_error=error, prior_response=raw
+        )
+        if run_logger is not None:
+            run_logger.claude_call_start(
+                phase="assess_direct_source_split",
+                attempt=2,
+                prompt_bytes=len(repair_prompt.encode("utf-8")),
+                prompt_sha256=hash_prompt(repair_prompt),
+            )
+            run_logger.install_call_end_sink(
+                phase="assess_direct_source_split", attempt=2
+            )
+        try:
+            retry_start = time.monotonic()
+            raw = _invoke_or_fail(
+                lambda: invoker(repair_prompt),
+                handle=handle,
+                run_logger=run_logger,
+                phase="assess_direct_source_split",
+                attempt=2,
+                start=retry_start,
+                base_elapsed=elapsed,
+            )
+            elapsed += time.monotonic() - retry_start
+        finally:
+            if run_logger is not None:
+                run_logger.uninstall_call_end_sink()
+        assessment, error = _parse_direct_split_assessment_json(
+            raw, total_lines=total_lines
+        )
+
+    if assessment is None:
+        handle.fail(
+            elapsed,
+            f"direct source split assessment failed after one repair retry: {error}",
+        )
+        if run_logger is not None:
+            run_logger.attempt_failed(
+                phase="assess_direct_source_split", attempt=2, failure_kind="parse"
+            )
         raise CreateError(
-            "direct source split assessment is invalid; no plan was written: "
-            f"{error}"
+            "direct source split assessment is invalid after one repair retry; "
+            f"no plan was written: {error}"
         )
     if ckpt_path is not None and input_hash is not None and cached is None:
         try:
