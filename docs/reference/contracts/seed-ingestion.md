@@ -31,7 +31,8 @@ shows the operator flow; it does not duplicate this table.
    step-reader rule.
 5. A direct-ready source receives a raw-source split assessment. Its
    single-plan result selects `direct`; a multi-plan result selects `split`;
-   an invalid assessment selects `refused`. Invalid direct assessment never
+   an invalid assessment gets one repair call, and a second invalid reply
+   selects `refused`. Invalid direct assessment never
    publishes raw text, enters preparation, or creates another public route.
 6. Every non-direct file-backed source enters one preparation decision. It
    ends as `normalized`, `split`, or `refused`; bounded parser repair is an
