@@ -272,6 +272,12 @@ gets one repair call. A malformed cached preparation response is discarded and
 takes that same one repair call; its invalid repair returns `refused`. A direct
 assessment has no repair. Raw passthrough is not an outcome.
 
+> **Superseded 2026-12-16 (owner decision):** the direct assessment gets one
+> repair call, replacing this plan's no-repair rule. A correct `single` answer
+> preceded by analysis was refused twice (Claude Sonnet 4.6, Bedrock-based
+> backend outside Claude Code). Fail-closed behavior is unchanged. Current rule:
+> [seed-ingestion contract](../../reference/contracts/seed-ingestion.md).
+
 `direct` and `normalized` publish one plan. `split` is a successful, no-plan,
 no-manifest outcome and preserves the source for operator action. `refused` is
 a terminal post-preflight no-write input failure: it records the selected route
@@ -431,6 +437,7 @@ See the `steps:` block in the frontmatter.
   bounded and never exposes raw passthrough as a result. A malformed cached
   preparation response is discarded and receives the same one repair call as a
   malformed fresh response; a direct assessment never repairs.
+  (Superseded 2026-12-16: it gets one repair call; see the note above.)
 - Split stays an automatic, discoverable successful no-plan/no-manifest outcome,
   including for a source otherwise eligible for the direct route.
 - References remains the only universal source fallback and refuses before

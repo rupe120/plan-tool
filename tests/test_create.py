@@ -11302,7 +11302,7 @@ class TestFileBackedSourceIntake:
         assert not (tmp_path / "plans").exists()
         assert not (tmp_path / "manifest.json").exists()
 
-    def test_direct_invalid_assessment_fails_closed_after_one_call(
+    def test_direct_invalid_assessment_fails_closed_after_one_repair(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         raw_source = _direct_ready_file_source()
@@ -11324,7 +11324,7 @@ class TestFileBackedSourceIntake:
             claude_invoker=invalid_assessment,
         )
 
-        assert len(calls) == 1
+        assert len(calls) == 2
         assert result.plan_path is None
         assert result.file_backed_route is FileBackedSourceRoute.REFUSED
         assert result.refusal_reason is not None
