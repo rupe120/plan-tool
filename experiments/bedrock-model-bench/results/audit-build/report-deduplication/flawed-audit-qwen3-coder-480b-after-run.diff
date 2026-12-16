@@ -1,0 +1,340 @@
+diff --git a/plan_tool/cli/completeness_phases.py b/plan_tool/cli/completeness_phases.py
+index fd773d4..6ac2852 100644
+--- a/plan_tool/cli/completeness_phases.py
++++ b/plan_tool/cli/completeness_phases.py
+@@ -1653,6 +1653,8 @@ def write_pre_apply_audit_checkpoint(
+         is_pre_apply_checkpoint=True,
+         audit_input_snapshot=audit_input_snapshot,
+         audit_stage=audit_stage,
++        det=det,
++        audit_recs=list(audit_recs),
+     )
+ 
+ 
+@@ -4410,6 +4412,7 @@ def _render_grouped_report(
+     qualified_result=_QUALIFIED_RESULT_UNSET,
+     is_pre_apply_checkpoint: bool = False,
+     verdict=ABSENT_BLOCKING_VERDICT,
++    omit_correctness: bool = False,
+ ) -> str:
+     """Assemble the grouped Markdown report as a single string.
+ 
+@@ -4427,6 +4430,9 @@ def _render_grouped_report(
+     ``detail_bundle_fingerprint`` is the artifact→digest map the audit read;
+     at jira grade it is rendered as provenance, pinning exactly which bytes
+     every finding below was judged against.
++    ``omit_correctness`` replaces the embedded correctness group with a
++    pointer to the report's dedicated conceptual-correctness section, used
++    when the grouped report is embedded below that section.
+     """
+     jira_grade = detail_grade == GRADE_JIRA
+     _g: list[str] = []
+@@ -4518,22 +4524,27 @@ def _render_grouped_report(
+         restated = restated_property_or_none(rec)
+         if restated:
+             correctness_lines.append(f"  - {RESTATED_PROPERTY_LABEL}: {restated}")
+-    # Always render the Correctness group, even when empty, so a reader can
+-    # tell "the audit ran and found the concepts sound" apart from "the
+-    # correctness layer wasn't emitted" (report defect #3). check_plan_audit
+-    # now guarantees the layer is sampled; this guarantees it's reported.
+-    _p("### Correctness (run these first)")
+-    _p("")
+-    _p(
+-        "_Verified: file paths resolve, dependencies are coherent, and "
+-        "the plan's stated concepts are internally sound._"
+-    )
+-    _p("")
+-    if correctness_lines:
+-        for line in correctness_lines:
+-            _p(line)
++    # By default, always render the Correctness group, even when empty, so a
++    # reader can tell "the audit ran and found the concepts sound" apart from
++    # "the correctness layer wasn't emitted" (report defect #3).
++    # check_plan_audit now guarantees the layer is sampled; this guarantees
++    # it's reported. When embedded below the report's dedicated correctness
++    # section, ``omit_correctness`` replaces the group with a pointer.
++    if omit_correctness:
++        _p("_See **## Conceptual correctness — fix these first** above._")
+     else:
+-        _p("- _(none — paths resolve, deps coherent, concepts sound)_")
++        _p("### Correctness (run these first)")
++        _p("")
++        _p(
++            "_Verified: file paths resolve, dependencies are coherent, and "
++            "the plan's stated concepts are internally sound._"
++        )
++        _p("")
++        if correctness_lines:
++            for line in correctness_lines:
++                _p(line)
++        else:
++            _p("- _(none — paths resolve, deps coherent, concepts sound)_")
+     _p("")
+ 
+     if det.body_issues:
+@@ -4986,6 +4997,8 @@ def _persist_and_present_report(
+     audit_input_snapshot=None,
+     audit_stage: Optional[str] = None,
+     verdict=None,
++    det: Optional[_DeterministicReport] = None,
++    audit_recs=None,
+ ) -> Optional[Path]:
+     """Persist the full report (every mode) and either print it (audit-
+     only) or a concise summary (--iterate). ``verdict`` is the finalize
+@@ -5047,7 +5060,14 @@ def _persist_and_present_report(
+     fingerprint producers and ``check_concept_coverage`` read current disk,
+     not saved history, and the decision-telemetry writers record plan
+     structure and audit coverage — advisory tuning data no findings consumer
+-    reads back."""
++    reads back.
++
++    ``det`` lets the persisted copy re-render the caller's grouped report
++    with ``omit_correctness=True`` so the embedded section does not repeat
++    the dedicated correctness section above it. The caller's full
++    ``grouped_md`` remains the stdout/console source; ``det=None`` (the
++    finalize path) embeds it unchanged.
++    """
+     from plan_tool.cli.console import _print_next_steps
+     from plan_tool.completeness_report import (
+         build_report_md,
+@@ -5197,6 +5217,45 @@ def _persist_and_present_report(
+                         plan_mass_first_detail_bytes = first_mass.get(
+                             "detail_bundle_bytes"
+                         )
++            # ``build_report_md`` renders the dedicated correctness section above
++            # the embedded grouped report, so the embedded copy must omit
++            # its own correctness group to avoid duplicating it. The
++            # caller's full ``grouped_md`` remains the stdout/console
++            # source. ``det is None`` marks callers that did not thread the
++            # render inputs (the finalize path); keep their exact output.
++            if det is None:
++                grouped_md_no_correctness = grouped_md
++            else:
++                grouped_md_no_correctness = _render_grouped_report(
++                    plan, args, det,
++                    correctness_recs=correctness_recs,
++                    conceptual_recs=conceptual_recs,
++                    audit_recs=(
++                        audit_recs
++                        if audit_recs is not None
++                        else outcome.audit_recs
++                    ),
++                    iterate_enabled=iterate_enabled,
++                    bundle_status=bundle_status,
++                    budget=audit_coverage,
++                    detail_grade=detail_grade,
++                    audit_shape_advisory_display=audit_shape_advisory_display,
++                    resumed_from_sampler_checkpoint=(
++                        outcome.resumed_from_sampler_checkpoint
++                    ),
++                    # ``None`` is the outcome's "no qualified result" value;
++                    # the renderer's sentinel is what the outer call used when
++                    # it omitted this argument (the pre-apply checkpoint), so
++                    # keep the embedded copy identical apart from correctness.
++                    qualified_result=(
++                        _QUALIFIED_RESULT_UNSET
++                        if outcome.qualified_result is None
++                        else outcome.qualified_result
++                    ),
++                    is_pre_apply_checkpoint=is_pre_apply_checkpoint,
++                    verdict=verdict,
++                    omit_correctness=True,
++                )
+             report_md = build_report_md(
+                 plan_title=plan.title,
+                 plan_name=args.name,
+@@ -5207,7 +5266,7 @@ def _persist_and_present_report(
+                 deferred=deferred_recs,
+                 advisory_conceptual=advisory_conceptual,
+                 open_findings=open_findings,
+-                grouped_report_md=grouped_md,
++                grouped_report_md=grouped_md_no_correctness,
+                 correctness=correctness_recs,
+                 smells=list(smell_recs),
+                 plan=plan,
+diff --git a/tests/cli/test_completeness_cmd.py b/tests/cli/test_completeness_cmd.py
+index 651efc5..b1b448b 100644
+--- a/tests/cli/test_completeness_cmd.py
++++ b/tests/cli/test_completeness_cmd.py
+@@ -5166,6 +5166,117 @@ class TestPersistAndPresentReport:
+         assert report_path.is_file()
+         assert "Completeness report saved to" in capsys.readouterr().out
+ 
++    def test_persisted_report_omits_correctness_heading_in_embedded_section(
++        self, tmp_repo, capsys
++    ) -> None:
++        """The embedded grouped copy drops its own correctness group because
++        ``build_report_md`` renders the dedicated correctness section above it."""
++        path = tmp_repo.plans_dir / "1-demo.md"
++        path.write_text(_sectioned_plan_text(_CLEAN_STEPS), encoding="utf-8")
++        corr = _rec("high", source="plan-correctness", title="corr")
++        plan = SimpleNamespace(title="Demo Plan", steps=[])
++        args = SimpleNamespace(name="1-demo")
++        grouped_md = _render_grouped_report(
++            plan, args, _empty_det(),
++            correctness_recs=[corr],
++            conceptual_recs=[],
++            audit_recs=[corr],
++            iterate_enabled=False,
++        )
++        assert "### Correctness (run these first)" in grouped_md
++
++        report_path = _persist_and_present_report(
++            plan,
++            path,
++            args,
++            SimpleNamespace(repo_root=tmp_repo.root),
++            iterate_enabled=False,
++            outcome=_IterateOutcome(),
++            correctness_recs=[corr],
++            conceptual_recs=[],
++            grouped_md=grouped_md,
++            det=_empty_det(),
++            audit_recs=[corr],
++        )
++
++        assert report_path is not None
++        embedded = report_path.read_text(encoding="utf-8").split(
++            "## Full grouped report", 1
++        )[1]
++        assert "### Correctness (run these first)" not in embedded
++        assert (
++            "_See **## Conceptual correctness — fix these first** above._"
++            in embedded
++        )
++
++    def test_stdout_grouped_report_still_contains_correctness_when_det_provided(
++        self, tmp_repo, capsys
++    ) -> None:
++        """The deduplicated variant is for the persisted file only; the
++        audit-only stdout print keeps the caller's full ``grouped_md``."""
++        path = tmp_repo.plans_dir / "1-demo.md"
++        path.write_text(_sectioned_plan_text(_CLEAN_STEPS), encoding="utf-8")
++        corr = _rec("high", source="plan-correctness", title="corr")
++        plan = SimpleNamespace(title="Demo Plan", steps=[])
++        args = SimpleNamespace(name="1-demo")
++        grouped_md = _render_grouped_report(
++            plan, args, _empty_det(),
++            correctness_recs=[corr],
++            conceptual_recs=[],
++            audit_recs=[corr],
++            iterate_enabled=False,
++        )
++
++        _persist_and_present_report(
++            plan,
++            path,
++            args,
++            SimpleNamespace(repo_root=tmp_repo.root),
++            iterate_enabled=False,
++            outcome=_IterateOutcome(),
++            correctness_recs=[corr],
++            conceptual_recs=[],
++            grouped_md=grouped_md,
++            det=_empty_det(),
++            audit_recs=[corr],
++        )
++
++        # Console rendering strips markdown heading markers, so the text
++        # assertion is on the heading's words, not its ``###`` prefix.
++        assert "Correctness (run these first)" in capsys.readouterr().out
++
++    def test_persisted_report_fallback_when_det_absent(
++        self, tmp_repo, capsys
++    ) -> None:
++        """Callers that do not thread ``det`` keep embedding the exact
++        ``grouped_md`` they passed (the finalize path's behavior)."""
++        path = tmp_repo.plans_dir / "1-demo.md"
++        path.write_text(_sectioned_plan_text(_CLEAN_STEPS), encoding="utf-8")
++        grouped_md = (
++            "## Plan completeness: Demo\n\n"
++            "### Correctness (run these first)\n\n"
++            "- HIGH: corr\n"
++        )
++
++        report_path = _persist_and_present_report(
++            SimpleNamespace(title="Demo Plan", steps=[]),
++            path,
++            SimpleNamespace(name="1-demo"),
++            SimpleNamespace(repo_root=tmp_repo.root),
++            iterate_enabled=False,
++            outcome=_IterateOutcome(),
++            correctness_recs=[],
++            conceptual_recs=[],
++            grouped_md=grouped_md,
++        )
++
++        assert report_path is not None
++        embedded = report_path.read_text(encoding="utf-8").split(
++            "## Full grouped report\n\n", 1
++        )[1]
++        assert embedded == grouped_md.rstrip("\n") + "\n"
++        assert "### Correctness (run these first)" in embedded
++
+     def test_plan_quota_markdown_report_omits_final_reusable_sidecar(
+         self, tmp_repo, capsys
+     ) -> None:
+diff --git a/tests/test_completeness_report.py b/tests/test_completeness_report.py
+index 1eb397d..f85c1a8 100644
+--- a/tests/test_completeness_report.py
++++ b/tests/test_completeness_report.py
+@@ -337,6 +337,59 @@ def test_grouped_report_indents_a_multiline_conceptual_body() -> None:
+     assert lines[fence] == "  ```text"
+ 
+ 
++def _render_grouped_for_omit_correctness(**overrides) -> str:
++    det = _DeterministicReport(None, [], [], [], [], [], [])
++    kwargs = dict(
++        correctness_recs=[],
++        conceptual_recs=[],
++        audit_recs=[],
++        iterate_enabled=False,
++    )
++    kwargs.update(overrides)
++    return _render_grouped_report(
++        SimpleNamespace(title="Demo"),
++        SimpleNamespace(name="demo"),
++        det,
++        **kwargs,
++    )
++
++
++def test_omit_correctness_default_keeps_heading() -> None:
++    out = _render_grouped_for_omit_correctness()
++
++    assert "### Correctness (run these first)" in out
++
++
++def test_omit_correctness_true_removes_heading_and_blurb() -> None:
++    out = _render_grouped_for_omit_correctness(omit_correctness=True)
++
++    assert "### Correctness (run these first)" not in out
++    assert "_Verified: file paths resolve" not in out
++    assert "_See **## Conceptual correctness — fix these first** above._" in out
++
++
++def test_omit_correctness_true_removes_findings_and_placeholder() -> None:
++    rec = _rec("corr", "plan-correctness", anchor="corr-anchor")
++
++    out = _render_grouped_for_omit_correctness(
++        correctness_recs=[rec], omit_correctness=True
++    )
++
++    assert "body corr" not in out
++    assert "none — paths resolve, deps coherent, concepts sound" not in out
++    assert "_See **## Conceptual correctness — fix these first** above._" in out
++
++
++def test_omit_correctness_true_does_not_remove_other_sections() -> None:
++    rec = _rec("concept", "plan-completeness", anchor="concept-anchor")
++
++    out = _render_grouped_for_omit_correctness(
++        conceptual_recs=[rec], omit_correctness=True
++    )
++
++    assert "### Conceptual completeness" in out
++
++
+ # ---------- build_report_md ----------
+ 
+ def test_report_renders_qualified_result_and_routes_unqualified_to_audit() -> None:

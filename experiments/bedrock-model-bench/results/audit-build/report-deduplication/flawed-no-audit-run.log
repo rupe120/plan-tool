@@ -1,0 +1,40 @@
+step 1: Add an `omit_correctness` keyword-only parameter (default `False`) to `_render_gr…
+        step 1 · 15s elapsed
+        step 1 · 30s elapsed
+        step 1 · 45s elapsed
+        step 1 · 60s elapsed
+        step 1 · done in 69s (1.3 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_completeness_report.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 3.0s
+step 2: In `plan_tool/cli/completeness_phases.py:_persist_and_present_report`, call `_ren…
+        step 2 · 15s elapsed
+        step 2 · 30s elapsed
+        step 2 · 45s elapsed
+        step 2 · 60s elapsed
+        step 2 · 75s elapsed
+        step 2 · 90s elapsed
+        step 2 · 105s elapsed
+        step 2 · 120s elapsed
+        step 2 · 135s elapsed
+        step 2 · done in 149s (1.7 KB response)
+[test-authoring gate] passed: 2 test file(s) touched (tests/cli/test_completeness_cmd.py, tests/test_completeness_report.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 3.5s
+step 3: Add a regression test to `tests/test_completeness_report.py` that calls `build_re…
+        step 3 · 15s elapsed
+        step 3 · 30s elapsed
+        step 3 · 45s elapsed
+        step 3 · 60s elapsed
+        step 3 · 75s elapsed
+        step 3 · done in 79s (1.4 KB response)
+[test-authoring gate] passed: 1 test file(s) touched (tests/test_completeness_report.py)
+
+[test gate] running: uv run pytest tests/ -q -n auto
+[test gate] passed in 3.2s
+step 1 done. Advanced to step 2.
+step 2 done. Advanced to step 3.
+step 3 done. No next runnable step.
+sweep complete: 3 step(s) advanced. No further runnable steps.
