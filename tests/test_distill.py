@@ -13,6 +13,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 from typing import Callable, Optional
 
 import pytest
@@ -593,7 +594,7 @@ class TestProposeDistilledSeed:
     ) -> None:
         """A correct decision wrapped in prose costs one retry, not the run."""
         repo, out_dir, _ = _repo(tmp_path)
-        rejected = 'The source is cohesive.\n\n{"outcome":"single"}'
+        rejected = 'The source is cohesive.\n\n```json\n{"outcome":"single"}\n```'
         replies = [rejected, '{"outcome":"single"}']
         prompts: list[str] = []
 
@@ -601,12 +602,20 @@ class TestProposeDistilledSeed:
             prompts.append(sent)
             return replies[len(prompts) - 1]
 
+        failed: list[int] = []
+        run_logger = MagicMock()
+        run_logger.attempt_failed.side_effect = lambda **kw: failed.append(kw["attempt"])
+
         result = assess_direct_source_split_from_claude(
-            "seed", invoke, slug="demo", output_dir=out_dir, repo_root=repo
+            "seed", invoke, slug="demo", output_dir=out_dir, repo_root=repo,
+            run_logger=run_logger,
         )
 
         assert result.is_single
         assert len(prompts) == 2
+        assert failed == [1]
+        assert f"````\n{rejected}\n````" in prompts[1]
+        assert "Keep your single-or-split decision" in prompts[1]
         assert "## Repair retry" not in prompts[0]
         assert rejected in prompts[1] and "not valid JSON" in prompts[1]
 

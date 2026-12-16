@@ -1828,7 +1828,8 @@ placement requirement.
   scope contract as well. `create` assesses the raw source. A valid
   single-plan result publishes directly and can import valid strict
   `## Steps` or use a step proposal. A split proposes carving the source.
-  An invalid assessment refuses the source.
+  An invalid assessment gets one repair call; a second invalid reply refuses
+  the source.
 - **Use preparation for an otherwise valid seed with an incomplete canonical
   body.** A missing, duplicate, empty, or placeholder canonical section
   selects visible preparation. A Testing section containing only a fenced
