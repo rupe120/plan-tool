@@ -5063,16 +5063,20 @@ def _render_direct_split_assessment_prompt(
         )
     repair_block = ""
     if repair_error is not None and prior_response is not None:
+        # Longer than any backtick run in the reply, so it cannot close early.
+        runs = [len(run) for run in re.findall(r"`+", prior_response)]
+        fence = "`" * max([3, *(length + 1 for length in runs)])
         repair_block = (
             "\n## Repair retry\n\n"
             "Your prior response failed validation:\n\n"
             f"    {repair_error}\n\n"
             "Prior response:\n\n"
-            "```\n"
+            f"{fence}\n"
             f"{prior_response.strip()}\n"
-            "```\n\n"
+            f"{fence}\n\n"
             "Respond again with exactly one JSON object and no other text. "
-            "This is the last retry.\n"
+            "Keep your single-or-split decision; correct only what failed "
+            "validation. This is the last retry.\n"
         )
     return (
         "Assess whether this file-backed plan source is one cohesive plan or "
@@ -5221,6 +5225,10 @@ def assess_direct_source_split_from_claude(
                     _DIRECT_ASSESSMENT_CHECKPOINT_NAME, "invalid"
                 )
             cached = None
+        elif run_logger is not None:
+            run_logger.attempt_failed(
+                phase="assess_direct_source_split", attempt=1, failure_kind="parse"
+            )
         tool(f"direct source split assessment failed ({error}); retrying once")
         repair_prompt = _render_direct_split_assessment_prompt(
             source_text, repair_error=error, prior_response=raw
