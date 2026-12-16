@@ -12,18 +12,19 @@ fixtures under `tests/fixtures/cursor/` are what the backend tests parse.
 
 ---
 
-## STATUS: CAPTURED — probed against the real binary 2026-06-23
+## STATUS: CAPTURED — probed against the real binary 2026-12-16
 
-- **agent --version:** `2026.06.24-00-45-58-9f61de7`
-- **Capture date:** `2026-06-23`
-- **Scratch-dir OS:** macOS (darwin 25.5.0)
+- **agent --version:** `2026.08.11-e8db854`
+- **Capture date:** `2026-12-16`
+- **Scratch-dir OS:** macOS (darwin 27.2.0)
+- **Previous pin:** agent `2026.06.24-00-45-58-9f61de7`, captured 2026-06-23
 
 Fixtures:
 
 | File | Contents |
 | --- | --- |
-| `tests/fixtures/cursor/agent-result-envelope.jsonl` | Simple reply + terminal `result` |
-| `tests/fixtures/cursor/agent-command-execution.jsonl` | Shell tool call + final `result` |
+| `tests/fixtures/cursor/agent-result-envelope.jsonl` | Simple reply, `thinking` deltas, terminal `result` |
+| `tests/fixtures/cursor/agent-command-execution.jsonl` | Shell tool call, `thinking` deltas, final `result` |
 
 ---
 
@@ -59,9 +60,16 @@ as codex batch normalization).
 | --- | --- |
 | `type: system` | passthrough `kind=system` |
 | `type: user` / `assistant` → `message.content[]` | `assistant_text` / embedded `tool_use` / `tool_result` (claude-shaped blocks) |
+| `type: thinking`, `subtype: delta` | passthrough `kind=thinking`. `text` is activity only and is excluded from the answer |
+| `type: thinking`, `subtype: completed` | passthrough `kind=thinking`. This line carries no `text` |
 | `type: tool_call`, `subtype: started` | `tool_use` — `shellToolCall.args.command` → `("command", …)`; path-like args → `("edit", …)` |
 | `type: tool_call`, `subtype: completed` | `tool_result` |
 | `type: result` | terminal `result` + stats |
+
+A `thinking` delta keeps the silence watchdog alive during reasoning. The
+terminal `result` string is the text a caller receives. Claude `thinking`
+content blocks and Codex `reasoning` items follow the same exclusion: the
+reasoning text stays out of the answer.
 
 ### Terminal `result` envelope
 
@@ -74,9 +82,9 @@ as codex batch normalization).
   "request_id": "<per-request id>",
   "session_id": "<session id>",
   "usage": {
-    "inputTokens": 48299,
-    "outputTokens": 40,
-    "cacheReadTokens": 1152,
+    "inputTokens": 53082,
+    "outputTokens": 36,
+    "cacheReadTokens": 4352,
     "cacheWriteTokens": 0
   }
 }
@@ -99,10 +107,11 @@ as codex batch normalization).
 
 Auth failures observed on **stderr** with no JSONL (exit non-zero):
 
-- `Authentication required. Please run 'agent login' first, or set CURSOR_API_KEY environment variable.`
+- `Authentication required. Please run 'cursor agent login' first, or set CURSOR_API_KEY environment variable.`
 - `Warning: The provided API key is invalid.` (when `CURSOR_API_KEY` is wrong)
 
-Credentials: `agent login` (interactive) or `CURSOR_API_KEY` env var.
+Credentials: `agent login` (interactive; the binary's own message names this
+`cursor agent login`) or `CURSOR_API_KEY` env var.
 
 The confirmed Cursor monthly plan-quota shape requires all of these portions in
 the same failure output:
