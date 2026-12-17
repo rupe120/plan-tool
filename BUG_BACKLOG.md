@@ -718,6 +718,44 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** decision first.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** architect
 
+### `claude_call_end` reports only the last turn's cache tokens, so multi-turn calls are undercounted several times over
+
+- **Files:** `plan_tool/backend.py` (the `result` branch of the stream-line parser that builds `ClaudeRunStats`),
+  `plan_tool/shell.py` (where the stats become the `claude_call_end` event), `plan_tool/run_log.py` (the event's
+  token fields), and their focused parser and run-log tests.
+- **Symptom:** `tokens_input`, `tokens_output`, `cache_creation_tokens` and `cache_read_tokens` on `claude_call_end`
+  are copied from the stream's closing `result.usage`. For a call with many model turns that object carries the last
+  turn's cache figures, not the call's total. Measured over one `create` (3 calls, 64 model turns): the longest
+  call logged 933,743 cache-read tokens, while its saved stream shows 4,469,039 summed over its 62 assistant
+  messages. Across the run the log showed 952,676 cache-read and 93,523 cache-write tokens; Bedrock counted
+  4,487,972 and 189,134. Summing the stream's per-message usage (each message counted once) gives exactly
+  4,487,972 and 189,134. Anything that prices or totals these events understates a long call, here by about 4.7x
+  on cache reads.
+- **Fix:** total the per-message `usage` from the stream's `assistant` events, counting each message id once (a
+  message repeats across partial events), and report that total on the call-end event; keep the `result` figures
+  for the last-turn fields if a consumer needs them, under distinct names. Decide whether `cost_usd` (taken from
+  `total_cost_usd`) shares the problem by pricing the same call from the summed tokens; do not change it before
+  that comparison. Pin the behavior with a stream fixture of several turns that share message ids.
+- **Approach:** direct edit to the stream-line parser and call-end event, tested with a recorded multi-turn stream fixture; no prompt or schema change.
+- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
+  Evidence gate: whether the closing `result` also undercounts when Claude Code runs against the Anthropic API
+  rather than Bedrock. The measurement above is Bedrock only.
+- **Origin:** 2026-12-17 reconciliation of a `create` run against Bedrock's token counts.
+
+### `claude_call_end` output tokens are about half of what Bedrock bills for the same call
+
+- **Files:** same as the entry above.
+- **Symptom:** over the same run the call-end events sum to 8,297 output tokens and Bedrock counted 16,043. The
+  per-message output counts in the saved stream are partial (about 1 per message), so the stream cannot supply
+  the missing figure. The cause is not established; extended thinking output that the closing `result.usage` omits is
+  the first suspect.
+- **Fix:** establish where the extra output tokens come from (a call with thinking off against the same
+  comparison separates the hypotheses), then report the corrected figure or document the field as excluding it.
+- **Approach:** measure first (one call with thinking off, one on, each against Bedrock's count), then change the field or its documentation.
+- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
+  Sequenced after the entry above, which shares its files and its comparison method.
+- **Origin:** 2026-12-17, same run.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
