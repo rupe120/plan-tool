@@ -14,6 +14,7 @@ from plan_tool.detail_artifacts import (
 from plan_tool.renderer import (
     DetailGradeError,
     prompts_dir,
+    quote_rejected_reply,
     render_prompt,
 )
 
@@ -615,3 +616,20 @@ def test_run_prompt_keeps_step_text_after_description_round_trip(tmp_path):
 
     plan = parse_plan_text(render_plan_text(_plan(), ""))
     assert "Step two" in render_prompt(plan, plan.steps[1], repo_root=tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("reply", "fence"),
+    [
+        ("plain reply", "```"),
+        ("```json\n{}\n```", "````"),
+        ("````\ninner\n````", "`````"),
+    ],
+)
+def test_quote_rejected_reply_uses_a_fence_the_reply_cannot_close(
+    reply: str, fence: str
+) -> None:
+    quoted = quote_rejected_reply(reply)
+    assert quoted == f"{fence}\n{reply}\n{fence}"
+    assert quoted.splitlines()[0] == fence
+    assert quoted.splitlines()[-1] == fence
