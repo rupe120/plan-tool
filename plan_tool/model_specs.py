@@ -240,6 +240,8 @@ _MODEL_FAMILY_PREFIXES = {
     "agy": ("gemini",),
     "codex": ("gpt", "chatgpt", "codex", "o1", "o3", "o4"),
 }
+# Explicit names that stay synthesizable after they leave the family set.
+_EXPLICIT_PROVISIONAL_BACKEND_NAMES = frozenset({"gemini"})
 
 # Provider-qualified model ids use the same canonical backend set.
 _MODEL_BACKEND_ALIASES = {
@@ -278,6 +280,11 @@ def model_family_backend_names() -> frozenset[str]:
     return frozenset(_MODEL_FAMILY_PREFIXES)
 
 
+def known_backend_override_names() -> frozenset[str]:
+    """Return family and explicit provisional keys for backends.json."""
+    return model_family_backend_names() | _EXPLICIT_PROVISIONAL_BACKEND_NAMES
+
+
 def synthesize_model_family_backend(name: str) -> "CliBackend":
     """Resolve a case/whitespace-normalized model family to its real backend.
 
@@ -297,6 +304,23 @@ def synthesize_model_family_backend(name: str) -> "CliBackend":
         return resolve_backend(normalized)
     except ValueError:
         return synthesize_backend(normalized)
+
+
+def synthesize_fallback_backend(name: str) -> "CliBackend":
+    """Resolve a rate-limit fallback name to a family or explicit backend.
+
+    Family keys keep the registered-or-provisional family path. Explicit
+    ``gemini`` stays the provisional descriptor; other unknown names raise
+    so SWITCH can degrade to wait.
+    """
+    normalized = name.strip().lower()
+    if normalized in _MODEL_FAMILY_PREFIXES:
+        return synthesize_model_family_backend(normalized)
+    if normalized in _EXPLICIT_PROVISIONAL_BACKEND_NAMES:
+        from plan_tool.backend import synthesize_backend
+
+        return synthesize_backend(normalized)
+    raise ValueError(f"unknown fallback backend {name!r}")
 
 
 def provider_for_backend(name: str) -> str:

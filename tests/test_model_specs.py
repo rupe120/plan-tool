@@ -157,6 +157,25 @@ class TestProviderAndDefault:
         with pytest.raises(ValueError, match="unknown model-family backend"):
             ms.synthesize_model_family_backend("typo")
 
+    def test_synthesize_fallback_backend_keeps_explicit_gemini_provisional(
+        self,
+    ) -> None:
+        from plan_tool.backend import resolve_backend
+
+        resolved = ms.synthesize_fallback_backend("agy")
+        assert resolved == resolve_backend("agy")
+        gemini = ms.synthesize_fallback_backend("gemini")
+        assert gemini.name == "gemini"
+        assert gemini.binary == "gemini"
+        with pytest.raises(ValueError, match="unknown fallback backend"):
+            ms.synthesize_fallback_backend("typo")
+
+    def test_known_backend_override_names_include_explicit_gemini(self) -> None:
+        assert "gemini" in ms.known_backend_override_names()
+        assert ms.known_backend_override_names() == (
+            ms.model_family_backend_names() | frozenset({"gemini"})
+        )
+
     def test_synthesize_model_family_backend_resolves_registered_family_by_case(
         self,
     ) -> None:

@@ -9127,7 +9127,7 @@ def test_shell_invoker_switch_policy_synthesizes_model_family_backend(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A documented inferred backend remains a valid switch target."""
+    """Explicit gemini remains a valid provisional switch target."""
     from plan_tool import claude_errors, launcher
     from plan_tool.backend import (
         CLAUDE_BACKEND,

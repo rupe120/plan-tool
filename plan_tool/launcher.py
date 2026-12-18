@@ -540,14 +540,14 @@ def _select_rate_limit_backend(name: str) -> bool:
         scoped_selection = scoped_select_active_backend(
             name,
             repo_root=repo_root,
-            fallback_factory=model_specs.synthesize_model_family_backend,
-            known_override_names=model_specs.model_family_backend_names(),
+            fallback_factory=model_specs.synthesize_fallback_backend,
+            known_override_names=model_specs.known_backend_override_names(),
         )
         selection = scoped_selection.__enter__()
     except (BackendConfigError, ValueError) as exc:
         _notify_or_print(str(exc), kind="info")
         return False
-    known_names = set(registered_names()) | model_specs.model_family_backend_names()
+    known_names = set(registered_names()) | model_specs.known_backend_override_names()
     for key in getattr(selection, "unknown_override_names", ()):
         _notify_or_print(
             unknown_backend_override_warning(key, known_names), kind="info"
