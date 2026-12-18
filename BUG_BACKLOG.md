@@ -1059,25 +1059,6 @@ Durable re-open conditions for retired items are recorded in
   already-present detail reads resolved; then pin the choice in both dispatches.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 
-### Retry prompts quote the rejected reply without a boundary it cannot break
-
-- **Files:** `plan_tool/create.py` (`_render_synthesis_prompt`, `_render_distill_prompt`,
-  `propose_steps_from_claude`, `_render_references_repair_prompt`), `plan_tool/detail.py` (the
-  deferrals-envelope repair).
-- **Symptom:** the synthesis and distill retries put the reply inside a triple-backtick fence, so a
-  reply that carries its own fence closes it early: a fenced JSON object lands outside the quoted
-  block, confirmed by rendering the distill retry prompt. The steps, references, and detail retries
-  paste the reply with no fence at all, so where it ends and the instructions resume is positional. No
-  failed retry has been traced to either shape.
-- **Fix:** quote the reply in a fence longer than any backtick run it contains, as
-  `_render_direct_split_assessment_prompt` does, through one shared helper used by all six sites.
-  Deliberately not included: the `foundational_logic.py` and `roadmap.py` retries, which do not quote
-  the rejected reply.
-- **Approach:** `direct`.
-- **Verification:** for each site, a reply holding a triple-backtick fence stays wholly inside the
-  quoted block.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced
-
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the
