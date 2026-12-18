@@ -13,7 +13,8 @@ blocked on a design decision. It is one of five tier-baseline docs
 Tier T3 and the idle-plans list are clear
 (`backlog-arc-tier-t3.md`'s exit condition holds) and
 no active feature-breakout arc or `BACKLOG.md` Now/Next/Blocked/Parked board
-item is your session's constraint.
+item is your session's constraint. Membership below matches `BACKLOG.md` §
+"Priority bands" as of 2026-12-18.
 
 ## Delivery cadence
 
@@ -24,20 +25,22 @@ push automatically; push only when the user explicitly requests it.
 
 ## Ordered route
 
-1. **#69**, **#38**, **#30** — read each item's full `BACKLOG.md` entry
-   before acting; this file does not restate their content.
+1. **#198** — plan provenance trailers on green and archive commits, and
+   `list --archived` read from the git log. Read its full `BACKLOG.md` entry
+   before acting; this file does not restate the work.
+
+Former members #69, #38, and #30 are promoted (IPPT-13, IPPT-14, IPPT-15).
 
 ## Exit and handoff
 
 This tier is clear — proceed to
-[tier T5](backlog-arc-tier-t5.md) once #69, #38, and #30
-are each resolved or explicitly deferred with a stated reason in
-`BACKLOG.md`. In practice T4 and T5 are
+[tier T5](backlog-arc-tier-t5.md) once #198 is resolved or explicitly
+deferred with a stated reason in `BACKLOG.md`. In practice T4 and T5 are
 routinely worked in either order; this ordering is the tier-number default,
 not a hard dependency.
 
 ## Out of scope
 
-This file does not carry any of its items' implementation content — read
-each one's full `BACKLOG.md` entry before acting. It does not authorize
-in-process parallelism; `CLAUDE.md` § "Architecture" sets that burden of proof.
+This file does not carry #198's implementation content — read its full
+`BACKLOG.md` entry before acting. It does not authorize in-process
+parallelism; `CLAUDE.md` § "Architecture" sets that burden of proof.

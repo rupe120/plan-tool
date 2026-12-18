@@ -1037,8 +1037,10 @@ Durable re-open conditions for retired items are recorded in
   `-y` use the existing headless path.
 - **Fix:** keep stdout reserved for the payload on this route. Verify the
   collision case with terminal input and preserve its headless halt behavior.
-- **Approach:** direct if the prompt remains. Check whether the no-prompt
-  contract in iteration part 04 removes the route before taking a separate fix.
+- **Approach:** direct if the prompt remains. Iteration part 04 shipped
+  2026-12-07 (`iteration-04-uncapped-loops`) and left `handle_drift_collision`
+  on the completeness-audit path. Decide whether this `--json` stdout case
+  still needs its own fix.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced
 
 ### A detail-reconcile sub-walk that was quit or fully skipped still records its outer finding as applied
