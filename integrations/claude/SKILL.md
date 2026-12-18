@@ -220,17 +220,6 @@ for `completeness-audit` CI gating, use its supported `--fail-on-findings` flag.
 A successful exit alone does not establish convergence. See DIRECTIVES.md and
 the repository’s `docs/ITERATION.md` for command-specific behavior.
 
-**Maintenance note:** when adding a subcommand, update these together:
-- add or extend the owning command module's `register(subparsers) -> dict[str,
-  Handler]` (the `sub.add_parser(...)` block plus the returned `{name: handler}`
-  dispatch entries); for a brand-new module, append it to `COMMAND_MODULES` in
-  `plan_tool/cli/app.py`;
-- update the intent-grouped subcommand catalog in the **package docstring** at
-  the top of `plan_tool/cli/__init__.py` (the byte-exact source of the `--help`
-  description, pinned by `tests/cli/package_surface_help.golden.txt`);
-- update this "Subcommands at a glance" table;
-- add characterization tests under `tests/cli/` (see `TESTING.md`).
-
 ## Authoring conventions
 
 When you author or execute plans with this tool (and when editing the tool
