@@ -77,8 +77,9 @@ class TestInstallSkill:
         assert router.is_symlink() == (integration != "codex")
         assert directives.is_symlink() == (integration != "codex")
         router_text = router.read_text(encoding="utf-8")
-        assert ("otherwise omit `--backend` and `--model` when "
-                "`.plan-tool/backends.json` exists, else pass the recommendations"
+        assert ("pass `--backend` or `--model` only when the user or the "
+                "project's instructions name one; otherwise omit both, so "
+                "plan-tool's defaults apply"
                 ) in " ".join(router_text.split())
         assert "DIRECTIVES.md#which-model-to-run-a-subcommand-with" in router_text
         # Every relative link the router cites resolves beside the installed
@@ -92,20 +93,24 @@ class TestInstallSkill:
         assert sorted(t for t in links if not (router.parent / t).is_file()) == []
         policy = directives.read_text(encoding="utf-8")
         flat = " ".join(policy.split())
-        assert "Honor explicit user requests for backend and model" in flat
-        # One file-existence rule, deliberately not conditional on what the
-        # file configures: present -> omit both flags; absent -> recommendations.
-        assert ("when `.plan-tool/backends.json` exists, omit `--backend` and "
-                "`--model` so its choices apply") in flat
-        assert "when it does not exist, pass the recommendations below" in flat
+        # One rule: flags only when the user or the project's instructions name
+        # them; otherwise plan-tool's own defaults (backends.json, then built-in).
+        assert ("Pass `--backend` or `--model` only when the user or the "
+                "project's instructions name one") in flat
+        assert ("Otherwise omit both, so plan-tool's defaults apply: "
+                "`.plan-tool/backends.json` where the repo has one, otherwise "
+                "the built-in defaults") in flat
         assert "including every configured command model" in flat
         # Deterministic commands take neither flag (explicit --backend preflights).
         assert "Deterministic commands (`list`, `root`, `status`, `validate`) need neither flag" in flat
         # Superseded wordings must not return.
         for gone in ("Decide each flag separately", "Settle the backend first",
                      "unless the user asks for the project's configured choices",
-                     "already decides it"):
+                     "already decides it",
+                     "when it does not exist, pass the recommendations below",
+                     "Without a `backends.json`, pass `--backend <name>`"):
             assert gone not in flat
+        assert "else pass the recommendations" not in " ".join(router_text.split())
 
     def test_symlink_install_is_idempotent(self, tmp_repo) -> None:
         assert cli.main(tmp_repo.argv("install-skill")) == 0
