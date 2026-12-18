@@ -289,27 +289,28 @@ model is the provider identifier sent to that CLI. A Codex driving session,
 for example, can request the Claude backend if the Claude CLI is installed
 and authenticated.
 
-**Honor explicit user requests for backend and model. Otherwise, when
-`.plan-tool/backends.json` exists, omit `--backend` and `--model` so its choices
-apply; when it does not exist, pass the recommendations below.** The file can
-select `default_backend` and `backends.<name>.commands.<command>.model`; a
-backend's `model` supplies its general default. The host assistant integration
-does not choose the execution backend. `--backend` selects the backend while
-retaining its configured model defaults; `--model` overrides model defaults,
-including every configured command model. Only an explicit `--model` can infer
-a backend from its model family; configured models never change the backend.
-The rule keys on the file existing, not on what it configures (deliberately:
-one checkable fact). A file that sets neither `default_backend` nor a model for
-`create`/`roadmap` leaves those commands on the backend's own default model; pass
-`--model` explicitly when the strongest tier is wanted there.
+**Pass `--backend` or `--model` only when the user or the project's
+instructions name one. Otherwise omit both, so plan-tool's defaults apply:
+`.plan-tool/backends.json` where the repo has one, otherwise the built-in
+defaults (`PLAN_TOOL_BACKEND`, else `claude`, on that backend's own default
+model).** The file can select `default_backend` and
+`backends.<name>.commands.<command>.model`; a backend's `model` supplies its
+general default. The host assistant integration does not choose the execution
+backend. `--backend` selects the backend while retaining its configured model
+defaults; `--model` overrides model defaults, including every configured
+command model. Only an explicit `--model` can infer a backend from its model
+family; configured models never change the backend. Where no configured model
+covers `create`/`roadmap`, those commands run on the backend's own default
+model; to get the strongest tier there, set it in `backends.json` or have the
+user name it.
 
 See `docs/BACKENDS.md` in the plan-tool repository for configuration, command
 aliases, and separate precedence tables.
 
-Without a `backends.json`, pass `--backend <name>` for the backend appropriate
-to the work, then its recommended `--model` where listed. For Codex use
-`gpt-6.2-sol`. For Claude, use Opus for roadmap, seed and plan creation and
-Sonnet for subsequent work. For Cursor, use Auto without `--model`.
+The recommendations below are the values to configure in `backends.json`, or to
+offer when the user asks which model to use. For Codex, `gpt-6.2-sol`. For
+Claude, Opus for roadmap, seed and plan creation and Sonnet for subsequent work.
+For Cursor, Auto with no model set.
 Deterministic commands (`list`, `root`, `status`, `validate`) need neither
 flag: an explicit `--backend` runs the eager executable preflight and can
 fail on a machine without that CLI.

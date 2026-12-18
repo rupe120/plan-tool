@@ -82,9 +82,11 @@ to `.git`. Nested `.git` folders (sub-repos, submodules) are supported — the
 root whose `.plan-tool/plans.json` resolves the most plans wins. Pass
 `--repo-root` when auto-detection lands on the wrong directory.
 
-**Backend and model:** honor explicit user requests; otherwise omit `--backend` and
-`--model` when `.plan-tool/backends.json` exists, else pass the recommendations. Follow [DIRECTIVES.md](DIRECTIVES.md#which-model-to-run-a-subcommand-with)
-for selection policy and the recommended models. The host
+**Backend and model:** pass `--backend` or `--model` only when the user or the
+project's instructions name one; otherwise omit both, so plan-tool's defaults apply
+(`.plan-tool/backends.json` where the repo has one, otherwise the built-in
+defaults). Follow [DIRECTIVES.md](DIRECTIVES.md#which-model-to-run-a-subcommand-with)
+for how the defaults resolve and the recommended models. The host
 integration does not force the execution backend. Install and authenticate the
 selected provider CLI separately. For an explicit `--model`, the recognized
 families are `gpt-*`, `chatgpt-*`, `codex-*`, `o1`/`o3`/`o4` (Codex),
@@ -174,7 +176,7 @@ see DIRECTIVES.md's "When a `run` step's own tests fail".
 | "fix the bare-audit findings" | triage each finding first: R roadmap conflict, B plan contract, P owner decision, D detail mechanism, I settled by code or spike, T tool artifact. Edit the plan body only for B, from the finding's plan-altitude restatement, not its `Fix` line; see DIRECTIVES.md's Gate 1 |
 | "audit plan X" after hand edits | parse every edited plan's YAML frontmatter first (`: ` inside a plain scalar breaks it); an audit exit code 2 is a failed run, so read its log |
 
-**Branch-awareness ships OFF.** Enable it per-repo in `.plan-tool/config.json` as `{"branch_awareness": {"enabled": true}}` (or set `PLAN_TOOL_BRANCH_AWARENESS=1`); with it off — every repo today — `run` and `create` behave exactly as before.
+**Branch-awareness is off by default.** Enable it per repo in `.plan-tool/config.json` as `{"branch_awareness": {"enabled": true}}` (or set `PLAN_TOOL_BRANCH_AWARENESS=1`). `attach-branch` and `detach-branch` refuse until it is on.
 
 ## Subcommands at a glance
 
@@ -217,17 +219,6 @@ exhausted budget. Read saved findings, stop reason and audit qualification;
 for `completeness-audit` CI gating, use its supported `--fail-on-findings` flag.
 A successful exit alone does not establish convergence. See DIRECTIVES.md and
 the repository’s `docs/ITERATION.md` for command-specific behavior.
-
-**Maintenance note:** when adding a subcommand, update these together:
-- add or extend the owning command module's `register(subparsers) -> dict[str,
-  Handler]` (the `sub.add_parser(...)` block plus the returned `{name: handler}`
-  dispatch entries); for a brand-new module, append it to `COMMAND_MODULES` in
-  `plan_tool/cli/app.py`;
-- update the intent-grouped subcommand catalog in the **package docstring** at
-  the top of `plan_tool/cli/__init__.py` (the byte-exact source of the `--help`
-  description, pinned by `tests/cli/package_surface_help.golden.txt`);
-- update this "Subcommands at a glance" table;
-- add characterization tests under `tests/cli/` (see `TESTING.md`).
 
 ## Authoring conventions
 
