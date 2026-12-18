@@ -83,9 +83,11 @@ to `.git`. Nested `.git` folders (sub-repos, submodules) are supported — the
 root whose `.plan-tool/plans.json` resolves the most plans wins. Pass
 `--repo-root` when auto-detection lands on the wrong directory.
 
-**Backend and model:** honor explicit user requests; otherwise omit `--backend` and
-`--model` when `.plan-tool/backends.json` exists, else pass the recommendations. Follow [DIRECTIVES.md](DIRECTIVES.md#which-model-to-run-a-subcommand-with)
-for selection policy and the recommended models. The host
+**Backend and model:** pass `--backend` or `--model` only when the user or the
+project's instructions name one; otherwise omit both, so plan-tool's defaults apply
+(`.plan-tool/backends.json` where the repo has one, otherwise the built-in
+defaults). Follow [DIRECTIVES.md](DIRECTIVES.md#which-model-to-run-a-subcommand-with)
+for how the defaults resolve and the recommended models. The host
 integration does not force the execution backend. Install and authenticate the
 selected provider CLI separately. For an explicit `--model`, the recognized
 families are `gpt-*`, `chatgpt-*`, `codex-*`, `o1`/`o3`/`o4` (Codex),
