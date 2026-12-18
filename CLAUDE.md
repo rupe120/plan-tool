@@ -111,7 +111,10 @@ uv run pytest tests/test_review.py::TestSomething -q   # single test/class
 **Use the strongest tier for conceptual work (Claude `claude-opus-5-5`) and the
 working tier for audit, implementation, and validation (Claude
 `claude-sonnet-5-5`). Codex uses `gpt-6.2-sol` for both. Cursor passes no
-`--model` and uses Auto.** The general
+`--model` and uses Auto.** These are the models to set in
+`.plan-tool/backends.json`, or to name explicitly when asked. A driving session
+passes `--backend` or `--model` only when the user or the project's
+instructions name one; otherwise plan-tool's defaults apply. The general
 rule and its rationale live in the owner's personal user-level `CLAUDE.md` (not in this repository) § "Spend the stronger model
 where a mistake compounds"; the per-subcommand mapping lives in
 [`integrations/shared/DIRECTIVES.md`](integrations/shared/DIRECTIVES.md) §
