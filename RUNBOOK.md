@@ -3753,8 +3753,10 @@ back with `plan-tool --backend claude …`.
 **Symptom:** a run surfaces `cursor not authenticated; check credentials
 and re-login`.
 
-Cause: neither `agent login` credentials nor a valid `CURSOR_API_KEY` is
-available. This is the `AUTH` failure class — no wait or retry.
+Cause: neither an `agent login` session nor a valid `CURSOR_API_KEY` is
+available. The agent reports `Authentication required. Please run
+'cursor agent login' first, or set CURSOR_API_KEY environment variable.`
+This is the `AUTH` failure class — no wait or retry.
 
 Fix: run `agent login` or export a valid `CURSOR_API_KEY`, then re-run.
 
@@ -4018,8 +4020,9 @@ plan's frontmatter. There's no `unrun` command by design.
 ## Backends
 
 plan-tool drives a CLI subprocess per step. The default backend is
-`claude`; registered alternatives are `codex` (OpenAI Codex CLI) and
-`cursor` (Cursor Agent CLI, binary `agent`). Select per-run with the
+`claude`; registered alternatives are `codex` (OpenAI Codex CLI),
+`cursor` (Cursor Agent CLI, binary `agent`), and `agy` (Antigravity CLI,
+binary `agy`). Select per-run with the
 global `--backend` flag, or for a shell session with `PLAN_TOOL_BACKEND`:
 
 ```bash
@@ -4033,8 +4036,8 @@ Backend selection precedence is: the explicit `--backend` flag, then a
 recognized `--model` family, then the `PLAN_TOOL_BACKEND` environment
 variable, then the project's `default_backend`, then the default `claude`.
 `gpt-*`, `chatgpt-*`, `o1`/`o3`/`o4`, and `codex-*` select Codex; `claude-*`
-selects Claude; and `gemini-*` selects the provisional `gemini` backend until a
-packaged Gemini integration is available. Other model
+selects Claude; and `gemini-*` selects `agy`. Explicit `--backend gemini`
+remains the provisional descriptor whose binary is `gemini`. Other model
 names stay on the configured backend. An explicit `--backend` remains the
 escape hatch for an intentional non-default pairing.
 

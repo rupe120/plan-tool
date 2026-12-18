@@ -1278,7 +1278,7 @@ def test_claude_invoke_switch_policy_synthesizes_model_family_backend(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A model-family-only backend applies its project switch configuration."""
+    """Explicit gemini applies its project switch configuration."""
     from plan_tool import claude_errors
     from plan_tool.backend import (
         CLAUDE_BACKEND,

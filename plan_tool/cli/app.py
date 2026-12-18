@@ -729,7 +729,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                     or (project_override.model if project_override else None)
                 ),
             ),
-            known_override_names=model_specs.model_family_backend_names(),
+            known_override_names=model_specs.known_backend_override_names(),
         )
     except BackendConfigError as exc:
         error(str(exc))
@@ -740,7 +740,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     selected = selection.selected
 
     # Warn (non-fatally) on a config key outside registered and inferred names.
-    names = set(registered_names()) | model_specs.model_family_backend_names()
+    names = set(registered_names()) | model_specs.known_backend_override_names()
     for key in selection.unknown_override_names:
         warn(unknown_backend_override_warning(key, names))
 

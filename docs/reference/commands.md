@@ -221,7 +221,8 @@ These go before the subcommand, and apply no matter which one follows:
 - `--model <name>`: override command, backend and manifest model defaults. See
   [project configuration and precedence](../BACKENDS.md#project-configuration). Without an
   explicit `--backend`, OpenAI GPT/ChatGPT/o/Codex models select Codex, Claude models
-  select Claude, and Gemini models select the provisional Gemini backend.
+  select Claude, and Gemini models select `agy` (the Antigravity CLI). Explicit
+  `--backend gemini` remains a provisional descriptor whose binary is `gemini`.
 - `--on-rate-limit wait|switch|stop|ask`: choose the default response for an
   ordinary recoverable short rate limit (overrides `PLAN_TOOL_ON_RATE_LIMIT`;
   default `wait`). A confirmed terminal plan quota bypasses these actions.

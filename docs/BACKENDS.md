@@ -3,11 +3,14 @@
 *Back to [backend setup in the README](../README.md#backends).*
 
 A *backend* is the CLI subprocess plan-tool spawns to run and audit steps.
-plan-tool registers three:
+plan-tool registers four:
 
 - **`claude`** — the default.
 - **`codex`** — the OpenAI Codex CLI.
 - **`cursor`** — the Cursor Agent CLI (binary `agent`).
+- **`agy`** — the Antigravity CLI (binary `agy`). A `gemini-*` model selects
+  it. Explicit `--backend gemini` stays the provisional descriptor whose
+  binary is `gemini`.
 
 Every backend-invoking subcommand (`run`, `detail`, `reconcile-plan`, `jira`,
 …) routes through whichever backend is active. Switch to `codex`, for
@@ -24,6 +27,9 @@ parsing, and its failure classification — all in one place.
 - **Cursor Agent** — streaming and batch calls both use
   `agent -p --output-format stream-json --force --trust`. Batch
   normalization pulls the terminal `result.result` string out the same way.
+- **Antigravity** — streaming and batch calls both use
+  `agy --output-format stream-json --print-timeout 0s --mode accept-edits --dangerously-skip-permissions --print=<prompt>`.
+  The answer is the terminal `result.response` string.
 
 Not sure which backend to reach for on a given kind of work — proposal,
 detail, reconcile, implementation, apply? See
@@ -50,7 +56,7 @@ Backend selection uses the first available value:
 | 5 | `claude` |
 
 `gpt-*`, `chatgpt-*`, `o1`/`o3`/`o4`, and `codex-*` select Codex;
-`claude-*` selects Claude; `gemini-*` selects provisional Gemini. Cursor has
+`claude-*` selects Claude; `gemini-*` selects `agy` (Antigravity). Cursor has
 no inferred model family. Other model names retain the selected backend.
 Configured models never infer or change a backend.
 
@@ -235,6 +241,17 @@ See [`docs/reference/contracts/codex-cli.md`](reference/contracts/codex-cli.md) 
 flags and event schema. It's the version-pinned contract (captured against
 `codex-cli 0.142.0`) to re-capture when codex upgrades, rather than
 restating drift-prone flag spellings here.
+
+## agy prerequisites
+
+- The `agy` executable installed and on `PATH`.
+- Authentication via `agy login`.
+
+`gemini-*` selects this backend. Explicit `--backend gemini` stays the
+provisional descriptor whose binary is `gemini`. The version-pinned flags
+and event schema are in
+[`docs/reference/contracts/antigravity-cli.md`](reference/contracts/antigravity-cli.md)
+(captured against `agy` 1.5.32).
 
 ## Sandbox-mode mapping
 
