@@ -1,0 +1,36 @@
+---
+description: Drive plan-tool with the Cursor Agent CLI, and keep direct vs plan routes on the repo directives
+alwaysApply: true
+---
+
+# plan-tool routes and Cursor backend
+
+`AGENTS.md` is a symlink to `CLAUDE.md`. Read those files, plus
+[`integrations/shared/DIRECTIVES.md`](../../integrations/shared/DIRECTIVES.md)
+and [`docs/TRACKING.md`](../../docs/TRACKING.md) § "Direct implementation vs.
+plan-tool plan", before choosing a route or invoking `plan-tool`. Do not edit
+`CLAUDE.md` / `AGENTS.md` to restate this rule; changing those files needs
+architect-tier review.
+
+## Choose the route first
+
+- **Direct:** the change fits one step, acceptance criteria are obvious, the
+  tests are nameable, and no design choice is open. Edit, test, and review in
+  the session. Do not start `create` / `detail` / `run` for that work.
+- **Plan:** modules, discovered criteria, visible phases, or a decision worth
+  a paper trail. Drive the pipeline in `DIRECTIVES.md`. When in doubt, plan.
+
+## When this session invokes the plan-tool CLI
+
+The user named the Cursor Agent CLI as the execution engine. On this machine
+that binary is `agent` (`agent.exe` on Windows).
+
+- Pass `--backend cursor` on every model-backed `plan-tool` command.
+- Pass no `--model`. Cursor uses Auto, per `CLAUDE.md` § "Model selection".
+- Deterministic commands (`list`, `root`, `status`, `validate`) take neither
+  flag.
+- `--backend cursor` must appear before the subcommand:
+  `plan-tool --backend cursor create …`
+
+A later user instruction that names a different backend or model overrides
+this rule for that call.

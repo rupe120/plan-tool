@@ -104,6 +104,9 @@ they resolve.
   `detail --split` renames and `evidence-gated` (`detail --force` never writes
   outside `plan-details/<slug>/`; none of 1,033 declared pointers is out of
   tree).
+- 2026-12-18 — Retry prompts quote the rejected reply without a boundary it
+  cannot break (`BUG_BACKLOG.md`, MINOR section): `fixed cbc94852b`; entry
+  removed in `f6f52a769`.
 
 ## Deliberately not in this handoff
 

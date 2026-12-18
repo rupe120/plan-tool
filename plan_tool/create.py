@@ -75,7 +75,7 @@ from plan_tool.scenario_capture import (
     capture_scenario,
     categorize_scenario,
 )
-from plan_tool.renderer import prompts_dir
+from plan_tool.renderer import prompts_dir, quote_rejected_reply
 # Plan-body H2 recognition and the author-supplied guardrail headings live in
 # the ``plan_tool.scope_fence`` leaf (shared with ``detail``'s fence renderer);
 # re-imported here so every historical ``plan_tool.create`` import path — in
@@ -2484,7 +2484,7 @@ def propose_steps_from_claude(
             + "\n\n## Repair\n\nYour previous response was REJECTED: "
             + rejection
             + "\n\nPrevious response:\n\n"
-            + raw
+            + quote_rejected_reply(raw)
             + "\n\n"
             + correction
         )
@@ -3601,7 +3601,7 @@ def _render_references_repair_prompt(prompt: str, rejected_response: str) -> str
         "did not satisfy the required JSON-array response format. Return a "
         "replacement response; do not merge or reuse entries from the rejected "
         "response.\n\nPrevious response:\n\n"
-        + rejected_response
+        + quote_rejected_reply(rejected_response)
         + "\n\n"
         + _REFERENCE_RESPONSE_CONTRACT.render_prompt_block()
         + "\n"
@@ -4586,9 +4586,7 @@ def _render_synthesis_prompt(
             "Your prior response failed validation:\n\n"
             f"    {repair_error}\n\n"
             "Prior response:\n\n"
-            "```\n"
-            f"{prior_response.strip()}\n"
-            "```\n\n"
+            f"{quote_rejected_reply(prior_response)}\n\n"
             "Respond again with corrected JSON addressing the validation "
             "error above. This is the last retry — a second failure aborts."
         )
@@ -5024,9 +5022,7 @@ def _render_distill_prompt(
             "Your prior response failed validation:\n\n"
             f"    {repair_error}\n\n"
             "Prior response:\n\n"
-            "```\n"
-            f"{prior_response.strip()}\n"
-            "```\n\n"
+            f"{quote_rejected_reply(prior_response)}\n\n"
             "Respond again with corrected JSON addressing the error above. "
             "This is the last retry — a second failure aborts distillation."
         )
@@ -5063,17 +5059,12 @@ def _render_direct_split_assessment_prompt(
         )
     repair_block = ""
     if repair_error is not None and prior_response is not None:
-        # Longer than any backtick run in the reply, so it cannot close early.
-        runs = [len(run) for run in re.findall(r"`+", prior_response)]
-        fence = "`" * max([3, *(length + 1 for length in runs)])
         repair_block = (
             "\n## Repair retry\n\n"
             "Your prior response failed validation:\n\n"
             f"    {repair_error}\n\n"
             "Prior response:\n\n"
-            f"{fence}\n"
-            f"{prior_response.strip()}\n"
-            f"{fence}\n\n"
+            f"{quote_rejected_reply(prior_response)}\n\n"
             "Respond again with exactly one JSON object and no other text. "
             "Keep your single-or-split decision; correct only what failed "
             "validation. This is the last retry.\n"

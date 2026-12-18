@@ -15,7 +15,8 @@ condition holds) and no active feature-breakout arc or `BACKLOG.md`
 Now/Next/Blocked/Parked board item is your session's constraint. **Read the
 gate below before picking an item from this tier** — several T5 candidates
 are deliberately parked behind a concrete demonstrated need, not ready by
-default just because they are tier-listed.
+default just because they are tier-listed. Membership below matches
+`BACKLOG.md` § "Priority bands" as of 2026-12-18.
 
 ## Delivery cadence
 
@@ -33,26 +34,33 @@ push automatically; push only when the user explicitly requests it.
   as readiness.
 - **#79 carries a warning**: four of its five original "duplicated helper"
   claims were wrong in the direction that breaks things once machine-checked
-  (see `BACKLOG.md` § "How this squares with `tests/test_duplication.py`").
-  Re-verify every claim in #79–#81 before any merge; do not act on the
-  original list's wording.
+  (see `CLAUDE.md` § "A consolidation entry must carry machine-verified
+  evidence"). Re-verify every claim in #79–#81 before any merge; do not act
+  on the original list's wording.
 
 ## Ordered route
 
-1. **#308** — user-confirmed retirement of legacy Jira-grade detail artifacts
-   and readers. Keep the run-grade implementation-detail export to concise
-   Jira stories plus its paired developer handoff; do not preserve a second
-   detail lane as compatibility.
-2. **#107** — deferred pending a demonstrated export blocker.
-3. **#102**, **#56** — read each item's
-   full `BACKLOG.md` entry before acting.
-4. **#89** — extend `--commit` to `reconcile-code`/`reconcile-plan` (lands
-   after the BUG_BACKLOG.md entry on `--commit` staging the whole tree). Observed orphaning gap on `reconcile-code`; see the entry's
-   "Evidence it recurs" bullet in `BACKLOG.md`.
-5. **#79–#81** — the Bucket D consolidation cluster. See the decision gate
-   above before touching #79's claims specifically. #81 is parked; unpark
-   it when the next fix has to touch the same sub-block in all four
-   convergence loops.
+Read each item's full `BACKLOG.md` entry before acting; this file does not
+restate the work.
+
+1. **#120** — `direct`, `ready`. Close the partial-mutation retry guard's
+   baseline-instant fail-open.
+2. **#230** — `plan`, `ready`. Extend the shipped `--time-budget` stop to
+   durable batch boundaries.
+3. **#89** — `plan`, `ready`. Extend `--commit` to `reconcile-code` /
+   `reconcile-plan`. The entry's Dependencies line records none outstanding
+   after `commit-scoped-to-verb-footprint`. The remaining `BUG_BACKLOG.md`
+   entry on `run --commit` committing a concurrent write still says it lands
+   before any widening of `--commit` to more verbs.
+4. **#149** — `plan`. Compact `detail` schema. The plan
+   `detail-verbosity-compact-summary` is on the board's Blocked lane pending
+   a run-grade re-baseline; the entry's Readiness label still reads `ready`.
+5. **#56** — add a linter (ruff) and pre-commit gate.
+6. **#79**–**#80** — the Bucket D consolidation pair. See the decision gate
+   above before touching #79's claims.
+
+**#107** and **#81** are parked. **#102** is promoted (IPPT-11). **#308**
+shipped 2026-11-03.
 
 ## Exit and handoff
 

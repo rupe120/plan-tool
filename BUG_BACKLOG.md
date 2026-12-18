@@ -1037,8 +1037,10 @@ Durable re-open conditions for retired items are recorded in
   `-y` use the existing headless path.
 - **Fix:** keep stdout reserved for the payload on this route. Verify the
   collision case with terminal input and preserve its headless halt behavior.
-- **Approach:** direct if the prompt remains. Check whether the no-prompt
-  contract in iteration part 04 removes the route before taking a separate fix.
+- **Approach:** direct if the prompt remains. Iteration part 04 shipped
+  2026-12-07 (`iteration-04-uncapped-loops`) and left `handle_drift_collision`
+  on the completeness-audit path. Decide whether this `--json` stdout case
+  still needs its own fix.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced
 
 ### A detail-reconcile sub-walk that was quit or fully skipped still records its outer finding as applied
@@ -1056,25 +1058,6 @@ Durable re-open conditions for retired items are recorded in
   sub-walk's outcome (quit or nothing applied reads `skip`) and whether an
   already-present detail reads resolved; then pin the choice in both dispatches.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-
-### Retry prompts quote the rejected reply without a boundary it cannot break
-
-- **Files:** `plan_tool/create.py` (`_render_synthesis_prompt`, `_render_distill_prompt`,
-  `propose_steps_from_claude`, `_render_references_repair_prompt`), `plan_tool/detail.py` (the
-  deferrals-envelope repair).
-- **Symptom:** the synthesis and distill retries put the reply inside a triple-backtick fence, so a
-  reply that carries its own fence closes it early: a fenced JSON object lands outside the quoted
-  block, confirmed by rendering the distill retry prompt. The steps, references, and detail retries
-  paste the reply with no fence at all, so where it ends and the instructions resume is positional. No
-  failed retry has been traced to either shape.
-- **Fix:** quote the reply in a fence longer than any backtick run it contains, as
-  `_render_direct_split_assessment_prompt` does, through one shared helper used by all six sites.
-  Deliberately not included: the `foundational_logic.py` and `roadmap.py` retries, which do not quote
-  the rejected reply.
-- **Approach:** `direct`.
-- **Verification:** for each site, a reply holding a triple-backtick fence stays wholly inside the
-  quoted block.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced
 
 ## ROADMAP
 
