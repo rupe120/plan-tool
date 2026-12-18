@@ -1,8 +1,114 @@
-# Seed: model-failure receipts for roadmap seed materialization
-
-## Outcome
-
-Every `roadmap --materialize` and `--refresh-seeds` model call that rejects a reply leaves one redacted `model_failure_receipt` in that command's run log, backed by the shared sidecar owner. The command's result, refresh report, lifecycle outcomes and exit code stay exactly as they are today.
+---
+format_version: 1
+title: Seed Materialize Model Failure Receipts
+intent: Every `roadmap --materialize` and `--refresh-seeds` model call that rejects
+  a reply leaves one redacted `model_failure_receipt` in that command's run log, backed
+  by the shared sidecar owner. The command's result, refresh report, lifecycle outcomes
+  and exit code stay exactly as they are today.
+status: planning
+priority: medium
+risk_profile: standard
+risk_profile_rationale: Risk declaration uses standard because --yes does not accept
+  model risk proposals.
+test_command: uv run pytest tests/ -q -n auto
+enforce_step_tests: true
+source_seed: docs/implementation-plans/plan-seeds/seed-materialize-model-failure-receipts.md
+steps:
+- id: 1
+  intent: Let `--materialize` and `--refresh-seeds` leave the same redacted failure
+    receipt as other roadmap producers when a candidate reply is rejected.
+  files:
+  - plan_tool/roadmap.py
+  complexity: medium
+  change_type: feature
+  status: current
+  description: 'In `plan_tool/roadmap.py:_materialize_plan_seed`, after each existing
+    `candidate_failed` on the invoke, parse, and gate-rejection paths (and only when
+    `materialization_observer` is attached), call the unchanged `record_model_failure_receipt`
+    with the observer''s run logger, roadmap `slug`, phase `seed-materialize:<plan-id>`,
+    and the loop''s 1-based `seed_attempt`. Map reasons with the existing `FAILURE_INVOKE`,
+    `FAILURE_PARSE`, and `FAILURE_GATES` constants and pass the raw `reply`; use default
+    `retain_response=True` on gate rejections so lifted replies stay in a `written`
+    sidecar because materialization emits no `gate_violations` event (do not copy
+    fresh-stage `retain_response=False`). Keep ordering: classify failure, emit `candidate_failed`,
+    write sidecar and receipt, then retry or return. Leave the pre-loop stack-citation
+    exhaustion path, successful `atomic_write_text` draft/promoted writes, refresh
+    reports, results, and exit codes unchanged. With no observer, still emit no sidecar
+    and no receipt.'
+- id: 2
+  intent: Lock the seed-materialization receipt behavior and the no-change guarantee
+    for command results and run-log redaction.
+  files:
+  - tests/test_roadmap.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Provides `record_model_failure_receipt` calls on the three rejection paths
+      for the suite to observe.
+  description: 'Add deterministic receipt coverage in `tests/test_roadmap.py` beside
+    `TestFreshStageModelFailureReceipts` and the existing materialization observer
+    helpers (no `@pytest.mark.integration`): recovered invoke (retained reply, redacted
+    JSONL), empty invoke (`no-response`, no sidecar file), whitespace-only invoke
+    (retained bytes), recovered parse (`written` sidecar), gate rejection (`gates`
+    with `written` sidecar and still no `gate_violations` event), accepted first reply
+    (no receipt), sidecar `OSError` via monkeypatched `model_response_sidecar.durable_write_bytes`
+    (`write-failed`, retry and result unchanged), call with no observer (no receipt
+    or sidecar), and one `refresh_roadmap_seeds` case through the real `_materialize_seed_rows`
+    path with a stub invoker proving the same receipt shape. Assert materialize outcomes,
+    drafts, and refresh reports stay identical to today; keep `TestFreshStageModelFailureReceipts`
+    green and unchanged.'
+- id: 3
+  intent: Show the public `--materialize` entry point actually records receipts, not
+    only the orchestrator helpers tested in isolation.
+  files:
+  - tests/cli/test_roadmap_cmd.py
+  complexity: low
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Receipt emission must exist before the CLI-driven JSONL assertion can pass.
+  description: Add one CLI wiring test in `tests/cli/test_roadmap_cmd.py` under `TestMaterializeMode`
+    that drives `cmd_roadmap` for `--materialize` with a stub invoker on the real
+    `materialize_and_diff_one_plan` / `_materialize_plan_seed` path (not a replaced
+    no-op materialize), then reads the command's JSONL and asserts a `model_failure_receipt`
+    for a recovered rejection with phase `seed-materialize:<plan-id>` and no rejected
+    reply text in the log.
+- id: 4
+  intent: Make the new producer discoverable in the same places as earlier receipt
+    slices and record that this backlog slice shipped.
+  files:
+  - DATA_CONTRACT.md
+  - docs/OPERATIONS.md
+  - RUNBOOK.md
+  - BUG_BACKLOG.md
+  creates:
+  - changelog.d/seed-materialize-model-failure-receipts.md
+  complexity: medium
+  change_type: non-code
+  depends_on:
+  - 1
+  - 2
+  depends_on_notes:
+    1: Docs must describe the behavior that actually shipped.
+    2: Backlog closure assumes the receipt tests pass.
+  description: 'Document the seed-materialization producer in `DATA_CONTRACT.md` (the
+    `ModelFailureReceipt` section and the roadmap seed-action redaction passage: phase
+    `seed-materialize:<plan-id>`, reasons `invoke`/`parse`/`gates`, 1-based `seed_attempt`,
+    sidecar under `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/`, gate replies
+    retained, receipt only when a run logger is attached), `docs/OPERATIONS.md` (extend
+    the `model_failure_receipt` producer list and the seed-action passage to match),
+    and `RUNBOOK.md` (how to read receipts and sidecars for materialize/refresh).
+    Add `changelog.d/seed-materialize-model-failure-receipts.md`. Update `BUG_BACKLOG.md`
+    entry "Model-backed commands do not share one complete terminal failure receipt":
+    dated shipped-slice line for seed materialization; narrow `Files`, `Symptom`,
+    and `Remaining slices` to annotate, the open reconcile calls, and uncovered completeness
+    paths; leave `Remaining follow-ups`, `Not this effort`, `Approach`, and `Seed`
+    intact.'
+---
+# Seed Materialize Model Failure Receipts
 
 ## Overview
 
@@ -17,13 +123,6 @@ Today the run log keeps the failure kind, return code, violation count and wheth
 ## Problem statement
 
 An operator whose seed row recovers or exhausts cannot tell from the run log which rejected reply produced the failure, or open that reply when one was retained. Roadmap stages, `create`, `detail`, candidate runs, `completeness-audit --iterate` and step-scoped reconcile already answer both questions with the shared receipt.
-
-## In scope
-
-- The reply-owning site `roadmap.py:_materialize_plan_seed`, reached from `--materialize` and `--refresh-seeds` through `_materialize_seed_rows`.
-- Threading the run logger those two commands already open to that reply-owning site. The observer already holds the logger; `_materialize_plan_seed` does not receive it today.
-- `DATA_CONTRACT.md` § `ModelFailureReceipt` and the seed-action redaction paragraph, `docs/OPERATIONS.md` (the `model_failure_receipt` producer list and the seed-action passage) and `RUNBOOK.md` (the receipt-reading passage): one seed-materialization producer entry each, in the shape of the existing entries.
-- The source backlog entry in `BUG_BACKLOG.md` and one `changelog.d` fragment.
 
 ## Architecture
 
@@ -42,28 +141,6 @@ Settled earlier and not reopened here: each producer owns a closed reason set. A
 - **Emit only where a run logger is attached.** `--materialize` and `--refresh-seeds` attach one. A `materialize_plan_seed` call with no observer writes neither a sidecar nor a receipt.
 - **Ordering and best-effort.** The materializer classifies the rejection, writes the sidecar, emits the receipt, and only then retries or returns. A sidecar `OSError` becomes `write-failed`. Receipt emission reuses `record_model_failure_receipt` unchanged, including that helper's current run-log write behavior. Neither a sidecar failure nor a receipt write changes `RoadmapSeedMaterializeResult`, the refresh report, lifecycle outcomes or the exit code.
 - **JSONL stays redacted.** The seed-action log still holds no reply, reply head, validation prose or `failure_detail`. The sidecar is the local evidence path when the disposition is `written`.
-
-## Out of scope
-
-- The other remaining producers: annotate, the open reconcile calls listed on the source entry, and the uncovered completeness paths. Each is its own later plan.
-- Adding `gate_violations` to seed materialization, or changing fresh-stage `not-retained` gate receipts.
-- The pre-loop stack-citation refusal, which spends no model call.
-- Catching a raised invoker. `_materialize_plan_seed` does not catch it today, and fresh-stage authoring does not emit `invoker-raised`.
-- Opening a run log on a direct `materialize_plan_seed` call that has none.
-- `--apply`, `--accept-seed` and `--view`.
-- The entry's `Not this effort` list: exception classification, CLI return-code policy, terminal status vocabulary, template-read normalization and interrupt lifecycle behavior.
-- BACKLOG #332, sidecar retention or cleanup, a sidecar reader, and documenting the earlier roadmap-stage receipt producers beyond the one new producer paragraph this slice adds.
-
-## Allowed behavior changes
-
-- `roadmap --materialize` and `--refresh-seeds` emit a `model_failure_receipt` for each captured rejection, including a recovered attempt.
-- They write a sidecar under `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/` when the disposition is `written`.
-
-Nothing else changes: stderr, refresh reports, draft writes, seed state, lifecycle outcomes and exit codes stay as they are.
-
-## Allowed reorganization
-
-None. Threading the existing run logger to `_materialize_plan_seed` is the only plumbing allowed.
 
 ## Scope guardrails
 
@@ -84,6 +161,33 @@ None. Threading the existing run logger to `_materialize_plan_seed` is the only 
 ## Expected placement
 
 Emission lives in `plan_tool/roadmap.py` at `_materialize_plan_seed`, through the existing `record_model_failure_receipt`. The sidecar write stays in `plan_tool/model_response_sidecar.py` and the event in `plan_tool/run_log.py`. Tests go in `tests/test_roadmap.py` (`TestMaterializePlanSeed` and the materialization observer helpers) and `tests/cli/test_roadmap_cmd.py` (`TestMaterializeMode`). Docs go in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`, `BUG_BACKLOG.md` and `changelog.d/`.
+
+## References
+
+- BUG_BACKLOG.md entry: Model-backed commands do not share one complete terminal failure receipt (not promoted to Jira). The resulting plan updates it when this slice ships.
+- `DATA_CONTRACT.md` § `ModelFailureReceipt` and the seed-action run-log contract: the receipt, disposition and redaction rules.
+- `docs/OPERATIONS.md` seed-action passage and `model_failure_receipt` producer list.
+- `plan_tool/roadmap.py`: `_materialize_plan_seed`, `_materialize_seed_rows`, `_MaterializationObserver`, `record_model_failure_receipt`, `_run_stage` receipt emission, `FAILURE_INVOKE`, `FAILURE_PARSE`, `FAILURE_GATES`.
+- `plan_tool/cli/roadmap_cmd.py:_cmd_roadmap_materialize_owned` and `plan_tool/roadmap.py:_refresh_roadmap_seeds`: the two command owners that already open the run logger.
+- `plan_tool/model_response_sidecar.py:store_model_response_sidecar`: the shared sidecar owner.
+- `tests/test_roadmap.py:TestFreshStageModelFailureReceipts`: the stage receipt pattern this slice follows, including empty and whitespace invoke replies.
+- `docs/implementation-plans/plan-seeds/archive/reconcile-model-failure-receipts.replaced.md`: the previous slice's settled decisions.
+- `docs/implementation-plans/archive/2-roadmap-model-failure-receipts.md`: the stage retain-on-gates rule this slice deliberately does not copy, because materialization emits no `gate_violations`.
+
+## Steps
+
+See the `steps:` block in the frontmatter.
+
+## Out of scope
+
+- The other remaining producers: annotate, the open reconcile calls listed on the source entry, and the uncovered completeness paths. Each is its own later plan.
+- Adding `gate_violations` to seed materialization, or changing fresh-stage `not-retained` gate receipts.
+- The pre-loop stack-citation refusal, which spends no model call.
+- Catching a raised invoker. `_materialize_plan_seed` does not catch it today, and fresh-stage authoring does not emit `invoker-raised`.
+- Opening a run log on a direct `materialize_plan_seed` call that has none.
+- `--apply`, `--accept-seed` and `--view`.
+- The entry's `Not this effort` list: exception classification, CLI return-code policy, terminal status vocabulary, template-read normalization and interrupt lifecycle behavior.
+- BACKLOG #332, sidecar retention or cleanup, a sidecar reader, and documenting the earlier roadmap-stage receipt producers beyond the one new producer paragraph this slice adds.
 
 ## Risks
 
@@ -123,15 +227,3 @@ Bare-plan audit retains this producer, its three reasons, the retain-on-gates de
 
 - Annotate, the open reconcile calls and the uncovered completeness paths, each its own later plan.
 - Receipts for a direct `materialize_plan_seed` call, once that caller attaches a run logger.
-
-## References
-
-- BUG_BACKLOG.md entry: Model-backed commands do not share one complete terminal failure receipt (not promoted to Jira). The resulting plan updates it when this slice ships.
-- `DATA_CONTRACT.md` § `ModelFailureReceipt` and the seed-action run-log contract: the receipt, disposition and redaction rules.
-- `docs/OPERATIONS.md` seed-action passage and `model_failure_receipt` producer list.
-- `plan_tool/roadmap.py`: `_materialize_plan_seed`, `_materialize_seed_rows`, `_MaterializationObserver`, `record_model_failure_receipt`, `_run_stage` receipt emission, `FAILURE_INVOKE`, `FAILURE_PARSE`, `FAILURE_GATES`.
-- `plan_tool/cli/roadmap_cmd.py:_cmd_roadmap_materialize_owned` and `plan_tool/roadmap.py:_refresh_roadmap_seeds`: the two command owners that already open the run logger.
-- `plan_tool/model_response_sidecar.py:store_model_response_sidecar`: the shared sidecar owner.
-- `tests/test_roadmap.py:TestFreshStageModelFailureReceipts`: the stage receipt pattern this slice follows, including empty and whitespace invoke replies.
-- `docs/implementation-plans/plan-seeds/archive/reconcile-model-failure-receipts.replaced.md`: the previous slice's settled decisions.
-- `docs/implementation-plans/archive/2-roadmap-model-failure-receipts.md`: the stage retain-on-gates rule this slice deliberately does not copy, because materialization emits no `gate_violations`.
