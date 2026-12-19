@@ -29,7 +29,9 @@ steps:
     the `review_plan` wrapper, and pass the open logger from `plan_tool/cli/review_cmd.py:_cmd_review_body`
     into `review_plan_full` and from there into `extract_and_append_review_lessons`
     without emitting receipts yet. Every other caller (`plan_tool/bench.py`, library
-    tests, hand-built namespaces) stays zero-diff because the default is `None`. Destructive
+    tests, hand-built namespaces) stays zero-diff because the default is `None`.
+    `tests/test_review.py` proves the logger is forwarded and that a default-`None`
+    call still matches today''s report. Destructive
     operations: none — this step only threads a reference.'
 - id: 2
   intent: Retain a redacted receipt and sidecar when reconcile-plan's semantic review
@@ -55,7 +57,10 @@ steps:
     Order: classify, sidecar, receipt, then today''s progress skip/note paths. Sidecar
     or receipt `OSError` becomes `write-failed` or a warned receipt failure without
     changing `ReviewResult`, report text, recommendations, or exceptions. JSONL must
-    never contain reply text. Destructive operations: the sidecar helper only creates
+    never contain reply text. Unit proof lives in `tests/test_review.py`: stubbed
+    `review_plan_full` with a logger covers `invoke`, `empty`, `invoker-raised`, a
+    non-empty success with no receipt, `run_logger=None` writing nothing, and JSONL
+    holding no reply text. CLI proof stays in step 4. Destructive operations: the sidecar helper only creates
     new uniquely named files under `.plan-tool/parse-failures/`; no deletes, overwrites,
     or truncations on this path.'
 - id: 3
@@ -79,7 +84,11 @@ steps:
     else `parse` when `parse_lessons_extract_response` returns `None`. A parseable
     reply or `run_logger=None` emits none. After recording, still return `(0, 0)`
     for invoke/parse failures so lesson capture never changes review outcome. Preserve
-    best-effort ordering and `OSError` handling from step 2. Destructive operations:
+    best-effort ordering and `OSError` handling from step 2. Unit proof lives in
+    `tests/test_review.py`: stubbed lessons extraction with a logger covers `invoke`,
+    `parse`, `invoker-raised` with the review still succeeding, a parseable reply
+    with no receipt, and `run_logger=None` writing nothing. CLI proof stays in step 4.
+    Destructive operations:
     sidecar writes remain create-only; lesson `append_lessons` file updates are unchanged
     and only run on success today.'
 - id: 4
@@ -274,8 +283,10 @@ passed from `_cmd_review_body` into `review_plan_full`. Emission lives in
 `plan_tool/review.py` at `review_plan_full` and
 `extract_and_append_review_lessons`. The sidecar write stays in
 `plan_tool/model_response_sidecar.py` and the event in
-`plan_tool/run_log.py`. Tests go in `tests/test_review.py` and
-`tests/cli/test_review_cmds.py`. Docs go in `DATA_CONTRACT.md`,
+`plan_tool/run_log.py`. `tests/test_review.py` owns the unit receipt
+invariants for the two reply owners. `tests/cli/test_review_cmds.py` owns
+the CLI wiring, `--dry-run`, reuse, `write-failed` versus command outcome,
+and JSONL redaction on the real run log. Docs go in `DATA_CONTRACT.md`,
 `docs/OPERATIONS.md`, `RUNBOOK.md`, `BUG_BACKLOG.md` and `changelog.d/`.
 
 ## References
@@ -340,8 +351,10 @@ See the `steps:` block in the frontmatter.
 
 ## Testing
 
-Deterministic tests with a stubbed invoker and no live model call, on a
-`reconcile-plan` path that has a run logger:
+Deterministic tests with a stubbed invoker and no live model call.
+`tests/test_review.py` proves the unit receipt invariants on the two reply
+owners. `tests/cli/test_review_cmds.py` proves the same outcomes on the
+`reconcile-plan` CLI path that has a run logger:
 
 - A non-zero backend exit, including 127, yields `invoke` with the
   correct byte count and digest when stdout is non-empty, and
