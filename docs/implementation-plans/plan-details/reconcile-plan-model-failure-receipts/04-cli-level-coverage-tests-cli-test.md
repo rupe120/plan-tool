@@ -158,7 +158,7 @@ Name tests so intent is obvious (for example `test_length_zero_stdout_semantic_r
 
 - **Plan intent** — tests verify observability only; they must not require changes to report text, walk behavior, lessons append policy, or exit codes beyond parity with today’s baselines.
 - **Scope guardrails** — no raw reply/prompt/report/exception strings in JSONL asserts beyond “sentinel absent”; no new receipt vocabulary or producers.
-- **Audit guardrails** — do not assert receipt absence on `--dry-run`, reuse, or `--refresh`; do not gate success on receipt presence; do not require `findings_output_is_valid` on reconcile review replies.
+- **Audit guardrails** — completeness-audit silence is not this step's test contract. These CLI tests **do** assert zero `model_failure_receipt` rows on `--dry-run` and saved-review reuse, and that reuse never calls the review invoker. `--refresh` is a later slice and is not tested here. Do not gate command success on receipt presence on a normal spend path. Do not require `findings_output_is_valid` on reconcile review replies.
 - **Out of scope** — other commands’ receipts, bench wiring, and unit-level partial-logger silence (steps 2–3).
 
 ## Deferred

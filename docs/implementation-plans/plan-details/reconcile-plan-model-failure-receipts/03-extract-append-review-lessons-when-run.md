@@ -23,7 +23,7 @@ When `plan-tool reconcile-plan --lessons` runs with a complete run logger, a fai
 
 **Step 1** (`depends_on: 1`) must land keyword-only `run_logger=None` on `extract_and_append_review_lessons` and forward the same object from `review_plan_full` when the existing lesson-extraction guard passes. At HEAD the step 1 detail is authored; confirm the parameter and forward are on disk before adding emission.
 
-**Step 2** (`depends_on: 2`) is the parallel receipt pattern in `review_plan_full` (phase `reconcile_plan`, reasons `invoke` / `empty` / `invoker-raised`). Step 3 copies its *shape*, not a shared helper — different phase, identity, and reason set. Step 2 need not ship first, but if it is still open, mirror `check_plan_audit`'s `_record_rejection` and `TestPlanAuditFailureReceipts` the same way step 2's detail describes.
+**Step 2** (`depends_on: 2`) is the parallel receipt pattern in `review_plan_full` (phase `reconcile_plan`, reasons `invoke` / `empty` / `invoker-raised`). Step 3 copies its *shape*, not a shared helper — different phase, identity, and reason set. Step 2 lands first; copy its logger-completeness gate (`repo_root`, `slug`, and `run_id`) rather than `check_plan_audit`'s two-field skip.
 
 **Logger completeness gate** — emission runs only when `run_logger` is not `None` and carries all of:
 

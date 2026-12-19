@@ -29,7 +29,7 @@ When `plan-tool reconcile-plan` runs a logged audit, a failed or empty semantic 
 - `slug` (used as `producer_slug` — the plan slug for this reconcile run)
 - `run_id` (used in sidecar identity `{run_id}-reconcile-plan-attempt1`)
 
-Follow `check_plan_audit`'s silent skip when any identity field is missing (`getattr` checks, no receipt and no sidecar).
+Silent-skip with `getattr` on `repo_root`, `slug`, and `run_id`: if any is missing, write neither receipt nor sidecar. `check_plan_audit` is precedent for ordering and I/O only, not for which logger fields are required — that producer gates on `slug` and `run_id` and takes `repo_root` from the function argument.
 
 **Shared owners (unchanged APIs)**
 
@@ -97,7 +97,7 @@ Add cases under `tests/test_review.py`, reusing `_write_review_fixture` (or a mi
 ### Tests for this step
 
 - `test_invoke_nonzero_exit_records_receipt_with_written_sidecar` — invoker returns `(1, "partial BODY")`; asserts `reason=="invoke"`, `phase=="reconcile_plan"`, `attempt==1`, sidecar under `.plan-tool/parse-failures/<slug>/`, identity contains `reconcile-plan-attempt1`.
-- `test_empty_exit_zero_strip_empty_records_empty_reason` — `(0, "")` or `(0, "   \n")` for whitespace case split per below.
+- `test_empty_exit_zero_strip_empty_records_empty_reason` — `(0, "")` only; whitespace-only coverage is exclusively `test_empty_exit_zero_whitespace_only_retains_written_sidecar`.
 - `test_empty_exit_zero_length_zero_is_no_response_without_sidecar_file` — `(0, "")`; `sidecar_disposition=="no-response"`; `.plan-tool/parse-failures` absent or no new file.
 - `test_empty_exit_zero_whitespace_only_retains_written_sidecar` — `(0, " \t\n")`; `reason=="empty"`; sidecar bytes match whitespace payload; `response_bytes` > 0.
 - `test_invoke_exit_127_empty_stdout_invoke_reason_no_sidecar` — `(127, "")`; `reason=="invoke"`; no parse-failures tree.
