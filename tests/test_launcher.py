@@ -5013,6 +5013,48 @@ class TestVerifyPlan:
             (v.status, v.verdict_line, v.exit_code) for v in explicit_none
         ]
 
+    def test_verify_plan_deep_forwards_run_logger_and_receipt_phase_to_run_deep_for_step(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Logged verify-all passes run_logger and receipt_phase into verify_plan;
+        the deep branch must forward the same kwargs to _run_deep_for_step."""
+        import plan_tool.launcher as launcher_module
+
+        plan_path = _setup_deep_plan(tmp_path)
+        sentinel = object()
+        captured: dict[str, object] = {}
+        original = launcher_module._run_deep_for_step
+
+        def _capture(*args, **kwargs):
+            captured.update(kwargs)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(launcher_module, "_run_deep_for_step", _capture)
+        responses = iter(
+            [
+                (0, "## Findings\n\n_(none)_\n"),
+                (0, "## Verdict\n\nPASS\n"),
+                (0, "## Verdict\n\nPASS\n"),
+                (0, "## Verdict\n\nPASS\n"),
+            ]
+        )
+
+        def fake(prompt: str) -> tuple[int, str]:
+            return next(responses)
+
+        verify_plan(
+            plan_path,
+            repo_root=tmp_path,
+            invoker=fake,
+            deep=True,
+            run_logger=sentinel,
+            receipt_phase="verify_rollup",
+        )
+        assert captured.get("run_logger") is sentinel
+        assert captured.get("receipt_phase") == "verify_rollup"
+
 
 class TestCmdVerify:
     def _setup(self, tmp_path: Path) -> Path:

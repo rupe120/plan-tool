@@ -3815,6 +3815,8 @@ def verify_plan(
                 repo_root=repo_root,
                 invoker=invoker,
                 reporter=reporter,
+                run_logger=run_logger,
+                receipt_phase=receipt_phase,
             )
             if deep_outcome is not None:
                 bullet_results, status, passed, line = deep_outcome
@@ -3841,6 +3843,8 @@ def _run_deep_for_step(
     repo_root: Path,
     invoker: Invoker,
     reporter: Optional[ProgressReporter],
+    run_logger: Optional["RunLogWriter"] = None,
+    receipt_phase: Optional[str] = None,
 ) -> Optional[tuple[tuple[BulletResult, ...], str, bool, str]]:
     """Run the deep-reconcile pass for one done step.
 

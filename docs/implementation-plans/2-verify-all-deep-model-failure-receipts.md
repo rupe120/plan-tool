@@ -26,7 +26,7 @@ steps:
   complexity: low
   change_type: refactor
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/01-optional-keyword-only-run-logger.md
-  status: current
+  status: done
   description: Add optional keyword-only `run_logger` and `receipt_phase` parameters
     to `plan_tool/launcher.py:_run_deep_for_step`, and forward the values `verify_plan`
     already receives from the logged verify-all CLI when it calls the deep pass after
@@ -49,6 +49,7 @@ steps:
     1: Deep bullet loop receives the same optional run_logger and receipt_phase the
       CLI already opens for verify_rollup.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/02-emit-verify-all-bullet-receipts-plan.md
+  status: current
   description: 'Emit verify-all bullet receipts in `plan_tool/launcher.py:_run_deep_for_step`
     for logged `--rollup --deep` paths only: gate with the existing `_verify_all_failure_receipt_enabled`
     (dry_run is always false on this path because `verify_plan` skips deep when dry-run).
