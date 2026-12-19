@@ -107,14 +107,19 @@ steps:
     2: Doc text must describe the bullet reason table and identity rule implemented
       in launcher.
   description: 'Update producer documentation so `--rollup --deep` per-bullet calls
-    are covered by the verify-all producer: in `DATA_CONTRACT.md` extend the verify-all
-    `ModelFailureReceipt` section with the bullet reason set (`invoke`, `invoker-raised`,
-    `parse`), bullet sidecar identity, same gate and ordering as rollup, and remove
-    the sentence that excludes `_run_deep_for_step`; align `docs/OPERATIONS.md` and
-    `RUNBOOK.md` (replace "not per-bullet" / "still write no receipt until a later
-    migration" with bullet coverage under `verify_rollup`); add `changelog.d/verify-all-deep-model-failure-receipts.md`
-    naming the change. Non-code step: cite landed symbols in `plan_tool/launcher.py`
-    only for functions constants this plan already shipped in steps 1–2.'
+    are covered by the verify-all producer without rewriting the shipped rollup
+    contract: in `DATA_CONTRACT.md` keep the rollup `run_all_done_steps` reason
+    triple (`invoke`, `invoker-raised`, `malformed-findings`) and identity
+    `{run_id}-verify-all-step{NN}-attempt1`, and add the bullet call site with
+    reasons `invoke`, `invoker-raised`, `parse` and identity
+    `{run_id}-verify-all-step{NN}-bullet{MM}-attempt1`; remove the sentence that
+    excludes `_run_deep_for_step`. Align `docs/OPERATIONS.md` and `RUNBOOK.md`
+    the same way: rollup reasons stay `malformed-findings`; bullets use `parse`;
+    replace "not per-bullet" / "still write no receipt until a later migration"
+    with bullet coverage under `verify_rollup`. Add
+    `changelog.d/verify-all-deep-model-failure-receipts.md` naming the change.
+    Non-code step: cite landed symbols in `plan_tool/launcher.py` only for
+    functions constants this plan already shipped in steps 1–2.'
 - id: 5
   intent: Record that this deep bullet receipt slice shipped while leaving the rest
     of the cross-command receipt effort tracked.
@@ -130,11 +135,14 @@ steps:
     4: Docs and changelog land with the shipped contract.
   description: 'Close the backlog slice: edit `BUG_BACKLOG.md` entry "Model-backed
     commands do not share one complete terminal failure receipt" with a dated shipped-slice
-    line for `verify-all --rollup --deep`, narrow `Files`/`Symptom`/`Remaining slices`
-    so `_run_deep_for_step` on the deep path is no longer listed as open, update the
-    `Route` readiness sentence to stop counting `--deep` among remaining producers,
-    and keep `Remaining follow-ups`, `Not this effort`, `Approach`, and `Seed` as-is.
-    Do not remove the entry — other reconcile and completeness producers remain.'
+    line for `verify-all --rollup --deep`; revise the existing **Verify-all slice
+    shipped 2026-12-19** bullet so it no longer says `--rollup --deep` per-bullet
+    calls remain open; narrow `Files`/`Symptom`/`Remaining slices` so
+    `_run_deep_for_step` on the deep path is no longer listed as open; update the
+    `Route` readiness sentence and the `Status` line so neither still counts
+    `--deep` among remaining producers; and keep `Remaining follow-ups`, `Not this
+    effort`, `Approach`, and `Seed` as-is. Do not remove the entry — other
+    reconcile and completeness producers remain.'
 ---
 # Verify All Deep Model Failure Receipts
 
@@ -373,16 +381,21 @@ the named tests and the docs producer entries.
 - A failed rollup call does not start bullet receipts.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the
   `--deep` bullet calls as covered by the verify-all producer and no
-  longer say those calls write no receipt; a `changelog.d` fragment
-  names the change.
+  longer say those calls write no receipt. Rollup `run_all_done_steps`
+  keeps reasons `invoke` / `invoker-raised` / `malformed-findings` and
+  identity `{run_id}-verify-all-step{NN}-attempt1`; bullet calls use
+  `parse` and `{run_id}-verify-all-step{NN}-bullet{MM}-attempt1`. A
+  `changelog.d` fragment names the change.
 - The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds
-  a dated shipped-slice line for `verify-all --rollup --deep`, narrows
-  the `Files`, `Symptom` and `Remaining slices` lines to the still-open
-  reconcile calls and the uncovered completeness paths, updates the
-  `Route` readiness sentence so it no longer counts `--deep` among
-  remaining producers, and keeps the `Remaining follow-ups`, `Not this
-  effort`, `Approach` and `Seed` lines. It removes the entry only when
-  nothing remains.
+  a dated shipped-slice line for `verify-all --rollup --deep`, revises
+  the existing 2026-12-19 verify-all slice line so it no longer says
+  `--deep` bullets remain open, narrows the `Files`, `Symptom` and
+  `Remaining slices` lines to the still-open reconcile calls and the
+  uncovered completeness paths, updates the `Route` readiness sentence
+  and the `Status` line so neither still counts `--deep` among remaining
+  producers, and keeps the `Remaining follow-ups`, `Not this effort`,
+  `Approach` and `Seed` lines. It removes the entry only when nothing
+  remains.
 
 ## Deferred
 
