@@ -1772,6 +1772,7 @@ def _record_verify_all_failure_receipt(
     step_id: int,
     reason: str,
     reply: str,
+    bullet_index: Optional[int] = None,
 ) -> None:
     """Best-effort receipt for a verify-all sweep step rejection."""
     if receipt_phase is None or run_logger is None:
@@ -1781,11 +1782,15 @@ def _record_verify_all_failure_receipt(
     run_id = getattr(run_logger, "run_id", None)
     if repo_root is None or slug is None or run_id is None:
         return
+    identity = f"{run_id}-verify-all-step{step_id:02d}"
+    if bullet_index is not None:
+        identity = f"{identity}-bullet{bullet_index:02d}"
+    identity = f"{identity}-attempt1"
     try:
         sidecar = store_model_response_sidecar(
             repo_root=Path(repo_root),
             producer_slug=slug,
-            receipt_identity=f"{run_id}-verify-all-step{step_id:02d}-attempt1",
+            receipt_identity=identity,
             raw_response=reply if len(reply) != 0 else None,
         )
         run_logger.model_failure_receipt(
@@ -3887,6 +3892,9 @@ def _run_deep_for_step(
 
     results: list[BulletResult] = []
     total = len(bullets)
+    record_receipts = _verify_all_failure_receipt_enabled(
+        run_logger, receipt_phase=receipt_phase, dry_run=False,
+    )
     for idx, bullet in enumerate(bullets, start=1):
         prompt = render_prompt(
             plan,
@@ -3906,8 +3914,39 @@ def _run_deep_for_step(
             f"step {step_id} bullet {idx}/{total}: {bullet[:60]}",
         )
         start = time.monotonic()
-        exit_code, stdout = invoker(prompt)
+        try:
+            exit_code, stdout = invoker(prompt)
+        except Exception:
+            if record_receipts:
+                _record_verify_all_failure_receipt(
+                    run_logger,
+                    receipt_phase=receipt_phase,
+                    step_id=step_id,
+                    bullet_index=idx,
+                    reason=REASON_INVOKER_RAISED,
+                    reply="",
+                )
+            raise
         elapsed = time.monotonic() - start
+        if record_receipts:
+            if exit_code != 0:
+                _record_verify_all_failure_receipt(
+                    run_logger,
+                    receipt_phase=receipt_phase,
+                    step_id=step_id,
+                    bullet_index=idx,
+                    reason=REASON_INVOKE,
+                    reply=_invoker_stats(invoker).final_text or stdout,
+                )
+            elif parse_deep_verdict(stdout) is None:
+                _record_verify_all_failure_receipt(
+                    run_logger,
+                    receipt_phase=receipt_phase,
+                    step_id=step_id,
+                    bullet_index=idx,
+                    reason="parse",
+                    reply=_invoker_stats(invoker).final_text or stdout,
+                )
         if exit_code != 0:
             handle.fail(elapsed, f"{get_active_backend().name} exited with code {exit_code}")
             results.append(BulletResult(bullet=bullet, verdict="UNKNOWN"))

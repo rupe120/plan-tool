@@ -3372,6 +3372,367 @@ class TestRunAllDoneStepsVerifyAllFailureReceipts:
         assert sidecar.read_text(encoding="utf-8") == "final\n"
 
 
+class TestRunDeepForStepVerifyAllFailureReceipts:
+    def _run(
+        self,
+        tmp_path: Path,
+        invoker_factory,
+        logger=None,
+        *,
+        receipt_phase: str = "verify_rollup",
+        **kwargs,
+    ):
+        """Run deep with logging; assert results match an unlogged baseline."""
+        from plan_tool.launcher import _run_deep_for_step
+
+        plan_path = _setup_deep_plan(tmp_path)
+        writer = _writer(tmp_path)
+        base_kwargs = dict(
+            step_id=1, repo_root=tmp_path, reporter=None, **kwargs
+        )
+        expected = _run_deep_for_step(
+            plan_path, invoker=invoker_factory(), **base_kwargs
+        )
+        result = _run_deep_for_step(
+            plan_path,
+            invoker=invoker_factory(),
+            **base_kwargs,
+            run_logger=logger(writer) if logger else writer,
+            receipt_phase=receipt_phase,
+        )
+        assert result == expected
+        return writer
+
+    def test_deep_bullet_nonzero_exit_records_invoke_with_bullet_sidecar_stem(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = "boom SECRET-MARKER\n"
+
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (3, reply)
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(
+            tmp_path, invoker_factory, receipt_phase="verify_rollup",
+        )
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoke"
+        assert (receipt["phase"], receipt["attempt"]) == ("verify_rollup", 1)
+        path = receipt["sidecar_path"]
+        assert "verify-all-step01-bullet01-attempt1" in path
+        assert (tmp_path / path).read_text(encoding="utf-8") == reply
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    def test_deep_bullet_invoker_raised_records_no_response_and_reraises_same_exception(
+        self, tmp_path: Path,
+    ) -> None:
+        from plan_tool.launcher import _run_deep_for_step
+
+        plan_path = _setup_deep_plan(tmp_path)
+        writer = _writer(tmp_path)
+        error = RuntimeError("SECRET-MARKER")
+
+        with pytest.raises(RuntimeError) as caught:
+            _run_deep_for_step(
+                plan_path,
+                step_id=1,
+                repo_root=tmp_path,
+                invoker=_raising(error),
+                reporter=None,
+                run_logger=writer,
+                receipt_phase="verify_rollup",
+            )
+
+        assert caught.value is error
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    def test_deep_bullet_unparseable_exit_zero_records_parse(
+        self, tmp_path: Path,
+    ) -> None:
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 2:
+                    return (0, "no verdict heading at all")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "parse"
+
+    @pytest.mark.parametrize("token", ["PASS", "FAIL", "UNKNOWN"])
+    def test_deep_bullet_parseable_verdict_emits_no_receipt(
+        self, tmp_path: Path, token: str,
+    ) -> None:
+        writer = self._run(
+            tmp_path, lambda: _replying(0, f"## Verdict\n\n{token}\n"),
+        )
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    def test_deep_bullet_without_logger_writes_nothing(
+        self, tmp_path: Path,
+    ) -> None:
+        from plan_tool.launcher import _run_deep_for_step
+
+        plan_path = _setup_deep_plan(tmp_path)
+        invoker = _replying(3, "boom")
+        expected = _run_deep_for_step(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=invoker,
+            reporter=None,
+        )
+        writer = _writer(tmp_path)
+        assert (
+            _run_deep_for_step(
+                plan_path,
+                step_id=1,
+                repo_root=tmp_path,
+                invoker=invoker,
+                reporter=None,
+                run_logger=None,
+            )
+            == expected
+        )
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    @pytest.mark.parametrize(
+        "missing",
+        [None, "receipt_phase", "repo_root", "slug", "run_id"],
+    )
+    def test_deep_bullet_incomplete_logger_writes_nothing(
+        self, tmp_path: Path, missing: Optional[str]
+    ) -> None:
+        from plan_tool.launcher import _run_deep_for_step
+
+        plan_path = _setup_deep_plan(tmp_path)
+        writer = _writer(tmp_path)
+        invoker = _replying(3, "boom")
+        kwargs = dict(
+            step_id=1, repo_root=tmp_path, invoker=invoker, reporter=None,
+        )
+        if missing is None:
+            _run_deep_for_step(plan_path, **kwargs)
+        elif missing == "receipt_phase":
+            _run_deep_for_step(
+                plan_path, **kwargs, run_logger=writer, receipt_phase=None,
+            )
+        else:
+            _run_deep_for_step(
+                plan_path,
+                **kwargs,
+                run_logger=_IdentityOverrideLogger(writer, missing),
+                receipt_phase="verify_rollup",
+            )
+
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    @pytest.mark.parametrize("rc, reason", [(3, "invoke"), (0, "parse")])
+    def test_deep_bullet_empty_reply_is_no_response(
+        self, tmp_path: Path, rc: int, reason: str,
+    ) -> None:
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (rc, "")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == reason
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+
+    def test_deep_bullet_whitespace_only_unparseable_reply_retained_in_sidecar(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = " \n"
+
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 2:
+                    return (0, reply)
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "parse"
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_bytes() == reply.encode()
+
+    @pytest.mark.parametrize(
+        "stdout, final_text, reasons",
+        [
+            ("## Verdict\n\nPASS\n", "unusable\n", []),
+            ("unusable\n", "## Verdict\n\nPASS\n", ["parse"]),
+        ],
+    )
+    def test_deep_bullet_parse_classification_uses_stdout_final_text_retained_in_sidecar(
+        self, tmp_path: Path, stdout: str, final_text: str, reasons: list,
+    ) -> None:
+        writer = self._run(
+            tmp_path, lambda: _replying(0, stdout, final_text=final_text),
+        )
+
+        receipts = _receipts(writer)
+        if not reasons:
+            assert receipts == []
+            return
+        assert [r["reason"] for r in receipts] == reasons * 3
+        sidecar = tmp_path / receipts[0]["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == final_text
+
+    def test_deep_bullet_two_failures_distinct_sidecar_identities(
+        self, tmp_path: Path,
+    ) -> None:
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] <= 2:
+                    return (3, f"boom-{n['i']}")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        receipts = _receipts(writer)
+        assert len(receipts) == 2
+        paths = [r["sidecar_path"] for r in receipts]
+        assert paths[0] != paths[1]
+        assert "verify-all-step01-bullet01-attempt1" in paths[0]
+        assert "verify-all-step01-bullet02-attempt1" in paths[1]
+
+    def test_deep_bullet_sidecar_on_disk_before_receipt_event(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        seen: list = []
+        original = RunLogWriter.model_failure_receipt
+
+        def spy(self, **kwargs):
+            seen.append(
+                [p.read_text(encoding="utf-8") for p in _sidecar_files(tmp_path)]
+            )
+            original(self, **kwargs)
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", spy)
+
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (3, "boom")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        self._run(tmp_path, invoker_factory)
+
+        assert seen == [["boom"]]
+
+    def test_deep_bullet_receipt_oserror_leaves_deep_outcome_unchanged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        def fail(self, **_kwargs):
+            raise OSError("log unwritable")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", fail)
+
+        for factory in (
+            lambda: _replying(3, "boom"),
+            lambda: _replying(0, "unusable"),
+        ):
+            self._run(tmp_path, factory)
+            err = capsys.readouterr().err
+            assert "warning: could not record model failure receipt" in err
+
+    def test_deep_bullet_sidecar_write_error_records_write_failed_keeping_digest(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def fail(*_args, **_kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr("plan_tool.model_response_sidecar.durable_write_bytes", fail)
+
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (3, "boom")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        [receipt] = _receipts(writer)
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt["response_bytes"] == 4
+        assert receipt["response_sha256"] == hashlib.sha256(b"boom").hexdigest()
+        assert receipt.get("sidecar_path") is None
+
+    def test_deep_bullet_with_complete_logger_emits_under_gate(
+        self, tmp_path: Path,
+    ) -> None:
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (3, "boom")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(
+            tmp_path, invoker_factory, receipt_phase="verify_rollup",
+        )
+
+        assert len(_receipts(writer)) == 1
+        assert _receipts(writer)[0]["phase"] == "verify_rollup"
+
+
 class TestRunStepReceiptWriteFailure:
     """A failed receipt write must not replace a ``run`` step's real result."""
 
@@ -5289,7 +5650,7 @@ def _setup_deep_plan(tmp_path: Path) -> Path:
     plan_path = tmp_path / "deep.md"
     plan_path.write_text(_DEEP_PLAN, encoding="utf-8")
     (tmp_path / "foo.py").write_text("x = 1\n", encoding="utf-8")
-    (tmp_path / "details").mkdir()
+    (tmp_path / "details").mkdir(exist_ok=True)
     (tmp_path / "details" / "01.md").write_text(
         _DEEP_DETAIL_BODY, encoding="utf-8"
     )

@@ -2071,15 +2071,16 @@ class TestVerifyAllCmdRunLogReceipts:
         assert receipt["reason"] == "invoke"
         _assert_no_rejected_text_in_jsonl(events, sentinel)
 
-    def test_rollup_deep_bullet_failures_do_not_emit_receipts_when_reconcile_succeeds(
+    def test_rollup_deep_bullet_invoke_failures_emit_three_verify_rollup_receipts_while_exit_and_report_unchanged(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        sentinel = "DEEP-BULLET-INVOKE"  # pragma: allowlist secret
         seq = _SequenceInvoker(
             [
                 (0, _NONE_FINDINGS_STDOUT),
-                (3, "bullet fail\n"),
-                (3, "bullet fail\n"),
-                (3, "bullet fail\n"),
+                (3, sentinel + "\n"),
+                (3, sentinel + "\n"),
+                (3, sentinel + "\n"),
             ]
         )
         _register_sweep_plan(registered_plan, deep=True)
@@ -2092,7 +2093,15 @@ class TestVerifyAllCmdRunLogReceipts:
         assert rc == 0
         assert seq.call_count == 4
         events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
-        assert _receipts(events) == []
+        receipts = _receipts(events)
+        assert len(receipts) == 3
+        for index, receipt in enumerate(receipts, start=1):
+            assert receipt["phase"] == "verify_rollup"
+            assert receipt["reason"] == "invoke"
+            assert f"verify-all-step01-bullet{index:02d}-attempt1" in receipt[
+                "sidecar_path"
+            ]
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
 
     def test_rollup_deep_failed_reconcile_emits_one_verify_rollup_receipt_only(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
