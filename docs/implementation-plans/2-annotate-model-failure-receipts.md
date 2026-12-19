@@ -46,16 +46,20 @@ steps:
     emit `claude_call_start` with `prompt_bytes` and
     `prompt_sha256=hash_prompt(prompt)` for the rendered annotate prompt, then
     `bind_shell_sink` around the single invoke.
-    Production `claude_invoke` writes the paired `claude_call_end` through that
-    sink. A stdout-only stub or a raised invoker never reaches `claude_invoke`,
-    so classify writes that one `claude_call_end` from `_annotate_invocation_parts`
-    (rc 0 for a stub reply, rc 1 and empty stdout when the invoker raises) and
-    never writes a second end for a production call. Branch on the invocation
-    result before any parse: a non-zero rc, including 127, records `invoke` and
-    skips `_parse_annotation_result`; only exit 0 or a stdout-only stub reaches
-    parse, and an unparseable reply then records `parse`. A raised invoker
-    records `invoker-raised` and re-raises unchanged after the receipt. Every
-    receipt uses `attempt=1`. JSONL keeps the human-readable `phase`. The sidecar
+    A spawned production `claude_invoke` writes the paired `claude_call_end`
+    through that sink. Any logged invoke that does not produce a shell
+    `claude_call_end` — a stdout-only stub, a raised invoker, or the missing
+    binary path that returns `(127, "")` with no subprocess — gets exactly one
+    end from `_annotate_invocation_parts` (rc 0 for a stub reply, rc 1 and
+    empty stdout when the invoker raises, rc 127 and empty stdout for the
+    missing binary). Classify never writes a second end for a call the sink
+    already closed. Parse stdout with `_parse_annotation_result` as today, so
+    a parseable reply still succeeds even when production rc is non-zero, and
+    `AnnotateError` text stays the text HEAD would have printed for that
+    stdout. After a parse failure, a production non-zero rc, including 127,
+    records `invoke`; exit 0 or a stdout-only stub records `parse`. A raised
+    invoker records `invoker-raised` and re-raises unchanged after the receipt.
+    Every receipt uses `attempt=1`. JSONL keeps the human-readable `phase`. The sidecar
     identity uses a filename-safe stem of that phase: replace each run of
     characters outside `[A-Za-z0-9._-]` with a single `-`, then strip leading
     and trailing `-`. Write the sidecar through `store_model_response_sidecar`
@@ -82,11 +86,12 @@ steps:
   description: In `plan_tool/cli/annotate_cmd.py`, open one `RunLogWriter.start` per
     command with `command="annotate"`, fixed slug `annotate`, and argv/flags (matching
     `lessons_cmd` / `lessons-consolidate`), covering single-source and batch runs.
-    Start that writer only after the current validation exits have passed
-    (`--iterate`, expansion errors, no matched plans, `--report`/`--seed` with
-    more than one source, and duplicate-output checks) and at least one source
-    will reach `classify_plan_implementation`. Those validation-only exits open
-    no run log. Wrap the batch loop in `try` / `finally` so `run_end` always runs
+    Start that writer only after the current cmd-level validation exits have
+    passed (`--iterate`, expansion errors, no matched plans, `--report`/`--seed`
+    with more than one source, and duplicate-output checks) and the source list
+    is non-empty. Those validation-only exits open no run log. Per-source
+    guards inside `_annotate_one` that run before classify, such as a default
+    seed collision, still sit inside an opened log. Wrap the batch loop in `try` / `finally` so `run_end` always runs
     with the same rc the handler returns today. Pass the logger and phase
     (`annotate` for one source, `annotate:<source-key>` per batch row, using the
     Architecture `source-key` rule) into `classify_plan_implementation`. Preserve
@@ -103,10 +108,13 @@ steps:
   depends_on_notes:
     2: Receipt and invoke/parse paths must exist before the suite can assert them.
   description: 'Add deterministic receipt coverage in `tests/test_annotate.py` beside
-    existing classify fixtures: non-zero rc yields `invoke` with correct bytes/digest
-    and no reply text in JSONL; empty stdout invoke is `no-response`; exit-0 unparseable
-    yields `parse` with `written` sidecar under `.plan-tool/parse-failures/_annotate/`;
-    a non-zero rc with unparseable stdout yields `invoke` and does not parse;
+    existing classify fixtures: a parseable reply with non-zero rc still
+    succeeds and emits no receipt; a non-zero rc with unparseable stdout yields
+    `invoke` with correct bytes/digest and no reply text in JSONL, and the
+    `AnnotateError` text matches a parse of that same stdout; empty stdout
+    invoke is `no-response`; exit-0 unparseable yields `parse` with `written`
+    sidecar under `.plan-tool/parse-failures/_annotate/`; a missing-binary
+    `(127, "")` path leaves one `claude_call_end`;
     whitespace-only unparseable retains bytes; raised invoker yields `invoker-raised`
     with `no-response` and the exception still propagates; success emits no receipt;
     monkeypatched `model_response_sidecar.durable_write_bytes` `OSError` yields `write-failed`
@@ -208,12 +216,13 @@ explicit, from the closed four-value contract. A failed call with no output
 is `no-response` and writes no sidecar. Whitespace is a real rejected
 response. The receipt is delivered, not verified.
 
-- **Open one command run log.** After `cmd_annotate`'s current validation
-  exits have passed and at least one source will be classified, it starts
+- **Open one command run log.** After `cmd_annotate`'s current cmd-level
+  validation exits have passed and the source list is non-empty, it starts
   one `RunLogWriter` with command `annotate` and a fixed slug `annotate`,
   matching `lessons-consolidate`'s fixed-slug pattern. Validation-only exits
   (`--iterate`, expansion errors, no matched plans, `--report`/`--seed` with
-  more than one source, duplicate-output checks) open no run log. One log
+  more than one source, duplicate-output checks) open no run log. Per-source
+  guards that run before classify still sit inside an opened log. One log
   covers a single source and a batch. Direct `classify_plan_implementation`
   calls with no logger write neither a sidecar nor a receipt.
 - **Reuse the shared owners unchanged.** Emission uses
@@ -225,14 +234,15 @@ response. The receipt is delivered, not verified.
 
   | `reason` | When | Response handed to the leaf |
   | --- | --- | --- |
-  | `invoke` | the production backend exits non-zero, including 127 | stdout, if any |
+  | `invoke` | production rc is non-zero, including 127, and `_parse_annotation_result` raises `AnnotateError` | stdout, if any |
   | `parse` | exit 0, or a stdout-only test invoker, and `_parse_annotation_result` raises `AnnotateError` | the raw reply |
   | `invoker-raised` | the invoker raises; the exception is re-raised unchanged after the receipt | none, so `no-response` |
 
-  A parseable reply emits no receipt. Annotate has no retry, so `attempt` is
-  1. Classification branches on the invocation result before parse: a
-  non-zero rc records `invoke` and skips `_parse_annotation_result`; only
-  exit 0 or a stdout-only stub is parsed. Phase is `annotate` for a single
+  A parseable reply emits no receipt, including when production rc is
+  non-zero, because HEAD already treats that stdout as success. Annotate
+  has no retry, so `attempt` is 1. Classify always parses the returned
+  stdout as today; the receipt reason is chosen only after that parse
+  fails. Phase is `annotate` for a single
   source. A batch uses `annotate:<source-key>` so two sources in one log
   stay distinguishable. `source-key` is the source path relative to the repo
   root when the source sits inside it, otherwise the resolved path, with
@@ -247,9 +257,10 @@ response. The receipt is delivered, not verified.
 - **Keep the test seam.** Existing tests that pass a stdout-only invoker
   stay valid: a successful stub is exit 0. Invoke-failure coverage uses the
   production wrapper or an explicit non-zero stub, not a rewrite of every
-  annotate test. When a logger is attached, classify still writes one
-  `claude_call_end` for that stub, because the stub never reaches
-  `claude_invoke`. The matching `claude_call_start` carries `prompt_bytes`
+  annotate test. When a logger is attached, classify writes one
+  `claude_call_end` for every invoke the shell sink does not close,
+  including a stdout-only stub and the missing-binary `(127, "")` path.
+  The matching `claude_call_start` carries `prompt_bytes`
   and `prompt_sha256=hash_prompt(prompt)` for the rendered annotate prompt.
 - **Ordering and best-effort.** Classify the rejection, write the sidecar,
   emit the receipt, then raise `AnnotateError` or re-raise. A sidecar
@@ -335,8 +346,9 @@ See the `steps:` block in the frontmatter.
 - **The receipt lies about capture.** Emitting before the sidecar result
   exists can name a missing file. The ordering above guards this.
 - **Invoke and parse stay collapsed.** Leaving `shell_annotate_invoker`
-  discarding the exit code would keep a backend failure looking like a
-  parse failure. The invoke/parse split above guards this.
+  discarding the exit code would keep a failed backend reply looking like a
+  parse failure. The invoke/parse split after parse failure guards this
+  without changing a parseable non-zero reply's success.
 - **JSONL starts holding replies.** The receipt helper never writes reply
   text. A test that searches the JSONL for the rejected reply guards this.
 - **A direct call without a logger starts writing files.** Emission stays
@@ -350,11 +362,13 @@ See the `steps:` block in the frontmatter.
 Deterministic tests with a stubbed invoker and no live model call, on an
 annotate path that has a run logger:
 
-- A non-zero backend exit yields `invoke` with the correct byte count and
-  digest when stdout is non-empty, and `no-response` when it is empty; the
-  JSONL holds no reply text. A non-zero exit with unparseable stdout is
-  still `invoke` and is not parsed.
+- A non-zero backend exit with unparseable stdout yields `invoke` with the
+  correct byte count and digest when stdout is non-empty, and `no-response`
+  when it is empty; the JSONL holds no reply text. The `AnnotateError` text
+  matches a parse of that same stdout.
+- A parseable reply with non-zero rc still succeeds and emits no receipt.
 - An exit-0 unparseable reply yields `parse` with a `written` sidecar.
+- A missing-binary `(127, "")` invoke leaves one `claude_call_end`.
 - A whitespace-only unparseable reply retains the whitespace bytes.
 - A raised invoker yields `invoker-raised` with `no-response`, and the
   exception still propagates.
@@ -386,9 +400,10 @@ and the docs producer entries.
 - Each captured rejection on `plan-tool annotate` emits exactly one
   receipt with the reason from the table, and a `sidecar_path` only when
   the disposition is `written`.
-- A non-zero backend exit is `invoke`, not `parse`, and is classified
-  before any parse attempt. An unparseable exit-0 reply is `parse`. A
-  raised invoker is `invoker-raised`.
+- After parse failure, a non-zero backend exit is `invoke`, not `parse`.
+  An unparseable exit-0 reply is `parse`. A raised invoker is
+  `invoker-raised`. A parseable reply still succeeds, including when
+  production rc is non-zero.
 - Annotate report, seed, archive move, batch summary and exit code do not
   change, including when the sidecar write fails.
 - The run-log JSONL holds no rejected reply text.
