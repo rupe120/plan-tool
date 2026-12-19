@@ -62,7 +62,8 @@ steps:
     Every receipt uses `attempt=1`. JSONL keeps the human-readable `phase`. The sidecar
     identity uses a filename-safe stem of that phase: replace each run of
     characters outside `[A-Za-z0-9._-]` with a single `-`, then strip leading
-    and trailing `-`. Write the sidecar through `store_model_response_sidecar`
+    and trailing `-`. If that stem is empty, use `annotate`. Write the sidecar
+    through `store_model_response_sidecar`
     with `producer_slug="_annotate"` and identity `{run_id}-{safe_phase}-attempt1`,
     then `run_logger.model_failure_receipt`, then surface `AnnotateError` as today.
     Order: sidecar, receipt, then raise. Best-effort on sidecar or receipt
@@ -139,7 +140,8 @@ steps:
     `claude_call_end` rows with no rejected reply text in the log. Add a batch
     case proving two sources that share a basename get distinct
     `annotate:<source-key>` phases and filename-safe sidecar identities in one
-    run, with the Architecture replacement rule applied to `source-key`. Add one
+    run, with the Architecture `source-key` digest rule applied so sanitized
+    paths that would otherwise collide stay distinct. Add one
     CLI case that drives a validation-only `cmd_annotate` exit such as
     `--iterate` or no matched plans and asserts no `.plan-tool/runs/annotate/`
     JSONL was created. In
@@ -244,13 +246,17 @@ response. The receipt is delivered, not verified.
   stdout as today; the receipt reason is chosen only after that parse
   fails. Phase is `annotate` for a single
   source. A batch uses `annotate:<source-key>` so two sources in one log
-  stay distinguishable. `source-key` is the source path relative to the repo
-  root when the source sits inside it, otherwise the resolved path, with
-  each run of characters outside `[A-Za-z0-9._-]` replaced by a single `-`
-  and leading or trailing `-` stripped. JSONL keeps that human-readable
-  `phase`. The sidecar identity uses the same replacement on the full phase,
-  so `{run_id}-{safe_phase}-attempt1` stays one filename and a batch `:`
-  never lands in the leaf name. Two sources that share a basename therefore
+  stay distinguishable. `source-key` starts from the source path relative to
+  the repo root when the source sits inside it, otherwise the resolved path.
+  Replace each run of characters outside `[A-Za-z0-9._-]` with a single `-`,
+  strip leading or trailing `-`, and if that stem is empty use `source`.
+  Then append `-` and the first 12 hex characters of the SHA-256 of the
+  unsanitized path string, so two paths that sanitize alike still get
+  distinct keys. JSONL keeps that human-readable `phase`. The sidecar
+  identity uses the same character replacement on the full phase, and if
+  that stem is empty uses `annotate`, so `{run_id}-{safe_phase}-attempt1`
+  stays one filename and a batch `:` never lands in the leaf name. Two
+  sources that share a basename, or whose paths sanitize alike, therefore
   keep distinct phases and sidecar identities.
   The sidecar lives under `.plan-tool/parse-failures/_annotate/`. An empty
   reply records `no-response`. A whitespace-only reply is retained.
@@ -355,7 +361,7 @@ See the `steps:` block in the frontmatter.
   behind an attached run logger.
 - **A batch receipt cannot be joined to its source.** The per-source
   `source-key` phase above guards this, including two sources that share a
-  basename.
+  basename or whose paths sanitize alike.
 
 ## Testing
 
@@ -377,8 +383,9 @@ annotate path that has a run logger:
   digest kept, and the CLI result still matches a run without receipts.
 - No logger means no sidecar and no receipt.
 - A batch of two sources records a distinguishable phase per source,
-  including two sources that share a basename. Sidecar leaf names use the
-  filename-safe phase stem and contain no `:`.
+  including two sources that share a basename and two paths that sanitize
+  to the same stem. Sidecar leaf names use the filename-safe phase stem
+  and contain no `:`.
 - A validation-only `cmd_annotate` exit opens no run log.
 - A logger-backed stub invoke leaves one `claude_call_start` and one
   `claude_call_end` in the annotate run log. The start row carries
@@ -407,8 +414,9 @@ and the docs producer entries.
 - Annotate report, seed, archive move, batch summary and exit code do not
   change, including when the sidecar write fails.
 - The run-log JSONL holds no rejected reply text.
-- A batch of two sources that share a basename records distinct phases and
-  sidecar identities. Sidecar leaf names stay filename-safe.
+- A batch of two sources that share a basename, or whose paths sanitize to
+  the same stem, records distinct phases and sidecar identities. Sidecar
+  leaf names stay filename-safe.
 - Validation-only `cmd_annotate` exits open no run log.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the
   annotate producer and no longer say that `annotate` opens no run log;
