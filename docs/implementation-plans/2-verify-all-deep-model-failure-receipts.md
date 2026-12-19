@@ -25,6 +25,7 @@ steps:
   - tests/test_launcher.py
   complexity: low
   change_type: refactor
+  detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/01-optional-keyword-only-run-logger.md
   status: current
   description: Add optional keyword-only `run_logger` and `receipt_phase` parameters
     to `plan_tool/launcher.py:_run_deep_for_step`, and forward the values `verify_plan`
@@ -64,14 +65,13 @@ steps:
     lines, or exit code). Foundational rule matches the rollup loop in `run_all_done_steps`;
     do not duplicate the sidecar sequence in a new helper. Unit tests in `tests/test_launcher.py`:
     one case per reason, parseable verdict emits no receipt, direct `_run_deep_for_step`
-    without logger stays silent, a missing or incomplete logger writes neither
-    sidecar nor receipt, length-zero reply records `no-response`, whitespace-only
-    reply is retained, parse classification uses returned stdout while the sidecar
-    retains `_invoker_stats(invoker).final_text or stdout`, two bullets get distinct
-    sidecar stems, sidecar-before-receipt ordering, and receipt `OSError` leaves
-    the deep verdict tuple unchanged. A direct call that attaches a complete
-    logger emits under the same gate; this slice does not open a log for a
-    caller that has none.'
+    without logger stays silent, a missing or incomplete logger writes neither sidecar
+    nor receipt, length-zero reply records `no-response`, whitespace-only reply is
+    retained, parse classification uses returned stdout while the sidecar retains
+    `_invoker_stats(invoker).final_text or stdout`, two bullets get distinct sidecar
+    stems, sidecar-before-receipt ordering, and receipt `OSError` leaves the deep
+    verdict tuple unchanged. A direct call that attaches a complete logger emits under
+    the same gate; this slice does not open a log for a caller that has none.'
 - id: 3
   intent: Prove the logged verify-all deep path emits bullet receipts end-to-end the
     way operators invoke it, including the verify alias.
@@ -113,19 +113,17 @@ steps:
     2: Doc text must describe the bullet reason table and identity rule implemented
       in launcher.
   description: 'Update producer documentation so `--rollup --deep` per-bullet calls
-    are covered by the verify-all producer without rewriting the shipped rollup
-    contract: in `DATA_CONTRACT.md` keep the rollup `run_all_done_steps` reason
-    triple (`invoke`, `invoker-raised`, `malformed-findings`) and identity
-    `{run_id}-verify-all-step{NN}-attempt1`, and add the bullet call site with
-    reasons `invoke`, `invoker-raised`, `parse` and identity
-    `{run_id}-verify-all-step{NN}-bullet{MM}-attempt1`; remove the sentence that
-    excludes `_run_deep_for_step`. Align `docs/OPERATIONS.md` and `RUNBOOK.md`
-    the same way: rollup reasons stay `malformed-findings`; bullets use `parse`;
-    replace "not per-bullet" / "still write no receipt until a later migration"
-    with bullet coverage under `verify_rollup`. Add
-    `changelog.d/verify-all-deep-model-failure-receipts.md` naming the change.
-    Non-code step: cite landed symbols in `plan_tool/launcher.py` only for
-    functions constants this plan already shipped in steps 1–2.'
+    are covered by the verify-all producer without rewriting the shipped rollup contract:
+    in `DATA_CONTRACT.md` keep the rollup `run_all_done_steps` reason triple (`invoke`,
+    `invoker-raised`, `malformed-findings`) and identity `{run_id}-verify-all-step{NN}-attempt1`,
+    and add the bullet call site with reasons `invoke`, `invoker-raised`, `parse`
+    and identity `{run_id}-verify-all-step{NN}-bullet{MM}-attempt1`; remove the sentence
+    that excludes `_run_deep_for_step`. Align `docs/OPERATIONS.md` and `RUNBOOK.md`
+    the same way: rollup reasons stay `malformed-findings`; bullets use `parse`; replace
+    "not per-bullet" / "still write no receipt until a later migration" with bullet
+    coverage under `verify_rollup`. Add `changelog.d/verify-all-deep-model-failure-receipts.md`
+    naming the change. Non-code step: cite landed symbols in `plan_tool/launcher.py`
+    only for functions constants this plan already shipped in steps 1–2.'
 - id: 5
   intent: Record that this deep bullet receipt slice shipped while leaving the rest
     of the cross-command receipt effort tracked.
@@ -143,12 +141,11 @@ steps:
     commands do not share one complete terminal failure receipt" with a dated shipped-slice
     line for `verify-all --rollup --deep`; revise the existing **Verify-all slice
     shipped 2026-12-19** bullet so it no longer says `--rollup --deep` per-bullet
-    calls remain open; narrow `Files`/`Symptom`/`Remaining slices` so
-    `_run_deep_for_step` on the deep path is no longer listed as open; update the
-    `Route` readiness sentence and the `Status` line so neither still counts
-    `--deep` among remaining producers; and keep `Remaining follow-ups`, `Not this
-    effort`, `Approach`, and `Seed` as-is. Do not remove the entry — other
-    reconcile and completeness producers remain.'
+    calls remain open; narrow `Files`/`Symptom`/`Remaining slices` so `_run_deep_for_step`
+    on the deep path is no longer listed as open; update the `Route` readiness sentence
+    and the `Status` line so neither still counts `--deep` among remaining producers;
+    and keep `Remaining follow-ups`, `Not this effort`, `Approach`, and `Seed` as-is.
+    Do not remove the entry — other reconcile and completeness producers remain.'
 ---
 # Verify All Deep Model Failure Receipts
 
