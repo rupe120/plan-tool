@@ -5575,8 +5575,14 @@ class TestMaterializeModelFailureReceipts:
             max_attempts=2,
         )
 
+        receipt = self._receipts(writer)[0]
+        rejected = "not an artifact"
         assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
-        assert self._receipts(writer)[0]["sidecar_disposition"] == "write-failed"
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt["response_bytes"] == len(rejected.encode("utf-8"))
+        assert receipt["response_sha256"] == hashlib.sha256(
+            rejected.encode("utf-8")
+        ).hexdigest()
         assert _written_draft(env) == _stacked(env, _seed_text())
 
     def test_materialize_without_observer_emits_no_receipt_or_sidecar(
@@ -5623,10 +5629,13 @@ class TestMaterializeModelFailureReceipts:
         assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_EXHAUSTED
         assert result.failure_kind == FAILURE_INVOKE
         assert not target.exists()
-        assert [(item["attempt"], item["reason"]) for item in receipts] == [
-            (1, FAILURE_INVOKE),
-            (2, FAILURE_INVOKE),
-            (3, FAILURE_INVOKE),
+        assert [
+            (item["attempt"], item["reason"], item["sidecar_disposition"])
+            for item in receipts
+        ] == [
+            (1, FAILURE_INVOKE, "written"),
+            (2, FAILURE_INVOKE, "written"),
+            (3, FAILURE_INVOKE, "written"),
         ]
         assert "backend refused" not in json.dumps(events)
 
