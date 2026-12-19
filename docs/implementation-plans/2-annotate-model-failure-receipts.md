@@ -168,6 +168,7 @@ steps:
   depends_on_notes:
     4: Backlog closure assumes classify receipt tests pass.
     5: Backlog closure assumes CLI receipt wiring and JSONL assertions pass.
+  detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/06-document-annotate-producer-data.md
   description: 'Document the annotate producer in `DATA_CONTRACT.md` (`ModelFailureReceipt`:
     phase `annotate` or `annotate:<source-key>`, reasons `invoke` / `parse` / `invoker-raised`,
     `attempt=1`, sidecar under `.plan-tool/parse-failures/_annotate/` named from the
