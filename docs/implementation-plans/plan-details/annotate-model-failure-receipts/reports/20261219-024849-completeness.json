@@ -1,0 +1,162 @@
+{
+  "version": 4,
+  "plan_slug": "annotate-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-annotate-model-failure-receipts.md",
+  "created_at": "2026-12-19T02:48:49Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "a32778c3ebb88ccdb535e1f5dcdfd1abdb0efc22de3d36d37dccb63a5e6e1534",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cc607c776cbb3769bf7ca6b82939b036eeca67fc5e88410d6b878ca6c0b3c50c",
+    "DATA_CONTRACT.md": "35cf64f3e05fe00a7ccb0d14142b56091050268f0f0b96ea1f1549846c820bea",
+    "RUNBOOK.md": "de08cfc2938f2a4105878b0bd9bf71a0db56cc6f6e568a91a74f5324d5e3dec9",
+    "docs/OPERATIONS.md": "32a825262d483e2dd11d2985fa6f17dea86e69deac803c169ecc923247684f4c",
+    "plan_tool/annotate.py": "c16f53cfad7984660c89f493985cb2117a3aa6b59d620013531a05c601b15eae",
+    "plan_tool/cli/annotate_cmd.py": "3d19ea14a6ba8889c71078e1ac94617232ec17ec4f3eddb7b81b1c33c301238a",
+    "tests/cli/test_annotate_cmd.py": "a3fe7b3c6fa2861aa8fde39cf4d191a494931ca8ff86ccac8b41398e26e71f9a",
+    "tests/test_annotate.py": "7a651f0893c0ab3ee8821bff15cc6659e08ed9c3853efbc17beed6744cb68ec3",
+    "tests/test_run_log_call_coverage.py": "4a74ed96211b85ad77a454b95504740c810fdbf05713d3052fc1bc0e04ee6057"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/01-annotate-invocation-parts-plan-tool.md": "31af1953872fe4dc6f235f674ea264e1d92ef021735a623cacc618e31ba2e630",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/02-plan-tool-annotate-py-make-shell.md": "53eeae74a530155c2b784b26a4e550e14fd7bddd7f5b8b3c401ab19b42fe15f6",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/03-plan-tool-cli-annotate-cmd-py-open-one.md": "1d75b110c88db4672cab881179c62d73efeb8360b6e0f99de97fa9f01d85e2e6",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/04-deterministic-receipt-coverage-tests.md": "eabf720a7452a18f83c7a01d4b96768dec62820c210a2e07e9707aa07a9c82b4",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/05-one-cli-wiring-test-tests-cli-test.md": "44ee8ff413a0ff81c223006aa1e971e972ccf0ea1549b684ed4478a3ada0cbda",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/06-document-annotate-producer-data.md": "abe7d404d04616a3aba2f1ea0142da062222c748519726a496d15bee80729103"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Annotate Model Failure Receipts\n\n`annotate-model-failure-receipts` \u00b7 generated 2026-12-19T02:48:48Z \u00b7 mode: iterate \u00b7 round 3 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `a32778c3ebb88ccdb535e1f5dcdfd1abdb0efc22de3d36d37dccb63a5e6e1534`\n- **Detail bundle digest:** `11b92d8fad6231771c32c3ebcddf4460d036dd438f92efb5adbad7c04eb8803b`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 6 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.20\n- **Satellite ratio:** 0.17\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk annotate-model-failure-receipts  # optional interactive review of the saved findings\n\n- MEDIUM `[claude-call-start-prompt-hash]` [confidence: limited]: Step 2 commits to `run_logger.claude_call_start` around the classify invoke but never requires `prompt_sha256`, while HEAD enforces that every `claude_call_start` in `plan_tool/` passes `prompt_sha256` (`tests/test_run_log_call_coverage.py:test_every_claude_call_start_carries_the_prompt_hash`) and sibling producers such as `plan_tool/detail.py:_author_step_detail` pass `prompt_sha256=hash_prompt(...)`. Implementing step 2 literally leaves a `claude_call_start` that fails that repo-wide check. Sites: step 2 description (`claude_call_start` / `bind_shell_sink`), Architecture \u00a7 \"Keep the test seam\" / classify logging, Testing \u00a7 \"one `claude_call_start`\", `plan_tool/run_log.py:RunLogWriter.claude_call_start`, `tests/test_run_log_call_coverage.py:test_every_claude_call_start_carries_the_prompt_hash`.\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): The annotate classify path must emit run-log call starts that satisfy the same prompt-hash attribution contract as every other logged model call site in this repository.\n  - Fix: Require step 2 and Architecture to state that classify passes `prompt_bytes` and `prompt_sha256=hash_prompt(prompt)` on `claude_call_start` for the rendered annotate prompt, matching existing logged producers.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[validation-only-no-run-log-test]` [confidence: limited]: Acceptance criteria and Testing both require validation-only `cmd_annotate` exits to open no run log:\n\n  ```\n  Validation-only `cmd_annotate` exits open no run log.\n  ```\n\n  No step assigns a test: step 3 implements the gate, step 4 covers classify receipts only, and step 5 covers logger-backed failure wiring and batch phases but not a validation-only CLI exit (for example `--iterate` or expansion with no matched plans). That leaves a dangling acceptance property with no verification route. Sites: Acceptance criteria (\"Validation-only\"), Testing (validation-only bullet), step 3 description (when the writer starts), steps 4 and 5 (no validation-only case).\n  - Fix: Add one deterministic CLI test (step 4 or 5) that drives a validation-only `cmd_annotate` exit and asserts no `.plan-tool/runs/annotate/` JSONL was created, and tie it to the existing acceptance criterion.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-1a19d513]` [confidence: limited]: The plan's `## Acceptance criteria` names `cmd_annotate`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step5-granularity-split-35023ee5]` [confidence: limited]: Step 5 \"Add one CLI wiring test in `tests/cli/test_annotate_cmd.py` that drives `cmd_annotate` with a stub invoker on the real `_annotate_one` path, reads `.plan-tool/runs/annotate/*.jsonl`, and asserts a `model_failure_receipt` plus paired `claude_call_start` / `claude_call_end` rows with no rejected reply text in the log. Add a batch case proving two sources that share a basename get distinct `annotate:<source-key>` phases and filename-safe sidecar identities in one run, with the Architecture replacement rule applied to `source-key`. In `tests/test_run_log_call_coverage.py`, move `annotate.py:classify_plan_implementation` from `DEFERRED_SITES` into `LOGGED_SITES` because the CLI path now binds a sink around the invoke inside classify when a logger is present.\" carries refactor verb(s) ['move'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO `[step1-granularity-merge-2ca8604e]` [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/annotate.py']).\n- INFO `[step1-granularity-merge-69203c2f]` [confidence: limited]: Step 1 is a trivial refactor (1 file) whose only dependent is feature step 2 \u2014 likely setup for that step.\n\n## Suggested next steps\n\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85); the non-blocking completeness gaps stay informational until a complete detail bundle exists.\n- 1 conceptual gap(s) are listed in the report as advisory (outside the blocking set); completeness gaps stay informational until a complete detail bundle exists.\n- `plan-tool completeness-audit annotate-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Annotate Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `a32778c3ebb88ccdb535e1f5dcdfd1abdb0efc22de3d36d37dccb63a5e6e1534`\n- **Detail bundle digest:** `11b92d8fad6231771c32c3ebcddf4460d036dd438f92efb5adbad7c04eb8803b`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 6 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[validation-only-no-run-log-test]` [confidence: limited]: Acceptance criteria and Testing both require validation-only `cmd_annotate` exits to open no run log:\n\n  ```\n  Validation-only `cmd_annotate` exits open no run log.\n  ```\n\n  No step assigns a test: step 3 implements the gate, step 4 covers classify receipts only, and step 5 covers logger-backed failure wiring and batch phases but not a validation-only CLI exit (for example `--iterate` or expansion with no matched plans). That leaves a dangling acceptance property with no verification route. Sites: Acceptance criteria (\"Validation-only\"), Testing (validation-only bullet), step 3 description (when the writer starts), steps 4 and 5 (no validation-only case).\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `cmd_annotate`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 5 \"Add one CLI wiring test in `tests/cli/test_annotate_cmd.py` that drives `cmd_annotate` with a stub invoker on the real `_annotate_one` path, reads `.plan-tool/runs/annotate/*.jsonl`, and asserts a `model_failure_receipt` plus paired `claude_call_start` / `claude_call_end` rows with no rejected reply text in the log. Add a batch case proving two sources that share a basename get distinct `annotate:<source-key>` phases and filename-safe sidecar identities in one run, with the Architecture replacement rule applied to `source-key`. In `tests/test_run_log_call_coverage.py`, move `annotate.py:classify_plan_implementation` from `DEFERRED_SITES` into `LOGGED_SITES` because the CLI path now binds a sink around the invoke inside classify when a logger is present.\" carries refactor verb(s) ['move'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/annotate.py']).\n- INFO [confidence: limited]: Step 1 is a trivial refactor (1 file) whose only dependent is feature step 2 \u2014 likely setup for that step.\n\n### Suggested next steps\n\n- Close the 1 conceptual-correctness gap(s) above through a session-directed edit to the plan body (the non-blocking completeness gaps stay informational until a detail bundle exists).\n- `plan-tool completeness-audit annotate-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-16cf1169",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2 commits to `run_logger.claude_call_start` around the classify invoke but never requires `prompt_sha256`, while HE",
+      "body": "Step 2 commits to `run_logger.claude_call_start` around the classify invoke but never requires `prompt_sha256`, while HEAD enforces that every `claude_call_start` in `plan_tool/` passes `prompt_sha256` (`tests/test_run_log_call_coverage.py:test_every_claude_call_start_carries_the_prompt_hash`) and sibling producers such as `plan_tool/detail.py:_author_step_detail` pass `prompt_sha256=hash_prompt(...)`. Implementing step 2 literally leaves a `claude_call_start` that fails that repo-wide check. Sites: step 2 description (`claude_call_start` / `bind_shell_sink`), Architecture \u00a7 \"Keep the test seam\" / classify logging, Testing \u00a7 \"one `claude_call_start`\", `plan_tool/run_log.py:RunLogWriter.claude_call_start`, `tests/test_run_log_call_coverage.py:test_every_claude_call_start_carries_the_prompt_hash`.",
+      "suggested_action": "Require step 2 and Architecture to state that classify passes `prompt_bytes` and `prompt_sha256=hash_prompt(prompt)` on `claude_call_start` for the rendered annotate prompt, matching existing logged producers.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "claude-call-start-prompt-hash",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "The annotate classify path must emit run-log call starts that satisfy the same prompt-hash attribution contract as every other logged model call site in this repository."
+    },
+    {
+      "id": "plan-plan-completeness-449d67b8",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Acceptance criteria and Testing both require validation-only `cmd_annotate` exits to open no run log:",
+      "body": "Acceptance criteria and Testing both require validation-only `cmd_annotate` exits to open no run log:\n\n```\nValidation-only `cmd_annotate` exits open no run log.\n```\n\nNo step assigns a test: step 3 implements the gate, step 4 covers classify receipts only, and step 5 covers logger-backed failure wiring and batch phases but not a validation-only CLI exit (for example `--iterate` or expansion with no matched plans). That leaves a dangling acceptance property with no verification route. Sites: Acceptance criteria (\"Validation-only\"), Testing (validation-only bullet), step 3 description (when the writer starts), steps 4 and 5 (no validation-only case).",
+      "suggested_action": "Add one deterministic CLI test (step 4 or 5) that drives a validation-only `cmd_annotate` exit and asserts no `.plan-tool/runs/annotate/` JSONL was created, and tie it to the existing acceptance criterion.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "validation-only-no-run-log-test",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "a32778c3ebb88ccdb535e1f5dcdfd1abdb0efc22de3d36d37dccb63a5e6e1534",
+      "detail_bundle_digest": "11b92d8fad6231771c32c3ebcddf4460d036dd438f92efb5adbad7c04eb8803b",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/01-annotate-invocation-parts-plan-tool.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/02-plan-tool-annotate-py-make-shell.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/03-plan-tool-cli-annotate-cmd-py-open-one.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/04-deterministic-receipt-coverage-tests.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 5,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/05-one-cli-wiring-test-tests-cli-test.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 6,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/06-document-annotate-producer-data.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "495f668536d8fea888795d2307df6172a41ec7128a9610b9a6e092c1350f90cb",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 6,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.2,
+    "satellite_ratio": 0.16666666666666666,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
