@@ -117,7 +117,7 @@ steps:
     2: Doc text must describe the bullet reason table and identity rule implemented
       in launcher.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/04-update-producer-documentation-so-rollup.md
-  status: current
+  status: done
   description: 'Update producer documentation so `--rollup --deep` per-bullet calls
     are covered by the verify-all producer without rewriting the shipped rollup contract:
     in `DATA_CONTRACT.md` keep the rollup `run_all_done_steps` reason triple (`invoke`,
@@ -144,6 +144,7 @@ steps:
     3: CLI tests green before claiming the slice closed.
     4: Docs and changelog land with the shipped contract.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/05-close-backlog-slice-edit-bug-backlog-md.md
+  status: current
   description: 'Close the backlog slice: edit `BUG_BACKLOG.md` entry "Model-backed
     commands do not share one complete terminal failure receipt" with a dated shipped-slice
     line for `verify-all --rollup --deep`; revise the existing **Verify-all slice

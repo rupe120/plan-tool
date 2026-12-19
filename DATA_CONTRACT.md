@@ -1162,38 +1162,58 @@ producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile
 result unchanged.
 
-**`verify-all` emits this receipt** from `run_all_done_steps` in
-`plan_tool/launcher.py` only for this slice — not from `run_step`,
+**`verify-all` emits this receipt** from two helpers in
+`plan_tool/launcher.py` — `run_all_done_steps` (rollup reconcile per done
+step) and `_run_deep_for_step` (acceptance bullets after a zero-exit rollup
+reconcile when `--deep` is set) — not from `run_step`,
 `_record_reconcile_failure_receipt`, or `roadmap.record_model_failure_receipt`.
 `plan_tool/cli/review_cmd.py` opens the run log through `_run_logged_audit` with
-command `verify-all` and run-log slug equal to the plan name for
-`cmd_verify_all` (`reconcile-all`), `cmd_review_all` (`review-all`), and
-`cmd_verify` (`verify`). `_cmd_review_all_body` calls `run_all_done_steps` inside
-`_audit_sink(run_logger, "review_sweep")` with `receipt_phase` `review_sweep` for
-`--mode` sweeps. `_cmd_verify_body` calls `verify_plan`, which forwards
-`run_logger` and `receipt_phase` `verify_rollup` into its internal
-`run_all_done_steps` call inside `_audit_sink(run_logger, "verify_rollup")` for
-`--rollup` (including when `--deep` is set, for that rollup pass only). Its
+command `verify-all` and run-log slug equal to the plan name; `reconcile-all`,
+`review-all`, and `verify` all register to `cmd_verify_all`, which dispatches
+`--rollup` (including `--deep`) to `cmd_verify` → `_cmd_verify_body` →
+`verify_plan` under `_audit_sink(run_logger, "verify_rollup")`, and `--mode`
+sweeps to `cmd_review_all` → `_cmd_review_all_body` → `run_all_done_steps`
+under `_audit_sink(run_logger, "review_sweep")`. `--deep` adds bullet
+invocations under the same `verify_rollup` phase after rollup reconcile succeeds
+for that step (`verify_plan` calls `_run_deep_for_step` only when `deep and not
+dry_run` and the per-step rollup `RunResult` has `exit_code == 0`).
+
+**Rollup reconcile (`run_all_done_steps`).** On each per-step rollup call its
 `reason` values are the closed set `invoke` (`REASON_INVOKE`), `invoker-raised`
 (`REASON_INVOKER_RAISED`), and `malformed-findings` (`REASON_MALFORMED_FINDINGS`)
 — the same trio as step-scoped reconcile; there is no `empty` on this path.
-Precedence on each per-step call: invoker raise → non-zero exit → exit-0 reply
-that fails `findings_output_is_valid` on invoker `stdout` only. Usable exit-0
-findings emit no receipt. Retained bytes use
-`_invoker_stats(invoker).final_text or stdout`; length-zero reply is handed as
-`None` to the leaf (`no-response`). `attempt` is always `1`. The sidecar lives
-under `.plan-tool/parse-failures/<plan-slug>/` with identity
-`{run_id}-verify-all-step{step.id:02d}-attempt1` and `producer_slug` equal to
-the plan slug (not `_run/<slug>/`). Ordering is sidecar then receipt; an
-`OSError` on receipt write prints `warning: could not record model failure receipt`
-and does not change `RunResult`, rollup lines, per-step reports, or exit code.
-A receipt is emitted only when `_verify_all_failure_receipt_enabled` passes:
-not `--dry-run` (`_run_logged_audit` passes `run_logger=None`), not when
-`run_logger` or `receipt_phase` is `None`, not when the logger lacks
-`repo_root`, `slug`, or `run_id`, not on usable findings, and not on a direct
-`run_all_done_steps` or `verify_plan` call without the CLI logger. Per-bullet
-calls via `_run_deep_for_step` on `verify-all --rollup --deep` are not this
-producer.
+Precedence: invoker raise → non-zero exit → exit-0 reply that fails
+`findings_output_is_valid` on invoker `stdout` only. Usable exit-0 findings
+emit no receipt. Retained bytes use `_invoker_stats(invoker).final_text or stdout`;
+length-zero reply is handed as `None` to the leaf (`no-response`). `attempt` is
+always `1`. The sidecar lives under `.plan-tool/parse-failures/<plan-slug>/`
+with identity `{run_id}-verify-all-step{step.id:02d}-attempt1` and
+`producer_slug` equal to the plan slug (not `_run/<slug>/`).
+
+**Deep bullets (`_run_deep_for_step`).** One model call per acceptance bullet
+from the step detail (`mode` `reconcile-deep`, `## Verdict` contract in
+`plan_tool/prompts/reconcile-deep.md` and
+`plan_tool/response_contract.py:DEEP_VERDICT_RESPONSE_CONTRACT`). Closed reasons
+are `invoke`, `invoker-raised`, and `parse` — not `malformed-findings`.
+Precedence: invoker raise → non-zero exit → exit-0 reply where
+`parse_deep_verdict(stdout)` is `None`. Parseable `PASS` / `FAIL` / `UNKNOWN`
+tokens emit no receipt even when the bullet is `FAIL` or `UNKNOWN` in the rollup
+report. Sidecar identity
+`{run_id}-verify-all-step{step_id:02d}-bullet{bullet_index:02d}-attempt1` via
+`_record_verify_all_failure_receipt` when `bullet_index` is set (1-based,
+zero-padded from the bullet loop); same directory, `producer_slug`, retained-byte
+rule, ordering, and `OSError` warn-only behavior as rollup. Bullet receipts do
+not change deep rollup lines, `[WARN]`/`[FAIL]` aggregation, `--fail-on-findings`,
+or command exit code.
+
+Shared gates: a receipt is emitted only when `_verify_all_failure_receipt_enabled`
+passes — not `--dry-run` (`_run_logged_audit` passes `run_logger=None`), not when
+`run_logger` or `receipt_phase` is `None`, not when the logger lacks `repo_root`,
+`slug`, or `run_id`, not on usable rollup findings or parseable bullet verdicts,
+and not on a direct `run_all_done_steps`, `verify_plan`, or `_run_deep_for_step`
+call without the CLI logger. An `OSError` on receipt write prints
+`warning: could not record model failure receipt` and does not change `RunResult`,
+rollup lines, per-step reports, bullet display, or exit code.
 
 **`reconcile-plan` emits this receipt** from `review_plan_full` in
 `plan_tool/review.py` (semantic review) and, when `--lessons` opts in and the

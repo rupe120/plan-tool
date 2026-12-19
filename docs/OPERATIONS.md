@@ -316,12 +316,14 @@ past your terminal's scroll buffer.
   path, not `--dry-run`, saved-review reuse, or `--refresh`),
   `plan-tool verify-all` and its `reconcile-all`/`review-all`/`verify` aliases
   when they hit the logged paths (run log under `.plan-tool/runs/<plan-slug>/`;
-  sweep `phase` `review_sweep` for `--mode`, rollup `phase` `verify_rollup` for
-  `--rollup`; `reason` is one of `invoke`, `invoker-raised`, `malformed-findings`;
-  `attempt` always `1`; sidecar under `.plan-tool/parse-failures/<plan-slug>/`
-  with `verify-all-step` in the identity stem; logged CLI only, not `--dry-run`,
-  not per-bullet `--rollup --deep` calls; diagnostic write failure does not
-  change command outcome),
+  sweep `phase` `review_sweep` for `--mode`; rollup `phase` `verify_rollup` for
+  `--rollup` reconcile calls with `reason` one of `invoke`, `invoker-raised`,
+  `malformed-findings` and identity stem `verify-all-step` without `-bullet`;
+  logged `--rollup --deep` acceptance-bullet calls also emit under `verify_rollup`
+  with `reason` one of `invoke`, `invoker-raised`, `parse` and sidecar paths
+  including `verify-all-step` plus `-bullet` before `-attempt1`; `attempt` always
+  `1`; sidecar under `.plan-tool/parse-failures/<plan-slug>/`; logged CLI only,
+  not `--dry-run`; diagnostic write failure does not change command outcome),
   `roadmap --materialize` and `--refresh-seeds` (`phase`
   `seed-materialize:<plan-id>`; `reason` is one of `invoke`, `parse`, `gates`;
   `attempt` is 1-based `seed_attempt`; sidecar under
