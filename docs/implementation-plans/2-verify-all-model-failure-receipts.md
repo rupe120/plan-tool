@@ -56,8 +56,8 @@ steps:
     reasons only: `invoker-raised` if `invoker(prompt)` raises (write receipt then
     re-raise unchanged); else `invoke` on non-zero exit; else `malformed-findings`
     on exit 0 when `findings_output_is_valid(stdout)` is false. Classify on
-    returned `stdout`; retain `_invoker_stats(invoker).final_text` when present,
-    else stdout. Hand the leaf `None` when that chosen payload has length zero
+    returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
+    Hand the leaf `None` when that chosen payload has length zero
     (`no-response`, no sidecar file); retain a whitespace-only payload. A usable findings block on exit 0, `dry_run`, `receipt_phase=None`,
     or an incomplete logger emits none. Do not coerce `is_error` on this path. Order:
     classify, sidecar, receipt, then today''s sweep continue / `RunResult` return.
@@ -198,10 +198,11 @@ response. The receipt is delivered, not verified.
 
   A usable findings reply emits no receipt, whatever its findings say.
   Classify `malformed-findings` on the returned `stdout`. The retained reply
-  is `_invoker_stats(invoker).final_text` when present, else that stdout —
-  the same rule step-scoped reconcile already uses, because production
-  `shell_invoker` returns the verbose stream while `final_text` is the
-  post-tool assistant reply.
+  is `_invoker_stats(invoker).final_text or stdout` — the same truthiness
+  rule step-scoped reconcile already uses, because production
+  `shell_invoker` returns the verbose stream while a non-empty `final_text`
+  is the post-tool assistant reply. An empty `final_text` falls back to
+  stdout.
   This path does not start coercing an `is_error` envelope: `run_all_done_steps`
   does not do that today, unlike `run_step`. Precedence on this call: a
   raise is `invoker-raised`; else a non-zero exit is `invoke`; else an
@@ -329,6 +330,9 @@ logged `verify-all --mode` path and a logged `verify-all --rollup` path:
   reply, `--dry-run`, and a missing or incomplete logger emit none.
 - Length-zero rejected final reply records `no-response` and writes no
   sidecar file; a whitespace-only retained reply is kept.
+- A non-empty `final_text` is the retained sidecar reply even when
+  returned stdout is the verbose stream; malformed judgment stays on
+  returned stdout.
 - Two done steps in one run leave two distinct sidecar identities.
 - A diagnostic write failure leaves the per-step reports, rollup
   verdicts, `--fail-on-findings` result and exit code unchanged.
@@ -360,6 +364,8 @@ named tests and the docs producer entries.
   write raises `OSError`.
 - Length-zero rejected final reply records `no-response` and writes no sidecar
   file; a whitespace-only retained reply is kept.
+- A non-empty `final_text` is retained over verbose stdout; malformed
+  judgment stays on returned stdout.
 - A missing logger, or a logger missing `repo_root`, `slug`, or
   `run_id`, writes neither sidecar nor receipt.
 - The run-log JSONL holds no rejected reply text.
