@@ -113,8 +113,8 @@ Durable re-open conditions for retired items are recorded in
 
 ### Model-backed commands do not share one complete terminal failure receipt
 
-- **Files:** the owners of the open reconcile calls (`plan_tool/review.py`
-  `review_plan_full`, `plan_tool/launcher.py` `run_all_done_steps`,
+- **Files:** the owners of the open reconcile calls (`plan_tool/launcher.py`
+  `run_all_done_steps`,
   `_run_deep_for_step` and `apply_finding`, `plan_tool/refresh.py` `refresh_plan`,
   `plan_tool/cli/reconcile.py` `_run_auto_reconcile_on_drift`,
   `plan_tool/cli/completeness_phases.py`), the owners of the uncovered completeness paths
@@ -178,10 +178,16 @@ Durable re-open conditions for retired items are recorded in
   `.plan-tool/parse-failures/_annotate/`; receipt only with a logger;
   validation-only exits open no log; diagnostic write failure does not change
   command outcome.
+- **Reconcile-plan slice shipped 2026-12-19:** `plan-tool reconcile-plan` and
+  its `reconcile`/`review` aliases via `review_plan_full` and optional
+  `extract_and_append_review_lessons` with `cmd_review`'s run logger; phases
+  `reconcile_plan` / `reconcile_plan_lessons`; reasons `invoke` / `empty` /
+  `invoker-raised` on the audit call and `invoke` / `parse` / `invoker-raised`
+  on lessons; `attempt` 1; sidecars under
+  `.plan-tool/parse-failures/<plan-slug>/`; receipt only on the logged CLI audit
+  path; diagnostic write failure does not change command outcome.
 - **Remaining slices:** the open reconcile calls, each its own later plan. The
   open reconcile calls are:
-  - `reconcile-plan` and its `reconcile`/`review` aliases
-    (`review.review_plan_full`; the CLI's run log is not passed in);
   - `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases,
     including `--rollup` (`launcher.run_all_done_steps`; no logger passed);
   - the per-bullet calls of `verify-all --rollup --deep`
@@ -207,7 +213,7 @@ Durable re-open conditions for retired items are recorded in
   expanding that seed.
 - **Route:** plan · **Readiness:** ready · **Tier:** architect.
   Triaged 2026-11-30: the start condition above cleared (Seed Ingestion Routing is archived), and
-  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the open reconcile calls listed under Remaining slices and the uncovered completeness paths.
+  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the other open reconcile calls listed under Remaining slices and the uncovered completeness paths.
 - **Origin:** observed 2026-09-03 while a candidate proposal completed its
   backend call but ended as `response-rejected`; its run log retained the
   outcome but not the parser reason or response evidence. The narrow candidate
@@ -217,7 +223,7 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/roadmap_revision_run.py` caught the `RevisionContractError`
   without logging its message; a 2026-09-17 `--from-stage 1` run ended `stage-invalid`
   in 13 ms with no reason recorded.
-- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), and annotate (2026-12-18). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
+- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), and `reconcile-plan` (2026-12-19). The other open reconcile calls and the uncovered completeness paths remain, each its own later plan.
 
 ### `plan-tool sweep` fails with an error while printing its report when the repository path goes through a symlink
 

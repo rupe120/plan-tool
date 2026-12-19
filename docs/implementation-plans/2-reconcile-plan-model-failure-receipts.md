@@ -5,7 +5,7 @@ intent: Every `plan-tool reconcile-plan` model call that fails or returns an unu
   reply leaves one redacted `model_failure_receipt` in that command's run log, backed
   by the shared sidecar owner. The command's report, saved review, walk, lessons append
   and exit code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -24,7 +24,7 @@ steps:
   complexity: low
   change_type: refactor
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/01-optional-keyword-only-run-logger-none.md
-  status: current
+  status: done
   description: 'Add optional keyword-only `run_logger=None` to `review_plan_full`
     and `extract_and_append_review_lessons` in `plan_tool/review.py`, forward it through
     the `review_plan` wrapper, and pass the open logger from `plan_tool/cli/review_cmd.py:_cmd_review_body`
@@ -46,6 +46,7 @@ steps:
   depends_on_notes:
     1: Supplies the threaded `run_logger` parameter the emission gate reads.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/02-review-plan-full-when-run-logger.md
+  status: done
   description: 'In `review_plan_full`, when `run_logger` is attached with `repo_root`,
     `slug`, and `run_id`, record one terminal `model_failure_receipt` per captured
     semantic-review rejection using `store_model_response_sidecar` (`producer_slug`
@@ -83,6 +84,7 @@ steps:
     1: Supplies the threaded `run_logger` from `review_plan_full` into this callee.
     2: Establishes the shared sidecar-then-receipt emission pattern this step copies.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/03-extract-append-review-lessons-when-run.md
+  status: done
   description: 'In `extract_and_append_review_lessons`, when `run_logger` is attached
     with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured
     `--lessons` rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar
@@ -116,6 +118,7 @@ steps:
     3: Lessons receipt phase and swallow contract to assert alongside unchanged review
       success.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/04-cli-level-coverage-tests-cli-test.md
+  status: done
   description: 'Add CLI-level coverage in `tests/cli/test_review_cmds.py` (stub invoker,
     no live backend) that drives `cmd_review` / `main` on the real reconcile-plan
     path with an open run log: assert `model_failure_receipt` rows and sidecar dispositions
@@ -155,6 +158,7 @@ steps:
     3: Lessons phase and reason set to document.
     4: End-to-end evidence that CLI outcomes stayed unchanged.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/05-document-new-producer-data-contract-md.md
+  status: done
   description: 'Document the new producer in `DATA_CONTRACT.md` (a `reconcile-plan`
     paragraph matching landed phases, reasons, attempt, and `.plan-tool/parse-failures/<plan-slug>/`
     identity), extend the `model_failure_receipt` producer list in `docs/OPERATIONS.md`,

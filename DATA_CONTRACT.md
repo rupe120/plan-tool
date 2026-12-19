@@ -1162,6 +1162,39 @@ producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile
 result unchanged.
 
+**`reconcile-plan` emits this receipt** from `review_plan_full` in
+`plan_tool/review.py` (semantic review) and, when `--lessons` opts in and the
+existing lesson guards pass, from `extract_and_append_review_lessons` in the
+same module. `plan_tool/cli/review_cmd.py:_cmd_review_body` attaches the
+run logger opened by `_run_logged_audit` with command `reconcile-plan` and run-log
+slug equal to the plan slug (`args.name`), passing it into `review_plan_full`
+inside `_audit_sink(run_logger, "reconcile_plan")`. Both calls use
+`store_model_response_sidecar` then `RunLogWriter.model_failure_receipt`; ordering,
+`OSError` on receipt write (warn only), and disposition rules match the global
+section above. The semantic review call uses `phase` `reconcile_plan`, `attempt`
+`1`, and `reason` `invoke` (non-zero exit, including plan-quota-style exits
+classified as invoke on this producer), `empty` (exit 0 and empty
+`stdout.strip()` — a producer-local token, not shared vocabulary), or
+`invoker-raised` (the invoker raised; the exception still propagates after the
+receipt). A non-empty exit-0 reply emits no receipt on this path (no
+`findings_output_is_valid` check). The lessons call uses `phase`
+`reconcile_plan_lessons`, `attempt` `1`, and `reason` `invoke` (non-zero exit
+or empty `stdout.strip()`), `parse` (non-empty stdout but
+`plan_tool/lessons.py:parse_lessons_extract_response` returns `None`), or
+`invoker-raised` (receipt then existing swallow by the caller). No receipt when
+lessons are skipped by the existing guards or when JSON parses successfully. The
+sidecar lives under `.plan-tool/parse-failures/<plan-slug>/` with identities
+`{run_id}-reconcile-plan-attempt1` and `{run_id}-reconcile-plan-lessons-attempt1`;
+`producer_slug` is the plan slug. `no-response` applies when there are no bytes
+to retain (including length-zero stdout handed as `None` to the leaf);
+whitespace-only stdout can still be `written` when retained. A receipt is
+emitted only on the logged CLI audit path. `--dry-run` (no run log), saved-review
+reuse without a fresh `review_plan_full` call, `reconcile-plan --refresh` (returns
+before the logged audit), a direct `review_plan_full` with `run_logger=None`, or
+a logger missing `repo_root`, `slug`, or `run_id` writes none. A failed sidecar
+or receipt write does not change the reconcile report, saved review, walk,
+lessons append, or exit code.
+
 **Seed materialization emits this receipt** from `_materialize_plan_seed` in
 `plan_tool/roadmap.py`, reached from `roadmap --materialize` and
 `--refresh-seeds` through `_materialize_seed_rows` when a
