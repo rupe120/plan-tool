@@ -1,0 +1,169 @@
+{
+  "version": 4,
+  "plan_slug": "verify-all-deep-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-verify-all-deep-model-failure-receipts.md",
+  "created_at": "2026-12-19T22:24:48Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "747ddee56d0b24725c77ff4f5ec13b5fc823590f7c04dad05a87c98c770e747d",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "f84b6270e1e03a84f8e6efb2ae4b790903fc3a4fe428e8a1cbe3725c7c236b6a",
+    "DATA_CONTRACT.md": "9da228c8d5f955954e3359789726e480581f497dda887b283f1ddd6b01053de7",
+    "RUNBOOK.md": "f0c99253ca906bc90a399c79665e0498cde2cc379f0e1946c1bed125ccffc307",
+    "docs/OPERATIONS.md": "c6a9cab01391ae3441a0902803114ac68ba3fc95bc9e3ee34753f3248d2670ae",
+    "plan_tool/launcher.py": "26eab7c9365b6188e1f646ec696c90b79ee8f00b8dbacd226a3e6e44db28a86d",
+    "tests/cli/test_review_cmds.py": "485a5d81fb1c370381bd978225b971136b260ea56889f567e77137bbf1ef32dd",
+    "tests/test_launcher.py": "15affa8a2bd44a6245dd7b50f0a4548605c81064309ccffb749fb8c66638d190"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/01-optional-keyword-only-run-logger.md": "89cd4ad85a200791d180dcf4da482e5dfad459fd9fa6a69df25039a21ac0f08a",
+    "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/02-emit-verify-all-bullet-receipts-plan.md": "1eafb7117e5b3db165b79c5a840e2774443a8cd2125aee7db8e11077ea57e6ba",
+    "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/03-drive-logged-plan-tool-verify-all.md": "3842d40529db02df39659b3df06e9ac1116abb7b25beb68bf914eedf8e0018c4",
+    "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/04-update-producer-documentation-so-rollup.md": "35145d135b6fa20bbd55044e25de4dc1eff8bc475c872f269c68cbf46f96e63e",
+    "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/05-close-backlog-slice-edit-bug-backlog-md.md": "c068abb48f733a1308bd631ba69d8670adabdcab3f876e7eac8c52eb9cd2c40e"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Verify All Deep Model Failure Receipts\n\n`verify-all-deep-model-failure-receipts` \u00b7 generated 2026-12-19T22:24:48Z \u00b7 mode: iterate \u00b7 round 1 \u00b7 loop stopped: converged after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `747ddee56d0b24725c77ff4f5ec13b5fc823590f7c04dad05a87c98c770e747d`\n- **Detail bundle digest:** `571d81abad71f0bb41ccdabb95e2674a61b9a85cd6a6f2cbdb1a5b4666561dc8`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 3\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 5 (first audit)\n- **Detail-bundle size:** 0 bytes (first audit)\n- **Keystone fan-out:** 0.25\n- **Satellite ratio:** 0.20\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[backlog-stale-verify-all-slice]` [confidence: limited]: Step 5 and the last acceptance bullet tell you to add a new shipped-slice line for `verify-all --rollup --deep` and narrow `Remaining slices`, but they never say to edit the existing **Verify-all slice shipped 2026-12-19** bullet in `BUG_BACKLOG.md`, which still ends with \u201c`--rollup --deep` per-bullet calls remain open.\u201d After step 5, that older bullet and the new deep slice would disagree in the same entry, and the **Route** / **Status** lines can still read as if `--deep` bullets are open unless you update them too.\n  - Fix: Tell step 5 and the matching acceptance bullet to revise the 2026-12-19 verify-all rollup slice line (drop the deep-bullets-still-open tail), add the new deep shipped-slice line, and align **Route**, **Status**, **Files**, **Symptom**, and **Remaining slices** so nothing still lists `_run_deep_for_step` as open.\n- MEDIUM `[verify-all-producer-doc-reason-split]` [confidence: limited]: Step 4 extends producer docs with the bullet reason set (`invoke`, `invoker-raised`, `parse`), but `docs/OPERATIONS.md` and `DATA_CONTRACT.md` today describe one flat `reason` triple for verify-all rollup (`invoke`, `invoker-raised`, `malformed-findings`). The plan keeps rollup on `malformed-findings` and bullets on `parse` (Architecture captured-outcomes table and step 2), yet step 4 never says rollup wording stays as-is, so a straight \u201creplace the reason list\u201d doc edit would lie about rollup behavior.\n  - Fix: In step 4 and the doc acceptance bullets, require that `DATA_CONTRACT.md` and `docs/OPERATIONS.md` document both call sites: rollup `run_all_done_steps` keeps `malformed-findings`, and `_run_deep_for_step` bullets use `parse`, with distinct identity stems spelled for each.\n- MEDIUM `[deep-bullet-receipt-acceptance-tests]` [confidence: limited]: Acceptance criteria lock in retention and classification rules that steps 2\u20133 never assign tests for, while rollup already has matching tests in `tests/test_launcher.py` (`test_verify_all_whitespace_only_reply_is_retained_in_sidecar`, `test_verify_all_validity_is_judged_on_returned_stdout_not_final_text`). Step 2\u2019s unit list covers the three reasons, silence without a logger, identity, ordering, and `OSError`, but not the bullets below; step 3\u2019s CLI list does not pick them up either.\n\n  ```\n  - Length-zero rejected final reply records `no-response` and writes no sidecar file; a whitespace-only retained reply is kept.\n  - A non-empty `final_text` is retained over verbose stdout; parse judgment stays on returned stdout.\n  ```\n  - Fix: Add these cases to step 2\u2019s `tests/test_launcher.py` obligations (or step 3\u2019s CLI list where end-to-end fits): whitespace-only rejected bullet reply \u2192 `written` sidecar; length-zero \u2192 `no-response`; `parse` classification uses invoker `stdout` while the sidecar retains `_invoker_stats(invoker).final_text or stdout` when they differ.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-4cbfaedf]` [confidence: limited]: The plan's `## Acceptance criteria` names `fail`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9fe0421c]` [confidence: limited]: The plan's `## Acceptance criteria` names `final_text`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-44d614b2]` [confidence: limited]: The plan's `## Acceptance criteria` names `pass`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9088d771]` [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-bae4405c]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-3ccaf855]` [confidence: limited]: The plan's `## Acceptance criteria` names `unknown`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9e38250e]` [confidence: limited]: The plan's `## Acceptance criteria` names `verify_rollup`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step1-granularity-merge-2ca8604e]` [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/launcher.py', 'tests/test_launcher.py']).\n\n## Suggested next steps\n\n- 3 conceptual gap(s) are listed in the report as advisory (outside the blocking set); completeness gaps stay informational until a complete detail bundle exists.\n- The gaps above are advisory and hold back no stage \u2014 `plan-tool detail verify-all-deep-model-failure-receipts` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Verify All Deep Model Failure Receipts\n\n### Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `747ddee56d0b24725c77ff4f5ec13b5fc823590f7c04dad05a87c98c770e747d`\n- **Detail bundle digest:** `571d81abad71f0bb41ccdabb95e2674a61b9a85cd6a6f2cbdb1a5b4666561dc8`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 5 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[backlog-stale-verify-all-slice]` [confidence: limited]: Step 5 and the last acceptance bullet tell you to add a new shipped-slice line for `verify-all --rollup --deep` and narrow `Remaining slices`, but they never say to edit the existing **Verify-all slice shipped 2026-12-19** bullet in `BUG_BACKLOG.md`, which still ends with \u201c`--rollup --deep` per-bullet calls remain open.\u201d After step 5, that older bullet and the new deep slice would disagree in the same entry, and the **Route** / **Status** lines can still read as if `--deep` bullets are open unless you update them too.\n- MEDIUM `[verify-all-producer-doc-reason-split]` [confidence: limited]: Step 4 extends producer docs with the bullet reason set (`invoke`, `invoker-raised`, `parse`), but `docs/OPERATIONS.md` and `DATA_CONTRACT.md` today describe one flat `reason` triple for verify-all rollup (`invoke`, `invoker-raised`, `malformed-findings`). The plan keeps rollup on `malformed-findings` and bullets on `parse` (Architecture captured-outcomes table and step 2), yet step 4 never says rollup wording stays as-is, so a straight \u201creplace the reason list\u201d doc edit would lie about rollup behavior.\n- MEDIUM `[deep-bullet-receipt-acceptance-tests]` [confidence: limited]: Acceptance criteria lock in retention and classification rules that steps 2\u20133 never assign tests for, while rollup already has matching tests in `tests/test_launcher.py` (`test_verify_all_whitespace_only_reply_is_retained_in_sidecar`, `test_verify_all_validity_is_judged_on_returned_stdout_not_final_text`). Step 2\u2019s unit list covers the three reasons, silence without a logger, identity, ordering, and `OSError`, but not the bullets below; step 3\u2019s CLI list does not pick them up either.\n\n  ```\n  - Length-zero rejected final reply records `no-response` and writes no sidecar file; a whitespace-only retained reply is kept.\n  - A non-empty `final_text` is retained over verbose stdout; parse judgment stays on returned stdout.\n  ```\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `fail`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `final_text`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `pass`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `unknown`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `verify_rollup`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Steps 1 and 2 are dependency-adjacent and touch the identical file set (['plan_tool/launcher.py', 'tests/test_launcher.py']).\n\n### Suggested next steps\n\n- Detail-level and conceptual-completeness findings are reported in this bare-plan audit. Review plan-level gaps now; leave detail-only remedies for detail authoring. `plan-tool detail verify-all-deep-model-failure-receipts` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-139a6a64",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 5 and the last acceptance bullet tell you to add a new shipped-slice line for `verify-all --rollup --deep` and narr",
+      "body": "Step 5 and the last acceptance bullet tell you to add a new shipped-slice line for `verify-all --rollup --deep` and narrow `Remaining slices`, but they never say to edit the existing **Verify-all slice shipped 2026-12-19** bullet in `BUG_BACKLOG.md`, which still ends with \u201c`--rollup --deep` per-bullet calls remain open.\u201d After step 5, that older bullet and the new deep slice would disagree in the same entry, and the **Route** / **Status** lines can still read as if `--deep` bullets are open unless you update them too.",
+      "suggested_action": "Tell step 5 and the matching acceptance bullet to revise the 2026-12-19 verify-all rollup slice line (drop the deep-bullets-still-open tail), add the new deep shipped-slice line, and align **Route**, **Status**, **Files**, **Symptom**, and **Remaining slices** so nothing still lists `_run_deep_for_step` as open.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "backlog-stale-verify-all-slice",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-550b0950",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 4 extends producer docs with the bullet reason set (`invoke`, `invoker-raised`, `parse`), but `docs/OPERATIONS.md` ",
+      "body": "Step 4 extends producer docs with the bullet reason set (`invoke`, `invoker-raised`, `parse`), but `docs/OPERATIONS.md` and `DATA_CONTRACT.md` today describe one flat `reason` triple for verify-all rollup (`invoke`, `invoker-raised`, `malformed-findings`). The plan keeps rollup on `malformed-findings` and bullets on `parse` (Architecture captured-outcomes table and step 2), yet step 4 never says rollup wording stays as-is, so a straight \u201creplace the reason list\u201d doc edit would lie about rollup behavior.",
+      "suggested_action": "In step 4 and the doc acceptance bullets, require that `DATA_CONTRACT.md` and `docs/OPERATIONS.md` document both call sites: rollup `run_all_done_steps` keeps `malformed-findings`, and `_run_deep_for_step` bullets use `parse`, with distinct identity stems spelled for each.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "verify-all-producer-doc-reason-split",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-6fbc7ba0",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Acceptance criteria lock in retention and classification rules that steps 2\u20133 never assign tests for, while rollup alrea",
+      "body": "Acceptance criteria lock in retention and classification rules that steps 2\u20133 never assign tests for, while rollup already has matching tests in `tests/test_launcher.py` (`test_verify_all_whitespace_only_reply_is_retained_in_sidecar`, `test_verify_all_validity_is_judged_on_returned_stdout_not_final_text`). Step 2\u2019s unit list covers the three reasons, silence without a logger, identity, ordering, and `OSError`, but not the bullets below; step 3\u2019s CLI list does not pick them up either.\n\n```\n- Length-zero rejected final reply records `no-response` and writes no sidecar file; a whitespace-only retained reply is kept.\n- A non-empty `final_text` is retained over verbose stdout; parse judgment stays on returned stdout.\n```",
+      "suggested_action": "Add these cases to step 2\u2019s `tests/test_launcher.py` obligations (or step 3\u2019s CLI list where end-to-end fits): whitespace-only rejected bullet reply \u2192 `written` sidecar; length-zero \u2192 `no-response`; `parse` classification uses invoker `stdout` while the sidecar retains `_invoker_stats(invoker).final_text or stdout` when they differ.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "deep-bullet-receipt-acceptance-tests",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "advisory-only",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "747ddee56d0b24725c77ff4f5ec13b5fc823590f7c04dad05a87c98c770e747d",
+      "detail_bundle_digest": "571d81abad71f0bb41ccdabb95e2674a61b9a85cd6a6f2cbdb1a5b4666561dc8",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/01-optional-keyword-only-run-logger.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/02-emit-verify-all-bullet-receipts-plan.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/03-drive-logged-plan-tool-verify-all.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/04-update-producer-documentation-so-rollup.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 5,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/05-close-backlog-slice-edit-bug-backlog-md.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "5c40d3a35e9676dc32833b81cb7870a05e5555a6e2128dea886e2cc84d0e2b4c",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 5,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.25,
+    "satellite_ratio": 0.2,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
