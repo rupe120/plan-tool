@@ -48,7 +48,7 @@ steps:
     1: Supplies the threaded `run_logger` and `receipt_phase` values the emission
       gate reads.
   detail: docs/implementation-plans/plan-details/verify-all-model-failure-receipts/02-run-all-done-steps-when-receipt-phase.md
-  status: current
+  status: done
   description: 'In `run_all_done_steps`, when `receipt_phase` is set and `run_logger`
     carries `repo_root`, `slug`, and `run_id`, record one terminal `model_failure_receipt`
     per captured rejection using `store_model_response_sidecar` (`producer_slug` =
@@ -88,6 +88,7 @@ steps:
     2: Defines the reason table, phases, and sidecar identity the CLI assertions must
       match.
   detail: docs/implementation-plans/plan-details/verify-all-model-failure-receipts/03-cli-integration-tests-tests-cli-test.md
+  status: current
   description: 'Add CLI integration tests in `tests/cli/test_review_cmds.py` that
     drive logged `plan-tool verify-all --mode` and `verify-all --rollup` through `main`
     with a stubbed invoker (mirror `TestReconcilePlanCmdRunLogReceipts`): each reason
