@@ -1162,6 +1162,39 @@ producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile
 result unchanged.
 
+**`verify-all` emits this receipt** from `run_all_done_steps` in
+`plan_tool/launcher.py` only for this slice — not from `run_step`,
+`_record_reconcile_failure_receipt`, or `roadmap.record_model_failure_receipt`.
+`plan_tool/cli/review_cmd.py` opens the run log through `_run_logged_audit` with
+command `verify-all` and run-log slug equal to the plan name for
+`cmd_verify_all` (`reconcile-all`), `cmd_review_all` (`review-all`), and
+`cmd_verify` (`verify`). `_cmd_review_all_body` calls `run_all_done_steps` inside
+`_audit_sink(run_logger, "review_sweep")` with `receipt_phase` `review_sweep` for
+`--mode` sweeps. `_cmd_verify_body` calls `verify_plan`, which forwards
+`run_logger` and `receipt_phase` `verify_rollup` into its internal
+`run_all_done_steps` call inside `_audit_sink(run_logger, "verify_rollup")` for
+`--rollup` (including when `--deep` is set, for that rollup pass only). Its
+`reason` values are the closed set `invoke` (`REASON_INVOKE`), `invoker-raised`
+(`REASON_INVOKER_RAISED`), and `malformed-findings` (`REASON_MALFORMED_FINDINGS`)
+— the same trio as step-scoped reconcile; there is no `empty` on this path.
+Precedence on each per-step call: invoker raise → non-zero exit → exit-0 reply
+that fails `findings_output_is_valid` on invoker `stdout` only. Usable exit-0
+findings emit no receipt. Retained bytes use
+`_invoker_stats(invoker).final_text or stdout`; length-zero reply is handed as
+`None` to the leaf (`no-response`). `attempt` is always `1`. The sidecar lives
+under `.plan-tool/parse-failures/<plan-slug>/` with identity
+`{run_id}-verify-all-step{step.id:02d}-attempt1` and `producer_slug` equal to
+the plan slug (not `_run/<slug>/`). Ordering is sidecar then receipt; an
+`OSError` on receipt write prints `warning: could not record model failure receipt`
+and does not change `RunResult`, rollup lines, per-step reports, or exit code.
+A receipt is emitted only when `_verify_all_failure_receipt_enabled` passes:
+not `--dry-run` (`_run_logged_audit` passes `run_logger=None`), not when
+`run_logger` or `receipt_phase` is `None`, not when the logger lacks
+`repo_root`, `slug`, or `run_id`, not on usable findings, and not on a direct
+`run_all_done_steps` or `verify_plan` call without the CLI logger. Per-bullet
+calls via `_run_deep_for_step` on `verify-all --rollup --deep` are not this
+producer.
+
 **`reconcile-plan` emits this receipt** from `review_plan_full` in
 `plan_tool/review.py` (semantic review) and, when `--lessons` opts in and the
 existing lesson guards pass, from `extract_and_append_review_lessons` in the

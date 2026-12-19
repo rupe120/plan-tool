@@ -314,6 +314,14 @@ past your terminal's scroll buffer.
   `invoker-raised`; `attempt` always `1`; sidecar under
   `.plan-tool/parse-failures/<plan-slug>/`; written only on the logged CLI audit
   path, not `--dry-run`, saved-review reuse, or `--refresh`),
+  `plan-tool verify-all` and its `reconcile-all`/`review-all`/`verify` aliases
+  when they hit the logged paths (run log under `.plan-tool/runs/<plan-slug>/`;
+  sweep `phase` `review_sweep` for `--mode`, rollup `phase` `verify_rollup` for
+  `--rollup`; `reason` is one of `invoke`, `invoker-raised`, `malformed-findings`;
+  `attempt` always `1`; sidecar under `.plan-tool/parse-failures/<plan-slug>/`
+  with `verify-all-step` in the identity stem; logged CLI only, not `--dry-run`,
+  not per-bullet `--rollup --deep` calls; diagnostic write failure does not
+  change command outcome),
   `roadmap --materialize` and `--refresh-seeds` (`phase`
   `seed-materialize:<plan-id>`; `reason` is one of `invoke`, `parse`, `gates`;
   `attempt` is 1-based `seed_attempt`; sidecar under
