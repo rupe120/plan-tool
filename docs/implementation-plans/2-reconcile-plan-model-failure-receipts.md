@@ -45,6 +45,7 @@ steps:
   - 1
   depends_on_notes:
     1: Supplies the threaded `run_logger` parameter the emission gate reads.
+  detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/02-review-plan-full-when-run-logger.md
   description: 'In `review_plan_full`, when `run_logger` is attached with `repo_root`,
     `slug`, and `run_id`, record one terminal `model_failure_receipt` per captured
     semantic-review rejection using `store_model_response_sidecar` (`producer_slug`
