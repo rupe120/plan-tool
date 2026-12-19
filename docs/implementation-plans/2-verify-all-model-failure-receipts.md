@@ -25,6 +25,7 @@ steps:
   - tests/test_launcher.py
   complexity: low
   change_type: refactor
+  detail: docs/implementation-plans/plan-details/verify-all-model-failure-receipts/01-optional-keyword-only-run-logger-none.md
   status: current
   description: 'Add optional keyword-only `run_logger=None` and `receipt_phase=None`
     to `run_all_done_steps` and `verify_plan` in `plan_tool/launcher.py`, forward
@@ -55,23 +56,23 @@ steps:
     (that uses the `_run/` namespace and `claude_call` phase for `run_step`). Closed
     reasons only: `invoker-raised` if `invoker(prompt)` raises (write receipt then
     re-raise unchanged); else `invoke` on non-zero exit; else `malformed-findings`
-    on exit 0 when `findings_output_is_valid(stdout)` is false. Classify on
-    returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
-    Hand the leaf `None` when that chosen payload has length zero
-    (`no-response`, no sidecar file); retain a whitespace-only payload. A usable findings block on exit 0, `dry_run`, `receipt_phase=None`,
-    or an incomplete logger emits none. Do not coerce `is_error` on this path. Order:
-    classify, sidecar, receipt, then today''s sweep continue / `RunResult` return.
-    Sidecar `OSError` becomes `write-failed`; receipt-write `OSError` warns with `warning:
-    could not record model failure receipt` and leaves reports, rollup handling, and
-    per-step exit codes unchanged. JSONL must never hold reply text. Unit proof in
-    `tests/test_launcher.py`: stub invoker with a complete logger covers `invoke`,
-    `malformed-findings`, `invoker-raised`, success with no receipt, missing or incomplete
-    logger, `dry_run`, length-zero vs whitespace-only retained reply, two steps in one run
-    with distinct sidecar identities, sidecar-before-receipt ordering, receipt-write
-    `OSError` leaving `RunResult` unchanged, and no rejected text in JSONL. Destructive
-    operations: sidecar writes remain create-only under `.plan-tool/parse-failures/`;
-    no deletes, overwrites, or truncations; the sweep still continues after a failed
-    step exactly as today.'
+    on exit 0 when `findings_output_is_valid(stdout)` is false. Classify on returned
+    `stdout`; retain `_invoker_stats(invoker).final_text or stdout`. Hand the leaf
+    `None` when that chosen payload has length zero (`no-response`, no sidecar file);
+    retain a whitespace-only payload. A usable findings block on exit 0, `dry_run`,
+    `receipt_phase=None`, or an incomplete logger emits none. Do not coerce `is_error`
+    on this path. Order: classify, sidecar, receipt, then today''s sweep continue
+    / `RunResult` return. Sidecar `OSError` becomes `write-failed`; receipt-write
+    `OSError` warns with `warning: could not record model failure receipt` and leaves
+    reports, rollup handling, and per-step exit codes unchanged. JSONL must never
+    hold reply text. Unit proof in `tests/test_launcher.py`: stub invoker with a complete
+    logger covers `invoke`, `malformed-findings`, `invoker-raised`, success with no
+    receipt, missing or incomplete logger, `dry_run`, length-zero vs whitespace-only
+    retained reply, two steps in one run with distinct sidecar identities, sidecar-before-receipt
+    ordering, receipt-write `OSError` leaving `RunResult` unchanged, and no rejected
+    text in JSONL. Destructive operations: sidecar writes remain create-only under
+    `.plan-tool/parse-failures/`; no deletes, overwrites, or truncations; the sweep
+    still continues after a failed step exactly as today.'
 - id: 3
   intent: Prove the verify-all operator sees receipts on the real command path without
     changing outcomes.
