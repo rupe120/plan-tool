@@ -87,7 +87,7 @@ steps:
     2: Launcher bullet classification and `_record_verify_all_failure_receipt` bullet
       identity must exist before CLI cases can assert receipts.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/03-drive-logged-plan-tool-verify-all.md
-  status: current
+  status: done
   description: 'Drive logged `plan-tool verify-all --rollup --deep` (and the `verify`
     rollup alias) through `tests/cli/test_review_cmds.py` with a stub invoker: replace
     `test_rollup_deep_bullet_failures_do_not_emit_receipts_when_reconcile_succeeds`
@@ -117,6 +117,7 @@ steps:
     2: Doc text must describe the bullet reason table and identity rule implemented
       in launcher.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/04-update-producer-documentation-so-rollup.md
+  status: current
   description: 'Update producer documentation so `--rollup --deep` per-bullet calls
     are covered by the verify-all producer without rewriting the shipped rollup contract:
     in `DATA_CONTRACT.md` keep the rollup `run_all_done_steps` reason triple (`invoke`,
