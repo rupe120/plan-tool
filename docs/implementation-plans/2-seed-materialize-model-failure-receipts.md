@@ -48,6 +48,7 @@ steps:
   depends_on_notes:
     1: Provides `record_model_failure_receipt` calls on the three rejection paths
       for the suite to observe.
+  detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/02-deterministic-receipt-coverage-tests.md
   description: 'Add deterministic receipt coverage in `tests/test_roadmap.py` beside
     `TestFreshStageModelFailureReceipts` and the existing materialization observer
     helpers (no `@pytest.mark.integration`): recovered invoke (retained reply, redacted
