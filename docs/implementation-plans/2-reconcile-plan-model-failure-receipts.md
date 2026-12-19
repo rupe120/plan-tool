@@ -79,7 +79,7 @@ steps:
   depends_on_notes:
     1: Supplies the threaded `run_logger` from `review_plan_full` into this callee.
   description: 'In `extract_and_append_review_lessons`, when `run_logger` is attached
-    with identity fields, emit one `model_failure_receipt` per captured `--lessons`
+    with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured `--lessons`
     rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar identity
     `{run_id}-reconcile-plan-lessons-attempt1`, and the same shared sidecar/receipt
     owners as step 2. Reasons only: `invoker-raised` on raise (receipt then re-raise
@@ -113,7 +113,9 @@ steps:
   description: 'Add CLI-level coverage in `tests/cli/test_review_cmds.py` (stub invoker,
     no live backend) that drives `cmd_review` / `main` on the real reconcile-plan
     path with an open run log: assert `model_failure_receipt` rows and sidecar dispositions
-    for semantic-review `invoke`, `empty`, and `invoker-raised`; assert `--lessons`
+    for semantic-review `invoke`, `empty`, and `invoker-raised`, including `invoke`
+    with length-zero stdout asserting `no-response`, no sidecar file, and no reply
+    text in the JSONL; assert `--lessons`
     failures under `reconcile_plan_lessons`; assert a successful non-empty review
     and parseable lessons reply emit no receipts; assert forced sidecar `OSError`
     yields `write-failed` while exit code, saved review, and report match a run without
@@ -203,10 +205,12 @@ response. The receipt is delivered, not verified.
 
 - **Pass the existing logger; do not open a second one.** `cmd_review`
   already opens the log. Thread that logger into `review_plan_full` and
-  from there into `extract_and_append_review_lessons`. Direct calls that
-  receive no logger stay silent. `--dry-run`, saved-review reuse and
-  `--refresh` stay silent because they never reach a captured call with a
-  logger.
+  from there into `extract_and_append_review_lessons`. Emission runs only
+  when that logger carries `repo_root`, `slug`, and `run_id`; a missing
+  logger or a logger missing any of those fields writes neither sidecar
+  nor receipt. Direct calls that receive no logger stay silent.
+  `--dry-run`, saved-review reuse and `--refresh` stay silent because they
+  never reach a captured call with a complete logger.
 - **Reuse the shared owners unchanged.** Emission uses
   `model_response_sidecar.store_model_response_sidecar` and
   `RunLogWriter.model_failure_receipt`. This producer does not import
@@ -354,8 +358,8 @@ See the `steps:` block in the frontmatter.
   `reconcile_plan`. Distinct receipt phases above guard this.
 - **JSONL starts holding replies.** The receipt helper never writes reply
   text. A test that searches the JSONL for the rejected reply guards this.
-- **A direct call without a logger starts writing files.** Emission stays
-  behind an attached run logger.
+- **A direct call without a complete logger starts writing files.** Emission
+  stays behind a logger that carries `repo_root`, `slug`, and `run_id`.
 - **A receipt turns a skipped review into a command failure.** The
   allowed-behavior fence keeps today's skip-and-return-0 contract.
 
@@ -386,7 +390,8 @@ owners. `tests/cli/test_review_cmds.py` proves the same outcomes on the
   review, walk, lessons append and exit code unchanged.
 - Sidecar storage completes before `model_failure_receipt` on both reply
   owners.
-- No logger means no sidecar and no receipt.
+- No logger, or a logger missing `repo_root`, `slug`, or `run_id`, means
+  no sidecar and no receipt.
 - `--dry-run` and saved-review reuse emit no receipt.
 
 In every case the report, saved review, walk eligibility, lessons append
@@ -414,6 +419,8 @@ named tests and the docs producer entries.
   `OSError`.
 - Length-zero rejected stdout records `no-response` and writes no sidecar
   file; whitespace-only stdout is retained.
+- A missing logger, or a logger missing `repo_root`, `slug`, or `run_id`,
+  writes neither sidecar nor receipt.
 - The run-log JSONL holds no rejected reply text.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the
   `reconcile-plan` producer and no longer say that `reconcile-plan`'s own
