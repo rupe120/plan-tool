@@ -23,16 +23,16 @@ steps:
   - tests/test_review.py
   complexity: low
   change_type: refactor
+  detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/01-optional-keyword-only-run-logger-none.md
   status: current
   description: 'Add optional keyword-only `run_logger=None` to `review_plan_full`
     and `extract_and_append_review_lessons` in `plan_tool/review.py`, forward it through
     the `review_plan` wrapper, and pass the open logger from `plan_tool/cli/review_cmd.py:_cmd_review_body`
     into `review_plan_full` and from there into `extract_and_append_review_lessons`
     without emitting receipts yet. Every other caller (`plan_tool/bench.py`, library
-    tests, hand-built namespaces) stays zero-diff because the default is `None`.
-    `tests/test_review.py` proves the logger is forwarded and that a default-`None`
-    call still matches today''s report. Destructive
-    operations: none — this step only threads a reference.'
+    tests, hand-built namespaces) stays zero-diff because the default is `None`. `tests/test_review.py`
+    proves the logger is forwarded and that a default-`None` call still matches today''s
+    report. Destructive operations: none — this step only threads a reference.'
 - id: 2
   intent: Retain a redacted receipt and sidecar when reconcile-plan's semantic review
     call is rejected.
@@ -57,17 +57,16 @@ steps:
     A non-empty exit-0 reply emits no receipt and does not call `findings_output_is_valid`.
     Order: classify, sidecar, receipt, then today''s progress skip/note paths. Sidecar
     `OSError` becomes `write-failed`. Receipt-write `OSError` warns and leaves the
-    review outcome unchanged. Neither changes `ReviewResult`, report text,
-    recommendations, or exceptions. JSONL must
-    never contain reply text. Unit proof lives in `tests/test_review.py`: stubbed
-    `review_plan_full` with a logger covers `invoke`, `empty`, `invoker-raised`, a
-    non-empty success with no receipt, `run_logger=None` writing nothing, a
-    parametrized silent skip when the logger is missing `repo_root`, `slug`, or
-    `run_id`, JSONL
+    review outcome unchanged. Neither changes `ReviewResult`, report text, recommendations,
+    or exceptions. JSONL must never contain reply text. Unit proof lives in `tests/test_review.py`:
+    stubbed `review_plan_full` with a logger covers `invoke`, `empty`, `invoker-raised`,
+    a non-empty success with no receipt, `run_logger=None` writing nothing, a parametrized
+    silent skip when the logger is missing `repo_root`, `slug`, or `run_id`, JSONL
     holding no reply text, sidecar storage completing before `model_failure_receipt`,
-    and receipt-write `OSError` leaving the review result unchanged. CLI proof stays in step 4. Destructive operations: the sidecar helper only creates
-    new uniquely named files under `.plan-tool/parse-failures/`; no deletes, overwrites,
-    or truncations on this path.'
+    and receipt-write `OSError` leaving the review result unchanged. CLI proof stays
+    in step 4. Destructive operations: the sidecar helper only creates new uniquely
+    named files under `.plan-tool/parse-failures/`; no deletes, overwrites, or truncations
+    on this path.'
 - id: 3
   intent: Retain a redacted receipt when reconcile-plan's `--lessons` call fails without
     breaking the review.
@@ -83,22 +82,21 @@ steps:
     1: Supplies the threaded `run_logger` from `review_plan_full` into this callee.
     2: Establishes the shared sidecar-then-receipt emission pattern this step copies.
   description: 'In `extract_and_append_review_lessons`, when `run_logger` is attached
-    with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured `--lessons`
-    rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar identity
-    `{run_id}-reconcile-plan-lessons-attempt1`, and the same shared sidecar/receipt
+    with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured
+    `--lessons` rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar
+    identity `{run_id}-reconcile-plan-lessons-attempt1`, and the same shared sidecar/receipt
     owners as step 2. Reasons only: `invoker-raised` on raise (receipt then re-raise
     for `review_plan_full` to swallow); else `invoke` on non-zero exit or empty `stdout.strip()`;
     else `parse` when `parse_lessons_extract_response` returns `None`. Hand the leaf
     `None` when stdout has length zero; retain whitespace-only stdout. A parseable
     reply or `run_logger=None` emits none. After recording, still return `(0, 0)`
     for invoke/parse failures so lesson capture never changes review outcome. Preserve
-    best-effort ordering and `OSError` handling from step 2. Unit proof lives in
-    `tests/test_review.py`: stubbed lessons extraction with a logger covers `invoke`,
-    `parse`, `invoker-raised` with the review still succeeding, a parseable reply
-    with no receipt, `run_logger=None` writing nothing, a parametrized silent skip
-    when the logger is missing `repo_root`, `slug`, or `run_id`, sidecar-before-receipt
-    ordering, and receipt-write `OSError` leaving the review result unchanged. CLI proof stays in step 4.
-    Destructive operations:
+    best-effort ordering and `OSError` handling from step 2. Unit proof lives in `tests/test_review.py`:
+    stubbed lessons extraction with a logger covers `invoke`, `parse`, `invoker-raised`
+    with the review still succeeding, a parseable reply with no receipt, `run_logger=None`
+    writing nothing, a parametrized silent skip when the logger is missing `repo_root`,
+    `slug`, or `run_id`, sidecar-before-receipt ordering, and receipt-write `OSError`
+    leaving the review result unchanged. CLI proof stays in step 4. Destructive operations:
     sidecar writes remain create-only; lesson `append_lessons` file updates are unchanged
     and only run on success today.'
 - id: 4
@@ -120,20 +118,19 @@ steps:
     path with an open run log: assert `model_failure_receipt` rows and sidecar dispositions
     for semantic-review `invoke`, `empty`, and `invoker-raised`, including `invoke`
     with length-zero stdout asserting `no-response`, no sidecar file, and no reply
-    text in the JSONL; assert `--lessons`
-    failures under `reconcile_plan_lessons`, including `invoke` with length-zero
-    stdout (`no-response`, no sidecar, redacted JSONL), whitespace-only stdout
-    retained, `parse` with a `written` sidecar, and `invoker-raised` with the
-    command still succeeding; assert a successful non-empty review
-    and parseable lessons reply emit no receipts; assert forced sidecar `OSError`
+    text in the JSONL; assert `--lessons` failures under `reconcile_plan_lessons`,
+    including `invoke` with length-zero stdout (`no-response`, no sidecar, redacted
+    JSONL), whitespace-only stdout retained, `parse` with a `written` sidecar, and
+    `invoker-raised` with the command still succeeding; assert a successful non-empty
+    review and parseable lessons reply emit no receipts; assert forced sidecar `OSError`
     yields `write-failed` while exit code, saved review, and report match a run without
     receipts; assert receipt-write `OSError` warns and leaves those same outcomes
     unchanged; assert sidecar storage completes before `model_failure_receipt` on
-    both reply owners; assert the JSONL never contains rejected reply text. Add cases that
-    `--dry-run` creates no run log and saved-review reuse never calls the model path.
-    Direct `review_plan_full(..., run_logger=None)` and partial-identity silence stay
-    in steps 2 and 3. Reuse patterns
-    from `tests/test_launcher.py` and annotate receipt CLI tests for reading `.plan-tool/runs/<slug>/*.jsonl`.'
+    both reply owners; assert the JSONL never contains rejected reply text. Add cases
+    that `--dry-run` creates no run log and saved-review reuse never calls the model
+    path. Direct `review_plan_full(..., run_logger=None)` and partial-identity silence
+    stay in steps 2 and 3. Reuse patterns from `tests/test_launcher.py` and annotate
+    receipt CLI tests for reading `.plan-tool/runs/<slug>/*.jsonl`.'
 - id: 5
   intent: Record the shipped reconcile-plan producer and trim the bug backlog to the
     remaining slices.
