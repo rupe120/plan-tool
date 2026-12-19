@@ -52,15 +52,18 @@ steps:
     and `run_logger.model_failure_receipt` with `phase` `reconcile_plan` and `attempt`
     1. Closed reasons only: `invoker-raised` if the invoker raises (write receipt
     then re-raise unchanged); else `invoke` on non-zero exit including 127; else `empty`
-    on exit 0 with empty `stdout.strip()` (retain whitespace-only bytes in the sidecar);
-    a non-empty exit-0 reply emits no receipt and does not call `findings_output_is_valid`.
+    on exit 0 with empty `stdout.strip()`. Hand the leaf `None` when stdout has length
+    zero (`no-response`, no sidecar file); retain whitespace-only stdout as `written`.
+    A non-empty exit-0 reply emits no receipt and does not call `findings_output_is_valid`.
     Order: classify, sidecar, receipt, then today''s progress skip/note paths. Sidecar
-    or receipt `OSError` becomes `write-failed` or a warned receipt failure without
-    changing `ReviewResult`, report text, recommendations, or exceptions. JSONL must
+    `OSError` becomes `write-failed`. Receipt-write `OSError` warns and leaves the
+    review outcome unchanged. Neither changes `ReviewResult`, report text,
+    recommendations, or exceptions. JSONL must
     never contain reply text. Unit proof lives in `tests/test_review.py`: stubbed
     `review_plan_full` with a logger covers `invoke`, `empty`, `invoker-raised`, a
-    non-empty success with no receipt, `run_logger=None` writing nothing, and JSONL
-    holding no reply text. CLI proof stays in step 4. Destructive operations: the sidecar helper only creates
+    non-empty success with no receipt, `run_logger=None` writing nothing, JSONL
+    holding no reply text, sidecar storage completing before `model_failure_receipt`,
+    and receipt-write `OSError` leaving the review result unchanged. CLI proof stays in step 4. Destructive operations: the sidecar helper only creates
     new uniquely named files under `.plan-tool/parse-failures/`; no deletes, overwrites,
     or truncations on this path.'
 - id: 3
@@ -81,13 +84,15 @@ steps:
     `{run_id}-reconcile-plan-lessons-attempt1`, and the same shared sidecar/receipt
     owners as step 2. Reasons only: `invoker-raised` on raise (receipt then re-raise
     for `review_plan_full` to swallow); else `invoke` on non-zero exit or empty `stdout.strip()`;
-    else `parse` when `parse_lessons_extract_response` returns `None`. A parseable
+    else `parse` when `parse_lessons_extract_response` returns `None`. Hand the leaf
+    `None` when stdout has length zero; retain whitespace-only stdout. A parseable
     reply or `run_logger=None` emits none. After recording, still return `(0, 0)`
     for invoke/parse failures so lesson capture never changes review outcome. Preserve
     best-effort ordering and `OSError` handling from step 2. Unit proof lives in
     `tests/test_review.py`: stubbed lessons extraction with a logger covers `invoke`,
     `parse`, `invoker-raised` with the review still succeeding, a parseable reply
-    with no receipt, and `run_logger=None` writing nothing. CLI proof stays in step 4.
+    with no receipt, `run_logger=None` writing nothing, sidecar-before-receipt
+    ordering, and receipt-write `OSError` leaving the review result unchanged. CLI proof stays in step 4.
     Destructive operations:
     sidecar writes remain create-only; lesson `append_lessons` file updates are unchanged
     and only run on success today.'
@@ -112,7 +117,9 @@ steps:
     failures under `reconcile_plan_lessons`; assert a successful non-empty review
     and parseable lessons reply emit no receipts; assert forced sidecar `OSError`
     yields `write-failed` while exit code, saved review, and report match a run without
-    receipts; assert the JSONL never contains rejected reply text. Add cases that
+    receipts; assert receipt-write `OSError` warns and leaves those same outcomes
+    unchanged; assert sidecar storage completes before `model_failure_receipt` on
+    both reply owners; assert the JSONL never contains rejected reply text. Add cases that
     `--dry-run` creates no run log, saved-review reuse never calls the model path,
     and `review_plan_full(..., run_logger=None)` writes no sidecar. Reuse patterns
     from `tests/test_launcher.py` and annotate receipt CLI tests for reading `.plan-tool/runs/<slug>/*.jsonl`.'
@@ -213,9 +220,9 @@ response. The receipt is delivered, not verified.
 
   | `reason` | When | Response handed to the leaf |
   | --- | --- | --- |
-  | `invoke` | the invoker returns non-zero, including 127 | stdout, if any |
+  | `invoke` | the invoker returns non-zero, including 127 | stdout if length > 0, else `None` |
   | `invoker-raised` | the invoker raises; the exception is re-raised unchanged after the receipt | none, so `no-response` |
-  | `empty` | exit 0 and `stdout.strip()` is empty | the raw stdout, including whitespace |
+  | `empty` | exit 0 and `stdout.strip()` is empty | whitespace-only stdout, or `None` when length is zero |
 
   A non-empty exit-0 reply emits no receipt, even when it yields no claude
   findings. This path does not start calling `findings_output_is_valid`.
@@ -230,7 +237,7 @@ response. The receipt is delivered, not verified.
 
   | `reason` | When | Response handed to the leaf |
   | --- | --- | --- |
-  | `invoke` | non-zero exit, or exit 0 with empty or whitespace-only stdout | stdout, if any |
+  | `invoke` | non-zero exit, or exit 0 with empty or whitespace-only stdout | stdout if length > 0, else `None` |
   | `parse` | exit 0, non-empty stdout, and `parse_lessons_extract_response` returns `None` | the raw reply |
   | `invoker-raised` | the invoker raises; the receipt is written, then the existing swallow keeps the review | none, so `no-response` |
 
@@ -242,10 +249,13 @@ response. The receipt is delivered, not verified.
   operator reading the JSONL. The review result and exit stay as they
   are.
 - **Ordering and best-effort.** Classify the rejection, write the sidecar,
-  emit the receipt, then skip, return or re-raise as today. A sidecar
-  `OSError` becomes `write-failed`. Neither a sidecar failure nor a
-  receipt write changes the report, saved review, walk, lessons append or
-  exit code.
+  emit the receipt, then skip, return or re-raise as today. Length-zero
+  stdout is handed to the leaf as `None`, so disposition is `no-response`
+  and no sidecar file is written; `store_model_response_sidecar` treats
+  `""` as a real zero-byte response. A sidecar `OSError` becomes
+  `write-failed`. A receipt-write `OSError` warns. Neither a sidecar
+  failure nor a receipt write changes the report, saved review, walk,
+  lessons append or exit code.
 - **JSONL stays redacted.** The run log holds no reply, prompt, report or
   exception prose.
 
@@ -365,11 +375,17 @@ owners. `tests/cli/test_review_cmds.py` proves the same outcomes on the
 - A raised review invoker yields `invoker-raised` with `no-response`, and
   the exception still propagates.
 - A non-empty exit-0 review reply yields no receipt.
-- A `--lessons` non-zero or empty reply yields `invoke`. An unparseable
-  lessons reply yields `parse` with a `written` sidecar. A raised lessons
-  invoker yields `invoker-raised`, and the review still succeeds.
+- A `--lessons` non-zero or empty reply yields `invoke`. Length-zero
+  stdout is `no-response`; whitespace-only stdout is retained. An
+  unparseable lessons reply yields `parse` with a `written` sidecar. A
+  raised lessons invoker yields `invoker-raised`, and the review still
+  succeeds.
 - A forced sidecar `OSError` yields `write-failed` with byte count and
   digest kept, and the CLI result still matches a run without receipts.
+- A forced receipt-write `OSError` warns and leaves the report, saved
+  review, walk, lessons append and exit code unchanged.
+- Sidecar storage completes before `model_failure_receipt` on both reply
+  owners.
 - No logger means no sidecar and no receipt.
 - `--dry-run` and saved-review reuse emit no receipt.
 
@@ -394,7 +410,10 @@ named tests and the docs producer entries.
 - A failed `--lessons` call emits its own receipt under phase
   `reconcile_plan_lessons` and still leaves the review result unchanged.
 - Report, saved review, walk, lessons append and exit code do not change,
-  including when the sidecar write fails.
+  including when the sidecar write fails or the receipt write raises
+  `OSError`.
+- Length-zero rejected stdout records `no-response` and writes no sidecar
+  file; whitespace-only stdout is retained.
 - The run-log JSONL holds no rejected reply text.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the
   `reconcile-plan` producer and no longer say that `reconcile-plan`'s own
