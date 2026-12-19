@@ -22,7 +22,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/01-plan-tool-roadmap-py-materialize-plan.md
-  status: current
+  status: done
   description: 'In `plan_tool/roadmap.py:_materialize_plan_seed`, after each existing
     `candidate_failed` on the invoke, parse, and gate-rejection paths (and only when
     `materialization_observer` is attached), call the unchanged `record_model_failure_receipt`
@@ -49,6 +49,7 @@ steps:
     1: Provides `record_model_failure_receipt` calls on the three rejection paths
       for the suite to observe.
   detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/02-deterministic-receipt-coverage-tests.md
+  status: current
   description: 'Add deterministic receipt coverage in `tests/test_roadmap.py` beside
     `TestFreshStageModelFailureReceipts` and the existing materialization observer
     helpers (no `@pytest.mark.integration`): recovered invoke (retained reply, redacted
@@ -110,9 +111,9 @@ steps:
     entry "Model-backed commands do not share one complete terminal failure receipt":
     dated shipped-slice line for seed materialization; narrow `Files`, `Symptom`,
     and `Remaining slices` to annotate, the open reconcile calls, and uncovered completeness
-    paths; update the `Route` readiness sentence so it no longer counts seed
-    materialization among remaining producers; leave `Remaining follow-ups`, `Not this effort`, `Approach`, and `Seed`
-    intact.'
+    paths; update the `Route` readiness sentence so it no longer counts seed materialization
+    among remaining producers; leave `Remaining follow-ups`, `Not this effort`, `Approach`,
+    and `Seed` intact.'
 ---
 # Seed Materialize Model Failure Receipts
 
