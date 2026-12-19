@@ -72,6 +72,7 @@ steps:
   - 1
   depends_on_notes:
     1: Receipt emission must exist before the CLI-driven JSONL assertion can pass.
+  detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/03-one-cli-wiring-test-tests-cli-test.md
   description: Add one CLI wiring test in `tests/cli/test_roadmap_cmd.py` under `TestMaterializeMode`
     that drives `cmd_roadmap` for `--materialize` with a stub invoker on the real
     `materialize_and_diff_one_plan` / `_materialize_plan_seed` path (not a replaced
