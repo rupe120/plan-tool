@@ -26,8 +26,10 @@ no-done-steps and ``--mode reconcile`` routing notice are driven through
 
 ``TestReconcilePlanCmdRunLogReceipts`` pins redacted ``model_failure_receipt``
 rows on the real ``reconcile-plan`` CLI path (stub ``shell_review_invoker``,
-JSONL under ``.plan-tool/runs/<slug>/``). For run-log read helpers and
-ordering patterns see ``tests/test_launcher.py`` and
+JSONL under ``.plan-tool/runs/<slug>/``). ``TestVerifyAllCmdRunLogReceipts``
+does the same for logged ``verify-all`` ``--mode`` / ``--rollup`` (injected
+invoker on the ``run_all_done_steps`` / ``verify_plan`` seam). For run-log
+read helpers and ordering patterns see ``tests/test_launcher.py`` and
 ``tests/cli/test_annotate_cmd.py``.
 """
 
@@ -1179,6 +1181,169 @@ def _two_call_invoker(
     return invoker
 
 
+_USABLE_FINDINGS_STDOUT = "## Findings\n- HIGH: drift in foo.py\n"
+_NONE_FINDINGS_STDOUT = "## Findings\n\n_(none)_\n"
+
+_ONE_DONE_SWEEP_PLAN = """---
+title: Sweep plan
+status: in-progress
+priority: medium
+steps:
+  - id: 1
+    title: Done step
+    status: done
+---
+# Sweep
+"""
+
+_TWO_DONE_SWEEP_PLAN = """---
+title: Two-step sweep
+status: in-progress
+priority: medium
+steps:
+  - id: 1
+    title: First done
+    status: done
+  - id: 2
+    title: Second done
+    depends_on: [1]
+    status: done
+---
+# Sweep
+"""
+
+_DEEP_SWEEP_PLAN = """---
+title: Deep sweep
+status: in-progress
+priority: medium
+steps:
+  - id: 1
+    title: Done deep
+    files:
+      - foo.py
+    detail: details/01.md
+    status: done
+---
+# Deep sweep
+"""
+
+_DEEP_SWEEP_DETAIL = """# Step 1
+
+## Why
+
+reason
+
+## Files
+
+- `foo.py`
+
+## Implementation
+
+do thing
+
+## Tests
+
+test thing
+
+## Acceptance criteria
+
+- bullet one delivered
+- bullet two delivered
+- bullet three delivered
+"""
+
+
+def _register_sweep_plan(
+    repo,
+    *,
+    two_done_steps: bool = False,
+    deep: bool = False,
+) -> str:
+    """Add ``2-sweep.md`` with done step(s); manifest slug argv name is ``sweep``."""
+    if deep:
+        text = _DEEP_SWEEP_PLAN
+    elif two_done_steps:
+        text = _TWO_DONE_SWEEP_PLAN
+    else:
+        text = _ONE_DONE_SWEEP_PLAN
+    path = repo.plans_dir / "2-sweep.md"
+    path.write_text(text, encoding="utf-8")
+    if deep:
+        (repo.root / "foo.py").write_text("x = 1\n", encoding="utf-8")
+        details = repo.root / "details"
+        details.mkdir(exist_ok=True)
+        (details / "01.md").write_text(_DEEP_SWEEP_DETAIL, encoding="utf-8")
+    if path not in repo.plans:
+        repo.plans.append(path)
+    repo.write_manifest()
+    return "sweep"
+
+
+def _bind_launcher_invoker_stub(
+    monkeypatch: pytest.MonkeyPatch, invoker
+) -> None:
+    """Inject ``invoker`` for logged ``verify-all`` without skipping CLI bodies."""
+    import plan_tool.cli.review_cmd as review_cmd
+
+    real_run = review_cmd.run_all_done_steps
+    real_verify = review_cmd.verify_plan
+
+    def _run_with_invoker(plan_path, /, **kwargs):
+        kwargs["invoker"] = invoker
+        return real_run(plan_path, **kwargs)
+
+    def _verify_with_invoker(plan_path, /, **kwargs):
+        kwargs["invoker"] = invoker
+        return real_verify(plan_path, **kwargs)
+
+    monkeypatch.setattr(review_cmd, "run_all_done_steps", _run_with_invoker)
+    monkeypatch.setattr(review_cmd, "verify_plan", _verify_with_invoker)
+
+
+def _stub_verify_all_mode_cli(
+    repo,
+    monkeypatch: pytest.MonkeyPatch,
+    invoker,
+    *,
+    command: str = "verify-all",
+    extra_argv: list[str] | None = None,
+) -> int:
+    _register_sweep_plan(repo)
+    _bind_launcher_invoker_stub(monkeypatch, invoker)
+    argv = [command, "sweep", "--mode", "check"]
+    if extra_argv:
+        argv.extend(extra_argv)
+    return main(repo.argv(*argv))
+
+
+def _stub_verify_all_rollup_cli(
+    repo,
+    monkeypatch: pytest.MonkeyPatch,
+    invoker,
+    *,
+    command: str = "verify-all",
+    extra_argv: list[str] | None = None,
+) -> int:
+    _register_sweep_plan(repo, deep=True)
+    _bind_launcher_invoker_stub(monkeypatch, invoker)
+    argv = [command, "sweep", "--rollup"]
+    if extra_argv:
+        argv.extend(extra_argv)
+    return main(repo.argv(*argv))
+
+
+class _SequenceInvoker:
+    """Counting invoker returning scripted ``(rc, stdout)`` pairs in order."""
+
+    def __init__(self, responses: list[tuple[int, str]]) -> None:
+        self._responses = iter(responses)
+        self.call_count = 0
+
+    def __call__(self, _prompt: str) -> tuple[int, str]:
+        self.call_count += 1
+        return next(self._responses)
+
+
 def _stub_reconcile_cli(
     registered_plan,
     monkeypatch: pytest.MonkeyPatch,
@@ -1690,6 +1855,308 @@ class TestReconcilePlanCmdRunLogReceipts:
         if _reconcile_run_log_paths(registered_plan.root, "demo"):
             events = _read_reconcile_cmd_events(registered_plan.root, "demo")
             assert _receipts(events) == []
+
+
+class TestVerifyAllCmdRunLogReceipts:
+    """Logged ``verify-all`` via ``main`` records redacted per-step receipts."""
+
+    def test_mode_invoke_nonzero_emits_review_sweep_receipt_and_plan_slug_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "SECRET-SWEEP"  # pragma: allowlist secret
+        invoker = _tuple_invoker(3, sentinel + "\n")
+        rc = _stub_verify_all_mode_cli(registered_plan, monkeypatch, invoker)
+        assert rc == 0
+
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "sweep", latest=True
+        )
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        receipt = receipts[0]
+        assert receipt["phase"] == "review_sweep"
+        assert receipt["reason"] == "invoke"
+        assert receipt["attempt"] == 1
+        assert receipt["sidecar_disposition"] == "written"
+        path = receipt["sidecar_path"]
+        assert path.startswith(".plan-tool/parse-failures/sweep/")
+        assert "verify-all-step" in path and "attempt1" in path
+        assert "_run/" not in path
+        assert (registered_plan.root / path).read_text(encoding="utf-8") == (
+            sentinel + "\n"
+        )
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_mode_malformed_exit_zero_emits_malformed_findings_review_sweep(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        reply = "no findings block\n"
+        _stub_verify_all_mode_cli(
+            registered_plan, monkeypatch, _tuple_invoker(0, reply)
+        )
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "review_sweep"
+        assert receipt["reason"] == "malformed-findings"
+        assert (registered_plan.root / receipt["sidecar_path"]).read_text(
+            encoding="utf-8"
+        ) == reply
+
+    def test_mode_invoker_raised_emits_invoker_raised_without_secret_in_jsonl(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        secret = "VERIFY-ALL-CLI-SECRET"  # pragma: allowlist secret
+
+        def boom(_prompt: str) -> tuple[int, str]:
+            raise RuntimeError(secret)
+
+        rc = _stub_verify_all_mode_cli(registered_plan, monkeypatch, boom)
+        assert rc == 1
+
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "sweep", latest=True
+        )
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "review_sweep"
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+        _assert_no_rejected_text_in_jsonl(events, secret)
+
+    def test_rollup_invoke_nonzero_emits_verify_rollup_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "ROLLUP-INVOKE"  # pragma: allowlist secret
+        _stub_verify_all_rollup_cli(
+            registered_plan, monkeypatch, _tuple_invoker(3, sentinel + "\n")
+        )
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "verify_rollup"
+        assert receipt["reason"] == "invoke"
+        assert receipt["attempt"] == 1
+        starts = [e for e in events if e.get("event") == "run_start"]
+        assert starts and starts[0]["command"] == "verify-all"
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_rollup_malformed_exit_zero_emits_verify_rollup_malformed_findings(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        reply = "no findings block\n"
+        _stub_verify_all_rollup_cli(
+            registered_plan, monkeypatch, _tuple_invoker(0, reply)
+        )
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        [receipt] = _receipts(events)
+        assert (receipt["phase"], receipt["reason"]) == (
+            "verify_rollup",
+            "malformed-findings",
+        )
+
+    def test_rollup_invoker_raised_emits_verify_rollup_invoker_raised(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        secret = "ROLLUP-RAISE"  # pragma: allowlist secret
+
+        def boom(_prompt: str) -> tuple[int, str]:
+            raise RuntimeError(secret)
+
+        rc = _stub_verify_all_rollup_cli(registered_plan, monkeypatch, boom)
+        assert rc == 1
+
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "sweep", latest=True
+        )
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "verify_rollup"
+        assert receipt["reason"] == "invoker-raised"
+
+    def test_usable_findings_emit_no_model_failure_receipt_mode_and_rollup(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for reply in (_NONE_FINDINGS_STDOUT, _USABLE_FINDINGS_STDOUT):
+            _register_sweep_plan(registered_plan)
+            _bind_launcher_invoker_stub(
+                monkeypatch, _tuple_invoker(0, reply)
+            )
+            main(
+                registered_plan.argv(
+                    "verify-all", "sweep", "--mode", "check"
+                )
+            )
+            mode_events = _read_reconcile_cmd_events(
+                registered_plan.root, "sweep", latest=True
+            )
+            assert _receipts(mode_events) == []
+
+            _register_sweep_plan(registered_plan, deep=True)
+            _bind_launcher_invoker_stub(
+                monkeypatch, _tuple_invoker(0, reply)
+            )
+            main(registered_plan.argv("verify-all", "sweep", "--rollup"))
+            rollup_events = _read_reconcile_cmd_events(
+                registered_plan.root, "sweep", latest=True
+            )
+            assert _receipts(rollup_events) == []
+
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_dry_run_emits_no_run_log_and_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _register_sweep_plan(registered_plan)
+        _bind_launcher_invoker_stub(
+            monkeypatch, _tuple_invoker(3, "SECRET-DRY\n")  # pragma: allowlist secret
+        )
+        rc = main(
+            registered_plan.argv(
+                "verify-all", "sweep", "--mode", "check", "--dry-run"
+            )
+        )
+        assert rc == 0
+        assert not (registered_plan.root / ".plan-tool" / "runs").exists()
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_review_all_alias_mode_path_emits_review_sweep_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _stub_verify_all_mode_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(3, "alias\n"),
+            command="review-all",
+        )
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "review_sweep"
+        assert receipt["reason"] == "invoke"
+
+    def test_reconcile_all_alias_mode_path_emits_review_sweep_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _stub_verify_all_mode_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(3, "alias\n"),
+            command="reconcile-all",
+        )
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "review_sweep"
+        assert receipt["reason"] == "invoke"
+
+    def test_verify_alias_rollup_emits_verify_rollup_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _stub_verify_all_rollup_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(3, "alias\n"),
+            command="verify",
+        )
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "verify_rollup"
+        assert receipt["reason"] == "invoke"
+
+    def test_rollup_deep_bullet_failures_do_not_emit_receipts_when_reconcile_succeeds(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        seq = _SequenceInvoker(
+            [
+                (0, _NONE_FINDINGS_STDOUT),
+                (3, "bullet fail\n"),
+                (3, "bullet fail\n"),
+                (3, "bullet fail\n"),
+            ]
+        )
+        _register_sweep_plan(registered_plan, deep=True)
+        _bind_launcher_invoker_stub(monkeypatch, seq)
+        rc = main(
+            registered_plan.argv(
+                "verify-all", "sweep", "--rollup", "--deep"
+            )
+        )
+        assert rc == 0
+        assert seq.call_count == 4
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        assert _receipts(events) == []
+
+    def test_rollup_deep_failed_reconcile_emits_one_verify_rollup_receipt_only(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        seq = _SequenceInvoker([(3, "reconcile fail\n")])
+        _register_sweep_plan(registered_plan, deep=True)
+        _bind_launcher_invoker_stub(monkeypatch, seq)
+        main(registered_plan.argv("verify-all", "sweep", "--rollup", "--deep"))
+        assert seq.call_count == 1
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        assert receipts[0]["phase"] == "verify_rollup"
+        assert receipts[0]["reason"] == "invoke"
+
+    def test_two_done_steps_mode_failure_produces_two_distinct_sidecar_identities(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _register_sweep_plan(registered_plan, two_done_steps=True)
+        _bind_launcher_invoker_stub(
+            monkeypatch, _tuple_invoker(3, "step fail\n")
+        )
+        main(registered_plan.argv("verify-all", "sweep", "--mode", "check"))
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        receipts = _receipts(events)
+        assert len(receipts) == 2
+        paths = {r["sidecar_path"] for r in receipts}
+        assert len(paths) == 2
+        joined = " ".join(paths)
+        assert "verify-all-step01" in joined
+        assert "verify-all-step02" in joined
+
+    def test_receipt_write_oserror_leaves_verify_all_exit_code_and_report_unchanged(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        invoker = _tuple_invoker(3, "stable body\n")
+        original_receipt = RunLogWriter.model_failure_receipt
+
+        def run(*, block_receipt: bool) -> tuple[int, str, str]:
+            if block_receipt:
+
+                def block(self, **_kwargs):
+                    raise OSError("log unwritable")
+
+                monkeypatch.setattr(RunLogWriter, "model_failure_receipt", block)
+            else:
+                monkeypatch.setattr(
+                    RunLogWriter, "model_failure_receipt", original_receipt
+                )
+            _register_sweep_plan(registered_plan)
+            _bind_launcher_invoker_stub(monkeypatch, invoker)
+            rc = main(
+                registered_plan.argv(
+                    "verify-all", "sweep", "--mode", "check"
+                )
+            )
+            captured = capsys.readouterr()
+            return rc, captured.out, captured.err
+
+        rc_blocked, out_blocked, err_blocked = run(block_receipt=True)
+        rc_ok, out_ok, _ = run(block_receipt=False)
+
+        assert rc_ok == rc_blocked == 0
+        assert out_ok == out_blocked
+        assert "warning: could not record model failure receipt" in err_blocked
+
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "sweep", latest=True
+        )
+        assert len(_receipts(events)) == 1
 
 
 class TestCmdReviewRefreshBranch:

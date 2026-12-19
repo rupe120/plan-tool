@@ -88,7 +88,7 @@ steps:
     2: Defines the reason table, phases, and sidecar identity the CLI assertions must
       match.
   detail: docs/implementation-plans/plan-details/verify-all-model-failure-receipts/03-cli-integration-tests-tests-cli-test.md
-  status: current
+  status: done
   description: 'Add CLI integration tests in `tests/cli/test_review_cmds.py` that
     drive logged `plan-tool verify-all --mode` and `verify-all --rollup` through `main`
     with a stubbed invoker (mirror `TestReconcilePlanCmdRunLogReceipts`): each reason
@@ -117,6 +117,7 @@ steps:
   depends_on_notes:
     2: Documents behavior that must match the landed emission contract.
   detail: docs/implementation-plans/plan-details/verify-all-model-failure-receipts/04-document-verify-all-producer-data.md
+  status: current
   description: 'Document the `verify-all` producer in `DATA_CONTRACT.md` (closed reasons,
     phases `review_sweep` / `verify_rollup`, sidecar path and identity, no-receipt
     guards), extend the `model_failure_receipt` producer list in `docs/OPERATIONS.md`,
