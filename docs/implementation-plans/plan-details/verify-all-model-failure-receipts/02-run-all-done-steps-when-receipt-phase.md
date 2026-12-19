@@ -145,6 +145,6 @@ Mirror `TestRunStepReconcileFailureReceipts` patterns but drive `run_all_done_st
 ## Deferred
 
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`, `BUG_BACKLOG.md`, and `changelog.d/` updates naming verify-all as a `ModelFailureReceipt` producer — owned by later plan steps in “Expected placement”, not this launcher-only step.
-- `tests/cli/test_review_cmds.py` end-to-end verify-all log assertions — step 1 already covers CLI forwarding; this step proves behavior at the launcher boundary with stub invoker (avoids coupling JSONL parser tests to sidecar layout in one test).
+- `tests/cli/test_review_cmds.py` end-to-end verify-all log assertions — step 3 owns those `main()` JSONL proofs. Step 1 only makes `run_logger` and `receipt_phase` reachable. This step proves emission at the launcher boundary with a stub invoker.
 - Extracting a shared “record classified reconcile-style failure” helper shared with `run_step` and `_record_step_failure_receipt` — would touch multiple producers; file separately if consolidation is wanted (BACKLOG/reconcile), not required for verify-all parity.
 - `plan-tool verify-all --rollup --deep` per-bullet receipts via `plan_tool/launcher.py:_run_deep_for_step` — explicitly out of scope for the plan.

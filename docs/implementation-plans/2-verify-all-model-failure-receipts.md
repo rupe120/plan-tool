@@ -91,8 +91,9 @@ steps:
     drive logged `plan-tool verify-all --mode` and `verify-all --rollup` through `main`
     with a stubbed invoker (mirror `TestReconcilePlanCmdRunLogReceipts`): each reason
     in the closed table emits one JSONL receipt with the matching `reason` and phase
-    (`review_sweep` or `verify_rollup`); usable findings, `--dry-run`, and aliased
-    subcommands stay silent as today; `--rollup --deep` still receipts rollup `run_all_done_steps`
+    (`review_sweep` or `verify_rollup`); usable findings and `--dry-run` emit no
+    receipt; `reconcile-all`, `review-all`, and `verify` aliases emit the same
+    receipts as `verify-all`; `--rollup --deep` still receipts rollup `run_all_done_steps`
     calls only, not `_run_deep_for_step` bullet calls; diagnostic write failure leaves
     command exit code and printed reports unchanged; JSONL holds no rejected reply
     text. Destructive operations: none beyond the create-only sidecar files the production
@@ -343,6 +344,8 @@ logged `verify-all --mode` path and a logged `verify-all --rollup` path:
 - The JSONL holds no rejected reply text.
 - A `--deep` run still receipts its rollup `run_all_done_steps` calls
   and does not receipt bullet calls.
+- The `reconcile-all`, `review-all`, and `verify` aliases emit the same
+  receipts as `verify-all` on the matching `--mode` or `--rollup` path.
 
 In every case the existing verify-all tests stay green. Dropping the
 emission, or moving it ahead of the sidecar write, turns a test red.
@@ -375,6 +378,8 @@ named tests and the docs producer entries.
 - The run-log JSONL holds no rejected reply text.
 - A `--deep` run still receipts its rollup calls. `--deep` bullet calls
   emit no receipt in this slice.
+- The `reconcile-all` and `review-all` aliases on `--mode`, and `verify`
+  on `--rollup`, emit the same receipts as `verify-all`.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the
   `verify-all` producer and no longer say that the sweep and rollup
   calls write no receipt; `--deep` stays named as still uncovered; a

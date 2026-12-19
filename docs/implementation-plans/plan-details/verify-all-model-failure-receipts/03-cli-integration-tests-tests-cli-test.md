@@ -4,7 +4,7 @@
 
 ## Summary
 
-This step adds a `tests/cli/test_review_cmds.py` test class that drives `plan-tool verify-all` through `main(argv)` on the temp-repo fixtures, with `plan_tool.launcher.shell_invoker` stubbed so no real backend runs. After steps 1–2 land, each closed rejection reason (`invoke`, `invoker-raised`, `malformed-findings`) must produce exactly one JSONL `model_failure_receipt` with phase `review_sweep` on `--mode` sweeps and `verify_rollup` on `--rollup`, matching the sidecar identity step 2 defines. The suite also pins silence on usable findings, `--dry-run`, and legacy aliases; `--rollup --deep` receipts only the rollup `run_all_done_steps` pass, not `_run_deep_for_step` bullet calls; blocked receipt writes leave exit code and stdout reports unchanged; and run logs never contain raw rejected reply text. Only `tests/cli/test_review_cmds.py` changes — no production code.
+This step adds a `tests/cli/test_review_cmds.py` test class that drives `plan-tool verify-all` through `main(argv)` on the temp-repo fixtures, with `plan_tool.launcher.shell_invoker` stubbed so no real backend runs. After steps 1–2 land, each closed rejection reason (`invoke`, `invoker-raised`, `malformed-findings`) must produce exactly one JSONL `model_failure_receipt` with phase `review_sweep` on `--mode` sweeps and `verify_rollup` on `--rollup`, matching the sidecar identity step 2 defines. The suite also pins zero receipts on usable findings and `--dry-run`, and the same receipt rules on the `reconcile-all` / `review-all` / `verify` aliases; `--rollup --deep` receipts only the rollup `run_all_done_steps` pass, not `_run_deep_for_step` bullet calls; blocked receipt writes leave exit code and stdout reports unchanged; and run logs never contain raw rejected reply text. Only `tests/cli/test_review_cmds.py` changes — no production code.
 
 ## Table of Contents
 
@@ -69,7 +69,10 @@ Step 2 unit-tests `plan_tool/launcher.py:run_all_done_steps` with an injected lo
 
 - **Usable findings** — `(0, "## Findings\\n\\n_(none)_\\n\")` and a severity-labelled bullet reply (reuse the shape of `tests/cli/test_review_cmds.py:_SEMANTIC_FINDING_STDOUT` or `tests/test_launcher.py:_USABLE_REPLY`) → `_receipts(events) == []`.
 - **`--dry-run`** — `verify-all ... --mode check --dry-run` with a failing stub invoker → no `.plan-tool/runs` tree (extends `TestVerifyAllRunLog::test_dry_run_opens_no_run_log`), and no sidecars.
-- **Aliases** — at least one successful-mode case through `review-all` and one rollup case through `verify` with `--rollup`, showing receipts still emit with the same phase/reason rules (parser routes to `cmd_verify_all` per `plan_tool/cli/review_cmd.py` dispatch table).
+
+**Aliases (same receipt rules as `verify-all`):**
+
+- At least one failing `--mode` case through `review-all`, one failing `--mode` case through `reconcile-all`, and one rollup case through `verify` with `--rollup`, showing receipts still emit with the same phase/reason rules. All four names (`verify-all`, `reconcile-all`, `review-all`, `verify`) dispatch to `cmd_verify_all` per `plan_tool/cli/review_cmd.py`.
 
 **`--rollup --deep` boundary:**
 
@@ -117,6 +120,7 @@ New or extended cases live in `TestVerifyAllCmdRunLogReceipts` (or equivalent na
 - `test_usable_findings_emit_no_model_failure_receipt_mode_and_rollup` — none/severity findings on both paths → empty receipt list.
 - `test_dry_run_emits_no_run_log_and_no_receipt` — `--dry-run` with failing stub → no runs dir / no receipts.
 - `test_review_all_alias_mode_path_emits_review_sweep_receipt` — `review-all` argv, failure → receipt with `review_sweep`.
+- `test_reconcile_all_alias_mode_path_emits_review_sweep_receipt` — `reconcile-all` argv, failure → receipt with `review_sweep`.
 - `test_verify_alias_rollup_emits_verify_rollup_receipt` — `verify` + `--rollup`, failure → `verify_rollup`.
 - `test_rollup_deep_bullet_failures_do_not_emit_receipts_when_reconcile_succeeds` — `--rollup --deep`, reconcile ok, bullets fail → zero receipts.
 - `test_rollup_deep_failed_reconcile_emits_one_verify_rollup_receipt_only` — reconcile fails, bullets never reached or ignored for receipt count → exactly one receipt.
@@ -130,7 +134,7 @@ New or extended cases live in `TestVerifyAllCmdRunLogReceipts` (or equivalent na
 - Every new test drives `main()` via `CliRepo.argv` without patching `plan_tool.cli.review_cmd` orchestrators.
 - For each closed reason `invoke`, `invoker-raised`, and `malformed-findings`, there is at least one logged `--mode` case asserting `phase` `review_sweep` and at least one logged `--rollup` case asserting `phase` `verify_rollup`, with matching `reason` and `attempt` 1.
 - Usable exit-0 findings, `--dry-run`, and successful audits produce zero `model_failure_receipt` events and no new sidecar files in those tests.
-- At least one test each exercises `review-all` and `verify --rollup` aliases with receipt emission on a failing stub.
+- At least one test each exercises `review-all`, `reconcile-all`, and `verify --rollup` aliases with receipt emission on a failing stub.
 - A `--rollup --deep` test proves bullet-phase invoker failures add no receipts when reconcile output is usable, and a failed reconcile adds exactly one rollup receipt.
 - Receipt-write `OSError` test proves equal exit code and equal primary stdout report versus a baseline run with receipt writing blocked.
 - Every failure-path receipt test uses `_assert_no_rejected_text_in_jsonl` (or equivalent) with a unique sentinel present only in the stubbed model reply.
