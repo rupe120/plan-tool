@@ -1860,6 +1860,30 @@ class TestRunAllDoneSteps:
         assert len(results) == 3
         assert "First Done" in results[0].stdout  # prompt, not claude output
 
+    def test_run_all_done_steps_with_run_logger_and_receipt_phase_emits_no_model_failure_receipt(
+        self, all_done_path: Path, tmp_path: Path
+    ) -> None:
+        class _ReceiptRaisingLogger:
+            def model_failure_receipt(self, **_kwargs: object) -> None:
+                raise AssertionError("step 1 must not emit model_failure_receipt")
+
+        def fake_invoker(prompt: str) -> tuple[int, str]:
+            return (0, "## Findings\n\n_(none)_\n")
+
+        kwargs = dict(
+            repo_root=tmp_path,
+            mode="check",
+            invoker=fake_invoker,
+        )
+        baseline = run_all_done_steps(all_done_path, **kwargs)
+        with_logger = run_all_done_steps(
+            all_done_path,
+            **kwargs,
+            run_logger=_ReceiptRaisingLogger(),
+            receipt_phase="review_sweep",
+        )
+        assert baseline == with_logger
+
 
 # --- progress reporting ----------------------------------------------------
 
@@ -4699,6 +4723,49 @@ class TestVerifyPlan:
             p, repo_root=tmp_path, invoker=lambda x: (0, "")
         )
         assert verdicts == []
+
+    def test_verify_plan_forwards_run_logger_and_receipt_phase_to_run_all_done_steps(
+        self,
+        all_done_path: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        import plan_tool.launcher as launcher_module
+
+        sentinel = object()
+        captured: dict[str, object] = {}
+        original = launcher_module.run_all_done_steps
+
+        def _capture(*args, **kwargs):
+            captured.update(kwargs)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(launcher_module, "run_all_done_steps", _capture)
+        verify_plan(
+            all_done_path,
+            repo_root=tmp_path,
+            invoker=lambda p: (0, "## Findings\n\n_(none)_\n"),
+            run_logger=sentinel,
+            receipt_phase="verify_rollup",
+        )
+        assert captured.get("run_logger") is sentinel
+        assert captured.get("receipt_phase") == "verify_rollup"
+
+    def test_verify_plan_default_run_logger_and_receipt_phase_preserve_verdicts(
+        self, all_done_path: Path, tmp_path: Path
+    ) -> None:
+        invoker = lambda p: (0, "## Findings\n\n_(none)_\n")
+        omitted = verify_plan(all_done_path, repo_root=tmp_path, invoker=invoker)
+        explicit_none = verify_plan(
+            all_done_path,
+            repo_root=tmp_path,
+            invoker=invoker,
+            run_logger=None,
+            receipt_phase=None,
+        )
+        assert [(v.status, v.verdict_line, v.exit_code) for v in omitted] == [
+            (v.status, v.verdict_line, v.exit_code) for v in explicit_none
+        ]
 
 
 class TestCmdVerify:

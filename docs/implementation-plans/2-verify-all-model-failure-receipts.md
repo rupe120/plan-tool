@@ -26,7 +26,7 @@ steps:
   complexity: low
   change_type: refactor
   detail: docs/implementation-plans/plan-details/verify-all-model-failure-receipts/01-optional-keyword-only-run-logger-none.md
-  status: current
+  status: done
   description: 'Add optional keyword-only `run_logger=None` and `receipt_phase=None`
     to `run_all_done_steps` and `verify_plan` in `plan_tool/launcher.py`, forward
     both from `plan_tool/cli/review_cmd.py:_cmd_review_all_body` (`receipt_phase="review_sweep"`)
@@ -48,6 +48,7 @@ steps:
     1: Supplies the threaded `run_logger` and `receipt_phase` values the emission
       gate reads.
   detail: docs/implementation-plans/plan-details/verify-all-model-failure-receipts/02-run-all-done-steps-when-receipt-phase.md
+  status: current
   description: 'In `run_all_done_steps`, when `receipt_phase` is set and `run_logger`
     carries `repo_root`, `slug`, and `run_id`, record one terminal `model_failure_receipt`
     per captured rejection using `store_model_response_sidecar` (`producer_slug` =
@@ -91,13 +92,13 @@ steps:
     drive logged `plan-tool verify-all --mode` and `verify-all --rollup` through `main`
     with a stubbed invoker (mirror `TestReconcilePlanCmdRunLogReceipts`): each reason
     in the closed table emits one JSONL receipt with the matching `reason` and phase
-    (`review_sweep` or `verify_rollup`); usable findings and `--dry-run` emit no
-    receipt; `reconcile-all`, `review-all`, and `verify` aliases emit the same
-    receipts as `verify-all`; `--rollup --deep` still receipts rollup `run_all_done_steps`
-    calls only, not `_run_deep_for_step` bullet calls; diagnostic write failure leaves
-    command exit code and printed reports unchanged; JSONL holds no rejected reply
-    text. Destructive operations: none beyond the create-only sidecar files the production
-    path already writes.'
+    (`review_sweep` or `verify_rollup`); usable findings and `--dry-run` emit no receipt;
+    `reconcile-all`, `review-all`, and `verify` aliases emit the same receipts as
+    `verify-all`; `--rollup --deep` still receipts rollup `run_all_done_steps` calls
+    only, not `_run_deep_for_step` bullet calls; diagnostic write failure leaves command
+    exit code and printed reports unchanged; JSONL holds no rejected reply text. Destructive
+    operations: none beyond the create-only sidecar files the production path already
+    writes.'
 - id: 4
   intent: Make the new producer discoverable in operator docs and record partial shipment
     in the bug backlog.

@@ -3682,6 +3682,8 @@ def verify_plan(
     dry_run: bool = False,
     reporter: Optional[ProgressReporter] = None,
     deep: bool = False,
+    run_logger: Optional["RunLogWriter"] = None,
+    receipt_phase: Optional[str] = None,
 ) -> list[VerifyVerdict]:
     """Run the detail-reconcile prompt across every done step and aggregate verdicts.
 
@@ -3703,6 +3705,9 @@ def verify_plan(
       - mixed ``PASS`` + ``UNKNOWN`` → step ``warn`` (passed=True)
       - no parseable bullets → fall back to the reconcile verdict
         (no override)
+
+    ``run_logger`` and ``receipt_phase`` are optional; defaults mean no
+    model-failure receipt emission (used by the logged verify-all CLI path).
     """
     results = run_all_done_steps(
         plan_path,
@@ -3712,6 +3717,8 @@ def verify_plan(
         max_steps=max_steps,
         dry_run=dry_run,
         reporter=reporter,
+        run_logger=run_logger,
+        receipt_phase=receipt_phase,
     )
     verdicts: list[VerifyVerdict] = []
     for r in results:
@@ -3888,6 +3895,8 @@ def run_all_done_steps(
     max_steps: Optional[int] = None,
     dry_run: bool = False,
     reporter: Optional[ProgressReporter] = None,
+    run_logger: Optional["RunLogWriter"] = None,
+    receipt_phase: Optional[str] = None,
 ) -> list[RunResult]:
     """Run a review mode against every done step in the plan, one subprocess each.
 
@@ -3899,6 +3908,9 @@ def run_all_done_steps(
     Progress: one ``[N/M] step X: <title> (mode=<mode>)`` line per claude
     call on stderr, with heartbeats during long calls and a closing
     ``done in Xs`` / ``FAILED in Xs`` per step. Dry-run emits no progress.
+
+    ``run_logger`` and ``receipt_phase`` are optional; defaults mean no
+    model-failure receipt emission (used by the logged verify-all CLI path).
     """
     if mode in MUTATING_MODES:
         raise LauncherError(
