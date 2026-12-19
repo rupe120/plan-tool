@@ -1,0 +1,360 @@
+---
+format_version: 1
+title: Annotate Model Failure Receipts
+intent: Every `plan-tool annotate` model call that fails or returns an unusable reply
+  leaves one redacted `model_failure_receipt` in that command's run log, backed by
+  the shared sidecar owner. Annotate's reports, seeds, batch summary, source files
+  and exit code stay exactly as they are today.
+status: planning
+priority: medium
+risk_profile: standard
+risk_profile_rationale: Risk declaration uses standard because --yes does not accept
+  model risk proposals.
+test_command: uv run pytest tests/ -q -n auto
+enforce_step_tests: true
+source_seed: docs/implementation-plans/plan-seeds/annotate-model-failure-receipts.md
+steps:
+- id: 1
+  intent: Prepare annotate to see backend exit codes without breaking existing stdout-only
+    test stubs.
+  files:
+  - plan_tool/annotate.py
+  complexity: low
+  change_type: refactor
+  status: current
+  description: Add `_annotate_invocation_parts` in `plan_tool/annotate.py`, mirroring
+    `review.py:_plan_audit_invocation_parts`, so a stdout-only stub maps to exit 0
+    and a production `(rc, stdout)` tuple can land next without rewriting callers.
+    Widen the invoker result type to accept `str | tuple[int, str]` while `shell_annotate_invoker`
+    still returns stdout only; change `classify_plan_implementation` to read the reply
+    string only through the helper so behavior stays identical at HEAD.
+- id: 2
+  intent: Record one redacted terminal receipt for every rejected annotate model reply
+    when a run logger is present.
+  files:
+  - plan_tool/annotate.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Supplies `_annotate_invocation_parts` so stubs stay exit-0 while production
+      can return non-zero rc.
+  description: 'In `plan_tool/annotate.py`, make `shell_annotate_invoker` return `(rc,
+    stdout)` from `claude_invoke`, and extend `classify_plan_implementation` with
+    optional `run_logger` and `phase` (default `annotate`). When a logger is attached,
+    emit `claude_call_start` / `bind_shell_sink` / `claude_call_end` around the single
+    invoke, classify failures as `invoke` (non-zero rc, including 127), `parse` (exit
+    0 or stdout-only stub and `_parse_annotation_result` raises `AnnotateError`),
+    or `invoker-raised` (invoker raises; re-raise unchanged after the receipt), always
+    with `attempt=1`. Write the sidecar through `store_model_response_sidecar` with
+    `producer_slug="_annotate"` and identity `{run_id}-{phase}-attempt1`, then `run_logger.model_failure_receipt`,
+    then surface `AnnotateError` as today. Order: sidecar, receipt, then raise. Best-effort
+    on sidecar or receipt `OSError` (`write-failed` when bytes exist); never change
+    `AnnotateError` text, reports, seeds, archive, batch summary, or exit codes. A
+    parseable reply and `run_logger=None` emit no sidecar and no receipt. The CLI
+    report/seed `write_text` / default-seed `open("x")` paths are untouched because
+    this function still returns or raises before any disk writes.'
+- id: 3
+  intent: Give `plan-tool annotate` a JSONL trail and in-flight snapshot so receipts
+    and `claude_call_*` rows have an owner.
+  files:
+  - plan_tool/cli/annotate_cmd.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 2
+  depends_on_notes:
+    2: Receipt emission in classify only fires when a run logger is attached from
+      the CLI.
+  description: In `plan_tool/cli/annotate_cmd.py`, open one `RunLogWriter.start` per
+    command with `command="annotate"`, fixed slug `annotate`, and argv/flags (matching
+    `lessons_cmd` / `lessons-consolidate`), covering single-source and batch runs.
+    Wrap the batch loop in `try` / `finally` so `run_end` always runs with the same
+    rc the handler returns today. Pass the logger and phase (`annotate` for one source,
+    `annotate:<source-stem>` per batch row) into `classify_plan_implementation`; do
+    not open a logger on paths that never call classify. Preserve batch continue-on-error,
+    stderr messages, artifact writes, `--archive` moves, and exit codes. No change
+    to `annotate_render` or archive destructive moves.
+- id: 4
+  intent: Lock the annotate receipt contract without a live backend.
+  files:
+  - tests/test_annotate.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 2
+  depends_on_notes:
+    2: Receipt and invoke/parse paths must exist before the suite can assert them.
+  description: 'Add deterministic receipt coverage in `tests/test_annotate.py` beside
+    existing classify fixtures: non-zero rc yields `invoke` with correct bytes/digest
+    and no reply text in JSONL; empty stdout invoke is `no-response`; exit-0 unparseable
+    yields `parse` with `written` sidecar under `.plan-tool/parse-failures/_annotate/`;
+    whitespace-only unparseable retains bytes; raised invoker yields `invoker-raised`
+    with `no-response` and the exception still propagates; success emits no receipt;
+    monkeypatched `model_response_sidecar.durable_write_bytes` `OSError` yields `write-failed`
+    with digest kept and the same `AnnotateError` as without receipts; `run_logger=None`
+    writes no sidecar. Keep all existing classify tests green on stdout-only stubs.'
+- id: 5
+  intent: Prove the public annotate command actually records receipts, not only the
+    orchestrator in isolation.
+  files:
+  - tests/cli/test_annotate_cmd.py
+  - tests/test_run_log_call_coverage.py
+  complexity: low
+  change_type: feature
+  depends_on:
+  - 3
+  depends_on_notes:
+    3: CLI must open the run log and thread phase/logger before JSONL assertions can
+      pass.
+  description: Add one CLI wiring test in `tests/cli/test_annotate_cmd.py` that drives
+    `cmd_annotate` with a stub invoker on the real `_annotate_one` path, reads `.plan-tool/runs/annotate/*.jsonl`,
+    and asserts a `model_failure_receipt` plus `claude_call_*` rows with no rejected
+    reply text in the log. Add a batch case proving two sources get distinct `annotate:<stem>`
+    phases in one run. In `tests/test_run_log_call_coverage.py`, move `annotate.py:classify_plan_implementation`
+    from `DEFERRED_SITES` into `LOGGED_SITES` because the CLI path now binds a sink
+    around the invoke inside classify when a logger is present.
+- id: 6
+  intent: Make the annotate receipt discoverable and record that this backlog slice
+    shipped.
+  files:
+  - DATA_CONTRACT.md
+  - docs/OPERATIONS.md
+  - RUNBOOK.md
+  - BUG_BACKLOG.md
+  creates:
+  - changelog.d/annotate-model-failure-receipts.md
+  complexity: medium
+  change_type: non-code
+  depends_on:
+  - 4
+  depends_on_notes:
+    4: Backlog closure assumes receipt tests and CLI wiring pass.
+  description: 'Document the annotate producer in `DATA_CONTRACT.md` (`ModelFailureReceipt`:
+    phase `annotate` or `annotate:<source-stem>`, reasons `invoke` / `parse` / `invoker-raised`,
+    `attempt=1`, sidecar under `.plan-tool/parse-failures/_annotate/`, receipt only
+    with a run logger), `docs/OPERATIONS.md` (add annotate to the `model_failure_receipt`
+    producer list and remove the sentence that annotate opens no run log), and `RUNBOOK.md`
+    (how to read annotate receipts and sidecars, in the same shape as other producers).
+    Add `changelog.d/annotate-model-failure-receipts.md`. Update `BUG_BACKLOG.md`
+    entry "Model-backed commands do not share one complete terminal failure receipt":
+    dated shipped-slice line for annotate; narrow `Files`, `Symptom`, and `Remaining
+    slices` to the open reconcile calls and uncovered completeness paths; update `Route`
+    readiness so annotate is not counted among remaining producers; keep `Remaining
+    follow-ups`, `Not this effort`, `Approach`, and `Seed` intact.'
+---
+# Annotate Model Failure Receipts
+
+## Overview
+
+Annotate owns its reply in `annotate.py:classify_plan_implementation`. That
+function calls `invoker(prompt)` once, then `_parse_annotation_result`. There
+is no retry loop. The production invoker is `shell_annotate_invoker`, which
+calls `claude_invoke` and returns only stdout, discarding the exit code. A
+non-zero backend exit with empty stdout therefore looks like a parse failure.
+`AnnotateInvoker` is `Callable[[str], str]`.
+
+`cmd_annotate` opens no `RunLogWriter`. `docs/OPERATIONS.md` and
+`DATA_CONTRACT.md` record that `annotate` produces no JSONL trail and no
+in-flight snapshot. A failed or unparseable reply raises `AnnotateError`; the
+CLI prints it and returns 1. Batch mode continues past a per-source failure.
+No reason token, response digest or raw reply is retained.
+
+A receipt cannot be written without a run logger. This slice therefore opens
+one command-owned run log for `annotate`, the same way `lessons-consolidate`
+opens a fixed-slug log so `runs list/show` can attribute the call. Direct
+`classify_plan_implementation` calls that receive no logger stay silent.
+
+## Problem statement
+
+An operator whose annotate call exits 1 cannot tell whether the backend
+failed or the reply was unparseable, and cannot inspect the rejected reply.
+Roadmap stages, `create`, `detail`, candidate runs, `completeness-audit
+--iterate`, step-scoped reconcile and seed materialization already answer
+both questions with the shared receipt.
+
+## Architecture
+
+Settled earlier and not reopened here: each producer owns a closed reason
+set. A failed diagnostic write never changes the command's real outcome.
+Run-log JSONL never holds raw reply text. Sidecar disposition is always
+explicit, from the closed four-value contract. A failed call with no output
+is `no-response` and writes no sidecar. Whitespace is a real rejected
+response. The receipt is delivered, not verified.
+
+- **Open one command run log.** `cmd_annotate` starts one `RunLogWriter`
+  with command `annotate` and a fixed slug `annotate`, matching
+  `lessons-consolidate`'s fixed-slug pattern. One log covers a single source
+  and a batch. Direct `classify_plan_implementation` calls with no logger
+  write neither a sidecar nor a receipt.
+- **Reuse the shared owners unchanged.** Emission uses
+  `model_response_sidecar.store_model_response_sidecar` and
+  `RunLogWriter.model_failure_receipt`. Annotate does not import
+  `roadmap.record_model_failure_receipt`. No new helper, field, disposition,
+  namespace or shared reason vocabulary.
+- **Captured outcomes.** The set is closed.
+
+  | `reason` | When | Response handed to the leaf |
+  | --- | --- | --- |
+  | `invoke` | the production backend exits non-zero, including 127 | stdout, if any |
+  | `parse` | exit 0, or a stdout-only test invoker, and `_parse_annotation_result` raises `AnnotateError` | the raw reply |
+  | `invoker-raised` | the invoker raises; the exception is re-raised unchanged after the receipt | none, so `no-response` |
+
+  A parseable reply emits no receipt. Annotate has no retry, so `attempt` is
+  1. Phase is `annotate` for a single source. A batch uses
+  `annotate:<source-stem>` so two sources in one log stay distinguishable.
+  The sidecar lives under `.plan-tool/parse-failures/_annotate/`. An empty
+  reply records `no-response`. A whitespace-only reply is retained.
+- **Keep the test seam.** Existing tests that pass a stdout-only invoker
+  stay valid: a successful stub is exit 0. Invoke-failure coverage uses the
+  production wrapper or an explicit non-zero stub, not a rewrite of every
+  annotate test.
+- **Ordering and best-effort.** Classify the rejection, write the sidecar,
+  emit the receipt, then raise `AnnotateError` or re-raise. A sidecar
+  `OSError` becomes `write-failed`. Neither a sidecar failure nor a receipt
+  write changes the CLI result, artifacts or exit code.
+- **JSONL stays redacted.** The annotate log holds no reply, prompt,
+  source body or `AnnotateError` prose.
+
+## Scope guardrails
+
+- Do not put raw reply, prompt, source, exception or `AnnotateError` text
+  in the run-log JSONL.
+- Do not change any annotate report, seed, archive move, batch summary or
+  exit code. A failed sidecar write never replaces the command's real
+  result.
+- Do not add a store, namespace beyond `_annotate`, sidecar disposition,
+  shared reason vocabulary or receipt field.
+- Do not emit receipts from any producer named in Out of scope.
+- Do not add a retry loop.
+
+## Audit guardrails
+
+- Judge only annotate replies owned by `classify_plan_implementation` on
+  the `annotate` CLI path. A missing receipt at any producer named in Out
+  of scope is out of scope, not a gap.
+- Do not ask for a gate, finding or exit-code change keyed on a receipt.
+  The receipt is delivered, not verified.
+- Do not ask for an assessment of a reply's quality beyond the existing
+  `_parse_annotation_result` predicates.
+- Do not treat a successful annotation as a missing receipt.
+
+## Expected placement
+
+The run log opens in `plan_tool/cli/annotate_cmd.py`. Emission lives in
+`plan_tool/annotate.py` at `classify_plan_implementation`. The sidecar
+write stays in `plan_tool/model_response_sidecar.py` and the event in
+`plan_tool/run_log.py`. Tests go in `tests/test_annotate.py` and
+`tests/cli/test_annotate_cmd.py`. Docs go in `DATA_CONTRACT.md`,
+`docs/OPERATIONS.md`, `RUNBOOK.md`, `BUG_BACKLOG.md` and `changelog.d/`.
+
+## References
+
+- BUG_BACKLOG.md entry: Model-backed commands do not share one complete
+  terminal failure receipt (not promoted to Jira). The resulting plan
+  updates it when this slice ships.
+- `DATA_CONTRACT.md` § `ModelFailureReceipt`: the receipt, disposition
+  and redaction rules.
+- `docs/OPERATIONS.md`: `annotate` currently opens no `RunLogWriter`.
+- `plan_tool/annotate.py`: `classify_plan_implementation`,
+  `shell_annotate_invoker`, `_parse_annotation_result`, `AnnotateError`.
+- `plan_tool/cli/annotate_cmd.py:cmd_annotate`: the command owner that
+  currently opens no run logger.
+- `plan_tool/shell.py:claude_invoke`: returns `(rc, stdout)`; missing
+  binary is `(127, "")`.
+- `plan_tool/cli/lessons_cmd.py`: fixed-slug run-log precedent.
+- `plan_tool/model_response_sidecar.py:store_model_response_sidecar`.
+- `docs/implementation-plans/plan-seeds/archive/seed-materialize-model-failure-receipts.replaced.md`:
+  the previous slice's settled decisions.
+
+## Steps
+
+See the `steps:` block in the frontmatter.
+
+## Out of scope
+
+- The other remaining producers: the open reconcile calls listed on the
+  source entry, and the uncovered completeness paths. Each is its own later
+  plan.
+- `jira`, and `create`'s slug-generation call. BACKLOG #332 stays its own
+  entry.
+- Changing annotate's classification, grounding floor, report, seed,
+  `--archive` move or batch summary.
+- Adding a retry loop to annotate.
+- Opening a run log on a direct `classify_plan_implementation` call that
+  has none.
+- The entry's `Not this effort` list: exception classification, CLI
+  return-code policy, terminal status vocabulary, template-read
+  normalization and interrupt lifecycle behavior.
+- Sidecar retention or cleanup, and a sidecar reader.
+
+## Risks
+
+- **The receipt lies about capture.** Emitting before the sidecar result
+  exists can name a missing file. The ordering above guards this.
+- **Invoke and parse stay collapsed.** Leaving `shell_annotate_invoker`
+  discarding the exit code would keep a backend failure looking like a
+  parse failure. The invoke/parse split above guards this.
+- **JSONL starts holding replies.** The receipt helper never writes reply
+  text. A test that searches the JSONL for the rejected reply guards this.
+- **A direct call without a logger starts writing files.** Emission stays
+  behind an attached run logger.
+- **A batch receipt cannot be joined to its source.** The per-source phase
+  above guards this.
+
+## Testing
+
+Deterministic tests with a stubbed invoker and no live model call, on an
+annotate path that has a run logger:
+
+- A non-zero backend exit yields `invoke` with the correct byte count and
+  digest when stdout is non-empty, and `no-response` when it is empty; the
+  JSONL holds no reply text.
+- An exit-0 unparseable reply yields `parse` with a `written` sidecar.
+- A whitespace-only unparseable reply retains the whitespace bytes.
+- A raised invoker yields `invoker-raised` with `no-response`, and the
+  exception still propagates.
+- A parseable reply yields no receipt.
+- A forced sidecar `OSError` yields `write-failed` with byte count and
+  digest kept, and the CLI result still matches a run without receipts.
+- No logger means no sidecar and no receipt.
+- A batch of two sources records a distinguishable phase per source.
+
+In every case the annotate report, seed, batch summary and command exit
+code match a run without receipts, and the existing annotate tests stay
+green. Dropping the emission, or moving it ahead of the sidecar write,
+turns a test red.
+
+Bare-plan audit retains this producer, its three reasons, the run-log
+opening, the invoke/parse split and the logger fence, and defers fixture
+matrices to detail. The detail-grounded audit may require the named tests
+and the docs producer entries.
+
+## Acceptance criteria
+
+- Each captured rejection on `plan-tool annotate` emits exactly one
+  receipt with the reason from the table, and a `sidecar_path` only when
+  the disposition is `written`.
+- A non-zero backend exit is `invoke`, not `parse`. An unparseable exit-0
+  reply is `parse`. A raised invoker is `invoker-raised`.
+- Annotate report, seed, archive move, batch summary and exit code do not
+  change, including when the sidecar write fails.
+- The run-log JSONL holds no rejected reply text.
+- `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the
+  annotate producer and no longer say that `annotate` opens no run log;
+  a `changelog.d` fragment names the change.
+- The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds
+  a dated shipped-slice line for annotate, narrows the `Files`, `Symptom`
+  and `Remaining slices` lines to the open reconcile calls and the
+  uncovered completeness paths, updates the `Route` readiness sentence so
+  it no longer counts annotate among remaining producers, and keeps the
+  `Remaining follow-ups`, `Not this effort`, `Approach` and `Seed` lines.
+  It removes the entry only when nothing remains.
+
+## Deferred
+
+- The open reconcile calls and the uncovered completeness paths, each its
+  own later plan.
+- Receipts for a direct `classify_plan_implementation` call, once that
+  caller attaches a run logger.

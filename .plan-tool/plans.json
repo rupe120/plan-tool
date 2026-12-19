@@ -11,6 +11,7 @@
     "docs/implementation-plans/2-roadmap-revision-retention.md",
     "docs/implementation-plans/2-roadmap-source-baseline-recovery.md",
     "docs/implementation-plans/2-roadmap-candidate-vocabulary-retry.md",
-    "docs/implementation-plans/2-seed-materialize-model-failure-receipts.md"
+    "docs/implementation-plans/2-seed-materialize-model-failure-receipts.md",
+    "docs/implementation-plans/2-annotate-model-failure-receipts.md"
   ]
 }
