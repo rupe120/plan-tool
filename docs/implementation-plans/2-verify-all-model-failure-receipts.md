@@ -55,9 +55,10 @@ steps:
     (that uses the `_run/` namespace and `claude_call` phase for `run_step`). Closed
     reasons only: `invoker-raised` if `invoker(prompt)` raises (write receipt then
     re-raise unchanged); else `invoke` on non-zero exit; else `malformed-findings`
-    on exit 0 when `findings_output_is_valid(stdout)` is false. Hand the leaf `None`
-    when rejected stdout has length zero (`no-response`, no sidecar file); retain
-    whitespace-only stdout. A usable findings block on exit 0, `dry_run`, `receipt_phase=None`,
+    on exit 0 when `findings_output_is_valid(stdout)` is false. Classify on
+    returned `stdout`; retain `_invoker_stats(invoker).final_text` when present,
+    else stdout. Hand the leaf `None` when that chosen payload has length zero
+    (`no-response`, no sidecar file); retain a whitespace-only payload. A usable findings block on exit 0, `dry_run`, `receipt_phase=None`,
     or an incomplete logger emits none. Do not coerce `is_error` on this path. Order:
     classify, sidecar, receipt, then today''s sweep continue / `RunResult` return.
     Sidecar `OSError` becomes `write-failed`; receipt-write `OSError` warns with `warning:
@@ -65,7 +66,7 @@ steps:
     per-step exit codes unchanged. JSONL must never hold reply text. Unit proof in
     `tests/test_launcher.py`: stub invoker with a complete logger covers `invoke`,
     `malformed-findings`, `invoker-raised`, success with no receipt, missing or incomplete
-    logger, `dry_run`, length-zero vs whitespace-only stdout, two steps in one run
+    logger, `dry_run`, length-zero vs whitespace-only retained reply, two steps in one run
     with distinct sidecar identities, sidecar-before-receipt ordering, receipt-write
     `OSError` leaving `RunResult` unchanged, and no rejected text in JSONL. Destructive
     operations: sidecar writes remain create-only under `.plan-tool/parse-failures/`;
@@ -191,11 +192,16 @@ response. The receipt is delivered, not verified.
 
   | `reason` | When | Response handed to the leaf |
   | --- | --- | --- |
-  | `invoke` | the invoker returns non-zero, including 127 | stdout, if any |
+  | `invoke` | the invoker returns non-zero, including 127 | the final reply, if any |
   | `invoker-raised` | the invoker raises; the exception is re-raised unchanged after the receipt | none, so `no-response` |
-  | `malformed-findings` | exit 0 and `findings_output_is_valid(stdout)` is false | stdout, if any |
+  | `malformed-findings` | exit 0 and `findings_output_is_valid(stdout)` is false | the final reply, if any |
 
   A usable findings reply emits no receipt, whatever its findings say.
+  Classify `malformed-findings` on the returned `stdout`. The retained reply
+  is `_invoker_stats(invoker).final_text` when present, else that stdout —
+  the same rule step-scoped reconcile already uses, because production
+  `shell_invoker` returns the verbose stream while `final_text` is the
+  post-tool assistant reply.
   This path does not start coercing an `is_error` envelope: `run_all_done_steps`
   does not do that today, unlike `run_step`. Precedence on this call: a
   raise is `invoker-raised`; else a non-zero exit is `invoke`; else an
@@ -204,10 +210,10 @@ response. The receipt is delivered, not verified.
   verdict and exit stay as they are.
 - **Ordering and best-effort.** Classify the rejection, write the sidecar,
   emit the receipt, then continue, return or re-raise as today.
-  Length-zero stdout is handed to the leaf as `None`, so disposition is
+  Length-zero retained reply is handed to the leaf as `None`, so disposition is
   `no-response` and no sidecar file is written;
   `store_model_response_sidecar` treats `""` as a real zero-byte
-  response. Whitespace-only stdout is retained. A sidecar `OSError`
+  response. A whitespace-only retained reply is kept. A sidecar `OSError`
   becomes `write-failed`. A receipt-write `OSError` warns on stderr with
   the existing `warning: could not record model failure receipt` line.
   Neither a sidecar failure nor a receipt write changes the reports,
@@ -321,8 +327,8 @@ logged `verify-all --mode` path and a logged `verify-all --rollup` path:
 - Each captured rejection in the reason table emits one receipt with the
   matching reason, phase and sidecar disposition; a usable findings
   reply, `--dry-run`, and a missing or incomplete logger emit none.
-- Length-zero rejected stdout records `no-response` and writes no
-  sidecar file; whitespace-only stdout is retained.
+- Length-zero rejected final reply records `no-response` and writes no
+  sidecar file; a whitespace-only retained reply is kept.
 - Two done steps in one run leave two distinct sidecar identities.
 - A diagnostic write failure leaves the per-step reports, rollup
   verdicts, `--fail-on-findings` result and exit code unchanged.
@@ -352,8 +358,8 @@ named tests and the docs producer entries.
 - Per-step reports, rollup verdicts, `--fail-on-findings` and exit code
   do not change, including when the sidecar write fails or the receipt
   write raises `OSError`.
-- Length-zero rejected stdout records `no-response` and writes no sidecar
-  file; whitespace-only stdout is retained.
+- Length-zero rejected final reply records `no-response` and writes no sidecar
+  file; a whitespace-only retained reply is kept.
 - A missing logger, or a logger missing `repo_root`, `slug`, or
   `run_id`, writes neither sidecar nor receipt.
 - The run-log JSONL holds no rejected reply text.
