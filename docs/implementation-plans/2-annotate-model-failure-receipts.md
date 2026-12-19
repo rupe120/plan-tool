@@ -121,7 +121,7 @@ steps:
   depends_on_notes:
     2: Receipt and invoke/parse paths must exist before the suite can assert them.
   detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/04-deterministic-receipt-coverage-tests.md
-  status: current
+  status: done
   description: 'Add deterministic receipt coverage in `tests/test_annotate.py` beside
     existing classify fixtures: a parseable reply with non-zero rc still succeeds
     and emits no receipt; a non-zero rc with unparseable stdout yields `invoke` with
@@ -147,6 +147,7 @@ steps:
     3: CLI must open the run log and thread phase/logger before JSONL assertions can
       pass.
   detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/05-one-cli-wiring-test-tests-cli-test.md
+  status: current
   description: Add one CLI wiring test in `tests/cli/test_annotate_cmd.py` that drives
     `cmd_annotate` with a stub invoker on the real `_annotate_one` path, reads `.plan-tool/runs/annotate/*.jsonl`,
     and asserts a `model_failure_receipt` plus paired `claude_call_start` / `claude_call_end`
