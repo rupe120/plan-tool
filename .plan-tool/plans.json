@@ -14,6 +14,7 @@
     "docs/implementation-plans/2-seed-materialize-model-failure-receipts.md",
     "docs/implementation-plans/2-annotate-model-failure-receipts.md",
     "docs/implementation-plans/2-reconcile-plan-model-failure-receipts.md",
-    "docs/implementation-plans/2-verify-all-model-failure-receipts.md"
+    "docs/implementation-plans/2-verify-all-model-failure-receipts.md",
+    "docs/implementation-plans/2-verify-all-deep-model-failure-receipts.md"
   ]
 }
