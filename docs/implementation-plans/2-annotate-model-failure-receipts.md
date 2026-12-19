@@ -55,8 +55,11 @@ steps:
     a stdout-only stub, a raised invoker, or the missing binary path that returns
     `(127, "")` with no subprocess, or an explicit `(rc, stdout)` tuple stub —
     gets exactly one synthetic `claude_call_end` from classify after
-    `_annotate_invocation_parts` normalizes the result. The helper only maps
-    `str | tuple[int, str]` to `(exit_code, stdout)` and does not emit logging.
+    `_annotate_invocation_parts` normalizes the result, via
+    `launcher._emit_claude_call_end`. Synthesize when `invoker is not
+    shell_annotate_invoker`, or when the real shell wrapper returned
+    `exit_code == 127`. The helper only maps `str | tuple[int, str]` to
+    `(exit_code, stdout)` and does not emit logging.
     Classify never writes a second end for a call the sink already closed.
     Parse stdout with `_parse_annotation_result` as
     today, so a parseable reply still succeeds even when normalized rc is non-zero,
@@ -176,7 +179,9 @@ steps:
     `attempt=1`, sidecar under `.plan-tool/parse-failures/_annotate/` named from the
     filename-safe phase stem, receipt only with a run logger, and no run log on validation-only
     exits), `docs/OPERATIONS.md` (add annotate to the `model_failure_receipt` producer
-    list and remove the sentence that annotate opens no run log), and `RUNBOOK.md`
+    list and remove the sentence that annotate opens no run log), `DATA_CONTRACT.md`
+    `run_end` prose that still lists `annotate` among commands that never open a
+    `RunLogWriter` or never record a backend call, and `RUNBOOK.md`
     (how to read annotate receipts and sidecars, in the same shape as other producers).
     Add `changelog.d/annotate-model-failure-receipts.md`. Update `BUG_BACKLOG.md`
     entry "Model-backed commands do not share one complete terminal failure receipt":
@@ -270,9 +275,9 @@ response. The receipt is delivered, not verified.
   stay valid: a successful stub is exit 0. Invoke-failure coverage uses the
   production wrapper or an explicit non-zero stub, not a rewrite of every
   annotate test. When a logger is attached, classify writes one
-  `claude_call_end` for every invoke the shell sink does not close,
-  including a stdout-only stub, an explicit `(rc, stdout)` tuple stub, and
-  the missing-binary `(127, "")` path.
+  `claude_call_end` via `launcher._emit_claude_call_end` for every invoke
+  the shell sink does not close, including a stdout-only stub, an explicit
+  `(rc, stdout)` tuple stub, and the missing-binary `(127, "")` path.
   The matching `claude_call_start` carries `prompt_bytes`
   and `prompt_sha256=hash_prompt(prompt)` for the rendered annotate prompt.
 - **Ordering and best-effort.** Classify the rejection, write the sidecar,
@@ -426,8 +431,8 @@ and the docs producer entries.
   leaf names stay filename-safe.
 - Validation-only `cmd_annotate` exits open no run log.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the
-  annotate producer and no longer say that `annotate` opens no run log;
-  a `changelog.d` fragment names the change.
+  annotate producer and no longer say that `annotate` opens no run log
+  or records no backend call; a `changelog.d` fragment names the change.
 - The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds
   a dated shipped-slice line for annotate, narrows the `Files`, `Symptom`
   and `Remaining slices` lines to the open reconcile calls and the

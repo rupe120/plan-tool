@@ -37,7 +37,7 @@ Steps 2–5 wire `classify_plan_implementation` and `cmd_annotate` to emit redac
 - **New files:**
   - `changelog.d/annotate-model-failure-receipts.md` — user-facing release fragment under `### Added`.
 - **Existing files (edits only):**
-  - `DATA_CONTRACT.md` — add one **`annotate` emits this receipt** paragraph under § `ModelFailureReceipt` (`run_log.py`).
+  - `DATA_CONTRACT.md` — add one **`annotate` emits this receipt** paragraph under § `ModelFailureReceipt` (`run_log.py`), and remove `annotate` from the `run_end` lists that still treat it as log-free or as a run with no backend call.
   - `docs/OPERATIONS.md` — extend the `model_failure_receipt` event bullet; fix the in-flight snapshot bullet that names commands with no run log.
   - `RUNBOOK.md` — add annotate reading instructions in the parse-failure / receipt cross-check section (same subsection family as completeness, reconcile, and seed materialize).
   - `BUG_BACKLOG.md` — update entry "Model-backed commands do not share one complete terminal failure receipt" only as specified below; leave `Remaining follow-ups`, `Not this effort`, `Approach`, and `Seed` bullets unchanged.
@@ -64,6 +64,11 @@ Add a dedicated paragraph **`annotate` emits this receipt** (or equivalent title
 - **No `parse_failure` row** — annotate is receipt-only on this path (unlike `detail` / `create`).
 
 Place the new paragraph after the seed materialization block (or adjacent to other command-owned producers) so reader order stays command-family grouped. Do not add receipt fields, dispositions, or shared reason vocabulary beyond what `ModelFailureReceipt` already defines.
+
+Also update the earlier `run_end` lifecycle prose in `DATA_CONTRACT.md`:
+
+- In the `termination_reason` paragraph, remove `annotate` from the list of commands that never open a `RunLogWriter`. Keep `jira` and `create.py`'s slug-generation call on that list.
+- In the `run_end.usage` paragraph, remove `annotate` from the “run with no backend call” example. A successful `plan-tool annotate` run that logged a classify call can populate `run_end.usage`; a validation-only exit still opens no log.
 
 **Rejected alternative:** a new top-level DATA_CONTRACT section for annotate — the established pattern is one paragraph per producer under `ModelFailureReceipt`.
 
@@ -130,6 +135,7 @@ Run after all doc edits; fix any failure before calling the step done.
 1. **`rg -n 'annotate.*emits this receipt|`\`annotate\` emits`' DATA_CONTRACT.md`** — annotate producer paragraph exists under `ModelFailureReceipt` and mentions `_annotate`, `attempt` 1, and the three reasons.
 2. **`rg -n 'plan-tool annotate' docs/OPERATIONS.md`** — annotate appears in the `model_failure_receipt` producer enumeration.
 3. **`rg -n 'annotate.*open no|open no.*annotate' docs/OPERATIONS.md`** — must not claim annotate opens no run log (jira / slug-generation carve-outs may remain).
+3a. **`rg -n 'jira.*annotate|annotate.*no backend' DATA_CONTRACT.md`** — must not still list `annotate` among commands that never open a `RunLogWriter` or never record a backend call.
 4. **`rg -n 'runs/annotate' RUNBOOK.md`** — runbook tells operators where JSONL lives and how to grep receipts / read sidecars.
 5. **`test -f changelog.d/annotate-model-failure-receipts.md`** and file contains `### Added` plus `plan-tool annotate`.
 6. **`rg -n 'Annotate slice shipped' BUG_BACKLOG.md`** — dated shipped line present; **`rg -n 'Remaining slices: annotate'` BUG_BACKLOG.md`** — must be empty / annotate not listed as remaining slice.
@@ -138,7 +144,7 @@ Run after all doc edits; fix any failure before calling the step done.
 
 ## Acceptance criteria
 
-- `DATA_CONTRACT.md` documents the annotate `model_failure_receipt` producer with `phase` `annotate` or `annotate:<source-key>`, reasons `invoke` / `parse` / `invoker-raised`, `attempt=1`, sidecar root `.plan-tool/parse-failures/_annotate/` with filename-safe phase stem, receipt only when a run logger is attached, and no run log on validation-only `cmd_annotate` exits.
+- `DATA_CONTRACT.md` documents the annotate `model_failure_receipt` producer with `phase` `annotate` or `annotate:<source-key>`, reasons `invoke` / `parse` / `invoker-raised`, `attempt=1`, sidecar root `.plan-tool/parse-failures/_annotate/` with filename-safe phase stem, receipt only when a run logger is attached, and no run log on validation-only `cmd_annotate` exits. Its `run_end` prose no longer lists `annotate` among commands that never open a `RunLogWriter` or never record a backend call.
 - `docs/OPERATIONS.md` lists annotate among `model_failure_receipt` producers and no longer states that annotate opens no `RunLogWriter`.
 - `RUNBOOK.md` includes annotate receipt and sidecar reading steps consistent with completeness / reconcile / seed materialize subsections.
 - `changelog.d/annotate-model-failure-receipts.md` exists with an `### Added` user-facing bullet for annotate failure receipts.
