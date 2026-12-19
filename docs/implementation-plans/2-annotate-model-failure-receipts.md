@@ -147,7 +147,7 @@ steps:
     3: CLI must open the run log and thread phase/logger before JSONL assertions can
       pass.
   detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/05-one-cli-wiring-test-tests-cli-test.md
-  status: current
+  status: done
   description: Add one CLI wiring test in `tests/cli/test_annotate_cmd.py` that drives
     `cmd_annotate` with a stub invoker on the real `_annotate_one` path, reads `.plan-tool/runs/annotate/*.jsonl`,
     and asserts a `model_failure_receipt` plus paired `claude_call_start` / `claude_call_end`
@@ -176,6 +176,7 @@ steps:
     4: Backlog closure assumes classify receipt tests pass.
     5: Backlog closure assumes CLI receipt wiring and JSONL assertions pass.
   detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/06-document-annotate-producer-data.md
+  status: current
   description: 'Document the annotate producer in `DATA_CONTRACT.md` (`ModelFailureReceipt`:
     phase `annotate` or `annotate:<source-key>`, reasons `invoke` / `parse` / `invoker-raised`,
     `attempt=1`, sidecar under `.plan-tool/parse-failures/_annotate/` named from the

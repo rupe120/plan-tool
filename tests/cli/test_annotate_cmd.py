@@ -22,6 +22,7 @@ from plan_tool.cli import annotate_cmd
 from plan_tool.cli.annotate_cmd import cmd_annotate
 from plan_tool.cli.parser import assemble
 from plan_tool.create import ArchiveResult
+from plan_tool.run_log import read_run_events
 
 
 # --- canned classification -------------------------------------------------
@@ -738,3 +739,146 @@ def test_same_named_sources_in_shared_default_fail_before_any_backend(tmp_path):
     assert cmd_annotate(args, invoker=invoker) == 2
     assert not invoker.calls
     assert not (tmp_path / "docs/implementation-plans/plan-seeds").exists()
+
+
+# --- annotate command run-log failure receipts --------------------------------
+
+
+def _annotate_run_log_paths(repo_root: Path) -> list[Path]:
+    return sorted((repo_root / ".plan-tool" / "runs" / "annotate").glob("*.jsonl"))
+
+
+def _read_annotate_cmd_events(repo_root: Path) -> list[dict]:
+    logs = _annotate_run_log_paths(repo_root)
+    assert len(logs) == 1, f"expected one annotate JSONL, found {logs}"
+    return read_run_events(logs[0])
+
+
+def _events_by_name(events: list[dict], name: str) -> list[dict]:
+    return [event for event in events if event.get("event") == name]
+
+
+def _tuple_invoker(rc: int, stdout: str):
+    return lambda _prompt: (rc, stdout)
+
+
+def _assert_no_rejected_text_in_jsonl(events: list[dict], sentinel: str) -> None:
+    assert sentinel not in json.dumps(events)
+
+
+def _assert_paired_claude_calls(events: list[dict], phase: str) -> None:
+    starts = [
+        event
+        for event in events
+        if event.get("event") == "claude_call_start" and event.get("phase") == phase
+    ]
+    ends = [
+        event
+        for event in events
+        if event.get("event") == "claude_call_end" and event.get("phase") == phase
+    ]
+    assert len(starts) == 1
+    assert len(ends) == 1
+    assert starts[0].get("attempt") == ends[0].get("attempt") == 1
+
+
+class TestAnnotateCmdRunLogReceipts:
+    """``cmd_annotate`` opens the annotate slug run log and records redacted receipts."""
+
+    def test_unparseable_stub_invoker_emits_model_failure_receipt_in_annotate_jsonl(
+        self, tmp_path: Path
+    ) -> None:
+        src = _write_source(tmp_path)
+        sentinel = "CLI-ANNOTATE-UNPARSEABLE-SENTINEL"
+        rc = cmd_annotate(
+            _ns(src, repo_root=tmp_path),
+            invoker=_tuple_invoker(0, sentinel),
+        )
+        assert rc == 1
+        assert not (tmp_path / "plan.annotated.md").exists()
+        assert _annotate_run_log_paths(tmp_path)
+        events = _read_annotate_cmd_events(tmp_path)
+        receipts = _events_by_name(events, "model_failure_receipt")
+        assert len(receipts) == 1
+        assert receipts[0]["phase"] == "annotate"
+        _assert_paired_claude_calls(events, "annotate")
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_batch_distinct_source_keys_emit_distinct_phases_and_sidecars(
+        self, tmp_path: Path
+    ) -> None:
+        # Identical default seed stems in one batch are rejected before classify; use distinct stems.
+        first_dir = tmp_path / "dir-a"
+        second_dir = tmp_path / "dir-b"
+        first_dir.mkdir()
+        second_dir.mkdir()
+        first = _write_source(first_dir, "alpha.md")
+        second = _write_source(second_dir, "beta.md")
+        key_first = annotate_cmd._annotate_source_key(first, tmp_path)
+        key_second = annotate_cmd._annotate_source_key(second, tmp_path)
+        assert key_first != key_second
+
+        one = tmp_path / "one"
+        two = tmp_path / "two"
+        assert annotate_cmd._annotate_source_key(one / "plan.md", tmp_path) != (
+            annotate_cmd._annotate_source_key(two / "plan.md", tmp_path)
+        )
+
+        digest_a = tmp_path / "digest-demo" / "foo@bar"
+        digest_b = tmp_path / "digest-demo" / "foo-bar"
+        assert annotate_cmd._annotate_source_key(digest_a / "stub.md", tmp_path) != (
+            annotate_cmd._annotate_source_key(digest_b / "stub.md", tmp_path)
+        )
+
+        marker_one = "CLI-ANNOTATE-BATCH-SENTINEL-ONE"
+        marker_two = "CLI-ANNOTATE-BATCH-SENTINEL-TWO"
+        payloads = iter([marker_one, marker_two])
+
+        def batch_fail_invoker(_prompt: str) -> tuple[int, str]:
+            return (0, next(payloads))
+
+        rc = cmd_annotate(
+            _ns(first, plan_files=[first, second], repo_root=tmp_path),
+            invoker=batch_fail_invoker,
+        )
+        assert rc == 1
+        events = _read_annotate_cmd_events(tmp_path)
+        receipts = _events_by_name(events, "model_failure_receipt")
+        assert len(receipts) == 2
+        phases = {receipt["phase"] for receipt in receipts}
+        assert phases == {
+            f"annotate:{key_first}",
+            f"annotate:{key_second}",
+        }
+        for phase in phases:
+            _assert_paired_claude_calls(events, phase)
+
+        sidecar_paths: list[Path] = []
+        for receipt in receipts:
+            path = tmp_path / receipt["sidecar_path"]
+            sidecar_paths.append(path)
+            assert ":" not in path.name
+            assert path.is_file()
+        assert sidecar_paths[0] != sidecar_paths[1]
+        assert str(sidecar_paths[0]).startswith(
+            str(tmp_path / ".plan-tool" / "parse-failures" / "_annotate")
+        )
+
+        by_phase = {receipt["phase"]: receipt for receipt in receipts}
+        sidecar_one = tmp_path / by_phase[f"annotate:{key_first}"]["sidecar_path"]
+        sidecar_two = tmp_path / by_phase[f"annotate:{key_second}"]["sidecar_path"]
+        assert marker_one.encode("utf-8") in sidecar_one.read_bytes()
+        assert marker_two.encode("utf-8") in sidecar_two.read_bytes()
+        _assert_no_rejected_text_in_jsonl(events, marker_one)
+        _assert_no_rejected_text_in_jsonl(events, marker_two)
+
+    def test_validation_only_iterate_opens_no_annotate_run_log(
+        self, tmp_path: Path,
+    ) -> None:
+        src = _write_source(tmp_path)
+        invoker = _recording_stub()
+        rc = cmd_annotate(_ns(src, repo_root=tmp_path, iterate=True), invoker=invoker)
+        assert rc == 2
+        assert invoker.calls == []
+        annotate_runs = tmp_path / ".plan-tool" / "runs" / "annotate"
+        assert not annotate_runs.exists() or not list(annotate_runs.glob("*.jsonl"))
