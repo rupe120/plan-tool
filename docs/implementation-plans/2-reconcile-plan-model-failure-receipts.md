@@ -118,7 +118,7 @@ steps:
     3: Lessons receipt phase and swallow contract to assert alongside unchanged review
       success.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/04-cli-level-coverage-tests-cli-test.md
-  status: current
+  status: done
   description: 'Add CLI-level coverage in `tests/cli/test_review_cmds.py` (stub invoker,
     no live backend) that drives `cmd_review` / `main` on the real reconcile-plan
     path with an open run log: assert `model_failure_receipt` rows and sidecar dispositions
@@ -158,6 +158,7 @@ steps:
     3: Lessons phase and reason set to document.
     4: End-to-end evidence that CLI outcomes stayed unchanged.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/05-document-new-producer-data-contract-md.md
+  status: current
   description: 'Document the new producer in `DATA_CONTRACT.md` (a `reconcile-plan`
     paragraph matching landed phases, reasons, attempt, and `.plan-tool/parse-failures/<plan-slug>/`
     identity), extend the `model_failure_receipt` producer list in `docs/OPERATIONS.md`,

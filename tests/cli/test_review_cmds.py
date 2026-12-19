@@ -23,17 +23,27 @@ split-proof because they decide before any claude call. ``review-all``'s
 audit-only mode exclusion is a parser contract (``build_parser``); the
 no-done-steps and ``--mode reconcile`` routing notice are driven through
 ``main(argv)`` on the package's temp-repo fixtures (see ``conftest.py``).
+
+``TestReconcilePlanCmdRunLogReceipts`` pins redacted ``model_failure_receipt``
+rows on the real ``reconcile-plan`` CLI path (stub ``shell_review_invoker``,
+JSONL under ``.plan-tool/runs/<slug>/``). For run-log read helpers and
+ordering patterns see ``tests/test_launcher.py`` and
+``tests/cli/test_annotate_cmd.py``.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
+import plan_tool.review as review
 from plan_tool.cli import build_parser, main
+from plan_tool.review import review_plan_full as _REAL_REVIEW_PLAN_FULL
+from plan_tool.run_log import RunLogWriter, read_run_events
 from plan_tool.review import Recommendation
 from plan_tool.review_persistence import plan_reports_dir, save_review
 
@@ -1076,6 +1086,610 @@ class TestReconcilePlanLessonsFlag:
         )
         assert rc == 0
         assert captured.get("extract_lessons") is expected
+
+
+# --------------------------------------------------------------------------
+# reconcile-plan — run-log model_failure_receipt (CLI wiring)
+# --------------------------------------------------------------------------
+#
+# annotate command run-log failure receipts
+#   _reconcile_run_log_paths / _read_reconcile_cmd_events mirror
+#   tests/cli/test_annotate_cmd.py; ordering asserts mirror
+#   tests/test_launcher.py::TestRunStepReconcileFailureReceipts.
+
+
+_SEMANTIC_FINDING_STDOUT = "## Findings\n\n- LOW: gap to distill\n"
+_LESSONS_JSON_OK = '{"general": [], "project": []}'
+
+
+def _reconcile_run_log_paths(repo_root: Path, slug: str) -> list[Path]:
+    runs_dir = repo_root / ".plan-tool" / "runs" / slug
+    if not runs_dir.exists():
+        return []
+    return sorted(runs_dir.glob("*.jsonl"))
+
+
+def _read_reconcile_cmd_events(
+    repo_root: Path, slug: str, *, latest: bool = False
+) -> list[dict]:
+    logs = _reconcile_run_log_paths(repo_root, slug)
+    assert logs, "expected at least one reconcile-plan JSONL"
+    if not latest:
+        assert len(logs) == 1, f"expected one reconcile-plan JSONL, found {logs}"
+        path = logs[0]
+    else:
+        path = max(logs, key=lambda p: p.stat().st_mtime)
+    return read_run_events(path)
+
+
+def _receipts(events: list[dict]) -> list[dict]:
+    return [event for event in events if event.get("event") == "model_failure_receipt"]
+
+
+def _all_cmd_receipts(repo_root: Path, slug: str) -> list[dict]:
+    rows: list[dict] = []
+    for log in _reconcile_run_log_paths(repo_root, slug):
+        rows.extend(_receipts(read_run_events(log)))
+    return rows
+
+
+def _assert_no_rejected_text_in_jsonl(events: list[dict], sentinel: str) -> None:
+    assert sentinel not in json.dumps(events)
+
+
+def _sidecar_files(repo_root: Path) -> list[Path]:
+    root = repo_root / ".plan-tool" / "parse-failures"
+    if not root.exists():
+        return []
+    return list(root.rglob("*.txt"))
+
+
+def _tuple_invoker(rc: int, stdout: str):
+    return lambda _prompt: (rc, stdout)
+
+
+def _bind_shell_review_invoker_stub(
+    monkeypatch: pytest.MonkeyPatch, invoker
+) -> None:
+    """Stub the reconcile semantic/lessons invoker on the real CLI path.
+
+    ``review_plan_full`` binds ``shell_review_invoker`` at definition time,
+    so patching the module attribute alone is not enough for ``main()``.
+    """
+    import plan_tool.cli.review_cmd as review_cmd
+
+    monkeypatch.setattr(review, "shell_review_invoker", invoker)
+
+    def _forwarding_review_plan_full(path, /, **kwargs):
+        kwargs["invoker"] = invoker
+        return _REAL_REVIEW_PLAN_FULL(path, **kwargs)
+
+    monkeypatch.setattr(review_cmd, "review_plan_full", _forwarding_review_plan_full)
+
+
+def _two_call_invoker(
+    first: tuple[int, str], second: tuple[int, str]
+):
+    calls = [0]
+
+    def invoker(_prompt: str) -> tuple[int, str]:
+        calls[0] += 1
+        return first if calls[0] == 1 else second
+
+    return invoker
+
+
+def _stub_reconcile_cli(
+    registered_plan,
+    monkeypatch: pytest.MonkeyPatch,
+    invoker,
+    *,
+    extra_argv: list[str] | None = None,
+) -> int:
+    _bind_shell_review_invoker_stub(monkeypatch, invoker)
+    monkeypatch.setattr(
+        "plan_tool.cli.review_cmd._prompt_reuse_saved_review", lambda *a, **k: None
+    )
+    argv = ["reconcile-plan", "demo", "--no-walk", "--no-save"]
+    if extra_argv:
+        argv.extend(extra_argv)
+    return main(registered_plan.argv(*argv))
+
+
+def _latest_saved_review(plan_path: Path, repo_root: Path):
+    from plan_tool.review_persistence import list_saved_reviews, load_review
+
+    paths = list_saved_reviews("demo", repo_root, plan_path=plan_path)
+    assert paths
+    return load_review(paths[0])
+
+
+class TestReconcilePlanCmdRunLogReceipts:
+    """``reconcile-plan`` via ``main`` records redacted receipts on the slug JSONL."""
+
+    def test_invoke_nonzero_semantic_review_emits_reconcile_plan_receipt_and_written_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "SECRET-SEMANTIC"  # pragma: allowlist secret
+        reply = sentinel + "\n"
+        invoker = _tuple_invoker(3, reply)
+
+        original_receipt = RunLogWriter.model_failure_receipt
+
+        def block_receipt(self, **_kwargs):
+            raise OSError("blocked")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", block_receipt)
+        baseline_rc = _stub_reconcile_cli(registered_plan, monkeypatch, invoker)
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", original_receipt)
+
+        rc = _stub_reconcile_cli(registered_plan, monkeypatch, invoker)
+        assert rc == baseline_rc == 0
+
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "demo", latest=True
+        )
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        receipt = receipts[0]
+        assert receipt["phase"] == "reconcile_plan"
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["sidecar_path"].startswith(
+            ".plan-tool/parse-failures/demo/"
+        )
+        assert "reconcile-plan-attempt1" in receipt["sidecar_path"]
+        sidecar = registered_plan.root / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == reply
+        assert receipt["response_bytes"] == len(reply.encode("utf-8"))
+        assert receipt["response_sha256"] == hashlib.sha256(
+            reply.encode("utf-8")
+        ).hexdigest()
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_empty_strip_semantic_review_emits_empty_reason_with_whitespace_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        payload = " \t\n"
+        _stub_reconcile_cli(registered_plan, monkeypatch, _tuple_invoker(0, payload))
+
+        [receipt] = _receipts(_read_reconcile_cmd_events(registered_plan.root, "demo"))
+        assert receipt["reason"] == "empty"
+        assert receipt["sidecar_disposition"] == "written"
+        assert (registered_plan.root / receipt["sidecar_path"]).read_bytes() == (
+            payload.encode("utf-8")
+        )
+
+    def test_length_zero_stdout_semantic_review_emits_no_response_without_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "ZERO-LENGTH-MUST-NOT-APPEAR"
+        _stub_reconcile_cli(
+            registered_plan, monkeypatch, _tuple_invoker(0, "")
+        )
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["reason"] == "empty"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_semantic_invoker_raised_emits_receipt_without_exception_text_in_jsonl(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        secret = "RECONCILE-CLI-SECRET"  # pragma: allowlist secret
+
+        def boom(_prompt: str) -> tuple[int, str]:
+            raise RuntimeError(secret)
+
+        original_receipt = RunLogWriter.model_failure_receipt
+
+        def block_receipt(self, **_kwargs):
+            raise OSError("blocked")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", block_receipt)
+        baseline_rc = _stub_reconcile_cli(registered_plan, monkeypatch, boom)
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", original_receipt)
+
+        rc = _stub_reconcile_cli(registered_plan, monkeypatch, boom)
+        assert rc == baseline_rc == 1
+
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "demo", latest=True
+        )
+        [receipt] = _receipts(events)
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+        _assert_no_rejected_text_in_jsonl(events, secret)
+
+    def test_successful_semantic_review_emits_no_model_failure_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _stub_reconcile_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(0, _SEMANTIC_FINDING_STDOUT),
+        )
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_lessons_invoke_empty_stdout_emits_reconcile_plan_lessons_no_response(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        invoker = _two_call_invoker(
+            (0, _SEMANTIC_FINDING_STDOUT),
+            (0, ""),
+        )
+        rc = _stub_reconcile_cli(
+            registered_plan,
+            monkeypatch,
+            invoker,
+            extra_argv=["--lessons"],
+        )
+        assert rc == 0
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        lessons = [
+            r for r in _receipts(events) if r["phase"] == "reconcile_plan_lessons"
+        ]
+        assert len(lessons) == 1
+        assert lessons[0]["reason"] == "invoke"
+        assert lessons[0]["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+        _assert_no_rejected_text_in_jsonl(events, "LESSON-EMPTY")
+
+    def test_lessons_whitespace_only_stdout_retains_written_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        payload = " \n"
+        invoker = _two_call_invoker(
+            (0, _SEMANTIC_FINDING_STDOUT),
+            (0, payload),
+        )
+        rc = _stub_reconcile_cli(
+            registered_plan,
+            monkeypatch,
+            invoker,
+            extra_argv=["--lessons"],
+        )
+        assert rc == 0
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        [receipt] = [
+            r for r in _receipts(events) if r["phase"] == "reconcile_plan_lessons"
+        ]
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "written"
+        assert (registered_plan.root / receipt["sidecar_path"]).read_bytes() == (
+            payload.encode("utf-8")
+        )
+
+    def test_lessons_parse_failure_emits_parse_reason_with_written_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        bad = "not json"
+
+        def make_invoker():
+            return _two_call_invoker(
+                (0, _SEMANTIC_FINDING_STDOUT),
+                (0, bad),
+            )
+
+        original_receipt = RunLogWriter.model_failure_receipt
+
+        def run_saved(*, block_receipt: bool) -> tuple[int, object]:
+            if block_receipt:
+                monkeypatch.setattr(
+                    RunLogWriter,
+                    "model_failure_receipt",
+                    lambda self, **_kw: (_ for _ in ()).throw(OSError("blocked")),
+                )
+            else:
+                monkeypatch.setattr(
+                    RunLogWriter, "model_failure_receipt", original_receipt
+                )
+            _bind_shell_review_invoker_stub(monkeypatch, make_invoker())
+            monkeypatch.setattr(
+                "plan_tool.cli.review_cmd._prompt_reuse_saved_review",
+                lambda *a, **k: None,
+            )
+            return main(
+                registered_plan.argv(
+                    "reconcile-plan", "demo", "--no-walk", "--lessons"
+                )
+            )
+
+        success_rc = run_saved(block_receipt=False)
+        parse_saved = _latest_saved_review(
+            registered_plan.plans[0], registered_plan.root
+        )
+
+        # Fresh repo state for baseline — new tmp would be ideal; wipe reports.
+        from plan_tool.review_persistence import plan_reports_dir
+
+        for path in list(plan_reports_dir(registered_plan.plans[0]).glob("*.json")):
+            path.unlink()
+
+        baseline_rc = run_saved(block_receipt=True)
+        baseline_saved = _latest_saved_review(
+            registered_plan.plans[0], registered_plan.root
+        )
+
+        assert success_rc == baseline_rc == 0
+        assert (
+            parse_saved.report_md,
+            [(r.id, r.title) for r in parse_saved.recommendations],
+        ) == (
+            baseline_saved.report_md,
+            [(r.id, r.title) for r in baseline_saved.recommendations],
+        )
+
+        lessons_receipts = [
+            r
+            for r in _all_cmd_receipts(registered_plan.root, "demo")
+            if r["phase"] == "reconcile_plan_lessons"
+        ]
+        assert len(lessons_receipts) == 1
+        receipt = lessons_receipts[0]
+        assert receipt["reason"] == "parse"
+        assert (registered_plan.root / receipt["sidecar_path"]).read_text() == bad
+
+    def test_lessons_invoker_raised_still_exits_zero_with_lessons_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        secret = "LESSONS-CLI-RAISE"  # pragma: allowlist secret
+
+        calls = [0]
+
+        def invoker(_prompt: str) -> tuple[int, str]:
+            calls[0] += 1
+            if calls[0] == 1:
+                return (0, _SEMANTIC_FINDING_STDOUT)
+            raise RuntimeError(secret)
+
+        rc = _stub_reconcile_cli(
+            registered_plan,
+            monkeypatch,
+            invoker,
+            extra_argv=["--lessons"],
+        )
+        assert rc == 0
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        semantic = [r for r in _receipts(events) if r["phase"] == "reconcile_plan"]
+        lessons = [
+            r for r in _receipts(events) if r["phase"] == "reconcile_plan_lessons"
+        ]
+        assert semantic == []
+        assert len(lessons) == 1
+        assert lessons[0]["reason"] == "invoker-raised"
+        assert lessons[0]["sidecar_disposition"] == "no-response"
+        _assert_no_rejected_text_in_jsonl(events, secret)
+
+    def test_successful_semantic_and_parseable_lessons_emit_no_receipts(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        invoker = _two_call_invoker(
+            (0, _SEMANTIC_FINDING_STDOUT),
+            (0, _LESSONS_JSON_OK),
+        )
+        rc = _stub_reconcile_cli(
+            registered_plan,
+            monkeypatch,
+            invoker,
+            extra_argv=["--lessons"],
+        )
+        assert rc == 0
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_sidecar_write_failed_emits_write_failed_without_changing_saved_review(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.model_response_sidecar import durable_write_bytes as real_write
+
+        def run(*, sidecar_fails: bool) -> tuple[int, object]:
+            if sidecar_fails:
+                monkeypatch.setattr(
+                    "plan_tool.model_response_sidecar.durable_write_bytes",
+                    lambda *_a, **_k: (_ for _ in ()).throw(OSError("disk full")),
+                )
+            else:
+                monkeypatch.setattr(
+                    "plan_tool.model_response_sidecar.durable_write_bytes",
+                    real_write,
+                )
+            _bind_shell_review_invoker_stub(
+                monkeypatch, _tuple_invoker(3, "partial\n")
+            )
+            monkeypatch.setattr(
+                "plan_tool.cli.review_cmd._prompt_reuse_saved_review",
+                lambda *a, **k: None,
+            )
+            return main(
+                registered_plan.argv("reconcile-plan", "demo", "--no-walk")
+            )
+
+        rc_ok = run(sidecar_fails=False)
+        saved_ok = _latest_saved_review(
+            registered_plan.plans[0], registered_plan.root
+        )
+
+        from plan_tool.review_persistence import plan_reports_dir
+
+        for path in list(plan_reports_dir(registered_plan.plans[0]).glob("*.json")):
+            path.unlink()
+
+        rc_fail = run(sidecar_fails=True)
+        saved_fail = _latest_saved_review(
+            registered_plan.plans[0], registered_plan.root
+        )
+
+        assert rc_ok == rc_fail == 0
+        assert saved_ok.report_md == saved_fail.report_md
+
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "demo", latest=True
+        )
+        [receipt] = _receipts(events)
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt.get("sidecar_path") is None
+
+    def test_receipt_write_oserror_warns_without_changing_saved_review(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        original_receipt = RunLogWriter.model_failure_receipt
+
+        def run(*, block_receipt: bool) -> tuple[int, object]:
+            if block_receipt:
+                monkeypatch.setattr(
+                    RunLogWriter,
+                    "model_failure_receipt",
+                    lambda self, **_kw: (_ for _ in ()).throw(OSError("log")),
+                )
+            else:
+                monkeypatch.setattr(
+                    RunLogWriter, "model_failure_receipt", original_receipt
+                )
+            _bind_shell_review_invoker_stub(monkeypatch, _tuple_invoker(0, ""))
+            monkeypatch.setattr(
+                "plan_tool.cli.review_cmd._prompt_reuse_saved_review",
+                lambda *a, **k: None,
+            )
+            return main(
+                registered_plan.argv("reconcile-plan", "demo", "--no-walk")
+            )
+
+        rc_logged = run(block_receipt=False)
+        saved_logged = _latest_saved_review(
+            registered_plan.plans[0], registered_plan.root
+        )
+
+        from plan_tool.review_persistence import plan_reports_dir
+
+        for path in list(plan_reports_dir(registered_plan.plans[0]).glob("*.json")):
+            path.unlink()
+
+        rc_blocked = run(block_receipt=True)
+        saved_blocked = _latest_saved_review(
+            registered_plan.plans[0], registered_plan.root
+        )
+        err = capsys.readouterr().err
+
+        assert rc_logged == rc_blocked == 0
+        assert saved_logged.report_md == saved_blocked.report_md
+        assert "warning: could not record model failure receipt" in err
+
+    @pytest.mark.parametrize(
+        "phase, invoker_factory",
+        [
+            (
+                "reconcile_plan",
+                lambda: _tuple_invoker(3, "semantic-body"),
+            ),
+            (
+                "reconcile_plan_lessons",
+                lambda: _two_call_invoker(
+                    (0, _SEMANTIC_FINDING_STDOUT),
+                    (1, "lesson-body"),
+                ),
+            ),
+        ],
+    )
+    def test_sidecar_store_completes_before_model_failure_receipt_on_semantic_and_lessons_paths(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        phase: str,
+        invoker_factory,
+    ) -> None:
+        seen: list[list[str]] = []
+        original = RunLogWriter.model_failure_receipt
+        invoker = invoker_factory()
+        extra = ["--lessons"] if phase == "reconcile_plan_lessons" else []
+
+        def spy(self, **kwargs):
+            seen.append(
+                [
+                    p.read_text(encoding="utf-8")
+                    for p in _sidecar_files(registered_plan.root)
+                ]
+            )
+            return original(self, **kwargs)
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", spy)
+        _stub_reconcile_cli(
+            registered_plan, monkeypatch, invoker, extra_argv=extra
+        )
+        assert seen and seen[0] and seen[0][0] in ("semantic-body", "lesson-body")
+
+    def test_jsonl_never_contains_rejected_reply_text_semantic_and_lessons(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sem = "JSONL-SEMANTIC-SENTINEL"
+        les = "JSONL-LESSON-SENTINEL"
+        invoker = _two_call_invoker(
+            (3, sem + "\n"),
+            (0, les),
+        )
+        _stub_reconcile_cli(
+            registered_plan,
+            monkeypatch,
+            invoker,
+            extra_argv=["--lessons"],
+        )
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        _assert_no_rejected_text_in_jsonl(events, sem)
+        _assert_no_rejected_text_in_jsonl(events, les)
+
+    def test_dry_run_creates_no_run_log(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            review,
+            "shell_review_invoker",
+            lambda _p: (_ for _ in ()).throw(
+                AssertionError("dry-run must not call the model")
+            ),
+        )
+        rc = main(registered_plan.argv("reconcile-plan", "demo", "--dry-run"))
+        assert rc == 0
+        assert not (registered_plan.root / ".plan-tool" / "runs").exists()
+
+    def test_saved_review_reuse_does_not_call_shell_review_invoker(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import plan_tool.cli.review_cmd as review_cmd
+
+        saved_path = _save_direct_walk_sidecar(
+            registered_plan,
+            timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            rec_id="reuse",
+        )
+        monkeypatch.setattr(
+            review_cmd,
+            "_prompt_reuse_saved_review",
+            lambda *a, **k: saved_path,
+        )
+
+        def must_not_call(_prompt: str) -> tuple[int, str]:
+            raise AssertionError("saved-review reuse must not call shell_review_invoker")
+
+        _bind_shell_review_invoker_stub(monkeypatch, must_not_call)
+        rc = main(
+            registered_plan.argv("reconcile-plan", "demo", "--no-walk", "--no-save")
+        )
+        assert rc == 0
+        if _reconcile_run_log_paths(registered_plan.root, "demo"):
+            events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+            assert _receipts(events) == []
 
 
 class TestCmdReviewRefreshBranch:
