@@ -1,7 +1,7 @@
 {
   "plan_slug": "verify-all-deep-model-failure-receipts",
-  "grounded_at": "2026-12-19T22:22:07Z",
-  "plan_fingerprint": "747ddee56d0b24725c77ff4f5ec13b5fc823590f7c04dad05a87c98c770e747d",
+  "grounded_at": "2026-12-19T22:41:07Z",
+  "plan_fingerprint": "49e74b5f677b0fb246b8eb7b57d3d5e76e4defcd814a6fd26dd08ad23c74addb",
   "code_fingerprint": {
     "BUG_BACKLOG.md": "f84b6270e1e03a84f8e6efb2ae4b790903fc3a4fe428e8a1cbe3725c7c236b6a",
     "DATA_CONTRACT.md": "9da228c8d5f955954e3359789726e480581f497dda887b283f1ddd6b01053de7",
@@ -11,6 +11,12 @@
     "tests/cli/test_review_cmds.py": "485a5d81fb1c370381bd978225b971136b260ea56889f567e77137bbf1ef32dd",
     "tests/test_launcher.py": "15affa8a2bd44a6245dd7b50f0a4548605c81064309ccffb749fb8c66638d190"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "7418582f990175becc2c17a0c9622a88483917a1c485cc21f932fda4bdbd11ed",
+    "2": "6aaa16733350e65ebdc16dfe241b10ef092fe23f900dac5284adc9729268cab4",
+    "3": "c580f4fa9e01213bd2362a8a7aa671e8db61144125c4be2f8adbb07a56193b56",
+    "4": "1bcfdfd14583379cf6e7bfbbcde75a51f9b666426aa608b63ddb440175c3329b",
+    "5": "ac85b89544cf598d91cf20c6117514e6e5293b53497338c13a1cb48794057bb4"
+  },
   "schema_version": 1
 }
