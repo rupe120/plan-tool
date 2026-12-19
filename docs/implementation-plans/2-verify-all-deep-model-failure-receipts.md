@@ -64,8 +64,14 @@ steps:
     lines, or exit code). Foundational rule matches the rollup loop in `run_all_done_steps`;
     do not duplicate the sidecar sequence in a new helper. Unit tests in `tests/test_launcher.py`:
     one case per reason, parseable verdict emits no receipt, direct `_run_deep_for_step`
-    without logger stays silent, two bullets get distinct sidecar stems, sidecar-before-receipt
-    ordering, and receipt `OSError` leaves the deep verdict tuple unchanged.'
+    without logger stays silent, a missing or incomplete logger writes neither
+    sidecar nor receipt, length-zero reply records `no-response`, whitespace-only
+    reply is retained, parse classification uses returned stdout while the sidecar
+    retains `_invoker_stats(invoker).final_text or stdout`, two bullets get distinct
+    sidecar stems, sidecar-before-receipt ordering, and receipt `OSError` leaves
+    the deep verdict tuple unchanged. A direct call that attaches a complete
+    logger emits under the same gate; this slice does not open a log for a
+    caller that has none.'
 - id: 3
   intent: Prove the logged verify-all deep path emits bullet receipts end-to-end the
     way operators invoke it, including the verify alias.
@@ -401,6 +407,8 @@ the named tests and the docs producer entries.
 
 - The later open reconcile calls and uncovered completeness paths, each
   its own later plan.
-- Receipts for a direct `verify_plan(..., deep=True)` or
-  `_run_deep_for_step` call, once that caller attaches a run logger.
+- Opening a run log for a direct `verify_plan(..., deep=True)` or
+  `_run_deep_for_step` call that has none. Bullet receipts still emit
+  whenever a caller attaches a complete logger and the shared
+  completeness gate passes, including unit-test direct calls.
 - Coercing `is_error` on `_run_deep_for_step`.
