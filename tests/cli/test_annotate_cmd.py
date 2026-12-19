@@ -189,6 +189,19 @@ def test_writes_report_and_seed(tmp_path: Path) -> None:
     assert (tmp_path / "docs" / "implementation-plans" / "plan-seeds" / "plan.seed.md").is_file()
 
 
+def test_classify_path_creates_annotate_run_log(tmp_path: Path) -> None:
+    """Successful cmd_annotate opens a fixed-slug run log under .plan-tool/runs/annotate."""
+    src = _write_source(tmp_path)
+    rc = cmd_annotate(_ns(src), invoker=_recording_stub())
+    assert rc == 0
+    run_dir = tmp_path / ".plan-tool" / "runs" / "annotate"
+    logs = list(run_dir.glob("*.jsonl"))
+    assert logs, "expected at least one annotate run log JSONL file"
+    events = [json.loads(line) for line in logs[0].read_text(encoding="utf-8").splitlines() if line]
+    run_start = next(evt for evt in events if evt.get("event") == "run_start")
+    assert run_start["command"] == "annotate"
+
+
 def test_unmatched_opening_fence_skips_classifier_outputs_and_archive(
     tmp_path: Path,
 ) -> None:
