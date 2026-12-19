@@ -50,7 +50,7 @@ Steps 1–2 wire logged `verify-all --rollup --deep` so each failing acceptance-
 ### `DATA_CONTRACT.md` (§ `ModelFailureReceipt`, verify-all block)
 
 - **Opening emitter line** — Change “from `run_all_done_steps` … only for this slice” to state logged verify-all emits from **two** helpers in `plan_tool/launcher.py`: `run_all_done_steps` (rollup reconcile per done step) and `_run_deep_for_step` (acceptance bullets after a zero-exit rollup reconcile when `--deep` is set). Keep the existing carve-out that other producers (`run_step`, `_record_reconcile_failure_receipt`, `roadmap.record_model_failure_receipt`) are not verify-all.
-- **CLI context (keep, lightly tune)** — Preserve text about `plan_tool/cli/review_cmd.py` opening the run log, command `verify-all`, slug equals plan name, `_cmd_verify_body` → `verify_plan` with `receipt_phase` `verify_rollup`, and `_audit_sink(..., "verify_rollup")`. Clarify that `--deep` adds bullet invocations under the **same** `verify_rollup` phase after rollup succeeds for that step.
+- **CLI context (correct routing, then tune)** — Keep command `verify-all` and slug equals plan name. Correct the alias routing to match `plan_tool/cli/review_cmd.py`: `reconcile-all`, `review-all`, and `verify` all register to `cmd_verify_all`; rollup including `--deep` goes `cmd_verify_all` → `cmd_verify` → `_cmd_verify_body` → `verify_plan` → `_run_deep_for_step` under `_audit_sink(..., "verify_rollup")`. `_cmd_review_all_body` / `cmd_review_all` serve only `--mode` sweeps (`review_sweep`). Clarify that `--deep` adds bullet invocations under the **same** `verify_rollup` phase after rollup succeeds for that step.
 - **Rollup call site (`run_all_done_steps`)** — Leave the shipped contract intact:
   - Closed reasons `invoke` (`REASON_INVOKE`), `invoker-raised` (`REASON_INVOKER_RAISED`), `malformed-findings` (`REASON_MALFORMED_FINDINGS`).
   - Precedence: invoker raise → non-zero exit → exit-0 reply failing `findings_output_is_valid` on invoker `stdout` only.
@@ -132,7 +132,7 @@ This step is `change_type: non-code`; the test-authoring gate does not apply (`e
 
 ## Acceptance criteria
 
-- `DATA_CONTRACT.md` § `ModelFailureReceipt` documents verify-all receipts from both `run_all_done_steps` (rollup reasons `invoke`, `invoker-raised`, `malformed-findings`; identity `{run_id}-verify-all-step{NN}-attempt1`) and `_run_deep_for_step` (reasons `invoke`, `invoker-raised`, `parse`; identity `{run_id}-verify-all-step{NN}-bullet{MM}-attempt1`), with no sentence excluding `_run_deep_for_step`.
+- `DATA_CONTRACT.md` § `ModelFailureReceipt` documents verify-all receipts from both `run_all_done_steps` (rollup reasons `invoke`, `invoker-raised`, `malformed-findings`; identity `{run_id}-verify-all-step{NN}-attempt1`) and `_run_deep_for_step` (reasons `invoke`, `invoker-raised`, `parse`; identity `{run_id}-verify-all-step{NN}-bullet{MM}-attempt1`), with no sentence excluding `_run_deep_for_step`. The CLI routing sentence names `cmd_verify_all` for the `reconcile-all` / `review-all` / `verify` aliases and keeps `_cmd_review_all_body` as the `--mode` sweep worker only.
 - `docs/OPERATIONS.md` lists bullet `--rollup --deep` coverage under `verify_rollup` with `parse` and does not say per-bullet calls are excluded.
 - `RUNBOOK.md` describes deep bullet receipts and does not defer them to a later migration.
 - `changelog.d/verify-all-deep-model-failure-receipts.md` exists with an Added entry for the deep bullet receipt slice.
