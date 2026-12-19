@@ -9521,10 +9521,51 @@ def review_plan_full(
         # fast to be worth reporting on.
         if reporter is None:
             reporter = StderrReporter()
+
+        def _record_semantic_rejection(
+            reason: str, raw_response: Optional[str]
+        ) -> None:
+            if run_logger is None:
+                return
+            log_repo = getattr(run_logger, "repo_root", None)
+            slug = getattr(run_logger, "slug", None)
+            run_id = getattr(run_logger, "run_id", None)
+            if log_repo is None or slug is None or run_id is None:
+                return
+            sidecar = store_model_response_sidecar(
+                repo_root=log_repo,
+                producer_slug=slug,
+                receipt_identity=f"{run_id}-reconcile-plan-attempt1",
+                raw_response=raw_response,
+            )
+            try:
+                run_logger.model_failure_receipt(
+                    phase="reconcile_plan",
+                    attempt=1,
+                    reason=reason,
+                    response_bytes=sidecar.response_bytes,
+                    response_sha256=sidecar.digest,
+                    sidecar_result=sidecar,
+                )
+            except OSError as exc:
+                print(
+                    f"warning: could not record model failure receipt: {exc}",
+                    file=sys.stderr,
+                )
+
         handle = reporter.start_step(1, 1, "Claude semantic review")
         start = time.monotonic()
-        exit_code, stdout = invoker(prompt)
+        try:
+            exit_code, stdout = invoker(prompt)
+        except Exception:
+            _record_semantic_rejection("invoker-raised", None)
+            raise
         elapsed = time.monotonic() - start
+        if exit_code != 0:
+            _record_semantic_rejection("invoke", stdout or None)
+        elif not stdout.strip():
+            raw_for_sidecar = None if len(stdout) == 0 else stdout
+            _record_semantic_rejection("empty", raw_for_sidecar)
         # Lazy import: review is imported by backend-adjacent modules;
         # resolving the name at call time keeps the edge one-way and
         # honors test patches.

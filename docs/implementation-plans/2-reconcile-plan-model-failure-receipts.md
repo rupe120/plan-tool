@@ -46,7 +46,7 @@ steps:
   depends_on_notes:
     1: Supplies the threaded `run_logger` parameter the emission gate reads.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/02-review-plan-full-when-run-logger.md
-  status: current
+  status: done
   description: 'In `review_plan_full`, when `run_logger` is attached with `repo_root`,
     `slug`, and `run_id`, record one terminal `model_failure_receipt` per captured
     semantic-review rejection using `store_model_response_sidecar` (`producer_slug`
@@ -84,6 +84,7 @@ steps:
     1: Supplies the threaded `run_logger` from `review_plan_full` into this callee.
     2: Establishes the shared sidecar-then-receipt emission pattern this step copies.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/03-extract-append-review-lessons-when-run.md
+  status: current
   description: 'In `extract_and_append_review_lessons`, when `run_logger` is attached
     with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured
     `--lessons` rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar

@@ -20759,3 +20759,254 @@ class TestPlanAuditFailureReceipts:
 
         assert audit(tmp_path / "logged", True) == audit(tmp_path / "plain", False)
 
+
+class TestReviewPlanFullFailureReceipts:
+    """Semantic review rejection on reconcile-plan leaves a redacted receipt."""
+
+    def _logger(self, root: Path):
+        from plan_tool.run_log import RunLogWriter
+
+        root.mkdir(exist_ok=True)
+        return RunLogWriter.start(
+            repo_root=root,
+            slug="review-test",
+            command="reconcile-plan",
+            argv=[],
+        )
+
+    def _run(self, root: Path, invoker, *, run_logger=None):
+        from plan_tool.progress import NullReporter
+
+        root.mkdir(exist_ok=True)
+        plan_path = _write_review_fixture(root)
+        kwargs: dict = {"reporter": NullReporter()}
+        if run_logger is not None:
+            kwargs["run_logger"] = run_logger
+        return review_plan_full(
+            plan_path,
+            repo_root=root,
+            plan_name="review-test",
+            invoker=invoker,
+            **kwargs,
+        )
+
+    def _events(self, logger, name: str = "model_failure_receipt") -> list[dict]:
+        rows = logger.log_path.read_text(encoding="utf-8").splitlines()
+        return [row for row in map(json.loads, rows) if row["event"] == name]
+
+    def _stub_logger(self, root: Path, on_receipt=None):
+        class Stub:
+            slug = "review-test"
+            run_id = "run-stub"
+
+            def __init__(self) -> None:
+                self.repo_root = root
+
+            def model_failure_receipt(_self, **kwargs):
+                if on_receipt is not None:
+                    on_receipt(**kwargs)
+
+        return Stub()
+
+    def test_invoke_nonzero_exit_records_receipt_with_written_sidecar(
+        self, tmp_path: Path
+    ) -> None:
+        logger = self._logger(tmp_path)
+        self._run(tmp_path, lambda _p: (1, "partial BODY"), run_logger=logger)
+
+        [receipt] = self._events(logger)
+        assert receipt["reason"] == "invoke"
+        assert receipt["phase"] == "reconcile_plan"
+        assert receipt["attempt"] == 1
+        assert receipt["sidecar_disposition"] == "written"
+        assert "reconcile-plan-attempt1" in receipt["sidecar_path"]
+        assert receipt["sidecar_path"].startswith(
+            ".plan-tool/parse-failures/review-test/"
+        )
+        assert (tmp_path / receipt["sidecar_path"]).read_text() == "partial BODY"
+
+    def test_empty_exit_zero_strip_empty_records_empty_reason(
+        self, tmp_path: Path
+    ) -> None:
+        logger = self._logger(tmp_path)
+        self._run(tmp_path, lambda _p: (0, ""), run_logger=logger)
+
+        [receipt] = self._events(logger)
+        assert receipt["reason"] == "empty"
+        assert receipt["sidecar_disposition"] == "no-response"
+
+    def test_empty_exit_zero_length_zero_is_no_response_without_sidecar_file(
+        self, tmp_path: Path
+    ) -> None:
+        logger = self._logger(tmp_path)
+        self._run(tmp_path, lambda _p: (0, ""), run_logger=logger)
+
+        parse_failures = tmp_path / ".plan-tool" / "parse-failures"
+        assert not parse_failures.exists() or not any(parse_failures.rglob("*.txt"))
+
+    def test_empty_exit_zero_whitespace_only_retains_written_sidecar(
+        self, tmp_path: Path
+    ) -> None:
+        payload = " \t\n"
+        logger = self._logger(tmp_path)
+        self._run(tmp_path, lambda _p: (0, payload), run_logger=logger)
+
+        [receipt] = self._events(logger)
+        assert receipt["reason"] == "empty"
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["response_bytes"] == len(payload.encode("utf-8"))
+        assert (tmp_path / receipt["sidecar_path"]).read_bytes() == payload.encode(
+            "utf-8"
+        )
+
+    def test_invoke_exit_127_empty_stdout_invoke_reason_no_sidecar(
+        self, tmp_path: Path
+    ) -> None:
+        logger = self._logger(tmp_path)
+        self._run(tmp_path, lambda _p: (127, ""), run_logger=logger)
+
+        [receipt] = self._events(logger)
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not (tmp_path / ".plan-tool" / "parse-failures").exists()
+
+    def test_invoker_raised_writes_receipt_then_reraises_unchanged(
+        self, tmp_path: Path
+    ) -> None:
+        def boom(_prompt: str):
+            raise RuntimeError("SECRET")
+
+        logger = self._logger(tmp_path)
+        with pytest.raises(RuntimeError, match="SECRET"):
+            self._run(tmp_path, boom, run_logger=logger)
+
+        [receipt] = self._events(logger)
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert "SECRET" not in logger.log_path.read_text(encoding="utf-8")
+
+    def test_non_empty_exit_zero_success_emits_no_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        logger = self._logger(tmp_path)
+        self._run(
+            tmp_path,
+            lambda _p: (0, "valid-looking review prose with no finding bullets"),
+            run_logger=logger,
+        )
+
+        assert self._events(logger) == []
+        assert not (tmp_path / ".plan-tool" / "parse-failures").exists()
+
+    def test_run_logger_none_writes_nothing(self, tmp_path: Path) -> None:
+        self._run(tmp_path, lambda _p: (1, "partial"))
+
+        assert not (tmp_path / ".plan-tool").exists()
+
+    @pytest.mark.parametrize("missing", ["repo_root", "slug", "run_id"])
+    def test_logger_missing_repo_root_slug_or_run_id_emits_nothing(
+        self, tmp_path: Path, missing: str
+    ) -> None:
+        class Partial:
+            repo_root = tmp_path / "a"
+            slug = "review-test"
+            run_id = "run-id"
+
+        partial = Partial()
+        setattr(partial, missing, None)
+        root = tmp_path / "shared"
+        root.mkdir(parents=True, exist_ok=True)
+
+        invoker = lambda _p: (1, "fail")  # noqa: E731
+        with_partial = self._run(root, invoker, run_logger=partial)
+        without = self._run(root, invoker, run_logger=None)
+
+        assert with_partial.report == without.report
+        assert [
+            (r.id, r.source, r.severity, r.title, r.body)
+            for r in with_partial.recommendations
+        ] == [
+            (r.id, r.source, r.severity, r.title, r.body)
+            for r in without.recommendations
+        ]
+        assert not (root / ".plan-tool").exists()
+
+    def test_jsonl_never_contains_reply_text(self, tmp_path: Path) -> None:
+        logger = self._logger(tmp_path)
+        self._run(
+            tmp_path, lambda _p: (1, "SECRET-REPLY"), run_logger=logger
+        )
+
+        assert "SECRET-REPLY" not in logger.log_path.read_text(encoding="utf-8")
+
+    def test_sidecar_store_completes_before_model_failure_receipt(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool import review as review_mod
+        from plan_tool.model_response_sidecar import store_model_response_sidecar
+
+        order: list[str] = []
+        root = tmp_path / "order"
+        root.mkdir()
+
+        class OrderLogger:
+            repo_root = root
+            slug = "review-test"
+            run_id = "run-order"
+
+            def model_failure_receipt(_self, **_kwargs):
+                order.append("receipt")
+
+        original = store_model_response_sidecar
+
+        def tracking(**kwargs):
+            result = original(**kwargs)
+            if result.outcome.value == "written" and result.path is not None:
+                result.path.read_bytes()
+                order.append("sidecar")
+            return result
+
+        monkeypatch.setattr(review_mod, "store_model_response_sidecar", tracking)
+        self._run(root, lambda _p: (1, "body"), run_logger=OrderLogger())
+
+        assert order == ["sidecar", "receipt"]
+
+    def test_receipt_write_oserror_leaves_review_result_unchanged(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        def fail(**_kwargs):
+            raise OSError("read-only")
+
+        invoker = lambda _p: (0, "")  # noqa: E731
+        root = tmp_path / "shared"
+        logged = self._run(
+            root,
+            invoker,
+            run_logger=self._stub_logger(root, on_receipt=fail),
+        )
+        plain = self._run(root, invoker, run_logger=None)
+
+        assert logged.report == plain.report
+        assert logged.recommendations == plain.recommendations
+        assert "warning: could not record model failure receipt" in capsys.readouterr().err
+
+    def test_sidecar_write_failed_still_emits_receipt(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def fail(*_args, **_kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr(
+            "plan_tool.model_response_sidecar.durable_write_bytes", fail
+        )
+        root = tmp_path / "shared"
+        logger = self._logger(root)
+        result = self._run(
+            root, lambda _p: (1, "partial"), run_logger=logger
+        )
+
+        [receipt] = self._events(logger)
+        assert receipt["sidecar_disposition"] == "write-failed"
+        plain = self._run(root, lambda _p: (1, "partial"), run_logger=None)
+        assert result.report == plain.report
+
