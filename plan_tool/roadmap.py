@@ -3710,6 +3710,14 @@ def _materialize_plan_seed(
                     reply_present=bool(reply.strip()),
                     failure_detail_present=bool(failure_detail),
                 )
+                record_model_failure_receipt(
+                    materialization_observer._run_logger,
+                    slug=slug,
+                    phase=materialization_observer._phase,
+                    attempt=seed_attempt,
+                    reason=failure_kind,
+                    reply=reply,
+                )
             corrections = (
                 "the previous attempt produced no usable draft seed "
                 f"(exit code {rc}) — reply with the complete seed text and nothing else",
@@ -3729,6 +3737,14 @@ def _materialize_plan_seed(
                     violation_count=0,
                     reply_present=True,
                     failure_detail_present=True,
+                )
+                record_model_failure_receipt(
+                    materialization_observer._run_logger,
+                    slug=slug,
+                    phase=materialization_observer._phase,
+                    attempt=seed_attempt,
+                    reason=failure_kind,
+                    reply=reply,
                 )
             corrections = (
                 f"the previous response carried no draft seed: it must open on a "
@@ -3757,6 +3773,14 @@ def _materialize_plan_seed(
                     violation_count=len(candidate_violations),
                     reply_present=True,
                     failure_detail_present=False,
+                )
+                record_model_failure_receipt(
+                    materialization_observer._run_logger,
+                    slug=slug,
+                    phase=materialization_observer._phase,
+                    attempt=seed_attempt,
+                    reason=failure_kind,
+                    reply=reply,
                 )
             corrections = tuple(item.message for item in candidate_violations)
             if any(

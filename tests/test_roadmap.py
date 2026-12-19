@@ -5395,6 +5395,58 @@ class TestFreshStageModelFailureReceipts:
         assert self._receipts(env) == []
 
 
+class TestMaterializeModelFailureReceipts:
+    """Rejected seed-materialize replies remain diagnosable after a later write."""
+
+    @staticmethod
+    def _receipts(writer: RunLogWriter) -> list[dict[str, Any]]:
+        return [
+            event
+            for event in read_run_events(writer.log_path)
+            if event["event"] == "model_failure_receipt"
+        ]
+
+    def test_recovered_materialize_invoke_failure_emits_a_redacted_receipt_after_attempt_failed(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(env)
+        writer, observer = _materialization_observer(env)
+        rejected = "backend supplied a rejected reply"
+        invoker = _StubInvoker((7, rejected), _seed_text())
+
+        result = _materialize(
+            env, invoker, materialization_observer=observer, max_attempts=2
+        )
+
+        events = read_run_events(writer.log_path)
+        receipts = self._receipts(writer)
+        failed_at = next(
+            index
+            for index, event in enumerate(events)
+            if event["event"] == "attempt_failed"
+        )
+        receipt_at = next(
+            index
+            for index, event in enumerate(events)
+            if event["event"] == "model_failure_receipt"
+        )
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
+        assert invoker.calls == 2
+        assert _written_draft(env) == _stacked(env, _seed_text())
+        assert [(item["reason"], item["attempt"]) for item in receipts] == [
+            (FAILURE_INVOKE, 1)
+        ]
+        assert receipts[0]["phase"] == f"seed-materialize:{_PLAN_ORDER.id}"
+        assert receipts[0]["sidecar_disposition"] == "written"
+        assert receipts[0]["response_bytes"] == len(rejected.encode("utf-8"))
+        assert receipts[0]["response_sha256"] == hashlib.sha256(
+            rejected.encode("utf-8")
+        ).hexdigest()
+        assert rejected not in json.dumps(receipts[0])
+        assert rejected not in json.dumps(events)
+        assert failed_at < receipt_at
+
+
 # --------------------------------------------------------------------------
 # Inputs and seams
 # --------------------------------------------------------------------------
