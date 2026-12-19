@@ -31,7 +31,7 @@ Confirm emission behavior against the step 2 and step 3 detail files under `docs
 
 **Logger completeness** — production runs use a full `RunLogWriter` from `plan_tool.cli.review_cmd._run_logged_audit`. Partial-logger silence is owned by steps 2–3 unit tests, not repeated here.
 
-**No-duplication boundary** — `tests/test_review.py` (`TestCmdReviewSaveByDefault` and related) already pins generic run-log open/close, alias naming, and `--dry-run` without a log via `cli_module.main`. This step adds **receipt-specific** CLI proof on the `tests/cli/` split-proof fixture (`registered_plan`); it does not copy the full run-log matrix from `test_review.py`.
+**No-duplication boundary** — `tests/test_review.py` (`TestCmdReviewSaveByDefault` and related) already pins generic run-log open/close, alias naming, and `--dry-run` without a log via `cli_module.main`. This step adds **receipt-specific** CLI proof on the `tests/cli/` split-proof fixture (`registered_plan`); it does not copy the full run-log matrix from `tests/test_review.py`.
 
 ## Why
 
@@ -97,7 +97,7 @@ Patch **`shell_review_invoker`** with `monkeypatch.setattr(plan_tool.review, "sh
 ### Suggested notes
 
 - Import `plan_tool.review as review` and `plan_tool.cli.review_cmd as review_cmd` only where reuse tests need `save_review` or `_prompt_reuse_saved_review` patching; keep invoker stubs on `review.shell_review_invoker`.
-- Reuse saved review: write a sidecar with existing `_save_direct_walk_sidecar`, set `_prompt_reuse_saved_review` to return that path, assert `shell_review_invoker` was never called (wrap stub that raises `AssertionError`), and assert no new `model_failure_receipt` beyond normal run envelope events (or no JSONL at all if preflight never spends — match actual `_run_logged_audit` behavior for reuse).
+- Reuse saved review: write a sidecar with existing `_save_direct_walk_sidecar`, set `_prompt_reuse_saved_review` to return that path, assert `shell_review_invoker` was never called (wrap stub that raises `AssertionError`), and assert the JSONL holds no `model_failure_receipt` rows. `_run_logged_audit` still opens a run log on this non-`--dry-run` path, including when reuse is chosen after `before_prompt` opens the log; do not require the `runs` tree to be absent.
 - `--dry-run`: `main(registered_plan.argv("reconcile-plan", "demo", "--dry-run"))`; assert `(registered_plan.root / ".plan-tool" / "runs").exists()` is false (or no `runs` tree), matching `tests/test_review.py` `test_dry_run_opens_no_run_log` but via `tests/cli/` fixtures.
 - Optional: parametrize `reconcile` alias once if it shares `cmd_review` — not required for every receipt case.
 

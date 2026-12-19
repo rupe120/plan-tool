@@ -267,7 +267,8 @@ response. The receipt is delivered, not verified.
   stdout is handed to the leaf as `None`, so disposition is `no-response`
   and no sidecar file is written; `store_model_response_sidecar` treats
   `""` as a real zero-byte response. A sidecar `OSError` becomes
-  `write-failed`. A receipt-write `OSError` warns. Neither a sidecar
+  `write-failed`. A receipt-write `OSError` warns on stderr with
+  `warning: could not record model failure receipt`. Neither a sidecar
   failure nor a receipt write changes the report, saved review, walk,
   lessons append or exit code.
 - **JSONL stays redacted.** The run log holds no reply, prompt, report or
@@ -396,8 +397,9 @@ owners. `tests/cli/test_review_cmds.py` proves the same outcomes on the
   succeeds. Step 4 owns the CLI proof of those lessons dispositions.
 - A forced sidecar `OSError` yields `write-failed` with byte count and
   digest kept, and the CLI result still matches a run without receipts.
-- A forced receipt-write `OSError` warns and leaves the report, saved
-  review, walk, lessons append and exit code unchanged.
+- A forced receipt-write `OSError` warns on stderr with
+  `warning: could not record model failure receipt` and leaves the report,
+  saved review, walk, lessons append and exit code unchanged.
 - Sidecar storage completes before `model_failure_receipt` on both reply
   owners.
 - No logger, or a logger missing `repo_root`, `slug`, or `run_id`, means

@@ -78,7 +78,7 @@ Use `getattr` checks and **silent skip** when any field is missing — no receip
 - **Ordering** — classify failure → `store_model_response_sidecar` → `model_failure_receipt` → then existing `handle.fail` / `handle.complete` / `return` / `raise` branches. Sidecar store must finish (or settle `no-response` / `write-failed`) before the receipt callback runs.
 - **Best-effort I/O** (match step 2 / `check_plan_audit`)
   - Sidecar `write-failed` — still emit receipt with that disposition; lesson outcome unchanged.
-  - `model_failure_receipt` `OSError` — one-line stderr warning (no exception text in JSONL); lesson outcome unchanged.
+  - `model_failure_receipt` `OSError` — warn on stderr with `warning: could not record model failure receipt: {exc}` (same substring as step 2, `launcher.py`, and `annotate.py`; no exception text in JSONL); lesson outcome unchanged.
   - `ValueError` from receipt invariants — propagate; do not swallow (same precedent as `test_receipt_invariant_valueerror_is_not_swallowed`).
 - **Observability** — JSONL must never contain raw reply, prompt, report, lessons-parse text, or exception strings. With `run_logger=None` or an incomplete logger, behavior matches HEAD: same `(0, 0)` / raise paths, same stderr progress lines, no `.plan-tool` artifacts from this step.
 - **No vocabulary expansion** — no new disposition values, receipt fields, phases, or shared reason tokens beyond this producer's three reasons.

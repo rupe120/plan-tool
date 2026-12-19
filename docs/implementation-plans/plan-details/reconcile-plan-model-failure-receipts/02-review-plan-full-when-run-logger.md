@@ -71,7 +71,7 @@ Follow `check_plan_audit`'s silent skip when any identity field is missing (`get
 - **Ordering** — classify failure → `store_model_response_sidecar` → `model_failure_receipt` → then run today's `handle.fail` / `handle.complete` branches and set `claude_note` / `claude_review` exactly as now. Receipt work must not reorder deterministic checks or `extract_recommendations` / `assemble_report`.
 - **Best-effort I/O**
   - Sidecar `OSError` (via leaf `write-failed` outcome) — still emit receipt with `write-failed` disposition; review outcome unchanged.
-  - `model_failure_receipt` `OSError` — warn on stderr (one line, no exception text in JSONL — mirror `check_plan_audit`'s warning style); review outcome unchanged.
+  - `model_failure_receipt` `OSError` — warn on stderr with `warning: could not record model failure receipt: {exc}` (same substring as `launcher.py` and `annotate.py`; no exception text in JSONL); review outcome unchanged.
   - `ValueError` from receipt invariants — propagate; do not swallow (see `test_receipt_invariant_valueerror_is_not_swallowed` precedent).
 - **Observability invariants** — `ReviewResult`, report markdown, recommendations list, and exception types/paths for `invoker-raised` stay byte-for-behavior identical to HEAD when compared with `run_logger=None`. JSONL must never contain raw reply, prompt, report, or exception strings.
 - **No schema or vocabulary expansion** — no new disposition values, receipt fields, or shared reason tokens beyond this producer's three reasons.
