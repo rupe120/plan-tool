@@ -5,7 +5,7 @@ intent: Every `plan-tool annotate` model call that fails or returns an unusable 
   leaves one redacted `model_failure_receipt` in that command's run log, backed by
   the shared sidecar owner. Annotate's reports, seeds, batch summary, source files
   and exit code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -176,7 +176,7 @@ steps:
     4: Backlog closure assumes classify receipt tests pass.
     5: Backlog closure assumes CLI receipt wiring and JSONL assertions pass.
   detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/06-document-annotate-producer-data.md
-  status: current
+  status: done
   description: 'Document the annotate producer in `DATA_CONTRACT.md` (`ModelFailureReceipt`:
     phase `annotate` or `annotate:<source-key>`, reasons `invoke` / `parse` / `invoker-raised`,
     `attempt=1`, sidecar under `.plan-tool/parse-failures/_annotate/` named from the

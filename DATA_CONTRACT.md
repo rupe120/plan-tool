@@ -910,8 +910,8 @@ that, when omitted (every one of its 23 existing call sites), falls back to
 the writer's own tracked value — whatever `BackendTermination` or
 `RunInterrupted` most recently set on that writer via their `reason` /
 `"operator_interrupt"`. No call site needs to thread the reason through by
-hand, and a run that never reaches either event (`jira`, `annotate`, and
-`create.py`'s slug-generation call, none of which open a `RunLogWriter` at
+hand, and a run that never reaches either event (`jira` and
+`create.py`'s slug-generation call, neither of which open a `RunLogWriter` at
 all) keeps emitting `run_end` with no `termination_reason` key at all, rather
 than an explicit `null`.
 
@@ -957,8 +957,9 @@ cache-creation tokens; Cursor reports no `cost_usd`) is listed in
 `partial_fields` is complete. `calls` and the sums cover the run's recorded
 `claude_call_end` events, so a call made while no run-log sink was installed is
 in neither. `cost_usd` is an API-equivalent estimate, not a charge, and
-`cost_usd_basis` says so. A run with no backend call (`jira`, `annotate`, ...)
-omits `usage`. Wall time stays `run_end.duration_ms`. Totals do not reconcile
+`cost_usd_basis` says so. A run with no backend call (`jira`, a validation-only
+`cmd_annotate` exit, `create`'s slug-generation call, ...) omits `usage`. Wall
+time stays `run_end.duration_ms`. Totals do not reconcile
 `tokens_input` across backends: Codex counts cached tokens in it and Claude does
 not (`input_includes_cached`), and one run uses one backend.
 
@@ -1181,6 +1182,35 @@ paths); a direct `materialize_plan_seed` call with no observer writes none.
 The pre-loop stack-citation refusal before any model call writes none by design.
 A failed sidecar or receipt write does not change `RoadmapSeedMaterializeResult`,
 the refresh report, lifecycle `run_end.outcome`, or exit code.
+
+**`annotate` emits this receipt** from `classify_plan_implementation` in
+`plan_tool/annotate.py` when `cmd_annotate` attaches a run logger from
+`plan_tool/cli/annotate_cmd.py`. Its `phase` is literal `annotate` for a
+single-source command, or `annotate:<source-key>` for each batch row, where
+`source-key` is derived from the source path (relative to the repo root when
+inside it, otherwise the resolved path; non-allowed characters replaced and
+trimmed to a `[A-Za-z0-9._-]` stem with an empty stem replaced by `source`,
+then `-` plus the first 12 hex characters of SHA-256 of the unsanitized path
+string — see `docs/implementation-plans/2-annotate-model-failure-receipts.md`
+Architecture for the full rule). Its `attempt` is always `1` (no retry loop).
+Its `reason` values are the closed set `invoke` (non-zero exit before a
+parseable reply), `parse` (exit 0 or stdout-only stub and
+`_parse_annotation_result` rejects the reply), and `invoker-raised` (the invoker
+raised; receipt before re-raise). A parseable reply emits no receipt even when
+the command's process exit code is non-zero. The sidecar lives under
+`.plan-tool/parse-failures/_annotate/` via `store_model_response_sidecar` with
+`producer_slug="_annotate"`; the leaf filename uses the filename-safe stem of
+`phase` (non-allowed characters stripped; an empty stem becomes `annotate`) so
+`:` from batch phases never appears on disk, with identity
+`{run_id}-{safe_phase}-attempt1`. A receipt is emitted only when a run logger
+is attached on the CLI path; a direct `classify_plan_implementation` call with
+`run_logger=None` writes neither sidecar nor receipt. `cmd_annotate` returns
+before `RunLogWriter.start` on validation-only exits (for example `--iterate`,
+an empty source list, duplicate-output preflight failure, incompatible
+multi-source flags, or source expansion errors), so those paths open no JSONL
+and emit no receipt. There is no `parse_failure` row on this path. A failed
+sidecar or receipt write does not change annotate reports, seeds, batch summary,
+archive moves, or exit code.
 
 Every sidecar above holds the model's final reply unfiltered (the whole stream
 when no final text was captured), which can contain credential-shaped text. It is
