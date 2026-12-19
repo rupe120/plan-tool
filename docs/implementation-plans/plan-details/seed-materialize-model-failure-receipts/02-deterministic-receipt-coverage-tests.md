@@ -50,7 +50,7 @@ Each row must assert **receipt shape** and **unchanged command behavior** (outco
 
 | Case | Invoker / setup | Receipt expectations | Behavior must match today |
 | --- | --- | --- | --- |
-| Recovered invoke | `_StubInvoker((7, rejected), _seed_text())`, `max_attempts=2` | One receipt: `reason=FAILURE_INVOKE`, `attempt=1`, `sidecar_disposition="written"`, byte count and SHA-256 of `rejected`; raw text absent from receipt JSON and full log JSON | Same as `test_materialize_ambiguous_preamble_fence_retries` / success path: `SEED_MATERIALIZE_OUTCOME_APPLIED`, draft `== _stacked(env, _seed_text())` |
+| Recovered invoke | `_StubInvoker((7, rejected), _seed_text())`, `max_attempts=2` | One receipt: `reason=FAILURE_INVOKE`, `attempt=1`, `sidecar_disposition="written"`, byte count and SHA-256 of `rejected`; raw text absent from receipt JSON and full log JSON; `attempt_failed` appears before `model_failure_receipt` for that same `(phase, attempt)` | Same as `test_materialize_ambiguous_preamble_fence_retries` / success path: `SEED_MATERIALIZE_OUTCOME_APPLIED`, draft `== _stacked(env, _seed_text())` |
 | Empty invoke | `_StubInvoker("", _seed_text())`, recover on attempt 2 | `no-response`; `response_bytes` and `response_sha256` null; no sidecar file under parse-failures for this attempt | `SEED_MATERIALIZE_OUTCOME_APPLIED` |
 | Whitespace-only invoke | `_StubInvoker(" \n\t ", _seed_text())`, recover | `written` with non-zero bytes and digest of exact whitespace string | `SEED_MATERIALIZE_OUTCOME_APPLIED` |
 | Recovered parse | `_StubInvoker("not a seed", _seed_text(marker=...))`, `max_attempts=2` | `reason=FAILURE_PARSE`, `written` sidecar | Align with `test_materialization_observer_does_not_change_result_or_retry_behavior`: applied outcome, two calls, correction text in second prompt |
@@ -84,7 +84,7 @@ Suggested command:
 
 ### Tests for this step
 
-- `test_recovered_invoke_failure_emits_redacted_receipt_before_successful_materialize` — Invoke failure then good seed; receipt invoke + written sidecar; redaction; applied outcome and stacked draft unchanged.
+- `test_recovered_invoke_failure_emits_redacted_receipt_before_successful_materialize` — Invoke failure then good seed; receipt invoke + written sidecar; redaction; `attempt_failed` precedes `model_failure_receipt` for that `(phase, attempt)`; applied outcome and stacked draft unchanged.
 - `test_recovered_empty_invoke_failure_records_no_response_without_sidecar` — Empty first reply; `no-response`; null identity fields; recovers to applied.
 - `test_recovered_whitespace_invoke_failure_retains_byte_identity` — Whitespace-only first reply; written sidecar with correct bytes/digest.
 - `test_recovered_parse_failure_emits_written_receipt_before_successful_materialize` — Unliftable then valid seed; `FAILURE_PARSE` + `written`; two attempts; applied draft matches stacked good seed.
@@ -102,6 +102,7 @@ Suggested command:
 - No new or moved tests in this class carry `@pytest.mark.integration`.
 - With step 1 landed, the pytest command in **Tests** exits 0.
 - Gate receipt cases fail if `sidecar_disposition == "not-retained"` or if any `gate_violations` event appears for materialization/refresh under test.
+- The recovered-invoke case fails if `model_failure_receipt` appears before `attempt_failed` for the same `(phase, attempt)`.
 - Observer-less materialize cases leave no files under `.plan-tool/parse-failures/_roadmap/<slug>/` attributable to receipt writes.
 - Refresh case calls `refresh_roadmap_seeds` without replacing `materialize_and_diff_one_plan` or `_materialize_seed_rows` via monkeypatch.
 

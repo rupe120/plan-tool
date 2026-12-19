@@ -206,7 +206,7 @@ See the `steps:` block in the frontmatter.
 
 Deterministic tests with a stubbed invoker and no live model call, on a materialize path that has a run logger:
 
-- A recovered invoke failure yields `invoke` with the correct byte count and digest and a `written` sidecar holding the reply; the JSONL holds no reply text.
+- A recovered invoke failure yields `invoke` with the correct byte count and digest and a `written` sidecar holding the reply; the JSONL holds no reply text, and `attempt_failed` appears before `model_failure_receipt` for that same `(phase, attempt)`.
 - A recovered empty invoke failure yields `no-response` and no sidecar file.
 - A recovered whitespace-only invoke failure retains the whitespace bytes.
 - A recovered parse failure yields `parse` with a `written` sidecar.
