@@ -89,6 +89,7 @@ steps:
   depends_on_notes:
     2: Receipt emission in classify only fires when a run logger is attached from
       the CLI.
+  detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/03-plan-tool-cli-annotate-cmd-py-open-one.md
   description: In `plan_tool/cli/annotate_cmd.py`, open one `RunLogWriter.start` per
     command with `command="annotate"`, fixed slug `annotate`, and argv/flags (matching
     `lessons_cmd` / `lessons-consolidate`), covering single-source and batch runs.
