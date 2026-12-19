@@ -1890,7 +1890,7 @@ class TestVerifyAllCmdRunLogReceipts:
     def test_mode_malformed_exit_zero_emits_malformed_findings_review_sweep(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        reply = "no findings block\n"
+        reply = "MALFORMED-MODE-SENTINEL\n"  # pragma: allowlist secret
         _stub_verify_all_mode_cli(
             registered_plan, monkeypatch, _tuple_invoker(0, reply)
         )
@@ -1902,6 +1902,7 @@ class TestVerifyAllCmdRunLogReceipts:
         assert (registered_plan.root / receipt["sidecar_path"]).read_text(
             encoding="utf-8"
         ) == reply
+        _assert_no_rejected_text_in_jsonl(events, "MALFORMED-MODE-SENTINEL")
 
     def test_mode_invoker_raised_emits_invoker_raised_without_secret_in_jsonl(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
@@ -1944,7 +1945,7 @@ class TestVerifyAllCmdRunLogReceipts:
     def test_rollup_malformed_exit_zero_emits_verify_rollup_malformed_findings(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        reply = "no findings block\n"
+        reply = "MALFORMED-ROLLUP-SENTINEL\n"  # pragma: allowlist secret
         _stub_verify_all_rollup_cli(
             registered_plan, monkeypatch, _tuple_invoker(0, reply)
         )
@@ -1955,6 +1956,7 @@ class TestVerifyAllCmdRunLogReceipts:
             "verify_rollup",
             "malformed-findings",
         )
+        _assert_no_rejected_text_in_jsonl(events, "MALFORMED-ROLLUP-SENTINEL")
 
     def test_rollup_invoker_raised_emits_verify_rollup_invoker_raised(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
@@ -1973,6 +1975,7 @@ class TestVerifyAllCmdRunLogReceipts:
         [receipt] = _receipts(events)
         assert receipt["phase"] == "verify_rollup"
         assert receipt["reason"] == "invoker-raised"
+        _assert_no_rejected_text_in_jsonl(events, secret)
 
     def test_usable_findings_emit_no_model_failure_receipt_mode_and_rollup(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
@@ -2023,44 +2026,50 @@ class TestVerifyAllCmdRunLogReceipts:
     def test_review_all_alias_mode_path_emits_review_sweep_receipt(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        sentinel = "REVIEW-ALL-ALIAS"  # pragma: allowlist secret
         _stub_verify_all_mode_cli(
             registered_plan,
             monkeypatch,
-            _tuple_invoker(3, "alias\n"),
+            _tuple_invoker(3, sentinel + "\n"),
             command="review-all",
         )
         events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
         [receipt] = _receipts(events)
         assert receipt["phase"] == "review_sweep"
         assert receipt["reason"] == "invoke"
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
 
     def test_reconcile_all_alias_mode_path_emits_review_sweep_receipt(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        sentinel = "RECONCILE-ALL-ALIAS"  # pragma: allowlist secret
         _stub_verify_all_mode_cli(
             registered_plan,
             monkeypatch,
-            _tuple_invoker(3, "alias\n"),
+            _tuple_invoker(3, sentinel + "\n"),
             command="reconcile-all",
         )
         events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
         [receipt] = _receipts(events)
         assert receipt["phase"] == "review_sweep"
         assert receipt["reason"] == "invoke"
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
 
     def test_verify_alias_rollup_emits_verify_rollup_receipt(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        sentinel = "VERIFY-ALIAS-ROLLUP"  # pragma: allowlist secret
         _stub_verify_all_rollup_cli(
             registered_plan,
             monkeypatch,
-            _tuple_invoker(3, "alias\n"),
+            _tuple_invoker(3, sentinel + "\n"),
             command="verify",
         )
         events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
         [receipt] = _receipts(events)
         assert receipt["phase"] == "verify_rollup"
         assert receipt["reason"] == "invoke"
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
 
     def test_rollup_deep_bullet_failures_do_not_emit_receipts_when_reconcile_succeeds(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
@@ -2088,7 +2097,8 @@ class TestVerifyAllCmdRunLogReceipts:
     def test_rollup_deep_failed_reconcile_emits_one_verify_rollup_receipt_only(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        seq = _SequenceInvoker([(3, "reconcile fail\n")])
+        sentinel = "DEEP-RECONCILE-FAIL"  # pragma: allowlist secret
+        seq = _SequenceInvoker([(3, sentinel + "\n")])
         _register_sweep_plan(registered_plan, deep=True)
         _bind_launcher_invoker_stub(monkeypatch, seq)
         main(registered_plan.argv("verify-all", "sweep", "--rollup", "--deep"))
@@ -2098,13 +2108,15 @@ class TestVerifyAllCmdRunLogReceipts:
         assert len(receipts) == 1
         assert receipts[0]["phase"] == "verify_rollup"
         assert receipts[0]["reason"] == "invoke"
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
 
     def test_two_done_steps_mode_failure_produces_two_distinct_sidecar_identities(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        sentinel = "TWO-STEP-FAIL"  # pragma: allowlist secret
         _register_sweep_plan(registered_plan, two_done_steps=True)
         _bind_launcher_invoker_stub(
-            monkeypatch, _tuple_invoker(3, "step fail\n")
+            monkeypatch, _tuple_invoker(3, sentinel + "\n")
         )
         main(registered_plan.argv("verify-all", "sweep", "--mode", "check"))
         events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
@@ -2115,6 +2127,7 @@ class TestVerifyAllCmdRunLogReceipts:
         joined = " ".join(paths)
         assert "verify-all-step01" in joined
         assert "verify-all-step02" in joined
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
 
     def test_receipt_write_oserror_leaves_verify_all_exit_code_and_report_unchanged(
         self,
@@ -2122,7 +2135,8 @@ class TestVerifyAllCmdRunLogReceipts:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        invoker = _tuple_invoker(3, "stable body\n")
+        sentinel = "OSERROR-STABLE-BODY"  # pragma: allowlist secret
+        invoker = _tuple_invoker(3, sentinel + "\n")
         original_receipt = RunLogWriter.model_failure_receipt
 
         def run(*, block_receipt: bool) -> tuple[int, str, str]:
@@ -2157,6 +2171,7 @@ class TestVerifyAllCmdRunLogReceipts:
             registered_plan.root, "sweep", latest=True
         )
         assert len(_receipts(events)) == 1
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
 
 
 class TestCmdReviewRefreshBranch:
