@@ -24,7 +24,7 @@ steps:
   complexity: low
   change_type: refactor
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/01-optional-keyword-only-run-logger-none.md
-  status: current
+  status: done
   description: 'Add optional keyword-only `run_logger=None` to `review_plan_full`
     and `extract_and_append_review_lessons` in `plan_tool/review.py`, forward it through
     the `review_plan` wrapper, and pass the open logger from `plan_tool/cli/review_cmd.py:_cmd_review_body`
@@ -46,6 +46,7 @@ steps:
   depends_on_notes:
     1: Supplies the threaded `run_logger` parameter the emission gate reads.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/02-review-plan-full-when-run-logger.md
+  status: current
   description: 'In `review_plan_full`, when `run_logger` is attached with `repo_root`,
     `slug`, and `run_id`, record one terminal `model_failure_receipt` per captured
     semantic-review rejection using `store_model_response_sidecar` (`producer_slug`

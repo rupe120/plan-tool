@@ -808,6 +808,7 @@ def _cmd_review_body(
                 allow_missing_parent=args.allow_missing_parent,
                 extract_lessons=getattr(args, "lessons", False),
                 walk_will_run=_tty_review_walk_allowed(args),
+                run_logger=run_logger,
             )
     except ReviewError as exc:
         error(str(exc))

@@ -5062,6 +5062,89 @@ class TestReviewPlanFull:
         # Slimming the report doesn't drop the structured recommendations.
         assert result.recommendations
 
+    def test_review_plan_forwards_run_logger_to_review_plan_full(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import plan_tool.review as review_module
+
+        plan_path = _write_review_fixture(tmp_path)
+        sentinel = object()
+        captured: dict[str, object] = {}
+        original_full = review_module.review_plan_full
+
+        def _capture_full(*args, **kwargs):
+            captured.update(kwargs)
+            return original_full(*args, **kwargs)
+
+        monkeypatch.setattr(review_module, "review_plan_full", _capture_full)
+        review_plan(
+            plan_path,
+            repo_root=tmp_path,
+            plan_name="review-test",
+            invoker=None,
+            run_logger=sentinel,
+        )
+        assert captured.get("run_logger") is sentinel
+
+    def test_review_plan_full_forwards_run_logger_to_extract_and_append_review_lessons(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        plan_path = _write_review_fixture(tmp_path)
+        stub_logger = object()
+        seen: dict[str, object] = {}
+
+        def _record_lessons(**kwargs):
+            seen["run_logger"] = kwargs.get("run_logger")
+            return (0, 0)
+
+        monkeypatch.setattr(
+            "plan_tool.review.extract_and_append_review_lessons",
+            _record_lessons,
+        )
+        review_plan_full(
+            plan_path,
+            repo_root=tmp_path,
+            plan_name="review-test",
+            invoker=lambda _prompt: (0, "## Findings\n\n_(none)_\n"),
+            reporter=NullReporter(),
+            extract_lessons=True,
+            run_logger=stub_logger,
+        )
+        assert seen.get("run_logger") is stub_logger
+
+    def test_review_plan_full_default_run_logger_matches_prior_report(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _write_review_fixture(tmp_path)
+        kwargs = dict(
+            repo_root=tmp_path,
+            plan_name="review-test",
+            invoker=None,
+        )
+        implicit = review_plan_full(plan_path, **kwargs)
+        explicit_none = review_plan_full(
+            plan_path, **kwargs, run_logger=None
+        )
+        assert implicit.report == explicit_none.report
+        assert implicit.recommendations == explicit_none.recommendations
+
+    def test_review_plan_full_with_run_logger_still_matches_default_none_report_when_invoker_succeeds(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _write_review_fixture(tmp_path)
+        common = dict(
+            repo_root=tmp_path,
+            plan_name="review-test",
+            invoker=lambda _prompt: (0, "## Findings\n\n_(none)_\n"),
+            reporter=NullReporter(),
+        )
+        baseline = review_plan_full(plan_path, **common)
+        with_logger = review_plan_full(
+            plan_path, **common, run_logger=object()
+        )
+        assert with_logger.report == baseline.report
+        assert with_logger.recommendations == baseline.recommendations
+
 
 # --- completeness checks (Steps 1-5) ---------------------------------------
 

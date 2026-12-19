@@ -107,6 +107,10 @@ from plan_tool.telemetry import (
 
 Invoker = Callable[[str], tuple[int, str]]
 
+# Structural typing for the run-log writer, mirroring ``create.RunLoggerLike``
+# — tests pass recording fakes without the real writer's filesystem needs.
+RunLoggerLike = object
+
 
 @dataclass(frozen=True)
 class _PlanAuditInvocation:
@@ -9353,6 +9357,7 @@ def review_plan(
     strict_check: bool = False,
     equivalence_invoker: Optional[EquivalenceInvoker] = None,
     walk_will_run: bool = False,
+    run_logger: Optional[RunLoggerLike] = None,
 ) -> str:
     """Backwards-compatible wrapper around :func:`review_plan_full`.
 
@@ -9375,6 +9380,7 @@ def review_plan(
         strict_check=strict_check,
         equivalence_invoker=equivalence_invoker,
         walk_will_run=walk_will_run,
+        run_logger=run_logger,
     )
     return result.report
 
@@ -9395,6 +9401,7 @@ def review_plan_full(
     strict_check: bool = False,
     equivalence_invoker: Optional[EquivalenceInvoker] = None,
     walk_will_run: bool = False,
+    run_logger: Optional[RunLoggerLike] = None,
 ) -> ReviewResult:
     """End-to-end: parse, run deterministic checks, optionally call claude.
 
@@ -9403,6 +9410,10 @@ def review_plan_full(
     reparsing the report. Behaviorally identical to the prior
     ``review_plan`` (the ``str``-returning wrapper above) — same flags,
     same prompt rendering, same claude invocation.
+
+    ``run_logger`` is optional and defaults to no run-log emission; when
+    lesson extraction runs it is forwarded to
+    :func:`extract_and_append_review_lessons`.
 
     When ``dry_run=True``, ``report`` carries the rendered Claude prompt
     and ``recommendations`` is empty.
@@ -9606,6 +9617,7 @@ def review_plan_full(
                 reporter=reporter,
                 strict_check=strict_check,
                 equivalence_invoker=equivalence_invoker,
+                run_logger=run_logger,
             )
             if (n_general + n_project) > 0:
                 # Surface on stderr so users can see a lesson actually
@@ -9640,6 +9652,7 @@ def extract_and_append_review_lessons(
     reporter: Optional[ProgressReporter] = None,
     strict_check: bool = False,
     equivalence_invoker: Optional[EquivalenceInvoker] = None,
+    run_logger: Optional[RunLoggerLike] = None,
 ) -> AppendLessonsResult:
     """Run the extract-lessons-review prompt and append distilled lessons.
 
