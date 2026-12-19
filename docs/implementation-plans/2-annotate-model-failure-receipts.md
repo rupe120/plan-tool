@@ -44,6 +44,7 @@ steps:
   depends_on_notes:
     1: Supplies `_annotate_invocation_parts` so stubs stay exit-0 while production
       can return non-zero rc.
+  detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/02-plan-tool-annotate-py-make-shell.md
   description: 'In `plan_tool/annotate.py`, make `shell_annotate_invoker` return `(rc,
     stdout)` from `claude_invoke`, and extend `classify_plan_implementation` with
     optional `run_logger` and `phase` (default `annotate`). When a logger is attached,
