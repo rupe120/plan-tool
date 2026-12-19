@@ -84,7 +84,7 @@ steps:
     1: Supplies the threaded `run_logger` from `review_plan_full` into this callee.
     2: Establishes the shared sidecar-then-receipt emission pattern this step copies.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/03-extract-append-review-lessons-when-run.md
-  status: current
+  status: done
   description: 'In `extract_and_append_review_lessons`, when `run_logger` is attached
     with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured
     `--lessons` rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar
@@ -118,6 +118,7 @@ steps:
     3: Lessons receipt phase and swallow contract to assert alongside unchanged review
       success.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/04-cli-level-coverage-tests-cli-test.md
+  status: current
   description: 'Add CLI-level coverage in `tests/cli/test_review_cmds.py` (stub invoker,
     no live backend) that drives `cmd_review` / `main` on the real reconcile-plan
     path with an open run log: assert `model_failure_receipt` rows and sidecar dispositions
