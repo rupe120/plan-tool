@@ -43,7 +43,9 @@ steps:
   description: 'In `plan_tool/annotate.py`, make `shell_annotate_invoker` return `(rc,
     stdout)` from `claude_invoke`, and extend `classify_plan_implementation` with
     optional `run_logger` and `phase` (default `annotate`). When a logger is attached,
-    emit `claude_call_start` and `bind_shell_sink` around the single invoke.
+    emit `claude_call_start` with `prompt_bytes` and
+    `prompt_sha256=hash_prompt(prompt)` for the rendered annotate prompt, then
+    `bind_shell_sink` around the single invoke.
     Production `claude_invoke` writes the paired `claude_call_end` through that
     sink. A stdout-only stub or a raised invoker never reaches `claude_invoke`,
     so classify writes that one `claude_call_end` from `_annotate_invocation_parts`
@@ -129,7 +131,10 @@ steps:
     `claude_call_end` rows with no rejected reply text in the log. Add a batch
     case proving two sources that share a basename get distinct
     `annotate:<source-key>` phases and filename-safe sidecar identities in one
-    run, with the Architecture replacement rule applied to `source-key`. In
+    run, with the Architecture replacement rule applied to `source-key`. Add one
+    CLI case that drives a validation-only `cmd_annotate` exit such as
+    `--iterate` or no matched plans and asserts no `.plan-tool/runs/annotate/`
+    JSONL was created. In
     `tests/test_run_log_call_coverage.py`, move `annotate.py:classify_plan_implementation`
     from `DEFERRED_SITES` into `LOGGED_SITES` because the CLI path now binds a sink
     around the invoke inside classify when a logger is present.
@@ -244,7 +249,8 @@ response. The receipt is delivered, not verified.
   production wrapper or an explicit non-zero stub, not a rewrite of every
   annotate test. When a logger is attached, classify still writes one
   `claude_call_end` for that stub, because the stub never reaches
-  `claude_invoke`.
+  `claude_invoke`. The matching `claude_call_start` carries `prompt_bytes`
+  and `prompt_sha256=hash_prompt(prompt)` for the rendered annotate prompt.
 - **Ordering and best-effort.** Classify the rejection, write the sidecar,
   emit the receipt, then raise `AnnotateError` or re-raise. A sidecar
   `OSError` becomes `write-failed`. Neither a sidecar failure nor a receipt
@@ -361,7 +367,9 @@ annotate path that has a run logger:
   filename-safe phase stem and contain no `:`.
 - A validation-only `cmd_annotate` exit opens no run log.
 - A logger-backed stub invoke leaves one `claude_call_start` and one
-  `claude_call_end` in the annotate run log.
+  `claude_call_end` in the annotate run log. The start row carries
+  `prompt_sha256` for the rendered prompt and does not carry the prompt
+  text.
 
 In every case the annotate report, seed, batch summary and command exit
 code match a run without receipts, and the existing annotate tests stay
