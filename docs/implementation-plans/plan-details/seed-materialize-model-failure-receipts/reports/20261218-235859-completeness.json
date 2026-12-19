@@ -1,0 +1,105 @@
+{
+  "version": 4,
+  "plan_slug": "seed-materialize-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-seed-materialize-model-failure-receipts.md",
+  "created_at": "2026-12-18T23:58:59Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "5a520cd81e5e430a5c76a1a0b6c1422a500247b4e9f99166d62005b9fe15e420",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "04a7e70be8d7a8ccc583a79d071d9aa05d0c952bdfd0a0f0e6258c8c1f725da8",
+    "DATA_CONTRACT.md": "369bc96dafd772c55d82774e5748c7c6e3bf201a08abc426d03ee361f69d2a48",
+    "RUNBOOK.md": "0120287f940b460a7ab2439fa2f31361308641f953dd6715681e821eb6abe078",
+    "docs/OPERATIONS.md": "b0fe0ae3d12bf6c4bfa4f32000809f82ad6e2a2bee076ed76f4783f0ab44a527",
+    "plan_tool/roadmap.py": "448caa8458e417073bcff509a7d80272d3b824c70d411cb46dd001857b5a5d28",
+    "tests/cli/test_roadmap_cmd.py": "8cdc25700ddb4629e9a7087fd38e74e8ff33942f79f280f8015cc1b8d522b5f8",
+    "tests/test_roadmap.py": "61e9f117ca6ca2ea1baa27d1553914c72ac7d6d748330fa8c7622565dfdc0fda"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/01-plan-tool-roadmap-py-materialize-plan.md": "796568bbe19d86a1ae59a642e0df3ca10db6dcc6ee68be7d3812384771a5118b",
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/02-deterministic-receipt-coverage-tests.md": "4dbe637eb47c2733848ccb0b85c504c8e3a50427347554357a73045711cc9f3a",
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/03-one-cli-wiring-test-tests-cli-test.md": "38af199fbaa777b9deebc86ef7e8a24d65d7e3a2af11e151ac088e849a34496c",
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md": "a6adc6750aeb3a09b8d6c7f751606308535c7c0de27988a2928843037ebaaaf0"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Seed Materialize Model Failure Receipts\n\n`seed-materialize-model-failure-receipts` \u00b7 generated 2026-12-18T23:58:58Z \u00b7 mode: iterate \u00b7 round 1 \u00b7 loop stopped: converged after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `5a520cd81e5e430a5c76a1a0b6c1422a500247b4e9f99166d62005b9fe15e420`\n- **Detail bundle digest:** `f6e3e7ec480f619ab59e972fd38b71bf9a4517cba113ff1c919bfe7df519bd9c`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 4 (first audit)\n- **Detail-bundle size:** 0 bytes (first audit)\n- **Keystone fan-out:** 0.33\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- No gaps left to close \u2014 `plan-tool detail seed-materialize-model-failure-receipts` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Seed Materialize Model Failure Receipts\n\n### Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `5a520cd81e5e430a5c76a1a0b6c1422a500247b4e9f99166d62005b9fe15e420`\n- **Detail bundle digest:** `f6e3e7ec480f619ab59e972fd38b71bf9a4517cba113ff1c919bfe7df519bd9c`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 4 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- The finding(s) above are advisory and hold back no stage \u2014 `plan-tool detail seed-materialize-model-failure-receipts` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n",
+  "recommendations": [],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "advisory-only",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "5a520cd81e5e430a5c76a1a0b6c1422a500247b4e9f99166d62005b9fe15e420",
+      "detail_bundle_digest": "f6e3e7ec480f619ab59e972fd38b71bf9a4517cba113ff1c919bfe7df519bd9c",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/01-plan-tool-roadmap-py-materialize-plan.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/02-deterministic-receipt-coverage-tests.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/03-one-cli-wiring-test-tests-cli-test.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "cebbf382b4d8fd5cfc103608f6903fc64b636cebba75d3aaf94a205e394d6fb3",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 4,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.3333333333333333,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
