@@ -114,6 +114,7 @@ steps:
   depends_on_notes:
     2: Doc text must describe the bullet reason table and identity rule implemented
       in launcher.
+  detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/04-update-producer-documentation-so-rollup.md
   description: 'Update producer documentation so `--rollup --deep` per-bullet calls
     are covered by the verify-all producer without rewriting the shipped rollup contract:
     in `DATA_CONTRACT.md` keep the rollup `run_all_done_steps` reason triple (`invoke`,
