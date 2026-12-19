@@ -1,0 +1,16 @@
+{
+  "plan_slug": "verify-all-deep-model-failure-receipts",
+  "grounded_at": "2026-12-19T22:22:07Z",
+  "plan_fingerprint": "747ddee56d0b24725c77ff4f5ec13b5fc823590f7c04dad05a87c98c770e747d",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "f84b6270e1e03a84f8e6efb2ae4b790903fc3a4fe428e8a1cbe3725c7c236b6a",
+    "DATA_CONTRACT.md": "9da228c8d5f955954e3359789726e480581f497dda887b283f1ddd6b01053de7",
+    "RUNBOOK.md": "f0c99253ca906bc90a399c79665e0498cde2cc379f0e1946c1bed125ccffc307",
+    "docs/OPERATIONS.md": "c6a9cab01391ae3441a0902803114ac68ba3fc95bc9e3ee34753f3248d2670ae",
+    "plan_tool/launcher.py": "26eab7c9365b6188e1f646ec696c90b79ee8f00b8dbacd226a3e6e44db28a86d",
+    "tests/cli/test_review_cmds.py": "485a5d81fb1c370381bd978225b971136b260ea56889f567e77137bbf1ef32dd",
+    "tests/test_launcher.py": "15affa8a2bd44a6245dd7b50f0a4548605c81064309ccffb749fb8c66638d190"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}

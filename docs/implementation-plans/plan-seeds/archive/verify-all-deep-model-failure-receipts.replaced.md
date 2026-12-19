@@ -1,3 +1,6 @@
+> **Replaced**: this file has been superseded by `docs/implementation-plans/2-verify-all-deep-model-failure-receipts.md`.
+> Preserved here for history; do not edit.
+
 # Seed: model-failure receipts for verify-all `--deep` bullet calls
 
 Source: `BUG_BACKLOG.md` — "Model-backed commands do not share one complete
