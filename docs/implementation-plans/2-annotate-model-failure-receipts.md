@@ -48,13 +48,17 @@ steps:
     sink. A stdout-only stub or a raised invoker never reaches `claude_invoke`,
     so classify writes that one `claude_call_end` from `_annotate_invocation_parts`
     (rc 0 for a stub reply, rc 1 and empty stdout when the invoker raises) and
-    never writes a second end for a production call. Classify failures as `invoke`
-    (non-zero rc, including 127), `parse` (exit 0 or stdout-only stub and
-    `_parse_annotation_result` raises `AnnotateError`), or `invoker-raised`
-    (invoker raises; re-raise unchanged after the receipt), always with
-    `attempt=1`. Write the sidecar through `store_model_response_sidecar` with
-    `producer_slug="_annotate"` and identity `{run_id}-{phase}-attempt1`, then
-    `run_logger.model_failure_receipt`, then surface `AnnotateError` as today.
+    never writes a second end for a production call. Branch on the invocation
+    result before any parse: a non-zero rc, including 127, records `invoke` and
+    skips `_parse_annotation_result`; only exit 0 or a stdout-only stub reaches
+    parse, and an unparseable reply then records `parse`. A raised invoker
+    records `invoker-raised` and re-raises unchanged after the receipt. Every
+    receipt uses `attempt=1`. JSONL keeps the human-readable `phase`. The sidecar
+    identity uses a filename-safe stem of that phase: replace each run of
+    characters outside `[A-Za-z0-9._-]` with a single `-`, then strip leading
+    and trailing `-`. Write the sidecar through `store_model_response_sidecar`
+    with `producer_slug="_annotate"` and identity `{run_id}-{safe_phase}-attempt1`,
+    then `run_logger.model_failure_receipt`, then surface `AnnotateError` as today.
     Order: sidecar, receipt, then raise. Best-effort on sidecar or receipt
     `OSError` (`write-failed` when bytes exist); never change `AnnotateError`
     text, reports, seeds, archive, batch summary, or exit codes. A parseable
@@ -76,13 +80,16 @@ steps:
   description: In `plan_tool/cli/annotate_cmd.py`, open one `RunLogWriter.start` per
     command with `command="annotate"`, fixed slug `annotate`, and argv/flags (matching
     `lessons_cmd` / `lessons-consolidate`), covering single-source and batch runs.
-    Wrap the batch loop in `try` / `finally` so `run_end` always runs with the same
-    rc the handler returns today. Pass the logger and phase (`annotate` for one source,
-    `annotate:<source-key>` per batch row, using the Architecture `source-key`
-    rule) into `classify_plan_implementation`; do
-    not open a logger on paths that never call classify. Preserve batch continue-on-error,
-    stderr messages, artifact writes, `--archive` moves, and exit codes. No change
-    to `annotate_render` or archive destructive moves.
+    Start that writer only after the current validation exits have passed
+    (`--iterate`, expansion errors, no matched plans, `--report`/`--seed` with
+    more than one source, and duplicate-output checks) and at least one source
+    will reach `classify_plan_implementation`. Those validation-only exits open
+    no run log. Wrap the batch loop in `try` / `finally` so `run_end` always runs
+    with the same rc the handler returns today. Pass the logger and phase
+    (`annotate` for one source, `annotate:<source-key>` per batch row, using the
+    Architecture `source-key` rule) into `classify_plan_implementation`. Preserve
+    batch continue-on-error, stderr messages, artifact writes, `--archive` moves,
+    and exit codes. No change to `annotate_render` or archive destructive moves.
 - id: 4
   intent: Lock the annotate receipt contract without a live backend.
   files:
@@ -97,6 +104,7 @@ steps:
     existing classify fixtures: non-zero rc yields `invoke` with correct bytes/digest
     and no reply text in JSONL; empty stdout invoke is `no-response`; exit-0 unparseable
     yields `parse` with `written` sidecar under `.plan-tool/parse-failures/_annotate/`;
+    a non-zero rc with unparseable stdout yields `invoke` and does not parse;
     whitespace-only unparseable retains bytes; raised invoker yields `invoker-raised`
     with `no-response` and the exception still propagates; success emits no receipt;
     monkeypatched `model_response_sidecar.durable_write_bytes` `OSError` yields `write-failed`
@@ -120,7 +128,8 @@ steps:
     and asserts a `model_failure_receipt` plus paired `claude_call_start` /
     `claude_call_end` rows with no rejected reply text in the log. Add a batch
     case proving two sources that share a basename get distinct
-    `annotate:<source-key>` phases and sidecar identities in one run. In
+    `annotate:<source-key>` phases and filename-safe sidecar identities in one
+    run, with the Architecture replacement rule applied to `source-key`. In
     `tests/test_run_log_call_coverage.py`, move `annotate.py:classify_plan_implementation`
     from `DEFERRED_SITES` into `LOGGED_SITES` because the CLI path now binds a sink
     around the invoke inside classify when a logger is present.
@@ -142,10 +151,12 @@ steps:
     4: Backlog closure assumes receipt tests and CLI wiring pass.
   description: 'Document the annotate producer in `DATA_CONTRACT.md` (`ModelFailureReceipt`:
     phase `annotate` or `annotate:<source-key>`, reasons `invoke` / `parse` / `invoker-raised`,
-    `attempt=1`, sidecar under `.plan-tool/parse-failures/_annotate/`, receipt only
-    with a run logger), `docs/OPERATIONS.md` (add annotate to the `model_failure_receipt`
-    producer list and remove the sentence that annotate opens no run log), and `RUNBOOK.md`
-    (how to read annotate receipts and sidecars, in the same shape as other producers).
+    `attempt=1`, sidecar under `.plan-tool/parse-failures/_annotate/` named from
+    the filename-safe phase stem, receipt only with a run logger, and no run log
+    on validation-only exits), `docs/OPERATIONS.md` (add annotate to the
+    `model_failure_receipt` producer list and remove the sentence that annotate
+    opens no run log), and `RUNBOOK.md` (how to read annotate receipts and
+    sidecars, in the same shape as other producers).
     Add `changelog.d/annotate-model-failure-receipts.md`. Update `BUG_BACKLOG.md`
     entry "Model-backed commands do not share one complete terminal failure receipt":
     dated shipped-slice line for annotate; narrow `Files`, `Symptom`, and `Remaining
@@ -192,11 +203,14 @@ explicit, from the closed four-value contract. A failed call with no output
 is `no-response` and writes no sidecar. Whitespace is a real rejected
 response. The receipt is delivered, not verified.
 
-- **Open one command run log.** `cmd_annotate` starts one `RunLogWriter`
-  with command `annotate` and a fixed slug `annotate`, matching
-  `lessons-consolidate`'s fixed-slug pattern. One log covers a single source
-  and a batch. Direct `classify_plan_implementation` calls with no logger
-  write neither a sidecar nor a receipt.
+- **Open one command run log.** After `cmd_annotate`'s current validation
+  exits have passed and at least one source will be classified, it starts
+  one `RunLogWriter` with command `annotate` and a fixed slug `annotate`,
+  matching `lessons-consolidate`'s fixed-slug pattern. Validation-only exits
+  (`--iterate`, expansion errors, no matched plans, `--report`/`--seed` with
+  more than one source, duplicate-output checks) open no run log. One log
+  covers a single source and a batch. Direct `classify_plan_implementation`
+  calls with no logger write neither a sidecar nor a receipt.
 - **Reuse the shared owners unchanged.** Emission uses
   `model_response_sidecar.store_model_response_sidecar` and
   `RunLogWriter.model_failure_receipt`. Annotate does not import
@@ -211,13 +225,18 @@ response. The receipt is delivered, not verified.
   | `invoker-raised` | the invoker raises; the exception is re-raised unchanged after the receipt | none, so `no-response` |
 
   A parseable reply emits no receipt. Annotate has no retry, so `attempt` is
-  1. Phase is `annotate` for a single source. A batch uses
-  `annotate:<source-key>` so two sources in one log stay distinguishable.
-  `source-key` is the source path relative to the repo root when the source
-  sits inside it, otherwise the resolved path, with every character outside
-  `[A-Za-z0-9._-]` replaced so `{run_id}-{phase}-attempt1` stays one sidecar
-  filename. Two sources that share a basename therefore keep distinct phases
-  and sidecar identities.
+  1. Classification branches on the invocation result before parse: a
+  non-zero rc records `invoke` and skips `_parse_annotation_result`; only
+  exit 0 or a stdout-only stub is parsed. Phase is `annotate` for a single
+  source. A batch uses `annotate:<source-key>` so two sources in one log
+  stay distinguishable. `source-key` is the source path relative to the repo
+  root when the source sits inside it, otherwise the resolved path, with
+  each run of characters outside `[A-Za-z0-9._-]` replaced by a single `-`
+  and leading or trailing `-` stripped. JSONL keeps that human-readable
+  `phase`. The sidecar identity uses the same replacement on the full phase,
+  so `{run_id}-{safe_phase}-attempt1` stays one filename and a batch `:`
+  never lands in the leaf name. Two sources that share a basename therefore
+  keep distinct phases and sidecar identities.
   The sidecar lives under `.plan-tool/parse-failures/_annotate/`. An empty
   reply records `no-response`. A whitespace-only reply is retained.
 - **Keep the test seam.** Existing tests that pass a stdout-only invoker
@@ -327,7 +346,8 @@ annotate path that has a run logger:
 
 - A non-zero backend exit yields `invoke` with the correct byte count and
   digest when stdout is non-empty, and `no-response` when it is empty; the
-  JSONL holds no reply text.
+  JSONL holds no reply text. A non-zero exit with unparseable stdout is
+  still `invoke` and is not parsed.
 - An exit-0 unparseable reply yields `parse` with a `written` sidecar.
 - A whitespace-only unparseable reply retains the whitespace bytes.
 - A raised invoker yields `invoker-raised` with `no-response`, and the
@@ -337,7 +357,9 @@ annotate path that has a run logger:
   digest kept, and the CLI result still matches a run without receipts.
 - No logger means no sidecar and no receipt.
 - A batch of two sources records a distinguishable phase per source,
-  including two sources that share a basename.
+  including two sources that share a basename. Sidecar leaf names use the
+  filename-safe phase stem and contain no `:`.
+- A validation-only `cmd_annotate` exit opens no run log.
 - A logger-backed stub invoke leaves one `claude_call_start` and one
   `claude_call_end` in the annotate run log.
 
@@ -356,13 +378,15 @@ and the docs producer entries.
 - Each captured rejection on `plan-tool annotate` emits exactly one
   receipt with the reason from the table, and a `sidecar_path` only when
   the disposition is `written`.
-- A non-zero backend exit is `invoke`, not `parse`. An unparseable exit-0
-  reply is `parse`. A raised invoker is `invoker-raised`.
+- A non-zero backend exit is `invoke`, not `parse`, and is classified
+  before any parse attempt. An unparseable exit-0 reply is `parse`. A
+  raised invoker is `invoker-raised`.
 - Annotate report, seed, archive move, batch summary and exit code do not
   change, including when the sidecar write fails.
 - The run-log JSONL holds no rejected reply text.
 - A batch of two sources that share a basename records distinct phases and
-  sidecar identities.
+  sidecar identities. Sidecar leaf names stay filename-safe.
+- Validation-only `cmd_annotate` exits open no run log.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the
   annotate producer and no longer say that `annotate` opens no run log;
   a `changelog.d` fragment names the change.
