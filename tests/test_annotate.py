@@ -18,6 +18,7 @@ from plan_tool.annotate import (
     AnnotationStatus,
     PlanAnnotation,
     _load_step_specs,
+    _annotate_invocation_parts,
     classify_plan_implementation,
     render_annotate_prompt,
 )
@@ -76,6 +77,45 @@ def _write_plan_file(
 
 
 # --- core return shape ------------------------------------------------------
+
+
+def test_annotate_invocation_parts_str_implies_exit_zero() -> None:
+    assert _annotate_invocation_parts("body") == (0, "body")
+
+
+def test_annotate_invocation_parts_unpacks_rc_stdout_tuple() -> None:
+    assert _annotate_invocation_parts((42, "body")) == (42, "body")
+
+
+def test_classify_stdout_only_invoker_stub_classifies_unchanged(
+    tmp_path: Path,
+) -> None:
+    """Stdout-only invoker stubs still classify as at HEAD (_annotate_invocation_parts maps str → rc 0)."""
+    _write_grounding_files(tmp_path, "src/a.py", "src/b.py", "src/c.py")
+    (tmp_path / "src" / "a.py").write_text(
+        "def implemented():\n    return None\n", encoding="utf-8"
+    )
+    src = _write_notes(
+        tmp_path,
+        "notes.md",
+        "# Overview\n\nDo a thing in `src/a.py`, `src/b.py`, and `src/c.py`.\n",
+    )
+    response = _canned(
+        [
+            {"heading": "Overview", "status": "IMPLEMENTED",
+             "evidence": "done", "code_refs": ["src/a.py:implemented"]},
+            {"heading": "Risks", "status": "NOT-IMPLEMENTED",
+             "evidence": "absent", "code_refs": []},
+        ]
+    )
+    result = classify_plan_implementation(
+        src, repo_root=tmp_path, invoker=_stub(response)
+    )
+    assert [s.heading for s in result.sections] == ["Overview", "Risks"]
+    assert [s.status for s in result.sections] == [
+        AnnotationStatus.IMPLEMENTED,
+        AnnotationStatus.NOT_IMPLEMENTED,
+    ]
 
 
 def test_classify_returns_sections_from_stubbed_invoker(tmp_path: Path) -> None:

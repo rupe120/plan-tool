@@ -53,7 +53,21 @@ from plan_tool.scope_fence import (
 from plan_tool.shell import claude_invoke
 
 
-AnnotateInvoker = Callable[[str], str]
+AnnotateInvokerResult = str | tuple[int, str]
+AnnotateInvoker = Callable[[str], AnnotateInvokerResult]
+
+
+def _annotate_invocation_parts(result: AnnotateInvokerResult) -> tuple[int, str]:
+    """Normalize an annotate invoker return; stdout-only stubs imply exit 0."""
+    if isinstance(result, str):
+        return 0, result
+    if isinstance(result, tuple):
+        exit_code, stdout = result
+        return exit_code, stdout
+    raise TypeError(
+        "annotate invoker must return str or tuple[int, str], "
+        f"got {type(result).__name__}"
+    )
 
 # Per-file byte bound for code/spec injected into the annotate prompt.
 # This surface owns its cap even though other prompts use the same effective
@@ -805,7 +819,7 @@ def classify_plan_implementation(
         _format_step_specs_block(step_specs),
         _format_grounded_block(grounding.files),
     )
-    raw = invoker(prompt)
+    _exit_code, raw = _annotate_invocation_parts(invoker(prompt))
     low_grounding = _has_incomplete_grounding(grounding)
     parsed_sections, guardrail_bodies = _parse_annotation_result(
         raw, repo_root=grounding.repo_root

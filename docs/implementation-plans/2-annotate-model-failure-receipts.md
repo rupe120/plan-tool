@@ -23,7 +23,7 @@ steps:
   complexity: low
   change_type: refactor
   detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/01-annotate-invocation-parts-plan-tool.md
-  status: current
+  status: done
   description: Add `_annotate_invocation_parts` in `plan_tool/annotate.py`, mirroring
     `review.py:_plan_audit_invocation_parts`, so a stdout-only stub maps to exit 0
     and a production `(rc, stdout)` tuple can land next without rewriting callers.
@@ -45,6 +45,7 @@ steps:
     1: Supplies `_annotate_invocation_parts` so stubs stay exit-0 while production
       can return non-zero rc.
   detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/02-plan-tool-annotate-py-make-shell.md
+  status: current
   description: 'In `plan_tool/annotate.py`, make `shell_annotate_invoker` return `(rc,
     stdout)` from `claude_invoke`, and extend `classify_plan_implementation` with
     optional `run_logger` and `phase` (default `annotate`). When a logger is attached,
@@ -53,26 +54,24 @@ steps:
     A spawned production `claude_invoke` writes the paired `claude_call_end` through
     that sink. Any logged invoke that does not produce a shell `claude_call_end` —
     a stdout-only stub, a raised invoker, or the missing binary path that returns
-    `(127, "")` with no subprocess, or an explicit `(rc, stdout)` tuple stub —
-    gets exactly one synthetic `claude_call_end` from classify after
-    `_annotate_invocation_parts` normalizes the result, via
-    `launcher._emit_claude_call_end`. Synthesize when `invoker is not
-    shell_annotate_invoker`, or when the real shell wrapper returned
-    `exit_code == 127`. The helper only maps `str | tuple[int, str]` to
-    `(exit_code, stdout)` and does not emit logging.
-    Classify never writes a second end for a call the sink already closed.
-    Parse stdout with `_parse_annotation_result` as
-    today, so a parseable reply still succeeds even when normalized rc is non-zero,
-    and `AnnotateError` text stays the text HEAD would have printed for that stdout.
-    After a parse failure, a normalized non-zero rc, including 127, records `invoke`;
-    exit 0 or a stdout-only stub records `parse`. A raised invoker records `invoker-raised`
-    and re-raises unchanged after the receipt. Every receipt uses `attempt=1`. JSONL
-    keeps the human-readable `phase`. The sidecar identity uses a filename-safe stem
-    of that phase: replace each run of characters outside `[A-Za-z0-9._-]` with a
-    single `-`, then strip leading and trailing `-`. If that stem is empty, use `annotate`.
-    Write the sidecar through `store_model_response_sidecar` with `producer_slug="_annotate"`
-    and identity `{run_id}-{safe_phase}-attempt1`, then `run_logger.model_failure_receipt`,
-    then surface `AnnotateError` as today. Order: sidecar, receipt, then raise. Best-effort
+    `(127, "")` with no subprocess, or an explicit `(rc, stdout)` tuple stub — gets
+    exactly one synthetic `claude_call_end` from classify after `_annotate_invocation_parts`
+    normalizes the result, via `launcher._emit_claude_call_end`. Synthesize when `invoker
+    is not shell_annotate_invoker`, or when the real shell wrapper returned `exit_code
+    == 127`. The helper only maps `str | tuple[int, str]` to `(exit_code, stdout)`
+    and does not emit logging. Classify never writes a second end for a call the sink
+    already closed. Parse stdout with `_parse_annotation_result` as today, so a parseable
+    reply still succeeds even when normalized rc is non-zero, and `AnnotateError`
+    text stays the text HEAD would have printed for that stdout. After a parse failure,
+    a normalized non-zero rc, including 127, records `invoke`; exit 0 or a stdout-only
+    stub records `parse`. A raised invoker records `invoker-raised` and re-raises
+    unchanged after the receipt. Every receipt uses `attempt=1`. JSONL keeps the human-readable
+    `phase`. The sidecar identity uses a filename-safe stem of that phase: replace
+    each run of characters outside `[A-Za-z0-9._-]` with a single `-`, then strip
+    leading and trailing `-`. If that stem is empty, use `annotate`. Write the sidecar
+    through `store_model_response_sidecar` with `producer_slug="_annotate"` and identity
+    `{run_id}-{safe_phase}-attempt1`, then `run_logger.model_failure_receipt`, then
+    surface `AnnotateError` as today. Order: sidecar, receipt, then raise. Best-effort
     on sidecar or receipt `OSError` (`write-failed` when bytes exist); never change
     `AnnotateError` text, reports, seeds, archive, batch summary, or exit codes. A
     parseable reply and `run_logger=None` emit no sidecar and no receipt. The CLI
@@ -180,15 +179,14 @@ steps:
     filename-safe phase stem, receipt only with a run logger, and no run log on validation-only
     exits), `docs/OPERATIONS.md` (add annotate to the `model_failure_receipt` producer
     list and remove the sentence that annotate opens no run log), `DATA_CONTRACT.md`
-    `run_end` prose that still lists `annotate` among commands that never open a
-    `RunLogWriter` or never record a backend call, and `RUNBOOK.md`
-    (how to read annotate receipts and sidecars, in the same shape as other producers).
-    Add `changelog.d/annotate-model-failure-receipts.md`. Update `BUG_BACKLOG.md`
-    entry "Model-backed commands do not share one complete terminal failure receipt":
-    dated shipped-slice line for annotate; narrow `Files`, `Symptom`, and `Remaining
-    slices` to the open reconcile calls and uncovered completeness paths; update `Route`
-    readiness so annotate is not counted among remaining producers; keep `Remaining
-    follow-ups`, `Not this effort`, `Approach`, and `Seed` intact.'
+    `run_end` prose that still lists `annotate` among commands that never open a `RunLogWriter`
+    or never record a backend call, and `RUNBOOK.md` (how to read annotate receipts
+    and sidecars, in the same shape as other producers). Add `changelog.d/annotate-model-failure-receipts.md`.
+    Update `BUG_BACKLOG.md` entry "Model-backed commands do not share one complete
+    terminal failure receipt": dated shipped-slice line for annotate; narrow `Files`,
+    `Symptom`, and `Remaining slices` to the open reconcile calls and uncovered completeness
+    paths; update `Route` readiness so annotate is not counted among remaining producers;
+    keep `Remaining follow-ups`, `Not this effort`, `Approach`, and `Seed` intact.'
 ---
 # Annotate Model Failure Receipts
 
