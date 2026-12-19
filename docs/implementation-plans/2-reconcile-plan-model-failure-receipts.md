@@ -61,7 +61,9 @@ steps:
     recommendations, or exceptions. JSONL must
     never contain reply text. Unit proof lives in `tests/test_review.py`: stubbed
     `review_plan_full` with a logger covers `invoke`, `empty`, `invoker-raised`, a
-    non-empty success with no receipt, `run_logger=None` writing nothing, JSONL
+    non-empty success with no receipt, `run_logger=None` writing nothing, a
+    parametrized silent skip when the logger is missing `repo_root`, `slug`, or
+    `run_id`, JSONL
     holding no reply text, sidecar storage completing before `model_failure_receipt`,
     and receipt-write `OSError` leaving the review result unchanged. CLI proof stays in step 4. Destructive operations: the sidecar helper only creates
     new uniquely named files under `.plan-tool/parse-failures/`; no deletes, overwrites,
@@ -91,7 +93,8 @@ steps:
     best-effort ordering and `OSError` handling from step 2. Unit proof lives in
     `tests/test_review.py`: stubbed lessons extraction with a logger covers `invoke`,
     `parse`, `invoker-raised` with the review still succeeding, a parseable reply
-    with no receipt, `run_logger=None` writing nothing, sidecar-before-receipt
+    with no receipt, `run_logger=None` writing nothing, a parametrized silent skip
+    when the logger is missing `repo_root`, `slug`, or `run_id`, sidecar-before-receipt
     ordering, and receipt-write `OSError` leaving the review result unchanged. CLI proof stays in step 4.
     Destructive operations:
     sidecar writes remain create-only; lesson `append_lessons` file updates are unchanged
@@ -122,8 +125,9 @@ steps:
     receipts; assert receipt-write `OSError` warns and leaves those same outcomes
     unchanged; assert sidecar storage completes before `model_failure_receipt` on
     both reply owners; assert the JSONL never contains rejected reply text. Add cases that
-    `--dry-run` creates no run log, saved-review reuse never calls the model path,
-    and `review_plan_full(..., run_logger=None)` writes no sidecar. Reuse patterns
+    `--dry-run` creates no run log and saved-review reuse never calls the model path.
+    Direct `review_plan_full(..., run_logger=None)` and partial-identity silence stay
+    in steps 2 and 3. Reuse patterns
     from `tests/test_launcher.py` and annotate receipt CLI tests for reading `.plan-tool/runs/<slug>/*.jsonl`.'
 - id: 5
   intent: Record the shipped reconcile-plan producer and trim the bug backlog to the
@@ -391,7 +395,7 @@ owners. `tests/cli/test_review_cmds.py` proves the same outcomes on the
 - Sidecar storage completes before `model_failure_receipt` on both reply
   owners.
 - No logger, or a logger missing `repo_root`, `slug`, or `run_id`, means
-  no sidecar and no receipt.
+  no sidecar and no receipt. Steps 2 and 3 own that unit proof.
 - `--dry-run` and saved-review reuse emit no receipt.
 
 In every case the report, saved review, walk eligibility, lessons append
