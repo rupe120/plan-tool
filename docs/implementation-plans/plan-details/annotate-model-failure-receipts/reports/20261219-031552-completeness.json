@@ -1,0 +1,162 @@
+{
+  "version": 4,
+  "plan_slug": "annotate-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-annotate-model-failure-receipts.md",
+  "created_at": "2026-12-19T03:15:52Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "2ab98c53788337a699bdc3548b5c1b7e7aec36a20f25ec0845c3282f4c5a3340",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cc607c776cbb3769bf7ca6b82939b036eeca67fc5e88410d6b878ca6c0b3c50c",
+    "DATA_CONTRACT.md": "35cf64f3e05fe00a7ccb0d14142b56091050268f0f0b96ea1f1549846c820bea",
+    "RUNBOOK.md": "de08cfc2938f2a4105878b0bd9bf71a0db56cc6f6e568a91a74f5324d5e3dec9",
+    "docs/OPERATIONS.md": "32a825262d483e2dd11d2985fa6f17dea86e69deac803c169ecc923247684f4c",
+    "plan_tool/annotate.py": "c16f53cfad7984660c89f493985cb2117a3aa6b59d620013531a05c601b15eae",
+    "plan_tool/cli/annotate_cmd.py": "3d19ea14a6ba8889c71078e1ac94617232ec17ec4f3eddb7b81b1c33c301238a",
+    "tests/cli/test_annotate_cmd.py": "a3fe7b3c6fa2861aa8fde39cf4d191a494931ca8ff86ccac8b41398e26e71f9a",
+    "tests/test_annotate.py": "7a651f0893c0ab3ee8821bff15cc6659e08ed9c3853efbc17beed6744cb68ec3",
+    "tests/test_run_log_call_coverage.py": "4a74ed96211b85ad77a454b95504740c810fdbf05713d3052fc1bc0e04ee6057"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/01-annotate-invocation-parts-plan-tool.md": "18531927b8ad640ea1b07da19011f4134dbd56903d121c6e48546a3a91a57f8b",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/02-plan-tool-annotate-py-make-shell.md": "e8b805de9c03536fb478d4c98ccd85906ef4b5b5766604418bc363dc82311a14",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/03-plan-tool-cli-annotate-cmd-py-open-one.md": "e9ad2a4e6344a63dd432a7786c679a01895742584bafbb091a1a5d942e608163",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/04-deterministic-receipt-coverage-tests.md": "54da4a1fefc0799996517ead07dae6b3dd0a29a0e067b4d25cd895e817bb8c23",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/05-one-cli-wiring-test-tests-cli-test.md": "e49b0df9e5f49299ca2672dbad1df368e205c117915cdfa76b49e224e932e384",
+    "docs/implementation-plans/plan-details/annotate-model-failure-receipts/06-document-annotate-producer-data.md": "cee1a16d2c115f781d561a2c1f39f282fc02031a20093f0974daaa14df2f8166"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Annotate Model Failure Receipts\n\n`annotate-model-failure-receipts` \u00b7 generated 2026-12-19T03:15:52Z \u00b7 mode: audit-only \u00b7 round 8\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `e47332d1810056f470f663bc8a31e43a9a828f24a65ed0f7fb1fced67f9570ff`\n- **Detail bundle digest:** `553a899f573187a70305b8382ec4f8ebc3d74c0f5161d29d6619d2a448fbd2d1`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 6 (+0 vs. first audit)\n- **Detail-bundle size:** 89576 bytes (+89576 vs. first audit)\n- **Keystone fan-out:** 0.20\n- **Satellite ratio:** 0.17\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[claude-call-end-stub-invoker]` [confidence: limited]: Step 2\u2019s frontmatter `description` in `docs/implementation-plans/2-annotate-model-failure-receipts.md` still says a logged invoke that does not get a shell `claude_call_end` \u201cgets exactly one end from `_annotate_invocation_parts`\u201d with the rc rules for stubs, raises, and `(127, \"\")`, but step 1 limits `_annotate_invocation_parts` to normalizing `str | tuple[int, str]` into `(exit_code, stdout)` and step 2 detail (`02-plan-tool-annotate-py-make-shell.md` \u00a7 Invoke logging) requires a synthetic `claude_call_end` via `launcher._emit_claude_call_end` when `bind_shell_sink` does not close (stdout-only `invoker=` stubs, tuple stubs, missing-binary `127`, raised invoker). Architecture \u00a7 \u201cKeep the test seam\u201d, Testing, and step 5 case 1 still require paired `claude_call_start` / `claude_call_end` on the real `cmd_annotate` stub path; following the yaml text could omit synthetic ends or put logging inside the normalization helper. Sites: plan frontmatter step 2 `description`, detail step 2 \u00a7 Invoke logging, plan Architecture \u00a7 \u201cKeep the test seam\u201d, plan Testing (logger-backed stub invoke), detail step 5 case 1.\n  - Fix: Reconcile step 2\u2019s plan-level `description` with the detail contract: keep rc/read normalization in `_annotate_invocation_parts`, and name synthetic `claude_call_end` emission (launcher helper when the sink does not close) as the separate step that satisfies the stub and CLI test pairing rules.\n- MEDIUM `[invoke-reason-normalized-exit-code]` [confidence: limited]: Plan Architecture\u2019s captured-outcomes table limits `invoke` to \u201cproduction rc\u201d, while acceptance criteria and tests treat any normalized non-zero exit as `invoke` after parse failure:\n\n  ```\n    | `invoke` | production rc is non-zero, including 127, and `_parse_annotation_result` raises `AnnotateError` | stdout, if any |\n  ```\n\n  (Artitecture \u2014 Captured outcomes, `docs/implementation-plans/2-annotate-model-failure-receipts.md`)\n\n  Acceptance criteria state: \u201cAfter parse failure, a non-zero backend exit is `invoke`, not `parse`.\u201d Step 2 detail (`02-plan-tool-annotate-py-make-shell.md`, Receipt emission) uses `exit_code != 0` (including `127`); step 4 requires tuple-stub invoke cases (`test_nonzero_unparseable_emits_invoke_receipt_without_reply_text_in_jsonl`); step 6 docs already say \u201cnon-zero rc before successful parse\u201d. A reader who implements from the Architecture table alone could reserve `invoke` for `shell_annotate_invoker` / `claude_invoke` only and mis-label explicit `(rc, stdout)` test stubs as `parse`. Sites: plan Architecture captured-outcomes table, Acceptance criteria, detail step 2, detail step 4, detail step 6 `reason` bullet.\n  - Fix: Align the Architecture `invoke` row and any producer doc text taken from it with acceptance and step 2: after parse failure, `invoke` when normalized `exit_code != 0` (including `127` and tuple stubs), not only \u201cproduction\u201d shell rc.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-1a19d513]` [confidence: limited]: The plan's `## Acceptance criteria` names `cmd_annotate`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step3-granularity-split-5aa81f74]` [confidence: limited]: Step 3 \"In `plan_tool/cli/annotate_cmd.py`, open one `RunLogWriter.start` per command with `command=\"annotate\"`, fixed slug `annotate`, and argv/flags (matching `lessons_cmd` / `lessons-consolidate`), covering single-source and batch runs. Start that writer only after the current cmd-level validation exits have passed (`--iterate`, expansion errors, no matched plans, `--report`/`--seed` with more than one source, and duplicate-output checks) and the source list is non-empty. Those validation-only exits open no run log. Per-source guards inside `_annotate_one` that run before classify, such as a default seed collision, still sit inside an opened log. Wrap the batch loop in `try` / `finally` so `run_end` always runs with the same rc the handler returns today. Pass the logger and phase (`annotate` for one source, `annotate:<source-key>` per batch row, using the Architecture `source-key` rule) into `classify_plan_implementation`. Preserve batch continue-on-error, stderr messages, artifact writes, `--archive` moves, and exit codes. No change to `annotate_render` or archive destructive moves. Add one CLI test in `tests/cli/test_annotate_cmd.py` that a classify path creates `.plan-tool/runs/annotate/*.jsonl`.\" carries refactor verb(s) ['consolidate'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n\n## Suggested next steps\n\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- 1 conceptual gap(s) are listed in the report as advisory (outside the blocking set).\n- `plan-tool completeness-audit annotate-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Annotate Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `e47332d1810056f470f663bc8a31e43a9a828f24a65ed0f7fb1fced67f9570ff`\n- **Detail bundle digest:** `553a899f573187a70305b8382ec4f8ebc3d74c0f5161d29d6619d2a448fbd2d1`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n> **Converged (low-yield):** this audit stopped at 3 pass(es) once only advisory (nit/info) findings remained \u2014 no material (medium+) finding resurfaced. Some listed advisory findings may be residual precision noise the sampler never fully explored.\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `cmd_annotate`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 3 \"In `plan_tool/cli/annotate_cmd.py`, open one `RunLogWriter.start` per command with `command=\"annotate\"`, fixed slug `annotate`, and argv/flags (matching `lessons_cmd` / `lessons-consolidate`), covering single-source and batch runs. Start that writer only after the current cmd-level validation exits have passed (`--iterate`, expansion errors, no matched plans, `--report`/`--seed` with more than one source, and duplicate-output checks) and the source list is non-empty. Those validation-only exits open no run log. Per-source guards inside `_annotate_one` that run before classify, such as a default seed collision, still sit inside an opened log. Wrap the batch loop in `try` / `finally` so `run_end` always runs with the same rc the handler returns today. Pass the logger and phase (`annotate` for one source, `annotate:<source-key>` per batch row, using the Architecture `source-key` rule) into `classify_plan_implementation`. Preserve batch continue-on-error, stderr messages, artifact writes, `--archive` moves, and exit codes. No change to `annotate_render` or archive destructive moves. Add one CLI test in `tests/cli/test_annotate_cmd.py` that a classify path creates `.plan-tool/runs/annotate/*.jsonl`.\" carries refactor verb(s) ['consolidate'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit annotate-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-de7a2140",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2\u2019s frontmatter `description` in `docs/implementation-plans/2-annotate-model-failure-receipts.md` still says a logg",
+      "body": "Step 2\u2019s frontmatter `description` in `docs/implementation-plans/2-annotate-model-failure-receipts.md` still says a logged invoke that does not get a shell `claude_call_end` \u201cgets exactly one end from `_annotate_invocation_parts`\u201d with the rc rules for stubs, raises, and `(127, \"\")`, but step 1 limits `_annotate_invocation_parts` to normalizing `str | tuple[int, str]` into `(exit_code, stdout)` and step 2 detail (`02-plan-tool-annotate-py-make-shell.md` \u00a7 Invoke logging) requires a synthetic `claude_call_end` via `launcher._emit_claude_call_end` when `bind_shell_sink` does not close (stdout-only `invoker=` stubs, tuple stubs, missing-binary `127`, raised invoker). Architecture \u00a7 \u201cKeep the test seam\u201d, Testing, and step 5 case 1 still require paired `claude_call_start` / `claude_call_end` on the real `cmd_annotate` stub path; following the yaml text could omit synthetic ends or put logging inside the normalization helper. Sites: plan frontmatter step 2 `description`, detail step 2 \u00a7 Invoke logging, plan Architecture \u00a7 \u201cKeep the test seam\u201d, plan Testing (logger-backed stub invoke), detail step 5 case 1.",
+      "suggested_action": "Reconcile step 2\u2019s plan-level `description` with the detail contract: keep rc/read normalization in `_annotate_invocation_parts`, and name synthetic `claude_call_end` emission (launcher helper when the sink does not close) as the separate step that satisfies the stub and CLI test pairing rules.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "claude-call-end-stub-invoker",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-f60e4dce",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Plan Architecture\u2019s captured-outcomes table limits `invoke` to \u201cproduction rc\u201d, while acceptance criteria and tests trea",
+      "body": "Plan Architecture\u2019s captured-outcomes table limits `invoke` to \u201cproduction rc\u201d, while acceptance criteria and tests treat any normalized non-zero exit as `invoke` after parse failure:\n\n```\n  | `invoke` | production rc is non-zero, including 127, and `_parse_annotation_result` raises `AnnotateError` | stdout, if any |\n```\n\n(Artitecture \u2014 Captured outcomes, `docs/implementation-plans/2-annotate-model-failure-receipts.md`)\n\nAcceptance criteria state: \u201cAfter parse failure, a non-zero backend exit is `invoke`, not `parse`.\u201d Step 2 detail (`02-plan-tool-annotate-py-make-shell.md`, Receipt emission) uses `exit_code != 0` (including `127`); step 4 requires tuple-stub invoke cases (`test_nonzero_unparseable_emits_invoke_receipt_without_reply_text_in_jsonl`); step 6 docs already say \u201cnon-zero rc before successful parse\u201d. A reader who implements from the Architecture table alone could reserve `invoke` for `shell_annotate_invoker` / `claude_invoke` only and mis-label explicit `(rc, stdout)` test stubs as `parse`. Sites: plan Architecture captured-outcomes table, Acceptance criteria, detail step 2, detail step 4, detail step 6 `reason` bullet.",
+      "suggested_action": "Align the Architecture `invoke` row and any producer doc text taken from it with acceptance and step 2: after parse failure, `invoke` when normalized `exit_code != 0` (including `127` and tuple stubs), not only \u201cproduction\u201d shell rc.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "invoke-reason-normalized-exit-code",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 3,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-low-yield",
+    "conforming_pass_count": 3,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "e47332d1810056f470f663bc8a31e43a9a828f24a65ed0f7fb1fced67f9570ff",
+      "detail_bundle_digest": "553a899f573187a70305b8382ec4f8ebc3d74c0f5161d29d6619d2a448fbd2d1",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/01-annotate-invocation-parts-plan-tool.md",
+          "state": "present",
+          "digest": "18531927b8ad640ea1b07da19011f4134dbd56903d121c6e48546a3a91a57f8b"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/02-plan-tool-annotate-py-make-shell.md",
+          "state": "present",
+          "digest": "e8b805de9c03536fb478d4c98ccd85906ef4b5b5766604418bc363dc82311a14"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/03-plan-tool-cli-annotate-cmd-py-open-one.md",
+          "state": "present",
+          "digest": "e9ad2a4e6344a63dd432a7786c679a01895742584bafbb091a1a5d942e608163"
+        },
+        {
+          "step_id": 4,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/04-deterministic-receipt-coverage-tests.md",
+          "state": "present",
+          "digest": "54da4a1fefc0799996517ead07dae6b3dd0a29a0e067b4d25cd895e817bb8c23"
+        },
+        {
+          "step_id": 5,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/05-one-cli-wiring-test-tests-cli-test.md",
+          "state": "present",
+          "digest": "e49b0df9e5f49299ca2672dbad1df368e205c117915cdfa76b49e224e932e384"
+        },
+        {
+          "step_id": 6,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/annotate-model-failure-receipts/06-document-annotate-producer-data.md",
+          "state": "present",
+          "digest": "cee1a16d2c115f781d561a2c1f39f282fc02031a20093f0974daaa14df2f8166"
+        }
+      ],
+      "source_seed_digest": "495f668536d8fea888795d2307df6172a41ec7128a9610b9a6e092c1350f90cb",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 6,
+    "detail_bundle_bytes": 89576,
+    "keystone_fan_out": 0.2,
+    "satellite_ratio": 0.16666666666666666,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}
