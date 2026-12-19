@@ -6153,6 +6153,26 @@ working straight down the tiers.
 - **Quality:** none — throughput.
 - **Status:** not started.
 
+**#556 — A long batch annotate source path can make the rejected-reply sidecar miss `NAME_MAX`**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `experienced`
+  · Principle `none` — diagnostic retention on an uncommon path length
+- **What:** batch annotate builds sidecar identity from the whole sanitized source path plus a 12-hex digest. A path near 170 characters after sanitizing pushes `{run_id}-annotate-{key}-attempt1.txt` past the 255-byte filename limit. The write then fails, the receipt records `write-failed`, and the rejected reply is not retained. Command outcome stays unchanged.
+- **Effort:** small; cap the stem, keep the digest for uniqueness, add one long-path test.
+- **Risks / fallout:** a truncated stem must stay unique with the digest; JSONL `phase` stays the human-readable unsanitized form.
+- **Dependencies:** none.
+- **Outcome:** a batch annotate failure on a long source path still writes the sidecar when the filesystem would otherwise reject the leaf name.
+- **In scope:** `plan_tool/cli/annotate_cmd.py` (`_annotate_source_key`), `plan_tool/annotate.py` (`_annotate_phase_safe_stem`, `_record_annotate_failure_receipt`), `tests/test_annotate.py`, `tests/cli/test_annotate_cmd.py`.
+- **Out of scope / Non-goals:** changing receipt reasons, JSONL redaction, or other producers' sidecar identity schemes.
+- **Allowed behavior changes:** sidecar leaf names for long batch paths may shorten; receipts still emit.
+- **Allowed reorganization:** none.
+- **Verification:** a 300-character batch source path with an unparseable reply writes a sidecar and records `written`.
+- **Stop / defer:** if a producer-wide filename budget belongs on `store_model_response_sidecar`, file that separately rather than widening this entry.
+- **Origin:** annotate-model-failure-receipts `/code-review` passes 1 and 2, 2026-12-18. The annotate plan specified best-effort `write-failed`, so the length cap stayed out of that slice.
+- **Status:** not started.
+
 ### E. Cosmetic / churn
 
 **#393 — `ROADMAP_FORMAT.md` calls a field "discharges" where the schema keyword is `constraint_ids`**

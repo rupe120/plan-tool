@@ -1072,6 +1072,14 @@ Durable re-open conditions for retired items are recorded in
   already-present detail reads resolved; then pin the choice in both dispatches.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 
+### `annotate` and `lessons-consolidate` record `run_end` success when Ctrl-C interrupts the command
+
+- **Files:** `plan_tool/cli/annotate_cmd.py` (`cmd_annotate`), `plan_tool/cli/lessons_cmd.py` (`cmd_lessons_consolidate`).
+- **Symptom:** both handlers start `rc = 0`, catch only `Exception`, and emit `run_end` from `finally`. `KeyboardInterrupt` and `SystemExit` skip the `except Exception` arm, so the log records `outcome="success"` and `rc=0` while the process is interrupted. `plan-tool run` already records this path as `rc=130` / `interrupted`.
+- **Fix:** catch `KeyboardInterrupt` (and decide `SystemExit`) before `finally`, set a non-zero rc, and pin the `run_end` fields. Keep annotate's reports, seeds, and exit code unchanged.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Origin:** annotate-model-failure-receipts `/code-review` pass 1, 2026-12-18. The annotate plan required matching `lessons_cmd`'s wrapper, so the class stayed out of that slice.
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the
