@@ -140,6 +140,7 @@ steps:
   depends_on_notes:
     3: CLI must open the run log and thread phase/logger before JSONL assertions can
       pass.
+  detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/05-one-cli-wiring-test-tests-cli-test.md
   description: Add one CLI wiring test in `tests/cli/test_annotate_cmd.py` that drives
     `cmd_annotate` with a stub invoker on the real `_annotate_one` path, reads `.plan-tool/runs/annotate/*.jsonl`,
     and asserts a `model_failure_receipt` plus paired `claude_call_start` / `claude_call_end`
