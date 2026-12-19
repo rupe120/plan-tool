@@ -1,0 +1,17 @@
+{
+  "plan_slug": "verify-all-model-failure-receipts",
+  "grounded_at": "2026-12-19T15:26:54Z",
+  "plan_fingerprint": "b6d71388aa37bb176b17e774cb7076b039c66359f44cd32deb1665ec8afa0111",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "669483cc977be348f76efa136c67ddcd660e4079fba75c4f713d1c3ea2c6b17d",
+    "DATA_CONTRACT.md": "13eb46297f1fafc22b15ca4f0bfc98fc2855635d543abd5bb81f48e7e766f3a5",
+    "RUNBOOK.md": "2ab05544f59c2d9facd2d36524bdab37d351a3601139bc261f64f35461af4f56",
+    "docs/OPERATIONS.md": "0ab3a70c52497ca1f8f92dfe562e54fde00a4ce88f6f14ed2a583b0a62b59549",
+    "plan_tool/cli/review_cmd.py": "b8f95756962fff63f3c730b2351eefa5208dfdc927567cd77d1f18cb475e7780",
+    "plan_tool/launcher.py": "1f99993989eb8a3e5faaa61f0b77580784aaa85cf3486a53454c30293655ee1d",
+    "tests/cli/test_review_cmds.py": "7301b633a6d810efa482100b8e284165df0439ef7754ae88b53e2ff8129b4cba",
+    "tests/test_launcher.py": "784b8dbd97680dac1d5b1b7e4fb40871ab3333bd543fb96ec8d03d96a1bb7fe1"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}

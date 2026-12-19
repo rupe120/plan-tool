@@ -1,20 +1,126 @@
-# Seed: model-failure receipts for verify-all
-
-Source: `BUG_BACKLOG.md` — "Model-backed commands do not share one complete
-terminal failure receipt" — the next remaining open-reconcile slice,
-`verify-all` and its `reconcile-all` / `review-all` / `verify` aliases,
-including `--rollup`. Not promoted to Jira. The resulting plan updates that
-entry when this slice ships.
-
-## Outcome
-
-Every `plan-tool verify-all --mode` or `verify-all --rollup`
-`run_all_done_steps` call that fails or returns an unusable reply leaves one
-redacted `model_failure_receipt` in that command's run log, backed by the
-shared sidecar owner. The same holds for the `reconcile-all` / `review-all`
-/ `verify` aliases. `--deep` per-bullet calls stay uncovered. The command's
-per-step reports, rollup verdicts, `--fail-on-findings` gate and exit code
-stay exactly as they are today.
+---
+format_version: 1
+title: Verify All Model Failure Receipts
+intent: Every `plan-tool verify-all --mode` or `verify-all --rollup` `run_all_done_steps`
+  call that fails or returns an unusable reply leaves one redacted `model_failure_receipt`
+  in that command's run log, backed by the shared sidecar owner. The same holds for
+  the `reconcile-all` / `review-all` / `verify` aliases. `--deep` per-bullet calls
+  stay uncovered. The command's per-step reports, rollup verdicts, `--fail-on-findings`
+  gate and exit code stay exactly as they are today.
+status: planning
+priority: medium
+risk_profile: standard
+risk_profile_rationale: Risk declaration uses standard because --yes does not accept
+  model risk proposals.
+test_command: uv run pytest tests/ -q -n auto
+enforce_step_tests: true
+source_seed: docs/implementation-plans/plan-seeds/verify-all-model-failure-receipts.md
+steps:
+- id: 1
+  intent: Let the verify-all run log reach `run_all_done_steps` before receipt emission
+    lands.
+  files:
+  - plan_tool/launcher.py
+  - plan_tool/cli/review_cmd.py
+  - tests/test_launcher.py
+  complexity: low
+  change_type: refactor
+  status: current
+  description: 'Add optional keyword-only `run_logger=None` and `receipt_phase=None`
+    to `run_all_done_steps` and `verify_plan` in `plan_tool/launcher.py`, forward
+    both from `plan_tool/cli/review_cmd.py:_cmd_review_all_body` (`receipt_phase="review_sweep"`)
+    and `_cmd_verify_body` (`receipt_phase="verify_rollup"` through `verify_plan`)
+    without emitting receipts yet. Every other caller (`tests/test_launcher.py`, direct
+    library use) stays zero-diff on defaults. Destructive operations: none — this
+    step only threads references.'
+- id: 2
+  intent: Retain a redacted receipt and sidecar when a verify-all sweep or rollup
+    step call is rejected.
+  files:
+  - plan_tool/launcher.py
+  - tests/test_launcher.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Supplies the threaded `run_logger` and `receipt_phase` values the emission
+      gate reads.
+  description: 'In `run_all_done_steps`, when `receipt_phase` is set and `run_logger`
+    carries `repo_root`, `slug`, and `run_id`, record one terminal `model_failure_receipt`
+    per captured rejection using `store_model_response_sidecar` (`producer_slug` =
+    plan slug, identity `{run_id}-verify-all-step{step.id:02d}-attempt1`, sidecar
+    under `.plan-tool/parse-failures/<plan-slug>/`) and `RunLogWriter.model_failure_receipt`
+    with that `receipt_phase` and `attempt` 1 — not `_record_reconcile_failure_receipt`
+    (that uses the `_run/` namespace and `claude_call` phase for `run_step`). Closed
+    reasons only: `invoker-raised` if `invoker(prompt)` raises (write receipt then
+    re-raise unchanged); else `invoke` on non-zero exit; else `malformed-findings`
+    on exit 0 when `findings_output_is_valid(stdout)` is false. Hand the leaf `None`
+    when rejected stdout has length zero (`no-response`, no sidecar file); retain
+    whitespace-only stdout. A usable findings block on exit 0, `dry_run`, `receipt_phase=None`,
+    or an incomplete logger emits none. Do not coerce `is_error` on this path. Order:
+    classify, sidecar, receipt, then today''s sweep continue / `RunResult` return.
+    Sidecar `OSError` becomes `write-failed`; receipt-write `OSError` warns with `warning:
+    could not record model failure receipt` and leaves reports, rollup handling, and
+    per-step exit codes unchanged. JSONL must never hold reply text. Unit proof in
+    `tests/test_launcher.py`: stub invoker with a complete logger covers `invoke`,
+    `malformed-findings`, `invoker-raised`, success with no receipt, missing or incomplete
+    logger, `dry_run`, length-zero vs whitespace-only stdout, two steps in one run
+    with distinct sidecar identities, sidecar-before-receipt ordering, receipt-write
+    `OSError` leaving `RunResult` unchanged, and no rejected text in JSONL. Destructive
+    operations: sidecar writes remain create-only under `.plan-tool/parse-failures/`;
+    no deletes, overwrites, or truncations; the sweep still continues after a failed
+    step exactly as today.'
+- id: 3
+  intent: Prove the verify-all operator sees receipts on the real command path without
+    changing outcomes.
+  files:
+  - tests/cli/test_review_cmds.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 2
+  depends_on_notes:
+    2: Defines the reason table, phases, and sidecar identity the CLI assertions must
+      match.
+  description: 'Add CLI integration tests in `tests/cli/test_review_cmds.py` that
+    drive logged `plan-tool verify-all --mode` and `verify-all --rollup` through `main`
+    with a stubbed invoker (mirror `TestReconcilePlanCmdRunLogReceipts`): each reason
+    in the closed table emits one JSONL receipt with the matching `reason` and phase
+    (`review_sweep` or `verify_rollup`); usable findings, `--dry-run`, and aliased
+    subcommands stay silent as today; `--rollup --deep` still receipts rollup `run_all_done_steps`
+    calls only, not `_run_deep_for_step` bullet calls; diagnostic write failure leaves
+    command exit code and printed reports unchanged; JSONL holds no rejected reply
+    text. Destructive operations: none beyond the create-only sidecar files the production
+    path already writes.'
+- id: 4
+  intent: Make the new producer discoverable in operator docs and record partial shipment
+    in the bug backlog.
+  files:
+  - DATA_CONTRACT.md
+  - docs/OPERATIONS.md
+  - RUNBOOK.md
+  - BUG_BACKLOG.md
+  creates:
+  - changelog.d/verify-all-model-failure-receipts.md
+  complexity: medium
+  change_type: non-code
+  depends_on:
+  - 2
+  depends_on_notes:
+    2: Documents behavior that must match the landed emission contract.
+  description: 'Document the `verify-all` producer in `DATA_CONTRACT.md` (closed reasons,
+    phases `review_sweep` / `verify_rollup`, sidecar path and identity, no-receipt
+    guards), extend the `model_failure_receipt` producer list in `docs/OPERATIONS.md`,
+    revise `RUNBOOK.md` cross-check prose so sweep and rollup calls are listed as
+    receipt producers and `--deep` per-bullet calls stay uncovered, add `changelog.d/verify-all-model-failure-receipts.md`,
+    and update `BUG_BACKLOG.md` with a dated shipped-slice line for `verify-all` while
+    narrowing `Files`, `Symptom`, and `Remaining slices` to the still-open producers
+    (not removing the entry while other slices remain). Verification is reviewer-runnable
+    doc checks plus `plan-tool validate`; the test-authoring gate does not apply because
+    this step changes no production code. Destructive operations: none.'
+---
+# Verify All Model Failure Receipts
 
 ## Overview
 
@@ -49,22 +155,6 @@ tell which failure happened or inspect the reply that produced it. Roadmap
 stages, `create`, `detail`, candidate runs, `completeness-audit --iterate`,
 step-scoped reconcile, seed materialization, annotate and `reconcile-plan`
 already answer both questions with the shared receipt.
-
-## In scope
-
-- The reply-owning site `launcher.py:run_all_done_steps`, reached from
-  `cli/review_cmd.py` for `verify-all --mode` and `verify-all --rollup`
-  (and the `reconcile-all` / `review-all` / `verify` aliases).
-- Passing the CLI's already-open run logger into `run_all_done_steps` and
-  forwarding it through `verify_plan`.
-- `DATA_CONTRACT.md` § `ModelFailureReceipt`, `docs/OPERATIONS.md` (the
-  `model_failure_receipt` producer list) and `RUNBOOK.md` (the
-  receipt-reading passage, including the sentence that currently says
-  the `verify-all` sweep and rollup calls write none): one producer entry
-  each, in the shape of the existing entries. `--deep` stays named as
-  still uncovered.
-- The source backlog entry in `BUG_BACKLOG.md` and one `changelog.d`
-  fragment.
 
 ## Architecture
 
@@ -125,45 +215,6 @@ response. The receipt is delivered, not verified.
 - **JSONL stays redacted.** The run log holds no reply, prompt, report or
   exception prose.
 
-## Out of scope
-
-- The other remaining producers: `verify-all --rollup --deep`
-  (`_run_deep_for_step`), `reconcile-plan --refresh`, completeness-audit
-  drift auto-reconcile, a walk's follow-on `detail-reconcile`, walks'
-  `apply_finding` calls, and the uncovered completeness paths. Each is
-  its own later plan.
-- Step-scoped reconcile and `reconcile-plan`, already shipped.
-- `jira`, and `create`'s slug-generation call. BACKLOG #332 stays its own
-  entry.
-- Changing `verify-all` classification, report rendering, rollup
-  aggregation, `--fail-on-findings`, or exit code.
-- Making this path treat a malformed exit-0 reply as a command failure.
-- Coercing `is_error` on `run_all_done_steps`.
-- Adding a retry loop.
-- Opening a run log on a direct `run_all_done_steps` or `verify_plan`
-  call that has none.
-- Plan-quota classification. A quota exit stays `invoke`.
-- The entry's `Not this effort` list: exception classification, CLI
-  return-code policy, terminal status vocabulary, template-read
-  normalization and interrupt lifecycle behavior.
-- Sidecar retention or cleanup, and a sidecar reader.
-
-## Allowed behavior changes
-
-- `plan-tool verify-all --mode` and `verify-all --rollup` emit a
-  `model_failure_receipt` for each captured rejection of a
-  `run_all_done_steps` call.
-- A retained reply is written under
-  `.plan-tool/parse-failures/<plan-slug>/`.
-
-Nothing else changes: stderr, per-step reports, rollup verdicts,
-`--fail-on-findings` and exit codes stay as they are.
-
-## Allowed reorganization
-
-`run_all_done_steps` and `verify_plan` may take an optional run logger.
-No other reorganization.
-
 ## Scope guardrails
 
 - Do not put raw reply, prompt, report, exception or findings-parse text
@@ -203,6 +254,50 @@ in `plan_tool/model_response_sidecar.py` and the event in
 `plan_tool/run_log.py`. Tests go in `tests/test_launcher.py` and
 `tests/cli/test_review_cmds.py`. Docs go in `DATA_CONTRACT.md`,
 `docs/OPERATIONS.md`, `RUNBOOK.md`, `BUG_BACKLOG.md` and `changelog.d/`.
+
+## References
+
+- BUG_BACKLOG.md entry: Model-backed commands do not share one complete
+  terminal failure receipt (not promoted to Jira). The resulting plan
+  updates it when this slice ships.
+- `DATA_CONTRACT.md` § `ModelFailureReceipt`: the receipt, disposition
+  and redaction rules.
+- `plan_tool/launcher.py`: `run_all_done_steps`, `verify_plan`,
+  `findings_output_is_valid`, `summarize_findings`, `_run_deep_for_step`.
+- `plan_tool/cli/review_cmd.py`: `cmd_verify_all`, `cmd_review_all`,
+  `cmd_verify`, `_run_logged_audit`, `_audit_sink`.
+- `plan_tool/model_response_sidecar.py:store_model_response_sidecar`.
+- `docs/implementation-plans/plan-seeds/archive/reconcile-plan-model-failure-receipts.replaced.md`:
+  the previous slice's settled decisions.
+- `docs/implementation-plans/plan-seeds/archive/reconcile-model-failure-receipts.replaced.md`:
+  the shipped step-scoped reconcile slice.
+
+## Steps
+
+See the `steps:` block in the frontmatter.
+
+## Out of scope
+
+- The other remaining producers: `verify-all --rollup --deep`
+  (`_run_deep_for_step`), `reconcile-plan --refresh`, completeness-audit
+  drift auto-reconcile, a walk's follow-on `detail-reconcile`, walks'
+  `apply_finding` calls, and the uncovered completeness paths. Each is
+  its own later plan.
+- Step-scoped reconcile and `reconcile-plan`, already shipped.
+- `jira`, and `create`'s slug-generation call. BACKLOG #332 stays its own
+  entry.
+- Changing `verify-all` classification, report rendering, rollup
+  aggregation, `--fail-on-findings`, or exit code.
+- Making this path treat a malformed exit-0 reply as a command failure.
+- Coercing `is_error` on `run_all_done_steps`.
+- Adding a retry loop.
+- Opening a run log on a direct `run_all_done_steps` or `verify_plan`
+  call that has none.
+- Plan-quota classification. A quota exit stays `invoke`.
+- The entry's `Not this effort` list: exception classification, CLI
+  return-code policy, terminal status vocabulary, template-read
+  normalization and interrupt lifecycle behavior.
+- Sidecar retention or cleanup, and a sidecar reader.
 
 ## Risks
 
@@ -284,20 +379,3 @@ named tests and the docs producer entries.
 - Receipts for a direct `run_all_done_steps` or `verify_plan` call, once
   that caller attaches a run logger.
 - Coercing `is_error` on `run_all_done_steps`.
-
-## References
-
-- BUG_BACKLOG.md entry: Model-backed commands do not share one complete
-  terminal failure receipt (not promoted to Jira). The resulting plan
-  updates it when this slice ships.
-- `DATA_CONTRACT.md` § `ModelFailureReceipt`: the receipt, disposition
-  and redaction rules.
-- `plan_tool/launcher.py`: `run_all_done_steps`, `verify_plan`,
-  `findings_output_is_valid`, `summarize_findings`, `_run_deep_for_step`.
-- `plan_tool/cli/review_cmd.py`: `cmd_verify_all`, `cmd_review_all`,
-  `cmd_verify`, `_run_logged_audit`, `_audit_sink`.
-- `plan_tool/model_response_sidecar.py:store_model_response_sidecar`.
-- `docs/implementation-plans/plan-seeds/archive/reconcile-plan-model-failure-receipts.replaced.md`:
-  the previous slice's settled decisions.
-- `docs/implementation-plans/plan-seeds/archive/reconcile-model-failure-receipts.replaced.md`:
-  the shipped step-scoped reconcile slice.
