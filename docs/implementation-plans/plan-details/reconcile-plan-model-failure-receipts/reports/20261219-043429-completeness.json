@@ -1,0 +1,156 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-plan-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-reconcile-plan-model-failure-receipts.md",
+  "created_at": "2026-12-19T04:34:29Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "34c0758536cbab4111d5a54959da57c9a13fa11f83e56ef53e4cae17cf896b4c",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "6e2b2b1efc294c88b5369f5ca9aa0d9c434100fb17856d661bea9d1e0f682f16",
+    "DATA_CONTRACT.md": "dddaca65bdbfe3a228bbe1684792dc3eafcfb00825de1f8d658eb71d3dbd99f1",
+    "RUNBOOK.md": "2cd4775aafb5d0117089745d97b4ebca29706af927e12153900406bb28622c72",
+    "docs/OPERATIONS.md": "c45281175c55e274945a91ec76a9d255161621e9f97ab42803a269255f024117",
+    "plan_tool/cli/review_cmd.py": "454c4d5b96b93e4b5bace979e29af55230b3d8a771ae0e31608fe94254fe4542",
+    "plan_tool/review.py": "c714eb150c66c2132714a664c8c71332673fce56920bdc9dace7351f2d8d8ef2",
+    "tests/cli/test_review_cmds.py": "fa8a021bac47746c10db5ac60000a3ec29598951e65e2216ed8886108039144a",
+    "tests/test_review.py": "c0431d8d781f0bdfb781d178dbfbb8ec6be0a9540bb9835af086c60982dd1501"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/01-optional-keyword-only-run-logger-none.md": "5b6c7dbe730b8114efe88714134ecd712fd81dc343077a7c70f9b8389c00a153",
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/02-review-plan-full-when-run-logger.md": "63fce3de3709d273d950da1adcfb7d9f17032303d5e23f75437cd285555bf457",
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/03-extract-append-review-lessons-when-run.md": "41f6ff139432e9eef5973ef0d23206b32961543343d545779122448d64399a24",
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/04-cli-level-coverage-tests-cli-test.md": "e79b5167d0425da8ceda1bbbe9f2bc260f457962f00f7fbb76963c0d61dd631d",
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/05-document-new-producer-data-contract-md.md": "8e59aafb1e9787288e87cf18462d8ba85768a05080933886ddbd901be94ce83c"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Plan Model Failure Receipts\n\n`reconcile-plan-model-failure-receipts` \u00b7 generated 2026-12-19T04:34:29Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 2\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk reconcile-plan-model-failure-receipts  # optional interactive review of the saved findings\n\n- HIGH `[empty-review-sidecar-disposition]` [confidence: limited]: The Architecture semantic-review table and step 2 tell implementers to hand the leaf \u201cthe raw stdout\u201d for every `empty` rejection, but **Testing** requires a zero-length exit-0 reply to use `no-response` with no sidecar while whitespace-only stays `written`; at HEAD `store_model_response_sidecar` treats `\"\"` like any other response and writes a zero-byte `written` file (unlike `None`, which is `no-response`), so a literal reading of the table ships the wrong disposition. Sites: Architecture \u201cCaptured outcomes for the semantic-review call\u201d (`empty` row), step 2 description, **Testing** bullets on empty vs whitespace-only review replies, `plan_tool/model_response_sidecar.py:store_model_response_sidecar`.\n  - Fix: Split the `empty` contract so a length-zero stdout maps to `no-response` (no sidecar file) and only whitespace-only stdout is retained as `written`, and align the Architecture table with that rule in step 2.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[receipt-sidecar-ordering-test]` [confidence: limited]: **Testing** says moving receipt emission ahead of the sidecar write must turn a test red, and the Risks section ties that ordering to correct `sidecar_path`, but steps 2\u20134 only list outcome assertions and never assign a sidecar-before-receipt ordering test (the established pattern is `TestCheckPlanAudit::test_receipt_is_emitted_after_sidecar_and_before_reprompt` in `tests/test_review.py`). Sites: **Testing** closing paragraphs, **Risks** \u201cThe receipt lies about capture\u201d, Architecture \u201cOrdering and best-effort\u201d, steps 2\u20134.\n  - Fix: Name an ordering observation test in steps 2 or 4 (or add an acceptance bullet) so sidecar storage is verified to complete before `model_failure_receipt` on both reply owners.\n- MEDIUM `[receipt-write-oserror-coverage]` [confidence: limited]: Step 2 and Architecture require receipt-write `OSError` to warn without changing review outcome, matching `check_plan_audit` (`tests/test_review.py::test_receipt_oserror_warns_and_leaves_audit_result_unchanged`), but step 4 and **Testing** only require forced sidecar `OSError`, and the acceptance bullets lock outcome preservation for sidecar write failure only\u2014not receipt-write failure. Sites: Architecture \u201cOrdering and best-effort\u201d, step 2 (`OSError` sentence), step 4 description, **Testing** sidecar `write-failed` bullet, **Acceptance criteria** outcome bullet, `review.py:check_plan_audit` `_record_rejection` try/except pattern.\n  - Fix: Add a unit or CLI test obligation and an acceptance line that receipt-write `OSError` warns and leaves report, saved review, walk, lessons append, and exit code unchanged.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-d1212d6e]` [confidence: limited]: The plan's `## Acceptance criteria` names `reconcile_plan_lessons`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step1-granularity-split-2e7cebc0]` [confidence: limited]: Step 1 \"Add optional keyword-only `run_logger=None` to `review_plan_full` and `extract_and_append_review_lessons` in `plan_tool/review.py`, forward it through the `review_plan` wrapper, and pass the open logger from `plan_tool/cli/review_cmd.py:_cmd_review_body` into `review_plan_full` and from there into `extract_and_append_review_lessons` without emitting receipts yet. Every other caller (`plan_tool/bench.py`, library tests, hand-built namespaces) stays zero-diff because the default is `None`. `tests/test_review.py` proves the logger is forwarded and that a default-`None` call still matches today's report. Destructive operations: none \u2014 this step only threads a reference.\" carries refactor verb(s) ['extract'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO `[step3-granularity-split-5aa81f74]` [confidence: limited]: Step 3 \"In `extract_and_append_review_lessons`, when `run_logger` is attached with identity fields, emit one `model_failure_receipt` per captured `--lessons` rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar identity `{run_id}-reconcile-plan-lessons-attempt1`, and the same shared sidecar/receipt owners as step 2. Reasons only: `invoker-raised` on raise (receipt then re-raise for `review_plan_full` to swallow); else `invoke` on non-zero exit or empty `stdout.strip()`; else `parse` when `parse_lessons_extract_response` returns `None`. A parseable reply or `run_logger=None` emits none. After recording, still return `(0, 0)` for invoke/parse failures so lesson capture never changes review outcome. Preserve best-effort ordering and `OSError` handling from step 2. Unit proof lives in `tests/test_review.py`: stubbed lessons extraction with a logger covers `invoke`, `parse`, `invoker-raised` with the review still succeeding, a parseable reply with no receipt, and `run_logger=None` writing nothing. CLI proof stays in step 4. Destructive operations: sidecar writes remain create-only; lesson `append_lessons` file updates are unchanged and only run on success today.\" carries refactor verb(s) ['extract'] and feature verb(s) ['create'] \u2014 likely two concerns in one step.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit reconcile-plan-model-failure-receipts --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Plan Model Failure Receipts\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 5 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[receipt-sidecar-ordering-test]` [confidence: limited]: **Testing** says moving receipt emission ahead of the sidecar write must turn a test red, and the Risks section ties that ordering to correct `sidecar_path`, but steps 2\u20134 only list outcome assertions and never assign a sidecar-before-receipt ordering test (the established pattern is `TestCheckPlanAudit::test_receipt_is_emitted_after_sidecar_and_before_reprompt` in `tests/test_review.py`). Sites: **Testing** closing paragraphs, **Risks** \u201cThe receipt lies about capture\u201d, Architecture \u201cOrdering and best-effort\u201d, steps 2\u20134.\n- MEDIUM `[receipt-write-oserror-coverage]` [confidence: limited]: Step 2 and Architecture require receipt-write `OSError` to warn without changing review outcome, matching `check_plan_audit` (`tests/test_review.py::test_receipt_oserror_warns_and_leaves_audit_result_unchanged`), but step 4 and **Testing** only require forced sidecar `OSError`, and the acceptance bullets lock outcome preservation for sidecar write failure only\u2014not receipt-write failure. Sites: Architecture \u201cOrdering and best-effort\u201d, step 2 (`OSError` sentence), step 4 description, **Testing** sidecar `write-failed` bullet, **Acceptance criteria** outcome bullet, `review.py:check_plan_audit` `_record_rejection` try/except pattern.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `reconcile_plan_lessons`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 1 \"Add optional keyword-only `run_logger=None` to `review_plan_full` and `extract_and_append_review_lessons` in `plan_tool/review.py`, forward it through the `review_plan` wrapper, and pass the open logger from `plan_tool/cli/review_cmd.py:_cmd_review_body` into `review_plan_full` and from there into `extract_and_append_review_lessons` without emitting receipts yet. Every other caller (`plan_tool/bench.py`, library tests, hand-built namespaces) stays zero-diff because the default is `None`. `tests/test_review.py` proves the logger is forwarded and that a default-`None` call still matches today's report. Destructive operations: none \u2014 this step only threads a reference.\" carries refactor verb(s) ['extract'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO [confidence: limited]: Step 3 \"In `extract_and_append_review_lessons`, when `run_logger` is attached with identity fields, emit one `model_failure_receipt` per captured `--lessons` rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar identity `{run_id}-reconcile-plan-lessons-attempt1`, and the same shared sidecar/receipt owners as step 2. Reasons only: `invoker-raised` on raise (receipt then re-raise for `review_plan_full` to swallow); else `invoke` on non-zero exit or empty `stdout.strip()`; else `parse` when `parse_lessons_extract_response` returns `None`. A parseable reply or `run_logger=None` emits none. After recording, still return `(0, 0)` for invoke/parse failures so lesson capture never changes review outcome. Preserve best-effort ordering and `OSError` handling from step 2. Unit proof lives in `tests/test_review.py`: stubbed lessons extraction with a logger covers `invoke`, `parse`, `invoker-raised` with the review still succeeding, a parseable reply with no receipt, and `run_logger=None` writing nothing. CLI proof stays in step 4. Destructive operations: sidecar writes remain create-only; lesson `append_lessons` file updates are unchanged and only run on success today.\" carries refactor verb(s) ['extract'] and feature verb(s) ['create'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit reconcile-plan-model-failure-receipts --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-4b897bf9",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "The Architecture semantic-review table and step 2 tell implementers to hand the leaf \u201cthe raw stdout\u201d for every `empty` ",
+      "body": "The Architecture semantic-review table and step 2 tell implementers to hand the leaf \u201cthe raw stdout\u201d for every `empty` rejection, but **Testing** requires a zero-length exit-0 reply to use `no-response` with no sidecar while whitespace-only stays `written`; at HEAD `store_model_response_sidecar` treats `\"\"` like any other response and writes a zero-byte `written` file (unlike `None`, which is `no-response`), so a literal reading of the table ships the wrong disposition. Sites: Architecture \u201cCaptured outcomes for the semantic-review call\u201d (`empty` row), step 2 description, **Testing** bullets on empty vs whitespace-only review replies, `plan_tool/model_response_sidecar.py:store_model_response_sidecar`.",
+      "suggested_action": "Split the `empty` contract so a length-zero stdout maps to `no-response` (no sidecar file) and only whitespace-only stdout is retained as `written`, and align the Architecture table with that rule in step 2.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "empty-review-sidecar-disposition",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-aee9a06d",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "**Testing** says moving receipt emission ahead of the sidecar write must turn a test red, and the Risks section ties tha",
+      "body": "**Testing** says moving receipt emission ahead of the sidecar write must turn a test red, and the Risks section ties that ordering to correct `sidecar_path`, but steps 2\u20134 only list outcome assertions and never assign a sidecar-before-receipt ordering test (the established pattern is `TestCheckPlanAudit::test_receipt_is_emitted_after_sidecar_and_before_reprompt` in `tests/test_review.py`). Sites: **Testing** closing paragraphs, **Risks** \u201cThe receipt lies about capture\u201d, Architecture \u201cOrdering and best-effort\u201d, steps 2\u20134.",
+      "suggested_action": "Name an ordering observation test in steps 2 or 4 (or add an acceptance bullet) so sidecar storage is verified to complete before `model_failure_receipt` on both reply owners.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "receipt-sidecar-ordering-test",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-2ca89727",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2 and Architecture require receipt-write `OSError` to warn without changing review outcome, matching `check_plan_au",
+      "body": "Step 2 and Architecture require receipt-write `OSError` to warn without changing review outcome, matching `check_plan_audit` (`tests/test_review.py::test_receipt_oserror_warns_and_leaves_audit_result_unchanged`), but step 4 and **Testing** only require forced sidecar `OSError`, and the acceptance bullets lock outcome preservation for sidecar write failure only\u2014not receipt-write failure. Sites: Architecture \u201cOrdering and best-effort\u201d, step 2 (`OSError` sentence), step 4 description, **Testing** sidecar `write-failed` bullet, **Acceptance criteria** outcome bullet, `review.py:check_plan_audit` `_record_rejection` try/except pattern.",
+      "suggested_action": "Add a unit or CLI test obligation and an acceptance line that receipt-write `OSError` warns and leaves report, saved review, walk, lessons append, and exit code unchanged.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "receipt-write-oserror-coverage",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "34c0758536cbab4111d5a54959da57c9a13fa11f83e56ef53e4cae17cf896b4c",
+    "detail_bundle_digest": "cc69657b829aa9c49be4a8f2ae5a842f496eca7233d0f873dd27e05d0034e33f",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/01-optional-keyword-only-run-logger-none.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/02-review-plan-full-when-run-logger.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 3,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/03-extract-append-review-lessons-when-run.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 4,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/04-cli-level-coverage-tests-cli-test.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 5,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/05-document-new-producer-data-contract-md.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "0887ef3551f7e26e72341399e58623e4cbac4728ea35bf63d7378aa941fbb369",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}

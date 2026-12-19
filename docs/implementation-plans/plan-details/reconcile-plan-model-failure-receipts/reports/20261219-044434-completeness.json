@@ -1,0 +1,120 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-plan-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-reconcile-plan-model-failure-receipts.md",
+  "created_at": "2026-12-19T04:44:34Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "00d299e10f79b2b2cc705c8dbdaa75e85e72cc626ecdbb0914479d25a9bb1b4a",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "6e2b2b1efc294c88b5369f5ca9aa0d9c434100fb17856d661bea9d1e0f682f16",
+    "DATA_CONTRACT.md": "dddaca65bdbfe3a228bbe1684792dc3eafcfb00825de1f8d658eb71d3dbd99f1",
+    "RUNBOOK.md": "2cd4775aafb5d0117089745d97b4ebca29706af927e12153900406bb28622c72",
+    "docs/OPERATIONS.md": "c45281175c55e274945a91ec76a9d255161621e9f97ab42803a269255f024117",
+    "plan_tool/cli/review_cmd.py": "454c4d5b96b93e4b5bace979e29af55230b3d8a771ae0e31608fe94254fe4542",
+    "plan_tool/review.py": "c714eb150c66c2132714a664c8c71332673fce56920bdc9dace7351f2d8d8ef2",
+    "tests/cli/test_review_cmds.py": "fa8a021bac47746c10db5ac60000a3ec29598951e65e2216ed8886108039144a",
+    "tests/test_review.py": "c0431d8d781f0bdfb781d178dbfbb8ec6be0a9540bb9835af086c60982dd1501"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/01-optional-keyword-only-run-logger-none.md": "5b6c7dbe730b8114efe88714134ecd712fd81dc343077a7c70f9b8389c00a153",
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/02-review-plan-full-when-run-logger.md": "63fce3de3709d273d950da1adcfb7d9f17032303d5e23f75437cd285555bf457",
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/03-extract-append-review-lessons-when-run.md": "41f6ff139432e9eef5973ef0d23206b32961543343d545779122448d64399a24",
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/04-cli-level-coverage-tests-cli-test.md": "e79b5167d0425da8ceda1bbbe9f2bc260f457962f00f7fbb76963c0d61dd631d",
+    "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/05-document-new-producer-data-contract-md.md": "8e59aafb1e9787288e87cf18462d8ba85768a05080933886ddbd901be94ce83c"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Plan Model Failure Receipts\n\n`reconcile-plan-model-failure-receipts` \u00b7 generated 2026-12-19T04:44:34Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[cli-lessons-parse-invoker-coverage]` [confidence: limited]: **Testing** assigns step 4 (`tests/cli/test_review_cmds.py`) the CLI proof for every `--lessons` rejection disposition, including `parse` and `invoker-raised`, but step 4\u2019s description only names lessons `invoke` cases (length-zero `no-response` and whitespace-only retained) and never lists lessons `parse` or lessons `invoker-raised` the way it names semantic-review `invoke`, `empty`, and `invoker-raised`. Step 3 keeps unit proof for `parse` and `invoker-raised` in `tests/test_review.py`, so an implementer can treat step 4 as done after lessons `invoke` CLI cases while **Testing** still says step 4 owns the CLI proof for the full lessons disposition set. Sites: **Testing** (lessons bullet ending with \u201cStep 4 owns the CLI proof of those lessons dispositions\u201d), step 4 `description`, step 3 `description` (\u201cCLI proof stays in step 4\u201d), **Expected placement** (`tests/cli/test_review_cmds.py` owns CLI wiring on the real run log).\n\n  ```\n  - A `--lessons` non-zero or empty reply yields `invoke`. Length-zero\n    stdout is `no-response`; whitespace-only stdout is retained. An\n    unparseable lessons reply yields `parse` with a `written` sidecar. A\n    raised lessons invoker yields `invoker-raised`, and the review still\n    succeeds. Step 4 owns the CLI proof of those lessons dispositions.\n  ```\n  - Fix: Extend step 4 (and point **Testing** at it) so the CLI suite explicitly covers `--lessons` `parse` with a `written` sidecar and `--lessons` `invoker-raised` with the command still exiting successfully, alongside the existing semantic-review and lessons-`invoke` cases.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-59e0fe80]` [confidence: limited]: The plan's `## Acceptance criteria` names `oserror`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d1212d6e]` [confidence: limited]: The plan's `## Acceptance criteria` names `reconcile_plan_lessons`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9088d771]` [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-bae4405c]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step1-granularity-split-2e7cebc0]` [confidence: limited]: Step 1 \"Add optional keyword-only `run_logger=None` to `review_plan_full` and `extract_and_append_review_lessons` in `plan_tool/review.py`, forward it through the `review_plan` wrapper, and pass the open logger from `plan_tool/cli/review_cmd.py:_cmd_review_body` into `review_plan_full` and from there into `extract_and_append_review_lessons` without emitting receipts yet. Every other caller (`plan_tool/bench.py`, library tests, hand-built namespaces) stays zero-diff because the default is `None`. `tests/test_review.py` proves the logger is forwarded and that a default-`None` call still matches today's report. Destructive operations: none \u2014 this step only threads a reference.\" carries refactor verb(s) ['extract'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO `[step3-granularity-split-5aa81f74]` [confidence: limited]: Step 3 \"In `extract_and_append_review_lessons`, when `run_logger` is attached with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured `--lessons` rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar identity `{run_id}-reconcile-plan-lessons-attempt1`, and the same shared sidecar/receipt owners as step 2. Reasons only: `invoker-raised` on raise (receipt then re-raise for `review_plan_full` to swallow); else `invoke` on non-zero exit or empty `stdout.strip()`; else `parse` when `parse_lessons_extract_response` returns `None`. Hand the leaf `None` when stdout has length zero; retain whitespace-only stdout. A parseable reply or `run_logger=None` emits none. After recording, still return `(0, 0)` for invoke/parse failures so lesson capture never changes review outcome. Preserve best-effort ordering and `OSError` handling from step 2. Unit proof lives in `tests/test_review.py`: stubbed lessons extraction with a logger covers `invoke`, `parse`, `invoker-raised` with the review still succeeding, a parseable reply with no receipt, `run_logger=None` writing nothing, a parametrized silent skip when the logger is missing `repo_root`, `slug`, or `run_id`, sidecar-before-receipt ordering, and receipt-write `OSError` leaving the review result unchanged. CLI proof stays in step 4. Destructive operations: sidecar writes remain create-only; lesson `append_lessons` file updates are unchanged and only run on success today.\" carries refactor verb(s) ['extract'] and feature verb(s) ['create'] \u2014 likely two concerns in one step.\n- INFO `[step2-granularity-merge-03c4c638]` [confidence: limited]: Steps 2 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/review.py', 'tests/test_review.py']).\n\n## Suggested next steps\n\n- `plan-tool completeness-audit reconcile-plan-model-failure-receipts --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Plan Model Failure Receipts\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 5 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[cli-lessons-parse-invoker-coverage]` [confidence: limited]: **Testing** assigns step 4 (`tests/cli/test_review_cmds.py`) the CLI proof for every `--lessons` rejection disposition, including `parse` and `invoker-raised`, but step 4\u2019s description only names lessons `invoke` cases (length-zero `no-response` and whitespace-only retained) and never lists lessons `parse` or lessons `invoker-raised` the way it names semantic-review `invoke`, `empty`, and `invoker-raised`. Step 3 keeps unit proof for `parse` and `invoker-raised` in `tests/test_review.py`, so an implementer can treat step 4 as done after lessons `invoke` CLI cases while **Testing** still says step 4 owns the CLI proof for the full lessons disposition set. Sites: **Testing** (lessons bullet ending with \u201cStep 4 owns the CLI proof of those lessons dispositions\u201d), step 4 `description`, step 3 `description` (\u201cCLI proof stays in step 4\u201d), **Expected placement** (`tests/cli/test_review_cmds.py` owns CLI wiring on the real run log).\n\n  ```\n  - A `--lessons` non-zero or empty reply yields `invoke`. Length-zero\n    stdout is `no-response`; whitespace-only stdout is retained. An\n    unparseable lessons reply yields `parse` with a `written` sidecar. A\n    raised lessons invoker yields `invoker-raised`, and the review still\n    succeeds. Step 4 owns the CLI proof of those lessons dispositions.\n  ```\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `oserror`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `reconcile_plan_lessons`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 1 \"Add optional keyword-only `run_logger=None` to `review_plan_full` and `extract_and_append_review_lessons` in `plan_tool/review.py`, forward it through the `review_plan` wrapper, and pass the open logger from `plan_tool/cli/review_cmd.py:_cmd_review_body` into `review_plan_full` and from there into `extract_and_append_review_lessons` without emitting receipts yet. Every other caller (`plan_tool/bench.py`, library tests, hand-built namespaces) stays zero-diff because the default is `None`. `tests/test_review.py` proves the logger is forwarded and that a default-`None` call still matches today's report. Destructive operations: none \u2014 this step only threads a reference.\" carries refactor verb(s) ['extract'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO [confidence: limited]: Step 3 \"In `extract_and_append_review_lessons`, when `run_logger` is attached with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured `--lessons` rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar identity `{run_id}-reconcile-plan-lessons-attempt1`, and the same shared sidecar/receipt owners as step 2. Reasons only: `invoker-raised` on raise (receipt then re-raise for `review_plan_full` to swallow); else `invoke` on non-zero exit or empty `stdout.strip()`; else `parse` when `parse_lessons_extract_response` returns `None`. Hand the leaf `None` when stdout has length zero; retain whitespace-only stdout. A parseable reply or `run_logger=None` emits none. After recording, still return `(0, 0)` for invoke/parse failures so lesson capture never changes review outcome. Preserve best-effort ordering and `OSError` handling from step 2. Unit proof lives in `tests/test_review.py`: stubbed lessons extraction with a logger covers `invoke`, `parse`, `invoker-raised` with the review still succeeding, a parseable reply with no receipt, `run_logger=None` writing nothing, a parametrized silent skip when the logger is missing `repo_root`, `slug`, or `run_id`, sidecar-before-receipt ordering, and receipt-write `OSError` leaving the review result unchanged. CLI proof stays in step 4. Destructive operations: sidecar writes remain create-only; lesson `append_lessons` file updates are unchanged and only run on success today.\" carries refactor verb(s) ['extract'] and feature verb(s) ['create'] \u2014 likely two concerns in one step.\n- INFO [confidence: limited]: Steps 2 and 3 are dependency-adjacent and touch the identical file set (['plan_tool/review.py', 'tests/test_review.py']).\n\n### Suggested next steps\n\n- `plan-tool completeness-audit reconcile-plan-model-failure-receipts --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-cb50745a",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "**Testing** assigns step 4 (`tests/cli/test_review_cmds.py`) the CLI proof for every `--lessons` rejection disposition, ",
+      "body": "**Testing** assigns step 4 (`tests/cli/test_review_cmds.py`) the CLI proof for every `--lessons` rejection disposition, including `parse` and `invoker-raised`, but step 4\u2019s description only names lessons `invoke` cases (length-zero `no-response` and whitespace-only retained) and never lists lessons `parse` or lessons `invoker-raised` the way it names semantic-review `invoke`, `empty`, and `invoker-raised`. Step 3 keeps unit proof for `parse` and `invoker-raised` in `tests/test_review.py`, so an implementer can treat step 4 as done after lessons `invoke` CLI cases while **Testing** still says step 4 owns the CLI proof for the full lessons disposition set. Sites: **Testing** (lessons bullet ending with \u201cStep 4 owns the CLI proof of those lessons dispositions\u201d), step 4 `description`, step 3 `description` (\u201cCLI proof stays in step 4\u201d), **Expected placement** (`tests/cli/test_review_cmds.py` owns CLI wiring on the real run log).\n\n  ```\n  - A `--lessons` non-zero or empty reply yields `invoke`. Length-zero\n    stdout is `no-response`; whitespace-only stdout is retained. An\n    unparseable lessons reply yields `parse` with a `written` sidecar. A\n    raised lessons invoker yields `invoker-raised`, and the review still\n    succeeds. Step 4 owns the CLI proof of those lessons dispositions.\n  ```",
+      "suggested_action": "Extend step 4 (and point **Testing** at it) so the CLI suite explicitly covers `--lessons` `parse` with a `written` sidecar and `--lessons` `invoker-raised` with the command still exiting successfully, alongside the existing semantic-review and lessons-`invoke` cases.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "cli-lessons-parse-invoker-coverage",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "00d299e10f79b2b2cc705c8dbdaa75e85e72cc626ecdbb0914479d25a9bb1b4a",
+    "detail_bundle_digest": "cc69657b829aa9c49be4a8f2ae5a842f496eca7233d0f873dd27e05d0034e33f",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/01-optional-keyword-only-run-logger-none.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/02-review-plan-full-when-run-logger.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 3,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/03-extract-append-review-lessons-when-run.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 4,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/04-cli-level-coverage-tests-cli-test.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 5,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/05-document-new-producer-data-contract-md.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "0887ef3551f7e26e72341399e58623e4cbac4728ea35bf63d7378aa941fbb369",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}
