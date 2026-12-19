@@ -104,6 +104,7 @@ Add a class such as `TestRunDeepForStepVerifyAllFailureReceipts` next to the rol
 - **`test_deep_bullet_two_failures_distinct_sidecar_identities`** — two bullets both reject → two receipts whose paths differ by `bullet01` vs `bullet02`.
 - **`test_deep_bullet_sidecar_on_disk_before_receipt_event`** — monkeypatch spy on `RunLogWriter.model_failure_receipt` asserts sidecar file content exists before receipt call.
 - **`test_deep_bullet_receipt_oserror_leaves_deep_outcome_unchanged`** — monkeypatch `model_failure_receipt` to raise `OSError`; deep return tuple equals unlogged baseline; stderr warning present.
+- **`test_deep_bullet_sidecar_write_error_records_write_failed_keeping_digest`** — monkeypatch `plan_tool.model_response_sidecar.durable_write_bytes` to raise `OSError` on a gated failing bullet; receipt `sidecar_disposition == "write-failed"`, digest and byte count present, `sidecar_path` absent; deep return tuple equals unlogged baseline.
 - **`test_deep_bullet_with_complete_logger_emits_under_gate`** — positive smoke: one failing bullet with full writer → exactly one receipt under `verify_rollup` phase.
 
 Keep **`test_contract_miss_treated_as_unknown`** and the rest of **`TestVerifyDeep`** green without weakening assertions; receipts are additive.
@@ -118,6 +119,7 @@ Keep **`test_contract_miss_treated_as_unknown`** and the rest of **`TestVerifyDe
 - `parse` classification uses invoker-returned `stdout`; sidecar stores `_invoker_stats(invoker).final_text or stdout`.
 - Sidecar file exists on disk before `model_failure_receipt` runs for a failing bullet.
 - `OSError` on receipt write prints the standard warning and does not change the deep outcome tuple or bullet verdict list.
+- Sidecar durable-write `OSError` records `write-failed` with digest, omits `sidecar_path`, and does not change the deep outcome tuple.
 - `rg 'malformed-findings' plan_tool/launcher.py` inside `_run_deep_for_step` shows no use for deep bullet replies.
 - No new helper module or duplicated sidecar sequence outside `_record_verify_all_failure_receipt`.
 - Edits only in `plan_tool/launcher.py` and `tests/test_launcher.py`.
