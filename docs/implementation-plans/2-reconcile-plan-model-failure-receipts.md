@@ -122,8 +122,9 @@ steps:
     with length-zero stdout asserting `no-response`, no sidecar file, and no reply
     text in the JSONL; assert `--lessons`
     failures under `reconcile_plan_lessons`, including `invoke` with length-zero
-    stdout (`no-response`, no sidecar, redacted JSONL) and whitespace-only stdout
-    retained; assert a successful non-empty review
+    stdout (`no-response`, no sidecar, redacted JSONL), whitespace-only stdout
+    retained, `parse` with a `written` sidecar, and `invoker-raised` with the
+    command still succeeding; assert a successful non-empty review
     and parseable lessons reply emit no receipts; assert forced sidecar `OSError`
     yields `write-failed` while exit code, saved review, and report match a run without
     receipts; assert receipt-write `OSError` warns and leaves those same outcomes
