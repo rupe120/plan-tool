@@ -47,6 +47,7 @@ steps:
   depends_on_notes:
     1: Supplies the threaded `run_logger` and `receipt_phase` values the emission
       gate reads.
+  detail: docs/implementation-plans/plan-details/verify-all-model-failure-receipts/02-run-all-done-steps-when-receipt-phase.md
   description: 'In `run_all_done_steps`, when `receipt_phase` is set and `run_logger`
     carries `repo_root`, `slug`, and `run_id`, record one terminal `model_failure_receipt`
     per captured rejection using `store_model_response_sidecar` (`producer_slug` =
