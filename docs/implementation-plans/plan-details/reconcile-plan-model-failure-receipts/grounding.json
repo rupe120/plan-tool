@@ -1,0 +1,17 @@
+{
+  "plan_slug": "reconcile-plan-model-failure-receipts",
+  "grounded_at": "2026-12-19T04:29:03Z",
+  "plan_fingerprint": "3a90ca96d4d96462a068aed3a826522d5f90bff5eba16ac2dd2095baddbc29cc",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "6e2b2b1efc294c88b5369f5ca9aa0d9c434100fb17856d661bea9d1e0f682f16",
+    "DATA_CONTRACT.md": "dddaca65bdbfe3a228bbe1684792dc3eafcfb00825de1f8d658eb71d3dbd99f1",
+    "RUNBOOK.md": "2cd4775aafb5d0117089745d97b4ebca29706af927e12153900406bb28622c72",
+    "docs/OPERATIONS.md": "c45281175c55e274945a91ec76a9d255161621e9f97ab42803a269255f024117",
+    "plan_tool/cli/review_cmd.py": "454c4d5b96b93e4b5bace979e29af55230b3d8a771ae0e31608fe94254fe4542",
+    "plan_tool/review.py": "c714eb150c66c2132714a664c8c71332673fce56920bdc9dace7351f2d8d8ef2",
+    "tests/cli/test_review_cmds.py": "fa8a021bac47746c10db5ac60000a3ec29598951e65e2216ed8886108039144a",
+    "tests/test_review.py": "c0431d8d781f0bdfb781d178dbfbb8ec6be0a9540bb9835af086c60982dd1501"
+  },
+  "step_authoring_fingerprints": {},
+  "schema_version": 1
+}

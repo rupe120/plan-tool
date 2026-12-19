@@ -1,16 +1,144 @@
-# Seed: model-failure receipts for reconcile-plan
-
-Source: `BUG_BACKLOG.md` — "Model-backed commands do not share one complete
-terminal failure receipt" — the first remaining open-reconcile slice,
-`reconcile-plan` and its `reconcile`/`review` aliases. Not promoted to Jira.
-The resulting plan updates that entry when this slice ships.
-
-## Outcome
-
-Every `plan-tool reconcile-plan` model call that fails or returns an unusable
-reply leaves one redacted `model_failure_receipt` in that command's run log,
-backed by the shared sidecar owner. The command's report, saved review, walk,
-lessons append and exit code stay exactly as they are today.
+---
+format_version: 1
+title: Reconcile Plan Model Failure Receipts
+intent: Every `plan-tool reconcile-plan` model call that fails or returns an unusable
+  reply leaves one redacted `model_failure_receipt` in that command's run log, backed
+  by the shared sidecar owner. The command's report, saved review, walk, lessons append
+  and exit code stay exactly as they are today.
+status: planning
+priority: medium
+risk_profile: standard
+risk_profile_rationale: Risk declaration uses standard because --yes does not accept
+  model risk proposals.
+test_command: uv run pytest tests/ -q -n auto
+enforce_step_tests: true
+source_seed: docs/implementation-plans/plan-seeds/reconcile-plan-model-failure-receipts.md
+steps:
+- id: 1
+  intent: Let the reconcile-plan CLI run log reach the two model-call owners before
+    receipt emission lands.
+  files:
+  - plan_tool/review.py
+  - plan_tool/cli/review_cmd.py
+  - tests/test_review.py
+  complexity: low
+  change_type: refactor
+  status: current
+  description: 'Add optional keyword-only `run_logger=None` to `review_plan_full`
+    and `extract_and_append_review_lessons` in `plan_tool/review.py`, forward it through
+    the `review_plan` wrapper, and pass the open logger from `plan_tool/cli/review_cmd.py:_cmd_review_body`
+    into `review_plan_full` and from there into `extract_and_append_review_lessons`
+    without emitting receipts yet. Every other caller (`plan_tool/bench.py`, library
+    tests, hand-built namespaces) stays zero-diff because the default is `None`. Destructive
+    operations: none — this step only threads a reference.'
+- id: 2
+  intent: Retain a redacted receipt and sidecar when reconcile-plan's semantic review
+    call is rejected.
+  files:
+  - plan_tool/review.py
+  - tests/test_review.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Supplies the threaded `run_logger` parameter the emission gate reads.
+  description: 'In `review_plan_full`, when `run_logger` is attached with `repo_root`,
+    `slug`, and `run_id`, record one terminal `model_failure_receipt` per captured
+    semantic-review rejection using `store_model_response_sidecar` (`producer_slug`
+    = plan slug, identity `{run_id}-reconcile-plan-attempt1`, sidecar under `.plan-tool/parse-failures/<plan-slug>/`)
+    and `run_logger.model_failure_receipt` with `phase` `reconcile_plan` and `attempt`
+    1. Closed reasons only: `invoker-raised` if the invoker raises (write receipt
+    then re-raise unchanged); else `invoke` on non-zero exit including 127; else `empty`
+    on exit 0 with empty `stdout.strip()` (retain whitespace-only bytes in the sidecar);
+    a non-empty exit-0 reply emits no receipt and does not call `findings_output_is_valid`.
+    Order: classify, sidecar, receipt, then today''s progress skip/note paths. Sidecar
+    or receipt `OSError` becomes `write-failed` or a warned receipt failure without
+    changing `ReviewResult`, report text, recommendations, or exceptions. JSONL must
+    never contain reply text. Destructive operations: the sidecar helper only creates
+    new uniquely named files under `.plan-tool/parse-failures/`; no deletes, overwrites,
+    or truncations on this path.'
+- id: 3
+  intent: Retain a redacted receipt when reconcile-plan's `--lessons` call fails without
+    breaking the review.
+  files:
+  - plan_tool/review.py
+  - tests/test_review.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: Supplies the threaded `run_logger` from `review_plan_full` into this callee.
+  description: 'In `extract_and_append_review_lessons`, when `run_logger` is attached
+    with identity fields, emit one `model_failure_receipt` per captured `--lessons`
+    rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar identity
+    `{run_id}-reconcile-plan-lessons-attempt1`, and the same shared sidecar/receipt
+    owners as step 2. Reasons only: `invoker-raised` on raise (receipt then re-raise
+    for `review_plan_full` to swallow); else `invoke` on non-zero exit or empty `stdout.strip()`;
+    else `parse` when `parse_lessons_extract_response` returns `None`. A parseable
+    reply or `run_logger=None` emits none. After recording, still return `(0, 0)`
+    for invoke/parse failures so lesson capture never changes review outcome. Preserve
+    best-effort ordering and `OSError` handling from step 2. Destructive operations:
+    sidecar writes remain create-only; lesson `append_lessons` file updates are unchanged
+    and only run on success today.'
+- id: 4
+  intent: Prove the reconcile-plan operator sees receipts in the real run log without
+    changing command outcomes.
+  files:
+  - tests/cli/test_review_cmds.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 2
+  - 3
+  depends_on_notes:
+    2: Semantic-review receipt reasons and phases to assert in JSONL.
+    3: Lessons receipt phase and swallow contract to assert alongside unchanged review
+      success.
+  description: 'Add CLI-level coverage in `tests/cli/test_review_cmds.py` (stub invoker,
+    no live backend) that drives `cmd_review` / `main` on the real reconcile-plan
+    path with an open run log: assert `model_failure_receipt` rows and sidecar dispositions
+    for semantic-review `invoke`, `empty`, and `invoker-raised`; assert `--lessons`
+    failures under `reconcile_plan_lessons`; assert a successful non-empty review
+    and parseable lessons reply emit no receipts; assert forced sidecar `OSError`
+    yields `write-failed` while exit code, saved review, and report match a run without
+    receipts; assert the JSONL never contains rejected reply text. Add cases that
+    `--dry-run` creates no run log, saved-review reuse never calls the model path,
+    and `review_plan_full(..., run_logger=None)` writes no sidecar. Reuse patterns
+    from `tests/test_launcher.py` and annotate receipt CLI tests for reading `.plan-tool/runs/<slug>/*.jsonl`.'
+- id: 5
+  intent: Record the shipped reconcile-plan producer and trim the bug backlog to the
+    remaining slices.
+  files:
+  - DATA_CONTRACT.md
+  - docs/OPERATIONS.md
+  - RUNBOOK.md
+  - BUG_BACKLOG.md
+  creates:
+  - changelog.d/reconcile-plan-model-failure-receipts.md
+  complexity: medium
+  change_type: non-code
+  depends_on:
+  - 2
+  - 3
+  - 4
+  depends_on_notes:
+    2: Semantic-review phase, reasons, and sidecar path to document.
+    3: Lessons phase and reason set to document.
+    4: End-to-end evidence that CLI outcomes stayed unchanged.
+  description: 'Document the new producer in `DATA_CONTRACT.md` (a `reconcile-plan`
+    paragraph matching landed phases, reasons, attempt, and `.plan-tool/parse-failures/<plan-slug>/`
+    identity), extend the `model_failure_receipt` producer list in `docs/OPERATIONS.md`,
+    and update `RUNBOOK.md` so it no longer says reconcile-plan''s own audit call
+    writes no receipt (replace the sentence beside the step-scoped reconcile receipt
+    passage). Add `changelog.d/reconcile-plan-model-failure-receipts.md`. Update `BUG_BACKLOG.md`
+    per acceptance: dated shipped slice for `reconcile-plan`, narrow `Files` / `Symptom`
+    / `Remaining slices` / `Route` to the still-open producers, keep `Not this effort`
+    and related lines. Verification is reviewer-runnable doc checks plus `plan-tool
+    validate`; no pytest (non-code step).'
+---
+# Reconcile Plan Model Failure Receipts
 
 ## Overview
 
@@ -47,21 +175,6 @@ An operator whose `reconcile-plan` run skips Claude or silently drops
 unusable, and cannot inspect the rejected reply. Roadmap stages, `create`, `detail`, candidate runs,
 `completeness-audit --iterate`, step-scoped reconcile, seed materialization
 and annotate already answer both questions with the shared receipt.
-
-## In scope
-
-- The reply-owning sites `review.py:review_plan_full` and
-  `review.py:extract_and_append_review_lessons`, reached from
-  `cli/review_cmd.py:cmd_review` for `reconcile-plan` and its
-  `reconcile`/`review` aliases.
-- Passing the CLI's already-open run logger into those sites.
-- `DATA_CONTRACT.md` § `ModelFailureReceipt`, `docs/OPERATIONS.md` (the
-  `model_failure_receipt` producer list) and `RUNBOOK.md` (the
-  receipt-reading passage, including the sentence that currently says
-  `reconcile-plan`'s own audit call writes none): one producer entry each,
-  in the shape of the existing entries.
-- The source backlog entry in `BUG_BACKLOG.md` and one `changelog.d`
-  fragment.
 
 ## Architecture
 
@@ -127,45 +240,6 @@ response. The receipt is delivered, not verified.
 - **JSONL stays redacted.** The run log holds no reply, prompt, report or
   exception prose.
 
-## Out of scope
-
-- The other remaining producers: the later open reconcile calls
-  (`verify-all` / `run_all_done_steps`, `--rollup --deep`,
-  `reconcile-plan --refresh`, completeness-audit drift auto-reconcile, a
-  walk's follow-on `detail-reconcile`, and walks' `apply_finding` calls)
-  and the uncovered completeness paths. Each is its own later plan.
-- Step-scoped reconcile, already shipped.
-- `jira`, and `create`'s slug-generation call. BACKLOG #332 stays its own
-  entry.
-- Changing `reconcile-plan` classification, report assembly, saved-review
-  reuse, walk, `--lessons` swallow, or exit code.
-- Making this path reject a non-empty exit-0 reply that
-  `findings_output_is_valid` would reject.
-- Adding a retry loop.
-- Opening a run log on a direct `review_plan_full` or bench call that has
-  none, or requiring bench to pass its logger.
-- Plan-quota classification. A quota exit stays `invoke`.
-- The entry's `Not this effort` list: exception classification, CLI
-  return-code policy, terminal status vocabulary, template-read
-  normalization and interrupt lifecycle behavior.
-- Sidecar retention or cleanup, and a sidecar reader.
-
-## Allowed behavior changes
-
-- `plan-tool reconcile-plan` emits a `model_failure_receipt` for each
-  captured rejection of the semantic-review call and, when `--lessons`
-  runs, of the lessons call.
-- A retained reply is written under
-  `.plan-tool/parse-failures/<plan-slug>/`.
-
-Nothing else changes: stderr, reports, saved reviews, walks, lessons
-appends and exit codes stay as they are.
-
-## Allowed reorganization
-
-`review_plan_full` and `extract_and_append_review_lessons` may take an
-optional run logger. No other reorganization.
-
 ## Scope guardrails
 
 - Do not put raw reply, prompt, report, exception or lessons-parse text in
@@ -203,6 +277,53 @@ passed from `_cmd_review_body` into `review_plan_full`. Emission lives in
 `plan_tool/run_log.py`. Tests go in `tests/test_review.py` and
 `tests/cli/test_review_cmds.py`. Docs go in `DATA_CONTRACT.md`,
 `docs/OPERATIONS.md`, `RUNBOOK.md`, `BUG_BACKLOG.md` and `changelog.d/`.
+
+## References
+
+- BUG_BACKLOG.md entry: Model-backed commands do not share one complete
+  terminal failure receipt (not promoted to Jira). The resulting plan
+  updates it when this slice ships.
+- `DATA_CONTRACT.md` § `ModelFailureReceipt`: the receipt, disposition
+  and redaction rules.
+- `plan_tool/review.py`: `review_plan_full`,
+  `extract_and_append_review_lessons`, `shell_review_invoker`.
+- `plan_tool/cli/review_cmd.py`: `cmd_review`, `_cmd_review_body`,
+  `_run_logged_audit`, `_audit_sink`.
+- `plan_tool/lessons.py:parse_lessons_extract_response`.
+- `plan_tool/launcher.py:findings_output_is_valid`: existing predicate
+  this slice does not start applying to review replies.
+- `plan_tool/model_response_sidecar.py:store_model_response_sidecar`.
+- `docs/implementation-plans/plan-seeds/archive/annotate-model-failure-receipts.replaced.md`:
+  the previous slice's settled decisions.
+- `docs/implementation-plans/plan-seeds/archive/reconcile-model-failure-receipts.replaced.md`:
+  the shipped step-scoped reconcile slice.
+
+## Steps
+
+See the `steps:` block in the frontmatter.
+
+## Out of scope
+
+- The other remaining producers: the later open reconcile calls
+  (`verify-all` / `run_all_done_steps`, `--rollup --deep`,
+  `reconcile-plan --refresh`, completeness-audit drift auto-reconcile, a
+  walk's follow-on `detail-reconcile`, and walks' `apply_finding` calls)
+  and the uncovered completeness paths. Each is its own later plan.
+- Step-scoped reconcile, already shipped.
+- `jira`, and `create`'s slug-generation call. BACKLOG #332 stays its own
+  entry.
+- Changing `reconcile-plan` classification, report assembly, saved-review
+  reuse, walk, `--lessons` swallow, or exit code.
+- Making this path reject a non-empty exit-0 reply that
+  `findings_output_is_valid` would reject.
+- Adding a retry loop.
+- Opening a run log on a direct `review_plan_full` or bench call that has
+  none, or requiring bench to pass its logger.
+- Plan-quota classification. A quota exit stays `invoke`.
+- The entry's `Not this effort` list: exception classification, CLI
+  return-code policy, terminal status vocabulary, template-read
+  normalization and interrupt lifecycle behavior.
+- Sidecar retention or cleanup, and a sidecar reader.
 
 ## Risks
 
@@ -282,23 +403,3 @@ named tests and the docs producer entries.
 - Receipts for a direct `review_plan_full` or bench call, once that
   caller attaches a run logger.
 - Judging a non-empty review reply with `findings_output_is_valid`.
-
-## References
-
-- BUG_BACKLOG.md entry: Model-backed commands do not share one complete
-  terminal failure receipt (not promoted to Jira). The resulting plan
-  updates it when this slice ships.
-- `DATA_CONTRACT.md` § `ModelFailureReceipt`: the receipt, disposition
-  and redaction rules.
-- `plan_tool/review.py`: `review_plan_full`,
-  `extract_and_append_review_lessons`, `shell_review_invoker`.
-- `plan_tool/cli/review_cmd.py`: `cmd_review`, `_cmd_review_body`,
-  `_run_logged_audit`, `_audit_sink`.
-- `plan_tool/lessons.py:parse_lessons_extract_response`.
-- `plan_tool/launcher.py:findings_output_is_valid`: existing predicate
-  this slice does not start applying to review replies.
-- `plan_tool/model_response_sidecar.py:store_model_response_sidecar`.
-- `docs/implementation-plans/plan-seeds/archive/annotate-model-failure-receipts.replaced.md`:
-  the previous slice's settled decisions.
-- `docs/implementation-plans/plan-seeds/archive/reconcile-model-failure-receipts.replaced.md`:
-  the shipped step-scoped reconcile slice.
