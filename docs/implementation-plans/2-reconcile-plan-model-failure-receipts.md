@@ -78,8 +78,10 @@ steps:
   change_type: feature
   depends_on:
   - 1
+  - 2
   depends_on_notes:
     1: Supplies the threaded `run_logger` from `review_plan_full` into this callee.
+    2: Establishes the shared sidecar-then-receipt emission pattern this step copies.
   description: 'In `extract_and_append_review_lessons`, when `run_logger` is attached
     with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured `--lessons`
     rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar identity
@@ -119,7 +121,9 @@ steps:
     for semantic-review `invoke`, `empty`, and `invoker-raised`, including `invoke`
     with length-zero stdout asserting `no-response`, no sidecar file, and no reply
     text in the JSONL; assert `--lessons`
-    failures under `reconcile_plan_lessons`; assert a successful non-empty review
+    failures under `reconcile_plan_lessons`, including `invoke` with length-zero
+    stdout (`no-response`, no sidecar, redacted JSONL) and whitespace-only stdout
+    retained; assert a successful non-empty review
     and parseable lessons reply emit no receipts; assert forced sidecar `OSError`
     yields `write-failed` while exit code, saved review, and report match a run without
     receipts; assert receipt-write `OSError` warns and leaves those same outcomes
@@ -387,7 +391,7 @@ owners. `tests/cli/test_review_cmds.py` proves the same outcomes on the
   stdout is `no-response`; whitespace-only stdout is retained. An
   unparseable lessons reply yields `parse` with a `written` sidecar. A
   raised lessons invoker yields `invoker-raised`, and the review still
-  succeeds.
+  succeeds. Step 4 owns the CLI proof of those lessons dispositions.
 - A forced sidecar `OSError` yields `write-failed` with byte count and
   digest kept, and the CLI result still matches a run without receipts.
 - A forced receipt-write `OSError` warns and leaves the report, saved
