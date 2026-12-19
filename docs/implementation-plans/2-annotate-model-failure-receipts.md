@@ -45,7 +45,7 @@ steps:
     1: Supplies `_annotate_invocation_parts` so stubs stay exit-0 while production
       can return non-zero rc.
   detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/02-plan-tool-annotate-py-make-shell.md
-  status: current
+  status: done
   description: 'In `plan_tool/annotate.py`, make `shell_annotate_invoker` return `(rc,
     stdout)` from `claude_invoke`, and extend `classify_plan_implementation` with
     optional `run_logger` and `phase` (default `annotate`). When a logger is attached,
@@ -94,6 +94,7 @@ steps:
     2: Receipt emission in classify only fires when a run logger is attached from
       the CLI.
   detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/03-plan-tool-cli-annotate-cmd-py-open-one.md
+  status: current
   description: In `plan_tool/cli/annotate_cmd.py`, open one `RunLogWriter.start` per
     command with `command="annotate"`, fixed slug `annotate`, and argv/flags (matching
     `lessons_cmd` / `lessons-consolidate`), covering single-source and batch runs.
