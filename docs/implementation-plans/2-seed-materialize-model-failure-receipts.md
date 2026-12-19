@@ -21,6 +21,7 @@ steps:
   - plan_tool/roadmap.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/01-plan-tool-roadmap-py-materialize-plan.md
   status: current
   description: 'In `plan_tool/roadmap.py:_materialize_plan_seed`, after each existing
     `candidate_failed` on the invoke, parse, and gate-rejection paths (and only when
