@@ -86,6 +86,7 @@ steps:
   depends_on_notes:
     2: Defines the reason table, phases, and sidecar identity the CLI assertions must
       match.
+  detail: docs/implementation-plans/plan-details/verify-all-model-failure-receipts/03-cli-integration-tests-tests-cli-test.md
   description: 'Add CLI integration tests in `tests/cli/test_review_cmds.py` that
     drive logged `plan-tool verify-all --mode` and `verify-all --rollup` through `main`
     with a stubbed invoker (mirror `TestReconcilePlanCmdRunLogReceipts`): each reason
