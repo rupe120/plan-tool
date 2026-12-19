@@ -53,13 +53,15 @@ steps:
     A spawned production `claude_invoke` writes the paired `claude_call_end` through
     that sink. Any logged invoke that does not produce a shell `claude_call_end` —
     a stdout-only stub, a raised invoker, or the missing binary path that returns
-    `(127, "")` with no subprocess — gets exactly one end from `_annotate_invocation_parts`
-    (rc 0 for a stub reply, rc 1 and empty stdout when the invoker raises, rc 127
-    and empty stdout for the missing binary). Classify never writes a second end for
-    a call the sink already closed. Parse stdout with `_parse_annotation_result` as
-    today, so a parseable reply still succeeds even when production rc is non-zero,
+    `(127, "")` with no subprocess, or an explicit `(rc, stdout)` tuple stub —
+    gets exactly one synthetic `claude_call_end` from classify after
+    `_annotate_invocation_parts` normalizes the result. The helper only maps
+    `str | tuple[int, str]` to `(exit_code, stdout)` and does not emit logging.
+    Classify never writes a second end for a call the sink already closed.
+    Parse stdout with `_parse_annotation_result` as
+    today, so a parseable reply still succeeds even when normalized rc is non-zero,
     and `AnnotateError` text stays the text HEAD would have printed for that stdout.
-    After a parse failure, a production non-zero rc, including 127, records `invoke`;
+    After a parse failure, a normalized non-zero rc, including 127, records `invoke`;
     exit 0 or a stdout-only stub records `parse`. A raised invoker records `invoker-raised`
     and re-raises unchanged after the receipt. Every receipt uses `attempt=1`. JSONL
     keeps the human-readable `phase`. The sidecar identity uses a filename-safe stem
@@ -240,11 +242,11 @@ response. The receipt is delivered, not verified.
 
   | `reason` | When | Response handed to the leaf |
   | --- | --- | --- |
-  | `invoke` | production rc is non-zero, including 127, and `_parse_annotation_result` raises `AnnotateError` | stdout, if any |
+  | `invoke` | normalized `exit_code` is non-zero, including 127, and `_parse_annotation_result` raises `AnnotateError` | stdout, if any |
   | `parse` | exit 0, or a stdout-only test invoker, and `_parse_annotation_result` raises `AnnotateError` | the raw reply |
   | `invoker-raised` | the invoker raises; the exception is re-raised unchanged after the receipt | none, so `no-response` |
 
-  A parseable reply emits no receipt, including when production rc is
+  A parseable reply emits no receipt, including when normalized rc is
   non-zero, because HEAD already treats that stdout as success. Annotate
   has no retry, so `attempt` is 1. Classify always parses the returned
   stdout as today; the receipt reason is chosen only after that parse
@@ -269,7 +271,8 @@ response. The receipt is delivered, not verified.
   production wrapper or an explicit non-zero stub, not a rewrite of every
   annotate test. When a logger is attached, classify writes one
   `claude_call_end` for every invoke the shell sink does not close,
-  including a stdout-only stub and the missing-binary `(127, "")` path.
+  including a stdout-only stub, an explicit `(rc, stdout)` tuple stub, and
+  the missing-binary `(127, "")` path.
   The matching `claude_call_start` carries `prompt_bytes`
   and `prompt_sha256=hash_prompt(prompt)` for the rendered annotate prompt.
 - **Ordering and best-effort.** Classify the rejection, write the sidecar,
@@ -414,7 +417,7 @@ and the docs producer entries.
 - After parse failure, a non-zero backend exit is `invoke`, not `parse`.
   An unparseable exit-0 reply is `parse`. A raised invoker is
   `invoker-raised`. A parseable reply still succeeds, including when
-  production rc is non-zero.
+  normalized rc is non-zero.
 - Annotate report, seed, archive move, batch summary and exit code do not
   change, including when the sidecar write fails.
 - The run-log JSONL holds no rejected reply text.
