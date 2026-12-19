@@ -115,6 +115,7 @@ steps:
     2: Semantic-review receipt reasons and phases to assert in JSONL.
     3: Lessons receipt phase and swallow contract to assert alongside unchanged review
       success.
+  detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/04-cli-level-coverage-tests-cli-test.md
   description: 'Add CLI-level coverage in `tests/cli/test_review_cmds.py` (stub invoker,
     no live backend) that drives `cmd_review` / `main` on the real reconcile-plan
     path with an open run log: assert `model_failure_receipt` rows and sidecar dispositions
