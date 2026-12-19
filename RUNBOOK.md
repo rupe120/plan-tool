@@ -2179,6 +2179,19 @@ result, not a structured `gate_violations` event (unlike fresh-stage roadmap
 runs). A receipt on attempt 1 with a later successful attempt is normal, the
 same recovery story as `attempt_failed` elsewhere in the file.
 
+`plan-tool annotate` emits a `model_failure_receipt` when
+`classify_plan_implementation` rejects a reply or the backend fails, with no
+`parse_failure` row. Run logs live under `.plan-tool/runs/annotate/` (fixed
+slug, not per-source plan slug). One command may hold several receipts in a
+batch run — filter JSONL by `"phase": "annotate"` or
+`"phase": "annotate:<source-key>"`. `plan-tool runs show` may omit `reason` and
+`sidecar_path`; read them from the JSONL (`grep model_failure_receipt
+.plan-tool/runs/annotate/<run_id>.jsonl`). When `sidecar_disposition` is
+`written`, read the repo-relative `sidecar_path` under
+`.plan-tool/parse-failures/_annotate/` (batch phases use `annotate:…` only in
+JSONL; colons never appear in sidecar leaf names). Validation-only exits (for
+example `--iterate` or an empty source list) open no run log.
+
 ### 5. Clean up when you're done
 
 Run logs accumulate; 30 days is the recommended retention cliff

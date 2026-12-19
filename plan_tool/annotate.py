@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -33,9 +35,12 @@ from typing import Callable, Optional
 from plan_tool.backend import spawn_cwd_from_repo_root
 from plan_tool.create import (
     CreateError,  # noqa: F401 — re-exported for callers/tests; raised by read_existing_description
+    RunLoggerLike,
     extract_file_path_candidates,
     read_existing_description,
 )
+from plan_tool.model_response_sidecar import store_model_response_sidecar
+from plan_tool.run_log import hash_prompt
 from plan_tool.detail_artifacts import (
     DetailFormatError,
     require_supported_detail_format_version,
@@ -50,10 +55,24 @@ from plan_tool.scope_fence import (
     REQUIRED_GUARDRAIL_HEADINGS,
     is_acceptable_guardrail_body,
 )
-from plan_tool.shell import claude_invoke
+from plan_tool.shell import EXEC_NOT_FOUND_EXIT, claude_invoke
 
 
-AnnotateInvoker = Callable[[str], str]
+AnnotateInvokerResult = str | tuple[int, str]
+AnnotateInvoker = Callable[[str], AnnotateInvokerResult]
+
+
+def _annotate_invocation_parts(result: AnnotateInvokerResult) -> tuple[int, str]:
+    """Normalize an annotate invoker return; stdout-only stubs imply exit 0."""
+    if isinstance(result, str):
+        return 0, result
+    if isinstance(result, tuple):
+        exit_code, stdout = result
+        return exit_code, stdout
+    raise TypeError(
+        "annotate invoker must return str or tuple[int, str], "
+        f"got {type(result).__name__}"
+    )
 
 # Per-file byte bound for code/spec injected into the annotate prompt.
 # This surface owns its cap even though other prompts use the same effective
@@ -206,15 +225,74 @@ class GroundedSource:
     skip_reasons: tuple[str, ...]
 
 
-def shell_annotate_invoker(prompt: str) -> str:
-    """Production invoker: run ``claude -p`` and capture stdout.
+def shell_annotate_invoker(prompt: str) -> tuple[int, str]:
+    """Production invoker: run ``claude -p`` and return ``(rc, stdout)``.
 
     Mirrors :func:`plan_tool.detail.shell_detail_invoker`. The autouse
     gate in ``tests/conftest.py`` raises if a test reaches this without
     overriding ``invoker=``.
     """
-    _, stdout = claude_invoke(prompt)
-    return stdout
+    return claude_invoke(prompt)
+
+
+def _annotate_phase_safe_stem(phase: str) -> str:
+    """Filename-safe stem for annotate sidecar identity (human ``phase`` stays on JSONL)."""
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "-", phase).strip("-")
+    return stem or "annotate"
+
+
+def _record_annotate_failure_receipt(
+    run_logger: RunLoggerLike,
+    *,
+    phase: str,
+    reason: str,
+    stdout: str | None,
+) -> None:
+    """Persist one rejected annotate reply's sidecar and redacted receipt (best-effort)."""
+    repo_root = getattr(run_logger, "repo_root", None)
+    if repo_root is None:
+        return
+    run_id = getattr(run_logger, "run_id", "run")
+    attempt = 1
+    safe_phase = _annotate_phase_safe_stem(phase)
+    receipt_identity = f"{run_id}-{safe_phase}-attempt{attempt}"
+    try:
+        sidecar_result = store_model_response_sidecar(
+            repo_root=Path(repo_root),
+            producer_slug="_annotate",
+            receipt_identity=receipt_identity,
+            raw_response=stdout if stdout else None,
+        )
+        run_logger.model_failure_receipt(
+            phase=phase,
+            attempt=attempt,
+            reason=reason,
+            response_bytes=sidecar_result.response_bytes,
+            response_sha256=sidecar_result.digest,
+            sidecar_result=sidecar_result,
+        )
+    except OSError as exc:
+        print(f"warning: could not record model failure receipt: {exc}", file=sys.stderr)
+
+
+def _synthetic_annotate_call_end(
+    *,
+    invoker: AnnotateInvoker,
+    exit_code: int,
+    stdout: str,
+    started_monotonic: float,
+    phase: str,
+) -> None:
+    from plan_tool.launcher import _emit_claude_call_end
+
+    _emit_claude_call_end(
+        invoker=invoker,
+        exit_code=exit_code,
+        stdout=stdout,
+        started_monotonic=started_monotonic,
+        phase=phase,
+        attempt=1,
+    )
 
 
 def render_annotate_prompt(
@@ -775,6 +853,8 @@ def classify_plan_implementation(
     repo_root: Path,
     invoker: AnnotateInvoker = shell_annotate_invoker,
     max_file_bytes: int = _MAX_GROUND_FILE_BYTES,
+    run_logger: Optional[RunLoggerLike] = None,
+    phase: str = "annotate",
 ) -> PlanAnnotation:
     """Classify each section of ``source_path`` against the current repo.
 
@@ -805,11 +885,64 @@ def classify_plan_implementation(
         _format_step_specs_block(step_specs),
         _format_grounded_block(grounding.files),
     )
-    raw = invoker(prompt)
+    exit_code = 0
+    raw = ""
+    if run_logger is not None:
+        run_logger.claude_call_start(
+            phase=phase,
+            attempt=1,
+            prompt_bytes=len(prompt.encode("utf-8")),
+            prompt_sha256=hash_prompt(prompt),
+        )
+        started = time.monotonic()
+        with run_logger.bind_shell_sink(phase=phase, attempt=1):
+            try:
+                invoker_result = invoker(prompt)
+            except BaseException:
+                _synthetic_annotate_call_end(
+                    invoker=invoker,
+                    exit_code=1,
+                    stdout="",
+                    started_monotonic=started,
+                    phase=phase,
+                )
+                _record_annotate_failure_receipt(
+                    run_logger,
+                    phase=phase,
+                    reason="invoker-raised",
+                    stdout=None,
+                )
+                raise
+            exit_code, raw = _annotate_invocation_parts(invoker_result)
+            if (
+                invoker is not shell_annotate_invoker
+                or exit_code == EXEC_NOT_FOUND_EXIT
+            ):
+                _synthetic_annotate_call_end(
+                    invoker=invoker,
+                    exit_code=exit_code,
+                    stdout=raw,
+                    started_monotonic=started,
+                    phase=phase,
+                )
+    else:
+        exit_code, raw = _annotate_invocation_parts(invoker(prompt))
+
     low_grounding = _has_incomplete_grounding(grounding)
-    parsed_sections, guardrail_bodies = _parse_annotation_result(
-        raw, repo_root=grounding.repo_root
-    )
+    try:
+        parsed_sections, guardrail_bodies = _parse_annotation_result(
+            raw, repo_root=grounding.repo_root
+        )
+    except AnnotateError:
+        if run_logger is not None:
+            reason = "invoke" if exit_code != 0 else "parse"
+            _record_annotate_failure_receipt(
+                run_logger,
+                phase=phase,
+                reason=reason,
+                stdout=raw or None,
+            )
+        raise
     sections = _apply_grounding_floor(parsed_sections, grounding)
     return PlanAnnotation(
         source_path=source_path,

@@ -312,6 +312,12 @@ past your terminal's scroll buffer.
   `attempt` is 1-based `seed_attempt`; sidecar under
   `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/`; no `gate_violations`;
   written only when the command run logger attaches a materialization observer),
+  `plan-tool annotate` (fixed run slug `annotate` under
+  `.plan-tool/runs/annotate/`; `phase` is `annotate` or
+  `annotate:<source-key>`; `reason` is one of `invoke`, `parse`,
+  `invoker-raised`; `attempt` is always `1`; sidecar under
+  `.plan-tool/parse-failures/_annotate/`; no `parse_failure`; written only
+  when `cmd_annotate` opens its command run logger after validation),
   and for a failed `run` step (a `run` receipt
   has no `gate_violations` or `attempt_failed` partner; its `reason` is one of
   `invoke`, `no-edits-applied`, `test-authoring-gate`, `test-gate`, `gate`).
@@ -466,9 +472,10 @@ cat .plan-tool/runs/<plan-slug>/in-flight.json | jq .
   subprocess is still emitting activity, or whether it's
   intentionally sleeping in a rate-limit/transient recovery wait
   rather than hung.
-- `annotate`, `jira`, and `create`'s slug-generation call open no
-  `RunLogWriter`, so they produce no snapshot — same as they produce
-  no JSONL trail.
+- `jira` and `create`'s slug-generation call open no `RunLogWriter`, so they
+  produce no snapshot — same as they produce no JSONL trail. `plan-tool annotate`
+  owns one command run log and snapshot under `.plan-tool/runs/annotate/` when
+  it reaches model work after validation (validation-only exits open no log).
 - **Not removed by `runs clear --older-than`** (mtime would race the
   active writer). `runs clear --all` and `runs clear <slug>` do
   remove it.

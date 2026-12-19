@@ -113,7 +113,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### Model-backed commands do not share one complete terminal failure receipt
 
-- **Files:** the annotate orchestrators, the owners of the open reconcile calls (`plan_tool/review.py`
+- **Files:** the owners of the open reconcile calls (`plan_tool/review.py`
   `review_plan_full`, `plan_tool/launcher.py` `run_all_done_steps`,
   `_run_deep_for_step` and `apply_finding`, `plan_tool/refresh.py` `refresh_plan`,
   `plan_tool/cli/reconcile.py` `_run_auto_reconcile_on_drift`,
@@ -122,8 +122,7 @@ Durable re-open conditions for retired items are recorded in
   `apply_finding`, `plan_tool/cli/completeness_cmd.py`,
   `plan_tool/cli/completeness_phases.py`, `plan_tool/cli/authoring.py`
   `_run_completeness_tail`), and their focused run-log and command tests.
-- **Symptom:** annotate, the open reconcile calls (listed
-  under Remaining slices), the completeness
+- **Symptom:** the open reconcile calls (listed under Remaining slices), the completeness
   purity scan and `apply_finding` calls, the non-`--iterate` completeness audit
   and the follow-on audit of `detail`, `split` and `merge` do
   not retain the facts an operator needs to diagnose a failed model call:
@@ -171,9 +170,16 @@ Durable re-open conditions for retired items are recorded in
   `reason` one of `invoke` / `parse` / `gates`, and sidecars under
   `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/`. Gate rejections retain
   replies via the default sidecar retention path; there is no `gate_violations`
-  row. Diagnostic write failure does not change materialize or refresh results.
-- **Remaining slices:** annotate and the open reconcile calls, each its own
-  later plan. The open reconcile calls are:
+  row.   Diagnostic write failure does not change materialize or refresh results.
+- **Annotate slice shipped 2026-12-18:** `plan-tool annotate` via
+  `classify_plan_implementation` with `cmd_annotate`'s run logger; phases
+  `annotate` / `annotate:<source-key>`; reasons `invoke` / `parse` /
+  `invoker-raised`; `attempt` 1; sidecars under
+  `.plan-tool/parse-failures/_annotate/`; receipt only with a logger;
+  validation-only exits open no log; diagnostic write failure does not change
+  command outcome.
+- **Remaining slices:** the open reconcile calls, each its own later plan. The
+  open reconcile calls are:
   - `reconcile-plan` and its `reconcile`/`review` aliases
     (`review.review_plan_full`; the CLI's run log is not passed in);
   - `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases,
@@ -201,7 +207,7 @@ Durable re-open conditions for retired items are recorded in
   expanding that seed.
 - **Route:** plan · **Readiness:** ready · **Tier:** architect.
   Triaged 2026-11-30: the start condition above cleared (Seed Ingestion Routing is archived), and
-  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is annotate, the open reconcile calls listed under Remaining slices, and the uncovered completeness paths.
+  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the open reconcile calls listed under Remaining slices and the uncovered completeness paths.
 - **Origin:** observed 2026-09-03 while a candidate proposal completed its
   backend call but ended as `response-rejected`; its run log retained the
   outcome but not the parser reason or response evidence. The narrow candidate
@@ -211,7 +217,7 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/roadmap_revision_run.py` caught the `RevisionContractError`
   without logging its message; a 2026-09-17 `--from-stage 1` run ended `stage-invalid`
   in 13 ms with no reason recorded.
-- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), and seed materialization (2026-12-18). Annotate, the open reconcile calls and the uncovered completeness paths remain, each its own later plan.
+- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), and annotate (2026-12-18). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
 
 ### `plan-tool sweep` fails with an error while printing its report when the repository path goes through a symlink
 
@@ -1065,6 +1071,14 @@ Durable re-open conditions for retired items are recorded in
   sub-walk's outcome (quit or nothing applied reads `skip`) and whether an
   already-present detail reads resolved; then pin the choice in both dispatches.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+
+### `annotate` and `lessons-consolidate` record `run_end` success when Ctrl-C interrupts the command
+
+- **Files:** `plan_tool/cli/annotate_cmd.py` (`cmd_annotate`), `plan_tool/cli/lessons_cmd.py` (`cmd_lessons_consolidate`).
+- **Symptom:** both handlers start `rc = 0`, catch only `Exception`, and emit `run_end` from `finally`. `KeyboardInterrupt` and `SystemExit` skip the `except Exception` arm, so the log records `outcome="success"` and `rc=0` while the process is interrupted. `plan-tool run` already records this path as `rc=130` / `interrupted`.
+- **Fix:** catch `KeyboardInterrupt` (and decide `SystemExit`) before `finally`, set a non-zero rc, and pin the `run_end` fields. Keep annotate's reports, seeds, and exit code unchanged.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Origin:** annotate-model-failure-receipts `/code-review` pass 1, 2026-12-18. The annotate plan required matching `lessons_cmd`'s wrapper, so the class stayed out of that slice.
 
 ## ROADMAP
 

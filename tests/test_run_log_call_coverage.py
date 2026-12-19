@@ -31,6 +31,7 @@ LOGGED_SITES = [
     ("create.py", "propose_body_sections"),
     ("detail.py", "_author_step_detail"),
     ("detail.py", "collect_detail_quality_findings"),
+    ("annotate.py", "classify_plan_implementation"),
     ("review.py", "audit_plan_until_stable"),
     ("gates.py", "suggest_gates"),
 ]
@@ -69,7 +70,6 @@ CALLER_BOUND_SITES = {
 DEFERRED_SITES = {
     ("create.py", "suggest_slug"): "runs before the slug exists; BACKLOG #177",
     ("jira.py", "render_jira_export"): "jira opens no run log; BACKLOG #176",
-    ("annotate.py", "classify_plan_implementation"): "annotate opens no run log; BACKLOG #176",
 }
 
 
