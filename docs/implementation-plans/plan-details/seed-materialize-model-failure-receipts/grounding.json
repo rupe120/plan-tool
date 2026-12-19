@@ -1,7 +1,7 @@
 {
   "plan_slug": "seed-materialize-model-failure-receipts",
-  "grounded_at": "2026-12-18T23:56:23Z",
-  "plan_fingerprint": "5a520cd81e5e430a5c76a1a0b6c1422a500247b4e9f99166d62005b9fe15e420",
+  "grounded_at": "2026-12-19T00:09:34Z",
+  "plan_fingerprint": "0955b05a9f46812a1231eb27956ecc7dfc61d6020b96bc6a3241e8e296e3eca8",
   "code_fingerprint": {
     "BUG_BACKLOG.md": "04a7e70be8d7a8ccc583a79d071d9aa05d0c952bdfd0a0f0e6258c8c1f725da8",
     "DATA_CONTRACT.md": "369bc96dafd772c55d82774e5748c7c6e3bf201a08abc426d03ee361f69d2a48",
@@ -11,6 +11,11 @@
     "tests/cli/test_roadmap_cmd.py": "8cdc25700ddb4629e9a7087fd38e74e8ff33942f79f280f8015cc1b8d522b5f8",
     "tests/test_roadmap.py": "61e9f117ca6ca2ea1baa27d1553914c72ac7d6d748330fa8c7622565dfdc0fda"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "4ab0a3c76606ebd6d4aeb9985e39985dc1acba488a8101d9d493b52218b68956",
+    "2": "a6c879ca37e5bf20464f7c92a7483c081d7a74ca4412797de540ee7d01051406",
+    "3": "f22e6d250df3d613e43fba6b6c9d5687a8fcae3ef520c12374e99ee939bac27c",
+    "4": "2375fadfbd215c4e5344413d94ca43b51174705d86262af37d9889b2375748ff"
+  },
   "schema_version": 1
 }
