@@ -5395,6 +5395,297 @@ class TestFreshStageModelFailureReceipts:
         assert self._receipts(env) == []
 
 
+class TestMaterializeModelFailureReceipts:
+    """Rejected seed-materialize replies remain diagnosable after a later write."""
+
+    @staticmethod
+    def _receipts(writer: RunLogWriter) -> list[dict[str, Any]]:
+        return [
+            event
+            for event in read_run_events(writer.log_path)
+            if event["event"] == "model_failure_receipt"
+        ]
+
+    def test_recovered_materialize_invoke_failure_emits_a_redacted_receipt_after_attempt_failed(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(env)
+        writer, observer = _materialization_observer(env)
+        rejected = "backend supplied a rejected reply"
+        invoker = _StubInvoker((7, rejected), _seed_text())
+
+        result = _materialize(
+            env, invoker, materialization_observer=observer, max_attempts=2
+        )
+
+        events = read_run_events(writer.log_path)
+        receipts = self._receipts(writer)
+        failed_at = next(
+            index
+            for index, event in enumerate(events)
+            if event["event"] == "attempt_failed"
+        )
+        receipt_at = next(
+            index
+            for index, event in enumerate(events)
+            if event["event"] == "model_failure_receipt"
+        )
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
+        assert invoker.calls == 2
+        assert _written_draft(env) == _stacked(env, _seed_text())
+        assert [(item["reason"], item["attempt"]) for item in receipts] == [
+            (FAILURE_INVOKE, 1)
+        ]
+        assert receipts[0]["phase"] == f"seed-materialize:{_PLAN_ORDER.id}"
+        assert receipts[0]["sidecar_disposition"] == "written"
+        assert receipts[0]["response_bytes"] == len(rejected.encode("utf-8"))
+        assert receipts[0]["response_sha256"] == hashlib.sha256(
+            rejected.encode("utf-8")
+        ).hexdigest()
+        assert rejected not in json.dumps(receipts[0])
+        assert rejected not in json.dumps(events)
+        assert failed_at < receipt_at
+
+    def test_recovered_empty_invoke_failure_records_no_response_without_sidecar(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(env)
+        writer, observer = _materialization_observer(env)
+        sidecar_root = (
+            env.repo_root / ".plan-tool" / "parse-failures" / f"_roadmap/{SLUG}"
+        )
+
+        result = _materialize(
+            env,
+            _StubInvoker("", _seed_text()),
+            materialization_observer=observer,
+            max_attempts=2,
+        )
+
+        receipts = self._receipts(writer)
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
+        assert len(receipts) == 1
+        assert receipts[0]["reason"] == FAILURE_INVOKE
+        assert receipts[0]["sidecar_disposition"] == "no-response"
+        assert receipts[0]["response_bytes"] is None
+        assert receipts[0]["response_sha256"] is None
+        assert not sidecar_root.exists() or not list(sidecar_root.glob("*.txt"))
+
+    def test_recovered_whitespace_invoke_failure_retains_byte_identity(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(env)
+        writer, observer = _materialization_observer(env)
+        rejected = " \n\t "
+
+        result = _materialize(
+            env,
+            _StubInvoker(rejected, _seed_text()),
+            materialization_observer=observer,
+            max_attempts=2,
+        )
+
+        receipt = self._receipts(writer)[0]
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
+        assert receipt["reason"] == FAILURE_INVOKE
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["response_bytes"] == len(rejected.encode("utf-8"))
+        assert receipt["response_sha256"] == hashlib.sha256(
+            rejected.encode("utf-8")
+        ).hexdigest()
+
+    def test_recovered_parse_failure_emits_written_receipt_before_successful_materialize(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(env)
+        writer, observer = _materialization_observer(env)
+        invoker = _StubInvoker("not a seed", _seed_text(marker="RECOVERED"))
+
+        result = _materialize(
+            env, invoker, materialization_observer=observer, max_attempts=2
+        )
+
+        receipts = self._receipts(writer)
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
+        assert invoker.calls == 2
+        assert "previous response carried no draft seed" in invoker.prompts[1]
+        assert _written_draft(env) == _stacked(env, _seed_text(marker="RECOVERED"))
+        assert [(item["reason"], item["sidecar_disposition"]) for item in receipts] == [
+            (FAILURE_PARSE, "written")
+        ]
+        assert "not a seed" not in json.dumps(receipts[0])
+        assert "not a seed" not in json.dumps(read_run_events(writer.log_path))
+
+    def test_gate_rejection_emits_retained_receipt_without_gate_violations_event(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(env)
+        writer, observer = _materialization_observer(env)
+        invalid = _seed_text().replace("## Audit guardrails\n\nNone\n\n", "")
+        assert "## Audit guardrails" not in invalid
+        invoker = _StubInvoker(invalid, _seed_text())
+
+        result = _materialize(
+            env, invoker, materialization_observer=observer, max_attempts=2
+        )
+
+        events = read_run_events(writer.log_path)
+        receipts = self._receipts(writer)
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
+        assert invoker.calls == 2
+        assert _written_draft(env) == _stacked(env, _seed_text())
+        assert [(item["reason"], item["sidecar_disposition"]) for item in receipts] == [
+            (FAILURE_GATES, "written")
+        ]
+        assert not any(event["event"] == "gate_violations" for event in events)
+
+    def test_successful_first_attempt_emits_no_model_failure_receipt(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(env)
+        writer, observer = _materialization_observer(env)
+        candidate = _seed_text(marker="MATERIALIZED")
+
+        result = _materialize(
+            env, _StubInvoker(candidate), materialization_observer=observer
+        )
+
+        target = resolve_draft_seed_path(
+            env.plans_dir, SLUG, _PLAN_ORDER.draft_seed_path
+        )
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
+        assert result.draft_seed_path == target
+        assert target.read_text(encoding="utf-8") == _stacked(env, candidate)
+        assert self._receipts(writer) == []
+
+    def test_sidecar_write_failure_records_write_failed_without_changing_materialize_result(
+        self, env: _Env, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def fail_write(path: object, data: bytes) -> None:
+            raise OSError("disk unavailable")
+
+        monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", fail_write)
+        _prepare_seed_materialization(env)
+        writer, observer = _materialization_observer(env)
+
+        result = _materialize(
+            env,
+            _StubInvoker("not an artifact", _seed_text()),
+            materialization_observer=observer,
+            max_attempts=2,
+        )
+
+        receipt = self._receipts(writer)[0]
+        rejected = "not an artifact"
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt["response_bytes"] == len(rejected.encode("utf-8"))
+        assert receipt["response_sha256"] == hashlib.sha256(
+            rejected.encode("utf-8")
+        ).hexdigest()
+        assert _written_draft(env) == _stacked(env, _seed_text())
+
+    def test_materialize_without_observer_emits_no_receipt_or_sidecar(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(env)
+        sidecar_root = (
+            env.repo_root / ".plan-tool" / "parse-failures" / f"_roadmap/{SLUG}"
+        )
+        candidate = _seed_text(marker="NO-OBSERVER")
+
+        result = _materialize(env, _StubInvoker(candidate))
+
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_APPLIED
+        assert _written_draft(env) == _stacked(env, candidate)
+        logs = list((env.repo_root / ".plan-tool" / "runs" / SLUG).glob("*.jsonl"))
+        if logs:
+            assert not any(
+                event["event"] == "model_failure_receipt"
+                for event in read_run_events(
+                    max(logs, key=lambda path: path.stat().st_mtime_ns)
+                )
+            )
+        assert not sidecar_root.exists() or not list(sidecar_root.glob("*.txt"))
+
+    def test_exhausted_budget_emits_one_receipt_per_spent_seed_attempt(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(env)
+        writer, observer = _materialization_observer(env)
+        target = resolve_draft_seed_path(
+            env.plans_dir, SLUG, _PLAN_ORDER.draft_seed_path
+        )
+
+        result = _materialize(
+            env,
+            _StubInvoker((7, "backend refused")),
+            materialization_observer=observer,
+            max_attempts=3,
+        )
+
+        receipts = self._receipts(writer)
+        events = read_run_events(writer.log_path)
+        assert result.outcome == roadmap.SEED_MATERIALIZE_OUTCOME_EXHAUSTED
+        assert result.failure_kind == FAILURE_INVOKE
+        assert not target.exists()
+        assert [
+            (item["attempt"], item["reason"], item["sidecar_disposition"])
+            for item in receipts
+        ] == [
+            (1, FAILURE_INVOKE, "written"),
+            (2, FAILURE_INVOKE, "written"),
+            (3, FAILURE_INVOKE, "written"),
+        ]
+        assert "backend refused" not in json.dumps(events)
+
+    def test_refresh_seeds_emits_same_receipt_shape_through_materialize_seed_rows(
+        self, env: _Env
+    ) -> None:
+        _prepare_seed_materialization(
+            env,
+            plans=_plans_artifact_text(
+                plans=(_PLAN_ORDER,),
+                ordering=(OrderingEntry(plan_id=_PLAN_ORDER.id),),
+                assumptions=(),
+                decisions=(),
+            ),
+        )
+        bad = "not a seed"
+        good = _seed_text(marker="REFRESH-RECOVERED")
+        invoker = _StubInvoker(bad, good)
+
+        result = refresh_roadmap_seeds(
+            SLUG,
+            repo_root=env.repo_root,
+            plans_dir=env.plans_dir,
+            invoker=invoker,
+            max_stage_attempts=2,
+        )
+
+        events = env.run_log_events()
+        receipts = [
+            event
+            for event in events
+            if event["event"] == "model_failure_receipt"
+        ]
+        order_path = resolve_draft_seed_path(
+            env.plans_dir, SLUG, _PLAN_ORDER.draft_seed_path
+        )
+        assert result.outcome == SEED_REFRESH_OUTCOME_APPLIED
+        assert result.failures == ()
+        assert invoker.calls == 2
+        assert len(result.changes) == 1
+        assert result.changes[0].plan_id == _PLAN_ORDER.id
+        assert result.changes[0].target == order_path
+        assert order_path.read_text(encoding="utf-8") == _stacked(env, good)
+        assert len(receipts) >= 1
+        assert receipts[0]["phase"] == f"seed-materialize:{_PLAN_ORDER.id}"
+        assert receipts[0]["reason"] == FAILURE_PARSE
+        assert receipts[0]["sidecar_disposition"] == "written"
+        assert bad not in json.dumps(events)
+
+
 # --------------------------------------------------------------------------
 # Inputs and seams
 # --------------------------------------------------------------------------

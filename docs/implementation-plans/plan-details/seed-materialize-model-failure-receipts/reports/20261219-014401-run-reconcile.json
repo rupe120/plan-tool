@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "plan_slug": "seed-materialize-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-seed-materialize-model-failure-receipts.md",
+  "created_at": "2026-12-19T01:44:01Z",
+  "kind": "run-reconcile",
+  "step_id": 2,
+  "plan_fingerprint": "19da3cfd8363bd4cbd3c8a7321d25f8f6c628427cedd58525a6f3b29ac34a3df",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cc607c776cbb3769bf7ca6b82939b036eeca67fc5e88410d6b878ca6c0b3c50c",
+    "DATA_CONTRACT.md": "35cf64f3e05fe00a7ccb0d14142b56091050268f0f0b96ea1f1549846c820bea",
+    "RUNBOOK.md": "de08cfc2938f2a4105878b0bd9bf71a0db56cc6f6e568a91a74f5324d5e3dec9",
+    "changelog.d/seed-materialize-model-failure-receipts.md": "a7b8dd10beb2cc4af07ac7f799f885c36d1ad767d9caba414e588ecc76716c33",
+    "docs/OPERATIONS.md": "32a825262d483e2dd11d2985fa6f17dea86e69deac803c169ecc923247684f4c",
+    "plan_tool/roadmap.py": "ffd8f32ef4fbcf5b96ba44cc1194180d3651ad522720f9f178b3b4e39b7152b4",
+    "tests/cli/test_roadmap_cmd.py": "94a56d28231b373c9b42270a639a131f5f6b583586be27dae6b1dde82aece2c9",
+    "tests/test_roadmap.py": "e2775d348c146546ea05385388b07d9686f7eb4066339e8017b8a25da2b59f04"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 2 \u2014 0 critical / 0 high / 1 medium / 0 nits\n\nCompleted-sibling context informed this classification: 3 of 3 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: selected-step drift was reported in 1 finding(s).",
+  "recommendations": [
+    {
+      "id": "step2-run-reconcile-0cabaaf2",
+      "source": "run-reconcile",
+      "severity": "medium",
+      "step_id": 2,
+      "title": "`test_exhausted_budget_emits_one_receipt_per_spent_seed_attempt` and `test_sidecar_write_failure_records_write_failed_wi",
+      "body": "`test_exhausted_budget_emits_one_receipt_per_spent_seed_attempt` and `test_sidecar_write_failure_records_write_failed_without_changing_materialize_result` in `tests/test_roadmap.py` (step 2 deterministic receipt coverage) omit matrix-required receipt fields: exhausted path asserts only `(attempt, reason)` not per-attempt `sidecar_disposition`, and the sidecar `OSError` path never checks byte identity on the `write-failed` receipt",
+      "suggested_action": "assert `sidecar_disposition == \"written\"` on all three exhausted receipts and assert non-null `response_bytes` / `response_sha256` on the write-failed receipt in those two methods",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": null,
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {}
+}

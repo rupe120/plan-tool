@@ -5,7 +5,7 @@ intent: Every `roadmap --materialize` and `--refresh-seeds` model call that reje
   a reply leaves one redacted `model_failure_receipt` in that command's run log, backed
   by the shared sidecar owner. The command's result, refresh report, lifecycle outcomes
   and exit code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -22,7 +22,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/01-plan-tool-roadmap-py-materialize-plan.md
-  status: current
+  status: done
   description: 'In `plan_tool/roadmap.py:_materialize_plan_seed`, after each existing
     `candidate_failed` on the invoke, parse, and gate-rejection paths (and only when
     `materialization_observer` is attached), call the unchanged `record_model_failure_receipt`
@@ -49,6 +49,7 @@ steps:
     1: Provides `record_model_failure_receipt` calls on the three rejection paths
       for the suite to observe.
   detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/02-deterministic-receipt-coverage-tests.md
+  status: done
   description: 'Add deterministic receipt coverage in `tests/test_roadmap.py` beside
     `TestFreshStageModelFailureReceipts` and the existing materialization observer
     helpers (no `@pytest.mark.integration`): recovered invoke (retained reply, redacted
@@ -74,6 +75,7 @@ steps:
   depends_on_notes:
     1: Receipt emission must exist before the CLI-driven JSONL assertion can pass.
   detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/03-one-cli-wiring-test-tests-cli-test.md
+  status: done
   description: Add one CLI wiring test in `tests/cli/test_roadmap_cmd.py` under `TestMaterializeMode`
     that drives `cmd_roadmap` for `--materialize` with a stub invoker on the real
     `materialize_and_diff_one_plan` / `_materialize_plan_seed` path (not a replaced
@@ -99,6 +101,7 @@ steps:
     1: Docs must describe the behavior that actually shipped.
     2: Backlog closure assumes the receipt tests pass.
   detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md
+  status: done
   description: 'Document the seed-materialization producer in `DATA_CONTRACT.md` (the
     `ModelFailureReceipt` section and the roadmap seed-action redaction passage: phase
     `seed-materialize:<plan-id>`, reasons `invoke`/`parse`/`gates`, 1-based `seed_attempt`,
@@ -110,9 +113,9 @@ steps:
     entry "Model-backed commands do not share one complete terminal failure receipt":
     dated shipped-slice line for seed materialization; narrow `Files`, `Symptom`,
     and `Remaining slices` to annotate, the open reconcile calls, and uncovered completeness
-    paths; update the `Route` readiness sentence so it no longer counts seed
-    materialization among remaining producers; leave `Remaining follow-ups`, `Not this effort`, `Approach`, and `Seed`
-    intact.'
+    paths; update the `Route` readiness sentence so it no longer counts seed materialization
+    among remaining producers; leave `Remaining follow-ups`, `Not this effort`, `Approach`,
+    and `Seed` intact.'
 ---
 # Seed Materialize Model Failure Receipts
 

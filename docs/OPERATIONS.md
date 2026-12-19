@@ -306,8 +306,13 @@ past your terminal's scroll buffer.
   `attempt` for the first reply and an even one for the re-prompt), step-scoped
   reconcile (`run_step` modes `detail-reconcile` and `run-reconcile`; `reason`
   is one of `invoke`, `invoker-raised`, `malformed-findings`; written by any
-  such call that has a run logger, into that run log), and for a
-  failed `run` step (a `run` receipt
+  such call that has a run logger, into that run log),
+  `roadmap --materialize` and `--refresh-seeds` (`phase`
+  `seed-materialize:<plan-id>`; `reason` is one of `invoke`, `parse`, `gates`;
+  `attempt` is 1-based `seed_attempt`; sidecar under
+  `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/`; no `gate_violations`;
+  written only when the command run logger attaches a materialization observer),
+  and for a failed `run` step (a `run` receipt
   has no `gate_violations` or `attempt_failed` partner; its `reason` is one of
   `invoke`, `no-edits-applied`, `test-authoring-gate`, `test-gate`, `gate`).
   Find the receipt in `plan-tool runs` by phase and
@@ -374,6 +379,13 @@ keep prompts, seed bodies, replies or reply heads, validation prose,
 `failure_detail`, provider transcripts, or tool-input summaries. The
 seed-refresh report stays the human-facing comparison — it's not a
 copy of what gets logged.
+
+Rejected model replies also emit `model_failure_receipt` in the same run log.
+Correlate receipts with `attempt_failed` by `(phase, attempt)`. Full field
+rules are in
+[DATA_CONTRACT.md](../DATA_CONTRACT.md#modelfailurereceipt); the seed-action
+lifecycle contract remains at
+[DATA_CONTRACT.md](../DATA_CONTRACT.md#roadmap-seed-action-context-and-lifecycle).
 
 These boundaries stay separate from the other roadmap modes: `--apply`
 stays backend-free but still writes its existing apply-specific run
