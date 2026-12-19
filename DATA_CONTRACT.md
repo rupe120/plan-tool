@@ -1027,8 +1027,13 @@ terminal outcome together with `rc` to interpret the durable record.
 
 Seed-action logs are redacted by contract. They may retain lifecycle timing,
 retry counters, safe failure kind, numeric return code, and aggregate counts.
-They must not retain prompts, seed bodies, replies, reply heads, validation
-prose, `failure_detail`, provider transcripts, or tool-input summaries.
+They may also include `model_failure_receipt` with redacted `response_bytes`,
+`response_sha256`, `sidecar_disposition`, and optional `sidecar_path` only; raw
+reply content, when retained, lives only at the sidecar path named on the
+receipt. Gate-rejected drafts may therefore be retained on disk via sidecar
+while staying out of JSONL. They must not retain prompts, seed bodies, replies,
+reply heads, validation prose, `failure_detail`, provider transcripts, or
+tool-input summaries.
 `_render_seed_refresh_report()` remains a human-facing report outside this log
 contract.
 
@@ -1155,6 +1160,27 @@ on any reason is `no-response` with no sidecar file, unlike the completeness
 producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile
 result unchanged.
+
+**Seed materialization emits this receipt** from `_materialize_plan_seed` in
+`plan_tool/roadmap.py`, reached from `roadmap --materialize` and
+`--refresh-seeds` through `_materialize_seed_rows` when a
+`_MaterializationObserver` is attached. Its `phase` is
+`seed-materialize:<plan-id>` (the plan row id, not the roadmap slug). Its
+`attempt` is the 1-based `seed_attempt` for that row — the same value on
+seed-action context fields and on `attempt_failed` for that rejection. Its
+`reason` values are the closed set `invoke`, `parse`, and `gates`. The sidecar
+lives under `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/` with identity
+`{run_id}-{phase}-attempt{attempt}`. Gate rejections use the helper's default
+`retain_response=True`, so disposition follows the shared
+`written` / `not-retained` / `no-response` / `write-failed` rules;
+materialization does not emit `gate_violations` and does not pair gate receipts
+with `not-retained` the way fresh-stage `_run_stage` does with
+`retain_response=False`. A receipt is emitted only when a run logger is
+attached through `_MaterializationObserver` (the CLI materialize and refresh
+paths); a direct `materialize_plan_seed` call with no observer writes none.
+The pre-loop stack-citation refusal before any model call writes none by design.
+A failed sidecar or receipt write does not change `RoadmapSeedMaterializeResult`,
+the refresh report, lifecycle `run_end.outcome`, or exit code.
 
 Every sidecar above holds the model's final reply unfiltered (the whole stream
 when no final text was captured), which can contain credential-shaped text. It is

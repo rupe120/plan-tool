@@ -5,7 +5,7 @@ intent: Every `roadmap --materialize` and `--refresh-seeds` model call that reje
   a reply leaves one redacted `model_failure_receipt` in that command's run log, backed
   by the shared sidecar owner. The command's result, refresh report, lifecycle outcomes
   and exit code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -101,7 +101,7 @@ steps:
     1: Docs must describe the behavior that actually shipped.
     2: Backlog closure assumes the receipt tests pass.
   detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md
-  status: current
+  status: done
   description: 'Document the seed-materialization producer in `DATA_CONTRACT.md` (the
     `ModelFailureReceipt` section and the roadmap seed-action redaction passage: phase
     `seed-materialize:<plan-id>`, reasons `invoke`/`parse`/`gates`, 1-based `seed_attempt`,

@@ -2156,6 +2156,29 @@ failure that the production invoker catches appears as `invoke`, with the error
 text in the sidecar. An empty reply has no sidecar. Read `reason` and
 `sidecar_path` from the JSONL as for the completeness receipt above.
 
+`roadmap --materialize` and `--refresh-seeds` emit a `model_failure_receipt` for
+each rejected draft-seed model reply when the command attaches a run logger. Run
+logs live under `.plan-tool/runs/<roadmap-slug>/` like other roadmap commands.
+There is no `parse_failure` row — `attempt_failed` records the failure kind but
+not reply bytes.
+
+```bash
+grep model_failure_receipt .plan-tool/runs/<roadmap-slug>/<run_id>.jsonl
+```
+
+Filter receipts with `"phase": "seed-materialize:<plan-id>"`; `attempt` is the
+1-based seed correction attempt for that row. `plan-tool runs show` may omit
+`reason` and `sidecar_path` (same as completeness and reconcile receipts).
+When `sidecar_disposition` is `written`, read the repo-relative `sidecar_path`
+under `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/`. `--materialize` and
+`--refresh-seeds` share the same receipt shape; refresh runs multiple
+`seed-materialize:<plan-id>` phases in `PlansArtifact.plans` order, so grep
+for every plan id when batching. Do not look for `gate_violations` on seed
+materialize — gate diagnosis is in the sidecar plus the refresh report or CLI
+result, not a structured `gate_violations` event (unlike fresh-stage roadmap
+runs). A receipt on attempt 1 with a later successful attempt is normal, the
+same recovery story as `attempt_failed` elsewhere in the file.
+
 ### 5. Clean up when you're done
 
 Run logs accumulate; 30 days is the recommended retention cliff
