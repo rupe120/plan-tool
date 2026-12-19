@@ -307,6 +307,13 @@ past your terminal's scroll buffer.
   reconcile (`run_step` modes `detail-reconcile` and `run-reconcile`; `reason`
   is one of `invoke`, `invoker-raised`, `malformed-findings`; written by any
   such call that has a run logger, into that run log),
+  `plan-tool reconcile-plan` and its `reconcile`/`review` aliases (run log under
+  `.plan-tool/runs/<plan-slug>/`; semantic review `phase` `reconcile_plan` with
+  `reason` one of `invoke`, `empty`, `invoker-raised`; optional `--lessons` call
+  `phase` `reconcile_plan_lessons` with `reason` one of `invoke`, `parse`,
+  `invoker-raised`; `attempt` always `1`; sidecar under
+  `.plan-tool/parse-failures/<plan-slug>/`; written only on the logged CLI audit
+  path, not `--dry-run`, saved-review reuse, or `--refresh`),
   `roadmap --materialize` and `--refresh-seeds` (`phase`
   `seed-materialize:<plan-id>`; `reason` is one of `invoke`, `parse`, `gates`;
   `attempt` is 1-based `seed_attempt`; sidecar under

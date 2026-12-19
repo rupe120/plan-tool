@@ -2150,11 +2150,25 @@ A failed or unusable step-scoped reconcile call (`run_step` in
 `malformed-findings`, and its sidecars are under
 `.plan-tool/parse-failures/_run/<run-log-slug>/`. Any such call with a run logger
 writes into that run log, whichever command started it; a call with no run
-logger writes none, and neither do `reconcile-plan`'s own audit call or the
-`verify-all` sweep, rollup and `--deep` calls. A runner
-failure that the production invoker catches appears as `invoke`, with the error
-text in the sidecar. An empty reply has no sidecar. Read `reason` and
-`sidecar_path` from the JSONL as for the completeness receipt above.
+logger writes none. A runner failure that the production invoker catches appears
+as `invoke`, with the error text in the sidecar. An empty reply has no sidecar.
+Read `reason` and `sidecar_path` from the JSONL as for the completeness receipt
+above.
+
+`plan-tool reconcile-plan` (and `reconcile`/`review` aliases) emits a
+`model_failure_receipt` for a failed or unusable semantic review call and, when
+`--lessons` runs and fails, for the lessons extract call — neither with a
+`parse_failure` row. Phases are `reconcile_plan` and `reconcile_plan_lessons`;
+reasons are `invoke`, `empty`, and `invoker-raised` on the audit call and
+`invoke`, `parse`, and `invoker-raised` on the lessons call. Run logs live under
+`.plan-tool/runs/<plan-slug>/`. `plan-tool runs show` may omit `reason` and
+`sidecar_path`; read them from the JSONL (`grep model_failure_receipt
+.plan-tool/runs/<plan-slug>/<run_id>.jsonl`). When `sidecar_disposition` is
+`written`, read the repo-relative `sidecar_path` under
+`.plan-tool/parse-failures/<plan-slug>/`. `--dry-run`, saved-review reuse, and
+`reconcile-plan --refresh` open no fresh audit receipt path. The `verify-all`
+sweep, rollup, and `--deep` calls still write no receipt until their migrations
+land.
 
 `roadmap --materialize` and `--refresh-seeds` emit a `model_failure_receipt` for
 each rejected draft-seed model reply when the command attaches a run logger. Run

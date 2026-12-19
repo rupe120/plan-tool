@@ -5,7 +5,7 @@ intent: Every `plan-tool reconcile-plan` model call that fails or returns an unu
   reply leaves one redacted `model_failure_receipt` in that command's run log, backed
   by the shared sidecar owner. The command's report, saved review, walk, lessons append
   and exit code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -158,7 +158,7 @@ steps:
     3: Lessons phase and reason set to document.
     4: End-to-end evidence that CLI outcomes stayed unchanged.
   detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/05-document-new-producer-data-contract-md.md
-  status: current
+  status: done
   description: 'Document the new producer in `DATA_CONTRACT.md` (a `reconcile-plan`
     paragraph matching landed phases, reasons, attempt, and `.plan-tool/parse-failures/<plan-slug>/`
     identity), extend the `model_failure_receipt` producer list in `docs/OPERATIONS.md`,
