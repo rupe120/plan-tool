@@ -1751,6 +1751,55 @@ def _record_reconcile_failure_receipt(
     )
 
 
+def _verify_all_failure_receipt_enabled(
+    run_logger: Optional["RunLogWriter"],
+    *,
+    receipt_phase: Optional[str],
+    dry_run: bool,
+) -> bool:
+    if dry_run or receipt_phase is None or run_logger is None:
+        return False
+    repo_root = getattr(run_logger, "repo_root", None)
+    slug = getattr(run_logger, "slug", None)
+    run_id = getattr(run_logger, "run_id", None)
+    return repo_root is not None and slug is not None and run_id is not None
+
+
+def _record_verify_all_failure_receipt(
+    run_logger: Optional["RunLogWriter"],
+    *,
+    receipt_phase: Optional[str],
+    step_id: int,
+    reason: str,
+    reply: str,
+) -> None:
+    """Best-effort receipt for a verify-all sweep step rejection."""
+    if receipt_phase is None or run_logger is None:
+        return
+    repo_root = getattr(run_logger, "repo_root", None)
+    slug = getattr(run_logger, "slug", None)
+    run_id = getattr(run_logger, "run_id", None)
+    if repo_root is None or slug is None or run_id is None:
+        return
+    try:
+        sidecar = store_model_response_sidecar(
+            repo_root=Path(repo_root),
+            producer_slug=slug,
+            receipt_identity=f"{run_id}-verify-all-step{step_id:02d}-attempt1",
+            raw_response=reply if len(reply) != 0 else None,
+        )
+        run_logger.model_failure_receipt(
+            phase=receipt_phase,
+            attempt=1,
+            reason=reason,
+            response_bytes=sidecar.response_bytes,
+            response_sha256=sidecar.digest,
+            sidecar_result=sidecar,
+        )
+    except OSError as exc:
+        print(f"warning: could not record model failure receipt: {exc}", file=sys.stderr)
+
+
 @spawn_cwd_from_repo_root
 def run_step(
     plan_path: Path,
@@ -3682,6 +3731,8 @@ def verify_plan(
     dry_run: bool = False,
     reporter: Optional[ProgressReporter] = None,
     deep: bool = False,
+    run_logger: Optional["RunLogWriter"] = None,
+    receipt_phase: Optional[str] = None,
 ) -> list[VerifyVerdict]:
     """Run the detail-reconcile prompt across every done step and aggregate verdicts.
 
@@ -3703,6 +3754,9 @@ def verify_plan(
       - mixed ``PASS`` + ``UNKNOWN`` → step ``warn`` (passed=True)
       - no parseable bullets → fall back to the reconcile verdict
         (no override)
+
+    ``run_logger`` and ``receipt_phase`` are optional; defaults mean no
+    model-failure receipt emission (used by the logged verify-all CLI path).
     """
     results = run_all_done_steps(
         plan_path,
@@ -3712,6 +3766,8 @@ def verify_plan(
         max_steps=max_steps,
         dry_run=dry_run,
         reporter=reporter,
+        run_logger=run_logger,
+        receipt_phase=receipt_phase,
     )
     verdicts: list[VerifyVerdict] = []
     for r in results:
@@ -3888,6 +3944,8 @@ def run_all_done_steps(
     max_steps: Optional[int] = None,
     dry_run: bool = False,
     reporter: Optional[ProgressReporter] = None,
+    run_logger: Optional["RunLogWriter"] = None,
+    receipt_phase: Optional[str] = None,
 ) -> list[RunResult]:
     """Run a review mode against every done step in the plan, one subprocess each.
 
@@ -3899,6 +3957,9 @@ def run_all_done_steps(
     Progress: one ``[N/M] step X: <title> (mode=<mode>)`` line per claude
     call on stderr, with heartbeats during long calls and a closing
     ``done in Xs`` / ``FAILED in Xs`` per step. Dry-run emits no progress.
+
+    ``run_logger`` and ``receipt_phase`` are optional; defaults mean no
+    model-failure receipt emission (used by the logged verify-all CLI path).
     """
     if mode in MUTATING_MODES:
         raise LauncherError(
@@ -3930,8 +3991,39 @@ def run_all_done_steps(
                 idx, total, f"step {step.id}: {step.title} (mode={mode})"
             )
             start = time.monotonic()
-            exit_code, stdout = invoker(prompt)
+            record_receipts = _verify_all_failure_receipt_enabled(
+                run_logger, receipt_phase=receipt_phase, dry_run=dry_run,
+            )
+            try:
+                exit_code, stdout = invoker(prompt)
+            except Exception:
+                if record_receipts:
+                    _record_verify_all_failure_receipt(
+                        run_logger,
+                        receipt_phase=receipt_phase,
+                        step_id=step.id,
+                        reason=REASON_INVOKER_RAISED,
+                        reply="",
+                    )
+                raise
             elapsed = time.monotonic() - start
+            if record_receipts:
+                if exit_code != 0:
+                    _record_verify_all_failure_receipt(
+                        run_logger,
+                        receipt_phase=receipt_phase,
+                        step_id=step.id,
+                        reason=REASON_INVOKE,
+                        reply=_invoker_stats(invoker).final_text or stdout,
+                    )
+                elif not findings_output_is_valid(stdout):
+                    _record_verify_all_failure_receipt(
+                        run_logger,
+                        receipt_phase=receipt_phase,
+                        step_id=step.id,
+                        reason=REASON_MALFORMED_FINDINGS,
+                        reply=_invoker_stats(invoker).final_text or stdout,
+                    )
             if exit_code == 0:
                 handle.complete(elapsed, len(stdout.encode("utf-8")))
             else:

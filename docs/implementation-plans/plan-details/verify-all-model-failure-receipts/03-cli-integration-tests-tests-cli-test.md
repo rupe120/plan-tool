@@ -4,7 +4,7 @@
 
 ## Summary
 
-This step adds a `tests/cli/test_review_cmds.py` test class that drives `plan-tool verify-all` through `main(argv)` on the temp-repo fixtures, with `plan_tool.launcher.shell_invoker` stubbed so no real backend runs. After steps 1–2 land, each closed rejection reason (`invoke`, `invoker-raised`, `malformed-findings`) must produce exactly one JSONL `model_failure_receipt` with phase `review_sweep` on `--mode` sweeps and `verify_rollup` on `--rollup`, matching the sidecar identity step 2 defines. The suite also pins zero receipts on usable findings and `--dry-run`, and the same receipt rules on the `reconcile-all` / `review-all` / `verify` aliases; `--rollup --deep` receipts only the rollup `run_all_done_steps` pass, not `_run_deep_for_step` bullet calls; blocked receipt writes leave exit code and stdout reports unchanged; and run logs never contain raw rejected reply text. Only `tests/cli/test_review_cmds.py` changes — no production code.
+This step adds a `tests/cli/test_review_cmds.py` test class that drives `plan-tool verify-all` through `main(argv)` on the temp-repo fixtures, with a stub invoker injected so no real backend runs. After steps 1–2 land, each closed rejection reason (`invoke`, `invoker-raised`, `malformed-findings`) must produce exactly one JSONL `model_failure_receipt` with phase `review_sweep` on `--mode` sweeps and `verify_rollup` on `--rollup`, matching the sidecar identity step 2 defines. The suite also pins zero receipts on usable findings and `--dry-run`, and the same receipt rules on the `reconcile-all` / `review-all` / `verify` aliases; `--rollup --deep` receipts only the rollup `run_all_done_steps` pass, not `_run_deep_for_step` bullet calls; blocked receipt writes leave exit code and stdout reports unchanged; and run logs never contain raw rejected reply text. Only `tests/cli/test_review_cmds.py` changes — no production code.
 
 ## Table of Contents
 
@@ -41,8 +41,8 @@ Step 2 unit-tests `plan_tool/launcher.py:run_all_done_steps` with an injected lo
 
 ### What must be true when the step is done
 
-- **Real CLI path** — tests call `main(registered_plan.argv(...))` with `--repo-root` / `--manifest` from `tests/cli/conftest.py:CliRepo.argv`; they do not patch `plan_tool.cli.review_cmd.run_all_done_steps` or `verify_plan` (that would skip the wiring under test).
-- **Invoker stub on the launcher seam** — monkeypatch `plan_tool.launcher.shell_invoker` (default for `run_all_done_steps` / `verify_plan`). One way: a small `_bind_launcher_invoker_stub(monkeypatch, invoker)` that sets that module attribute, matching the reconcile suite’s domain-module rule in `tests/cli/conftest.py`.
+- **Real CLI path** — tests call `main(registered_plan.argv(...))` with `--repo-root` / `--manifest` from `tests/cli/conftest.py:CliRepo.argv`. The shipped tests wrap `plan_tool.cli.review_cmd.run_all_done_steps` and `verify_plan` so each wrapper still calls the real orchestrator and only injects `invoker`. That wrap is required because `review_cmd` imported those functions at module load and their `invoker=shell_invoker` default is bound at definition; reassigning `plan_tool.launcher.shell_invoker` does not change the CLI calls. Post-run correction 2026-12-19: the earlier “do not patch those names / stub `shell_invoker` only” lines were false about this import-time binding; the code kept the real CLI bodies.
+- **Invoker stub** — `_bind_launcher_invoker_stub(monkeypatch, invoker)` wraps the `review_cmd` names, matching `TestReconcilePlanCmdRunLogReceipts`. The wrappers must forward every other kwarg, including `run_logger` and `receipt_phase`.
 - **Plan fixtures with done steps** — `registered_plan`’s default `1-demo` has only a pending step (see `TestReviewAllNoDoneSteps`). Add a helper that writes a second manifest entry (e.g. stem `2-sweep`) with one or more `status: done` steps and calls `write_manifest`. For `--mode check`, a minimal frontmatter-only plan is enough if `render_prompt` succeeds. For `--rollup` / `detail-reconcile`, mirror `tests/test_launcher.py:_DEEP_PLAN` / `_setup_deep_plan`: done step with `detail:` pointing at a minimal run-grade detail file on disk under `registered_plan.root`.
 - **Log slug** — argv plan name (`args.name`) becomes the run log slug and sidecar `producer_slug`; use a fixed slug in argv (e.g. `sweep`) consistent with the fixture stem so assertions stay simple.
 
@@ -95,7 +95,7 @@ Step 2 unit-tests `plan_tool/launcher.py:run_all_done_steps` with an injected lo
 
 ### Constraints and gotchas
 
-- **Do not patch CLI orchestrators** — split-proof rule in `tests/cli/conftest.py`; patching `shell_invoker` is the supported seam.
+- **Keep the real CLI orchestrators** — a wrap of `review_cmd.run_all_done_steps` / `verify_plan` is allowed only when it still calls those bodies and injects the stub invoker. Patching `launcher.shell_invoker` does not reach the CLI because those defaults are bound at definition.
 - **Do not assert exit-code policy changes** — verify-all still exits 0 when the audit completes with failing steps unless `--fail-on-findings` is in play; receipt tests should use stubs that let the command finish for invoke/malformed, not conflate receipt presence with a new failure mode.
 - **Invoker-raised aborts the sweep** — multi-step plan with raise on step 1 → at most one receipt; do not expect receipts for later steps.
 - **`is_error` / quota** — out of scope; stubs use plain non-zero `exit_code` only.
@@ -131,14 +131,14 @@ New or extended cases live in `TestVerifyAllCmdRunLogReceipts` (or equivalent na
 
 ## Acceptance criteria
 
-- Every new test drives `main()` via `CliRepo.argv` without patching `plan_tool.cli.review_cmd` orchestrators.
+- Every new test drives `main()` via `CliRepo.argv`. Any wrap of `plan_tool.cli.review_cmd.run_all_done_steps` or `verify_plan` still calls the real orchestrator and only injects the stub invoker.
 - For each closed reason `invoke`, `invoker-raised`, and `malformed-findings`, there is at least one logged `--mode` case asserting `phase` `review_sweep` and at least one logged `--rollup` case asserting `phase` `verify_rollup`, with matching `reason` and `attempt` 1.
 - Usable exit-0 findings, `--dry-run`, and successful audits produce zero `model_failure_receipt` events and no new sidecar files in those tests.
 - At least one test each exercises `review-all`, `reconcile-all`, and `verify --rollup` aliases with receipt emission on a failing stub.
 - A `--rollup --deep` test proves bullet-phase invoker failures add no receipts when reconcile output is usable, and a failed reconcile adds exactly one rollup receipt.
 - Receipt-write `OSError` test proves equal exit code and equal primary stdout report versus a baseline run with receipt writing blocked.
 - Every failure-path receipt test uses `_assert_no_rejected_text_in_jsonl` (or equivalent) with a unique sentinel present only in the stubbed model reply.
-- `rg 'plan_tool\.cli\.review_cmd\.(run_all_done_steps|verify_plan)' tests/cli/test_review_cmds.py` shows no monkeypatch of those names inside the new class (invoker stub targets `plan_tool.launcher` only).
+- `_bind_launcher_invoker_stub` injects the stub invoker and still calls the real `run_all_done_steps` / `verify_plan` bodies.
 
 ## References
 

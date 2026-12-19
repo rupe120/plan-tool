@@ -114,7 +114,6 @@ Durable re-open conditions for retired items are recorded in
 ### Model-backed commands do not share one complete terminal failure receipt
 
 - **Files:** the owners of the open reconcile calls (`plan_tool/launcher.py`
-  `run_all_done_steps`,
   `_run_deep_for_step` and `apply_finding`, `plan_tool/refresh.py` `refresh_plan`,
   `plan_tool/cli/reconcile.py` `_run_auto_reconcile_on_drift`,
   `plan_tool/cli/completeness_phases.py`), the owners of the uncovered completeness paths
@@ -186,10 +185,16 @@ Durable re-open conditions for retired items are recorded in
   on lessons; `attempt` 1; sidecars under
   `.plan-tool/parse-failures/<plan-slug>/`; receipt only on the logged CLI audit
   path; diagnostic write failure does not change command outcome.
+- **Verify-all slice shipped 2026-12-19:** `plan-tool verify-all` and
+  `reconcile-all`/`review-all`/`verify` aliases via `run_all_done_steps` on the
+  logged CLI; phases `review_sweep` / `verify_rollup`; reasons `invoke` /
+  `invoker-raised` / `malformed-findings`; `attempt` 1; sidecars under
+  `.plan-tool/parse-failures/<plan-slug>/` with `{run_id}-verify-all-step{NN}-attempt1`;
+  no receipt on `--dry-run`, usable findings, or incomplete logger; diagnostic
+  write failure does not change outcomes; `--rollup --deep` per-bullet calls
+  remain open.
 - **Remaining slices:** the open reconcile calls, each its own later plan. The
   open reconcile calls are:
-  - `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases,
-    including `--rollup` (`launcher.run_all_done_steps`; no logger passed);
   - the per-bullet calls of `verify-all --rollup --deep`
     (`launcher._run_deep_for_step`);
   - `reconcile-plan --refresh` (`refresh_plan` is called with no logger);
@@ -223,7 +228,7 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/roadmap_revision_run.py` caught the `RevisionContractError`
   without logging its message; a 2026-09-17 `--from-stage 1` run ended `stage-invalid`
   in 13 ms with no reason recorded.
-- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), and `reconcile-plan` (2026-12-19). The other open reconcile calls and the uncovered completeness paths remain, each its own later plan.
+- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), and `verify-all` sweep/rollup (2026-12-19). The other open reconcile calls and the uncovered completeness paths remain, each its own later plan.
 
 ### `plan-tool sweep` fails with an error while printing its report when the repository path goes through a symlink
 

@@ -2166,9 +2166,22 @@ reasons are `invoke`, `empty`, and `invoker-raised` on the audit call and
 .plan-tool/runs/<plan-slug>/<run_id>.jsonl`). When `sidecar_disposition` is
 `written`, read the repo-relative `sidecar_path` under
 `.plan-tool/parse-failures/<plan-slug>/`. `--dry-run`, saved-review reuse, and
-`reconcile-plan --refresh` open no fresh audit receipt path. The `verify-all`
-sweep, rollup, and `--deep` calls still write no receipt until their migrations
-land.
+`reconcile-plan --refresh` open no fresh audit receipt path.
+
+`plan-tool verify-all` (`reconcile-all`/`review-all`/`verify` aliases) emits a
+`model_failure_receipt` for each rejecting per-step call on logged `--mode`
+sweeps and `--rollup` runs — neither with a `parse_failure` row. Sweep uses
+phase `review_sweep`; rollup uses `verify_rollup` (including the rollup
+`run_all_done_steps` pass when `--deep` is set). Reasons are `invoke`,
+`invoker-raised`, and `malformed-findings`; `attempt` is always `1`. Run logs
+live under `.plan-tool/runs/<plan-slug>/`. `plan-tool runs show` may omit
+`reason` and `sidecar_path`; read them from the JSONL (`grep model_failure_receipt
+.plan-tool/runs/<plan-slug>/<run_id>.jsonl`). When `sidecar_disposition` is
+`written`, read the repo-relative `sidecar_path` under
+`.plan-tool/parse-failures/<plan-slug>/` (identity stem includes
+`verify-all-step`). `--dry-run` opens no run log. Per-bullet calls on
+`verify-all --rollup --deep` via `_run_deep_for_step` still write no receipt
+until a later migration.
 
 `roadmap --materialize` and `--refresh-seeds` emit a `model_failure_receipt` for
 each rejected draft-seed model reply when the command attaches a run logger. Run

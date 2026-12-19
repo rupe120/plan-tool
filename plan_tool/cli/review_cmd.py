@@ -1138,6 +1138,8 @@ def _cmd_review_all_body(
                 mode=args.mode,
                 max_steps=args.max_steps,
                 dry_run=args.dry_run,
+                run_logger=run_logger,
+                receipt_phase="review_sweep",
             )
     except LauncherError as exc:
         error(str(exc))
@@ -1266,6 +1268,8 @@ def _cmd_verify_body(
                 max_steps=args.max_steps,
                 dry_run=args.dry_run,
                 deep=args.deep,
+                run_logger=run_logger,
+                receipt_phase="verify_rollup",
             )
     except LauncherError as exc:
         error(str(exc))

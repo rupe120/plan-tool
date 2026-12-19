@@ -1860,6 +1860,30 @@ class TestRunAllDoneSteps:
         assert len(results) == 3
         assert "First Done" in results[0].stdout  # prompt, not claude output
 
+    def test_run_all_done_steps_with_run_logger_and_receipt_phase_emits_no_model_failure_receipt(
+        self, all_done_path: Path, tmp_path: Path
+    ) -> None:
+        class _ReceiptRaisingLogger:
+            def model_failure_receipt(self, **_kwargs: object) -> None:
+                raise AssertionError("step 1 must not emit model_failure_receipt")
+
+        def fake_invoker(prompt: str) -> tuple[int, str]:
+            return (0, "## Findings\n\n_(none)_\n")
+
+        kwargs = dict(
+            repo_root=tmp_path,
+            mode="check",
+            invoker=fake_invoker,
+        )
+        baseline = run_all_done_steps(all_done_path, **kwargs)
+        with_logger = run_all_done_steps(
+            all_done_path,
+            **kwargs,
+            run_logger=_ReceiptRaisingLogger(),
+            receipt_phase="review_sweep",
+        )
+        assert baseline == with_logger
+
 
 # --- progress reporting ----------------------------------------------------
 
@@ -3100,6 +3124,252 @@ class TestRunStepReconcileFailureReceipts:
 
         assert _receipts(writer) == []
         assert not _sidecar_files(tmp_path)
+
+
+class TestRunAllDoneStepsVerifyAllFailureReceipts:
+    def _plan(self, tmp_path: Path) -> Path:
+        p = tmp_path / "all_done.md"
+        p.write_text(_ALL_DONE_PLAN, encoding="utf-8")
+        return p
+
+    def _run(
+        self,
+        tmp_path: Path,
+        invoker,
+        logger=None,
+        *,
+        receipt_phase: str = "review_sweep",
+        **kwargs,
+    ):
+        """Run with logging; assert results match an unlogged baseline."""
+        plan = self._plan(tmp_path)
+        writer = _writer(tmp_path)
+        base_kwargs = dict(repo_root=tmp_path, mode="check", invoker=invoker, **kwargs)
+        expected = run_all_done_steps(plan, **base_kwargs)
+        result = run_all_done_steps(
+            plan,
+            **base_kwargs,
+            run_logger=logger(writer) if logger else writer,
+            receipt_phase=receipt_phase,
+        )
+        assert result == expected
+        return writer
+
+    def test_verify_all_nonzero_exit_records_invoke_with_sidecar_under_plan_slug_not_run_namespace(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = "boom SECRET-MARKER\n"
+        writer = self._run(
+            tmp_path, _replying(3, reply), receipt_phase="verify_rollup", max_steps=1,
+        )
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoke"
+        assert (receipt["phase"], receipt["attempt"]) == ("verify_rollup", 1)
+        assert receipt["response_bytes"] == len(reply.encode())
+        assert receipt["response_sha256"] == hashlib.sha256(reply.encode()).hexdigest()
+        assert receipt["sidecar_disposition"] == "written"
+        path = receipt["sidecar_path"]
+        assert path.startswith(".plan-tool/parse-failures/plan/")
+        assert "_run/" not in path
+        assert "verify-all-step" in path and "attempt1" in path
+        assert (tmp_path / path).read_text(encoding="utf-8") == reply
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    def test_verify_all_malformed_exit_zero_records_malformed_findings(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = "no heading here\n"
+        writer = self._run(tmp_path, _replying(0, reply), max_steps=1)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "malformed-findings"
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == reply
+
+    def test_verify_all_invoker_raised_records_no_response_and_reraises_same_exception(
+        self, tmp_path: Path,
+    ) -> None:
+        plan = self._plan(tmp_path)
+        writer = _writer(tmp_path)
+        error = RuntimeError("SECRET-MARKER")
+
+        with pytest.raises(RuntimeError) as caught:
+            run_all_done_steps(
+                plan,
+                repo_root=tmp_path,
+                mode="check",
+                invoker=_raising(error),
+                run_logger=writer,
+                receipt_phase="review_sweep",
+            )
+
+        assert caught.value is error
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("reply", [_USABLE_REPLY, "## Findings\n_(none)_\n"])
+    def test_verify_all_usable_findings_exit_zero_records_no_receipt(
+        self, tmp_path: Path, reply: str
+    ) -> None:
+        writer = self._run(tmp_path, _replying(0, reply))
+
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    @pytest.mark.parametrize(
+        "missing",
+        [None, "receipt_phase", "repo_root", "slug", "run_id"],
+    )
+    def test_verify_all_without_receipt_phase_or_incomplete_logger_writes_nothing(
+        self, tmp_path: Path, missing: Optional[str]
+    ) -> None:
+        plan = self._plan(tmp_path)
+        writer = _writer(tmp_path)
+        invoker = _replying(3, "boom")
+        kwargs = dict(repo_root=tmp_path, mode="check", invoker=invoker)
+        if missing is None:
+            run_all_done_steps(plan, **kwargs)
+        elif missing == "receipt_phase":
+            run_all_done_steps(plan, **kwargs, run_logger=writer, receipt_phase=None)
+        else:
+            run_all_done_steps(
+                plan,
+                **kwargs,
+                run_logger=_IdentityOverrideLogger(writer, missing),
+                receipt_phase="review_sweep",
+            )
+
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    def test_verify_all_dry_run_emits_no_receipt(self, tmp_path: Path) -> None:
+        class _ReceiptRaisingLogger:
+            def model_failure_receipt(self, **_kwargs: object) -> None:
+                raise AssertionError("dry-run must not emit model_failure_receipt")
+
+            repo_root = None
+            slug = "plan"
+            run_id = "run"
+
+        plan = self._plan(tmp_path)
+        run_all_done_steps(
+            plan,
+            repo_root=tmp_path,
+            mode="check",
+            invoker=_replying(3, "boom"),
+            run_logger=_ReceiptRaisingLogger(),  # type: ignore[arg-type]
+            receipt_phase="review_sweep",
+            dry_run=True,
+        )
+
+    @pytest.mark.parametrize("rc, reason", [(3, "invoke"), (0, "malformed-findings")])
+    def test_verify_all_empty_reply_is_no_response_without_sidecar_file(
+        self, tmp_path: Path, rc: int, reason: str
+    ) -> None:
+        writer = self._run(tmp_path, _replying(rc, ""), max_steps=1)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == reason
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+
+    def test_verify_all_whitespace_only_reply_is_retained_in_sidecar(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = " \n"
+        writer = self._run(tmp_path, _replying(0, reply), max_steps=1)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "malformed-findings"
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_bytes() == reply.encode()
+
+    @pytest.mark.parametrize(
+        "stdout, final_text, reasons",
+        [
+            (_USABLE_REPLY, "unusable\n", []),
+            ("unusable\n", _USABLE_REPLY, ["malformed-findings"] * 3),
+        ],
+    )
+    def test_verify_all_validity_is_judged_on_returned_stdout_not_final_text(
+        self, tmp_path: Path, stdout: str, final_text: str, reasons: list
+    ) -> None:
+        writer = self._run(tmp_path, _replying(0, stdout, final_text=final_text))
+
+        assert [r["reason"] for r in _receipts(writer)] == reasons
+
+    def test_verify_all_two_steps_distinct_sidecar_identities(self, tmp_path: Path) -> None:
+        writer = self._run(
+            tmp_path, _replying(3, "x"), max_steps=2, receipt_phase="review_sweep",
+        )
+
+        receipts = _receipts(writer)
+        assert len(receipts) == 2
+        paths = [r["sidecar_path"] for r in receipts]
+        assert paths[0] != paths[1]
+        assert "verify-all-step02" in paths[0] or "verify-all-step02" in paths[1]
+        assert "verify-all-step03" in paths[0] or "verify-all-step03" in paths[1]
+
+    def test_verify_all_sidecar_is_on_disk_before_receipt_is_written(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        seen: list = []
+        original = RunLogWriter.model_failure_receipt
+
+        def spy(self, **kwargs):
+            seen.append([p.read_text(encoding="utf-8") for p in _sidecar_files(tmp_path)])
+            original(self, **kwargs)
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", spy)
+        self._run(tmp_path, _replying(3, "boom"), max_steps=1)
+
+        assert seen == [["boom"]]
+
+    def test_verify_all_sidecar_write_error_records_write_failed_keeping_digest(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def fail(*_args, **_kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr("plan_tool.model_response_sidecar.durable_write_bytes", fail)
+        writer = self._run(tmp_path, _replying(3, "boom"), max_steps=1)
+
+        [receipt] = _receipts(writer)
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt["response_bytes"] == 4
+        assert receipt["response_sha256"] == hashlib.sha256(b"boom").hexdigest()
+        assert receipt.get("sidecar_path") is None
+
+    def test_verify_all_receipt_write_oserror_warns_and_run_results_unchanged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        def fail(self, **_kwargs):
+            raise OSError("log unwritable")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", fail)
+
+        for invoker in (_replying(3, "boom"), _replying(0, "unusable")):
+            self._run(tmp_path, invoker, max_steps=1)
+            err = capsys.readouterr().err
+            assert "warning: could not record model failure receipt" in err
+
+    @pytest.mark.parametrize("rc, reason", [(3, "invoke"), (0, "malformed-findings")])
+    def test_verify_all_sidecar_keeps_final_text_over_verbose_stdout(
+        self, tmp_path: Path, rc: int, reason: str,
+    ) -> None:
+        writer = self._run(
+            tmp_path, _replying(rc, "tool chatter\n", final_text="final\n"), max_steps=1,
+        )
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == reason
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == "final\n"
 
 
 class TestRunStepReceiptWriteFailure:
@@ -4699,6 +4969,49 @@ class TestVerifyPlan:
             p, repo_root=tmp_path, invoker=lambda x: (0, "")
         )
         assert verdicts == []
+
+    def test_verify_plan_forwards_run_logger_and_receipt_phase_to_run_all_done_steps(
+        self,
+        all_done_path: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        import plan_tool.launcher as launcher_module
+
+        sentinel = object()
+        captured: dict[str, object] = {}
+        original = launcher_module.run_all_done_steps
+
+        def _capture(*args, **kwargs):
+            captured.update(kwargs)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(launcher_module, "run_all_done_steps", _capture)
+        verify_plan(
+            all_done_path,
+            repo_root=tmp_path,
+            invoker=lambda p: (0, "## Findings\n\n_(none)_\n"),
+            run_logger=sentinel,
+            receipt_phase="verify_rollup",
+        )
+        assert captured.get("run_logger") is sentinel
+        assert captured.get("receipt_phase") == "verify_rollup"
+
+    def test_verify_plan_default_run_logger_and_receipt_phase_preserve_verdicts(
+        self, all_done_path: Path, tmp_path: Path
+    ) -> None:
+        invoker = lambda p: (0, "## Findings\n\n_(none)_\n")
+        omitted = verify_plan(all_done_path, repo_root=tmp_path, invoker=invoker)
+        explicit_none = verify_plan(
+            all_done_path,
+            repo_root=tmp_path,
+            invoker=invoker,
+            run_logger=None,
+            receipt_phase=None,
+        )
+        assert [(v.status, v.verdict_line, v.exit_code) for v in omitted] == [
+            (v.status, v.verdict_line, v.exit_code) for v in explicit_none
+        ]
 
 
 class TestCmdVerify:
