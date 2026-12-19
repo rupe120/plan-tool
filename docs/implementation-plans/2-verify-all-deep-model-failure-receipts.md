@@ -140,6 +140,7 @@ steps:
   depends_on_notes:
     3: CLI tests green before claiming the slice closed.
     4: Docs and changelog land with the shipped contract.
+  detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/05-close-backlog-slice-edit-bug-backlog-md.md
   description: 'Close the backlog slice: edit `BUG_BACKLOG.md` entry "Model-backed
     commands do not share one complete terminal failure receipt" with a dated shipped-slice
     line for `verify-all --rollup --deep`; revise the existing **Verify-all slice
