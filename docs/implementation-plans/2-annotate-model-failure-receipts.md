@@ -19,6 +19,7 @@ steps:
     test stubs.
   files:
   - plan_tool/annotate.py
+  - tests/test_annotate.py
   complexity: low
   change_type: refactor
   status: current
@@ -27,12 +28,14 @@ steps:
     and a production `(rc, stdout)` tuple can land next without rewriting callers.
     Widen the invoker result type to accept `str | tuple[int, str]` while `shell_annotate_invoker`
     still returns stdout only; change `classify_plan_implementation` to read the reply
-    string only through the helper so behavior stays identical at HEAD.
+    string only through the helper so behavior stays identical at HEAD. Add a
+    `tests/test_annotate.py` case that a stdout-only stub still classifies as today.
 - id: 2
   intent: Record one redacted terminal receipt for every rejected annotate model reply
     when a run logger is present.
   files:
   - plan_tool/annotate.py
+  - tests/test_run_log_call_coverage.py
   complexity: medium
   change_type: feature
   depends_on:
@@ -71,12 +74,17 @@ steps:
     text, reports, seeds, archive, batch summary, or exit codes. A parseable
     reply and `run_logger=None` emit no sidecar and no receipt. The CLI
     report/seed `write_text` / default-seed `open("x")` paths are untouched because
-    this function still returns or raises before any disk writes.'
+    this function still returns or raises before any disk writes. In the same
+    step, move `annotate.py:classify_plan_implementation` from `DEFERRED_SITES`
+    to `LOGGED_SITES` in `tests/test_run_log_call_coverage.py`, because classify
+    now binds a sink when a logger is present and the deferred-site check
+    fails as soon as that bind lands.'
 - id: 3
   intent: Give `plan-tool annotate` a JSONL trail and in-flight snapshot so receipts
     and `claude_call_*` rows have an owner.
   files:
   - plan_tool/cli/annotate_cmd.py
+  - tests/cli/test_annotate_cmd.py
   complexity: medium
   change_type: feature
   depends_on:
@@ -98,6 +106,8 @@ steps:
     Architecture `source-key` rule) into `classify_plan_implementation`. Preserve
     batch continue-on-error, stderr messages, artifact writes, `--archive` moves,
     and exit codes. No change to `annotate_render` or archive destructive moves.
+    Add one CLI test in `tests/cli/test_annotate_cmd.py` that a classify path
+    creates `.plan-tool/runs/annotate/*.jsonl`.
 - id: 4
   intent: Lock the annotate receipt contract without a live backend.
   files:
@@ -126,7 +136,6 @@ steps:
     orchestrator in isolation.
   files:
   - tests/cli/test_annotate_cmd.py
-  - tests/test_run_log_call_coverage.py
   complexity: low
   change_type: feature
   depends_on:
@@ -144,10 +153,7 @@ steps:
     paths that would otherwise collide stay distinct. Add one
     CLI case that drives a validation-only `cmd_annotate` exit such as
     `--iterate` or no matched plans and asserts no `.plan-tool/runs/annotate/`
-    JSONL was created. In
-    `tests/test_run_log_call_coverage.py`, move `annotate.py:classify_plan_implementation`
-    from `DEFERRED_SITES` into `LOGGED_SITES` because the CLI path now binds a sink
-    around the invoke inside classify when a logger is present.
+    JSONL was created.
 - id: 6
   intent: Make the annotate receipt discoverable and record that this backlog slice
     shipped.
@@ -162,8 +168,10 @@ steps:
   change_type: non-code
   depends_on:
   - 4
+  - 5
   depends_on_notes:
-    4: Backlog closure assumes receipt tests and CLI wiring pass.
+    4: Backlog closure assumes classify receipt tests pass.
+    5: Backlog closure assumes CLI receipt wiring and JSONL assertions pass.
   description: 'Document the annotate producer in `DATA_CONTRACT.md` (`ModelFailureReceipt`:
     phase `annotate` or `annotate:<source-key>`, reasons `invoke` / `parse` / `invoker-raised`,
     `attempt=1`, sidecar under `.plan-tool/parse-failures/_annotate/` named from
