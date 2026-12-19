@@ -57,7 +57,8 @@ steps:
     with `written` sidecar and still no `gate_violations` event), accepted first reply
     (no receipt), sidecar `OSError` via monkeypatched `model_response_sidecar.durable_write_bytes`
     (`write-failed`, retry and result unchanged), call with no observer (no receipt
-    or sidecar), and one `refresh_roadmap_seeds` case through the real `_materialize_seed_rows`
+    or sidecar), one exhausted-budget case that spends every `seed_attempt` without
+    a successful write, and one `refresh_roadmap_seeds` case through the real `_materialize_seed_rows`
     path with a stub invoker proving the same receipt shape. Assert materialize outcomes,
     drafts, and refresh reports stay identical to today; keep `TestFreshStageModelFailureReceipts`
     green and unchanged.'
@@ -109,7 +110,8 @@ steps:
     entry "Model-backed commands do not share one complete terminal failure receipt":
     dated shipped-slice line for seed materialization; narrow `Files`, `Symptom`,
     and `Remaining slices` to annotate, the open reconcile calls, and uncovered completeness
-    paths; leave `Remaining follow-ups`, `Not this effort`, `Approach`, and `Seed`
+    paths; update the `Route` readiness sentence so it no longer counts seed
+    materialization among remaining producers; leave `Remaining follow-ups`, `Not this effort`, `Approach`, and `Seed`
     intact.'
 ---
 # Seed Materialize Model Failure Receipts
@@ -143,7 +145,7 @@ Settled earlier and not reopened here: each producer owns a closed reason set. A
 
   An accepted candidate emits no receipt. A recovered attempt still emits its receipt before the later accepted write. Invoke and parse retain the reply, matching fresh-stage authoring. Gate rejection retains the reply because this producer emits no `gate_violations` event; `_MaterializationObserver.candidate_failed` records `violation_count` only, and the refresh report is outside the run-log contract. Fresh-stage gates stay `not-retained` because they already emit `gate_violations`. An empty reply records `no-response`. A whitespace-only reply is `invoke` and is retained.
 - **Emit only where a run logger is attached.** `--materialize` and `--refresh-seeds` attach one. A `materialize_plan_seed` call with no observer writes neither a sidecar nor a receipt.
-- **Ordering and best-effort.** The materializer classifies the rejection, writes the sidecar, emits the receipt, and only then retries or returns. A sidecar `OSError` becomes `write-failed`. Receipt emission reuses `record_model_failure_receipt` unchanged, including that helper's current run-log write behavior. Neither a sidecar failure nor a receipt write changes `RoadmapSeedMaterializeResult`, the refresh report, lifecycle outcomes or the exit code.
+- **Ordering and best-effort.** The materializer classifies the rejection, emits `candidate_failed`, writes the sidecar, emits the receipt, and only then retries or returns. That matches `_run_stage`, which notes `attempt_failed` before `record_model_failure_receipt`. A sidecar `OSError` becomes `write-failed`. Receipt emission reuses `record_model_failure_receipt` unchanged, including that helper's current run-log write behavior. Neither a sidecar failure nor a receipt write changes `RoadmapSeedMaterializeResult`, the refresh report, lifecycle outcomes or the exit code.
 - **JSONL stays redacted.** The seed-action log still holds no reply, reply head, validation prose or `failure_detail`. The sidecar is the local evidence path when the disposition is `written`.
 
 ## Scope guardrails
@@ -209,12 +211,13 @@ Deterministic tests with a stubbed invoker and no live model call, on a material
 - A recovered whitespace-only invoke failure retains the whitespace bytes.
 - A recovered parse failure yields `parse` with a `written` sidecar.
 - A recovered gate rejection yields `gates` with a `written` sidecar holding the reply, and still emits no `gate_violations` event.
+- A full-budget exhaustion with an observer yields one receipt per spent `seed_attempt`, and the exhausted materialize or refresh outcome stays unchanged.
 - An accepted first reply yields no receipt.
 - A forced sidecar `OSError` yields `write-failed` with byte count and digest kept, and the retry still proceeds.
 - No observer means no sidecar and no receipt.
 - `--refresh-seeds` emits the same receipt for a rejected row.
 
-In every case the materialize result, written draft, refresh report and command exit code match a run without receipts, and the existing fresh-stage receipt tests stay green unchanged. Dropping the emission, or moving it ahead of the sidecar write, turns a test red.
+In every case the materialize result, written draft, refresh report and command exit code match a run without receipts, and the existing fresh-stage receipt tests stay green unchanged. Dropping the emission, moving it ahead of `candidate_failed` or the sidecar write, or skipping the final exhausted attempt turns a test red.
 
 Bare-plan audit retains this producer, its three reasons, the retain-on-gates decision and the logger fence, and defers fixture matrices to detail. The detail-grounded audit may require the named tests and the docs producer entries.
 
@@ -225,7 +228,7 @@ Bare-plan audit retains this producer, its three reasons, the retain-on-gates de
 - Materialize result, draft write, refresh report, lifecycle outcome and exit code do not change, including when the sidecar write fails.
 - The run-log JSONL holds no rejected reply text.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the seed-materialization producer with its phase, reasons, attempt and sidecar path; a `changelog.d` fragment names the change.
-- The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds a dated shipped-slice line for seed materialization, narrows the `Files`, `Symptom` and `Remaining slices` lines to annotate, the open reconcile calls and the uncovered completeness paths, and keeps the `Remaining follow-ups`, `Not this effort`, `Approach` and `Seed` lines. It removes the entry only when nothing remains.
+- The final docs/status step updates the `BUG_BACKLOG.md` entry: it adds a dated shipped-slice line for seed materialization, narrows the `Files`, `Symptom` and `Remaining slices` lines to annotate, the open reconcile calls and the uncovered completeness paths, updates the `Route` readiness sentence so it no longer counts seed materialization among remaining producers, and keeps the `Remaining follow-ups`, `Not this effort`, `Approach` and `Seed` lines. It removes the entry only when nothing remains.
 
 ## Deferred
 

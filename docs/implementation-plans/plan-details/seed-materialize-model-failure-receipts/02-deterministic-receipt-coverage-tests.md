@@ -4,7 +4,7 @@
 
 ## Summary
 
-Add a unit-only test class in `tests/test_roadmap.py` that pins seed-materialization `model_failure_receipt` behavior after step 1 wires emission in `_materialize_plan_seed`. Place it immediately after `TestFreshStageModelFailureReceipts`, reuse `_materialization_observer`, `_materialize`, and `_prepare_seed_materialization`, and leave that fresh-stage class untouched. Cover the same failure shapes as the stage suite (recovered invoke/parse, empty and whitespace invoke, gate rejection with retention, clean success, sidecar write failure, observer-less calls) plus one `refresh_roadmap_seeds` path that exercises the real `_materialize_seed_rows` loop with a stub invoker. Every case must keep today's materialize outcomes, draft bytes, and refresh results while asserting redacted receipts and disposition rules from `DATA_CONTRACT.md`.
+Add a unit-only test class in `tests/test_roadmap.py` that pins seed-materialization `model_failure_receipt` behavior after step 1 wires emission in `_materialize_plan_seed`. Place it immediately after `TestFreshStageModelFailureReceipts`, reuse `_materialization_observer`, `_materialize`, and `_prepare_seed_materialization`, and leave that fresh-stage class untouched. Cover the same failure shapes as the stage suite (recovered invoke/parse, empty and whitespace invoke, gate rejection with retention, clean success, sidecar write failure, observer-less calls), one full-budget exhaustion path that spends every `seed_attempt` without a successful write, plus one `refresh_roadmap_seeds` path that exercises the real `_materialize_seed_rows` loop with a stub invoker. Every case must keep today's materialize outcomes, draft bytes, and refresh results while asserting redacted receipts and disposition rules from `DATA_CONTRACT.md`.
 
 ## Table of Contents
 
@@ -58,6 +58,7 @@ Each row must assert **receipt shape** and **unchanged command behavior** (outco
 | Accepted first reply | `_StubInvoker(_seed_text())`, observer attached | `_receipts` empty | `SEED_MATERIALIZE_OUTCOME_APPLIED`; same draft assertions as `test_materialize_writes_draft_and_sidecar_entry_together_on_success` |
 | Sidecar `OSError` | `monkeypatch.setattr(model_response_sidecar, "durable_write_bytes", ...)` raising `OSError`, then recover (parse or invoke failure first) | First receipt `sidecar_disposition="write-failed"`; identity fields still populated when reply had bytes | Outcome and draft unchanged vs an unpatched recover case; mirrors `TestFreshStageModelFailureReceipts::test_fresh_sidecar_write_failure_does_not_block_a_recovered_retry` |
 | No observer | `_materialize(env, invoker)` without `materialization_observer` | No `model_failure_receipt` events; no new files under `.plan-tool/parse-failures/_roadmap/<SLUG>/` from receipt writes | Same `RoadmapSeedMaterializeResult` as observer-less tests already in `TestMaterializePlanSeed` |
+| Exhausted budget | `_StubInvoker` that rejects every attempt, `max_attempts=3` (or the helper default), observer attached | One receipt per spent `seed_attempt` (attempts 1–3), each with the matching reason and disposition; redaction holds | `SEED_MATERIALIZE_OUTCOME_EXHAUSTED` with the last failure kind; no draft write |
 | Refresh via `_materialize_seed_rows` | `_prepare_seed_materialization(env, plans=_plans_artifact_text(plans=(_PLAN_ORDER,)))` so only one row runs; `refresh_roadmap_seeds(..., invoker=_StubInvoker(bad, good), max_stage_attempts=2)` — **do not** monkeypatch `materialize_and_diff_one_plan` | At least one receipt on `phase=f"seed-materialize:{_PLAN_ORDER.id}"` with the same shape as the direct `_materialize` parse-or-invoke recover case; redaction holds on `env.run_log_events()` | `SEED_REFRESH_OUTCOME_APPLIED`, changes/failures/report_path consistent with existing single-plan refresh success cases in `TestRefreshRoadmapSeeds` |
 
 ### Design choices
@@ -91,11 +92,12 @@ Suggested command:
 - `test_successful_first_attempt_emits_no_model_failure_receipt` — Observer present, one-shot good seed; receipt list empty.
 - `test_sidecar_write_failure_records_write_failed_without_changing_materialize_result` — Patched `durable_write_bytes`; first receipt `write-failed`; still applied after retry.
 - `test_materialize_without_observer_emits_no_receipt_or_sidecar` — No observer kwarg; no receipts; no `_roadmap` sidecar files; result matches prior observer-less behavior.
+- `test_exhausted_budget_emits_one_receipt_per_spent_seed_attempt` — Observer attached; every attempt rejected; three receipts for attempts 1–3; exhausted outcome unchanged; no draft write.
 - `test_refresh_seeds_emits_same_receipt_shape_through_materialize_seed_rows` — Real `refresh_roadmap_seeds` with stub invoker and single-plan accepted artifact; receipt on seed-materialize phase; refresh outcome and change list unchanged from today.
 
 ## Acceptance criteria
 
-- `TestMaterializeModelFailureReceipts` exists in `tests/test_roadmap.py` immediately after `TestFreshStageModelFailureReceipts` with at least the nine cases above (names may vary if intent is preserved in the test title/assertions).
+- `TestMaterializeModelFailureReceipts` exists in `tests/test_roadmap.py` immediately after `TestFreshStageModelFailureReceipts` with at least the ten cases above (names may vary if intent is preserved in the test title/assertions).
 - `git diff tests/test_roadmap.py` does not modify `TestFreshStageModelFailureReceipts`.
 - No new or moved tests in this class carry `@pytest.mark.integration`.
 - With step 1 landed, the pytest command in **Tests** exits 0.
