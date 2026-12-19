@@ -154,6 +154,7 @@ steps:
     2: Semantic-review phase, reasons, and sidecar path to document.
     3: Lessons phase and reason set to document.
     4: End-to-end evidence that CLI outcomes stayed unchanged.
+  detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/05-document-new-producer-data-contract-md.md
   description: 'Document the new producer in `DATA_CONTRACT.md` (a `reconcile-plan`
     paragraph matching landed phases, reasons, attempt, and `.plan-tool/parse-failures/<plan-slug>/`
     identity), extend the `model_failure_receipt` producer list in `docs/OPERATIONS.md`,
