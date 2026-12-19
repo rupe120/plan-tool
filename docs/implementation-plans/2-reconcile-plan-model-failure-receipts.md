@@ -82,6 +82,7 @@ steps:
   depends_on_notes:
     1: Supplies the threaded `run_logger` from `review_plan_full` into this callee.
     2: Establishes the shared sidecar-then-receipt emission pattern this step copies.
+  detail: docs/implementation-plans/plan-details/reconcile-plan-model-failure-receipts/03-extract-append-review-lessons-when-run.md
   description: 'In `extract_and_append_review_lessons`, when `run_logger` is attached
     with `repo_root`, `slug`, and `run_id`, emit one `model_failure_receipt` per captured
     `--lessons` rejection with `phase` `reconcile_plan_lessons`, `attempt` 1, sidecar
