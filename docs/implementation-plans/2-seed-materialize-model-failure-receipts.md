@@ -97,6 +97,7 @@ steps:
   depends_on_notes:
     1: Docs must describe the behavior that actually shipped.
     2: Backlog closure assumes the receipt tests pass.
+  detail: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md
   description: 'Document the seed-materialization producer in `DATA_CONTRACT.md` (the
     `ModelFailureReceipt` section and the roadmap seed-action redaction passage: phase
     `seed-materialize:<plan-id>`, reasons `invoke`/`parse`/`gates`, 1-based `seed_attempt`,
