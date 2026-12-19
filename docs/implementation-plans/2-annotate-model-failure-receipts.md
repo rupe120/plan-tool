@@ -43,16 +43,22 @@ steps:
   description: 'In `plan_tool/annotate.py`, make `shell_annotate_invoker` return `(rc,
     stdout)` from `claude_invoke`, and extend `classify_plan_implementation` with
     optional `run_logger` and `phase` (default `annotate`). When a logger is attached,
-    emit `claude_call_start` / `bind_shell_sink` / `claude_call_end` around the single
-    invoke, classify failures as `invoke` (non-zero rc, including 127), `parse` (exit
-    0 or stdout-only stub and `_parse_annotation_result` raises `AnnotateError`),
-    or `invoker-raised` (invoker raises; re-raise unchanged after the receipt), always
-    with `attempt=1`. Write the sidecar through `store_model_response_sidecar` with
-    `producer_slug="_annotate"` and identity `{run_id}-{phase}-attempt1`, then `run_logger.model_failure_receipt`,
-    then surface `AnnotateError` as today. Order: sidecar, receipt, then raise. Best-effort
-    on sidecar or receipt `OSError` (`write-failed` when bytes exist); never change
-    `AnnotateError` text, reports, seeds, archive, batch summary, or exit codes. A
-    parseable reply and `run_logger=None` emit no sidecar and no receipt. The CLI
+    emit `claude_call_start` and `bind_shell_sink` around the single invoke.
+    Production `claude_invoke` writes the paired `claude_call_end` through that
+    sink. A stdout-only stub or a raised invoker never reaches `claude_invoke`,
+    so classify writes that one `claude_call_end` from `_annotate_invocation_parts`
+    (rc 0 for a stub reply, rc 1 and empty stdout when the invoker raises) and
+    never writes a second end for a production call. Classify failures as `invoke`
+    (non-zero rc, including 127), `parse` (exit 0 or stdout-only stub and
+    `_parse_annotation_result` raises `AnnotateError`), or `invoker-raised`
+    (invoker raises; re-raise unchanged after the receipt), always with
+    `attempt=1`. Write the sidecar through `store_model_response_sidecar` with
+    `producer_slug="_annotate"` and identity `{run_id}-{phase}-attempt1`, then
+    `run_logger.model_failure_receipt`, then surface `AnnotateError` as today.
+    Order: sidecar, receipt, then raise. Best-effort on sidecar or receipt
+    `OSError` (`write-failed` when bytes exist); never change `AnnotateError`
+    text, reports, seeds, archive, batch summary, or exit codes. A parseable
+    reply and `run_logger=None` emit no sidecar and no receipt. The CLI
     report/seed `write_text` / default-seed `open("x")` paths are untouched because
     this function still returns or raises before any disk writes.'
 - id: 3
@@ -72,7 +78,8 @@ steps:
     `lessons_cmd` / `lessons-consolidate`), covering single-source and batch runs.
     Wrap the batch loop in `try` / `finally` so `run_end` always runs with the same
     rc the handler returns today. Pass the logger and phase (`annotate` for one source,
-    `annotate:<source-stem>` per batch row) into `classify_plan_implementation`; do
+    `annotate:<source-key>` per batch row, using the Architecture `source-key`
+    rule) into `classify_plan_implementation`; do
     not open a logger on paths that never call classify. Preserve batch continue-on-error,
     stderr messages, artifact writes, `--archive` moves, and exit codes. No change
     to `annotate_render` or archive destructive moves.
@@ -110,9 +117,11 @@ steps:
       pass.
   description: Add one CLI wiring test in `tests/cli/test_annotate_cmd.py` that drives
     `cmd_annotate` with a stub invoker on the real `_annotate_one` path, reads `.plan-tool/runs/annotate/*.jsonl`,
-    and asserts a `model_failure_receipt` plus `claude_call_*` rows with no rejected
-    reply text in the log. Add a batch case proving two sources get distinct `annotate:<stem>`
-    phases in one run. In `tests/test_run_log_call_coverage.py`, move `annotate.py:classify_plan_implementation`
+    and asserts a `model_failure_receipt` plus paired `claude_call_start` /
+    `claude_call_end` rows with no rejected reply text in the log. Add a batch
+    case proving two sources that share a basename get distinct
+    `annotate:<source-key>` phases and sidecar identities in one run. In
+    `tests/test_run_log_call_coverage.py`, move `annotate.py:classify_plan_implementation`
     from `DEFERRED_SITES` into `LOGGED_SITES` because the CLI path now binds a sink
     around the invoke inside classify when a logger is present.
 - id: 6
@@ -132,7 +141,7 @@ steps:
   depends_on_notes:
     4: Backlog closure assumes receipt tests and CLI wiring pass.
   description: 'Document the annotate producer in `DATA_CONTRACT.md` (`ModelFailureReceipt`:
-    phase `annotate` or `annotate:<source-stem>`, reasons `invoke` / `parse` / `invoker-raised`,
+    phase `annotate` or `annotate:<source-key>`, reasons `invoke` / `parse` / `invoker-raised`,
     `attempt=1`, sidecar under `.plan-tool/parse-failures/_annotate/`, receipt only
     with a run logger), `docs/OPERATIONS.md` (add annotate to the `model_failure_receipt`
     producer list and remove the sentence that annotate opens no run log), and `RUNBOOK.md`
@@ -203,13 +212,20 @@ response. The receipt is delivered, not verified.
 
   A parseable reply emits no receipt. Annotate has no retry, so `attempt` is
   1. Phase is `annotate` for a single source. A batch uses
-  `annotate:<source-stem>` so two sources in one log stay distinguishable.
+  `annotate:<source-key>` so two sources in one log stay distinguishable.
+  `source-key` is the source path relative to the repo root when the source
+  sits inside it, otherwise the resolved path, with every character outside
+  `[A-Za-z0-9._-]` replaced so `{run_id}-{phase}-attempt1` stays one sidecar
+  filename. Two sources that share a basename therefore keep distinct phases
+  and sidecar identities.
   The sidecar lives under `.plan-tool/parse-failures/_annotate/`. An empty
   reply records `no-response`. A whitespace-only reply is retained.
 - **Keep the test seam.** Existing tests that pass a stdout-only invoker
   stay valid: a successful stub is exit 0. Invoke-failure coverage uses the
   production wrapper or an explicit non-zero stub, not a rewrite of every
-  annotate test.
+  annotate test. When a logger is attached, classify still writes one
+  `claude_call_end` for that stub, because the stub never reaches
+  `claude_invoke`.
 - **Ordering and best-effort.** Classify the rejection, write the sidecar,
   emit the receipt, then raise `AnnotateError` or re-raise. A sidecar
   `OSError` becomes `write-failed`. Neither a sidecar failure nor a receipt
@@ -300,8 +316,9 @@ See the `steps:` block in the frontmatter.
   text. A test that searches the JSONL for the rejected reply guards this.
 - **A direct call without a logger starts writing files.** Emission stays
   behind an attached run logger.
-- **A batch receipt cannot be joined to its source.** The per-source phase
-  above guards this.
+- **A batch receipt cannot be joined to its source.** The per-source
+  `source-key` phase above guards this, including two sources that share a
+  basename.
 
 ## Testing
 
@@ -319,7 +336,10 @@ annotate path that has a run logger:
 - A forced sidecar `OSError` yields `write-failed` with byte count and
   digest kept, and the CLI result still matches a run without receipts.
 - No logger means no sidecar and no receipt.
-- A batch of two sources records a distinguishable phase per source.
+- A batch of two sources records a distinguishable phase per source,
+  including two sources that share a basename.
+- A logger-backed stub invoke leaves one `claude_call_start` and one
+  `claude_call_end` in the annotate run log.
 
 In every case the annotate report, seed, batch summary and command exit
 code match a run without receipts, and the existing annotate tests stay
@@ -341,6 +361,8 @@ and the docs producer entries.
 - Annotate report, seed, archive move, batch summary and exit code do not
   change, including when the sidecar write fails.
 - The run-log JSONL holds no rejected reply text.
+- A batch of two sources that share a basename records distinct phases and
+  sidecar identities.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list the
   annotate producer and no longer say that `annotate` opens no run log;
   a `changelog.d` fragment names the change.
