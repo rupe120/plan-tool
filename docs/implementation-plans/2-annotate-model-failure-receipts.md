@@ -115,6 +115,7 @@ steps:
   - 2
   depends_on_notes:
     2: Receipt and invoke/parse paths must exist before the suite can assert them.
+  detail: docs/implementation-plans/plan-details/annotate-model-failure-receipts/04-deterministic-receipt-coverage-tests.md
   description: 'Add deterministic receipt coverage in `tests/test_annotate.py` beside
     existing classify fixtures: a parseable reply with non-zero rc still succeeds
     and emits no receipt; a non-zero rc with unparseable stdout yields `invoke` with
