@@ -943,7 +943,9 @@ def _kill_test_gate_group(proc: subprocess.Popen) -> None:
     """Kill the gate shell and every child it started."""
     try:
         os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
+        # Darwin returns EPERM for a zombie-only group; the leader is
+        # already dead, so killing it is enough to reap.
         proc.kill()
 
 

@@ -4219,6 +4219,33 @@ class TestHelpers:
         assert rc == 0
         assert "ok" in tail
 
+    def test_run_test_gate_timeout_returns_124_when_the_shell_exits_and_a_writer_escapes(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        marker = tmp_path / "escaped.pid"
+        cmd = (
+            "python3 -c "
+            + shlex.quote(
+                "import os, time; "
+                f"open({str(marker)!r}, 'w').write(str(os.getpid())); "
+                "os.setsid(); time.sleep(30)"
+            )
+            + " & exit 0"
+        )
+        try:
+            rc, tail = _run_test_gate(cmd, tmp_path, timeout_s=1)
+            assert rc == 124
+            assert tail.startswith("timeout after 1s:")
+        finally:
+            if marker.exists():
+                pid = int(marker.read_text(encoding="utf-8").strip())
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+
     def test_run_test_gate_spawn_failure_returns_127(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
