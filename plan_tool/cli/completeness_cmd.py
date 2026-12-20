@@ -1045,6 +1045,10 @@ def cmd_completeness(args: argparse.Namespace) -> int:
     json/grouped/persist rendering — and return the resulting rc.
 
     See ``docs/reference/contracts/process.md`` for this audit's plan-subject boundary.
+    On Ctrl-C during a standalone ``--iterate`` run it records ``run_end``
+    with ``rc=130`` and ``error="interrupted"``, then exits 130 via
+    ``SystemExit``. A nested tail that suppresses its own run log re-raises
+    ``KeyboardInterrupt`` so the parent command records the interrupt.
     """
     started_at = time.monotonic()
     selected_plan = getattr(args, "_selected_plan", None)
@@ -1222,6 +1226,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
     # tokens for the whole tail. rc is the command's real rc (finalize's),
     # not the loop's — a halt surfaces as rc=2 from finalize either way.
     _run_rc = 1
+    _run_err: Optional[str] = None
     backend_scope = ExitStack()
     try:
         if stop_request is not None:
@@ -1287,12 +1292,21 @@ def cmd_completeness(args: argparse.Namespace) -> int:
             ),
         )
         return _run_rc
+    except KeyboardInterrupt:
+        # Nested tails suppress this log; the parent already records Ctrl-C.
+        if _iter_run_logger is None:
+            raise
+        # Match `run`: record POSIX 130 and convert so the process exits 130.
+        _run_rc = 130
+        _run_err = "interrupted"
+        raise SystemExit(130)
     finally:
         backend_scope.close()
         if _iter_run_logger is not None:
             _iter_run_logger.run_end(
                 outcome=("success" if _run_rc == 0 else "error"),
                 rc=_run_rc,
+                error=_run_err,
             )
 
 

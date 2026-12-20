@@ -14113,3 +14113,73 @@ def test_closing_severities_match_the_path_style_and_dependency_findings() -> No
     )
 
     assert list(_final_open_severities(det, [], [])) == ["critical", "critical", "high"]
+
+
+class TestCompletenessIterateInterruptRunEnd:
+    """Standalone ``--iterate`` records Ctrl-C as interrupted / 130."""
+
+    @staticmethod
+    def _interrupt_loop(*_args, **_kwargs):
+        raise KeyboardInterrupt
+
+    def test_keyboard_interrupt_records_run_end_interrupted(
+        self, registered_plan, monkeypatch
+    ) -> None:
+        """Ctrl-C records POSIX 130 / interrupted and exits 130, matching `run`."""
+        from plan_tool.cli import build_parser
+        from plan_tool.cli.completeness_cmd import cmd_completeness
+        from plan_tool.cli import completeness_phases
+
+        _init_git_repo(registered_plan.root)
+        monkeypatch.setattr(
+            completeness_phases,
+            "_run_iterate_convergence_loop",
+            self._interrupt_loop,
+        )
+        args = build_parser().parse_args(
+            registered_plan.argv(
+                "completeness-audit", "demo", "--iterate", "--yes", "--no-reuse-audit"
+            )
+        )
+        with pytest.raises(SystemExit) as exc_info:
+            cmd_completeness(args)
+        assert exc_info.value.code == 130
+        logs = list(
+            (registered_plan.root / ".plan-tool" / "runs" / "demo").glob("*.jsonl")
+        )
+        assert len(logs) == 1
+        events = [
+            json.loads(line)
+            for line in logs[0].read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        endings = [event for event in events if event.get("event") == "run_end"]
+        assert len(endings) == 1
+        assert endings[0]["rc"] == 130
+        assert endings[0]["error"] == "interrupted"
+        assert endings[0]["outcome"] == "error"
+
+    def test_nested_tail_reraises_keyboard_interrupt(
+        self, registered_plan, monkeypatch
+    ) -> None:
+        """A suppressed nested log leaves Ctrl-C for the parent command."""
+        from plan_tool.cli import build_parser
+        from plan_tool.cli.completeness_cmd import cmd_completeness
+        from plan_tool.cli import completeness_phases
+
+        _init_git_repo(registered_plan.root)
+        monkeypatch.setattr(
+            completeness_phases,
+            "_run_iterate_convergence_loop",
+            self._interrupt_loop,
+        )
+        args = build_parser().parse_args(
+            registered_plan.argv(
+                "completeness-audit", "demo", "--iterate", "--yes", "--no-reuse-audit"
+            )
+        )
+        args._suppress_run_log = True
+        with pytest.raises(KeyboardInterrupt):
+            cmd_completeness(args)
+        runs = registered_plan.root / ".plan-tool" / "runs"
+        assert not runs.exists() or not any(runs.rglob("*.jsonl"))

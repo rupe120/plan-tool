@@ -107,6 +107,8 @@ def cmd_suggest_gates(
     operator present the safe default is to surface rather than apply (the same
     don't-write-unvetted-commands principle the create wizard's ``--yes`` path
     follows, here landing on a useful preview instead of a silent drop).
+    On Ctrl-C it records ``run_end`` with ``rc=130`` and
+    ``error="interrupted"``, then exits 130 via ``SystemExit``.
     """
     ctx = _load_context(args)
     path = resolve_plan_for_context(ctx, args.slug)
@@ -200,6 +202,11 @@ def cmd_suggest_gates(
         )
         rc = 0
         return rc
+    except KeyboardInterrupt:
+        # Match `run`: record POSIX 130 and convert so the process exits 130.
+        rc = 130
+        err_msg = "interrupted"
+        raise SystemExit(130)
     finally:
         run_logger.run_end(
             outcome="ok" if rc == 0 else "error", rc=rc, error=err_msg
