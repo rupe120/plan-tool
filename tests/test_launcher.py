@@ -4043,7 +4043,7 @@ class TestHelpers:
     ) -> None:
         from plan_tool.launcher import _run_test_gate
 
-        rc, tail = _run_test_gate("echo out; sleep 5", tmp_path, timeout_s=1)
+        rc, tail = _run_test_gate("echo out; exec sleep 5", tmp_path, timeout_s=1)
         assert rc == 124
         assert tail.startswith("timeout after 1s:")
         assert "out" in tail
@@ -4053,7 +4053,7 @@ class TestHelpers:
     ) -> None:
         from plan_tool.launcher import _run_test_gate
 
-        rc, tail = _run_test_gate("echo err 1>&2; sleep 5", tmp_path, timeout_s=1)
+        rc, tail = _run_test_gate("echo err 1>&2; exec sleep 5", tmp_path, timeout_s=1)
         assert rc == 124
         assert tail.startswith("timeout after 1s:")
         assert "err" in tail
@@ -4063,7 +4063,7 @@ class TestHelpers:
     ) -> None:
         from plan_tool.launcher import _run_test_gate
 
-        rc, tail = _run_test_gate("sleep 5", tmp_path, timeout_s=1)
+        rc, tail = _run_test_gate("exec sleep 5", tmp_path, timeout_s=1)
         assert rc == 124
         assert tail == "timeout after 1s: "
 
