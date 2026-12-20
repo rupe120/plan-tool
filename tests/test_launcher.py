@@ -4200,6 +4200,25 @@ class TestHelpers:
                 helper.kill()
                 helper.wait()
 
+    def test_run_test_gate_ignored_hangup_leaves_the_gate_running(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        previous = signal.getsignal(signal.SIGHUP)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        timer = threading.Timer(
+            0.4, lambda: os.kill(os.getpid(), signal.SIGHUP)
+        )
+        timer.start()
+        try:
+            rc, tail = _run_test_gate("sleep 1; echo ok", tmp_path, timeout_s=5)
+        finally:
+            timer.cancel()
+            signal.signal(signal.SIGHUP, previous)
+        assert rc == 0
+        assert "ok" in tail
+
     def test_run_test_gate_spawn_failure_returns_127(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

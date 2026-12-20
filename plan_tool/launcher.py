@@ -974,13 +974,18 @@ def _kill_gate_group_on_hangup(proc: subprocess.Popen):
     previous: dict[int, signal.Handlers] = {}
 
     def _forward(signum: int, frame: object) -> None:
-        _kill_test_gate_group(proc)
+        if proc.returncode is None:
+            _kill_test_gate_group(proc)
         signal.signal(signum, previous[signum])
         os.kill(os.getpid(), signum)
 
     try:
         for signum in (signal.SIGHUP, signal.SIGTERM):
-            previous[signum] = signal.getsignal(signum)
+            handler = signal.getsignal(signum)
+            # An ignored hangup is inherited by the gate; leave it ignored.
+            if handler in (signal.SIG_IGN, None):
+                continue
+            previous[signum] = handler
             signal.signal(signum, _forward)
         yield
     finally:
