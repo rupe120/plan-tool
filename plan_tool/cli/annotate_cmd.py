@@ -104,7 +104,8 @@ def cmd_annotate(
 
     Returns 2 (no artifact written) when ``--iterate`` is requested, 1 on a
     non-file source (``CreateError``) or an unparseable Claude response
-    (``AnnotateError``), and 0 on success.
+    (``AnnotateError``), 130 on Ctrl-C (``run_end`` records ``rc=130``,
+    ``error="interrupted"``), and 0 on success.
 
     See ``docs/reference/contracts/process.md`` for annotate's forward-only handoff.
     """
@@ -179,6 +180,11 @@ def cmd_annotate(
 
         rc = 0 if all(r.ok for r in results) else 1
         return rc
+    except KeyboardInterrupt:
+        # Match `run`: record POSIX 130 and convert so the process exits 130.
+        rc = 130
+        err_msg = "interrupted"
+        raise SystemExit(130)
     except Exception as exc:  # noqa: BLE001 — record then re-raise to main.
         rc = 1
         err_msg = str(exc)

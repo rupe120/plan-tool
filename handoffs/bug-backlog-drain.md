@@ -111,6 +111,11 @@ they resolve.
   running (`BUG_BACKLOG.md`, BUG section): `fixed 7420a30bb`; entry removed
   in `7ded91897`. Review converged on passes 5–6 against
   `16cd78a66..7420a30bb`.
+- 2026-12-20 — `annotate` and `lessons-consolidate` record `run_end` success
+  when Ctrl-C interrupts the command (`BUG_BACKLOG.md`, MINOR section):
+  `fixed d0a5cd834`. Review converged on passes 1–2 against
+  `40ddca814..d0a5cd834`. Sibling Ctrl-C records on `suggest-gates` and
+  `completeness-audit --iterate` filed as new MINOR entries.
 
 ## Deliberately not in this handoff
 

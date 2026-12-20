@@ -1090,13 +1090,23 @@ Durable re-open conditions for retired items are recorded in
   already-present detail reads resolved; then pin the choice in both dispatches.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 
-### `annotate` and `lessons-consolidate` record `run_end` success when Ctrl-C interrupts the command
+### `suggest-gates` records Ctrl-C as `rc=1` with no error
 
-- **Files:** `plan_tool/cli/annotate_cmd.py` (`cmd_annotate`), `plan_tool/cli/lessons_cmd.py` (`cmd_lessons_consolidate`).
-- **Symptom:** both handlers start `rc = 0`, catch only `Exception`, and emit `run_end` from `finally`. `KeyboardInterrupt` and `SystemExit` skip the `except Exception` arm, so the log records `outcome="success"` and `rc=0` while the process is interrupted. `plan-tool run` already records this path as `rc=130` / `interrupted`.
-- **Fix:** catch `KeyboardInterrupt` (and decide `SystemExit`) before `finally`, set a non-zero rc, and pin the `run_end` fields. Keep annotate's reports, seeds, and exit code unchanged.
+- **Files:** `plan_tool/cli/gates_cmd.py` (`cmd_suggest_gates`), `tests/test_gates.py`.
+- **Symptom:** confirmed 2026-12-20. The handler starts `rc = 1`, has no `KeyboardInterrupt` arm, and emits `run_end` from `finally`. Ctrl-C during the backend call records `outcome="error"`, `rc=1`, `error=None`, and the process exits through Python's default `KeyboardInterrupt` handler (traceback, exit 1). `plan-tool run` records this path as `rc=130` / `interrupted` and exits 130.
+- **Fix:** catch `KeyboardInterrupt` before `finally`, set `rc=130` and `error="interrupted"`, convert to `SystemExit(130)`, and pin the `run_end` fields. Leave `SystemExit` uncaught, matching `run`.
+- **Approach:** direct edit.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** annotate-model-failure-receipts `/code-review` pass 1, 2026-12-18. The annotate plan required matching `lessons_cmd`'s wrapper, so the class stayed out of that slice.
+- **Origin:** annotate/lessons-consolidate interrupt `/code-review` pass 1, 2026-12-20. Out of scope for that false-success fix because this handler already starts at `rc = 1`.
+
+### `completeness-audit --iterate` records Ctrl-C as `rc=1` with no error
+
+- **Files:** `plan_tool/cli/completeness_cmd.py` (`_run_rc = 1`, `run_end` in `finally`), `tests/cli/test_completeness_cmd.py`.
+- **Symptom:** the iterate path starts `_run_rc = 1`, has no `KeyboardInterrupt` arm, and emits `run_end` from `finally` with no `error` field. Ctrl-C leaves `_run_rc` at 1, so the log records `outcome="error"` and `rc=1` with no interrupt label, and the process exits through Python's default handler. `stop_request` is a file-based stop, not SIGINT.
+- **Fix:** catch `KeyboardInterrupt` before `finally`, set `rc=130` and `error="interrupted"`, convert to `SystemExit(130)`, and pin the `run_end` fields. Leave `SystemExit` uncaught, matching `run`. Confirm first that no higher completeness wrapper already converts the interrupt.
+- **Approach:** direct edit.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Origin:** annotate/lessons-consolidate interrupt `/code-review` pass 1, 2026-12-20. Out of scope for that false-success fix because this path already starts at `_run_rc = 1`.
 
 ## ROADMAP
 

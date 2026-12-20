@@ -882,3 +882,26 @@ class TestAnnotateCmdRunLogReceipts:
         assert invoker.calls == []
         annotate_runs = tmp_path / ".plan-tool" / "runs" / "annotate"
         assert not annotate_runs.exists() or not list(annotate_runs.glob("*.jsonl"))
+
+    def test_keyboard_interrupt_records_run_end_interrupted(
+        self, tmp_path: Path
+    ) -> None:
+        src = _write_source(tmp_path)
+
+        def interrupting(_prompt: str) -> str:
+            raise KeyboardInterrupt
+
+        with pytest.raises(SystemExit) as exc_info:
+            cmd_annotate(_ns(src, repo_root=tmp_path), invoker=interrupting)
+        assert exc_info.value.code == 130
+        logs = list((tmp_path / ".plan-tool" / "runs" / "annotate").glob("*.jsonl"))
+        events = [
+            json.loads(line)
+            for line in logs[0].read_text(encoding="utf-8").splitlines()
+            if line
+        ]
+        endings = [event for event in events if event.get("event") == "run_end"]
+        assert len(endings) == 1
+        assert endings[0]["rc"] == 130
+        assert endings[0]["error"] == "interrupted"
+        assert endings[0]["outcome"] == "error"

@@ -347,6 +347,11 @@ def cmd_lessons_consolidate(args: argparse.Namespace) -> int:
             _atomic_write(f.path, new_body)
             print(f"rewrote {_repo_rel(f.path, ctx.repo_root)}")
         return rc
+    except KeyboardInterrupt:
+        # Match `run`: record POSIX 130 and convert so the process exits 130.
+        rc = 130
+        err_msg = "interrupted"
+        raise SystemExit(130)
     except Exception as exc:  # noqa: BLE001 — record then re-raise to main.
         rc = 1
         err_msg = str(exc)
