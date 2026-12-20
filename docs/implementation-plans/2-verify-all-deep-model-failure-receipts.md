@@ -8,7 +8,7 @@ intent: Every logged `plan-tool verify-all --rollup --deep` acceptance-bullet ca
   aliases when they run the rollup worker with `--deep`. The command's rollup verdicts,
   bullet results, `--fail-on-findings` gate and exit code stay exactly as they are
   today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -144,7 +144,7 @@ steps:
     3: CLI tests green before claiming the slice closed.
     4: Docs and changelog land with the shipped contract.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/05-close-backlog-slice-edit-bug-backlog-md.md
-  status: current
+  status: done
   description: 'Close the backlog slice: edit `BUG_BACKLOG.md` entry "Model-backed
     commands do not share one complete terminal failure receipt" with a dated shipped-slice
     line for `verify-all --rollup --deep`; revise the existing **Verify-all slice

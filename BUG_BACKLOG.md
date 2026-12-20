@@ -114,7 +114,7 @@ Durable re-open conditions for retired items are recorded in
 ### Model-backed commands do not share one complete terminal failure receipt
 
 - **Files:** the owners of the open reconcile calls (`plan_tool/launcher.py`
-  `_run_deep_for_step` and `apply_finding`, `plan_tool/refresh.py` `refresh_plan`,
+  `apply_finding`, `plan_tool/refresh.py` `refresh_plan`,
   `plan_tool/cli/reconcile.py` `_run_auto_reconcile_on_drift`,
   `plan_tool/cli/completeness_phases.py`), the owners of the uncovered completeness paths
   (`plan_tool/detail.py` `_cached_purity_findings`, `plan_tool/launcher.py`
@@ -191,12 +191,19 @@ Durable re-open conditions for retired items are recorded in
   `invoker-raised` / `malformed-findings`; `attempt` 1; sidecars under
   `.plan-tool/parse-failures/<plan-slug>/` with `{run_id}-verify-all-step{NN}-attempt1`;
   no receipt on `--dry-run`, usable findings, or incomplete logger; diagnostic
-  write failure does not change outcomes; `--rollup --deep` per-bullet calls
-  remain open.
+  write failure does not change outcomes.
+- **Verify-all `--rollup --deep` bullet slice shipped 2026-12-19:** logged
+  `plan-tool verify-all --rollup --deep` and `reconcile-all`/`review-all`/`verify`
+  aliases via `plan_tool/cli/review_cmd.py:_cmd_verify_body` →
+  `plan_tool/launcher.py:verify_plan` → `plan_tool/launcher.py:_run_deep_for_step`;
+  phase `verify_rollup`; reasons `invoke` / `invoker-raised` / `parse`; `attempt` 1;
+  sidecars under `.plan-tool/parse-failures/<plan-slug>/` with
+  `{run_id}-verify-all-step{NN}-bullet{MM}-attempt1`; no receipt when
+  `_verify_all_failure_receipt_enabled` is false (no/incomplete logger, `--dry-run`,
+  skipped deep because reconcile failed, parseable `PASS` / `FAIL` / `UNKNOWN` bullet
+  replies); diagnostic write failure does not change command outcome.
 - **Remaining slices:** the open reconcile calls, each its own later plan. The
   open reconcile calls are:
-  - the per-bullet calls of `verify-all --rollup --deep`
-    (`launcher._run_deep_for_step`);
   - `reconcile-plan --refresh` (`refresh_plan` is called with no logger);
   - the drift auto-reconcile inside `completeness-audit --iterate`
     (`cli/completeness_phases.py` through
@@ -218,7 +225,7 @@ Durable re-open conditions for retired items are recorded in
   expanding that seed.
 - **Route:** plan · **Readiness:** ready · **Tier:** architect.
   Triaged 2026-11-30: the start condition above cleared (Seed Ingestion Routing is archived), and
-  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the other open reconcile calls listed under Remaining slices and the uncovered completeness paths.
+  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the open reconcile calls listed under Remaining slices and the uncovered completeness paths.
 - **Origin:** observed 2026-09-03 while a candidate proposal completed its
   backend call but ended as `response-rejected`; its run log retained the
   outcome but not the parser reason or response evidence. The narrow candidate
@@ -228,7 +235,7 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/roadmap_revision_run.py` caught the `RevisionContractError`
   without logging its message; a 2026-09-17 `--from-stage 1` run ended `stage-invalid`
   in 13 ms with no reason recorded.
-- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), and `verify-all` sweep/rollup (2026-12-19). The other open reconcile calls and the uncovered completeness paths remain, each its own later plan.
+- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), and `verify-all` sweep/rollup (2026-12-19) and `--rollup --deep` bullets (2026-12-19). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
 
 ### `plan-tool sweep` fails with an error while printing its report when the repository path goes through a symlink
 
