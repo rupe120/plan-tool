@@ -13,6 +13,7 @@
 | [Audit sibling-plan created paths — review ledger](#audit-sibling-plan-created-paths--review-ledger) | 2026-11-17 |
 | [Plans-relative source_seed resolution — review ledger](#plans-relative-source_seed-resolution--review-ledger) | 2026-11-18 |
 | [Versioned-format examples — review ledger](#versioned-format-examples--review-ledger) | 2026-11-18 |
+| [Annotate and lessons-consolidate Ctrl-C `run_end` — review ledger](#annotate-and-lessons-consolidate-ctrl-c-run_end--review-ledger) | 2026-12-20 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -782,3 +783,46 @@ revisions 1 and 2.
 | 5 | The README guard ignored rows for deleted files and the version columns | **Fixed in part.** The table must list exactly the example files (mutant adding a ghost row is red); the version columns are still not parsed |
 | 6 | No guard for an older audit-revision version | **Fixed.** A guard requires an example older than the current version; removing the two v3 examples turns two tests red |
 | 7 | `impact`, `step_id` and other recommendation fields unpinned | **Fixed for `impact` and `step_id`.** A first attempt compared `None` to `None` (every capture lacked both), so the four lower-version captures were redone from v1.6.0 with `impact` and `step_id` set; a mutant that drops `impact` on load is red. Recommendation `kind`, text and `sampler_state` remain unasserted |
+
+## Annotate and lessons-consolidate Ctrl-C `run_end` — review ledger
+
+*Opened 2026-12-20.*
+
+| Field | Value |
+| --- | --- |
+| Change | Direct MINOR: Ctrl-C during `annotate` or `lessons consolidate` records `run_end` as interrupted and exits 130 |
+| Branch | `fix/annotate-lessons-interrupt-run-end` (PR #440) |
+| Review range | logic `40ddca814..d0a5cd834`; later accuracy range `d0a5cd834..f6335d26b` |
+| Checks | focused interrupt tests; mutation of both handlers; full suite 16606 passed, 65 skipped |
+| Reviewer | `/code-review high`, Claude Code CLI, report-only |
+| Disposition | Converged: two consecutive clean passes on the logic range |
+
+### Settled decisions
+
+- Match `run`: catch `KeyboardInterrupt`, set `rc=130` and `error="interrupted"`, raise `SystemExit(130)`. Leave `SystemExit` uncaught.
+- `run_end.outcome` stays `error` when `rc != 0`. Do not mint an `interrupted` outcome token.
+- Class fence: handlers that start `rc = 0`, catch only `Exception`, and emit `run_end` from `finally`. `suggest-gates` and `completeness-audit --iterate` start at `rc = 1`, so they are filed separately.
+
+### Overengineering
+
+Required outcome: Ctrl-C on those two commands records the interrupt and exits 130. Simpler alternative: set `rc` in `finally` and re-raise `KeyboardInterrupt`. That still leaves a traceback and exit 1, because `app.py` catches only `Exception`. Matching `run`'s `SystemExit(130)` is the existing contract.
+
+### Findings (pass 1, `40ddca814..d0a5cd834`)
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| 1 | `suggest-gates` records Ctrl-C as `rc=1` with no error | **tracked.** Filed as a MINOR; starts at `rc = 1`, so it is outside this false-success class. Confirmed 2026-12-20: interrupt records `outcome=error`, `rc=1`, `error=None`. |
+| 2 | `completeness-audit --iterate` records Ctrl-C as `rc=1` with no error | **tracked.** Filed as a MINOR. Confirmed 2026-12-20: no `KeyboardInterrupt` handler in `completeness_cmd.py`, `completeness_phases.py`, or `app.py`. |
+| 3 | New tests do not pin the success path stays `rc=0` | **declined.** Existing receipt tests already cover the success path. Removing either handler fails `pytest.raises(SystemExit)`. |
+
+Pass 2 on the same logic range was clean.
+
+### Accuracy review of later commits
+
+- `89944c114` removed the fulfilled annotate/lessons entry. Accurate.
+- `0f0e89dda` moved the sibling filings into the MINOR section and added `Approach:` lines. Accurate.
+- `29dedee34` said `cmd_annotate` returns 130 on Ctrl-C. The handler raises `SystemExit(130)` and does not return 130. **fixed `f6335d26b`:** the docstring now says the handler records `run_end` and exits via `SystemExit`. The completeness sibling entry now records the 2026-12-20 wrapper check.
+
+### Closure
+
+Logic review converged on two consecutive clean passes. The later docstring claim was corrected in `f6335d26b` after the accuracy check. No pull-request comments on #440.

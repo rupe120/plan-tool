@@ -115,7 +115,9 @@ they resolve.
   when Ctrl-C interrupts the command (`BUG_BACKLOG.md`, MINOR section):
   `fixed d0a5cd834`. Review converged on passes 1–2 against
   `40ddca814..d0a5cd834`. Sibling Ctrl-C records on `suggest-gates` and
-  `completeness-audit --iterate` filed as new MINOR entries.
+  `completeness-audit --iterate` filed as new MINOR entries. Ledger:
+  `handoffs/run-and-completeness.md` § "Annotate and lessons-consolidate
+  Ctrl-C `run_end`".
 
 ## Deliberately not in this handoff
 
