@@ -13,8 +13,10 @@ from __future__ import annotations
 import contextvars
 import hashlib
 import logging
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -934,6 +936,14 @@ def _timeout_stream_text(value: str | bytes | None) -> str:
     return value
 
 
+def _kill_test_gate_group(proc: subprocess.Popen) -> None:
+    """Kill the gate shell and every child it started."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        proc.kill()
+
+
 def _run_test_gate(
     command: str,
     repo_root: Path,
@@ -948,24 +958,39 @@ def _run_test_gate(
     on timeout (matching coreutils ``timeout``).
     """
     try:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             command,
             shell=True,
             cwd=str(repo_root),
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=timeout_s,
+            start_new_session=True,
         )
-    except subprocess.TimeoutExpired as exc:
-        raw = _timeout_stream_text(exc.stdout) + _timeout_stream_text(exc.stderr)
-        clean = _ANSI_RE.sub("", raw)
-        return 124, f"timeout after {timeout_s}s: {clean[-400:].strip()}"
     except (FileNotFoundError, PermissionError, OSError) as exc:
         # A missing shell, missing test_command script, or any OS-level
         # spawn failure should fail the gate cleanly — not crash
         # ``run_step`` after the mutating claude call has already landed.
         return 127, f"test gate spawn failed: {type(exc).__name__}: {exc}"[:500]
-    combined = proc.stdout + proc.stderr
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        _kill_test_gate_group(proc)
+        stdout, stderr = proc.communicate()
+        raw = _timeout_stream_text(stdout) + _timeout_stream_text(stderr)
+        clean = _ANSI_RE.sub("", raw)
+        return 124, f"timeout after {timeout_s}s: {clean[-400:].strip()}"
+    except BaseException:
+        # ``start_new_session`` detaches the gate from the terminal, so an
+        # interrupt must kill the group the way ``subprocess.run`` killed
+        # the child.
+        _kill_test_gate_group(proc)
+        try:
+            proc.communicate()
+        except Exception:
+            proc.wait()
+        raise
+    combined = (stdout or "") + (stderr or "")
     clean = _ANSI_RE.sub("", combined)
     return proc.returncode, clean[-500:].strip()
 

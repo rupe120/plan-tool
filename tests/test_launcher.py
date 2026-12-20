@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import shlex
+import subprocess
 import threading
+import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Optional
@@ -3961,6 +3965,22 @@ class TestRunStepCreatesPostFlight:
         assert "`creates:` entries are missing" not in err
 
 
+def _assert_gate_child_is_dead(marker: Path) -> None:
+    pid = int(marker.read_text(encoding="utf-8").strip())
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.05)
+    try:
+        os.kill(pid, 9)
+    except ProcessLookupError:
+        return
+    raise AssertionError(f"gate left child {pid} running")
+
+
 # --- post-flight mitigations: test gate, atomic-refactor, validation block --
 
 
@@ -4066,6 +4086,51 @@ class TestHelpers:
         rc, tail = _run_test_gate("exec sleep 5", tmp_path, timeout_s=1)
         assert rc == 124
         assert tail == "timeout after 1s: "
+
+    def test_run_test_gate_timeout_kills_a_child_that_outlives_the_shell(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        marker = tmp_path / "child.pid"
+        rc, tail = _run_test_gate(
+            f"sleep 30 & echo $! > {shlex.quote(str(marker))}; wait",
+            tmp_path,
+            timeout_s=1,
+        )
+        assert rc == 124
+        assert tail.startswith("timeout after 1s:")
+        _assert_gate_child_is_dead(marker)
+
+    def test_run_test_gate_interrupt_kills_a_child_that_outlives_the_shell(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        marker = tmp_path / "child.pid"
+        real_popen = _launcher.subprocess.Popen
+
+        def interrupt_after_child_starts(proc, *args, **kwargs):
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline and not marker.exists():
+                time.sleep(0.01)
+            raise KeyboardInterrupt
+
+        def spawning_popen(*args, **kwargs):
+            proc = real_popen(*args, **kwargs)
+            proc.communicate = lambda *a, **k: interrupt_after_child_starts(
+                proc, *a, **k
+            )
+            return proc
+
+        monkeypatch.setattr(_launcher.subprocess, "Popen", spawning_popen)
+        with pytest.raises(KeyboardInterrupt):
+            _run_test_gate(
+                f"sleep 30 & echo $! > {shlex.quote(str(marker))}; wait",
+                tmp_path,
+                timeout_s=5,
+            )
+        _assert_gate_child_is_dead(marker)
 
     def test_has_validation_block_present(self) -> None:
         from plan_tool.launcher import _has_validation_block
