@@ -179,6 +179,11 @@ def cmd_annotate(
 
         rc = 0 if all(r.ok for r in results) else 1
         return rc
+    except KeyboardInterrupt:
+        # Match `run`: record POSIX 130 and convert so the process exits 130.
+        rc = 130
+        err_msg = "interrupted"
+        raise SystemExit(130)
     except Exception as exc:  # noqa: BLE001 — record then re-raise to main.
         rc = 1
         err_msg = str(exc)

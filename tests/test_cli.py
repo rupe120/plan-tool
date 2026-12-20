@@ -14596,6 +14596,31 @@ class TestCmdLessonsConsolidate:
         assert ends[0]["phase"] == "lessons_equivalence"
         assert (ends[0]["tokens_input"], ends[0]["tokens_output"]) == (100, 20)
 
+    def test_keyboard_interrupt_records_run_end_interrupted(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.cli import lessons_cmd
+
+        self._seed_project(tmp_path, "alpha rule", "beta rule")
+        self._set_tty(monkeypatch, False)
+
+        def interrupting(_prompt: str) -> str:
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(lessons_cmd, "shell_equivalence_invoker", interrupting)
+        with pytest.raises(SystemExit) as exc_info:
+            main(["--repo-root", str(tmp_path), "lessons", "consolidate"])
+        assert exc_info.value.code == 130
+        (log,) = (tmp_path / ".plan-tool" / "runs" / "lessons-consolidate").glob(
+            "*.jsonl"
+        )
+        events = [json.loads(line) for line in log.read_text().splitlines()]
+        endings = [event for event in events if event.get("event") == "run_end"]
+        assert len(endings) == 1
+        assert endings[0]["rc"] == 130
+        assert endings[0]["error"] == "interrupted"
+        assert endings[0]["outcome"] == "error"
+
     def test_atomic_write_leaves_no_tmp_artifact_on_success(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
