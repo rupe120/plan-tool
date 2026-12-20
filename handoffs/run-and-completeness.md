@@ -856,6 +856,11 @@ Required outcome: Ctrl-C on those two logged commands records the interrupt and 
 
 Pass 1 on `71dec53be..656bbfb21` was clean. Pass 2 on the same range was clean.
 
+### Accuracy review of later commits
+
+- `9749ac987` removed both fulfilled MINOR entries and recorded the drain line. Accurate.
+- `77ff7d052` recorded this ledger. Accurate.
+
 ### Closure
 
-Logic review converged on two consecutive clean passes. The later backlog-removal commit still needs an accuracy check.
+Logic review converged on two consecutive clean passes. The later backlog and ledger commits passed the accuracy check.
