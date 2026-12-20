@@ -792,7 +792,7 @@ revisions 1 and 2.
 | --- | --- |
 | Change | Direct MINOR: Ctrl-C during `annotate` or `lessons consolidate` records `run_end` as interrupted and exits 130 |
 | Branch | `fix/annotate-lessons-interrupt-run-end` (PR #440) |
-| Review range | logic `40ddca814..d0a5cd834`; later accuracy range `d0a5cd834..f6335d26b` |
+| Review range | logic `40ddca814..d0a5cd834`; later accuracy range `d0a5cd834..a3e0d6004` |
 | Checks | focused interrupt tests; mutation of both handlers; full suite 16606 passed, 65 skipped |
 | Reviewer | `/code-review high`, Claude Code CLI, report-only |
 | Disposition | Converged: two consecutive clean passes on the logic range |
@@ -821,8 +821,8 @@ Pass 2 on the same logic range was clean.
 
 - `89944c114` removed the fulfilled annotate/lessons entry. Accurate.
 - `0f0e89dda` moved the sibling filings into the MINOR section and added `Approach:` lines. Accurate.
-- `29dedee34` said `cmd_annotate` returns 130 on Ctrl-C. The handler raises `SystemExit(130)` and does not return 130. **fixed `f6335d26b`:** the docstring now says the handler records `run_end` and exits via `SystemExit`. The completeness sibling entry now records the 2026-12-20 wrapper check.
+- `29dedee34` said `cmd_annotate` returns 130 on Ctrl-C. The handler raises `SystemExit(130)` and does not return 130. **fixed `a3e0d6004`:** the docstring now says the handler records `run_end` and exits via `SystemExit`. The completeness sibling entry now records the 2026-12-20 wrapper check.
 
 ### Closure
 
-Logic review converged on two consecutive clean passes. The later docstring claim was corrected in `f6335d26b` after the accuracy check. No pull-request comments on #440.
+Logic review converged on two consecutive clean passes. The later docstring claim was corrected in `a3e0d6004` after the accuracy check. No pull-request comments on #440.
