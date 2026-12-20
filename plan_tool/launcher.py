@@ -925,6 +925,15 @@ def _files_unchanged_since(
 _VALIDATION_RE = re.compile(r"^##\s*Validation\b", re.MULTILINE)
 
 
+def _timeout_stream_text(value: str | bytes | None) -> str:
+    """Normalize one ``TimeoutExpired`` stream; ``text=True`` still yields bytes."""
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    return value
+
+
 def _run_test_gate(
     command: str,
     repo_root: Path,
@@ -948,9 +957,7 @@ def _run_test_gate(
             timeout=timeout_s,
         )
     except subprocess.TimeoutExpired as exc:
-        raw = (exc.stdout or "") + (exc.stderr or "")
-        if isinstance(raw, bytes):
-            raw = raw.decode("utf-8", "replace")
+        raw = _timeout_stream_text(exc.stdout) + _timeout_stream_text(exc.stderr)
         clean = _ANSI_RE.sub("", raw)
         return 124, f"timeout after {timeout_s}s: {clean[-400:].strip()}"
     except (FileNotFoundError, PermissionError, OSError) as exc:

@@ -4038,6 +4038,35 @@ class TestHelpers:
         assert "\x1b[" not in tail
         assert "red" in tail
 
+    def test_run_test_gate_timeout_with_stdout_returns_124_and_keeps_the_tail(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        rc, tail = _run_test_gate("echo out; exec sleep 5", tmp_path, timeout_s=1)
+        assert rc == 124
+        assert tail.startswith("timeout after 1s:")
+        assert "out" in tail
+
+    def test_run_test_gate_timeout_with_stderr_returns_124_and_keeps_the_tail(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        rc, tail = _run_test_gate("echo err 1>&2; exec sleep 5", tmp_path, timeout_s=1)
+        assert rc == 124
+        assert tail.startswith("timeout after 1s:")
+        assert "err" in tail
+
+    def test_run_test_gate_timeout_with_no_output_returns_124(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        rc, tail = _run_test_gate("exec sleep 5", tmp_path, timeout_s=1)
+        assert rc == 124
+        assert tail == "timeout after 1s: "
+
     def test_has_validation_block_present(self) -> None:
         from plan_tool.launcher import _has_validation_block
 
