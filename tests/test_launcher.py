@@ -5,7 +5,9 @@ from __future__ import annotations
 import hashlib
 import os
 import shlex
+import signal
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import replace
@@ -4118,9 +4120,16 @@ class TestHelpers:
 
         def spawning_popen(*args, **kwargs):
             proc = real_popen(*args, **kwargs)
-            proc.communicate = lambda *a, **k: interrupt_after_child_starts(
-                proc, *a, **k
-            )
+            real_communicate = proc.communicate
+            calls = {"n": 0}
+
+            def communicate(*a, **k):
+                if calls["n"] == 0:
+                    calls["n"] += 1
+                    return interrupt_after_child_starts(proc, *a, **k)
+                return real_communicate(*a, **k)
+
+            proc.communicate = communicate
             return proc
 
         monkeypatch.setattr(_launcher.subprocess, "Popen", spawning_popen)
@@ -4131,6 +4140,78 @@ class TestHelpers:
                 timeout_s=5,
             )
         _assert_gate_child_is_dead(marker)
+
+    def test_run_test_gate_timeout_returns_124_when_a_descendant_leaves_the_group(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        marker = tmp_path / "escaped.pid"
+        cmd = (
+            "python3 -c "
+            + shlex.quote(
+                "import os, time; "
+                f"open({str(marker)!r}, 'w').write(str(os.getpid())); "
+                "os.setsid(); time.sleep(30)"
+            )
+            + " & sleep 30"
+        )
+        started = time.monotonic()
+        try:
+            rc, tail = _run_test_gate(cmd, tmp_path, timeout_s=1)
+            elapsed = time.monotonic() - started
+            assert rc == 124
+            assert tail.startswith("timeout after 1s:")
+            assert elapsed < 6
+        finally:
+            if marker.exists():
+                pid = int(marker.read_text(encoding="utf-8").strip())
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+
+    def test_run_test_gate_hangup_kills_a_child_that_outlives_the_shell(
+        self, tmp_path: Path
+    ) -> None:
+        marker = tmp_path / "child.pid"
+        helper = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "from pathlib import Path\n"
+                    "from plan_tool.launcher import _run_test_gate\n"
+                    f"_run_test_gate({(f'sleep 30 & echo $! > {shlex.quote(str(marker))}; wait')!r}, "
+                    f"Path({str(tmp_path)!r}), timeout_s=20)\n"
+                ),
+            ]
+        )
+        try:
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline and not marker.exists():
+                time.sleep(0.05)
+            assert marker.exists()
+            os.kill(helper.pid, signal.SIGHUP)
+            helper.wait(timeout=5)
+            _assert_gate_child_is_dead(marker)
+        finally:
+            if helper.poll() is None:
+                helper.kill()
+                helper.wait()
+
+    def test_run_test_gate_spawn_failure_returns_127(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        def boom(*args, **kwargs):
+            raise FileNotFoundError("no shell")
+
+        monkeypatch.setattr(_launcher.subprocess, "Popen", boom)
+        rc, tail = _run_test_gate("echo hello", tmp_path)
+        assert rc == 127
+        assert tail.startswith("test gate spawn failed")
 
     def test_has_validation_block_present(self) -> None:
         from plan_tool.launcher import _has_validation_block

@@ -21,7 +21,7 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -936,12 +936,56 @@ def _timeout_stream_text(value: str | bytes | None) -> str:
     return value
 
 
+_TEST_GATE_DRAIN_S = 2
+
+
 def _kill_test_gate_group(proc: subprocess.Popen) -> None:
     """Kill the gate shell and every child it started."""
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except ProcessLookupError:
         proc.kill()
+
+
+def _drain_killed_test_gate(
+    proc: subprocess.Popen,
+) -> tuple[str | bytes | None, str | bytes | None]:
+    """Collect output after a group kill without waiting on an escaped writer."""
+    try:
+        return proc.communicate(timeout=_TEST_GATE_DRAIN_S)
+    except subprocess.TimeoutExpired as exc:
+        for stream in (proc.stdout, proc.stderr):
+            if stream is not None:
+                stream.close()
+        try:
+            proc.wait(timeout=1)
+        except Exception:
+            pass
+        return exc.stdout, exc.stderr
+
+
+@contextmanager
+def _kill_gate_group_on_hangup(proc: subprocess.Popen):
+    """Forward SIGHUP/SIGTERM to the detached gate group while it runs."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    previous: dict[int, signal.Handlers] = {}
+
+    def _forward(signum: int, frame: object) -> None:
+        _kill_test_gate_group(proc)
+        signal.signal(signum, previous[signum])
+        os.kill(os.getpid(), signum)
+
+    try:
+        for signum in (signal.SIGHUP, signal.SIGTERM):
+            previous[signum] = signal.getsignal(signum)
+            signal.signal(signum, _forward)
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
 
 
 def _run_test_gate(
@@ -972,27 +1016,28 @@ def _run_test_gate(
         # spawn failure should fail the gate cleanly — not crash
         # ``run_step`` after the mutating claude call has already landed.
         return 127, f"test gate spawn failed: {type(exc).__name__}: {exc}"[:500]
-    try:
-        stdout, stderr = proc.communicate(timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        _kill_test_gate_group(proc)
-        stdout, stderr = proc.communicate()
-        raw = _timeout_stream_text(stdout) + _timeout_stream_text(stderr)
-        clean = _ANSI_RE.sub("", raw)
-        return 124, f"timeout after {timeout_s}s: {clean[-400:].strip()}"
-    except BaseException:
-        # ``start_new_session`` detaches the gate from the terminal, so an
-        # interrupt must kill the group the way ``subprocess.run`` killed
-        # the child.
-        _kill_test_gate_group(proc)
+    with _kill_gate_group_on_hangup(proc):
         try:
-            proc.communicate()
-        except Exception:
-            proc.wait()
-        raise
-    combined = (stdout or "") + (stderr or "")
-    clean = _ANSI_RE.sub("", combined)
-    return proc.returncode, clean[-500:].strip()
+            stdout, stderr = proc.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            _kill_test_gate_group(proc)
+            stdout, stderr = _drain_killed_test_gate(proc)
+            raw = _timeout_stream_text(stdout) + _timeout_stream_text(stderr)
+            clean = _ANSI_RE.sub("", raw)
+            return 124, f"timeout after {timeout_s}s: {clean[-400:].strip()}"
+        except BaseException:
+            # ``start_new_session`` detaches the gate from the terminal, so an
+            # interrupt must kill the group the way ``subprocess.run`` killed
+            # the child.
+            _kill_test_gate_group(proc)
+            try:
+                _drain_killed_test_gate(proc)
+            except Exception:
+                proc.wait()
+            raise
+        combined = (stdout or "") + (stderr or "")
+        clean = _ANSI_RE.sub("", combined)
+        return proc.returncode, clean[-500:].strip()
 
 
 def _has_validation_block(
