@@ -8,7 +8,7 @@ intent: Every logged `plan-tool verify-all --rollup --deep` acceptance-bullet ca
   aliases when they run the rollup worker with `--deep`. The command's rollup verdicts,
   bullet results, `--fail-on-findings` gate and exit code stay exactly as they are
   today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -26,7 +26,7 @@ steps:
   complexity: low
   change_type: refactor
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/01-optional-keyword-only-run-logger.md
-  status: current
+  status: done
   description: Add optional keyword-only `run_logger` and `receipt_phase` parameters
     to `plan_tool/launcher.py:_run_deep_for_step`, and forward the values `verify_plan`
     already receives from the logged verify-all CLI when it calls the deep pass after
@@ -49,6 +49,7 @@ steps:
     1: Deep bullet loop receives the same optional run_logger and receipt_phase the
       CLI already opens for verify_rollup.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/02-emit-verify-all-bullet-receipts-plan.md
+  status: done
   description: 'Emit verify-all bullet receipts in `plan_tool/launcher.py:_run_deep_for_step`
     for logged `--rollup --deep` paths only: gate with the existing `_verify_all_failure_receipt_enabled`
     (dry_run is always false on this path because `verify_plan` skips deep when dry-run).
@@ -86,6 +87,7 @@ steps:
     2: Launcher bullet classification and `_record_verify_all_failure_receipt` bullet
       identity must exist before CLI cases can assert receipts.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/03-drive-logged-plan-tool-verify-all.md
+  status: done
   description: 'Drive logged `plan-tool verify-all --rollup --deep` (and the `verify`
     rollup alias) through `tests/cli/test_review_cmds.py` with a stub invoker: replace
     `test_rollup_deep_bullet_failures_do_not_emit_receipts_when_reconcile_succeeds`
@@ -115,6 +117,7 @@ steps:
     2: Doc text must describe the bullet reason table and identity rule implemented
       in launcher.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/04-update-producer-documentation-so-rollup.md
+  status: done
   description: 'Update producer documentation so `--rollup --deep` per-bullet calls
     are covered by the verify-all producer without rewriting the shipped rollup contract:
     in `DATA_CONTRACT.md` keep the rollup `run_all_done_steps` reason triple (`invoke`,
@@ -141,6 +144,7 @@ steps:
     3: CLI tests green before claiming the slice closed.
     4: Docs and changelog land with the shipped contract.
   detail: docs/implementation-plans/plan-details/verify-all-deep-model-failure-receipts/05-close-backlog-slice-edit-bug-backlog-md.md
+  status: done
   description: 'Close the backlog slice: edit `BUG_BACKLOG.md` entry "Model-backed
     commands do not share one complete terminal failure receipt" with a dated shipped-slice
     line for `verify-all --rollup --deep`; revise the existing **Verify-all slice

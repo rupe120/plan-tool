@@ -27,8 +27,9 @@ no-done-steps and ``--mode reconcile`` routing notice are driven through
 ``TestReconcilePlanCmdRunLogReceipts`` pins redacted ``model_failure_receipt``
 rows on the real ``reconcile-plan`` CLI path (stub ``shell_review_invoker``,
 JSONL under ``.plan-tool/runs/<slug>/``). ``TestVerifyAllCmdRunLogReceipts``
-does the same for logged ``verify-all`` ``--mode`` / ``--rollup`` (injected
-invoker on the ``run_all_done_steps`` / ``verify_plan`` seam). For run-log
+does the same for logged ``verify-all`` ``--mode`` / ``--rollup`` and
+``--rollup --deep`` bullet calls (injected invoker on the
+``run_all_done_steps`` / ``verify_plan`` seam). For run-log
 read helpers and ordering patterns see ``tests/test_launcher.py`` and
 ``tests/cli/test_annotate_cmd.py``.
 """
@@ -1252,12 +1253,48 @@ test thing
 - bullet three delivered
 """
 
+_DEEP_SWEEP_DETAIL_TWO_BULLETS = """# Step 1
+
+## Why
+
+reason
+
+## Files
+
+- `foo.py`
+
+## Implementation
+
+do thing
+
+## Tests
+
+test thing
+
+## Acceptance criteria
+
+- bullet one delivered
+- bullet two delivered
+"""
+
+
+class _IdentityOverrideLogger:
+    """Delegates to a real writer but reports one identity field as missing."""
+
+    def __init__(self, writer, missing: str) -> None:
+        self._writer = writer
+        setattr(self, missing, None)
+
+    def __getattr__(self, name: str):
+        return getattr(self._writer, name)
+
 
 def _register_sweep_plan(
     repo,
     *,
     two_done_steps: bool = False,
     deep: bool = False,
+    two_bullets: bool = False,
 ) -> str:
     """Add ``2-sweep.md`` with done step(s); manifest slug argv name is ``sweep``."""
     if deep:
@@ -1272,7 +1309,12 @@ def _register_sweep_plan(
         (repo.root / "foo.py").write_text("x = 1\n", encoding="utf-8")
         details = repo.root / "details"
         details.mkdir(exist_ok=True)
-        (details / "01.md").write_text(_DEEP_SWEEP_DETAIL, encoding="utf-8")
+        detail = (
+            _DEEP_SWEEP_DETAIL_TWO_BULLETS
+            if two_bullets
+            else _DEEP_SWEEP_DETAIL
+        )
+        (details / "01.md").write_text(detail, encoding="utf-8")
     if path not in repo.plans:
         repo.plans.append(path)
     repo.write_manifest()
@@ -1280,13 +1322,19 @@ def _register_sweep_plan(
 
 
 def _bind_launcher_invoker_stub(
-    monkeypatch: pytest.MonkeyPatch, invoker
+    monkeypatch: pytest.MonkeyPatch,
+    invoker,
+    *,
+    logger_wrapper=None,
 ) -> None:
     """Inject ``invoker`` for logged ``verify-all`` without skipping CLI bodies."""
     import plan_tool.cli.review_cmd as review_cmd
+    import plan_tool.launcher as launcher
 
-    real_run = review_cmd.run_all_done_steps
-    real_verify = review_cmd.verify_plan
+    # Bind orchestrators from ``launcher``, not ``review_cmd``'s current
+    # attributes — a second stub must not chain through an earlier wrapper.
+    real_run = launcher.run_all_done_steps
+    real_verify = launcher.verify_plan
 
     def _run_with_invoker(plan_path, /, **kwargs):
         kwargs["invoker"] = invoker
@@ -1294,6 +1342,8 @@ def _bind_launcher_invoker_stub(
 
     def _verify_with_invoker(plan_path, /, **kwargs):
         kwargs["invoker"] = invoker
+        if logger_wrapper is not None and kwargs.get("run_logger") is not None:
+            kwargs["run_logger"] = logger_wrapper(kwargs["run_logger"])
         return real_verify(plan_path, **kwargs)
 
     monkeypatch.setattr(review_cmd, "run_all_done_steps", _run_with_invoker)
@@ -1858,7 +1908,7 @@ class TestReconcilePlanCmdRunLogReceipts:
 
 
 class TestVerifyAllCmdRunLogReceipts:
-    """Logged ``verify-all`` via ``main`` records redacted per-step receipts."""
+    """Logged ``verify-all`` via ``main`` records redacted rollup and deep bullet receipts."""
 
     def test_mode_invoke_nonzero_emits_review_sweep_receipt_and_plan_slug_sidecar(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
@@ -2071,15 +2121,19 @@ class TestVerifyAllCmdRunLogReceipts:
         assert receipt["reason"] == "invoke"
         _assert_no_rejected_text_in_jsonl(events, sentinel)
 
-    def test_rollup_deep_bullet_failures_do_not_emit_receipts_when_reconcile_succeeds(
-        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    def test_rollup_deep_bullet_invoke_failures_emit_three_verify_rollup_receipts_while_exit_and_report_unchanged(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
+        sentinel = "DEEP-BULLET-INVOKE"  # pragma: allowlist secret
         seq = _SequenceInvoker(
             [
                 (0, _NONE_FINDINGS_STDOUT),
-                (3, "bullet fail\n"),
-                (3, "bullet fail\n"),
-                (3, "bullet fail\n"),
+                (3, sentinel + "\n"),
+                (3, sentinel + "\n"),
+                (3, sentinel + "\n"),
             ]
         )
         _register_sweep_plan(registered_plan, deep=True)
@@ -2089,10 +2143,256 @@ class TestVerifyAllCmdRunLogReceipts:
                 "verify-all", "sweep", "--rollup", "--deep"
             )
         )
+        out = capsys.readouterr().out
+        assert rc == 0
+        assert seq.call_count == 4
+        assert "[WARN]" in out
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        receipts = _receipts(events)
+        assert len(receipts) == 3
+        for index, receipt in enumerate(receipts, start=1):
+            assert receipt["phase"] == "verify_rollup"
+            assert receipt["reason"] == "invoke"
+            assert f"verify-all-step01-bullet{index:02d}-attempt1" in receipt[
+                "sidecar_path"
+            ]
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_rollup_deep_bullet_parse_miss_emits_verify_rollup_parse(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "PARSE-MISS-SENTINEL"  # pragma: allowlist secret
+        seq = _SequenceInvoker(
+            [
+                (0, _NONE_FINDINGS_STDOUT),
+                (0, "## Verdict\n\nPASS\n"),
+                (0, sentinel + "\n"),
+                (0, "## Verdict\n\nPASS\n"),
+            ]
+        )
+        _register_sweep_plan(registered_plan, deep=True)
+        _bind_launcher_invoker_stub(monkeypatch, seq)
+        rc = main(
+            registered_plan.argv("verify-all", "sweep", "--rollup", "--deep")
+        )
         assert rc == 0
         assert seq.call_count == 4
         events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        assert receipts[0]["phase"] == "verify_rollup"
+        assert receipts[0]["reason"] == "parse"
+        assert "verify-all-step01-bullet02-attempt1" in receipts[0]["sidecar_path"]
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_rollup_deep_bullet_invoker_raised_emits_verify_rollup_invoker_raised(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        secret = "DEEP-BULLET-RAISE"  # pragma: allowlist secret
+        calls = [0]
+
+        def invoker(_prompt: str) -> tuple[int, str]:
+            calls[0] += 1
+            if calls[0] == 1:
+                return (0, _NONE_FINDINGS_STDOUT)
+            raise RuntimeError(secret)
+
+        _register_sweep_plan(registered_plan, deep=True)
+        _bind_launcher_invoker_stub(monkeypatch, invoker)
+        rc = main(
+            registered_plan.argv("verify-all", "sweep", "--rollup", "--deep")
+        )
+        assert rc == 1
+        assert calls[0] == 2
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "sweep", latest=True
+        )
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        assert receipts[0]["phase"] == "verify_rollup"
+        assert receipts[0]["reason"] == "invoker-raised"
+        assert receipts[0]["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+        _assert_no_rejected_text_in_jsonl(events, secret)
+
+    @pytest.mark.parametrize("token", ["PASS", "FAIL", "UNKNOWN"])
+    def test_rollup_deep_parseable_bullet_verdicts_emit_no_bullet_receipt(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        token: str,
+    ) -> None:
+        reply = f"## Verdict\n\n{token}\n"
+        seq = _SequenceInvoker(
+            [
+                (0, _NONE_FINDINGS_STDOUT),
+                (0, reply),
+                (0, reply),
+                (0, reply),
+            ]
+        )
+        _register_sweep_plan(registered_plan, deep=True)
+        _bind_launcher_invoker_stub(monkeypatch, seq)
+        rc = main(
+            registered_plan.argv("verify-all", "sweep", "--rollup", "--deep")
+        )
+        assert rc == 0
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
         assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_rollup_deep_two_bullet_failures_produce_distinct_bullet_sidecar_stems(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "TWO-BULLET-FAIL"  # pragma: allowlist secret
+        seq = _SequenceInvoker(
+            [
+                (0, _NONE_FINDINGS_STDOUT),
+                (3, sentinel + "\n"),
+                (3, sentinel + "\n"),
+            ]
+        )
+        _register_sweep_plan(registered_plan, deep=True, two_bullets=True)
+        _bind_launcher_invoker_stub(monkeypatch, seq)
+        main(registered_plan.argv("verify-all", "sweep", "--rollup", "--deep"))
+        assert seq.call_count == 3
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        receipts = _receipts(events)
+        assert len(receipts) == 2
+        paths = [r["sidecar_path"] for r in receipts]
+        assert paths[0] != paths[1]
+        assert "verify-all-step01-bullet01-attempt1" in paths[0]
+        assert "verify-all-step01-bullet02-attempt1" in paths[1]
+        joined = " ".join(paths)
+        assert "-bullet" in joined
+        assert not any(
+            "verify-all-step01-attempt1" in p and "-bullet" not in p for p in paths
+        )
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_verify_alias_rollup_deep_emits_bullet_receipts(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "VERIFY-ALIAS-DEEP-BULLET"  # pragma: allowlist secret
+        seq = _SequenceInvoker(
+            [
+                (0, _NONE_FINDINGS_STDOUT),
+                (3, sentinel + "\n"),
+                (0, "## Verdict\n\nPASS\n"),
+                (0, "## Verdict\n\nPASS\n"),
+            ]
+        )
+        _register_sweep_plan(registered_plan, deep=True)
+        _bind_launcher_invoker_stub(monkeypatch, seq)
+        rc = main(
+            registered_plan.argv("verify", "sweep", "--rollup", "--deep")
+        )
+        assert rc == 0
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        assert receipts[0]["phase"] == "verify_rollup"
+        assert receipts[0]["reason"] == "invoke"
+        assert "verify-all-step01-bullet01-attempt1" in receipts[0]["sidecar_path"]
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_rollup_deep_incomplete_logger_emits_no_bullet_receipts(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        sentinel = "INCOMPLETE-LOGGER-BULLET"  # pragma: allowlist secret
+
+        def _bullet_failure_sequence() -> _SequenceInvoker:
+            return _SequenceInvoker(
+                [
+                    (0, _NONE_FINDINGS_STDOUT),
+                    (3, sentinel + "\n"),
+                    (3, sentinel + "\n"),
+                    (3, sentinel + "\n"),
+                ]
+            )
+
+        _register_sweep_plan(registered_plan, deep=True)
+        _bind_launcher_invoker_stub(
+            monkeypatch,
+            _bullet_failure_sequence(),
+            logger_wrapper=lambda w: _IdentityOverrideLogger(w, "run_id"),
+        )
+        rc = main(
+            registered_plan.argv("verify-all", "sweep", "--rollup", "--deep")
+        )
+        out_logged = capsys.readouterr().out
+        assert rc == 0
+        events = _read_reconcile_cmd_events(registered_plan.root, "sweep")
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+        _register_sweep_plan(registered_plan, deep=True)
+        _bind_launcher_invoker_stub(monkeypatch, _bullet_failure_sequence())
+        rc_baseline = main(
+            registered_plan.argv("verify-all", "sweep", "--rollup", "--deep")
+        )
+        out_baseline = capsys.readouterr().out
+        assert rc_baseline == rc
+        assert out_baseline == out_logged
+
+    def test_rollup_deep_receipt_oserror_leaves_exit_code_and_printed_report_unchanged(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        sentinel = "DEEP-OSERROR-STABLE"  # pragma: allowlist secret
+        original_receipt = RunLogWriter.model_failure_receipt
+
+        def _one_bullet_fail_sequence() -> _SequenceInvoker:
+            return _SequenceInvoker(
+                [
+                    (0, _NONE_FINDINGS_STDOUT),
+                    (3, sentinel + "\n"),
+                    (0, "## Verdict\n\nPASS\n"),
+                    (0, "## Verdict\n\nPASS\n"),
+                ]
+            )
+
+        def run(*, block_receipt: bool) -> tuple[int, str, str]:
+            if block_receipt:
+
+                def block(self, **_kwargs):
+                    raise OSError("log unwritable")
+
+                monkeypatch.setattr(RunLogWriter, "model_failure_receipt", block)
+            else:
+                monkeypatch.setattr(
+                    RunLogWriter, "model_failure_receipt", original_receipt
+                )
+            _register_sweep_plan(registered_plan, deep=True)
+            _bind_launcher_invoker_stub(monkeypatch, _one_bullet_fail_sequence())
+            rc = main(
+                registered_plan.argv(
+                    "verify-all", "sweep", "--rollup", "--deep"
+                )
+            )
+            captured = capsys.readouterr()
+            return rc, captured.out, captured.err
+
+        rc_blocked, out_blocked, err_blocked = run(block_receipt=True)
+        rc_ok, out_ok, _ = run(block_receipt=False)
+
+        assert rc_ok == rc_blocked == 0
+        assert out_ok == out_blocked
+        assert "warning: could not record model failure receipt" in err_blocked
+
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "sweep", latest=True
+        )
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        assert receipts[0]["reason"] == "invoke"
+        assert "bullet01" in receipts[0]["sidecar_path"]
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
 
     def test_rollup_deep_failed_reconcile_emits_one_verify_rollup_receipt_only(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
@@ -2108,6 +2408,9 @@ class TestVerifyAllCmdRunLogReceipts:
         assert len(receipts) == 1
         assert receipts[0]["phase"] == "verify_rollup"
         assert receipts[0]["reason"] == "invoke"
+        path = receipts[0]["sidecar_path"]
+        assert "verify-all-step01-attempt1" in path
+        assert "-bullet" not in path
         _assert_no_rejected_text_in_jsonl(events, sentinel)
 
     def test_two_done_steps_mode_failure_produces_two_distinct_sidecar_identities(
