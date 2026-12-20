@@ -107,6 +107,10 @@ they resolve.
 - 2026-12-18 — Retry prompts quote the rejected reply without a boundary it
   cannot break (`BUG_BACKLOG.md`, MINOR section): `fixed cbc94852b`; entry
   removed in `f6f52a769`.
+- 2026-12-19 — A timed-out `run` test gate leaves the commands it started
+  running (`BUG_BACKLOG.md`, BUG section): `fixed 7420a30bb`; entry removed
+  in `7ded91897`. Review converged on passes 5–6 against
+  `16cd78a66..7420a30bb`.
 
 ## Deliberately not in this handoff
 
