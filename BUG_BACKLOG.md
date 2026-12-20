@@ -1103,7 +1103,7 @@ Durable re-open conditions for retired items are recorded in
 
 - **Files:** `plan_tool/cli/completeness_cmd.py` (`_run_rc = 1`, `run_end` in `finally`), `tests/cli/test_completeness_cmd.py`.
 - **Symptom:** the iterate path starts `_run_rc = 1`, has no `KeyboardInterrupt` arm, and emits `run_end` from `finally` with no `error` field. Ctrl-C leaves `_run_rc` at 1, so the log records `outcome="error"` and `rc=1` with no interrupt label, and the process exits through Python's default handler. `stop_request` is a file-based stop, not SIGINT.
-- **Fix:** catch `KeyboardInterrupt` before `finally`, set `rc=130` and `error="interrupted"`, convert to `SystemExit(130)`, and pin the `run_end` fields. Leave `SystemExit` uncaught, matching `run`. Confirm first that no higher completeness wrapper already converts the interrupt.
+- **Fix:** catch `KeyboardInterrupt` before `finally`, set `rc=130` and `error="interrupted"`, convert to `SystemExit(130)`, and pin the `run_end` fields. Leave `SystemExit` uncaught, matching `run`. Confirmed 2026-12-20: `completeness_cmd.py`, `completeness_phases.py`, and `app.py` have no `KeyboardInterrupt` handler on this path; `app.py` lets it pass through.
 - **Approach:** direct edit.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 - **Origin:** annotate/lessons-consolidate interrupt `/code-review` pass 1, 2026-12-20. Out of scope for that false-success fix because this path already starts at `_run_rc = 1`.
