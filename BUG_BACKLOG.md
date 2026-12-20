@@ -749,25 +749,6 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** decision first.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** architect
 
-### A timed-out `run` test gate leaves the commands it started running
-
-- **Files:** `plan_tool/launcher.py:_run_test_gate`,
-  `tests/test_launcher.py` (`test_run_test_gate_timeout_*`).
-- **Symptom:** found by code review of PR #437, read from the code. The gate
-  runs with `shell=True`, and on timeout `subprocess.run` kills only the `sh`
-  wrapper. A gate such as `uv run pytest tests/` that exceeds `timeout_s` returns
-  124, while pytest keeps running and can keep writing to the repo. A
-  `run --step N` retry then races the stale run. The timeout tests `exec sleep`,
-  so they do not exercise this case.
-- **Fix:** start the gate in its own session (`start_new_session=True`) and kill
-  the process group on timeout (`Popen` plus `os.killpg`), then add a test whose
-  gate starts a child that outlives its shell. If the group kill is judged
-  disproportionate, document the limitation in `docs/how-to/pipeline/run.md`
-  instead and record why.
-- **Approach:** direct edit; confirm the orphan against a gate that spawns a
-  child before changing the call.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced
-
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
