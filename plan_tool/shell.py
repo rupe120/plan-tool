@@ -1026,7 +1026,7 @@ def _warn_unsinked_call(phase: str) -> None:
     _warned_no_sink = True
     try:
         warn(
-            f"claude call at {_caller_outside_shell()} (phase={phase!r}) ran "
+            f"backend call at {_caller_outside_shell()} (phase={phase!r}) ran "
             "with no run-log sink installed — its duration, tokens and cost "
             "are unrecorded. Later unsinked calls in this process are not "
             "reported. See BACKLOG #176-#178."
@@ -1094,5 +1094,5 @@ def _emit_call_end(
             return
         warn(
             f"run-log sink raised {type(exc).__name__}: {exc}; "
-            "claude call result is unaffected"
+            "backend call result is unaffected"
         )

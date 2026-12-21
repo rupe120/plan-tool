@@ -53,7 +53,7 @@ from plan_tool.launcher import (
     summarize_findings,
 )
 from plan_tool.fingerprint import compute_code_fingerprint, diff_code_fingerprint
-from plan_tool.locator import PlanToolContext
+from plan_tool.locator import PlanToolContext, slug_from_filename
 from plan_tool.parser import (
     ParseError,
     ValidationError,
@@ -833,8 +833,10 @@ def _walk_saved(
     Returns the rc the caller should propagate: 1 when the saved file
     fails to load, else 0. The ``saved_reconcile_reuse`` phase brackets the
     reuse so run-log consumers can answer "did this reuse a saved review
-    (no claude call) or run a fresh one?" by the absence of any
-    ``claude_call_start`` event inside the phase.
+    or run a fresh audit?" by the absence of any audit ``claude_call_start``
+    (a ``reconcile_plan`` phase) inside it. The apply walk runs
+    inside the phase too, so an apply-driven ``claude_call_start`` can appear
+    there without a fresh audit.
 
     Two walk strategies: ``replay_redirects_only`` re-surfaces the saved
     ``[REDIRECT]`` blocks (run-reconcile findings carried inline code edits
@@ -1413,7 +1415,7 @@ def _start_run_reconcile_log(
     """Open the run log for one code-reconcile attempt."""
     return RunLogWriter.start(
         repo_root=ctx.repo_root,
-        slug=args.name,
+        slug=slug_from_filename(plan_path),
         command="run-reconcile",
         argv=list(sys.argv[1:]),
         plan_path=plan_path,
@@ -2742,8 +2744,7 @@ def _walk_with_reconcile_phase(
     """Run ``walk_recommendations`` wrapped in a ``reconcile_walk`` phase.
 
     When ``run_logger`` is None this is a transparent passthrough so
-    callers that don't bind a logger (``cmd_review``, ``cmd_review_walk``)
-    keep working unchanged.
+    callers that don't bind a logger (``cmd_review``) keep working unchanged.
     """
     if run_logger is None:
         walk_recommendations(saved, action_fn=action_fn, state=state)

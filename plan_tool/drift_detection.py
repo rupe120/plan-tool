@@ -408,15 +408,15 @@ def emit_drift_halt_warning(
         opener = (
             f"WARNING: drift detected on {len(drifted_list)} "
             f"watched file(s) BEFORE applying finding {finding_id}. "
-            f"Halting iteration loop without spending claude tokens "
+            f"Halting iteration loop without spending a backend call "
             f"on a likely-spurious apply. No edits made this round."
         )
     else:  # "during"
         opener = (
             f"WARNING: drift detected on {len(drifted_list)} "
             f"watched file(s) DURING apply of finding {finding_id}. "
-            f"That apply's edits to plan/detail were KEPT (claude "
-            f"tokens already spent; the edits may still be useful) "
+            f"That apply's edits to plan/detail were KEPT (backend "
+            f"call already spent; the edits may still be useful) "
             f"-- review them via `git diff` before relying on the "
             f"output. Halting subsequent applies to prevent "
             f"compounding the issue."

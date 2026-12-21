@@ -1113,8 +1113,25 @@ classified reason uses `reason: "unclassified_rejection"`. The sidecar lives und
 `.plan-tool/parse-failures/<plan-slug>/<phase>-iter<N>-attempt<K>-<timestamp>.txt`.
 A receipt is emitted only where a run logger is attached.
 
+**A failed log write never changes a command's result.** Every
+`RunLogWriter` event method (phase and call events, `parse_failure`,
+`model_failure_receipt`, checkpoints, the roadmap events, and `run_end`) appends
+through one place, `RunLogWriter._emit`, which catches `OSError`, prints one
+stderr warning for the run, and returns. Later failures in the same run stay
+silent, so a disk that stays full does not flood stderr; events after the first
+failure may be missing from the log. A full or read-only disk therefore cannot
+replace the failure a receipt records, a finished command's return code, or a
+run that is otherwise working. `run_end` still removes the in-flight snapshot.
+The guard covers `OSError` only: invalid receipt arguments still raise
+`ValueError`, and an event the line cap rejects still raises
+`RunLogLineTooLarge`, because both are caller bugs, not disk failures. Opening
+the log is different: `RunLogWriter.start` raises on `OSError`, so a command that
+spends a backend call refuses to start without a place to record the cost. The
+standalone `reconcile-plan-walk` is the one command that warns and continues
+without a log, because each spend there is an operator-chosen apply.
+
 **`detail` emits this receipt** from the parse-retry loop with the loop's phase
-(`per_step_body`), `reason: "parse"`, and the existing
+(`detail-step-NN`), `reason: "parse"`, and the existing
 `.plan-tool/parse-failures/<plan-slug>/<NN>-attemptK-<ts>.txt` sidecar that the
 `parse_failure` pointer already names.
 
@@ -1163,7 +1180,10 @@ on that path write into JSONL under `.plan-tool/runs/<plan-slug>/` with the same
 `phase`, `reason`, and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar
 rules as other step-scoped reconcile. No-drift, footprint-only restamp, and a
 reconcile tail that spends no `run_step` (including an empty auto-reconcile
-bucket) open no run log and emit no receipts on `--refresh`.
+bucket) open no run log and emit no receipts on `--refresh`. So does
+`--refresh --dry-run`, which reports the drifted files and the steps a refresh
+would reconcile and spends nothing, saves no findings, writes no baseline, and
+writes no drift-gate telemetry line.
 Logged standalone `plan-tool completeness-audit --iterate` drift auto-reconcile
 opens `command` `completeness` when the iterate budget is enabled and the run
 log is not suppressed. Failed `detail-reconcile` calls on that path append to
@@ -1171,13 +1191,68 @@ the same JSONL under `.plan-tool/runs/<plan-slug>/` alongside the `plan_audit`
 conceptual-audit receipts, not a second log, with the same `phase`, `reason`,
 and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar rules as other
 step-scoped reconcile. Nested completeness tails with a suppressed run log,
-`--no-auto-reconcile-on-drift`, `--allow-drift`, and an empty auto-reconcile
-bucket emit no drift reconcile receipts. A call with no `run_logger`, or a logger
-missing any of `repo_root`, `slug`, or `run_id`, writes none. An empty reply
+`--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile bucket,
+and a post-apply drift the operator resolves at the collision-merge prompt emit
+no drift reconcile receipts. That prompt appears only when drift fires during an
+apply that wrote a file, with `--allow-drift` and `--no-collision-sidecar` unset,
+on a terminal without `-y`. Pressing Enter after merging the sidecar files
+refreshes the loop's drift snapshot and continues: no halt, no reconcile, and so
+no receipt. Declining, end of input, a non-terminal, or `-y` halts with exit `2`
+and, by default, reconciles. A call with no `run_logger`, or a logger missing any
+of `repo_root`, `slug`, or `run_id`, writes none. An empty reply
 on any reason is `no-response` with no sidecar file, unlike the completeness
 producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile
 result unchanged.
+
+Logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
+`review-walk` via `plan_tool/cli/review_cmd.py:cmd_review_walk` open `command`
+`reconcile-plan-walk` lazily: the log (and `_build_review_action_fn`, which
+receives it as `run_logger`) is created on the first apply or run key that
+reaches the handler (a run key on an unrecognized action still opens it, with
+a no-op reply), so a walk that only skips or annotates writes no JSONL and leaves the slug's
+in-flight snapshot untouched. The walk must also pass the earlier gates
+(`stdin.isatty()`, non-empty saved recommendations, not remote skip-only,
+`plan_path` resolved). The logger reaches every dispatcher the handler owns, so
+the walk's JSONL under `.plan-tool/runs/<plan-slug>/` can carry:
+
+- step-scoped follow-on `detail-reconcile` receipts via `_dispatch_detail_reconcile`
+  → `run_step(..., mode="detail-reconcile", run_logger=...)`: `phase`
+  `claude_call`, `reason` `invoke`, `invoker-raised` or `malformed-findings`,
+  `attempt` `1`, written through `_record_reconcile_failure_receipt` /
+  `_record_step_failure_receipt` when the logger is complete;
+- `detail` dispatch receipts via `_dispatch_detail` → `generate_detail(...,
+  run_logger=...)`: `reason` `parse` per failed parse attempt
+  (`plan_tool/detail.py`);
+- `apply_finding_dispatch` phase events from `_dispatch_apply_finding`
+  (`plan_tool/cli/review_actions.py`; phase timing only, no model-failure
+  receipt). The merge structural bridge also reaches `generate_detail(...,
+  run_logger=...)` (`plan_tool/detail.py`), so a re-authored detail step can add
+  `detail` `parse` receipts to the same JSONL.
+
+Sidecars follow the same `.plan-tool/parse-failures/_run/<run-log-slug>/` rules
+as other step-scoped receipts. No run log on validation or selection failures,
+empty recommendations, remote skip-only walk, non-TTY report-only walk,
+unresolved `plan_path`, or a walk whose apply/run keys never reach the handler.
+A run log with no receipt on a usable findings reply, saved `detail-reconcile`
+reuse without a fresh `run_step`, or a logger missing any of `repo_root`, `slug`,
+or `run_id` (the log opened at the first apply or run key; only the receipt is
+withheld). The walk does not run `review_plan_full` (no semantic-audit receipt on this
+command). `run_end` records `outcome` `error`, `rc` `1` and
+`error` the exception type name only (never its message, which can quote model
+or file text) when the walk raises, `rc` `130` / `interrupted` on Ctrl-C, and
+the real code with `error` `exit N` for a `SystemExit` (`0`/`None` is
+`success`). A walk whose apply failed or halted still ends `outcome` `success`,
+`rc` `0`: findings live in the walk output, not the exit code. A `run_end` or
+receipt write failure follows the general rule above.
+
+The walk's log takes the plan slug's single in-flight snapshot slot on its first
+apply or run key, exactly as `run`, `detail` and `completeness-audit` do, so a
+concurrent same-slug command's liveness signal shows the walk until that command
+ends (`run_end` never deletes a snapshot another run owns). The handler's setup,
+including its best-effort plan fingerprint for telemetry, also runs at that
+first key and not at walk start; a failed build retries on the next key without
+opening a second log.
 
 **`verify-all` emits this receipt** from two helpers in
 `plan_tool/launcher.py` — `run_all_done_steps` (rollup reconcile per done

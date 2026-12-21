@@ -1046,6 +1046,13 @@ def _force_tty(monkeypatch: pytest.MonkeyPatch, value: bool = True) -> None:
     monkeypatch.setattr(sys.stdin, "isatty", lambda: value)
 
 
+def _walk_run_log_paths(repo_root: Path, slug: str) -> list[Path]:
+    runs_dir = repo_root / ".plan-tool" / "runs" / slug
+    if not runs_dir.exists():
+        return []
+    return sorted(runs_dir.glob("*.jsonl"))
+
+
 def _configure_remote_non_tty(
     monkeypatch: pytest.MonkeyPatch,
     directory: Path,
@@ -1807,7 +1814,6 @@ class TestCliReviewWalkSubcommand:
             report_md="# final",
             recommendations=[_rec("tty-full")],
         )
-        action = object()
         captured: dict[str, object] = {}
         monkeypatch.setenv("PLAN_TOOL_HUMAN_IO", "remote")
         _force_tty(monkeypatch, True)
@@ -1815,7 +1821,8 @@ class TestCliReviewWalkSubcommand:
 
         def build_action(**kwargs):
             action_builder_state["state"] = kwargs["state"]
-            return action
+            captured["run_logger"] = kwargs.get("run_logger")
+            return lambda rec: "built-action-ran"
 
         monkeypatch.setattr(
             "plan_tool.cli.review_cmd._build_review_action_fn", build_action
@@ -1824,6 +1831,8 @@ class TestCliReviewWalkSubcommand:
         def fake_walk(saved, **kwargs):
             captured["saved_path"] = saved.path
             captured.update(kwargs)
+            # The handler (and run log) are built on the first dispatch.
+            captured["action_msg"] = kwargs["action_fn"](saved.recommendations[0])
             return WalkResult(answered=0, quit_early=False)
 
         monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", fake_walk)
@@ -1836,12 +1845,609 @@ class TestCliReviewWalkSubcommand:
             == 0
         )
         assert captured["saved_path"] == saved_path
-        assert captured["action_fn"] is action
+        assert captured["action_msg"] == "built-action-ran"
         assert isinstance(captured["state"], WalkState)
         assert captured["state"] is action_builder_state["state"]
         assert captured["rewalk"] is False
         assert captured["skip_info"] is True
         assert captured["response_policy"] is WalkResponsePolicy.FULL
+        assert captured["run_logger"] is not None
+
+    @pytest.mark.parametrize("spelling", ["plan", "plan.md"])
+    def test_cmd_review_walk_logs_under_the_plans_canonical_slug_whatever_spelling_was_typed(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        spelling: str,
+    ) -> None:
+        """One plan, one run folder: the walk must not log under ``plan.md`` when
+        the operator types the filename (BACKLOG #564)."""
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("spelling")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
+        )
+
+        def walk(saved, **kwargs):
+            kwargs["action_fn"](saved.recommendations[0])
+            return WalkResult(answered=1, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(["--manifest", str(manifest), "reconcile-plan-walk", spelling])
+            == 0
+        )
+        runs = tmp_path / ".plan-tool" / "runs"
+        assert sorted(p.name for p in runs.iterdir()) == ["plan"]
+
+    def test_cmd_review_walk_tty_opens_run_log_on_first_dispatch(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.run_log import read_run_events
+
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("tty-log")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
+        )
+
+        def walk_twice(saved, **kwargs):
+            # Two dispatches must share one log and one built handler.
+            kwargs["action_fn"](saved.recommendations[0])
+            kwargs["action_fn"](saved.recommendations[0])
+            return WalkResult(answered=0, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk_twice)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        logs = _walk_run_log_paths(tmp_path, "plan")
+        assert len(logs) == 1
+        events = read_run_events(logs[0])
+        starts = [event for event in events if event.get("event") == "run_start"]
+        ends = [event for event in events if event.get("event") == "run_end"]
+        assert len(starts) == 1
+        assert starts[0]["command"] == "reconcile-plan-walk"
+        assert len(ends) == 1
+        assert ends[0]["rc"] == 0
+        assert ends[0]["outcome"] == "success"
+
+    def test_cmd_review_walk_tty_without_dispatch_opens_no_run_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # A walk that only skips/annotates must not write a log or replace the
+        # slug's in-flight snapshot (a concurrent audit's liveness signal).
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("tty-no-dispatch")],
+        )
+        _force_tty(monkeypatch, True)
+        built: list[object] = []
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: built.append(kwargs),
+        )
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd.walk_recommendations",
+            lambda *args, **kwargs: WalkResult(answered=0, quit_early=False),
+        )
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert built == []
+        assert _walk_run_log_paths(tmp_path, "plan") == []
+
+    def test_cmd_review_walk_exception_records_only_the_exception_type_in_run_end(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.run_log import read_run_events
+
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("crash-log")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
+        )
+
+        def crash_walk(saved, **kwargs):
+            kwargs["action_fn"](saved.recommendations[0])
+            raise OSError("disk gone")
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", crash_walk)
+        monkeypatch.chdir(tmp_path)
+
+        # app.main reports an unexpected error as a non-zero rc.
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            != 0
+        )
+        logs = _walk_run_log_paths(tmp_path, "plan")
+        assert len(logs) == 1
+        ends = [
+            event
+            for event in read_run_events(logs[0])
+            if event.get("event") == "run_end"
+        ]
+        assert len(ends) == 1
+        assert ends[0]["outcome"] == "error"
+        assert ends[0]["rc"] == 1
+        assert ends[0]["error"] == "OSError"
+        # Exception text can quote model/file content; the JSONL never carries it.
+        assert "disk gone" not in logs[0].read_text(encoding="utf-8")
+
+    def test_cmd_review_walk_run_log_open_failure_does_not_block_apply(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # Diagnostics never change the walk outcome: an unwritable run log
+        # must not turn every apply into "action failed".
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("log-open-fails")],
+        )
+        _force_tty(monkeypatch, True)
+        seen: dict[str, object] = {}
+
+        def boom(**kwargs):
+            raise OSError("read-only")
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.RunLogWriter.start", boom)
+
+        def build_action(**kwargs):
+            seen["run_logger"] = kwargs["run_logger"]
+            return lambda rec: "applied"
+
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn", build_action
+        )
+
+        def walk(saved, **kwargs):
+            seen["msgs"] = [
+                kwargs["action_fn"](saved.recommendations[0]) for _ in range(2)
+            ]
+            return WalkResult(answered=0, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert seen["msgs"] == ["applied", "applied"]
+        assert seen["run_logger"] is None
+        err = capsys.readouterr().err
+        assert err.count("run log unavailable (OSError)") == 1  # warned once
+
+    def test_cmd_review_walk_failed_handler_build_retries_without_second_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.run_log import read_run_events
+
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("build-retry")],
+        )
+        _force_tty(monkeypatch, True)
+        builds = {"n": 0}
+
+        def flaky_build(**kwargs):
+            builds["n"] += 1
+            if builds["n"] == 1:
+                raise RuntimeError("builder broke")
+            return lambda rec: "applied"
+
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn", flaky_build
+        )
+
+        def walk(saved, **kwargs):
+            with pytest.raises(RuntimeError):
+                kwargs["action_fn"](saved.recommendations[0])
+            assert kwargs["action_fn"](saved.recommendations[0]) == "applied"
+            return WalkResult(answered=0, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        logs = _walk_run_log_paths(tmp_path, "plan")
+        assert len(logs) == 1  # one log, closed once
+        events = read_run_events(logs[0])
+        assert [e["event"] for e in events if e["event"] in ("run_start", "run_end")] == [
+            "run_start",
+            "run_end",
+        ]
+
+    def test_cmd_review_walk_run_end_write_failure_does_not_change_rc(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # Closing the log is a diagnostic: a failed write after an applied
+        # finding must not turn the walk's success into a traceback.
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("run-end-fails")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "applied"),
+        )
+
+        import plan_tool.run_log as run_log_module
+
+        original_append = run_log_module._append_jsonl_line
+
+        def failing_run_end_append(path, payload):
+            if payload.get("event") == "run_end":
+                raise OSError("No space left on device")
+            return original_append(path, payload)
+
+        monkeypatch.setattr(run_log_module, "_append_jsonl_line", failing_run_end_append)
+
+        def walk(saved, **kwargs):
+            assert kwargs["action_fn"](saved.recommendations[0]) == "applied"
+            return WalkResult(answered=1, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert "run log write failed (OSError)" in capsys.readouterr().err
+
+    def test_cmd_review_walk_system_exit_records_real_exit_code(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.run_log import read_run_events
+
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("sys-exit")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
+        )
+
+        def exit_walk(saved, **kwargs):
+            kwargs["action_fn"](saved.recommendations[0])
+            raise SystemExit(2)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", exit_walk)
+        monkeypatch.chdir(tmp_path)
+
+        with pytest.raises(SystemExit) as exc_info:
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+        assert exc_info.value.code == 2
+        logs = _walk_run_log_paths(tmp_path, "plan")
+        ends = [e for e in read_run_events(logs[0]) if e.get("event") == "run_end"]
+        assert len(ends) == 1
+        assert (ends[0]["rc"], ends[0]["outcome"], ends[0]["error"]) == (
+            2,
+            "error",
+            "exit 2",
+        )
+
+    def test_cmd_review_walk_unresolved_plan_tty_opens_no_run_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        saved_path = save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("no-plan-path")],
+        )
+        built_actions: list[object] = []
+        _force_tty(monkeypatch, True)
+
+        def build_action(**kwargs):
+            built_actions.append(kwargs)
+            return object()
+
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn", build_action
+        )
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd.resolve_plan_for_context",
+            lambda ctx, name: (_ for _ in ()).throw(FileNotFoundError(name)),
+        )
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd.list_saved_reviews",
+            lambda slug, repo_root, plan_path=None: [saved_path],
+        )
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._is_contained_saved_review_candidate",
+            lambda candidate, resolved_reports_dir: True,
+        )
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd.walk_recommendations",
+            lambda *args, **kwargs: WalkResult(answered=0, quit_early=False),
+        )
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert built_actions == []
+        assert _walk_run_log_paths(tmp_path, "plan") == []
+
+    def test_cmd_review_walk_non_tty_opens_no_run_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("headless-no-log")],
+        )
+        _force_tty(monkeypatch, False)
+        monkeypatch.delenv("PLAN_TOOL_HUMAN_IO", raising=False)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert "non-interactive stdin" in capsys.readouterr().err
+        assert _walk_run_log_paths(tmp_path, "plan") == []
+
+    def test_cmd_review_walk_remote_skip_opens_no_run_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        rec = _rec("remote-skip-no-log")
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[rec],
+        )
+        _configure_remote_non_tty(monkeypatch, tmp_path, ["skip"])
+        self._forbid_remote_action_build(monkeypatch)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert _walk_run_log_paths(tmp_path, "plan") == []
+
+    def test_cmd_review_walk_validation_failure_opens_no_run_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("validation-no-log")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                [
+                    "--manifest",
+                    str(manifest),
+                    "reconcile-plan-walk",
+                    "plan",
+                    "--id",
+                    "../evil",
+                ]
+            )
+            == 2
+        )
+        assert _walk_run_log_paths(tmp_path, "plan") == []
+
+    def test_cmd_review_walk_empty_recommendations_opens_no_run_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert _walk_run_log_paths(tmp_path, "plan") == []
+
+    def test_cmd_review_walk_interrupt_emits_run_end_error_130(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.run_log import read_run_events
+
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("interrupt-log")],
+        )
+        _force_tty(monkeypatch, True)
+
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
+        )
+
+        def interrupt_walk(saved, **kwargs):
+            kwargs["action_fn"](saved.recommendations[0])
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd.walk_recommendations", interrupt_walk
+        )
+        monkeypatch.chdir(tmp_path)
+
+        with pytest.raises(SystemExit) as exc_info:
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+        assert exc_info.value.code == 130
+        logs = _walk_run_log_paths(tmp_path, "plan")
+        assert len(logs) == 1
+        ends = [
+            event
+            for event in read_run_events(logs[0])
+            if event.get("event") == "run_end"
+        ]
+        assert len(ends) == 1
+        assert ends[0]["rc"] == 130
+        assert ends[0]["error"] == "interrupted"
+        assert ends[0]["outcome"] == "error"
 
     @pytest.mark.parametrize(
         "command",

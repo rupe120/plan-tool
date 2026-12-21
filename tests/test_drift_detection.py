@@ -397,10 +397,10 @@ def test_emit_drift_halt_warning_no_op_on_empty(
     assert capsys.readouterr().err == ""
 
 
-def test_emit_drift_halt_warning_before_phase_says_no_tokens_spent(
+def test_emit_drift_halt_warning_before_phase_says_the_skipped_apply_spends_no_backend_call(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """``phase=before`` wording tells the operator no tokens were spent."""
+    """``phase=before`` wording tells the operator the skipped apply made no backend call."""
     f = tmp_path / "watched.py"
     emit_drift_halt_warning(
         [f], phase="before", finding_id="finding-A",
@@ -408,7 +408,7 @@ def test_emit_drift_halt_warning_before_phase_says_no_tokens_spent(
     )
     err = capsys.readouterr().err
     assert "BEFORE applying finding finding-A" in err
-    assert "without spending claude tokens" in err
+    assert "without spending a backend call" in err
     assert "No edits made this round" in err
     assert "watched.py" in err
     assert "--allow-drift" not in err
@@ -787,7 +787,7 @@ class TestIterationLockStyleOutput:
         assert first_line == (
             "plan-tool: WARNING: drift detected on 1 "
             "watched file(s) BEFORE applying finding F1. "
-            "Halting iteration loop without spending claude tokens "
+            "Halting iteration loop without spending a backend call "
             "on a likely-spurious apply. No edits made this round.\n"
         )
 
@@ -804,8 +804,8 @@ class TestIterationLockStyleOutput:
         assert first_line == (
             "plan-tool: WARNING: drift detected on 1 "
             "watched file(s) DURING apply of finding F1. "
-            "That apply's edits to plan/detail were KEPT (claude "
-            "tokens already spent; the edits may still be useful) "
+            "That apply's edits to plan/detail were KEPT (backend "
+            "call already spent; the edits may still be useful) "
             "-- review them via `git diff` before relying on the "
             "output. Halting subsequent applies to prevent "
             "compounding the issue.\n"

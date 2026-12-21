@@ -1318,6 +1318,144 @@ def test_impact_events_append_without_refreshing_active_snapshot(tmp_path: Path)
     assert read_in_flight(writer.in_flight_path) == before
 
 
+def _fail_appends(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail every JSONL append, below the writer's own guard in ``_emit``."""
+
+    def _boom(path, payload):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("plan_tool.run_log._append_jsonl_line", _boom)
+
+
+def test_run_end_append_failure_warns_and_still_removes_the_in_flight_snapshot(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The log is a diagnostic: a full disk at ``run_end`` must not replace the
+    command's real return code (``run_end`` runs from ``finally``), and the
+    liveness snapshot is still cleaned up so the run does not look hung."""
+    writer = _make_writer(tmp_path)
+    assert writer.in_flight_path.exists()
+    _fail_appends(monkeypatch)
+
+    writer.run_end(outcome="success", rc=0)  # must not raise
+
+    assert "run log write failed (OSError)" in capsys.readouterr().err
+    assert not writer.in_flight_path.exists()
+
+
+def test_model_failure_receipt_append_failure_warns_and_does_not_raise(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A receipt records a failure that already happened; losing it to a disk
+    error must not replace that failure or change the command's result."""
+    writer = _make_writer(tmp_path)
+    _fail_appends(monkeypatch)
+
+    writer.model_failure_receipt(
+        phase="propose_steps",
+        attempt=1,
+        reason="parse",
+        response_bytes=None,
+        response_sha256=None,
+        sidecar_result=ModelResponseSidecarResult(ModelResponseSidecarOutcome.NO_RESPONSE),
+    )
+
+    assert "run log write failed (OSError)" in capsys.readouterr().err
+
+
+def test_model_failure_receipt_still_raises_on_invalid_arguments_when_appends_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The guard covers the filesystem write only: a bad ``response_bytes`` is a
+    caller bug and must stay loud, not be reported as a disk warning."""
+    writer = _make_writer(tmp_path)
+    _fail_appends(monkeypatch)
+
+    with pytest.raises(ValueError, match="response_bytes must be non-negative"):
+        writer.model_failure_receipt(
+            phase="propose_steps",
+            attempt=1,
+            reason="parse",
+            response_bytes=-1,
+            response_sha256=None,
+            sidecar_result=ModelResponseSidecarResult(ModelResponseSidecarOutcome.NO_RESPONSE),
+        )
+
+
+# One entry per event family on ``RunLogWriter``: ``_emit`` is the single choke
+# point, so a representative of each call shape proves the guard reaches them all.
+_EVENT_CALLS = {
+    "phase_start": lambda w: w.phase_start("propose_steps"),
+    "phase_end": lambda w: w.phase_end("propose_steps", duration_ms=5, outcome="success"),
+    "parse_failure": lambda w: w.parse_failure(
+        phase="p", attempt=1, failure_path="x.txt", raw_bytes=3
+    ),
+    "attempt_failed": lambda w: w.attempt_failed(phase="p", attempt=1, failure_kind="parse"),
+    "checkpoint_hit": lambda w: w.checkpoint_hit(name="n", input_hash="h", payload_bytes=3),
+    "backend_spawn": lambda w: w.backend_spawn(phase="p", attempt=1, backend="claude"),
+}
+
+
+@pytest.mark.parametrize("event_name", sorted(_EVENT_CALLS))
+def test_event_methods_do_not_raise_when_the_append_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    event_name: str,
+) -> None:
+    """A disk error mid-run must not replace the command's result: every event
+    method reaches the append through ``_emit``, which warns and returns."""
+    writer = _make_writer(tmp_path)
+    _fail_appends(monkeypatch)
+
+    _EVENT_CALLS[event_name](writer)  # must not raise
+
+    assert "run log write failed (OSError)" in capsys.readouterr().err
+
+
+def test_a_failing_log_warns_once_per_run_not_once_per_event(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A disk that stays full must not flood stderr: later events stay silent."""
+    writer = _make_writer(tmp_path)
+    _fail_appends(monkeypatch)
+
+    for name in sorted(_EVENT_CALLS):
+        _EVENT_CALLS[name](writer)
+    writer.run_end(outcome="success", rc=0)
+
+    assert capsys.readouterr().err.count("run log write failed") == 1
+
+
+def test_an_oversize_event_still_raises_it_is_a_caller_bug_not_a_disk_failure(
+    tmp_path: Path,
+) -> None:
+    """The guard covers ``OSError`` only. A payload the line cap rejects is a
+    producer bug and must stay loud, not be reported as a failing disk."""
+    writer = _make_writer(tmp_path)
+    many_medium_strings = {f"k{i}": "x" * 900 for i in range(8)}
+
+    with pytest.raises(RunLogLineTooLarge):
+        writer.phase_start("propose_steps", **many_medium_strings)
+
+
+def test_opening_the_log_still_fails_fast_when_the_disk_is_unwritable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deliberately not guarded: a command that spends a backend call refuses to
+    start without a place to record the cost (DATA_CONTRACT.md, run logs)."""
+    _fail_appends(monkeypatch)
+
+    with pytest.raises(OSError):
+        _make_writer(tmp_path)
+
+
 def test_impact_events_preserve_newer_snapshot_during_guarded_run_end_cleanup(
     tmp_path: Path,
 ) -> None:

@@ -232,3 +232,39 @@ example so readers can inspect the artifacts behind the condensed snippets.
 Local review verifies the destination and preserves existing onboarding anchors;
 this is a documentation-only link addition. The owner's earlier request to
 merge PR #279 remains pending its CI result.
+
+## README: Update an existing project
+
+*Opened 2026-12-21.*
+
+| Field | Value |
+| --- | --- |
+| Scope | README only: the first-plan example-run wording and link, a new "Update an existing project" section between "Your first plan" and "Install the skill", a back-link from "Follow a worked plan", and fenced code blocks for prompt examples. |
+| Review range | `main..docs/readme-update-existing-project`: the README commit `e6796a960` plus this ledger's own commits. |
+| Checks | Full suite with backend binaries stripped from PATH: 16655 passed, 65 skipped. |
+| Reviewer | Headless `/code-review` at `high`, findings in `.tmp/readme-update-existing-project-code-review-N.md`. |
+| Disposition | Converged after two passes: pass 1 three nits (two fixed, one declined), pass 2 clean. |
+
+### Settled decisions
+
+- Prompt examples are fenced code blocks; the scraper step list stays a blockquote. Owner decision, 2026-12-21.
+- "Update an existing project" points at the existing due-dates worked plan, and "Follow a worked plan" links back to it. Owner decision, 2026-12-21; no separate bug-fix example.
+- The README lead keeps the skill-first order and links the public scraper example (section "Scraper output in the onboarding lead" above).
+- Documentation is forward-looking, and developer docs follow `docs/reference/documentation-style.md` (`CLAUDE.md`).
+- The due-dates fixtures and audit transcripts are authored examples, not captured runs (`docs/demos/getting-started/README.md`).
+
+### Review pass 1: `/code-review` high findings (2026-12-21)
+
+Scope: `main..HEAD`, two commits (`e6796a960` README, `b69d838ec` this ledger). Method: headless report-only pass; anchors, fixture paths, step count and the due-today audit finding were checked against the repo. One Bash call (a process-substitution anchor diff) was permission-denied; the pass compared the anchor lists another way. Zero blocking or correctness findings.
+
+1. **Ledger review range says one commit** (nit, CONFIRMED). `main..HEAD` has two commits because the ledger commit is in range. Suggested fix: state both commits. Disposition: fixed in the next commit; the Review range row now names the README commit plus the ledger's own commits, so it stays true as ledger commits are added.
+2. **"shows this request end to end" overstates the match** (nit, PLAUSIBLE). The worked prompt adds review checkpoints and stops after detail review; the Update prompt is a bare request. Suggested fix: reword to "shows this change taken through seed, plan and detail review". Disposition: fixed in the next commit; the README sentence now says the worked plan takes this change through seed, plan and detail review.
+3. **Prompt fences have no info string** (nit, PLAUSIBLE). The existing finding block uses `text`; the new prompt blocks are bare. No fence lint exists today. Suggested fix: use `text` for non-code fences. Disposition: declined (owner, 2026-12-21): the owner chose bare fences for prompt examples, and no fence lint exists.
+
+### Review pass 2: `/code-review` high findings (2026-12-21)
+
+Scope: `main..HEAD`, four commits at review time. Method: headless report-only pass; verified both pass-1 fixes against the fixtures, re-checked anchors, links and style, and did not re-raise the declined finding. One Bash call was permission-denied; the pass read the same files with other tools. **Zero findings.**
+
+### Convergence status
+
+Converged: two consecutive low-yield passes (pass 1 nits only, pass 2 clean) under the review-ledger rule in `handoffs/README.md`. The change is README prose plus this ledger, so no code or changelog fragment is involved. Findings: 3 nits total; 2 fixed, 1 declined (bare prompt fences, owner choice), none tracked, none pending. The branch is pushed once, after convergence.

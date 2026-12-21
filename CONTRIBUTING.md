@@ -346,8 +346,10 @@ and merge on an internal Bitbucket host and mirror `main` to GitHub
 so a GitHub pull request is carried across by a maintainer. GitHub Actions
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the suite on every
 pull request on Python 3.13 and 3.14, and the
-[`bitbucket-pipelines.yml`](bitbucket-pipelines.yml) pipeline runs it on internal
-pull requests and on `main`; run `uv run pytest tests/ -q -n auto` before you open
+[`bitbucket-pipelines.yml`](bitbucket-pipelines.yml) pipeline runs it on `main`
+and on internal pull requests that change a path the suite depends on (a
+documentation-only pull request skips it; the path list and its guard are in that
+file and `tests/test_ci_pipeline_paths.py`); run `uv run pytest tests/ -q -n auto` before you open
 a pull request. There is no CD/deployment pipeline. Users install with
 `uv tool install git+https://github.com/rupe120/plan-tool` and contributors with a
 clone plus an editable `uv tool install` (see
@@ -392,7 +394,8 @@ A plan-route ticket has two review moments:
    branch's total change since its merge-base with `origin/main`, one snapshot
    commit each. Push both, open a pull request for each against the
    [verified repository](integrations/shared/DIRECTIVES.md#select-the-pull-request-system-before-use),
-   and lead both titles with the ticket key. Each pull request pipeline runs the suite.
+   and lead both titles with the ticket key. Each pull request pipeline runs the suite unless the pull request is
+   documentation-only.
 
 Merge the code pull request first when the plan branch marks steps done, so
 `main` never records work that has not landed.

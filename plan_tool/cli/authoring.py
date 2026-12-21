@@ -3208,7 +3208,7 @@ def register(subparsers) -> dict[str, Handler]:
             f"convergence loop only once SECONDS pass with no forward "
             f"progress at all (default: {DEFAULT_ITERATION_BUDGET_SECONDS}). "
             f"Resets on every round and every apply_finding call, so one "
-            f"long claude call — even 15-20+ minutes — never trips it on "
+            f"long backend call — even 15-20+ minutes — never trips it on "
             f"its own; see --time-budget for a true total-elapsed cap. "
             f"Ignored when --no-iterate is set."
         ),
@@ -3250,11 +3250,13 @@ def register(subparsers) -> dict[str, Handler]:
         help=(
             "opt back into the legacy 'warn but proceed' behavior when a "
             "watched file's content changes mid-iteration. Default: the "
-            "loop checks drift BEFORE each apply (halts without spending "
-            "claude tokens if drift detected) AND AFTER (keeps the "
-            "apply's edits but halts subsequent applies if drift "
-            "happened during the apply call). Token-preserving by "
-            "design -- no revert, just halt + flag for `git diff` "
+            "loop checks drift BEFORE each apply (skips that apply's "
+            "backend call and halts if drift is detected; the default "
+            "auto-reconcile pass still spends one backend call per "
+            "drifted step unless --no-auto-reconcile-on-drift) AND AFTER "
+            "(keeps the apply's edits but halts subsequent applies if "
+            "drift happened during the apply call). No revert, just "
+            "halt + flag for `git diff` "
             "review (task #30). Pass --allow-drift only when you're "
             "sure the drift is expected (e.g. an automated formatter "
             "touching files in step.files during iteration)."
@@ -3268,14 +3270,14 @@ def register(subparsers) -> dict[str, Handler]:
         help=(
             "skip the auto-reconcile pass that fires when drift halts "
             "the iteration loop. Default: when drift is detected, "
-            "plan-tool runs `reconcile` against the step(s) that own "
-            "the drifted file(s), saves the findings, and prints a "
-            "structured summary inline with the halt (Lesson 13: "
-            "audit beats observe). Pass this flag to suppress that "
-            "extra claude call -- useful in CI runs that prefer a "
+            "plan-tool runs `detail-reconcile` against each step that "
+            "owns a drifted file (one backend call per step), saves the "
+            "findings, and prints a structured summary inline with the "
+            "halt (Lesson 13: audit beats observe). Pass this flag to "
+            "suppress those calls -- useful in CI runs that prefer a "
             "minimal stderr footprint, or when you'll inspect drift "
-            "manually via `git diff` and `plan-tool run --mode "
-            "reconcile`."
+            "manually via `git diff` and `plan-tool detail <name> "
+            "--reconcile --step N`."
         ),
     )
     iterate_parent.add_argument(
@@ -3311,7 +3313,7 @@ def register(subparsers) -> dict[str, Handler]:
             "are advisory (a concept too vague to audit, a heuristic "
             "hit, a detail-only path) and are excluded from the apply "
             "loop -- they're still reported in the deferred summary, "
-            "just not auto-applied. Pass this to spend claude tokens "
+            "just not auto-applied. Pass this to spend backend calls "
             "applying them as well."
         ),
     )
@@ -3401,7 +3403,7 @@ def register(subparsers) -> dict[str, Handler]:
         help=(
             "fill `_(TODO)_` placeholders in the existing plan for "
             "this slug from its archived predecessor under "
-            "<plan-dir>/archive/. Deterministic merge — no claude "
+            "<plan-dir>/archive/. Deterministic merge — no backend "
             "call, no manifest mutation, no step/reference "
             "regeneration. Mutually exclusive with --from / "
             "--from-existing. This refreshes placeholder *text* only, "
@@ -3588,7 +3590,7 @@ def register(subparsers) -> dict[str, Handler]:
         help=(
             "with --reconcile: sweep the per-step audit across every "
             "step not yet done (done steps are skipped — their detail "
-            "is a historical record of delivered work). One claude "
+            "is a historical record of delivered work). One backend "
             "call per step; halts on the first per-step failure. "
             "Mutually exclusive with --step."
         ),
@@ -3648,12 +3650,12 @@ def register(subparsers) -> dict[str, Handler]:
         help=(
             "capture lessons learned (default: off). When on, after a "
             "step's detail-quality iterate loop exits with 0 open "
-            "findings, a second claude call distills new general "
+            "findings, a second backend call distills new general "
             "lessons into ~/.plan-tool/lessons/general.md and "
             "project-specific lessons into "
             "<repo_root>/.plan-tool/lessons/project.md. Requires "
             "--iterate (capture never runs from an unaudited first "
-            "write). Off by default because it costs an extra claude "
+            "write). Off by default because it costs an extra backend "
             "call per step; pass --lessons to opt in. --no-lessons is "
             "the explicit form of the default."
         ),

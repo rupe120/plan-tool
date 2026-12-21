@@ -26,7 +26,7 @@ Project setup — capture repo-owned metadata; never infer it or call claude.
   plan-tool init --intent '...' [--non-goal '...'] [--decision '...']  Initialize a tracked project profile once; requires operator-supplied content and refuses to overwrite it.
 
 Roadmap — turn a concept brief into staged architecture artifacts, one rung above `create`.
-  plan-tool roadmap <slug> [--from-existing <concept.md>] Non-interactively stage a concept brief into the four gated architecture artifacts (domain, constraints, components, roadmap), plus draft seeds, and publish them as one immutable version under docs/implementation-plans/roadmaps/<slug>/; the accepted head is written last. A failed run holds its gate-clean stages and the next run with the same brief resumes from them; a changed brief is refused with its remedy, and a roadmap that already has an accepted head refuses a stage run. Deterministic gates retry each stage's claude call before writing; exits non-zero only when a stage exhausts its retry budget.
+  plan-tool roadmap <slug> [--from-existing <concept.md>] Non-interactively stage a concept brief into the four gated architecture artifacts (domain, constraints, components, roadmap), plus draft seeds, and publish them as one immutable version under docs/implementation-plans/roadmaps/<slug>/; the accepted head is written last. A failed run holds its gate-clean stages and the next run with the same brief resumes from them; a changed brief is refused with its remedy, and a roadmap that already has an accepted head refuses a stage run. Deterministic gates retry each stage's backend call before writing; exits non-zero only when a stage exhausts its retry budget.
   plan-tool roadmap <slug> --apply [-y]    Apply-only: promote the draft seeds named by 04-roadmap.md into docs/implementation-plans/plan-seeds/ after a preview and confirm (-y skips the confirm). Runs no stage and invokes no backend.
   plan-tool roadmap <slug> --refresh-seeds  Reprocess invalidated derived seeds against the current codebase, restoring archived copies and writing a before/after difference report without rewriting roadmap artifacts.
   plan-tool roadmap <slug> --view {summary,walk,ledger,index,seeds,html} [--mode {current,review}] [--id ROW_ID] [--output PATH]   Inspect: render a compact review summary, traceability walk, decision ledger, reverse citation index, draft-seed state report, or a self-contained, print-formatted HTML page of every artifact row with its resolvable references linked and dangling or ambiguous ones marked, over the accepted roadmap version. --mode selects design-state (current, default) or the review channel (review); --id scopes --view index to one row's citers. Every view but html prints; html writes <roadmap-dir>/review.html by default (--output PATH chooses the destination, --output - prints instead). Runs no stage or backend and changes no canonical roadmap state.
@@ -47,10 +47,10 @@ Annotate — judge an existing plan against the code and emit a forward seed.
 
 Audit — check the plan and code agree, or judge the plan's design; never advances step status.
   Reconcile (mutating) — bring the plan and code into agreement:
-    plan-tool reconcile-plan <name> [--step N | --all]  Edit the PLAN to match the code — plan-wide drift audit (one claude call + deterministic checks) (aliases: reconcile, review).
+    plan-tool reconcile-plan <name> [--step N | --all]  Edit the PLAN to match the code — plan-wide drift audit (one backend call + deterministic checks) (aliases: reconcile, review).
     plan-tool detail <name> --reconcile [--step N | --all]  Per-step plan-side reconcile — edit a step's detail to match code; --all sweeps not-yet-done steps.
     plan-tool reconcile-code <name> [--step N | --all]  Edit the CODE to match the plan — lands edits inline (legacy form: run --reconcile).
-    plan-tool reconcile-plan-walk <name>     Apply a saved reconcile's findings interactively, no claude call (aliases: reconcile-walk, review-walk).
+    plan-tool reconcile-plan-walk <name>     Apply a saved reconcile's findings interactively, no fresh audit (applying may spend a backend call) (aliases: reconcile-walk, review-walk).
   Verify (read-only) — judge finished (done) steps:
     plan-tool verify-all <name> --rollup     Per-step pass/warn/fail reconcile verdict over done steps (alias: verify; add --deep for per-criterion).
     plan-tool verify-all <name> --mode <m>   Sweep a read-only review mode across every done step (aliases: reconcile-all, review-all).
@@ -59,8 +59,8 @@ Audit — check the plan and code agree, or judge the plan's design; never advan
     plan-tool completeness-audit <name>      Are the plan's concepts correct + complete + unambiguous? Deterministic checks + sampled claude audit, grounded in the detail bundle.
     plan-tool data-contract-apply <name>     Walk saved DATA_CONTRACT.md drift findings from the most recent completeness audit; verifies saved payload freshness before editing.
     plan-tool gate-status <name> --json      Read saved audit gate verdicts without running an audit.
-    plan-tool convergence <name>             Is the audit/apply loop converging? Reads saved report history; no claude, exits 0.
-    plan-tool split-criteria [<plan>]        Show the split-criteria legend, or (with a plan) why that plan is shaped the way it is; no claude; criterion results exit 0.
+    plan-tool convergence <name>             Is the audit/apply loop converging? Reads saved report history; no backend call, exits 0.
+    plan-tool split-criteria [<plan>]        Show the split-criteria legend, or (with a plan) why that plan is shaped the way it is; no backend call; criterion results exit 0.
 
 Execution — drive code edits by running plan steps.
   plan-tool run <name>                     Execute a step via a fresh claude subprocess; default --mode advances plan state; no iteration loop.
@@ -82,11 +82,11 @@ State management — inspect or clear plan-tool's own caches.
   plan-tool detach-branch <plan>           Clear a plan's ad-hoc branch override (leaves the branch on disk in place; off unless branch awareness is enabled).
 
 Workspaces — provision and inspect isolated per-plan git worktrees / clones.
-  plan-tool worktree add <plan> [--branch B] [--clone]   Provision (or reuse) the plan's isolated workspace at its deterministic per-slug path, on the plan's branch (born inside the add); prints a cd hint. No claude call.
-  plan-tool worktree list                  Report every registered plan's workspace: kind (worktree/clone), branch, path, dirty/clean. No claude call.
+  plan-tool worktree add <plan> [--branch B] [--clone]   Provision (or reuse) the plan's isolated workspace at its deterministic per-slug path, on the plan's branch (born inside the add); prints a cd hint. No backend call.
+  plan-tool worktree list                  Report every registered plan's workspace: kind (worktree/clone), branch, path, dirty/clean. No backend call.
 
 Setup — opt-in integration wiring (the CLI is standalone; never required).
-  plan-tool install-skill [--user|--copy]  Install the bundled Claude Code / Codex / Cursor skill so an agent can drive plan-tool; symlinks into <root>/skills/plan-tool/ by default (--root .claude|.agents, --user for ~/, --copy to commit); --integration codex defaults to .agents and copies. No claude call.
+  plan-tool install-skill [--user|--copy]  Install the bundled Claude Code / Codex / Cursor skill so an agent can drive plan-tool; symlinks into <root>/skills/plan-tool/ by default (--root .claude|.agents, --user for ~/, --copy to commit); --integration codex defaults to .agents and copies. No backend call.
 
 positional arguments:
   {list,status,init,validate,register,deregister,sweep,withdraw,checkpoint,runs,lessons,roadmap,create,reconcile-plan,reconcile-code,reconcile-plan-walk,verify-all,completeness-audit,data-contract-apply,gate-status,convergence,telemetry,decide,questions,jira,detail,run,suggest-gates,bench,annotate,attach-branch,detach-branch,scope-out,scope-review,split-criteria,worktree,root,split,merge,reconcile,review,reconcile-all,review-all,verify,reconcile-walk,review-walk,install-skill}
@@ -135,15 +135,16 @@ positional arguments:
     reconcile-plan-walk (reconcile-walk, review-walk)
                         walk and apply the findings from a saved reconcile
                         (any kind: reconcile-plan / reconcile-code / detail
-                        --reconcile), no claude call; loads the newest
-                        eligible final save for <name> by default
+                        --reconcile), no fresh audit (applying a finding may
+                        spend a backend call); loads the newest eligible final
+                        save for <name> by default
     verify-all (reconcile-all, review-all, verify)
                         audit every done step (read-only): --mode sweeps a
                         review mode and dumps reports; --rollup prints a per-
                         step pass/warn/fail verdict
     completeness-audit  conceptual audit of a plan: deterministic authoring-
                         gap checks (body sections, detail files, lessons) plus
-                        a claude call judging whether the plan's own concepts
+                        a backend call judging whether the plan's own concepts
                         are correct, complete, and unambiguous (grounded in
                         the per-step detail bundle where present + code at
                         HEAD; a bare plan with no detail yet is audited at the
@@ -202,7 +203,7 @@ positional arguments:
                         synchronize them to the plan
     split-criteria      show the split-criteria legend, or (with a plan) why
                         that plan is shaped the way it is (read-only; no
-                        claude; criteria exit 0)
+                        backend call; criteria exit 0)
     worktree            provision and inspect isolated per-plan workspaces
                         (worktrees / clones)
     root                report the repo root plan-tool discovers from here

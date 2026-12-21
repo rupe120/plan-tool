@@ -71,7 +71,7 @@ def register(subparsers) -> dict[str, Handler]:
         "split-criteria",
         help=(
             "show the split-criteria legend, or (with a plan) why that plan is "
-            "shaped the way it is (read-only; no claude; criteria exit 0)"
+            "shaped the way it is (read-only; no backend call; criteria exit 0)"
         ),
     )
     p.add_argument(

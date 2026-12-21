@@ -11,8 +11,9 @@ verbs are strictly read-only. None changes step *run-state*.
   apply-walk edits the plan/detail to match code. Aliases: ``reconcile``,
   ``review``.
 - ``reconcile-plan-walk`` walks and applies a saved reconcile's findings
-  interactively — no claude call. Kind-agnostic despite the name. Aliases:
-  ``reconcile-walk``, ``review-walk``.
+  interactively — no fresh audit (applying a finding may spend a backend call).
+  Kind-agnostic despite the name. Aliases: ``reconcile-walk``,
+  ``review-walk``.
 - ``verify-all`` audits every done step read-only: ``--mode <m>`` sweeps a
   review mode (one claude call per step) via ``run_all_done_steps``, or
   ``--rollup`` aggregates the reconcile prompt into a per-step pass/warn/fail
@@ -49,6 +50,7 @@ from plan_tool.launcher import (
 from plan_tool.locator import (
     PlanToolContext,
     resolve_plan_for_context,
+    slug_from_filename,
 )
 from plan_tool.fingerprint import compute_code_fingerprint
 from plan_tool.parser import ParseError, ValidationError, parse_plan
@@ -514,9 +516,12 @@ def _render_refresh(outcome, plan_name: str) -> int:
     if not outcome.drifted:
         print(
             f"✓ '{outcome.plan_slug}' is still grounded against the current "
-            f"code — nothing to refresh (no Claude call)."
+            f"code — nothing to refresh (no backend call)."
         )
         return 0
+
+    if outcome.dry_run:
+        return _render_refresh_dry_run(outcome)
 
     n_files = len(outcome.drifted_files)
     n_findings = outcome.findings
@@ -562,6 +567,38 @@ def _render_refresh(outcome, plan_name: str) -> int:
     return 0
 
 
+def _render_refresh_dry_run(outcome) -> int:
+    """Say what a real ``--refresh`` would do; nothing was run or written."""
+    slug = outcome.plan_slug
+    steps = outcome.would_reconcile_steps
+    n_files = len(outcome.drifted_files)
+    files_word = "file" if n_files == 1 else "files"
+    if not outcome.drifted_files:
+        action = (
+            "its declared files: or creates: changed without code drift; a "
+            "refresh would re-stamp the grounding sidecar (no backend call)"
+        )
+    elif not steps:
+        action = (
+            f"{n_files} {files_word} drifted but none maps to a plan step; a "
+            f"refresh would reconcile nothing (no backend call)"
+        )
+    else:
+        names = ", ".join(f"{sid} ({title})" for sid, title in steps)
+        step_word = "step" if len(steps) == 1 else "steps"
+        basis = (
+            "had no grounding baseline, so the whole declared surface "
+            if outcome.needs_grounding
+            else f"{n_files} {files_word} drifted; "
+        )
+        action = (
+            f"{basis}a refresh would reconcile {step_word} {names}, one "
+            f"backend call each"
+        )
+    print(f"Dry run: '{slug}' {action}. Nothing was run, saved, or written.")
+    return 0
+
+
 def _audit_sink(run_logger: Optional[RunLogWriter], phase: str):
     """Bind this audit's claude calls to *phase*, or nothing on a dry run.
 
@@ -600,9 +637,10 @@ def _run_logged_audit(
     the supplied opener when it reaches a blocking interaction. ``--dry-run``
     renders prompts and spends nothing, so it opens no log and the body runs
     with ``None`` — the log exists iff this audit path may spend Claude,
-    matching ``convergence``. ``--refresh`` is a separate early return: it
-    still reconciles on drift under ``--dry-run`` and opens a log only when
-    that spend path fires.
+    matching ``convergence``. ``--refresh`` is a separate early return: under
+    ``--dry-run`` it reports the drift and the steps it would reconcile, and
+    spends and writes nothing; otherwise it opens a log only when its spend
+    path fires.
     """
     if getattr(args, "dry_run", False):
         if preflight is not None:
@@ -618,7 +656,7 @@ def _run_logged_audit(
         if run_logger is None:
             run_logger = RunLogWriter.start(
                 repo_root=ctx.repo_root,
-                slug=args.name,
+                slug=slug_from_filename(plan_path),
                 command=command,
                 argv=list(sys.argv[1:]),
                 plan_path=plan_path,
@@ -694,7 +732,7 @@ def cmd_review(args: argparse.Namespace) -> int:
             if run_logger is None:
                 run_logger = RunLogWriter.start(
                     repo_root=ctx.repo_root,
-                    slug=args.name,
+                    slug=slug_from_filename(path),
                     command="reconcile-plan",
                     argv=list(sys.argv[1:]),
                     plan_path=path,
@@ -709,7 +747,10 @@ def cmd_review(args: argparse.Namespace) -> int:
         err_msg: Optional[str] = None
         try:
             outcome = refresh_plan(
-                path, ctx.repo_root, run_logger_opener=_open_run_log
+                path,
+                ctx.repo_root,
+                run_logger_opener=_open_run_log,
+                dry_run=bool(getattr(args, "dry_run", False)),
             )
             rc = _render_refresh(outcome, args.name)
             return rc
@@ -947,7 +988,8 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
     Intent: let the operator revisit a previously-saved reconcile (of any
     kind — ``reconcile-plan`` / ``reconcile-code`` / ``detail --reconcile``
     / the automatic drift-reconcile; named for its primary producer but
-    kind-agnostic) without re-spending a claude call. Same per-rec
+    kind-agnostic) without re-running the audit (applying a finding may spend
+    claude). Same per-rec
     apply/skip/note/run/quit loop that :func:`cmd_review` and
     :func:`cmd_reconcile_code` run inline; this verb is the standalone apply
     entry point for saved reconcile findings.
@@ -1102,30 +1144,102 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
     # apply; reconcile walks use it for apply-finding on each
     # finding. The handler resolves dispatchability per-rec, so giving
     # it to both kinds is safe.
-    action_fn = None
     state = WalkState()
+    run_logger: Optional[RunLogWriter] = None
+    action_fn = None
     if plan_path is not None:
-        action_fn = _build_review_action_fn(
-            ctx=ctx,
-            plan_path=plan_path,
-            plan_name=args.name,
-            allow_structural_remedy=getattr(args, "apply_structural", False),
-            allow_merge_remedy=getattr(args, "merge_remedy", False),
-            allow_reground_remedy=getattr(args, "reground_remedy", False),
-            reground_rebaseline=getattr(args, "reground_rebaseline", False),
-            saved_plan_fingerprint=saved.plan_fingerprint,
-            allow_structural_verdict=True,
+        built_action = None
+        log_open_failed = False
+
+        def action_fn(rec):
+            # Lazy log + handler on the first apply/run key; a failed open or
+            # build never blocks the apply. See DATA_CONTRACT.md ("Logged standalone
+            # `plan-tool reconcile-plan-walk`").
+            nonlocal run_logger, built_action, log_open_failed
+            if run_logger is None and not log_open_failed:
+                try:
+                    run_logger = RunLogWriter.start(
+                        repo_root=ctx.repo_root,
+                        slug=slug_from_filename(plan_path),
+                        command="reconcile-plan-walk",
+                        argv=list(sys.argv[1:]),
+                        plan_path=plan_path,
+                        flags={
+                            "rewalk": bool(args.rewalk),
+                            "include_info": bool(args.include_info),
+                            "apply_structural": bool(
+                                getattr(args, "apply_structural", False)
+                            ),
+                            "merge_remedy": bool(
+                                getattr(args, "merge_remedy", False)
+                            ),
+                            "reground_remedy": bool(
+                                getattr(args, "reground_remedy", False)
+                            ),
+                            "reground_rebaseline": bool(
+                                getattr(args, "reground_rebaseline", False)
+                            ),
+                        },
+                    )
+                except Exception as exc:  # diagnostics never block an apply
+                    log_open_failed = True
+                    warn(
+                        f"run log unavailable ({type(exc).__name__}); "
+                        f"continuing the walk without one."
+                    )
+            if built_action is None:
+                built_action = _build_review_action_fn(
+                    ctx=ctx,
+                    plan_path=plan_path,
+                    plan_name=args.name,
+                    allow_structural_remedy=getattr(
+                        args, "apply_structural", False
+                    ),
+                    allow_merge_remedy=getattr(args, "merge_remedy", False),
+                    allow_reground_remedy=getattr(args, "reground_remedy", False),
+                    reground_rebaseline=getattr(args, "reground_rebaseline", False),
+                    saved_plan_fingerprint=saved.plan_fingerprint,
+                    allow_structural_verdict=True,
+                    state=state,
+                    run_logger=run_logger,
+                )
+            return built_action(rec)
+
+    rc = 1
+    err_msg: Optional[str] = None
+    try:
+        walk_recommendations(
+            saved,
+            rewalk=args.rewalk,
+            action_fn=action_fn,
             state=state,
+            skip_info=not args.include_info,
+            response_policy=WalkResponsePolicy.FULL,
         )
-    walk_recommendations(
-        saved,
-        rewalk=args.rewalk,
-        action_fn=action_fn,
-        state=state,
-        skip_info=not args.include_info,
-        response_policy=WalkResponsePolicy.FULL,
-    )
-    return 0
+        rc = 0
+        return rc
+    except KeyboardInterrupt:
+        # Preserve POSIX 130; app's dispatcher catches only ``Exception``.
+        rc = 130
+        err_msg = "interrupted"
+        raise SystemExit(130)
+    except SystemExit as exc:
+        # A SystemExit raised inside the walk keeps its real exit code.
+        code = exc.code
+        rc = 0 if code is None else (code if isinstance(code, int) else 1)
+        err_msg = None if rc == 0 else f"exit {rc}"
+        raise
+    except Exception as exc:
+        # Type name only: the run JSONL never carries exception text.
+        err_msg = type(exc).__name__
+        raise
+    finally:
+        if run_logger is not None:
+            run_logger.run_end(
+                outcome=("success" if rc == 0 else "error"),
+                rc=rc,
+                error=err_msg,
+            )
 
 
 def cmd_review_all(args: argparse.Namespace) -> int:
@@ -1470,7 +1584,11 @@ def register(subparsers) -> dict[str, Handler]:
     p_review.add_argument(
         "--dry-run",
         action="store_true",
-        help="render the claude prompt and print it; do not invoke",
+        help=(
+            "render the backend prompt and print it; do not invoke. With "
+            "--refresh, report the drifted files and the steps a refresh "
+            "would reconcile, and write nothing"
+        ),
     )
     p_review.add_argument(
         "--refresh",
@@ -1479,13 +1597,13 @@ def register(subparsers) -> dict[str, Handler]:
         help=(
             "re-ground the plan against the current code instead of running "
             "a full audit. Gates the plan's grounding fingerprint against the "
-            "code with NO claude call; on no drift exits fast (nothing to "
+            "code with NO backend call; on no drift exits fast (nothing to "
             "do). On drift, runs a reconcile scoped to exactly the changed "
             "files and saves the findings for 'reconcile-plan-walk'; it "
             "re-stamps the grounding sidecar ONLY when that reconcile is clean "
             "(pending findings leave the drift gate open until you apply them, "
             "so a re-run never masks the staleness). Contrast a plain audit (always "
-            "spends claude) and 'create --reprocess' (fills placeholder text, "
+            "spends a backend call) and 'create --reprocess' (fills placeholder text, "
             "no code involvement)."
         ),
     )
@@ -1629,11 +1747,11 @@ def register(subparsers) -> dict[str, Handler]:
         dest="lessons",
         help=(
             "capture lessons learned (default: off). When on, after "
-            "the review produces recommendations, a second claude call "
+            "the review produces recommendations, a second backend call "
             "distills new general lessons into "
             "~/.plan-tool/lessons/general.md and project-specific "
             "lessons into <repo_root>/.plan-tool/lessons/project.md. "
-            "Off by default because it costs an extra claude call; "
+            "Off by default because it costs an extra backend call; "
             "pass --lessons to opt in. --no-lessons is the explicit "
             "form of the default."
         ),
@@ -1723,7 +1841,7 @@ def register(subparsers) -> dict[str, Handler]:
         action="store_true",
         help=(
             "with --rollup, check every acceptance-criteria bullet from "
-            "each step's detail file individually (one extra claude call "
+            "each step's detail file individually (one extra backend call "
             "per bullet; opt-in due to cost)"
         ),
     )
@@ -1752,8 +1870,9 @@ def register(subparsers) -> dict[str, Handler]:
         aliases=["reconcile-walk", "review-walk"],
         help=(
             "walk and apply the findings from a saved reconcile (any kind: "
-            "reconcile-plan / reconcile-code / detail --reconcile), no claude "
-            "call; loads the newest eligible final save for <name> by default"
+            "reconcile-plan / reconcile-code / detail --reconcile), no fresh "
+            "audit (applying a finding may spend a backend call); loads the newest "
+            "eligible final save for <name> by default"
         ),
         parents=[yes_parent],
     )

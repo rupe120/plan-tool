@@ -22,16 +22,17 @@ handed off. For a small edit, skip it and just make the change.
 
 With the [skill installed](#install-the-skill), start with one sentence.
 
-> use the plan tool skill to create a website scraper cli
-
-In a real run, the scope settles on Python, one URL, CSS selectors and JSON.
-The plan breaks the work into testable steps (condensed):
-
-```text
-1. Package and CSS text extraction
-2. HTTP fetching with timeout and redirect limits
-3. Installed CLI, JSON output and end-to-end tests
 ```
+use the plan tool skill to create a website scraper cli
+```
+
+An [example run](https://github.com/rupe120/plan-tool-scraper-example) settled
+the scope on Python, one URL, CSS selectors and JSON. Its plan broke the work
+into testable steps (condensed):
+
+> 1. Package and CSS text extraction
+> 2. HTTP fetching with timeout and redirect limits
+> 3. Installed CLI, JSON output and end-to-end tests
 
 Before approving implementation, check that the plan covers the one-URL
 scope, defines how CSS selectors should behave, and calls for end-to-end CLI
@@ -44,12 +45,25 @@ After implementation, code review catches an error the initial tests miss.
 p::before produces a traceback instead of the expected exit code 2.
 ```
 
-The assistant fixes it and adds regression tests. The final suite passes
-**98 tests**, followed by two clean code reviews. You get the plan, step details,
-audit reports and tested code in Git.
-[Explore the complete scraper example](https://github.com/rupe120/plan-tool-scraper-example).
+The assistant fixed it and added regression tests. The final suite passed
+**98 tests**, followed by two clean code reviews. The example repository holds
+the plan, step details, audit reports and tested code.
 
-[Install the skill](#install-the-skill) · [Follow a worked plan](#follow-a-worked-plan)
+[Install the skill](#install-the-skill) · [Update an existing project](#update-an-existing-project) · [Follow a worked plan](#follow-a-worked-plan)
+
+## Update an existing project
+
+In a repository that already has code, name the change and what to leave alone.
+The assistant inspects the repo first, so the plan cites real files and tests.
+
+```
+use the plan tool skill to add optional due dates and `todo list --overdue`
+to this task-list CLI. Leave reminders and changes to ordering out of scope.
+```
+
+The [worked plan below](#follow-a-worked-plan) shows this change taken through
+seed, plan and detail review: a verified seed, a three-step plan, and an audit
+that catches whether a task due today counts as overdue before any code changes.
 
 <a id="use-with-your-assistant"></a>
 <a id="install"></a>
@@ -86,16 +100,18 @@ Reload your assistant and open the Git repository you want to work on.
 
 ## Follow a worked plan
 
-In the worked example, a task-list CLI needs optional due dates and a way to
-list overdue tasks. This request asks the assistant to pause at each review
-checkpoint.
+This worked plan continues [Update an existing project](#update-an-existing-project):
+a task-list CLI needs optional due dates and a way to list overdue tasks. The
+request below asks the assistant to pause at each review checkpoint.
 
-> Use the plan-tool skill to plan optional due dates and `todo list --overdue`.
-> Leave reminders and changes to ordering outside the scope. Inspect the repo
-> and show me a seed with verified references, then the plan and bare audit,
-> then the details and grounded audit. Link the artifacts, summarize changes,
-> and wait for my approval at each checkpoint. Bring scope or design questions
-> back to me and stop after detail review, before implementation or export.
+```
+Use the plan-tool skill to plan optional due dates and `todo list --overdue`.
+Leave reminders and changes to ordering outside the scope. Inspect the repo
+and show me a seed with verified references, then the plan and bare audit,
+then the details and grounded audit. Link the artifacts, summarize changes,
+and wait for my approval at each checkpoint. Bring scope or design questions
+back to me and stop after detail review, before implementation or export.
+```
 
 If you choose to set up a [project profile](integrations/shared/DIRECTIVES.md#setting-up-a-repository-the-project-profile),
 give the assistant your project intent and confirm the exact text before it saves it.

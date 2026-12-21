@@ -2830,10 +2830,13 @@ class TestRegroundApplyStructuralFlag:
 
         def spy_build(**kwargs):
             build_calls.append(kwargs)
-            return real_build(**kwargs)
+            real_build(**kwargs)  # construction must still succeed
+            return lambda rec: "stub"
 
         def spy_walk(saved, **kwargs):
             walk_calls.append(kwargs)
+            # The walk's handler is built lazily on the first dispatch.
+            kwargs["action_fn"](saved.recommendations[0])
             return SimpleNamespace(answered=0, quit_early=False)
 
         monkeypatch.setattr(review_cmd, "_build_review_action_fn", spy_build)
@@ -3103,3 +3106,109 @@ class TestApplyFindingDetailFormatPreflight:
             action(rec)
 
         assert detail_path.read_bytes() == original_detail_bytes
+
+
+class TestDetailDispatchRunLoggerForwarding:
+    def test_detail_dispatch_forwards_the_walks_run_logger_to_generate_detail(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The walk's run log reaches ``generate_detail`` too, so a ``detail``
+        dispatch ``parse`` receipt lands in the walk's JSONL. DATA_CONTRACT.md
+        and OPERATIONS.md name that route; narrowing it needs those edited."""
+        from plan_tool import detail
+
+        sentinel = object()
+        captured: dict = {}
+
+        def fake_generate(*_a, **kwargs):
+            captured["run_logger"] = kwargs.get("run_logger")
+            return []
+
+        monkeypatch.setattr(detail, "generate_detail", fake_generate)
+        ctx = PlanToolContext(repo_root=tmp_path, plans_dir=None, entries=[])
+        action = _build_review_action_fn(
+            ctx=ctx,
+            plan_path=tmp_path / "demo.md",
+            plan_name="demo",
+            state=WalkState(),
+            run_logger=sentinel,
+        )
+        rec = Recommendation(
+            id="d-1", source="detail-reconcile", severity="high", step_id=3,
+            title="t", body="b",
+            suggested_action="plan-tool detail demo --step 3",
+        )
+        action(rec)
+        assert captured["run_logger"] is sentinel
+
+
+class TestDetailReconcileRunLoggerForwarding:
+    def test_build_review_action_fn_forwards_run_logger_to_run_step_on_detail_reconcile(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Fresh detail-reconcile dispatch must pass the walk's ``run_logger`` through."""
+        import sys
+
+        import plan_tool.launcher as launcher_module
+        from plan_tool.launcher import RunResult
+        from plan_tool.run_log import RunLogWriter
+
+        (tmp_path / ".git").mkdir()
+        plan_path = tmp_path / "demo.md"
+        plan_path.write_text(
+            "---\n"
+            "title: Demo\n"
+            "status: planning\n"
+            "priority: low\n"
+            "steps:\n"
+            "  - id: 1\n"
+            "    title: Only step\n"
+            "---\n"
+            "# Demo\n",
+            encoding="utf-8",
+        )
+        writer = RunLogWriter.start(
+            repo_root=tmp_path,
+            slug="demo",
+            command="reconcile-plan-walk",
+            argv=["reconcile-plan-walk", "demo"],
+            plan_path=plan_path,
+        )
+        captured: dict = {}
+
+        def fake_run_step(_plan_path, **kwargs):
+            captured["run_logger"] = kwargs.get("run_logger")
+            return RunResult(
+                step_id=1,
+                exit_code=0,
+                advanced_to=None,
+                done=False,
+                stdout="## Findings\n\n_(none)_\n",
+                step_title="Only step",
+            )
+
+        monkeypatch.setattr(launcher_module, "run_step", fake_run_step)
+        monkeypatch.setattr("builtins.input", lambda _prompt: "n")
+        monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+
+        ctx = PlanToolContext(repo_root=tmp_path, plans_dir=None, entries=[])
+        action = _build_review_action_fn(
+            ctx=ctx,
+            plan_path=plan_path,
+            plan_name="demo",
+            state=WalkState(),
+            run_logger=writer,
+        )
+        rec = Recommendation(
+            id="step1-heuristic",
+            source="heuristic",
+            severity="info",
+            step_id=1,
+            title="t",
+            body="b",
+            suggested_action=(
+                "run `plan-tool detail demo --reconcile --step 1` to confirm"
+            ),
+        )
+        action(rec)
+        assert captured["run_logger"] is writer

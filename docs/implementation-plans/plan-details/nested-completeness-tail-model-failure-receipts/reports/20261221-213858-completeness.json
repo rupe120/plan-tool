@@ -1,0 +1,162 @@
+{
+  "version": 4,
+  "plan_slug": "nested-completeness-tail-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-nested-completeness-tail-model-failure-receipts.md",
+  "created_at": "2026-12-21T21:38:58Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "3dd35cbe7243d563327ca070d4a7e13dda647b530de3878a944699afdb1a3c4e",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "b9c81b3173738f5176a9df86cd67eaf4e1085cdc299e3da0846d5e851a1e5286",
+    "DATA_CONTRACT.md": "1d2a67b590241084456012b559b39fdc4e932d651af09db84cade2d7f36bf33c",
+    "RUNBOOK.md": "b632dbfc41db44b1b15133c834186007560d8076e956e719ff862be076e97dc0",
+    "docs/OPERATIONS.md": "a3ff281e839d2e1b7a0f21085d75548685173f688fb9a8ff07390cc7a5eef89b",
+    "plan_tool/cli/authoring.py": "566242bd46af9e962497de8d7fc1740ab4c95ba1b5adaf2b103f2147b88355e0",
+    "plan_tool/cli/completeness_cmd.py": "c7db80f656a60ca0a9110e6d49a1fef0f359e2c9f0419315f34d73868efe7ff8",
+    "plan_tool/cli/completeness_phases.py": "13d132ea5b6aa05e98d1ff4229afc17298ade448d3da61146a10b36e5172b39f",
+    "tests/cli/test_authoring_cmds.py": "896ea8766e245f291dd2ce3f130d39dfcab09f82df1066f3810bc15a9c0f83c9",
+    "tests/cli/test_completeness_cmd.py": "f81355943c6be9b5ad5139eb863adc883e26da9cafc047a198c8fa25ca9c2821"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/01-pass-open-parent-runlogwriter-cmd.md": "d063cae914276d4d15dc9f0ba9b323a27ca449cc06fd25edd3a8916740c765f1",
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md": "e94c850e5d5840dd0e589222056ae46fcc6920f65523575f936e89108f15210d",
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md": "9a6d8329f2c2eb186f893b8a6f741866b90ca639b8d3997b6f728df939a9fcab",
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md": "6f52cfba15826f724392eebd567ec1bb0ad17e90e6d664bc596abc46c7770a8f"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Nested Completeness Tail Model Failure Receipts\n\n`nested-completeness-tail-model-failure-receipts` \u00b7 generated 2026-12-21T21:38:57Z \u00b7 mode: iterate \u00b7 round 2 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `3dd35cbe7243d563327ca070d4a7e13dda647b530de3878a944699afdb1a3c4e`\n- **Detail bundle digest:** `7d2404477e1aa4642eb008a6ab523d92567a617e4f5ecba8c23047d6f93b3c78`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 4 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.33\n- **Satellite ratio:** 0.25\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk nested-completeness-tail-model-failure-receipts  # optional interactive review of the saved findings\n\n- MEDIUM `[borrowed-run-log-lifecycle]` [confidence: limited]: Step 1 requires a write-only borrowed parent logger and says `cmd_completeness` must not call `run_end` on it or treat it as completeness-owned, but at HEAD `plan_tool/cli/completeness_cmd.py:cmd_completeness` treats any non-`None` `_iter_run_logger` as owned: its `finally` always calls `_iter_run_logger.run_end(...)`, and its `KeyboardInterrupt` handler records exit 130 instead of re-raising when `_iter_run_logger` is set. The plan never states that a suppressed nested tail must leave `_iter_run_logger` unset and pass the parent writer only via the existing `run_logger` kwargs to `finalize_completeness_run` and `_run_iterate_convergence_loop` (and step 2\u2019s `_sample_conceptual_audit`), so \u201cpass the parent logger into `cmd_completeness`\u201d can be read as assigning it to `_iter_run_logger` and still match step 1 prose while violating acceptance bullet 2 (one parent `run_end` after the tail) and step 3\u2019s nested-interrupt expectation. Sites: step 1 description, Architecture \u201cReuse the parent logger\u201d, Risks \u201cThe nested tail closes the parent log early\u201d, acceptance criteria 2, Testing bullets on `run_end` and nested `KeyboardInterrupt`, `cmd_completeness` `except KeyboardInterrupt` / `finally`.\n  - Fix: State in step 1 and Architecture that suppressed nested tails keep `_iter_run_logger` `None`, forward the parent `RunLogWriter` only through the downstream `run_logger` parameters, and preserve today\u2019s re-raise interrupt path whenever completeness does not own the log.\n- MEDIUM `[parent-run-logger-carrier]` [confidence: limited]: Step 1 requires `cmd_detail`, `cmd_split`, and `cmd_merge` to pass their open `RunLogWriter` through `_structural_authoring_tail` and `_run_completeness_tail` into `cmd_completeness` (read there with `getattr`), but each parent keeps that writer as a local (`run_logger = RunLogWriter.start(...)` in those handlers), while `_run_completeness_tail` builds `completeness_args = argparse.Namespace(**vars(args))` and never receives a logger argument today; `cmd_detail` calls `_run_completeness_tail` directly, but `cmd_split` and `cmd_merge` reach it only via `_structural_authoring_tail`, and the seed\u2019s allowed reorganization permits only `_run_completeness_tail` to accept a parent `run_logger`, not `_structural_authoring_tail`. The plan does not name the carrier (for example a single private `args` field copied by `vars(args)`, or a `_run_completeness_tail(..., run_logger=)` parameter that `cmd_split`/`cmd_merge` must satisfy without changing the structural wrapper\u2019s signature), so split/merge can ship with no parent logger on the nested tail while default `detail` works. Sites: step 1 description, Architecture \u201cReuse the parent logger\u201d, seed allowed reorganization, `plan_tool/cli/authoring.py:_run_completeness_tail`, `cmd_detail` / `cmd_split` / `cmd_merge`, `_structural_authoring_tail`.\n  - Fix: Name one allowed parent\u2192tail handoff surface (private `args` field or `_run_completeness_tail` parameter), document how `cmd_split` and `cmd_merge` set it before the structural wrapper, and how `cmd_completeness` reads it alongside `_suppress_run_log`.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[nested-drift-receipt-documentation]` [confidence: limited]: The seed allowed behavior and Architecture commit that attaching the parent logger lets nested iterate tails emit existing drift `detail-reconcile` receipts on the parent JSONL:\n\n  ```\n  - A nested iterate tail may also emit the already-shipped drift\n    `detail-reconcile` receipts onto that same parent log.\n  ```\n\n  (seed allowed behavior changes)\n\n  ```\n  Drift `detail-reconcile` receipts already emit from\n  `run_step` when a complete logger is present; attaching the parent\n  logger is enough for those receipts to appear.\n  ```\n\n  (Architecture \u201cNested iterate tails keep their shipped producers\u201d)\n\n  At HEAD, `DATA_CONTRACT.md` still says nested tails with a suppressed run log emit no drift reconcile receipts. Step 4 only requires updating operator docs for nested-tail `plan_audit` receipts, not this drift paragraph, so shipping leaves `DATA_CONTRACT.md` (and any mirrored `docs/OPERATIONS.md` / `RUNBOOK.md` drift producer text) contradicting the new behavior on parent `split`/`merge`/`detail --detail-only` logs. Sites: seed allowed behavior changes, Architecture \u201cNested iterate tails keep their shipped producers\u201d, step 4 description, acceptance criteria bullet 4 (`DATA_CONTRACT.md` nested-tail `plan_audit` only), `DATA_CONTRACT.md` completeness drift producer paragraph on nested suppressed tails.\n  - Fix: Extend step 4 and acceptance criteria so `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, and `RUNBOOK.md` describe drift `detail-reconcile` receipts on parent command JSONLs for nested iterate tails, in line with the seed allowance and current standalone `--iterate` wording.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-caca4275]` [confidence: limited]: The plan's `## Acceptance criteria` names `apply_finding`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-1d696ba4]` [confidence: limited]: The plan's `## Acceptance criteria` names `plan_audit`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-5b894c9a]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_end`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85); the non-blocking completeness gaps stay informational until a complete detail bundle exists.\n- 1 conceptual gap(s) are listed in the report as advisory (outside the blocking set); completeness gaps stay informational until a complete detail bundle exists.\n- `plan-tool completeness-audit nested-completeness-tail-model-failure-receipts --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Nested Completeness Tail Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `3dd35cbe7243d563327ca070d4a7e13dda647b530de3878a944699afdb1a3c4e`\n- **Detail bundle digest:** `7d2404477e1aa4642eb008a6ab523d92567a617e4f5ecba8c23047d6f93b3c78`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 4 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[nested-drift-receipt-documentation]` [confidence: limited]: The seed allowed behavior and Architecture commit that attaching the parent logger lets nested iterate tails emit existing drift `detail-reconcile` receipts on the parent JSONL:\n\n  ```\n  - A nested iterate tail may also emit the already-shipped drift\n    `detail-reconcile` receipts onto that same parent log.\n  ```\n\n  (seed allowed behavior changes)\n\n  ```\n  Drift `detail-reconcile` receipts already emit from\n  `run_step` when a complete logger is present; attaching the parent\n  logger is enough for those receipts to appear.\n  ```\n\n  (Architecture \u201cNested iterate tails keep their shipped producers\u201d)\n\n  At HEAD, `DATA_CONTRACT.md` still says nested tails with a suppressed run log emit no drift reconcile receipts. Step 4 only requires updating operator docs for nested-tail `plan_audit` receipts, not this drift paragraph, so shipping leaves `DATA_CONTRACT.md` (and any mirrored `docs/OPERATIONS.md` / `RUNBOOK.md` drift producer text) contradicting the new behavior on parent `split`/`merge`/`detail --detail-only` logs. Sites: seed allowed behavior changes, Architecture \u201cNested iterate tails keep their shipped producers\u201d, step 4 description, acceptance criteria bullet 4 (`DATA_CONTRACT.md` nested-tail `plan_audit` only), `DATA_CONTRACT.md` completeness drift producer paragraph on nested suppressed tails.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `apply_finding`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `plan_audit`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_end`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- Close the 2 conceptual-correctness gap(s) above through a session-directed edit to the plan body (the non-blocking completeness gaps stay informational until a detail bundle exists).\n- `plan-tool completeness-audit nested-completeness-tail-model-failure-receipts --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-0949f230",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1 requires a write-only borrowed parent logger and says `cmd_completeness` must not call `run_end` on it or treat i",
+      "body": "Step 1 requires a write-only borrowed parent logger and says `cmd_completeness` must not call `run_end` on it or treat it as completeness-owned, but at HEAD `plan_tool/cli/completeness_cmd.py:cmd_completeness` treats any non-`None` `_iter_run_logger` as owned: its `finally` always calls `_iter_run_logger.run_end(...)`, and its `KeyboardInterrupt` handler records exit 130 instead of re-raising when `_iter_run_logger` is set. The plan never states that a suppressed nested tail must leave `_iter_run_logger` unset and pass the parent writer only via the existing `run_logger` kwargs to `finalize_completeness_run` and `_run_iterate_convergence_loop` (and step 2\u2019s `_sample_conceptual_audit`), so \u201cpass the parent logger into `cmd_completeness`\u201d can be read as assigning it to `_iter_run_logger` and still match step 1 prose while violating acceptance bullet 2 (one parent `run_end` after the tail) and step 3\u2019s nested-interrupt expectation. Sites: step 1 description, Architecture \u201cReuse the parent logger\u201d, Risks \u201cThe nested tail closes the parent log early\u201d, acceptance criteria 2, Testing bullets on `run_end` and nested `KeyboardInterrupt`, `cmd_completeness` `except KeyboardInterrupt` / `finally`.",
+      "suggested_action": "State in step 1 and Architecture that suppressed nested tails keep `_iter_run_logger` `None`, forward the parent `RunLogWriter` only through the downstream `run_logger` parameters, and preserve today\u2019s re-raise interrupt path whenever completeness does not own the log.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "borrowed-run-log-lifecycle",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-8b0a25bb",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1 requires `cmd_detail`, `cmd_split`, and `cmd_merge` to pass their open `RunLogWriter` through `_structural_author",
+      "body": "Step 1 requires `cmd_detail`, `cmd_split`, and `cmd_merge` to pass their open `RunLogWriter` through `_structural_authoring_tail` and `_run_completeness_tail` into `cmd_completeness` (read there with `getattr`), but each parent keeps that writer as a local (`run_logger = RunLogWriter.start(...)` in those handlers), while `_run_completeness_tail` builds `completeness_args = argparse.Namespace(**vars(args))` and never receives a logger argument today; `cmd_detail` calls `_run_completeness_tail` directly, but `cmd_split` and `cmd_merge` reach it only via `_structural_authoring_tail`, and the seed\u2019s allowed reorganization permits only `_run_completeness_tail` to accept a parent `run_logger`, not `_structural_authoring_tail`. The plan does not name the carrier (for example a single private `args` field copied by `vars(args)`, or a `_run_completeness_tail(..., run_logger=)` parameter that `cmd_split`/`cmd_merge` must satisfy without changing the structural wrapper\u2019s signature), so split/merge can ship with no parent logger on the nested tail while default `detail` works. Sites: step 1 description, Architecture \u201cReuse the parent logger\u201d, seed allowed reorganization, `plan_tool/cli/authoring.py:_run_completeness_tail`, `cmd_detail` / `cmd_split` / `cmd_merge`, `_structural_authoring_tail`.",
+      "suggested_action": "Name one allowed parent\u2192tail handoff surface (private `args` field or `_run_completeness_tail` parameter), document how `cmd_split` and `cmd_merge` set it before the structural wrapper, and how `cmd_completeness` reads it alongside `_suppress_run_log`.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "parent-run-logger-carrier",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-3ac863c9",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The seed allowed behavior and Architecture commit that attaching the parent logger lets nested iterate tails emit existi",
+      "body": "The seed allowed behavior and Architecture commit that attaching the parent logger lets nested iterate tails emit existing drift `detail-reconcile` receipts on the parent JSONL:\n\n```\n- A nested iterate tail may also emit the already-shipped drift\n  `detail-reconcile` receipts onto that same parent log.\n```\n\n(seed allowed behavior changes)\n\n```\nDrift `detail-reconcile` receipts already emit from\n`run_step` when a complete logger is present; attaching the parent\nlogger is enough for those receipts to appear.\n```\n\n(Architecture \u201cNested iterate tails keep their shipped producers\u201d)\n\nAt HEAD, `DATA_CONTRACT.md` still says nested tails with a suppressed run log emit no drift reconcile receipts. Step 4 only requires updating operator docs for nested-tail `plan_audit` receipts, not this drift paragraph, so shipping leaves `DATA_CONTRACT.md` (and any mirrored `docs/OPERATIONS.md` / `RUNBOOK.md` drift producer text) contradicting the new behavior on parent `split`/`merge`/`detail --detail-only` logs. Sites: seed allowed behavior changes, Architecture \u201cNested iterate tails keep their shipped producers\u201d, step 4 description, acceptance criteria bullet 4 (`DATA_CONTRACT.md` nested-tail `plan_audit` only), `DATA_CONTRACT.md` completeness drift producer paragraph on nested suppressed tails.",
+      "suggested_action": "Extend step 4 and acceptance criteria so `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, and `RUNBOOK.md` describe drift `detail-reconcile` receipts on parent command JSONLs for nested iterate tails, in line with the seed allowance and current standalone `--iterate` wording.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "nested-drift-receipt-documentation",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "3dd35cbe7243d563327ca070d4a7e13dda647b530de3878a944699afdb1a3c4e",
+      "detail_bundle_digest": "7d2404477e1aa4642eb008a6ab523d92567a617e4f5ecba8c23047d6f93b3c78",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/01-pass-open-parent-runlogwriter-cmd.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "3b5901b7c003e6d67c5d11e99432e926b5faf1d967298156b818ee96dcdc0ac9",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 4,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.3333333333333333,
+    "satellite_ratio": 0.25,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}

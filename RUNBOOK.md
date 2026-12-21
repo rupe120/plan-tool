@@ -270,7 +270,7 @@ land on the plan / detail files; the codebase is read-only here.
 | `data-contract-apply` | Mutating | Apply saved `DATA_CONTRACT.md` documentation drift payloads from the last completeness audit. |
 | `reconcile-plan` | Mutating | Plan-wide drift: edit the PLAN to match the code (aliases `reconcile`, `review`). Reach for it mainly on **older plans the code has drifted under**, or as a code-fit supplement to `completeness-audit`. |
 | `detail --reconcile` | Mutating | Per-step: edit a step's detail to match the code (`--all` sweeps not-yet-done steps). |
-| `reconcile-plan-walk` | Mutating | Apply a saved reconcile's findings interactively, no claude call. |
+| `reconcile-plan-walk` | Mutating | Replay a saved reconcile's findings interactively — no fresh audit; applying a finding spends Claude (`apply-finding`, or follow-on `detail-reconcile`/`detail` for those action shapes). A TTY walk also writes a run log on its first apply. |
 
 **Code audit (4)** — does the code hold up against the plan / intent? Any
 edits land on the code; the plan is read-only here.
@@ -2109,14 +2109,14 @@ Per-phase delta table:
 
 ### 4. Cross-check against the parse-failure archive
 
-A spike in `claude_call_end.duration_ms` under the `per_step_body`
+A spike in `claude_call_end.duration_ms` under the `detail-step-NN`
 phase that includes more than one `claude_call_start` (attempt index
 ≥ 2) means the parse-retry loop fired. The `parse_failure` event
 carries a relative path under `.plan-tool/parse-failures/`:
 
 ```bash
 plan-tool runs show my-plan/<run_id> | grep parse_failure
-# parse_failure phase=per_step_body attempt=1 failure_path=.plan-tool/parse-failures/my-plan/04-attempt1-2026-05-14T12-34-56.txt
+# parse_failure phase=detail-step-04 attempt=1 failure_path=.plan-tool/parse-failures/my-plan/04-attempt1-2026-05-14T12-34-56.txt
 
 cat .plan-tool/parse-failures/my-plan/04-attempt1-2026-05-14T12-34-56.txt
 ```
@@ -2148,9 +2148,10 @@ when auto-reconcile runs: `phase` `claude_call`, `attempt` `1`, reasons `invoke`
 `invoker-raised`, or `malformed-findings`, sidecars under
 `.plan-tool/parse-failures/_run/<run-log-slug>/` when disposition is `written`.
 No drift receipt on `--allow-drift`, `--no-auto-reconcile-on-drift`, a nested
-completeness tail with a suppressed run log, an empty auto-reconcile bucket, or
-when no iterate logger is attached or the logger lacks `repo_root`, `slug`, or
-`run_id`.
+completeness tail with a suppressed run log, an empty auto-reconcile bucket, a
+post-apply drift you merge and continue past at the collision prompt (the loop
+neither halts nor reconciles), or when no iterate logger is attached or the
+logger lacks `repo_root`, `slug`, or `run_id`.
 
 A failed or unusable step-scoped reconcile call (`run_step` in
 `detail-reconcile` or `run-reconcile` mode) also emits a `model_failure_receipt`, with no
@@ -2181,8 +2182,9 @@ code drift triggers scoped `detail-reconcile` and the CLI opened a run logger on
 the spend path, failures use the same step-scoped receipt shape (`phase`
 `claude_call`, reasons `invoke`, `invoker-raised`, and `malformed-findings`,
 sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`, JSONL under
-`.plan-tool/runs/<plan-slug>/`). No drift, footprint-only restamp, or a
-zero-spend reconcile tail leaves no JSONL on `--refresh`.
+`.plan-tool/runs/<plan-slug>/`). No drift, footprint-only restamp, `--dry-run`,
+or a zero-spend reconcile tail leaves no JSONL on `--refresh`. `--refresh
+--dry-run` reports the drift and the steps it would reconcile and writes nothing.
 
 `plan-tool verify-all` (`reconcile-all`/`review-all`/`verify` aliases) emits a
 `model_failure_receipt` for each rejecting per-step call on logged `--mode`
@@ -2300,8 +2302,8 @@ distinguishing axis is *when (and whether) a Claude call fires*:
 | Verb | What it does | Claude call? |
 |------|--------------|--------------|
 | `reconcile-plan <name>` | Plan-vs-code audit that mutates the plan to match drifted code. | **Every run** (one call). |
-| `reconcile-plan-walk <name>` | Replay a *saved* reconcile's findings interactively — runs no audit. | **None** (replays disk). |
-| `reconcile-plan <name> --refresh` | Cheap fingerprint gate: reconcile **only** the drifted files, skip Claude on no drift. | **Only if code drifted.** |
+| `reconcile-plan-walk <name>` | Replay a *saved* reconcile's findings interactively — runs no audit. | **No audit** (replays saved findings); **On apply**, Claude runs (`apply-finding`, or follow-on `detail-reconcile`/`detail`); a TTY walk logs the run from its first apply. |
+| `reconcile-plan <name> --refresh` | Cheap fingerprint gate: reconcile **only** the drifted files, skip Claude on no drift. | **Only if code drifted** (never under `--dry-run`). |
 | `create <name> --reprocess` | Fill `_(TODO)_` placeholders from an archived predecessor — nothing to do with code. | **None** (deterministic merge). |
 
 One-line discriminator: **reconcile-plan = audit now; reconcile-plan-walk
@@ -2505,8 +2507,9 @@ Two outcomes:
   log**, and rewritten nothing.
 - **Drift** — a watched file changed. The command runs a reconcile
   **scoped to exactly the changed file(s)**, saves the findings for
-  `reconcile-plan-walk`, and re-stamps the grounding baseline. Apply the
-  saved findings with `plan-tool reconcile-plan-walk <name>`. When reconcile
+  `reconcile-plan-walk`, and re-stamps the grounding baseline only when the
+  reconcile leaves no findings (otherwise the gate stays dirty until a walk
+  applies them). Apply the saved findings with `plan-tool reconcile-plan-walk <name>`. When reconcile
   spends on `detail-reconcile`, a run log may appear under
   `.plan-tool/runs/<slug>/`; grep it for `model_failure_receipt` like other
   logged reconcile commands if a call fails or returns unusable findings.

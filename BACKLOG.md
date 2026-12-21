@@ -286,7 +286,7 @@ lens exists to produce; keep it in sync as entries land or are added):
   audit mode — complements the stochastic sampler), **#175** (jira-readiness
   deterministic checks in `jira --lint` / `validate` — HEAD-anchor
   verification and frontmatter↔detail footprint coherence, no model call), and the run-log coverage
-  arc **#176** / **#177** (three verbs spend Claude with no log at all;
+  arc **#176** / **#177** (the remaining verb in #176, `jira`, spends Claude with no log;
   `create`'s slug call precedes its own log; an unsinked call now warns once
   per process naming its call site, so the remaining gaps announce themselves),
   **#295** (give `Recommendation` a confidence signal distinct from severity,
@@ -351,9 +351,8 @@ priority*; the mission decides.
    `BUG`. Five `plan` + `ready` `BUG` entries sit ahead of feature work: four
    about `create` publication locking form one arc under one decision (refuse
    and report, 2026-12-09) and want one plan; the shared model-failure receipt
-   entry carries its own remaining-slice list, current through step-scoped
-   reconcile (2026-12-03). The JSON-stdout collision prompt is
-   `decision-needed`. Iteration part 04 shipped 2026-12-07 and did not remove
+   entry carries its own shipped-slice and remaining-slice list. The
+   JSON-stdout collision prompt is `decision-needed`. Iteration part 04 shipped 2026-12-07 and did not remove
    `handle_drift_collision`. `review.fenced_spans` is `decision-needed`. The
    stop-only-plans entry is `evidence-gated`. #552 is `evidence-gated`.
 2. **#102 is promoted (IPPT-11, 2026-09-27) and remains independent of the
@@ -1250,11 +1249,13 @@ working straight down the tiers.
 **#332 — Install the run-log sink for developer-doc research in `create`**
 
 - **Labels:** Route `plan` · Readiness `ready` · Tier `experienced` · Principle `deterministic-non-determinism`
-- **What:** the developer-doc research call (`propose_references`) runs with no
-  run-log sink, so its usage, cost and failure evidence are lost and the call
-  warns that nothing saved them. Install the run-log sink for it, so the
-  existing `claude_call_*` and `parse_failure` events land in the create run
-  record.
+- **What:** the developer-doc research call (`propose_references`) installs its
+  run-log sink only where a run logger exists (`create.py:propose_references_from_claude`,
+  both send paths, pinned in `LOGGED_SITES`; a CLI `create` run opens one). With
+  no run logger the call's usage, cost and failure evidence are lost and it
+  warns that nothing saved them. Make the guarantee unconditional, so the
+  existing `claude_call_*` and `parse_failure` events always land in the create
+  run record.
 - **Scope contract:**
   - **Outcome:** a create run that reaches `propose_references` always has an
     active compatible run-log sink for the Claude invocation, and an
@@ -1287,7 +1288,7 @@ working straight down the tiers.
     artifact separately.
 - **Dependencies:** related to the developer-doc research parse-failure bug in
   `BUG_BACKLOG.md`; neither item blocks the other.
-- **Cross-reference:** `create`'s `propose_references` already emits `model_failure_receipt` where a run logger exists (shipped 2026-12-01, `BUG_BACKLOG.md` receipts entry); this entry still owns installing the sink so one always exists.
+- **Cross-reference:** `create`'s `propose_references` already emits `model_failure_receipt` where a run logger exists (shipped 2026-12-01, `BUG_BACKLOG.md` receipts entry); this entry owns the case where no run logger exists, and the verification below.
 - **Approach:** `plan-tool` — a narrow observability change across create and
   shell/run-log integration, with contract tests.
 - **Quality:** `failure-evidence` — makes a non-happy-path model call
@@ -3171,6 +3172,163 @@ working straight down the tiers.
 - **Stop / defer:** a Bedrock backend for non-Claude models is a separate entry.
 - **Status:** not started. `2-project-model-selection` leaves command-specific backends out of scope.
 
+**#557 — The audit does not check that an identifier a plan presents as existing resolves at HEAD**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` (replay below) · Tier `experienced` · Principle
+  `keep-the-plan-true-to-code`
+- **Binary observable:** the named `path:symbol` anchor does, or does not, resolve at the plan's base commit.
+- **What:** a plan or detail file that names `path:symbol`, or a backticked function, class or constant, as
+  something that already exists is not checked against the repository. The model auditor is asked to Read and Grep
+  for it and usually does; a weaker auditor can miss an invented name, and the check costs a model call every time.
+  Resolve each such reference deterministically and report an unresolved one as a finding.
+- **Why:** `plan_tool/annotate.py` already resolves model citations against the tree (`_code_ref_resolves`, with an
+  AST walk for symbols) and demotes unresolved ones. The completeness audit has no equivalent for the plan's own
+  text.
+- **Effort:** medium; a resolver shared with `annotate.py`, a way to tell "exists" from "will be created" (the step's
+  `creates:` and declared new symbols), and a finding kind.
+- **Scope contract:**
+  - **Outcome:** every `path:symbol` anchor and backticked Python identifier in a plan or detail file that is not
+    declared new by any step, and does not resolve at HEAD, appears in the audit report as a deterministic finding.
+  - **In scope:** `plan_tool/annotate.py` (extract the resolver), the deterministic-check layer that builds the
+    completeness report, the finding kind and its report line, focused tests.
+  - **Out of scope / Non-goals:** non-Python symbols (paths only for other languages); judging whether the name is
+    the right one; changing blocking predicates beyond adding this finding kind; checking identifiers in prose that
+    does not mark them as code.
+  - **Allowed behavior changes:** a new deterministic finding kind in the report. Nothing else.
+  - **Allowed reorganization:** moving the resolver out of `annotate.py` into a shared module.
+- **Dependencies:** none.
+- **Risks / fallout:** false positives on a name the plan creates in prose rather than in `creates:`. Restrict the
+  first version to `path:symbol` anchors, which `_CODE_REF_RE`-style syntax already marks as code, and leave bare
+  backticked words out until the replay shows they are safe.
+- **Evidence gate:** replay the check over this repository's finished plans at their creation commits; read every
+  firing. Ship only if firings are overwhelmingly real. A high false-positive rate kills the entry.
+- **Verification:** a plan with an invented `module:name` anchor yields the finding with no model call, whichever
+  model audits; a name a step creates does not; the replay result is recorded in the entry before it ships.
+- **Stop / defer:** a name the plan describes but does not anchor, and symbols in non-Python files, go to separate
+  entries.
+- **Evidence:** a benchmark pilot injected one flaw per type into a finished plan at its base commit and ran one bare `completeness-audit --no-iterate` per variant, 2 plans × 5 flaw types, once per auditor: Sonnet 4.6 found 10 of 10, Ergo 1.0 found 9 of 10 (it missed a step that imports a file a later step creates). Earlier runs: Sonnet missed a dropped test file twice and Qwen missed an invented identifier once. Recall is high but not uniform across models, which is the case for checks that do not depend on the model. Raw data: `reports/data/2026-12-21-flaw-audit-slice1.json` in the benchmark repository.
+- **Status:** not started.
+
+
+**#558 — The audit does not check that a step which changes code names a test file**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` (replay below) · Tier `experienced` · Principle
+  `keep-the-plan-true-to-code`
+- **Binary observable:** a test path is, or is not, in the step's `files` or `creates`.
+- **What:** a step that changes code can omit every test file from its `files`, and the bare audit only notices if
+  the model does. The run-time gate `enforce_step_tests` (plan switch in `plan_tool/schema.py`, per-step override on
+  the step) checks the files changed after the step runs, which is after the plan has been built on. Check the
+  declared `files` at audit time.
+- **Effort:** small; one deterministic check over each step's `change_type` and `files`.
+- **Scope contract:**
+  - **Outcome:** a step whose `change_type` changes code and whose `files` names no test path is reported as a
+    deterministic finding at audit time.
+  - **In scope:** the deterministic-check layer, the finding kind, reuse of the run-time gate's definition of a
+    test path and of the per-step opt-out, tests.
+  - **Out of scope / Non-goals:** changing `enforce_step_tests` run-time behavior; judging whether the named test
+    covers the change; steps whose `change_type` is documentation or configuration.
+  - **Allowed behavior changes:** a new finding kind in the report, suppressed where the step or plan already opts
+    out of test enforcement.
+  - **Allowed reorganization:** none.
+- **Dependencies:** none.
+- **Risks / fallout:** the withdrawn per-`change_type` test-ordering contract fired on 25 of 28 refactor replays
+  (CLAUDE.md evidence page, item 12). This check asks only for presence, not order, but refactors that cover their
+  tests in another step may still fire it.
+- **Evidence gate:** replay over this repository's finished plans, by `change_type`; read every firing. If
+  refactor steps fire mostly on fine plans, restrict the check to `feature` steps or close the entry.
+- **Verification:** removing the test files from one step of a finished plan produces the finding; restoring them
+  clears it; a step that opts out produces none; the replay result is recorded before shipping.
+- **Stop / defer:** test ordering, whether the named test covers the change, and any change to `enforce_step_tests`
+  behavior are refused here (settled withdrawal; do not reopen).
+- **Evidence:** see #557.
+- **Status:** not started.
+
+
+**#559 — The audit does not check that a reference to another step's file or test agrees with that step's `files`**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` (replay below) · Tier `experienced` · Principle
+  `keep-the-plan-true-to-code`
+- **Binary observable:** the step that creates a path comes after, or is, the step that references it.
+- **What:** a step can import or call something that only a later step creates, or cite a test file that no step
+  lists. Only a model reading the whole plan notices. Compare each path a step references against the `files` and
+  `creates:` of the steps it depends on, and flag a reference whose creator is the same step or a later one.
+  Ergo missed this flaw once in the pilot.
+- **Effort:** medium; needs the step dependency order and a definition of "references" that is narrow enough not to
+  flag every path in prose (backticked paths in the step body).
+- **Scope contract:**
+  - **Outcome:** a backticked path in a step that is created only by that step or a later one is reported, with the
+    creating step named.
+  - **In scope:** the deterministic-check layer over committed plan steps, the finding kind, tests.
+  - **Out of scope / Non-goals:** symbol-level ordering (entry #557 covers existence, not order); detail-file
+    steps; judging prose.
+  - **Allowed behavior changes:** a new finding kind in the report.
+  - **Allowed reorganization:** none.
+- **Dependencies:** none; shares its path extractor with #557 if both land.
+- **Risks / fallout:** most backticked paths in a step are read-only context, not dependencies;
+  `check_files_coherence` already drops those unless they near-miss a declared path. Limit the first version to
+  paths the step's own `files` lists, or that its `depends_on` steps do not create.
+- **Evidence gate:** replay over this repository's finished plans; read every firing; kill on a high false-positive
+  rate.
+- **Verification:** a plan whose first step imports a file created by its last step yields the finding; the
+  original plan yields none; the replay result is recorded before shipping.
+- **Stop / defer:** prose references, symbol-level ordering, and detail-file steps go to separate entries.
+- **Evidence:** see #557.
+- **Status:** not started.
+
+
+**#560 — The audit prompt receives no list of callers of each modified symbol that no step covers**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` (needs a measurement that the list raises detection without
+  raising false findings) · Tier `architect` · Principle `keep-the-plan-true-to-code`
+- **What:** whether a step that changes a function leaves a caller unhandled is a search over the repository, which
+  the model does by Grep and can stop early. Compute, for each symbol a step modifies, its callers at HEAD that no
+  step's `files` covers, and pass that list to the audit as evidence. The auditor judges it; the list itself is not
+  a finding.
+- **Effort:** large; caller discovery for Python (AST), a prompt change, and the measurement.
+- **Scope contract:**
+  - **Outcome:** the audit input includes the uncovered-caller list for each modified Python symbol, and a
+    measurement shows whether detection of a missed caller rises.
+  - **In scope:** a caller-discovery helper, the audit prompt's input section, the measurement on injected plans.
+  - **Out of scope / Non-goals:** making the list a finding or a blocking gate; dynamic dispatch and non-Python
+    callers; changing how findings are applied.
+  - **Allowed behavior changes:** a longer audit input; findings may name callers the list supplied.
+- **Dependencies:** none. The measurement harness (flaw-injected plans at their base commit) lives in the
+  benchmark repository.
+- **Evidence gate:** Sonnet and Ergo each found the injected uncovered caller in 2 of 2 plans, so the pilot shows no
+  gap to close. File this as ready only if a larger sample, or a weaker auditor, shows one.
+- **Verification:** detection of an injected uncovered caller, with and without the list, on the same plans and
+  auditors; false findings on the unmodified plans do not rise.
+- **Stop / defer:** the list never becomes a finding or a gate.
+- **Evidence:** see #557.
+- **Status:** not started.
+
+
+**#561 — The audit prompt does not ask for the boundary cases of each new input a plan validates**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` · Tier `architect` · Principle `keep-the-plan-true-to-code`
+- **What:** the audit does not find behaviors the plan never states, such as absent, null, empty, wrong-type,
+  surrounding-whitespace and case variants of an input the plan validates. In a measured feature a strong reviewer
+  reading the code found one of three such misses. Give the audit a checklist per validated input, with what the
+  plan states for each case, and measure whether it surfaces them.
+- **Effort:** medium; a prompt change plus a measurement on real finished features, not injected flaws (injection
+  cannot create an unstated behavior).
+- **Scope contract:**
+  - **Outcome:** a measurement that shows whether the checklist raises detection of unstated boundary behavior on
+    real plans, before any prompt change ships.
+  - **In scope:** the measurement on finished features with known shipped-test misses; if it helps, the prompt
+    field.
+  - **Out of scope / Non-goals:** deterministic checking of boundary cases; any change to the injected-flaw
+    measurement.
+  - **Allowed behavior changes:** none until the measurement passes.
+- **Dependencies:** none.
+- **Verification:** detection of known unstated boundary behaviors, with and without the checklist.
+- **Stop / defer:** the checklist never becomes a deterministic check or a gate.
+- **Evidence gate:** lowest confidence of the five. The prose version of this guidance found 1 of 3 known misses, so
+  it may not be worth a prompt change. Run the measurement; close the entry if detection does not rise.
+- **Evidence:** see #557.
+- **Status:** not started.
+
+
 ### B. Significant UX changes
 
 **#262 — Bare-stage report header: one static line that detail is the next step**
@@ -4271,6 +4429,50 @@ working straight down the tiers.
 - **Stop / defer:** Drop any criterion whose replay mostly flags justified
   complexity. Leave that judgment with the existing manual checkpoint.
 
+**#569 — Nobody has checked which commands that call a backend still write no failure record, so the "remaining gaps" list may be incomplete**
+
+- **Labels:** Route `direct`
+  · Readiness `evidence-gated` (the list does not exist yet; building it is the work)
+  · Tier `experienced`
+  · Principle `none` — diagnostic coverage
+- **What:** `BUG_BACKLOG.md`'s "Model-backed commands do not ..." entry names the paths that still write no model-failure receipt. A 2026-12-21 audit reported that other paths which call a backend are missing from that list. The report was not checked against the code, so it is a lead, not a finding.
+- **Effort:** small to medium: one scan of every call site that invokes a backend, matched to the receipt calls beside it.
+- **Risks / fallout:** none to behavior; the output is a list. The risk is a scan that misses an indirect call, so each site is read, not only matched by name.
+- **Dependencies:** none.
+- **Outcome:** a checked list of every place a backend is invoked, each marked as writing a receipt, tracked as a gap by an existing entry, or an untracked gap; each untracked gap is filed as its own entry.
+- **In scope:** `plan_tool/` call sites that invoke a backend (`shell.py` invokers, `launcher.py`, `create.py`, `detail.py`, `review.py`, `annotate.py`, `roadmap*.py`); the `BUG_BACKLOG.md` uncovered-paths list.
+- **Out of scope / Non-goals:** adding any receipt; changing receipt reasons or sidecar rules; run-log append guards (shipped).
+- **Allowed behavior changes:** none.
+- **Allowed reorganization:** none.
+- **Verification:** the list names each call site with a file and line, and a reviewer can pick three at random and confirm them.
+- **Stop / defer:** file each gap separately instead of fixing it here.
+- **Approach:** `direct`.
+- **Quality:** `audit-coverage`.
+- **Origin:** 2026-12-21, receipt-logging documentation audit; one claim the audit reported and the session could not confirm.
+- **Status:** not started.
+
+**#570 — Unclear whether `reconcile-plan-walk` can apply a saved `reconcile-code` finding, although its help lists `reconcile-code` as a kind it walks**
+
+- **Labels:** Route `direct`
+  · Readiness `evidence-gated` (reproduce on a saved reconcile-code report first)
+  · Tier `experienced`
+  · Principle `none` — help text matching behavior
+- **What:** the walk's help says it applies the findings of "any kind: reconcile-plan / reconcile-code / detail --reconcile". The saved-reconcile reuse path replays only the `[REDIRECT]` blocks for a run-reconcile save, because its code edits already landed (`replay_redirects_only` in `cli/reconcile.py`). Whether the standalone walk does the same for a saved reconcile-code report was not checked, so the help may promise an apply that does not happen.
+- **Effort:** small: reproduce, then fix either the help or the behavior.
+- **Risks / fallout:** the help text is pinned by the golden snapshot and `docs/cli/`.
+- **Dependencies:** none.
+- **Outcome:** the walk's help and docs say exactly what happens to a saved reconcile-code finding on apply, and the behavior matches.
+- **In scope:** `cmd_review_walk` and the saved-reconcile reuse path in `plan_tool/cli/reconcile.py`; the help text; one test.
+- **Out of scope / Non-goals:** changing how reconcile-code applies edits.
+- **Allowed behavior changes:** help text; behavior only if the reproduction shows the help is right and the walk is wrong.
+- **Allowed reorganization:** none.
+- **Verification:** a test that walks a saved reconcile-code report and asserts what apply does.
+- **Stop / defer:** if the fix needs a new apply path, file it separately.
+- **Approach:** `direct`.
+- **Quality:** none — wording accuracy.
+- **Origin:** 2026-12-21, receipt-logging documentation audit.
+- **Status:** not started.
+
 ### D. Process / hygiene
 
 **#536 — Batch `commit_all`'s per-path git calls**
@@ -5125,18 +5327,19 @@ working straight down the tiers.
   left is the staged-file hook, scoped to `plan_tool/`; clearing the 14 test
   errors is optional follow-up.
 
-**#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`)**
+**#176 — Run-log writer for the remaining Claude-spending verb (`jira`)**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
-- **What:** these three spend Claude and open no run log at all — no cost
-  record, no `in-flight.json`, nothing in `plan-tool runs list`. Verified
-  empirically against every saved log in this repo: the only `run_start`
-  commands ever recorded are `run`, `completeness`, `detail`, `create`,
-  `completeness-apply`, `run-reconcile`, `detail-reconcile`, `split`,
-  `suggest-gates`, and (as of `741fdf6`) `reconcile-plan` / `verify-all`.
-  Statically, `cli/jira_cmd.py` and `cli/annotate_cmd.py` contain no
-  `RunLogWriter` reference; the standalone `reconcile-plan-walk` likewise.
-  (`merge` logs now: `command="merge"` in `cli/authoring.py`.) `annotate` is one call per file, so a batch run multiplies it.
+- **What:** `jira` still spends Claude and opens no run log at all — no cost
+  record, no `in-flight.json`, nothing in `plan-tool runs list` for that verb.
+  `annotate` shipped its log 2026-12-18 (`cli/annotate_cmd.py` opens one;
+  `classify_plan_implementation` sits in `LOGGED_SITES`). Verified empirically against every saved log in this repo: the only
+  `run_start` commands ever recorded are `run`, `completeness`, `detail`,
+  `create`, `completeness-apply`, `run-reconcile`, `detail-reconcile`, `split`,
+  `suggest-gates`, and (as of `741fdf6`) `reconcile-plan` / `verify-all`, plus
+  (as of the standalone walk receipt plan) `reconcile-plan-walk` on logged TTY
+  walks. Statically, `cli/jira_cmd.py` contains no `RunLogWriter` reference.
+  (`merge` logs now: `command="merge"` in `cli/authoring.py`.)
 - **Why:** an unlogged verb is invisible to the whole observability surface —
   `runs list` / `runs diff` / `runs profile`, the in-flight "is it hung?"
   recipe in RUNBOOK, and any cost attribution. The 2026-07 purity-scan
@@ -5149,16 +5352,15 @@ working straight down the tiers.
   `_audit_sink` rather than re-deriving it (moving them to a shared leaf is
   a judgment call for whoever takes this — see Allowed reorganization).
 - **Scope contract:**
-  - **Outcome:** each of the three verbs writes one run log per invocation that
-    may spend Claude, with its Claude calls recorded under a named phase.
-  - **In scope:** `plan_tool/cli/jira_cmd.py`, `plan_tool/cli/annotate_cmd.py`,
-    `cmd_review_walk`; their tests.
+  - **Outcome:** `jira` writes one run log per invocation that may spend Claude,
+    with its Claude calls recorded under a named phase.
+  - **In scope:** `plan_tool/cli/jira_cmd.py`; its tests.
   - **Out of scope / Non-goals:** #177 (the slug pre-log ordering), the
     already-satisfied `run` phase attribution, adding new run-log *event kinds* or
     fields; changing `DATA_CONTRACT.md`; any orchestrator signature change
     (bind the sink at the command level, as `741fdf6` did).
   - **Allowed behavior changes:** a `.plan-tool/runs/<slug>/` log appears for
-    these three verbs. Nothing else — no output, rc, or prompt changes.
+    these verbs. Nothing else — no output, rc, or prompt changes.
   - **Allowed reorganization:** promoting `_run_logged_audit` / `_audit_sink`
     out of `review_cmd.py` into a shared CLI leaf **is** permitted here,
     since two of the callers live in other modules and importing from
@@ -5176,16 +5378,17 @@ working straight down the tiers.
   a `--dry-run` opens a log; the precedent set in `741fdf6` is **no** (the
   log exists iff the verb may spend Claude, matching `convergence`).
 - **Dependencies:** none. `741fdf6` is the reference implementation.
-- **Test pin:** `render_jira_export` and `classify_plan_implementation` sit in
-  `DEFERRED_SITES` in `tests/test_run_log_call_coverage.py`; wiring a verb's
-  sink at the command level moves its site to `CALLER_BOUND_SITES`.
-  `reconcile-plan-walk`'s model-call site is in no list yet; add it to
-  `CALLER_BOUND_SITES` when its bind lands.
+- **Test pin:** `render_jira_export` sits in `DEFERRED_SITES` in
+  `tests/test_run_log_call_coverage.py`; wiring the verb's sink at the command
+  level moves its site to `CALLER_BOUND_SITES`. Standalone
+  `reconcile-plan-walk` model calls stay callee-bound through existing
+  `launcher.run_step` and `launcher.apply_finding` sinks; this entry does not
+  add a command-level `bind_shell_sink` in `cmd_review_walk`.
 - **Effort:** small — mechanical wrappers against a settled pattern.
 - **Approach:** `direct` — the design question was answered by `741fdf6`;
-  what's left is applying it three times.
-- **Quality:** `audit-coverage` — makes the spend of three verbs observable at
-  all, which is the precondition for diagnosing anything about them.
+  what's left is applying it to `jira`.
+- **Quality:** `audit-coverage` — makes the spend of `jira` observable at
+  all, which is the precondition for diagnosing anything about it.
 - **Origin:** 2026-07-28, logging-gap audit run after the empty-response
   entry in `BUG_BACKLOG.md` proved only measurable once `8b7615c` added
   `purity_scan` logging.
@@ -6163,6 +6366,95 @@ working straight down the tiers.
 - **Verification:** a 300-character batch source path with an unparseable reply writes a sidecar and records `written`.
 - **Stop / defer:** if a producer-wide filename budget belongs on `store_model_response_sidecar`, file that separately rather than widening this entry.
 - **Origin:** annotate-model-failure-receipts `/code-review` passes 1 and 2, 2026-12-18. The annotate plan specified best-effort `write-failed`, so the length cap stayed out of that slice.
+- **Status:** not started.
+
+**#562 — Docs and user-visible messages say "claude" where they mean whichever backend runs, so codex and cursor operators read wrong text**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `experienced`
+  · Principle `none` — wording accuracy across the three supported backends
+- **What:** help text, runtime messages and live docs use "claude" as the generic word for "the model backend" ("claude call", "spends claude", "claude returned an unparseable response", "do not invoke claude"). `claude`, `codex`, `cursor` and `agy` are all supported, so the text is wrong whenever another backend is active. The generic terms "backend call" (136 uses) and "model call" (104) already exist. The spend phrases in help text and runtime messages are corrected in the wording follow-up to the drift-flag help PR; this entry covers the rest.
+- **Evidence:** 2026-12-21 count of live docs and code, excluding plans, `docs/history`, `docs/evidence` and handoffs: about 380 `claude call` / `Claude call`, 54 `no claude`, 58 `claude's`, 16 `extra claude`. An `ast` scan of non-docstring string literals under `plan_tool/` found 140 mentioning "claude", about 100 of them outside the backend-specific modules (`backend.py`, `model_specs.py`, `cli/skill_cmd.py`, `cli/app.py`). Examples that misdescribe a non-claude backend: `claude returned an unparseable response` (`create.py`, `detail.py`), `re-invoke claude` and `do not invoke claude` in flag help (`cli/authoring.py`, `cli/run_cmd.py`, `cli/review_cmd.py`), `claude exited N` (`auto_reconcile.py`).
+- **Effort:** medium: mechanical, but every site needs a per-site call between "generic" and "names the claude backend", and the doc volume is about 200 sites.
+- **Risks / fallout:** tests and the golden help snapshot pin message text, so they change with the strings. A wrong generic replacement at a claude-specific site (`claude -p` argv, claude CLI error classification) would misstate that backend.
+- **Dependencies:** the spend-phrase wording follow-up on the drift-flag help PR lands first, so this entry starts from the settled term "backend call".
+- **Outcome:** no live doc, help string or runtime message uses "claude" to mean "the active backend"; the word remains only where it names the claude backend or an identifier.
+- **In scope:** `plan_tool/**/*.py` string literals and the generated `docs/cli/` pages; live docs (`README.md`, `RUNBOOK.md`, `DATA_CONTRACT.md`, `docs/`, the three `integrations/*/SKILL.md` routers); comments and docstrings only in files the change already touches.
+- **Out of scope / Non-goals:** renaming `claude_call_start` / `claude_call_end` / `claude_call` / `claude_call_progress` / `claude_call_stall_suspected` / `claude_call_count` (stored event names, phases and fields in run logs and consumers); `claude -p` argv and the claude backend's own behavior; dated records (plans, seeds, `docs/history`, `docs/evidence`); `.plan-tool/lessons/project.md` (tool-managed with a citations sidecar); the `shell_claude_invoker` seam names; a backend display-name API (file separately if a message must name the active backend).
+- **Allowed behavior changes:** message and help text only, plus the regenerated `docs/cli/` pages and golden help snapshot. No rc, flag or output-shape change.
+- **Allowed reorganization:** none.
+- **Verification:** re-run the `ast` string scan and a vocabulary grep (`claude call`, `no claude`, `spend claude`, `claude's`) and review each residual hit as backend-specific, identifier or dated. Deliberately **not** a test that fails on the word "claude": at this false-positive rate it measures vocabulary, not the property (CLAUDE.md § "Validating a semantic property you cannot observe").
+- **Stop / defer:** if a message needs the active backend's actual name, file a display-name entry and keep the generic word here.
+- **Approach:** `direct`, one bounded commit per document family or module group.
+- **Quality:** none — wording accuracy.
+- **Origin:** 2026-12-21, owner request during the receipt-logging docs audit: "we should make the docs more generic than saying 'claude tokens' since we fully support both Codex and Cursor". The narrow phrase fix shipped first; this is the deeper cleanup.
+- **Status:** not started.
+
+**#565 — `suggest-gates` records its run as `ok` where other commands record `success`, so anything that filters runs by outcome misses it**
+
+- **Labels:** Route `direct`
+  · Readiness `decision-needed` (which values are the contract, and who reads them)
+  · Tier `experienced`
+  · Principle `none` — a consistent persisted field
+- **What:** most commands write the `run_end` outcome as `success` or `error` (13 sites use `"success" if rc == 0 else "error"`). `suggest-gates` (`cli/gates_cmd.py`) writes `ok` or `error`, and the roadmap writers pass through their own outcome values. A reader that filters on `success` skips `suggest-gates` runs, and `docs/OPERATIONS.md` had to name the exception.
+- **Effort:** small to medium: change one writer, or document a closed set and check the readers.
+- **Risks / fallout:** changing a persisted value affects old logs and any consumer, so find the readers first (`runs`, telemetry).
+- **Dependencies:** none.
+- **Outcome:** one documented set of `run_end` outcome values, and every command writes a value from it.
+- **In scope:** `plan_tool/cli/gates_cmd.py`; the documented set in `DATA_CONTRACT.md` and `docs/OPERATIONS.md`; readers of the field.
+- **Out of scope / Non-goals:** the roadmap commands' own outcome vocabulary unless the readers need it unified; rewriting old logs.
+- **Allowed behavior changes:** the outcome string `suggest-gates` writes.
+- **Allowed reorganization:** none.
+- **Verification:** a test asserts every command's `run_end` outcome is in the documented set.
+- **Stop / defer:** if readers already accept both, document the two spellings and stop.
+- **Approach:** `direct`.
+- **Quality:** none — consistency.
+- **Origin:** 2026-12-21, receipt-logging documentation audit.
+- **Status:** not started.
+
+**#566 — GitHub Actions still runs the full test suite on documentation-only pull requests, although Bitbucket now skips it**
+
+- **Labels:** Route `direct`
+  · Readiness `decision-needed` (how to keep GitHub's required check reporting when its job is skipped)
+  · Tier `experienced`
+  · Principle `none` — pipeline cost
+- **What:** the Bitbucket pull-request pipeline runs the suite only when a path the suite reads changes (`bitbucket-pipelines.yml`, guarded by `tests/test_ci_pipeline_paths.py`). `.github/workflows/ci.yml` runs the full matrix (Python 3.13 and 3.14) on every pull request. A workflow-level path filter would leave a required check waiting forever on a skipped pull request; the safe form is a job-level condition so the check still reports.
+- **Effort:** small to medium: a changed-files step, a job `if`, and a guard test that the two path lists agree.
+- **Risks / fallout:** two copies of the path list can drift apart; a skipped required check must report success.
+- **Dependencies:** the Bitbucket skip is merged.
+- **Outcome:** a documentation-only pull request on GitHub finishes with the suite check reported and the matrix not run.
+- **In scope:** `.github/workflows/ci.yml`; extending `tests/test_ci_pipeline_paths.py` to compare both lists.
+- **Out of scope / Non-goals:** the `pre-push` hook; the changelog-fragment job.
+- **Allowed behavior changes:** the suite is skipped on documentation-only pull requests.
+- **Allowed reorganization:** none.
+- **Verification:** a throwaway documentation-only pull request shows the matrix skipped and the check green.
+- **Stop / defer:** if GitHub's required-check behavior cannot be kept green, file that as the blocker.
+- **Approach:** `direct`.
+- **Quality:** none — pipeline cost.
+- **Origin:** 2026-12-21, follow-up to the Bitbucket docs-only skip.
+- **Status:** not started.
+
+**#568 — A saved project lesson still says `reconcile-plan-walk` makes no Claude call, which is no longer true**
+
+- **Labels:** Route `direct`
+  · Readiness `decision-needed` (how to correct a lesson the lessons tool manages)
+  · Tier `experienced`
+  · Principle `write-for-the-human`
+- **What:** `.plan-tool/lessons/project.md` line 417 describes the four reconcile commands and says `reconcile-plan-walk` "REPLAYS a saved reconcile's findings interactively, NO Claude". Applying a finding now spends a backend call. The file is written by the lessons tool and has a citations file beside it (`project-citations.jsonl`), so an edit by hand may disagree with the citations.
+- **Effort:** small once the supported way to correct or retire a lesson is known.
+- **Risks / fallout:** a hand edit that desynchronizes the lesson from its citations.
+- **Dependencies:** none.
+- **Outcome:** the lesson no longer states the walk spends nothing, by the lessons tool's own mechanism.
+- **In scope:** the line-417 lesson.
+- **Out of scope / Non-goals:** auditing the other lessons.
+- **Allowed behavior changes:** none.
+- **Allowed reorganization:** none.
+- **Verification:** the lessons tool still reads the file and its citations without error.
+- **Stop / defer:** if the tool has no correction path, file that as its own entry.
+- **Approach:** `direct`.
+- **Quality:** none — doc accuracy.
+- **Origin:** 2026-12-21, receipt-logging documentation audit.
 - **Status:** not started.
 
 ### E. Cosmetic / churn
@@ -8025,6 +8317,28 @@ working straight down the tiers.
   - **Allowed reorganization:** none.
   - **Verification:** a stubbed loop needing more than N rounds pauses, keeps its saved work and continues on rerun.
   - **Stop / defer:** stop if a rerun would repeat or overwrite completed work.
+
+**#571 — The walk banner and saved reports show the plan name as typed, so one plan reads as `demo`, `1-demo` or `1-demo.md` depending on the command line**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `beginner`
+  · Principle `write-for-the-human`
+- **What:** commands pass `plan_slug=args.name` (the spelling the operator typed) to `save_review` and the auto-reconcile helpers, about 25 call sites across `cli/reconcile.py`, `cli/review_cmd.py` and `cli/completeness_phases.py`. A saved review records it in its `plan_slug` field, and `reconcile-plan-walk` prints it in its banner ("Walking N recommendation(s) for plan '1-demo'"). Lookups do not use it: `list_saved_reviews` and the reports folder derive from the plan path, so a review saved under one spelling is found under another. The visible effect is only an inconsistent label. Found while fixing the run-log folder name (the entry that fix closed).
+- **Effort:** small: pass `slug_from_filename(plan_path)` at each site, or normalize once inside `save_review`.
+- **Risks / fallout:** tests that assert the typed spelling in a saved report change; old saved reports keep their old label.
+- **Dependencies:** none.
+- **Outcome:** a saved review and the walk banner name the plan by its canonical slug, whichever spelling was typed.
+- **In scope:** the `plan_slug=args.name` call sites; `tests/test_review_persistence.py` and the walk tests that assert the label.
+- **Out of scope / Non-goals:** the run-log folder name; rewriting saved reports; changing how a name resolves to a plan.
+- **Allowed behavior changes:** the label text in the banner and in newly saved reports.
+- **Allowed reorganization:** none.
+- **Verification:** a plan saved and walked through two spellings shows one name.
+- **Stop / defer:** if normalizing inside `save_review` is chosen, leave the call sites alone.
+- **Approach:** `direct`.
+- **Quality:** none — consistency.
+- **Origin:** 2026-12-21, found while closing the run-log folder spelling issue.
+- **Status:** not started.
 
 ## Public onboarding and release candidates
 

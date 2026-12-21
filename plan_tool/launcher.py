@@ -1607,7 +1607,7 @@ def _emit_claude_call_end(
     except Exception as exc:  # noqa: BLE001 — best-effort, matches shell.py
         print(
             f"warning: run-log sink raised {type(exc).__name__}: {exc}; "
-            "claude call result is unaffected",
+            "backend call result is unaffected",
             file=sys.stderr,
         )
 

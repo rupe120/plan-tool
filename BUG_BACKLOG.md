@@ -153,7 +153,8 @@ Durable re-open conditions for retired items are recorded in
   `propose_references`), `detail`'s parse-retry loop, candidate proposal and
   candidate review emit the shared receipt beside their unchanged
   `parse_failure` rows. `create`'s developer-doc research receipt is emitted
-  only where a run logger exists; installing that sink is BACKLOG #332.
+  only where a run logger exists. The sink installs wherever one does; BACKLOG
+  #332 keeps the no-run-logger case.
 - **Completeness slice shipped 2026-12-02:** the completeness audit's
   conceptual call under `--iterate` emits the shared receipt (phase
   `plan_audit`).
@@ -212,8 +213,32 @@ Durable re-open conditions for retired items are recorded in
   receipt on no-drift, footprint-only grounding restamp, or a reconcile tail that
   spends no `run_step` (including empty step buckets after drift); run log opens
   only when the opener runs (at least one drifted path maps to a step); diagnostic
-  write failure does not change command outcome, printed refresh outcome, saved
-  findings, grounding restamp, or exit code.
+  receipt write failure does not change command outcome, printed refresh outcome,
+  saved findings, grounding restamp, or exit code. A failed log append at any
+  point (including `run_end`) also leaves the outcome unchanged, because the
+  writer guards it; a failed run-log open still stops the refresh before it
+  spends, by design.
+- **Standalone reconcile-plan-walk follow-on detail-reconcile slice shipped 2026-12-21:** logged
+  standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` / `review-walk` via
+  `plan_tool/cli/review_cmd.py:cmd_review_walk` (TTY, non-empty recommendations,
+  resolved `plan_path`; the log and handler open on the first apply or run key that reaches the handler
+  apply/run, so skip-only walks write nothing) →
+  `plan_tool/cli/review_actions.py:_build_review_action_fn` →
+  `_dispatch_detail_reconcile` → `run_step(..., mode="detail-reconcile",
+  run_logger=...)`; receipt via the same step-scoped path as **Reconcile slice
+  shipped 2026-12-03** (`_record_reconcile_failure_receipt` /
+  `_record_step_failure_receipt` when a complete logger is present); `phase`
+  `claude_call`; reasons `invoke` / `invoker-raised` / `malformed-findings`. The
+  same logger also reaches `_dispatch_detail`, so a `detail` dispatch parse
+  failure records a `parse` receipt in the walk's JSONL. Sidecars under
+  `.plan-tool/parse-failures/_run/<run-log-slug>/`; JSONL under
+  `.plan-tool/runs/<plan-slug>/` with `run_start.command` `reconcile-plan-walk`;
+  no log and no receipt on validation/selection failures, empty recommendations,
+  remote skip-only, non-TTY report-only, unresolved `plan_path`, or a walk that
+  never reaches the handler; a log but no receipt on saved `detail-reconcile`
+  reuse without a fresh `run_step`, usable findings, or an incomplete logger;
+  diagnostic write failure (receipt write, run-log open, `run_end`) does not
+  change walk outcome.
 - **Completeness-audit drift auto-reconcile slice shipped 2026-12-20:** logged
   standalone `plan-tool completeness-audit <slug> --iterate` via
   `plan_tool/cli/completeness_cmd.py:cmd_completeness` (`RunLogWriter.start`,
@@ -231,14 +256,13 @@ Durable re-open conditions for retired items are recorded in
   iterate logger is absent or missing any of `repo_root`, `slug`, or `run_id`
   (nested tail with `plan_tool/cli/authoring.py:_run_completeness_tail`
   suppressing the log), `--no-auto-reconcile-on-drift`, `--allow-drift` paths
-  that skip auto-reconcile, empty auto-reconcile buckets, or successful usable
-  findings; diagnostic write failure does not change command outcome, printed
+  that skip auto-reconcile, empty auto-reconcile buckets, a post-apply drift
+  merged at the collision prompt (the loop continues, so nothing reconciles), or
+  successful usable findings; diagnostic write failure does not change command outcome, printed
   drift halt, or saved findings. `invoke` and `malformed-findings` still halt
   with exit `2`; `invoker-raised` still fails the command.
 - **Remaining slices:** the open reconcile calls, each its own later plan. The
-  open reconcile calls are:
-  - a walk's follow-on `detail-reconcile` call when that walk carries no logger;
-  - reconcile walks' own `launcher.apply_finding` calls.
+  open reconcile calls are reconcile walks' own `launcher.apply_finding` calls.
 - **Remaining follow-ups, uncovered completeness paths:** the purity scan
   (`detail._cached_purity_findings`); `launcher.apply_finding`; the
   non-`--iterate` audit, which opens no run log; and the follow-on audit that
@@ -264,7 +288,7 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/roadmap_revision_run.py` caught the `RevisionContractError`
   without logging its message; a 2026-09-17 `--from-stage 1` run ended `stage-invalid`
   in 13 ms with no reason recorded.
-- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), `verify-all` sweep/rollup (2026-12-19) and `--rollup --deep` bullets (2026-12-19), `reconcile-plan --refresh` (2026-12-20), and completeness-audit drift auto-reconcile (2026-12-20). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
+- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), `verify-all` sweep/rollup (2026-12-19) and `--rollup --deep` bullets (2026-12-19), `reconcile-plan --refresh` (2026-12-20), completeness-audit drift auto-reconcile (2026-12-20), and standalone `reconcile-plan-walk` follow-on `detail-reconcile` (2026-12-21). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
 
 ### `plan-tool sweep` fails with an error while printing its report when the repository path goes through a symlink
 
@@ -824,6 +848,27 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Sequenced after the entry above, which shares its files and its comparison method.
 - **Origin:** 2026-12-17, same run.
+
+### `run` halts the sweep when the Codex backend gets a provider `429 Too Many Requests`, instead of using rate-limit recovery, and leaves the aborted turn's edits uncommitted
+
+- **Files:** `plan_tool/claude_errors.py` (the classification that returns `RATE_LIMIT`), the streaming path that hands a
+  backend's output to it (`plan_tool/backend_runner.py` and the launcher's `run` caller), `plan_tool/rate_limit_loop.py`,
+  and focused tests with a stub Codex stream.
+- **Symptom:** observed 2026-12-21 on `plan-tool --backend codex --model us.amazon.ergo-1.0 run <slug> --all --commit -y`
+  against Amazon Bedrock. Step 1's Codex turn ended with a `turn.failed` event reading "exceeded retry limit, last
+  status: 429 Too Many Requests". The run log records `backend_termination` with reason `backend_nonzero`, not a
+  rate-limit reason. After 172 s the command printed "step 1 exited with code 1; sweep halted, plan not advanced" and
+  "aborted turn left uncommitted edits", with no wait, switch or ask prompt. The classifier matches "too many
+  requests" against stdout and stderr combined, so either the text of a streamed Codex `turn.failed` does not reach it,
+  or recovery is off under `-y`. The cause is not established. A different Codex run on 2026-12-18 did take the wait
+  path and waited 3600 s, after which its one-hour Bedrock credential had expired.
+- **Fix:** read what text reaches the classifier for a streamed Codex run, by feeding a stub stream that ends in that
+  `turn.failed` event, and make a Codex `429` classify as `RATE_LIMIT` so the existing recovery applies. Leave the
+  aborted turn's edits as plan-tool advises, but state in the halt message that the failure was a provider refusal and
+  not a step failure. Add no new retry layer.
+- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
+  Evidence gate: the stub-stream reproduction, which shows where the text is lost or whether recovery is disabled.
+- **Origin:** 2026-12-21, a model benchmark running `run` with Codex on Bedrock.
 
 ## RISK
 

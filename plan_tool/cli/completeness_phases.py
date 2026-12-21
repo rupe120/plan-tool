@@ -194,8 +194,8 @@ class _IterateOutcome:
     ran): ``audit_recs is None`` signals "audit fresh below" and ``plan``
     is left for the orchestrator's own parse.
 
-    ``early_exit_code`` carries a loop-internal halt (pre-apply drift,
-    post-apply parse failure) back out so the orchestrator can forward it
+    ``early_exit_code`` carries a loop-internal halt (pre- or post-apply
+    drift, post-apply parse failure) back out so the orchestrator can forward it
     as its own rc while still persisting a report — the loop has already
     emitted the warning/scope-guard side effects before returning."""
 
@@ -1100,14 +1100,14 @@ def _run_deterministic_checks(
             # pass below is the one claude call this phase makes.
             print(
                 "plan-tool: [1/2] deterministic well-formedness checks "
-                "(sections, files, deps, lessons; no claude) + per-step "
-                "mixed-refactor purity check (claude)…",
+                "(sections, files, deps, lessons; no backend call) + per-step "
+                "mixed-refactor purity check (one backend call)…",
                 file=sys.stderr,
             )
         else:
             print(
                 "plan-tool: [1/2] deterministic well-formedness checks "
-                "(sections, files, deps, lessons; no claude)…",
+                "(sections, files, deps, lessons; no backend call)…",
                 file=sys.stderr,
             )
 
@@ -1386,9 +1386,9 @@ def _sample_conceptual_audit(
         bundle_status=bundle_status,
     )
     print(
-        f"plan-tool: [2/2] conceptual audit via claude "
+        f"plan-tool: [2/2] conceptual audit via the backend "
         f"(≤{max_passes} pass(es), stops after {dry_rounds} "
-        f"dry round(s); each pass is one claude call and can "
+        f"dry round(s); each pass is one backend call and can "
         f"take several minutes)…",
         file=sys.stderr,
     )
@@ -1939,8 +1939,8 @@ def _run_iterate_convergence_loop(
     dispositions, stop reason, iteration count, the once-computed audit
     recs (both conceptual sources, persisted unapplied under #85), and
     the final re-parsed ``plan``.
-    A loop-internal halt (pre-apply drift, post-apply parse failure)
-    returns ``_IterateOutcome(early_exit_code=2, halt_reason=...)``; the
+    A loop-internal halt (pre- or post-apply drift, post-apply parse
+    failure) returns ``_IterateOutcome(early_exit_code=2, halt_reason=...)``; the
     orchestrator persists the report via :func:`finalize_completeness_run`
     before forwarding that rc.
     """

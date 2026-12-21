@@ -92,13 +92,22 @@ Notes:
 
 ```bash
 plan-tool reconcile-plan my-plan-slug -y < /dev/null
-plan-tool reconcile-plan-walk my-plan-slug -y < /dev/null
 ```
 
 `-y` at the per-recommendation prompt is the same as typing `aa`
 (apply-all) at the first one: every recommendation gets auto-applied,
 and every `apply-finding` "Keep these changes?" diff gets auto-kept.
-Saved-review walks behave the same way when you re-invoke them.
+A standalone `reconcile-plan-walk` is different: with non-interactive stdin it
+is report-only (it prints the findings and exits 0 without applying), so `-y <
+/dev/null` does not auto-apply there. Re-run it on a terminal to apply.
+
+On an interactive TTY only (a non-TTY or `-y < /dev/null` walk is report-only and
+never reaches apply), the walk replays disk for the saved audit and opens a run
+log on the first apply or run key. Receipts from follow-on `detail-reconcile`
+and `detail` land in that JSONL, so grep it for `model_failure_receipt` the same
+way as other logged reconcile commands. The walk takes the slug's single
+in-flight slot on that first key, so a concurrent same-slug `run` or `detail`
+shows the walk until it ends.
 
 ### Streaming output back to a chat agent
 
@@ -234,7 +243,7 @@ stderr and the raw payload to stdout, so it pipes cleanly —
 ## Run logs
 
 Every subcommand that invokes a backend (`run`, `verify-all`,
-`detail`, `jira`, `reconcile-plan`, `create --from*`) — plus roadmap
+`detail`, `reconcile-plan`, `create --from*`) — plus roadmap
 stage runs, seed-materialization, seed-refresh, and seed-apply runs —
 writes two artifacts under `<repo>/.plan-tool/runs/<plan-slug>/`:
 
@@ -244,6 +253,15 @@ writes two artifacts under `<repo>/.plan-tool/runs/<plan-slug>/`:
   termination, and backend recovery wait — see
   ["The in-flight snapshot"](#the-in-flight-snapshot) below.
 
+`<plan-slug>` is the plan's canonical slug (priority prefix and extension
+stripped), whichever spelling you typed: `demo`, `1-demo` and `1-demo.md` all log
+under `demo`.
+
+A failed write to the log, at any point in the run, prints one warning and never
+changes the command's result; events after the first failure may be missing from
+the log. A log that cannot be opened stops a command that spends a backend call;
+`reconcile-plan-walk` warns and continues without one.
+
 It covers the same ground as the live stderr progress reporter —
 start, heartbeat, done, plus per-Claude-call wall-clock time, tokens,
 and cache hits — but in a form that's machine-readable and durable
@@ -251,10 +269,11 @@ past your terminal's scroll buffer.
 
 #### What gets recorded
 
-- `run_start` — schema version, command, plan slug, argv, pid, cwd.
+- `run_start` — schema version, command, plan slug, argv, pid, cwd (`command`
+  may be `reconcile-plan-walk` on a logged TTY standalone walk).
 - `phase_start` / `phase_end` — one pair per logical phase (e.g.
   `propose_steps`, `propose_references`, `fetch_reference_docs`,
-  `propose_body_sections`, `per_step_body`, `prompt_build`,
+  `propose_body_sections`, `detail-step-NN`, `prompt_build`,
   `claude_call`, `reconcile_walk`, `apply_finding_dispatch`).
 - `claude_call_start` / `claude_call_end` — one pair per logged `claude -p`
   invocation. `claude_call_end` carries the wall-clock duration and,
@@ -298,7 +317,7 @@ past your terminal's scroll buffer.
   still gets its cause on record.
 - `model_failure_receipt` — redacted evidence for a rejected reply from
   roadmap fresh-stage authoring, `create` (`propose_steps`,
-  `propose_references`), `detail` (`per_step_body`, `reason: parse`),
+  `propose_references`), `detail` (`detail-step-NN`, `reason: parse`),
   candidate proposal and review (`roadmap-candidate-*` phases), the
   conceptual-audit call of `completeness-audit --iterate` (`plan_audit`;
   `reason` is one of `invoker-raised`, `plan-quota`, `invoke`,
@@ -312,10 +331,22 @@ past your terminal's scroll buffer.
   iterate opens `command` `completeness` — same `phase` `claude_call`, reason
   set, and sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`;
   completeness drift shares that run's JSONL with `plan_audit` receipts; no log
-  on no-drift, footprint-only restamp, or zero-spend reconcile tail on
-  `--refresh`; no drift receipt on a nested suppressed completeness tail,
+  on no-drift, footprint-only restamp, `--dry-run`, or zero-spend reconcile
+  tail on `--refresh`; no drift receipt on a nested suppressed completeness tail,
   `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile
-  bucket, or a logger missing `repo_root`, `slug`, or `run_id`),
+  bucket, a post-apply drift the operator merges and continues past at the
+  collision prompt, or a logger missing `repo_root`, `slug`, or `run_id`),
+  logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
+  `review-walk` when `cmd_review_walk` opens `command` `reconcile-plan-walk` on
+  the first apply or run key that reaches the handler (JSONL under `.plan-tool/runs/<plan-slug>/`;
+  sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`; receipts:
+  follow-on `detail-reconcile` with `phase` `claude_call` and reason `invoke` /
+  `invoker-raised` / `malformed-findings`, plus `detail` dispatch `parse`
+  receipts; no log on validation/selection failures, empty recommendations,
+  remote skip-only, non-TTY report-only, unresolved `plan_path`, or a walk whose
+  apply/run keys never reach the handler; a log but no receipt on saved
+  `detail-reconcile` reuse without a fresh `run_step`, usable findings, or an
+  incomplete logger; no `review_plan_full` receipt),
   `plan-tool reconcile-plan` and its `reconcile`/`review` aliases (run log under
   `.plan-tool/runs/<plan-slug>/`; semantic review `phase` `reconcile_plan` with
   `reason` one of `invoke`, `empty`, `invoker-raised`; optional `--lessons` call
@@ -377,8 +408,8 @@ past your terminal's scroll buffer.
 - `iteration_start` / `iteration_end` — per-step framing under
   `cmd_detail` so a multi-step `detail` call records each step's
   bounds.
-- `run_end` — total duration, outcome (`ok` / `error` /
-  `interrupted`), rc.
+- `run_end` — total duration, outcome (`success` / `error`; a Ctrl-C is
+  `error` with rc 130, and `suggest-gates` records `ok` / `error`), rc.
 
 `.plan-tool/runs/` is gitignored alongside `.plan-tool/checkpoints/`
 and `.plan-tool/parse-failures/`.
