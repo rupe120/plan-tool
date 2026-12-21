@@ -6390,28 +6390,6 @@ working straight down the tiers.
 - **Origin:** 2026-12-21, owner request during the receipt-logging docs audit: "we should make the docs more generic than saying 'claude tokens' since we fully support both Codex and Cursor". The narrow phrase fix shipped first; this is the deeper cleanup.
 - **Status:** not started.
 
-**#564 — The same plan can log under two different run directories, depending on how the operator typed its name**
-
-- **Labels:** Route `direct`
-  · Readiness `evidence-gated` (reproduce with two spellings of one plan name in a scratch repo)
-  · Tier `experienced`
-  · Principle `none` — observability consistency
-- **What:** `reconcile-plan`, `reconcile-plan --refresh` and `reconcile-plan-walk` pass the name as typed to `RunLogWriter.start` (`cli/review_cmd.py`, `slug=args.name`), while `detail` passes the plan's canonical slug (`_detail_plan_slug` in `cli/authoring.py`). If a plan is reachable by more than one spelling (a priority-prefixed filename stem and its slug), its runs land in different `.plan-tool/runs/<slug>/` folders, so `plan-tool runs`, the in-flight "is it hung?" view and the single in-flight slot treat one plan as two. The call sites show this; no run has reproduced it.
-- **Effort:** small: resolve one canonical slug before starting the log, at each call site that passes `args.name`.
-- **Risks / fallout:** old logs stay under the typed name, so `runs list` shows both for a while. Tests that assert the typed name as the folder change.
-- **Dependencies:** none.
-- **Outcome:** every command logs a plan under its canonical slug, whichever spelling was typed.
-- **In scope:** the `RunLogWriter.start(slug=...)` call sites that pass `args.name`; their tests.
-- **Out of scope / Non-goals:** moving or merging existing run folders; changing how slugs are derived.
-- **Allowed behavior changes:** the run folder name for a command typed with a non-canonical spelling.
-- **Allowed reorganization:** none.
-- **Verification:** one plan run through two spellings produces one run folder.
-- **Stop / defer:** if reproduction shows spellings never differ in practice, close the entry with that evidence.
-- **Approach:** `direct`.
-- **Quality:** none — consistency.
-- **Origin:** 2026-12-21, receipt-logging documentation audit.
-- **Status:** not started.
-
 **#565 — `suggest-gates` records its run as `ok` where other commands record `success`, so anything that filters runs by outcome misses it**
 
 - **Labels:** Route `direct`
@@ -8338,6 +8316,28 @@ working straight down the tiers.
   - **Allowed reorganization:** none.
   - **Verification:** a stubbed loop needing more than N rounds pauses, keeps its saved work and continues on rerun.
   - **Stop / defer:** stop if a rerun would repeat or overwrite completed work.
+
+**#571 — The walk banner and saved reports show the plan name as typed, so one plan reads as `demo`, `1-demo` or `1-demo.md` depending on the command line**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `beginner`
+  · Principle `write-for-the-human`
+- **What:** commands pass `plan_slug=args.name` (the spelling the operator typed) to `save_review` and the auto-reconcile helpers, about 25 call sites across `cli/reconcile.py`, `cli/review_cmd.py` and `cli/completeness_phases.py`. A saved review records it in its `plan_slug` field, and `reconcile-plan-walk` prints it in its banner ("Walking N recommendation(s) for plan '1-demo'"). Lookups do not use it: `list_saved_reviews` and the reports folder derive from the plan path, so a review saved under one spelling is found under another. The visible effect is only an inconsistent label. Found while fixing the run-log folder name (the entry that fix closed).
+- **Effort:** small: pass `slug_from_filename(plan_path)` at each site, or normalize once inside `save_review`.
+- **Risks / fallout:** tests that assert the typed spelling in a saved report change; old saved reports keep their old label.
+- **Dependencies:** none.
+- **Outcome:** a saved review and the walk banner name the plan by its canonical slug, whichever spelling was typed.
+- **In scope:** the `plan_slug=args.name` call sites; `tests/test_review_persistence.py` and the walk tests that assert the label.
+- **Out of scope / Non-goals:** the run-log folder name; rewriting saved reports; changing how a name resolves to a plan.
+- **Allowed behavior changes:** the label text in the banner and in newly saved reports.
+- **Allowed reorganization:** none.
+- **Verification:** a plan saved and walked through two spellings shows one name.
+- **Stop / defer:** if normalizing inside `save_review` is chosen, leave the call sites alone.
+- **Approach:** `direct`.
+- **Quality:** none — consistency.
+- **Origin:** 2026-12-21, found while closing the run-log folder spelling issue.
+- **Status:** not started.
 
 ## Public onboarding and release candidates
 

@@ -1224,7 +1224,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # invocation that never started.
     run_logger = RunLogWriter.start(
         repo_root=ctx.repo_root,
-        slug=args.name,
+        slug=slug_from_filename(path),
         command="run",
         argv=list(sys.argv[1:]),
         plan_path=path,
@@ -1686,7 +1686,7 @@ def _cmd_run_sweep(
 
         run_logger = RunLogWriter.start(
             repo_root=ctx.repo_root,
-            slug=args.name,
+            slug=slug_from_filename(plan_path),
             command="run",
             argv=list(sys.argv[1:]),
             plan_path=plan_path,

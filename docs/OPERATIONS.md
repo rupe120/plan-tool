@@ -253,6 +253,10 @@ writes two artifacts under `<repo>/.plan-tool/runs/<plan-slug>/`:
   termination, and backend recovery wait — see
   ["The in-flight snapshot"](#the-in-flight-snapshot) below.
 
+`<plan-slug>` is the plan's canonical slug (priority prefix and extension
+stripped), whichever spelling you typed: `demo`, `1-demo` and `1-demo.md` all log
+under `demo`.
+
 A failed write to the log, at any point in the run, prints one warning and never
 changes the command's result; events after the first failure may be missing from
 the log. A log that cannot be opened stops a command that spends a backend call;
