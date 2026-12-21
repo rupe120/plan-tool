@@ -1105,18 +1105,62 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
     action_fn = None
     state = WalkState()
     if plan_path is not None:
-        action_fn = _build_review_action_fn(
-            ctx=ctx,
+        run_logger = RunLogWriter.start(
+            repo_root=ctx.repo_root,
+            slug=args.name,
+            command="reconcile-plan-walk",
+            argv=list(sys.argv[1:]),
             plan_path=plan_path,
-            plan_name=args.name,
-            allow_structural_remedy=getattr(args, "apply_structural", False),
-            allow_merge_remedy=getattr(args, "merge_remedy", False),
-            allow_reground_remedy=getattr(args, "reground_remedy", False),
-            reground_rebaseline=getattr(args, "reground_rebaseline", False),
-            saved_plan_fingerprint=saved.plan_fingerprint,
-            allow_structural_verdict=True,
-            state=state,
+            flags={
+                "rewalk": bool(args.rewalk),
+                "include_info": bool(args.include_info),
+                "apply_structural": bool(
+                    getattr(args, "apply_structural", False)
+                ),
+                "merge_remedy": bool(getattr(args, "merge_remedy", False)),
+                "reground_remedy": bool(getattr(args, "reground_remedy", False)),
+                "reground_rebaseline": bool(
+                    getattr(args, "reground_rebaseline", False)
+                ),
+            },
         )
+        rc = 1
+        err_msg: Optional[str] = None
+        try:
+            action_fn = _build_review_action_fn(
+                ctx=ctx,
+                plan_path=plan_path,
+                plan_name=args.name,
+                allow_structural_remedy=getattr(args, "apply_structural", False),
+                allow_merge_remedy=getattr(args, "merge_remedy", False),
+                allow_reground_remedy=getattr(args, "reground_remedy", False),
+                reground_rebaseline=getattr(args, "reground_rebaseline", False),
+                saved_plan_fingerprint=saved.plan_fingerprint,
+                allow_structural_verdict=True,
+                state=state,
+                run_logger=run_logger,
+            )
+            walk_recommendations(
+                saved,
+                rewalk=args.rewalk,
+                action_fn=action_fn,
+                state=state,
+                skip_info=not args.include_info,
+                response_policy=WalkResponsePolicy.FULL,
+            )
+            rc = 0
+            return rc
+        except KeyboardInterrupt:
+            # Preserve POSIX 130; app's dispatcher catches only ``Exception``.
+            rc = 130
+            err_msg = "interrupted"
+            raise SystemExit(130)
+        finally:
+            run_logger.run_end(
+                outcome=("success" if rc == 0 else "error"),
+                rc=rc,
+                error=err_msg,
+            )
     walk_recommendations(
         saved,
         rewalk=args.rewalk,

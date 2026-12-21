@@ -25,7 +25,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/01-cmd-review-walk-open-runlogwriter-when.md
-  status: current
+  status: done
   description: 'In `cmd_review_walk`, open a `RunLogWriter` when a TTY standalone
     walk builds `_build_review_action_fn` (`plan_path` resolved, after validation/empty-save/remote/non-TTY
     early exits): `command` `reconcile-plan-walk`, `slug` `args.name`, `plan_path`,
@@ -59,6 +59,7 @@ steps:
   depends_on_notes:
     1: standalone walk opens a run log and forwards it into `_build_review_action_fn`
   detail: docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/02-pin-standalone-reconcile-plan-walk.md
+  status: current
   description: 'Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile`
     receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py`
     refresh receipt tests where they fit): on a logged TTY walk, each closed rejection
@@ -68,14 +69,13 @@ steps:
     with no sidecar file; a whitespace-only retained reply writes a sidecar; usable
     findings, saved `detail-reconcile` reuse, an incomplete logger, and diagnostic-write
     failure leave printed walk outcome and exit code unchanged; JSONL holds no raw
-    reply text. Step 1 already lands the `test_review_walk.py` lifecycle cases
-    (`run_logger` on the builder, log only when an action handler is built, no-spend
-    silence, unresolved plan, interrupt `rc=130`); this step does not re-author them.
-    Assert `reconcile-plan` inline walks still use the existing command logger and
-    create no `reconcile-plan-walk` JSONL. Drive the receipt matrix through
-    `main([...,''reconcile-plan-walk'',...])` in `test_review_cmds.py`;
-    dispatch/detail-reconcile seams in `test_review_actions.py` as needed. No new
-    runtime dependencies.'
+    reply text. Step 1 already lands the `test_review_walk.py` lifecycle cases (`run_logger`
+    on the builder, log only when an action handler is built, no-spend silence, unresolved
+    plan, interrupt `rc=130`); this step does not re-author them. Assert `reconcile-plan`
+    inline walks still use the existing command logger and create no `reconcile-plan-walk`
+    JSONL. Drive the receipt matrix through `main([...,''reconcile-plan-walk'',...])`
+    in `test_review_cmds.py`; dispatch/detail-reconcile seams in `test_review_actions.py`
+    as needed. No new runtime dependencies.'
 - id: 3
   intent: Record where operators should look for receipts and mark this backlog slice
     shipped.
@@ -102,12 +102,12 @@ steps:
     Close the slice in `BUG_BACKLOG.md` (dated shipped line for standalone-walk follow-on
     `detail-reconcile`, narrow `Files`/`Symptom`/`Remaining slices`/`Route` to still-open
     producers). If a walk log now exists, drop `reconcile-plan-walk` from `BACKLOG.md`
-    #176''s unlogged-verb list, and drop that entry''s Test pin sentence that
-    tells readers to add `reconcile-plan-walk` to `CALLER_BOUND_SITES` — this
-    slice does not add a command-level bind in `cmd_review_walk`. Non-code step: `enforce_step_tests` does not apply;
-    verify with reviewer checks — cited doc paths exist, producer bullets agree with
-    step 1 wiring, backlog diffs match acceptance criteria, `uv run pytest` for step
-    2 tests green.'
+    #176''s unlogged-verb list, and drop that entry''s Test pin sentence that tells
+    readers to add `reconcile-plan-walk` to `CALLER_BOUND_SITES` — this slice does
+    not add a command-level bind in `cmd_review_walk`. Non-code step: `enforce_step_tests`
+    does not apply; verify with reviewer checks — cited doc paths exist, producer
+    bullets agree with step 1 wiring, backlog diffs match acceptance criteria, `uv
+    run pytest` for step 2 tests green.'
 ---
 # Reconcile Plan Walk Detail Reconcile Model Failure Receipts
 
