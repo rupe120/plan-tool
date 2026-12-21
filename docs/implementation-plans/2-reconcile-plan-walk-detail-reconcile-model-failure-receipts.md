@@ -7,7 +7,7 @@ intent: Every follow-on `detail-reconcile` call started by a logged standalone `
   log, backed by the shared sidecar owner. The same holds for the `reconcile-walk`
   / `review-walk` aliases. The walk's printed result, saved findings, apply outcomes
   and exit code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -94,7 +94,7 @@ steps:
   depends_on_notes:
     2: tests pin the logging and receipt behavior the docs and backlog entries describe
   detail: docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/03-update-producer-docs-data-contract-md.md
-  status: current
+  status: done
   description: 'Update producer docs: in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`,
     and `RUNBOOK.md`, name logged standalone `reconcile-plan-walk` follow-on `detail-reconcile`
     as covered by the shipped step-scoped receipt when a complete logger is attached;

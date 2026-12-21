@@ -286,7 +286,7 @@ lens exists to produce; keep it in sync as entries land or are added):
   audit mode — complements the stochastic sampler), **#175** (jira-readiness
   deterministic checks in `jira --lint` / `validate` — HEAD-anchor
   verification and frontmatter↔detail footprint coherence, no model call), and the run-log coverage
-  arc **#176** / **#177** (three verbs spend Claude with no log at all;
+  arc **#176** / **#177** (remaining verbs in #176 spend Claude with no log;
   `create`'s slug call precedes its own log; an unsinked call now warns once
   per process naming its call site, so the remaining gaps announce themselves),
   **#295** (give `Recommendation` a confidence signal distinct from severity,
@@ -5125,17 +5125,18 @@ working straight down the tiers.
   left is the staged-file hook, scoped to `plan_tool/`; clearing the 14 test
   errors is optional follow-up.
 
-**#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`)**
+**#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`)**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
-- **What:** these three spend Claude and open no run log at all — no cost
-  record, no `in-flight.json`, nothing in `plan-tool runs list`. Verified
-  empirically against every saved log in this repo: the only `run_start`
-  commands ever recorded are `run`, `completeness`, `detail`, `create`,
-  `completeness-apply`, `run-reconcile`, `detail-reconcile`, `split`,
-  `suggest-gates`, and (as of `741fdf6`) `reconcile-plan` / `verify-all`.
-  Statically, `cli/jira_cmd.py` and `cli/annotate_cmd.py` contain no
-  `RunLogWriter` reference; the standalone `reconcile-plan-walk` likewise.
+- **What:** `jira` and `annotate` still spend Claude and open no run log at all —
+  no cost record, no `in-flight.json`, nothing in `plan-tool runs list` for those
+  verbs. Verified empirically against every saved log in this repo: the only
+  `run_start` commands ever recorded are `run`, `completeness`, `detail`,
+  `create`, `completeness-apply`, `run-reconcile`, `detail-reconcile`, `split`,
+  `suggest-gates`, and (as of `741fdf6`) `reconcile-plan` / `verify-all`, plus
+  (as of the standalone walk receipt plan) `reconcile-plan-walk` on logged TTY
+  walks. Statically, `cli/jira_cmd.py` and `cli/annotate_cmd.py` contain no
+  `RunLogWriter` reference.
   (`merge` logs now: `command="merge"` in `cli/authoring.py`.) `annotate` is one call per file, so a batch run multiplies it.
 - **Why:** an unlogged verb is invisible to the whole observability surface —
   `runs list` / `runs diff` / `runs profile`, the in-flight "is it hung?"
@@ -5149,16 +5150,16 @@ working straight down the tiers.
   `_audit_sink` rather than re-deriving it (moving them to a shared leaf is
   a judgment call for whoever takes this — see Allowed reorganization).
 - **Scope contract:**
-  - **Outcome:** each of the three verbs writes one run log per invocation that
-    may spend Claude, with its Claude calls recorded under a named phase.
-  - **In scope:** `plan_tool/cli/jira_cmd.py`, `plan_tool/cli/annotate_cmd.py`,
-    `cmd_review_walk`; their tests.
+  - **Outcome:** each remaining verb writes one run log per invocation that may
+    spend Claude, with its Claude calls recorded under a named phase.
+  - **In scope:** `plan_tool/cli/jira_cmd.py`, `plan_tool/cli/annotate_cmd.py`;
+    their tests.
   - **Out of scope / Non-goals:** #177 (the slug pre-log ordering), the
     already-satisfied `run` phase attribution, adding new run-log *event kinds* or
     fields; changing `DATA_CONTRACT.md`; any orchestrator signature change
     (bind the sink at the command level, as `741fdf6` did).
   - **Allowed behavior changes:** a `.plan-tool/runs/<slug>/` log appears for
-    these three verbs. Nothing else — no output, rc, or prompt changes.
+    these verbs. Nothing else — no output, rc, or prompt changes.
   - **Allowed reorganization:** promoting `_run_logged_audit` / `_audit_sink`
     out of `review_cmd.py` into a shared CLI leaf **is** permitted here,
     since two of the callers live in other modules and importing from
@@ -5178,12 +5179,13 @@ working straight down the tiers.
 - **Dependencies:** none. `741fdf6` is the reference implementation.
 - **Test pin:** `render_jira_export` and `classify_plan_implementation` sit in
   `DEFERRED_SITES` in `tests/test_run_log_call_coverage.py`; wiring a verb's
-  sink at the command level moves its site to `CALLER_BOUND_SITES`.
-  `reconcile-plan-walk`'s model-call site is in no list yet; add it to
-  `CALLER_BOUND_SITES` when its bind lands.
+  sink at the command level moves its site to `CALLER_BOUND_SITES`. Standalone
+  `reconcile-plan-walk` model calls stay callee-bound through existing
+  `launcher.run_step` and `launcher.apply_finding` sinks; this entry does not
+  add a command-level `bind_shell_sink` in `cmd_review_walk`.
 - **Effort:** small — mechanical wrappers against a settled pattern.
 - **Approach:** `direct` — the design question was answered by `741fdf6`;
-  what's left is applying it three times.
+  what's left is applying it to the remaining verbs.
 - **Quality:** `audit-coverage` — makes the spend of three verbs observable at
   all, which is the precondition for diagnosing anything about them.
 - **Origin:** 2026-07-28, logging-gap audit run after the empty-response

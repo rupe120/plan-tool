@@ -100,6 +100,11 @@ plan-tool reconcile-plan-walk my-plan-slug -y < /dev/null
 and every `apply-finding` "Keep these changes?" diff gets auto-kept.
 Saved-review walks behave the same way when you re-invoke them.
 
+On an interactive TTY, the walk still replays disk for the saved audit; applying
+a dispatchable finding may run follow-on `detail-reconcile` when the walk opened
+a run log, so grep that JSONL for `model_failure_receipt` the same way as other
+logged reconcile commands.
+
 ### Streaming output back to a chat agent
 
 Append `2>&1 | tee /tmp/plan-tool.log` to capture stdout and stderr
@@ -251,7 +256,8 @@ past your terminal's scroll buffer.
 
 #### What gets recorded
 
-- `run_start` — schema version, command, plan slug, argv, pid, cwd.
+- `run_start` — schema version, command, plan slug, argv, pid, cwd (`command`
+  may be `reconcile-plan-walk` on a logged TTY standalone walk).
 - `phase_start` / `phase_end` — one pair per logical phase (e.g.
   `propose_steps`, `propose_references`, `fetch_reference_docs`,
   `propose_body_sections`, `per_step_body`, `prompt_build`,
@@ -316,6 +322,15 @@ past your terminal's scroll buffer.
   `--refresh`; no drift receipt on a nested suppressed completeness tail,
   `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile
   bucket, or a logger missing `repo_root`, `slug`, or `run_id`),
+  logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
+  `review-walk` follow-on `detail-reconcile` when `cmd_review_walk` opens
+  `command` `reconcile-plan-walk` (same `phase` `claude_call`, reason set, and
+  sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`; JSONL under
+  `.plan-tool/runs/<plan-slug>/`; no log or receipt on validation/selection
+  failures, empty recommendations, remote skip-only, non-TTY report-only,
+  unresolved `plan_path`, saved `detail-reconcile` reuse without a fresh
+  `run_step`, usable findings, or an incomplete logger; only apply-driven
+  `detail-reconcile`, not `review_plan_full`),
   `plan-tool reconcile-plan` and its `reconcile`/`review` aliases (run log under
   `.plan-tool/runs/<plan-slug>/`; semantic review `phase` `reconcile_plan` with
   `reason` one of `invoke`, `empty`, `invoker-raised`; optional `--lessons` call

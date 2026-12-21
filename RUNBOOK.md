@@ -270,7 +270,7 @@ land on the plan / detail files; the codebase is read-only here.
 | `data-contract-apply` | Mutating | Apply saved `DATA_CONTRACT.md` documentation drift payloads from the last completeness audit. |
 | `reconcile-plan` | Mutating | Plan-wide drift: edit the PLAN to match the code (aliases `reconcile`, `review`). Reach for it mainly on **older plans the code has drifted under**, or as a code-fit supplement to `completeness-audit`. |
 | `detail --reconcile` | Mutating | Per-step: edit a step's detail to match the code (`--all` sweeps not-yet-done steps). |
-| `reconcile-plan-walk` | Mutating | Apply a saved reconcile's findings interactively, no claude call. |
+| `reconcile-plan-walk` | Mutating | Replay a saved reconcile's findings interactively — no fresh audit; on a logged TTY walk, applying a finding may dispatch follow-on `detail-reconcile` (Claude only when that apply path runs). |
 
 **Code audit (4)** — does the code hold up against the plan / intent? Any
 edits land on the code; the plan is read-only here.
@@ -2300,7 +2300,7 @@ distinguishing axis is *when (and whether) a Claude call fires*:
 | Verb | What it does | Claude call? |
 |------|--------------|--------------|
 | `reconcile-plan <name>` | Plan-vs-code audit that mutates the plan to match drifted code. | **Every run** (one call). |
-| `reconcile-plan-walk <name>` | Replay a *saved* reconcile's findings interactively — runs no audit. | **None** (replays disk). |
+| `reconcile-plan-walk <name>` | Replay a *saved* reconcile's findings interactively — runs no audit. | **No audit** (replays saved findings); **On apply**, optional follow-on `detail-reconcile` when logged. |
 | `reconcile-plan <name> --refresh` | Cheap fingerprint gate: reconcile **only** the drifted files, skip Claude on no drift. | **Only if code drifted.** |
 | `create <name> --reprocess` | Fill `_(TODO)_` placeholders from an archived predecessor — nothing to do with code. | **None** (deterministic merge). |
 
