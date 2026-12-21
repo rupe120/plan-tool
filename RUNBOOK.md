@@ -2148,9 +2148,10 @@ when auto-reconcile runs: `phase` `claude_call`, `attempt` `1`, reasons `invoke`
 `invoker-raised`, or `malformed-findings`, sidecars under
 `.plan-tool/parse-failures/_run/<run-log-slug>/` when disposition is `written`.
 No drift receipt on `--allow-drift`, `--no-auto-reconcile-on-drift`, a nested
-completeness tail with a suppressed run log, an empty auto-reconcile bucket, or
-when no iterate logger is attached or the logger lacks `repo_root`, `slug`, or
-`run_id`.
+completeness tail with a suppressed run log, an empty auto-reconcile bucket, a
+post-apply drift you merge and continue past at the collision prompt (the loop
+neither halts nor reconciles), or when no iterate logger is attached or the
+logger lacks `repo_root`, `slug`, or `run_id`.
 
 A failed or unusable step-scoped reconcile call (`run_step` in
 `detail-reconcile` or `run-reconcile` mode) also emits a `model_failure_receipt`, with no

@@ -1185,9 +1185,15 @@ the same JSONL under `.plan-tool/runs/<plan-slug>/` alongside the `plan_audit`
 conceptual-audit receipts, not a second log, with the same `phase`, `reason`,
 and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar rules as other
 step-scoped reconcile. Nested completeness tails with a suppressed run log,
-`--no-auto-reconcile-on-drift`, `--allow-drift`, and an empty auto-reconcile
-bucket emit no drift reconcile receipts. A call with no `run_logger`, or a logger
-missing any of `repo_root`, `slug`, or `run_id`, writes none. An empty reply
+`--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile bucket,
+and a post-apply drift the operator resolves at the collision-merge prompt emit
+no drift reconcile receipts. That prompt appears only when drift fires during an
+apply that wrote a file, with `--allow-drift` and `--no-collision-sidecar` unset,
+on a terminal without `-y`. Pressing Enter after merging the sidecar files
+refreshes the loop's drift snapshot and continues: no halt, no reconcile, and so
+no receipt. Declining, end of input, a non-terminal, or `-y` halts with exit `2`
+and, by default, reconciles. A call with no `run_logger`, or a logger missing any
+of `repo_root`, `slug`, or `run_id`, writes none. An empty reply
 on any reason is `no-response` with no sidecar file, unlike the completeness
 producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile

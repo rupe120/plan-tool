@@ -6479,28 +6479,6 @@ working straight down the tiers.
 - **Origin:** 2026-12-21, follow-up to the Bitbucket docs-only skip.
 - **Status:** not started.
 
-**#567 — The completeness-audit drift docs omit one case where drift is resolved with no reconcile, no halt and no receipt**
-
-- **Labels:** Route `direct`
-  · Readiness `ready`
-  · Tier `beginner`
-  · Principle `write-for-the-human`
-- **What:** the "no receipt when ..." lists for completeness-audit drift reconcile (`DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `BUG_BACKLOG.md`) leave out the interactive case where drift after an apply is resolved by a collision merge: the loop refreshes its snapshot and continues, so there is no reconcile call, no halt and no receipt (`plan_tool/cli/completeness_phases.py`, the collision-merge branch before `HALT_POST_APPLY_DRIFT`).
-- **Effort:** small: read the branch's condition, then add one clause to each list.
-- **Risks / fallout:** none beyond wording; state the condition exactly.
-- **Dependencies:** none.
-- **Outcome:** the three lists name the collision-merge case with the condition that triggers it.
-- **In scope:** the three documents above.
-- **Out of scope / Non-goals:** changing the loop's behavior.
-- **Allowed behavior changes:** none.
-- **Allowed reorganization:** none.
-- **Verification:** each list's new clause matches the branch's condition in the code.
-- **Stop / defer:** none.
-- **Approach:** `direct`.
-- **Quality:** none — doc accuracy.
-- **Origin:** 2026-12-21, receipt-logging documentation audit.
-- **Status:** not started.
-
 **#568 — A saved project lesson still says `reconcile-plan-walk` makes no Claude call, which is no longer true**
 
 - **Labels:** Route `direct`
