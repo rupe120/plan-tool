@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "plan_slug": "nested-completeness-tail-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-nested-completeness-tail-model-failure-receipts.md",
+  "created_at": "2026-12-21T22:40:46Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "0666cb460a260cecddb65d1c2ba1b19feffe568fc76e80569fc0514fea4fbb69",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "77bf27e0378d879af18a4c59559ba8cd238f98a0a12c06cb3da40c87ea7ee5db",
+    "DATA_CONTRACT.md": "b6ed59f131051a2f707686ad8027e017ed2bc8e1d0ef5642726c6a2798c932fa",
+    "RUNBOOK.md": "c2785ff7895e5e921fa7119d42dcd2ba4e9b2f9075ba12d5efb856df48d115dd",
+    "changelog.d/nested-completeness-tail-model-failure-receipts.md": "d38f2127942c1a85edb0c37e89e7c90b0e3aabcf94c8f90aee3adfec9c50379a",
+    "docs/OPERATIONS.md": "cda093a95249d30699f01d7b9c16707c3f1b62d61f051a4bf3298a35288c915a",
+    "plan_tool/cli/authoring.py": "189bd4d712d3c722dc7a8286b129164a4fba3cb3785f1b9b3bf3265a560cb5f2",
+    "plan_tool/cli/completeness_cmd.py": "5156835855fa104ca57e8d7094121b9aa29fd6fb90ff71436ac04622a770155a",
+    "plan_tool/cli/completeness_phases.py": "1ac9e61a9d1b588ccd83f105e1db505b26ef8c58aa0f0e9c7cf686ad95123ae6",
+    "tests/cli/test_authoring_cmds.py": "b22ba37178dd998ce0cf9da0cea828e35fdf3cb2036d5671415f0bcb8e4634a4",
+    "tests/cli/test_completeness_cmd.py": "520e050d59bd55feaeb7e7bee60273087b7efee66ee309e9e1e8aafe49e729d7"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 3 of 3 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}
