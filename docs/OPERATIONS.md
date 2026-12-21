@@ -330,7 +330,8 @@ past your terminal's scroll buffer.
   on no-drift, footprint-only restamp, `--dry-run`, or zero-spend reconcile
   tail on `--refresh`; no drift receipt on a nested suppressed completeness tail,
   `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile
-  bucket, or a logger missing `repo_root`, `slug`, or `run_id`),
+  bucket, a post-apply drift the operator merges and continues past at the
+  collision prompt, or a logger missing `repo_root`, `slug`, or `run_id`),
   logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
   `review-walk` when `cmd_review_walk` opens `command` `reconcile-plan-walk` on
   the first apply or run key that reaches the handler (JSONL under `.plan-tool/runs/<plan-slug>/`;
