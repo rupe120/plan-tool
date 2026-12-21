@@ -3162,12 +3162,21 @@ class TestSampleConceptualAudit:
         )
         plan, path = _write_and_parse(tmp_repo, _CLEAN_STEPS)
         ctx = SimpleNamespace(repo_root=tmp_repo.root)
-        _sample_conceptual_audit(plan, path, ctx, max_passes=2, dry_rounds=1)
+        sentinel_logger = object()
+        _sample_conceptual_audit(
+            plan,
+            path,
+            ctx,
+            max_passes=2,
+            dry_rounds=1,
+            run_logger=sentinel_logger,
+        )
         # Exactly one audit call (no real claude leak); the pass knobs
         # thread through to the domain seam.
         assert len(calls) == 1
         assert calls[0]["max_passes"] == 2
         assert calls[0]["dry_rounds"] == 1
+        assert calls[0]["run_logger"] is sentinel_logger
 
     def test_plan_quota_warning_prints_once_with_noniterate_tail(
         self, tmp_repo, monkeypatch, capsys

@@ -53,7 +53,7 @@ steps:
     1: finalize_completeness_run must receive the borrowed parent logger before the
       sampler can forward it.
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md
-  status: current
+  status: done
   description: 'Add an optional run_logger parameter to _sample_conceptual_audit and
     forward it into audit_plan_until_stable. Thread finalize_completeness_run''s run_logger
     into the audit-only _sample_conceptual_audit call so default detail tails (no
@@ -75,6 +75,7 @@ steps:
     2: Both the iterate and audit-only logger paths must exist before integration
       cases can assert receipts.
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md
+  status: current
   description: 'Add deterministic tests with a stubbed review invoker and no live
     model: default detail whose nested audit-only plan_audit reply lacks required
     headings yields phase plan_audit model_failure_receipt rows on the parent detail

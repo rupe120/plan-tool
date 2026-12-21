@@ -576,6 +576,7 @@ def finalize_completeness_run(
             audit_input_snapshot=audit_input_snapshot,
             require_audit_input_snapshot=True,
             resumed_from_checkpoint_out=resumed_from_checkpoint,
+            run_logger=run_logger,
         )
         fresh_audit_advisory = captured_advisory[0] if captured_advisory else None
         selected_audit_coverage = _noniter_budget

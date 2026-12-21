@@ -1355,6 +1355,7 @@ def _sample_conceptual_audit(
     audit_input_snapshot=None,
     require_audit_input_snapshot: bool = False,
     resumed_from_checkpoint_out=None,
+    run_logger=None,
 ) -> list:
     """Run the conceptual audit against the captured run-grade bundle.
 
@@ -1416,6 +1417,7 @@ def _sample_conceptual_audit(
             advisory_out=captured_advisory,
             audit_input_snapshot=audit_input_snapshot,
             resumed_out=sampler_resumed,
+            run_logger=run_logger,
         )
     if advisory_out is not None:
         advisory_out[:] = captured_advisory or [None]
