@@ -1144,22 +1144,41 @@ token, never the failure prose. The sidecar lives under
 The candidate `parse_failure` row keeps its fields; its `response_capture` takes
 the four `sidecar_disposition` values.
 
-**`completeness-audit --iterate` emits this receipt** for its conceptual-audit
-call with `phase: "plan_audit"`. Its `reason` values are `invoker-raised` (the
-invoker raised), `plan-quota` (non-zero exit classified as a plan quota),
-`invoke` (any other non-zero exit) and `missing-headings` (an exit-0 reply
-without a required findings heading). `attempt` is `2 * (pass - 1) + reply`,
-where `reply` is 1 for a pass's first reply and 2 for the re-prompted one: an
-odd value is a first reply, an even value is a re-prompted one, and
-`(attempt + 1) // 2` is the pass, matching `attempt` on that pass's
-`claude_call_*` rows. A resumed sampler continues the pass count. The sidecar
-lives under
+**Logged standalone `completeness-audit --iterate` and nested completeness tails
+emit this receipt** for the conceptual-audit call with `phase: "plan_audit"`.
+Its `reason` values are `invoker-raised` (the invoker raised), `plan-quota`
+(non-zero exit classified as a plan quota), `invoke` (any other non-zero exit)
+and `missing-headings` (an exit-0 reply without a required findings heading).
+`attempt` is `2 * (pass - 1) + reply`, where `reply` is 1 for a pass's first
+reply and 2 for the re-prompted one: an odd value is a first reply, an even
+value is a re-prompted one, and `(attempt + 1) // 2` is the pass, matching
+`attempt` on that pass's `claude_call_*` rows. A resumed sampler continues the
+pass count. The sidecar lives under
 `.plan-tool/parse-failures/<plan-slug>/plan-audit-<run-id>-pass<N>-reply<K>.txt`.
-A receipt is emitted only under `--iterate` with a run logger attached. A failed
-call with empty output is `no-response` and has no sidecar; an empty exit-0
-reply is kept as a zero-byte sidecar. This producer catches and warns on an
-`OSError` from the run-log write; the receipt builder's invariant `ValueError`s
-still propagate.
+**Standalone logged iterate** — `plan_tool/cli/completeness_cmd.py:cmd_completeness`
+opens `command` `completeness` with `--iterate` and without
+`args._suppress_run_log`; receipts append to that command's JSONL under
+`.plan-tool/runs/<plan-slug>/`. **Nested completeness tail** — default
+`plan-tool detail`, `split`, or `merge` runs
+`plan_tool/cli/authoring.py:_run_completeness_tail`, which calls
+`cmd_completeness` with `_suppress_run_log` and forwards
+`args._parent_run_logger` into conceptual sampling (audit-only default `detail`
+via `plan_tool/cli/completeness_phases.py:_sample_conceptual_audit`; default
+`split` and `merge` use the iterate convergence loop). Receipts append to the
+**parent** JSONL already opened by `cmd_detail`, `cmd_split`, or `cmd_merge`
+(`.plan-tool/runs/<plan-slug>/<parent-run-id>.jsonl` with `run_start.command`
+`detail`, `split`, or `merge`), not a second `command` `completeness` log. No
+`plan_audit` receipt when the nested tail has no forwarded parent logger, or
+when that logger lacks `slug` or `run_id` (`check_plan_audit` does not read
+`repo_root` from the logger; the sidecar uses the `repo_root` argument). A
+failed call with empty output is `no-response` and has no sidecar; an empty
+exit-0 reply is kept as a zero-byte sidecar. This producer catches and warns on
+an `OSError` from the run-log write; the receipt builder's invariant
+`ValueError`s still propagate.
+
+**Standalone `plan-tool completeness-audit <slug>` without `--iterate`** opens no
+run log, attaches no logger to conceptual sampling, and emits **no** `plan_audit`
+receipt.
 
 **Step-scoped reconcile emits this receipt** from `run_step` in modes
 `detail-reconcile` and `run-reconcile`, with `phase: "claude_call"`,
@@ -1190,9 +1209,13 @@ log is not suppressed. Failed `detail-reconcile` calls on that path append to
 the same JSONL under `.plan-tool/runs/<plan-slug>/` alongside the `plan_audit`
 conceptual-audit receipts, not a second log, with the same `phase`, `reason`,
 and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar rules as other
-step-scoped reconcile. Nested completeness tails with a suppressed run log,
+step-scoped reconcile. When a nested iterate completeness tail (default `split`
+or `merge` via `_run_completeness_tail`) forwards a complete parent
+`run_logger` and auto-reconcile runs, failed `detail-reconcile` calls record the
+same `claude_call` receipts on that **parent** JSONL alongside any `plan_audit`
+rows from the tail. When the nested tail has no forwarded parent logger,
 `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile bucket,
-and a post-apply drift the operator resolves at the collision-merge prompt emit
+or a post-apply drift the operator resolves at the collision-merge prompt emit
 no drift reconcile receipts. That prompt appears only when drift fires during an
 apply that wrote a file, with `--allow-drift` and `--no-collision-sidecar` unset,
 on a terminal without `-y`. Pressing Enter after merging the sidecar files

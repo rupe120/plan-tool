@@ -114,15 +114,15 @@ Durable re-open conditions for retired items are recorded in
 ### Model-backed commands do not share one complete terminal failure receipt
 
 - **Files:** the owners of the open reconcile calls (`plan_tool/launcher.py`
-  `apply_finding`), the owners of the uncovered completeness paths
+  `apply_finding`), and the owners of the uncovered completeness paths
   (`plan_tool/detail.py` `_cached_purity_findings`, `plan_tool/launcher.py`
   `apply_finding`, `plan_tool/cli/completeness_cmd.py`,
-  `plan_tool/cli/completeness_phases.py`, `plan_tool/cli/authoring.py`
-  `_run_completeness_tail`), and their focused run-log and command tests.
+  `plan_tool/cli/completeness_phases.py`), and their focused run-log and
+  command tests.
 - **Symptom:** the open reconcile calls (listed under Remaining slices), the completeness
-  purity scan and `apply_finding` calls, the non-`--iterate` completeness audit
-  and the follow-on audit of `detail`, `split` and `merge` do
-  not retain the facts an operator needs to diagnose a failed model call:
+  purity scan and `apply_finding` calls, and the non-`--iterate` standalone
+  completeness audit do not retain the facts an operator needs to diagnose a
+  failed model call:
   phase, attempt, terminal reason, response byte count and digest, and whether
   and where a raw reply was captured. Each needs command-specific
   interpretation instead of one dependable terminal record.
@@ -253,21 +253,34 @@ Durable re-open conditions for retired items are recorded in
   complete logger is present); `phase` `claude_call`; reasons `invoke` /
   `invoker-raised` / `malformed-findings`; sidecars under
   `.plan-tool/parse-failures/_run/<run-log-slug>/`; no log and no receipt when the
-  iterate logger is absent or missing any of `repo_root`, `slug`, or `run_id`
-  (nested tail with `plan_tool/cli/authoring.py:_run_completeness_tail`
-  suppressing the log), `--no-auto-reconcile-on-drift`, `--allow-drift` paths
+  iterate logger is absent or missing any of `repo_root`, `slug`, or `run_id`,
+  `--no-auto-reconcile-on-drift`, `--allow-drift` paths
   that skip auto-reconcile, empty auto-reconcile buckets, a post-apply drift
   merged at the collision prompt (the loop continues, so nothing reconciles), or
   successful usable findings; diagnostic write failure does not change command outcome, printed
   drift halt, or saved findings. `invoke` and `malformed-findings` still halt
   with exit `2`; `invoker-raised` still fails the command.
+- **Nested completeness tail plan_audit slice shipped 2026-12-21:** default
+  `plan-tool detail`, `split`, or `merge` via
+  `plan_tool/cli/authoring.py:cmd_detail` / `cmd_split` / `cmd_merge` →
+  `_run_completeness_tail` (`args._suppress_run_log`, `args._parent_run_logger`)
+  → `plan_tool/cli/completeness_cmd.py:cmd_completeness` → conceptual sampling
+  (`plan_tool/cli/completeness_phases.py:_sample_conceptual_audit` on
+  audit-only default `detail`; iterate on default `split` / `merge`) →
+  `plan_tool/review.py:check_plan_audit` / `audit_plan_until_stable` with the
+  borrowed parent `run_logger`; `phase` `plan_audit`; same `reason`, `attempt`,
+  and `.plan-tool/parse-failures/<plan-slug>/plan-audit-<run-id>-pass<N>-reply<K>.txt`
+  sidecar rules as standalone `completeness-audit --iterate`; receipts append to
+  the parent JSONL under `.plan-tool/runs/<plan-slug>/` (no second `command`
+  `completeness` log); no receipt when `_parent_run_logger` is missing or
+  incomplete (`slug` / `run_id`); diagnostic write failure does not change audit
+  stdout, saved reports, coverage verdicts, or exit codes.
 - **Remaining slices:** the open reconcile calls, each its own later plan. The
   open reconcile calls are reconcile walks' own `launcher.apply_finding` calls.
 - **Remaining follow-ups, uncovered completeness paths:** the purity scan
-  (`detail._cached_purity_findings`); `launcher.apply_finding`; the
-  non-`--iterate` audit, which opens no run log; and the follow-on audit that
-  `detail`, `split` and `merge` run, whose run log
-  `cli/authoring.py:_run_completeness_tail` suppresses.
+  (`detail._cached_purity_findings`); `launcher.apply_finding`; and standalone
+  `completeness-audit` without `--iterate`, which opens no run log and emits no
+  `plan_audit` receipt.
 - **Not this effort:** exception classification, CLI return-code policy,
   terminal status vocabulary, template-read normalization, and interrupt
   lifecycle behavior. Interrupt lifecycle behavior is not tracked (the discarded #339, see `docs/history/backlog-decisions.md`).
@@ -288,7 +301,7 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/roadmap_revision_run.py` caught the `RevisionContractError`
   without logging its message; a 2026-09-17 `--from-stage 1` run ended `stage-invalid`
   in 13 ms with no reason recorded.
-- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), `verify-all` sweep/rollup (2026-12-19) and `--rollup --deep` bullets (2026-12-19), `reconcile-plan --refresh` (2026-12-20), completeness-audit drift auto-reconcile (2026-12-20), and standalone `reconcile-plan-walk` follow-on `detail-reconcile` (2026-12-21). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
+- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), `verify-all` sweep/rollup (2026-12-19) and `--rollup --deep` bullets (2026-12-19), `reconcile-plan --refresh` (2026-12-20), completeness-audit drift auto-reconcile (2026-12-20), standalone `reconcile-plan-walk` follow-on `detail-reconcile` (2026-12-21), and nested completeness tail `plan_audit` on parent `detail` / `split` / `merge` (2026-12-21). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
 
 ### `plan-tool sweep` fails with an error while printing its report when the repository path goes through a symlink
 

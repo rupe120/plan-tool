@@ -7,7 +7,7 @@ intent: Every conceptual `plan_audit` call spent by the nested completeness tail
   one redacted `model_failure_receipt` in the parent command's run log, backed by
   the shared sidecar owner. Printed findings, saved reports, coverage verdicts and
   exit codes stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -109,7 +109,7 @@ steps:
   depends_on_notes:
     3: Doc claims must match the tested nested-tail receipt behavior.
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md
-  status: current
+  status: done
   description: 'Update DATA_CONTRACT.md, docs/OPERATIONS.md, and RUNBOOK.md so plan_audit
     model_failure_receipt coverage names nested detail, split, and merge tails on
     the parent command JSONL (not only standalone completeness-audit --iterate), still
