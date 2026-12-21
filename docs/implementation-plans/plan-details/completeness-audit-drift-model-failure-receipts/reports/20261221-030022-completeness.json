@@ -1,0 +1,161 @@
+{
+  "version": 4,
+  "plan_slug": "completeness-audit-drift-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-completeness-audit-drift-model-failure-receipts.md",
+  "created_at": "2026-12-21T03:00:22Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "c57aa564630c003c9f7922e7e6b00060abf09a6c72acc348796511d5beccaf0e",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "9d881a1fdde2bb29476049c23242af6cd96dab935fc6ffb7fe043b5720bd2009",
+    "DATA_CONTRACT.md": "01d13d3dddcda1b9ef4ba006e6498cf531638034de745a58c4fa6d62b9b8d6d7",
+    "RUNBOOK.md": "86c045a381139043224ed0093818f2510c63acb0e6a126c4abccd5903167e8db",
+    "docs/OPERATIONS.md": "98c5762ec67b8e2800be6b3034f3aa837ab5f15316ac55af88dd946ac7544cfc",
+    "plan_tool/cli/completeness_phases.py": "19c2bacef3a6afdf3db6aa0c52b34cb37b521b1d74af1c9046780d580e15276f",
+    "tests/cli/test_completeness_cmd.py": "72d0fbce2eb42861cc985acc88efdac0a26b486fd7139569146a0c1032c8df0d",
+    "tests/test_auto_reconcile.py": "c77a602d00d1a67f6645eda1449d26c96c1706996ebb5fa79ca28530e3a373a1",
+    "tests/test_cli.py": "be0128734bbfd06a1d8badc57f5b21b1681291ba65724d17cfb434a3aff84b2a"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/01-pass-iterate-loop-existing-run-logger.md": "6fde738e8eafbd006f0647e38be0fe9a12ea889d2b9e835e6fb83aaf631b6811",
+    "docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/02-deterministic-coverage-completeness.md": "59b51c4c4228e635800cc67fa066ca4f67bd63b55f769e55ce0a27c727940c95",
+    "docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/03-update-producer-documentation-so.md": "744e4dcb7209543a95d75298dcada85a545961654295cc435ee47001c293c820",
+    "docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/04-update-bug-backlog-md-entry-model.md": "0f72a41ded4c819e98d2ec0c4b7f4963592227cd75723a7b6ff296e8554a5ce1"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Completeness Audit Drift Model Failure Receipts\n\n`completeness-audit-drift-model-failure-receipts` \u00b7 generated 2026-12-21T03:00:21Z \u00b7 mode: iterate \u00b7 round 1 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `c57aa564630c003c9f7922e7e6b00060abf09a6c72acc348796511d5beccaf0e`\n- **Detail bundle digest:** `baef2afe526cf6f76579b920dc62f8f92372bdab586a4016b6f662da6b47bd57`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 4 (first audit)\n- **Detail-bundle size:** 0 bytes (first audit)\n- **Keystone fan-out:** 0.33\n- **Satellite ratio:** 0.25\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk completeness-audit-drift-model-failure-receipts  # optional interactive review of the saved findings\n\n- MEDIUM `[drift-reconcile-integration-harness]` [confidence: limited]: Step 2 asks for two different test shapes in one step without saying which file uses which: extend `TestCmdCompletenessConceptWiring.test_auto_reconcile_on_drift_runs_reconcile_per_affected_step` with a **full** `run_step` stub (it already records only `step_id` / `mode`), while the new `test_completeness_cmd.py` integration cases must observe real `model_failure_receipt` rows and sidecars, which need **`run_step` to stay real** with only the invoker injected (the shipped pattern is `tests/cli/test_review_cmds.py:_bind_run_step_invoker_stub`, used by `TestReconcilePlanRefreshCmdRunLogReceipts`). A reader can implement the integration cases by extending the full stub and never prove receipts.\n  - Fix: Split step 2 (and the ## Testing section) so the `test_cli.py` change only pins a non-`None` `run_logger` on the stubbed call, and the integration matrix names the invoker-through-real-`run_step` harness for receipt JSONL and sidecar asserts.\n- MEDIUM `[invoker-raised-drift-halt-baseline]` [confidence: limited]: Step 2 ties integration cases to \u201cprinted drift halt and exit code match a baseline\u201d for all closed rejections, but Architecture and `run_step` re-raise `invoker-raised` after the receipt (`plan_tool/launcher.py:run_step` records then `raise`), and `run_auto_reconcile_on_drift` does not catch that exception, so the pre/post-apply branch in `plan_tool/cli/completeness_phases.py` never reaches `return _halt(HALT_PRE_APPLY_DRIFT)` / post-apply halt when the invoker raises\u2014unlike `invoke` and `malformed-findings`, where auto-reconcile returns and drift halt proceeds (exit code 2 in the existing drift test). Baking the drift-halt OSError baseline into an `invoker-raised` integration case would assert the wrong outcome.\n  - Fix: Limit the drift-halt and exit-code baseline asserts in step 2 to paths where auto-reconcile returns normally, and scope the `invoker-raised` case to receipt fields plus \u201cno rejected text in JSONL,\u201d matching the exception-propagation contract.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[allow-drift-no-receipt-coverage]` [confidence: limited]: Acceptance criteria and ## Testing require that `--allow-drift` emit no drift receipt:\n\n  ```\n  - `--no-auto-reconcile-on-drift`, `--allow-drift`, and an empty\n    auto-reconcile bucket emit no receipt.\n  ```\n\n  Step 2\u2019s integration list names `--no-auto-reconcile-on-drift`, empty buckets, nested suppressed logs, and incomplete loggers, but not `--allow-drift`, even though `plan_tool/cli/completeness_phases.py` skips the whole drift branch when `allow_drift` is set (so auto-reconcile never runs). No step other than step 2 owns the integration matrix.\n  - Fix: Add `--allow-drift` to step 2\u2019s negative integration cases (or add an acceptance bullet that step 2 explicitly owns) so the criterion has a test route.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-c7953e03]` [confidence: limited]: The plan's `## Acceptance criteria` names `claude_call`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9088d771]` [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-bae4405c]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85); the non-blocking completeness gaps stay informational until a complete detail bundle exists.\n- 1 conceptual gap(s) are listed in the report as advisory (outside the blocking set); completeness gaps stay informational until a complete detail bundle exists.\n- `plan-tool completeness-audit completeness-audit-drift-model-failure-receipts --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Completeness Audit Drift Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `c57aa564630c003c9f7922e7e6b00060abf09a6c72acc348796511d5beccaf0e`\n- **Detail bundle digest:** `baef2afe526cf6f76579b920dc62f8f92372bdab586a4016b6f662da6b47bd57`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 4 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[allow-drift-no-receipt-coverage]` [confidence: limited]: Acceptance criteria and ## Testing require that `--allow-drift` emit no drift receipt:\n\n  ```\n  - `--no-auto-reconcile-on-drift`, `--allow-drift`, and an empty\n    auto-reconcile bucket emit no receipt.\n  ```\n\n  Step 2\u2019s integration list names `--no-auto-reconcile-on-drift`, empty buckets, nested suppressed logs, and incomplete loggers, but not `--allow-drift`, even though `plan_tool/cli/completeness_phases.py` skips the whole drift branch when `allow_drift` is set (so auto-reconcile never runs). No step other than step 2 owns the integration matrix.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `claude_call`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- Close the 2 conceptual-correctness gap(s) above through a session-directed edit to the plan body (the non-blocking completeness gaps stay informational until a detail bundle exists).\n- `plan-tool completeness-audit completeness-audit-drift-model-failure-receipts --iterate` \u2014 2 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-9859a2a7",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2 asks for two different test shapes in one step without saying which file uses which: extend `TestCmdCompletenessC",
+      "body": "Step 2 asks for two different test shapes in one step without saying which file uses which: extend `TestCmdCompletenessConceptWiring.test_auto_reconcile_on_drift_runs_reconcile_per_affected_step` with a **full** `run_step` stub (it already records only `step_id` / `mode`), while the new `test_completeness_cmd.py` integration cases must observe real `model_failure_receipt` rows and sidecars, which need **`run_step` to stay real** with only the invoker injected (the shipped pattern is `tests/cli/test_review_cmds.py:_bind_run_step_invoker_stub`, used by `TestReconcilePlanRefreshCmdRunLogReceipts`). A reader can implement the integration cases by extending the full stub and never prove receipts.",
+      "suggested_action": "Split step 2 (and the ## Testing section) so the `test_cli.py` change only pins a non-`None` `run_logger` on the stubbed call, and the integration matrix names the invoker-through-real-`run_step` harness for receipt JSONL and sidecar asserts.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "drift-reconcile-integration-harness",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-e81fe6be",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2 ties integration cases to \u201cprinted drift halt and exit code match a baseline\u201d for all closed rejections, but Arch",
+      "body": "Step 2 ties integration cases to \u201cprinted drift halt and exit code match a baseline\u201d for all closed rejections, but Architecture and `run_step` re-raise `invoker-raised` after the receipt (`plan_tool/launcher.py:run_step` records then `raise`), and `run_auto_reconcile_on_drift` does not catch that exception, so the pre/post-apply branch in `plan_tool/cli/completeness_phases.py` never reaches `return _halt(HALT_PRE_APPLY_DRIFT)` / post-apply halt when the invoker raises\u2014unlike `invoke` and `malformed-findings`, where auto-reconcile returns and drift halt proceeds (exit code 2 in the existing drift test). Baking the drift-halt OSError baseline into an `invoker-raised` integration case would assert the wrong outcome.",
+      "suggested_action": "Limit the drift-halt and exit-code baseline asserts in step 2 to paths where auto-reconcile returns normally, and scope the `invoker-raised` case to receipt fields plus \u201cno rejected text in JSONL,\u201d matching the exception-propagation contract.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "invoker-raised-drift-halt-baseline",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-4dadfeb8",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Acceptance criteria and ## Testing require that `--allow-drift` emit no drift receipt:",
+      "body": "Acceptance criteria and ## Testing require that `--allow-drift` emit no drift receipt:\n\n```\n- `--no-auto-reconcile-on-drift`, `--allow-drift`, and an empty\n  auto-reconcile bucket emit no receipt.\n```\n\nStep 2\u2019s integration list names `--no-auto-reconcile-on-drift`, empty buckets, nested suppressed logs, and incomplete loggers, but not `--allow-drift`, even though `plan_tool/cli/completeness_phases.py` skips the whole drift branch when `allow_drift` is set (so auto-reconcile never runs). No step other than step 2 owns the integration matrix.",
+      "suggested_action": "Add `--allow-drift` to step 2\u2019s negative integration cases (or add an acceptance bullet that step 2 explicitly owns) so the criterion has a test route.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "allow-drift-no-receipt-coverage",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "c57aa564630c003c9f7922e7e6b00060abf09a6c72acc348796511d5beccaf0e",
+      "detail_bundle_digest": "baef2afe526cf6f76579b920dc62f8f92372bdab586a4016b6f662da6b47bd57",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/01-pass-iterate-loop-existing-run-logger.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/02-deterministic-coverage-completeness.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/03-update-producer-documentation-so.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/04-update-bug-backlog-md-entry-model.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "35968722badf1b36de6b2af5b6d211a5b6f77faa6658dd9e2e9872877aaa48b2",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 4,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.3333333333333333,
+    "satellite_ratio": 0.25,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
