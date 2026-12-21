@@ -92,13 +92,14 @@ Notes:
 
 ```bash
 plan-tool reconcile-plan my-plan-slug -y < /dev/null
-plan-tool reconcile-plan-walk my-plan-slug -y < /dev/null
 ```
 
 `-y` at the per-recommendation prompt is the same as typing `aa`
 (apply-all) at the first one: every recommendation gets auto-applied,
 and every `apply-finding` "Keep these changes?" diff gets auto-kept.
-Saved-review walks behave the same way when you re-invoke them.
+A standalone `reconcile-plan-walk` is different: with non-interactive stdin it
+is report-only (it prints the findings and exits 0 without applying), so `-y <
+/dev/null` does not auto-apply there. Re-run it on a terminal to apply.
 
 On an interactive TTY only (a non-TTY or `-y < /dev/null` walk is report-only and
 never reaches apply), the walk replays disk for the saved audit and opens a run
@@ -242,7 +243,7 @@ stderr and the raw payload to stdout, so it pipes cleanly —
 ## Run logs
 
 Every subcommand that invokes a backend (`run`, `verify-all`,
-`detail`, `jira`, `reconcile-plan`, `create --from*`) — plus roadmap
+`detail`, `reconcile-plan`, `create --from*`) — plus roadmap
 stage runs, seed-materialization, seed-refresh, and seed-apply runs —
 writes two artifacts under `<repo>/.plan-tool/runs/<plan-slug>/`:
 
@@ -263,7 +264,7 @@ past your terminal's scroll buffer.
   may be `reconcile-plan-walk` on a logged TTY standalone walk).
 - `phase_start` / `phase_end` — one pair per logical phase (e.g.
   `propose_steps`, `propose_references`, `fetch_reference_docs`,
-  `propose_body_sections`, `per_step_body`, `prompt_build`,
+  `propose_body_sections`, `detail-step-NN`, `prompt_build`,
   `claude_call`, `reconcile_walk`, `apply_finding_dispatch`).
 - `claude_call_start` / `claude_call_end` — one pair per logged `claude -p`
   invocation. `claude_call_end` carries the wall-clock duration and,
@@ -307,7 +308,7 @@ past your terminal's scroll buffer.
   still gets its cause on record.
 - `model_failure_receipt` — redacted evidence for a rejected reply from
   roadmap fresh-stage authoring, `create` (`propose_steps`,
-  `propose_references`), `detail` (`per_step_body`, `reason: parse`),
+  `propose_references`), `detail` (`detail-step-NN`, `reason: parse`),
   candidate proposal and review (`roadmap-candidate-*` phases), the
   conceptual-audit call of `completeness-audit --iterate` (`plan_audit`;
   `reason` is one of `invoker-raised`, `plan-quota`, `invoke`,
@@ -331,11 +332,11 @@ past your terminal's scroll buffer.
   sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`; receipts:
   follow-on `detail-reconcile` with `phase` `claude_call` and reason `invoke` /
   `invoker-raised` / `malformed-findings`, plus `detail` dispatch `parse`
-  receipts; no log or receipt on validation/selection failures, empty
-  recommendations, remote skip-only, non-TTY report-only, unresolved `plan_path`,
-  a walk whose apply/run keys never reach the handler, saved `detail-reconcile` reuse without a fresh
-  `run_step`, usable findings, or an incomplete logger; no `review_plan_full`
-  receipt),
+  receipts; no log on validation/selection failures, empty recommendations,
+  remote skip-only, non-TTY report-only, unresolved `plan_path`, or a walk whose
+  apply/run keys never reach the handler; a log but no receipt on saved
+  `detail-reconcile` reuse without a fresh `run_step`, usable findings, or an
+  incomplete logger; no `review_plan_full` receipt),
   `plan-tool reconcile-plan` and its `reconcile`/`review` aliases (run log under
   `.plan-tool/runs/<plan-slug>/`; semantic review `phase` `reconcile_plan` with
   `reason` one of `invoke`, `empty`, `invoker-raised`; optional `--lessons` call
@@ -397,8 +398,8 @@ past your terminal's scroll buffer.
 - `iteration_start` / `iteration_end` — per-step framing under
   `cmd_detail` so a multi-step `detail` call records each step's
   bounds.
-- `run_end` — total duration, outcome (`ok` / `error` /
-  `interrupted`), rc.
+- `run_end` — total duration, outcome (`success` / `error`; a Ctrl-C is
+  `error` with rc 130, and `suggest-gates` records `ok` / `error`), rc.
 
 `.plan-tool/runs/` is gitignored alongside `.plan-tool/checkpoints/`
 and `.plan-tool/parse-failures/`.

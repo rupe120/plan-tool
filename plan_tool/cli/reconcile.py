@@ -833,8 +833,10 @@ def _walk_saved(
     Returns the rc the caller should propagate: 1 when the saved file
     fails to load, else 0. The ``saved_reconcile_reuse`` phase brackets the
     reuse so run-log consumers can answer "did this reuse a saved review
-    (no claude call) or run a fresh one?" by the absence of any
-    ``claude_call_start`` event inside the phase.
+    or run a fresh audit?" by the absence of any audit ``claude_call_start``
+    (a ``reconcile_plan`` phase) inside it. The apply walk runs
+    inside the phase too, so an apply-driven ``claude_call_start`` can appear
+    there without a fresh audit.
 
     Two walk strategies: ``replay_redirects_only`` re-surfaces the saved
     ``[REDIRECT]`` blocks (run-reconcile findings carried inline code edits
