@@ -1181,8 +1181,9 @@ result unchanged.
 Logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
 `review-walk` via `plan_tool/cli/review_cmd.py:cmd_review_walk` open `command`
 `reconcile-plan-walk` lazily: the log (and `_build_review_action_fn`, which
-receives it as `run_logger`) is created on the first dispatchable apply or run,
-so a walk that only skips or annotates writes no JSONL and leaves the slug's
+receives it as `run_logger`) is created on the first apply or run key that
+reaches the handler (a run key on an unrecognized action still opens it, with
+a no-op reply), so a walk that only skips or annotates writes no JSONL and leaves the slug's
 in-flight snapshot untouched. The walk must also pass the earlier gates
 (`stdin.isatty()`, non-empty saved recommendations, not remote skip-only,
 `plan_path` resolved). The logger reaches every dispatcher the handler owns, so
@@ -1202,12 +1203,12 @@ the walk's JSONL under `.plan-tool/runs/<plan-slug>/` can carry:
 Sidecars follow the same `.plan-tool/parse-failures/_run/<run-log-slug>/` rules
 as other step-scoped receipts. No run log and no receipt on validation or
 selection failures, empty recommendations, remote skip-only walk, non-TTY
-report-only walk, unresolved `plan_path`, a walk with no dispatched apply/run,
+report-only walk, unresolved `plan_path`, a walk whose apply/run keys never reach the handler,
 a usable findings reply, saved `detail-reconcile` reuse without a fresh
 `run_step`, or a logger missing any of `repo_root`, `slug`, or `run_id`. The
 walk does not run `review_plan_full` (no semantic-audit receipt on this
 command). `run_end` records `outcome` `error`, `rc` `1` and
-`error` `<ExceptionType>: <message>` when the walk raises, and `rc` `130` /
+`error` the exception type name only (never its message, which can quote model or file text) when the walk raises, and `rc` `130` /
 `interrupted` on Ctrl-C. An `OSError` while recording a receipt prints a warning
 and leaves the walk apply outcome unchanged.
 
