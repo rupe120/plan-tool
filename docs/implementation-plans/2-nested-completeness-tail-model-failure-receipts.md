@@ -105,6 +105,7 @@ steps:
   - 3
   depends_on_notes:
     3: Doc claims must match the tested nested-tail receipt behavior.
+  detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md
   description: 'Update DATA_CONTRACT.md, docs/OPERATIONS.md, and RUNBOOK.md so plan_audit
     model_failure_receipt coverage names nested detail, split, and merge tails on
     the parent command JSONL (not only standalone completeness-audit --iterate), still
