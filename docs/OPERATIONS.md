@@ -253,10 +253,10 @@ writes two artifacts under `<repo>/.plan-tool/runs/<plan-slug>/`:
   termination, and backend recovery wait — see
   ["The in-flight snapshot"](#the-in-flight-snapshot) below.
 
-A failed write while closing the log or recording a receipt prints a warning and
-never changes the command's result. A log that cannot be opened stops a command
-that spends a backend call; `reconcile-plan-walk` warns and continues without
-one.
+A failed write to the log, at any point in the run, prints one warning and never
+changes the command's result; events after the first failure may be missing from
+the log. A log that cannot be opened stops a command that spends a backend call;
+`reconcile-plan-walk` warns and continues without one.
 
 It covers the same ground as the live stderr progress reporter —
 start, heartbeat, done, plus per-Claude-call wall-clock time, tokens,

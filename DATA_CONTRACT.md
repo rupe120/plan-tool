@@ -1113,16 +1113,22 @@ classified reason uses `reason: "unclassified_rejection"`. The sidecar lives und
 `.plan-tool/parse-failures/<plan-slug>/<phase>-iter<N>-attempt<K>-<timestamp>.txt`.
 A receipt is emitted only where a run logger is attached.
 
-**A failed receipt or `run_end` write never changes a command's result.**
-`RunLogWriter.model_failure_receipt` and `RunLogWriter.run_end` catch `OSError`
-on the JSONL append, print one stderr warning, and return, so a full or read-only
-disk cannot replace the failure a receipt records or a finished command's return
-code. `run_end` still removes the in-flight snapshot. Invalid receipt arguments
-still raise `ValueError`. Opening the log is different: `RunLogWriter.start`
-raises on `OSError`, so a command that spends a backend call refuses to start
-without a place to record the cost. The standalone `reconcile-plan-walk` is the
-one command that warns and continues without a log, because each spend there is
-an operator-chosen apply.
+**A failed log write never changes a command's result.** Every
+`RunLogWriter` event method (phase and call events, `parse_failure`,
+`model_failure_receipt`, checkpoints, the roadmap events, and `run_end`) appends
+through one place, `RunLogWriter._emit`, which catches `OSError`, prints one
+stderr warning for the run, and returns. Later failures in the same run stay
+silent, so a disk that stays full does not flood stderr; events after the first
+failure may be missing from the log. A full or read-only disk therefore cannot
+replace the failure a receipt records, a finished command's return code, or a
+run that is otherwise working. `run_end` still removes the in-flight snapshot.
+The guard covers `OSError` only: invalid receipt arguments still raise
+`ValueError`, and an event the line cap rejects still raises
+`RunLogLineTooLarge`, because both are caller bugs, not disk failures. Opening
+the log is different: `RunLogWriter.start` raises on `OSError`, so a command that
+spends a backend call refuses to start without a place to record the cost. The
+standalone `reconcile-plan-walk` is the one command that warns and continues
+without a log, because each spend there is an operator-chosen apply.
 
 **`detail` emits this receipt** from the parse-retry loop with the loop's phase
 (`detail-step-NN`), `reason: "parse"`, and the existing
