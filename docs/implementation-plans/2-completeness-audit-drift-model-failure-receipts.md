@@ -120,6 +120,15 @@ steps:
     3: Bookkeeping should match the updated producer docs.
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/04-update-bug-backlog-md-entry-model.md
   status: current
+  status_note: 'test gate failed (rc=2); step not advanced. Tail: ool-clones/plan-tool-1/.venv/bin/python
+
+    worker ''gw2'' crashed while running ''tests/test_launcher.py::TestHelpers::test_run_test_gate_interrupt_kills_a_child_that_outlives_the_shell''
+
+    =========================== short test summary info ============================
+
+    FAILED tests/test_launcher.py::TestHelpers::test_run_test_gate_interrupt_kills_a_child_that_outlives_the_shell
+
+    ! xdist.dsession.Interrupte'
   description: 'Update `BUG_BACKLOG.md` entry "Model-backed commands do not share
     one complete terminal failure receipt": add a dated shipped-slice line for completeness-audit
     drift auto-reconcile (logged standalone `--iterate` through `completeness_phases`
