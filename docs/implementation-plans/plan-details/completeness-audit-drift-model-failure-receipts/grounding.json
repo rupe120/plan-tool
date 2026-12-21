@@ -1,7 +1,7 @@
 {
   "plan_slug": "completeness-audit-drift-model-failure-receipts",
-  "grounded_at": "2026-12-21T02:56:32Z",
-  "plan_fingerprint": "c57aa564630c003c9f7922e7e6b00060abf09a6c72acc348796511d5beccaf0e",
+  "grounded_at": "2026-12-21T03:15:42Z",
+  "plan_fingerprint": "f31d177014d96f44bd9358237a98042bd31a6b343b5fe967d3bcd4cc3f126af7",
   "code_fingerprint": {
     "BUG_BACKLOG.md": "9d881a1fdde2bb29476049c23242af6cd96dab935fc6ffb7fe043b5720bd2009",
     "DATA_CONTRACT.md": "01d13d3dddcda1b9ef4ba006e6498cf531638034de745a58c4fa6d62b9b8d6d7",
@@ -12,6 +12,11 @@
     "tests/test_auto_reconcile.py": "c77a602d00d1a67f6645eda1449d26c96c1706996ebb5fa79ca28530e3a373a1",
     "tests/test_cli.py": "be0128734bbfd06a1d8badc57f5b21b1681291ba65724d17cfb434a3aff84b2a"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "886c2705ff98ea47c9f259960124388c034e245464254575e2b7f2a0c900ab82",
+    "2": "b69afa1d6879c5150c3bf2a6e434355a4c478d5ed402a324b350d2ab231ef23c",
+    "3": "f093de119ffac17c3ba64cf99fa2b6bfbfc6cfb12abe205d771999393c1dcc8a",
+    "4": "f9e063662b59384492ed851a750041b71a41c5a5e65a78da5f5a9cd71d8d54b2"
+  },
   "schema_version": 1
 }
