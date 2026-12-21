@@ -16,6 +16,7 @@
 | [Annotate and lessons-consolidate Ctrl-C `run_end` — review ledger](#annotate-and-lessons-consolidate-ctrl-c-run_end--review-ledger) | 2026-12-20 |
 | [Suggest-gates and completeness-audit Ctrl-C `run_end` — review ledger](#suggest-gates-and-completeness-audit-ctrl-c-run_end--review-ledger) | 2026-12-20 |
 | [Gate-child zombie liveness — review ledger](#gate-child-zombie-liveness--review-ledger) | 2026-12-20 |
+| [Gate `status_note` keeps the tail end — review ledger](#gate-status_note-keeps-the-tail-end--review-ledger) | 2026-12-20 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -902,3 +903,40 @@ Pass 1 on `62c72bf8c..e2539358d` was clean. Pass 2 on the same range was clean.
 ### Closure
 
 Logic review converged on two consecutive clean passes. The later ledger commit passed the accuracy check.
+
+## Gate `status_note` keeps the tail end — review ledger
+
+*Opened 2026-12-20.*
+
+| Field | Value |
+| --- | --- |
+| Change | Direct MINOR: a failed `run` gate `status_note` keeps the end of the gate output |
+| Branch | `fix/gate-status-note-keeps-tail-end` |
+| Review range | logic `cad8e0499..f67fa7dc5` |
+| Checks | focused tail-end and timeout pins; mutation of both `[-400:]` sites back to `[:400]`; full suite 16614 passed, 65 skipped |
+| Reviewer | `/code-review high`, Claude Code CLI, report-only |
+| Disposition | Converged: two consecutive clean passes on the logic range |
+
+### Settled decisions
+
+- `_run_test_gate` already returns the last 500 characters, or a timeout prefix plus the last 400.
+- Both `status_note` sites keep the end via `[-400:]`. Do not move the cap into `_run_test_gate`; `--accept` prints the helper's full tail.
+- A timeout note may drop the `timeout after Ns:` prefix when the helper tail exceeds 400 characters; `rc=124` carries the timeout. That carve-out is deliberate and pinned.
+- Spawn-failure `rc=127` may likewise clip its label; the rc and the exception text's end remain.
+
+### Overengineering
+
+Required outcome: a failed test-command gate and a failed step gate keep the last line of the gate output in `status_note`. Simpler alternative: cap the helper at 400 characters so callers need no slice. That would shrink `--accept`'s printed tail. The two caller slices are the smallest change that closes the invariant.
+
+### Findings (pass 1, `cad8e0499..1069dd721`)
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| 1 | Timeout prefix is cut from `status_note` | **accepted.** `rc=124` names the timeout; the note keeps the hang output's end. |
+| 2 | No test pins the timeout-prefix carve-out | **fixed `f67fa7dc5`.** The timeout pin asserts `rc=124`, the end marker, and that the note tail does not start with `timeout after`. |
+
+Pass 2 and pass 3 on `cad8e0499..f67fa7dc5` were clean.
+
+### Closure
+
+Logic review converged on two consecutive clean passes.
