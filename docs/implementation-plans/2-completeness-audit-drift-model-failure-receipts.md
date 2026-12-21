@@ -52,6 +52,22 @@ steps:
       receipts.
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/02-deterministic-coverage-completeness.md
   status: current
+  status_note: 'test gate failed (rc=1); step not advanced. Tail: how
+
+    E         - 1221-040141-detail-r
+
+    E         ?           ^
+
+    E         + 1221-040142-detail-r
+
+    E         ?           ^
+
+
+    tests/cli/test_completeness_cmd.py:13152: AssertionError
+
+    =========================== short test summary info ============================
+
+    FAILED tests/cli/test_completeness_cmd.py::TestCompletenessDriftAutoReconcileRunLogReceipts::test_iterate_drift_receipt_oserror_leaves_drift_ha'
   description: 'Add deterministic coverage for completeness iterate drift auto-reconcile
     receipts without changing `plan_tool/launcher.py` (existing `TestRunStepReconcileFailureReceipts`
     stays the producer contract). In `tests/test_cli.py`, extend `TestCmdCompletenessConceptWiring.test_auto_reconcile_on_drift_runs_reconcile_per_affected_step`
