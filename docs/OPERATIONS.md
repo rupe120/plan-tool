@@ -306,14 +306,19 @@ past your terminal's scroll buffer.
   `attempt` for the first reply and an even one for the re-prompt), step-scoped
   reconcile (`run_step` modes `detail-reconcile` and `run-reconcile`; `reason`
   is one of `invoke`, `invoker-raised`, `malformed-findings`; written by any
-  such call that has a run logger, into that run log),
+  such call that has a run logger, into that run log, including logged
+  `reconcile-plan --refresh` drift reconcile when the spend-gated opener fired —
+  same `phase` `claude_call`, reason set, and sidecars under
+  `.plan-tool/parse-failures/_run/<run-log-slug>/`; no log on no-drift,
+  footprint-only restamp, or zero-spend reconcile tail),
   `plan-tool reconcile-plan` and its `reconcile`/`review` aliases (run log under
   `.plan-tool/runs/<plan-slug>/`; semantic review `phase` `reconcile_plan` with
   `reason` one of `invoke`, `empty`, `invoker-raised`; optional `--lessons` call
   `phase` `reconcile_plan_lessons` with `reason` one of `invoke`, `parse`,
   `invoker-raised`; `attempt` always `1`; sidecar under
-  `.plan-tool/parse-failures/<plan-slug>/`; written only on the logged CLI audit
-  path, not `--dry-run`, saved-review reuse, or `--refresh`),
+  `.plan-tool/parse-failures/<plan-slug>/`; written only on the logged CLI
+  semantic-audit path, not `--dry-run`, saved-review reuse, or `--refresh` for
+  the semantic audit and lessons calls),
   `plan-tool verify-all` and its `reconcile-all`/`review-all`/`verify` aliases
   when they hit the logged paths (run log under `.plan-tool/runs/<plan-slug>/`;
   sweep `phase` `review_sweep` for `--mode`; rollup `phase` `verify_rollup` for

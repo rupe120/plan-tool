@@ -1155,8 +1155,16 @@ failure that the production `shell_invoker` catches is recorded as `invoke`, not
 `invoker-raised`: it returns exit 1 with the error text as stdout, so the sidecar
 holds that error text rather than a model reply. Any call in these two modes with
 a run logger writes the receipt into that run log, whichever command started it,
-so a `create` or `detail` run log can hold one. A call with no run logger, or a
-logger missing its repository root or run identity, writes none. An empty reply
+so a `create` or `detail` run log can hold one. Logged
+`plan-tool reconcile-plan --refresh` (and `reconcile`/`review` aliases) opens
+`command` `reconcile-plan` through `plan_tool/cli/review_cmd.py:cmd_review` and
+`refresh_plan`'s spend-gated `run_logger_opener`; failed `detail-reconcile` calls
+on that path write into JSONL under `.plan-tool/runs/<plan-slug>/` with the same
+`phase`, `reason`, and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar
+rules as other step-scoped reconcile. No-drift, footprint-only restamp, and a
+reconcile tail that spends no `run_step` (including an empty auto-reconcile
+bucket) open no run log and emit no receipts on `--refresh`. A call with no run
+logger, or a logger missing its repository root or run identity, writes none. An empty reply
 on any reason is `no-response` with no sidecar file, unlike the completeness
 producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile
@@ -1241,10 +1249,14 @@ sidecar lives under `.plan-tool/parse-failures/<plan-slug>/` with identities
 `producer_slug` is the plan slug. `no-response` applies when there are no bytes
 to retain (including length-zero stdout handed as `None` to the leaf);
 whitespace-only stdout can still be `written` when retained. A receipt is
-emitted only on the logged CLI audit path. `--dry-run` (no run log), saved-review
-reuse without a fresh `review_plan_full` call, `reconcile-plan --refresh` (returns
-before the logged audit), a direct `review_plan_full` with `run_logger=None`, or
-a logger missing `repo_root`, `slug`, or `run_id` writes none. A failed sidecar
+emitted only on the logged CLI semantic-audit path. `--dry-run` (no run log),
+saved-review reuse without a fresh `review_plan_full` call, `reconcile-plan
+--refresh` (returns before `review_plan_full` — no `reconcile_plan` /
+`reconcile_plan_lessons` receipt; `detail-reconcile` failures on a spend path are
+covered under step-scoped reconcile above when a complete logger opened; no-drift,
+footprint-only restamp, and a zero-spend reconcile tail open no run log and emit
+no receipts), a direct `review_plan_full` with `run_logger=None`, or a logger
+missing `repo_root`, `slug`, or `run_id` writes none on this semantic-audit path. A failed sidecar
 or receipt write does not change the reconcile report, saved review, walk,
 lessons append, or exit code.
 

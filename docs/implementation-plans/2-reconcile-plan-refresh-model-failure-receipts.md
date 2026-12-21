@@ -121,7 +121,7 @@ steps:
     2: Docs must describe the spend-gated opener and CLI logging behavior that step
       2 ships.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/04-update-producer-documentation-so.md
-  status: current
+  status: done
   description: Update producer documentation so operators and audits no longer treat
     `reconcile-plan --refresh` as a silent path. In `DATA_CONTRACT.md`, revise the
     step-scoped reconcile bullet and the `reconcile-plan` audit bullet to state that
@@ -148,6 +148,7 @@ steps:
     3: Integration tests are the evidence this slice actually closes.
     4: Operator docs should match the backlog claim before the entry is narrowed.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md
+  status: current
   description: 'Update backlog bookkeeping for this shipped slice. Edit `BUG_BACKLOG.md`
     entry "Model-backed commands do not share one complete terminal failure receipt":
     add a dated shipped line for `reconcile-plan --refresh`, remove `--refresh` from

@@ -2165,8 +2165,14 @@ reasons are `invoke`, `empty`, and `invoker-raised` on the audit call and
 `sidecar_path`; read them from the JSONL (`grep model_failure_receipt
 .plan-tool/runs/<plan-slug>/<run_id>.jsonl`). When `sidecar_disposition` is
 `written`, read the repo-relative `sidecar_path` under
-`.plan-tool/parse-failures/<plan-slug>/`. `--dry-run`, saved-review reuse, and
-`reconcile-plan --refresh` open no fresh audit receipt path.
+`.plan-tool/parse-failures/<plan-slug>/`. `--dry-run` and saved-review reuse open
+no semantic-audit receipt path. `--refresh` skips the semantic audit path; when
+code drift triggers scoped `detail-reconcile` and the CLI opened a run logger on
+the spend path, failures use the same step-scoped receipt shape (`phase`
+`claude_call`, reasons `invoke`, `invoker-raised`, and `malformed-findings`,
+sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`, JSONL under
+`.plan-tool/runs/<plan-slug>/`). No drift, footprint-only restamp, or a
+zero-spend reconcile tail leaves no JSONL on `--refresh`.
 
 `plan-tool verify-all` (`reconcile-all`/`review-all`/`verify` aliases) emits a
 `model_failure_receipt` for each rejecting per-step call on logged `--mode`
@@ -2485,12 +2491,15 @@ Two outcomes:
 
 - **No drift** — the plan's stored grounding baseline still matches the
   current code fingerprint. The command prints `✓ '<slug>' is still
-  grounded …` and exits 0 having spawned **no Claude call** and rewritten
-  nothing.
+  grounded …` and exits 0 having spawned **no Claude call**, left **no run
+  log**, and rewritten nothing.
 - **Drift** — a watched file changed. The command runs a reconcile
   **scoped to exactly the changed file(s)**, saves the findings for
   `reconcile-plan-walk`, and re-stamps the grounding baseline. Apply the
-  saved findings with `plan-tool reconcile-plan-walk <name>`.
+  saved findings with `plan-tool reconcile-plan-walk <name>`. When reconcile
+  spends on `detail-reconcile`, a run log may appear under
+  `.plan-tool/runs/<slug>/`; grep it for `model_failure_receipt` like other
+  logged reconcile commands if a call fails or returns unusable findings.
 
 The **grounding baseline** is a tracked sidecar at
 `<plan-dir>/plan-details/<slug>/grounding.json`, stamped after a
