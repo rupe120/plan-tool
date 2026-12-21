@@ -580,6 +580,25 @@ class TestCmdSuggestGates:
         run_ends = [e for e in log if e["event"] == "run_end"]
         assert run_ends and run_ends[-1]["outcome"] == "ok"
 
+    def test_keyboard_interrupt_records_run_end_interrupted(
+        self, tmp_path: Path
+    ) -> None:
+        """Ctrl-C records POSIX 130 / interrupted and exits 130, matching `run`."""
+        _seed_plan(tmp_path)
+
+        def interrupting(_prompt: str) -> str:
+            raise KeyboardInterrupt
+
+        with pytest.raises(SystemExit) as exc_info:
+            cmd_suggest_gates(_args(tmp_path, yes=True), invoker=interrupting)
+        assert exc_info.value.code == 130
+        log = _read_run_log(tmp_path, "myplan")
+        endings = [event for event in log if event.get("event") == "run_end"]
+        assert len(endings) == 1
+        assert endings[0]["rc"] == 130
+        assert endings[0]["error"] == "interrupted"
+        assert endings[0]["outcome"] == "error"
+
     def test_yes_reports_without_writing(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:

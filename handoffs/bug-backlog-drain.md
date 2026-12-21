@@ -118,6 +118,12 @@ they resolve.
   `completeness-audit --iterate` filed as new MINOR entries. Ledger:
   `handoffs/run-and-completeness.md` § "Annotate and lessons-consolidate
   Ctrl-C `run_end`".
+- 2026-12-20 — `suggest-gates` records Ctrl-C as `rc=1` with no error, and
+  `completeness-audit --iterate` records Ctrl-C as `rc=1` with no error
+  (`BUG_BACKLOG.md`, MINOR section): `fixed 656bbfb21`. Review converged on
+  passes 1–2 against `71dec53be..656bbfb21`. Ledger:
+  `handoffs/run-and-completeness.md` § "Suggest-gates and completeness-audit
+  Ctrl-C `run_end`".
 
 ## Deliberately not in this handoff
 

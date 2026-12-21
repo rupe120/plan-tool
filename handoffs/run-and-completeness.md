@@ -14,6 +14,7 @@
 | [Plans-relative source_seed resolution — review ledger](#plans-relative-source_seed-resolution--review-ledger) | 2026-11-18 |
 | [Versioned-format examples — review ledger](#versioned-format-examples--review-ledger) | 2026-11-18 |
 | [Annotate and lessons-consolidate Ctrl-C `run_end` — review ledger](#annotate-and-lessons-consolidate-ctrl-c-run_end--review-ledger) | 2026-12-20 |
+| [Suggest-gates and completeness-audit Ctrl-C `run_end` — review ledger](#suggest-gates-and-completeness-audit-ctrl-c-run_end--review-ledger) | 2026-12-20 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -826,3 +827,40 @@ Pass 2 on the same logic range was clean.
 ### Closure
 
 Logic review converged on two consecutive clean passes. The later docstring claim was corrected in `a3e0d6004` after the accuracy check. No pull-request comments on #440.
+
+## Suggest-gates and completeness-audit Ctrl-C `run_end` — review ledger
+
+*Opened 2026-12-20.*
+
+| Field | Value |
+| --- | --- |
+| Change | Direct MINOR: Ctrl-C during `suggest-gates` or standalone `completeness-audit --iterate` records `run_end` as interrupted and exits 130 |
+| Branch | `fix/suggest-gates-completeness-interrupt-run-end` |
+| Review range | logic `71dec53be..656bbfb21` |
+| Checks | focused interrupt tests; mutation of both handlers and the nested re-raise; full suite 16609 passed, 65 skipped |
+| Reviewer | `/code-review high`, Claude Code CLI, report-only |
+| Disposition | Converged: two consecutive clean passes on the logic range |
+
+### Settled decisions
+
+- Match `run`: catch `KeyboardInterrupt`, set `rc=130` and `error="interrupted"`, raise `SystemExit(130)`. Leave `SystemExit` uncaught.
+- `run_end.outcome` stays `error` when `rc != 0`. Do not mint an `interrupted` outcome token.
+- Nested completeness tails suppress their own run log. That path re-raises `KeyboardInterrupt` so the parent `detail`/`split` handler records the interrupt.
+- Non-iterate `completeness-audit` opens no run log; this change leaves that path's `KeyboardInterrupt` propagating.
+
+### Overengineering
+
+Required outcome: Ctrl-C on those two logged commands records the interrupt and exits 130, and a nested completeness tail still lets the parent record it. Simpler alternative: set `rc` in `finally` and re-raise `KeyboardInterrupt`. That still leaves a traceback and exit 1, because `app.py` catches only `Exception`. Matching `run`'s `SystemExit(130)` is the existing contract. Converting the nested tail as well would skip the parent's `KeyboardInterrupt` handler, so the re-raise when no logger is open is required.
+
+### Findings
+
+Pass 1 on `71dec53be..656bbfb21` was clean. Pass 2 on the same range was clean.
+
+### Accuracy review of later commits
+
+- `9749ac987` removed both fulfilled MINOR entries and recorded the drain line. Accurate.
+- `77ff7d052` recorded this ledger. Accurate.
+
+### Closure
+
+Logic review converged on two consecutive clean passes. The later backlog and ledger commits passed the accuracy check.
