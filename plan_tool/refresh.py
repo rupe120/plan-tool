@@ -35,7 +35,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
+
+RunLoggerLike = object
 
 from plan_tool.fingerprint import compute_code_fingerprint
 from plan_tool.grounding import (
@@ -82,11 +84,29 @@ class RefreshOutcome:
     grounding_path: Optional[Path] = None
 
 
+def _drifted_paths_map_to_steps(
+    drifted: list[Path],
+    file_to_step: dict,
+    repo_root: Path,
+) -> bool:
+    """True when at least one drifted path buckets to a plan step (spend imminent).
+
+    Mirrors the bucket loop in :func:`run_auto_reconcile_on_drift` before its
+    ``if not buckets:`` early return.
+    """
+    for p in drifted:
+        key = p.resolve() if p.is_absolute() else (repo_root / p).resolve()
+        if file_to_step.get(key) is not None:
+            return True
+    return False
+
+
 def refresh_plan(
     plan_path: Path,
     repo_root: Path,
     *,
-    run_logger: Optional[object] = None,
+    run_logger: Optional[RunLoggerLike] = None,
+    run_logger_opener: Optional[Callable[[], RunLoggerLike]] = None,
     file=None,
 ) -> RefreshOutcome:
     """Drift-gate ``plan_path`` against the code, reconcile + re-stamp on drift.
@@ -98,6 +118,13 @@ def refresh_plan(
     over the owning steps via
     :func:`plan_tool.auto_reconcile.run_auto_reconcile_on_drift` and
     re-stamps the grounding sidecar to record the examined code state.
+
+    ``run_logger``, when set, is forwarded to the auto-reconcile seam. When
+    it is omitted, ``run_logger_opener`` may supply a logger lazily: the opener
+    runs at most once and only when a ``detail-reconcile`` ``run_step`` is
+    imminent (at least one drifted path maps to a plan step). If both are
+    omitted, direct callers keep today's silent behavior (``run_logger=None``).
+    An explicit ``run_logger`` wins and suppresses the opener.
 
     A malformed plan markdown lets ``parse_plan``'s ``ParseError`` /
     ``ValidationError`` propagate — a hard caller error, distinct from the
@@ -207,13 +234,18 @@ def refresh_plan(
     # tests patch the reconcile entry point.
     from plan_tool.auto_reconcile import run_auto_reconcile_on_drift
 
+    resolved_run_logger: Optional[RunLoggerLike] = run_logger
+    if resolved_run_logger is None and run_logger_opener is not None:
+        if _drifted_paths_map_to_steps(drifted_files, file_to_step, repo_root):
+            resolved_run_logger = run_logger_opener()
+
     findings = run_auto_reconcile_on_drift(
         drifted=drifted_files,
         file_to_step=file_to_step,
         plan_path=plan_path,
         plan_slug=plan_slug,
         repo_root=repo_root,
-        run_logger=run_logger,
+        run_logger=resolved_run_logger,
         file=file,
     )
 

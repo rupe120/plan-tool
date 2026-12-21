@@ -25,7 +25,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/01-optional-keyword-only-run-logger-opener.md
-  status: current
+  status: done
   description: Add an optional keyword-only `run_logger_opener` callable to `plan_tool/refresh.py:refresh_plan`
     that opens a run logger only when a `detail-reconcile` call is about to spend
     Claude. Entering the auto-reconcile tail is not enough; `run_auto_reconcile_on_drift`
@@ -56,6 +56,7 @@ steps:
     1: Supplies `run_logger_opener` and the contract that the opener fires only when
       a `detail-reconcile` call is about to spend Claude.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md
+  status: current
   description: 'Wire the `--refresh` early-return branch in `plan_tool/cli/review_cmd.py:cmd_review`
     so it passes a lazy `run_logger_opener` into `refresh_plan`, opens `RunLogWriter.start`
     with `command` `reconcile-plan`, run-log slug `args.name`, resolved `plan_path`,
@@ -90,11 +91,10 @@ steps:
     with drift, stubbing the shell invoker used by `run_step` mode `detail-reconcile`.
     Assert each closed rejection emits exactly one `model_failure_receipt` with `phase`
     `claude_call` and the matching step-scoped reason (`invoke`, `invoker-raised`,
-    `malformed-findings`), usable findings emit no receipt, `invoke` and
-    `malformed-findings` keep today's exit `0`, `invoker-raised` still fails the
-    command after the receipt, rejected reply text never appears in JSONL, and
-    sidecars live under `.plan-tool/parse-failures/_run/<slug>/` when disposition
-    is `written`. A length-zero retained reply keeps that same reason
+    `malformed-findings`), usable findings emit no receipt, `invoke` and `malformed-findings`
+    keep today's exit `0`, `invoker-raised` still fails the command after the receipt,
+    rejected reply text never appears in JSONL, and sidecars live under `.plan-tool/parse-failures/_run/<slug>/`
+    when disposition is `written`. A length-zero retained reply keeps that same reason
     and records `sidecar_disposition` `no-response` with no sidecar file. Cover no-drift,
     footprint-only restamp, and a zero-spend reconcile tail producing no JSONL under
     `.plan-tool/runs/`, `--refresh --dry-run` still emitting receipts when reconcile
