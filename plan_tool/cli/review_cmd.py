@@ -1195,14 +1195,11 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
         raise
     finally:
         if run_logger is not None:
-            try:
-                run_logger.run_end(
-                    outcome=("success" if rc == 0 else "error"),
-                    rc=rc,
-                    error=err_msg,
-                )
-            except Exception as exc:  # diagnostics never change the walk's outcome
-                warn(f"run log not closed ({type(exc).__name__}).")
+            run_logger.run_end(
+                outcome=("success" if rc == 0 else "error"),
+                rc=rc,
+                error=err_msg,
+            )
 
 
 def cmd_review_all(args: argparse.Namespace) -> int:
