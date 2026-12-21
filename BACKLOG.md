@@ -3171,6 +3171,163 @@ working straight down the tiers.
 - **Stop / defer:** a Bedrock backend for non-Claude models is a separate entry.
 - **Status:** not started. `2-project-model-selection` leaves command-specific backends out of scope.
 
+**#557 — The audit does not check that an identifier a plan presents as existing resolves at HEAD**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` (replay below) · Tier `experienced` · Principle
+  `keep-the-plan-true-to-code`
+- **Binary observable:** the named `path:symbol` anchor does, or does not, resolve at the plan's base commit.
+- **What:** a plan or detail file that names `path:symbol`, or a backticked function, class or constant, as
+  something that already exists is not checked against the repository. The model auditor is asked to Read and Grep
+  for it and usually does; a weaker auditor can miss an invented name, and the check costs a model call every time.
+  Resolve each such reference deterministically and report an unresolved one as a finding.
+- **Why:** `plan_tool/annotate.py` already resolves model citations against the tree (`_code_ref_resolves`, with an
+  AST walk for symbols) and demotes unresolved ones. The completeness audit has no equivalent for the plan's own
+  text.
+- **Effort:** medium; a resolver shared with `annotate.py`, a way to tell "exists" from "will be created" (the step's
+  `creates:` and declared new symbols), and a finding kind.
+- **Scope contract:**
+  - **Outcome:** every `path:symbol` anchor and backticked Python identifier in a plan or detail file that is not
+    declared new by any step, and does not resolve at HEAD, appears in the audit report as a deterministic finding.
+  - **In scope:** `plan_tool/annotate.py` (extract the resolver), the deterministic-check layer that builds the
+    completeness report, the finding kind and its report line, focused tests.
+  - **Out of scope / Non-goals:** non-Python symbols (paths only for other languages); judging whether the name is
+    the right one; changing blocking predicates beyond adding this finding kind; checking identifiers in prose that
+    does not mark them as code.
+  - **Allowed behavior changes:** a new deterministic finding kind in the report. Nothing else.
+  - **Allowed reorganization:** moving the resolver out of `annotate.py` into a shared module.
+- **Dependencies:** none.
+- **Risks / fallout:** false positives on a name the plan creates in prose rather than in `creates:`. Restrict the
+  first version to `path:symbol` anchors, which `_CODE_REF_RE`-style syntax already marks as code, and leave bare
+  backticked words out until the replay shows they are safe.
+- **Evidence gate:** replay the check over this repository's finished plans at their creation commits; read every
+  firing. Ship only if firings are overwhelmingly real. A high false-positive rate kills the entry.
+- **Verification:** a plan with an invented `module:name` anchor yields the finding with no model call, whichever
+  model audits; a name a step creates does not; the replay result is recorded in the entry before it ships.
+- **Stop / defer:** a name the plan describes but does not anchor, and symbols in non-Python files, go to separate
+  entries.
+- **Evidence:** a benchmark pilot injected one flaw per type into a finished plan at its base commit and ran one bare `completeness-audit --no-iterate` per variant, 2 plans × 5 flaw types, once per auditor: Sonnet 4.6 found 10 of 10, Ergo 1.0 found 9 of 10 (it missed a step that imports a file a later step creates). Earlier runs: Sonnet missed a dropped test file twice and Qwen missed an invented identifier once. Recall is high but not uniform across models, which is the case for checks that do not depend on the model. Raw data: `reports/data/2026-12-21-flaw-audit-slice1.json` in the benchmark repository.
+- **Status:** not started.
+
+
+**#558 — The audit does not check that a step which changes code names a test file**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` (replay below) · Tier `experienced` · Principle
+  `keep-the-plan-true-to-code`
+- **Binary observable:** a test path is, or is not, in the step's `files` or `creates`.
+- **What:** a step that changes code can omit every test file from its `files`, and the bare audit only notices if
+  the model does. The run-time gate `enforce_step_tests` (plan switch in `plan_tool/schema.py`, per-step override on
+  the step) checks the files changed after the step runs, which is after the plan has been built on. Check the
+  declared `files` at audit time.
+- **Effort:** small; one deterministic check over each step's `change_type` and `files`.
+- **Scope contract:**
+  - **Outcome:** a step whose `change_type` changes code and whose `files` names no test path is reported as a
+    deterministic finding at audit time.
+  - **In scope:** the deterministic-check layer, the finding kind, reuse of the run-time gate's definition of a
+    test path and of the per-step opt-out, tests.
+  - **Out of scope / Non-goals:** changing `enforce_step_tests` run-time behavior; judging whether the named test
+    covers the change; steps whose `change_type` is documentation or configuration.
+  - **Allowed behavior changes:** a new finding kind in the report, suppressed where the step or plan already opts
+    out of test enforcement.
+  - **Allowed reorganization:** none.
+- **Dependencies:** none.
+- **Risks / fallout:** the withdrawn per-`change_type` test-ordering contract fired on 25 of 28 refactor replays
+  (CLAUDE.md evidence page, item 12). This check asks only for presence, not order, but refactors that cover their
+  tests in another step may still fire it.
+- **Evidence gate:** replay over this repository's finished plans, by `change_type`; read every firing. If
+  refactor steps fire mostly on fine plans, restrict the check to `feature` steps or close the entry.
+- **Verification:** removing the test files from one step of a finished plan produces the finding; restoring them
+  clears it; a step that opts out produces none; the replay result is recorded before shipping.
+- **Stop / defer:** test ordering, whether the named test covers the change, and any change to `enforce_step_tests`
+  behavior are refused here (settled withdrawal; do not reopen).
+- **Evidence:** see #557.
+- **Status:** not started.
+
+
+**#559 — The audit does not check that a reference to another step's file or test agrees with that step's `files`**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` (replay below) · Tier `experienced` · Principle
+  `keep-the-plan-true-to-code`
+- **Binary observable:** the step that creates a path comes after, or is, the step that references it.
+- **What:** a step can import or call something that only a later step creates, or cite a test file that no step
+  lists. Only a model reading the whole plan notices. Compare each path a step references against the `files` and
+  `creates:` of the steps it depends on, and flag a reference whose creator is the same step or a later one.
+  Ergo missed this flaw once in the pilot.
+- **Effort:** medium; needs the step dependency order and a definition of "references" that is narrow enough not to
+  flag every path in prose (backticked paths in the step body).
+- **Scope contract:**
+  - **Outcome:** a backticked path in a step that is created only by that step or a later one is reported, with the
+    creating step named.
+  - **In scope:** the deterministic-check layer over committed plan steps, the finding kind, tests.
+  - **Out of scope / Non-goals:** symbol-level ordering (entry #557 covers existence, not order); detail-file
+    steps; judging prose.
+  - **Allowed behavior changes:** a new finding kind in the report.
+  - **Allowed reorganization:** none.
+- **Dependencies:** none; shares its path extractor with #557 if both land.
+- **Risks / fallout:** most backticked paths in a step are read-only context, not dependencies;
+  `check_files_coherence` already drops those unless they near-miss a declared path. Limit the first version to
+  paths the step's own `files` lists, or that its `depends_on` steps do not create.
+- **Evidence gate:** replay over this repository's finished plans; read every firing; kill on a high false-positive
+  rate.
+- **Verification:** a plan whose first step imports a file created by its last step yields the finding; the
+  original plan yields none; the replay result is recorded before shipping.
+- **Stop / defer:** prose references, symbol-level ordering, and detail-file steps go to separate entries.
+- **Evidence:** see #557.
+- **Status:** not started.
+
+
+**#560 — The audit prompt receives no list of callers of each modified symbol that no step covers**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` (needs a measurement that the list raises detection without
+  raising false findings) · Tier `architect` · Principle `keep-the-plan-true-to-code`
+- **What:** whether a step that changes a function leaves a caller unhandled is a search over the repository, which
+  the model does by Grep and can stop early. Compute, for each symbol a step modifies, its callers at HEAD that no
+  step's `files` covers, and pass that list to the audit as evidence. The auditor judges it; the list itself is not
+  a finding.
+- **Effort:** large; caller discovery for Python (AST), a prompt change, and the measurement.
+- **Scope contract:**
+  - **Outcome:** the audit input includes the uncovered-caller list for each modified Python symbol, and a
+    measurement shows whether detection of a missed caller rises.
+  - **In scope:** a caller-discovery helper, the audit prompt's input section, the measurement on injected plans.
+  - **Out of scope / Non-goals:** making the list a finding or a blocking gate; dynamic dispatch and non-Python
+    callers; changing how findings are applied.
+  - **Allowed behavior changes:** a longer audit input; findings may name callers the list supplied.
+- **Dependencies:** none. The measurement harness (flaw-injected plans at their base commit) lives in the
+  benchmark repository.
+- **Evidence gate:** Sonnet and Ergo each found the injected uncovered caller in 2 of 2 plans, so the pilot shows no
+  gap to close. File this as ready only if a larger sample, or a weaker auditor, shows one.
+- **Verification:** detection of an injected uncovered caller, with and without the list, on the same plans and
+  auditors; false findings on the unmodified plans do not rise.
+- **Stop / defer:** the list never becomes a finding or a gate.
+- **Evidence:** see #557.
+- **Status:** not started.
+
+
+**#561 — The audit prompt does not ask for the boundary cases of each new input a plan validates**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` · Tier `architect` · Principle `keep-the-plan-true-to-code`
+- **What:** the audit does not find behaviors the plan never states, such as absent, null, empty, wrong-type,
+  surrounding-whitespace and case variants of an input the plan validates. In a measured feature a strong reviewer
+  reading the code found one of three such misses. Give the audit a checklist per validated input, with what the
+  plan states for each case, and measure whether it surfaces them.
+- **Effort:** medium; a prompt change plus a measurement on real finished features, not injected flaws (injection
+  cannot create an unstated behavior).
+- **Scope contract:**
+  - **Outcome:** a measurement that shows whether the checklist raises detection of unstated boundary behavior on
+    real plans, before any prompt change ships.
+  - **In scope:** the measurement on finished features with known shipped-test misses; if it helps, the prompt
+    field.
+  - **Out of scope / Non-goals:** deterministic checking of boundary cases; any change to the injected-flaw
+    measurement.
+  - **Allowed behavior changes:** none until the measurement passes.
+- **Dependencies:** none.
+- **Verification:** detection of known unstated boundary behaviors, with and without the checklist.
+- **Stop / defer:** the checklist never becomes a deterministic check or a gate.
+- **Evidence gate:** lowest confidence of the five. The prose version of this guidance found 1 of 3 known misses, so
+  it may not be worth a prompt change. Run the measurement; close the entry if detection does not rise.
+- **Evidence:** see #557.
+- **Status:** not started.
+
+
 ### B. Significant UX changes
 
 **#262 — Bare-stage report header: one static line that detail is the next step**
