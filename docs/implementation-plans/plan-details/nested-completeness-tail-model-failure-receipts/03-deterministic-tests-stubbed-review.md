@@ -118,7 +118,7 @@ Do not weaken `TestCompletenessIterateInterruptRunEnd.test_nested_tail_reraises_
 
 - **`shell_review_invoker` binding** — `completeness_phases._sample_conceptual_audit` imports `shell_review_invoker` inside the function; patch `plan_tool.review.shell_review_invoker`, not only the completeness module.
 - **Committed audit reports** — Cases that run real completeness reporting write under `plan-details/<slug>/reports/`; use disposable repo fixtures (`tmp_repo`, `registered_plan`) and avoid polluting the workspace plan’s convergence history (see project lesson on completeness persistence).
-- **Drift iterate receipt class** — `TestCompletenessDriftAutoReconcileRunLogReceipts` remains about **completeness-owned** logs and `claude_call` / drift receipts; nested parent-log tests belong in a new class to avoid mixing assertions.
+- **Drift iterate receipt class** — `TestCompletenessDriftAutoReconcileRunLogReceipts` remains about **completeness-owned** logs. The nested parent-log drift case below lives in the new nested-tail class and asserts the parent `split` or `merge` JSONL.
 
 ## Tests
 
@@ -140,6 +140,8 @@ Green-before-done: full `uv run pytest tests/cli/test_completeness_cmd.py tests/
 - `test_nested_tail_plan_audit_sidecar_oserror_leaves_parent_rc_unchanged` — `write-failed` disposition; exit code matches baseline.
 - `test_nested_tail_borrowed_logger_missing_slug_emits_no_plan_audit_receipt` — `_IdentityOverrideLogger(..., "slug")`.
 - `test_nested_tail_borrowed_logger_missing_run_id_emits_no_plan_audit_receipt` — `_IdentityOverrideLogger(..., "run_id")`.
+- `test_nested_detail_tail_emits_no_purity_scan_rows` — Default nested `detail` parent JSONL contains no `purity_scan` events.
+- `test_nested_split_iterate_tail_emits_drift_receipt_on_parent_log` — Nested `split` iterate tail whose auto-reconcile reply is unusable records a drift `detail-reconcile` receipt on the parent `split` JSONL.
 
 **`tests/cli/test_authoring_cmds.py` — integration**
 
@@ -164,6 +166,8 @@ Green-before-done: full `uv run pytest tests/cli/test_completeness_cmd.py tests/
 - `--no-completeness` produces no `plan_audit` receipt and no new parse-failure sidecar from the tail.
 - Blocked sidecar write yields `sidecar_disposition` `write-failed` and leaves the parent command exit code equal to the non-blocked baseline for the same stub input.
 - Borrowed parent logger with `slug` or `run_id` forced to `None` emits no `plan_audit` receipt and no sidecar.
+- Default nested `detail` parent JSONL contains no `purity_scan` events.
+- Nested `split` iterate auto-reconcile with an unusable reply records a drift receipt on the parent `split` JSONL.
 - Removing `_parent_run_logger` or sampler `run_logger` forwarding causes the rewritten wiring test (or its regression subcases) to fail on an implementation missing steps 1–2.
 - `TestConceptualAuditFailureReceipts` standalone `--iterate` test remains green unchanged in intent.
 

@@ -50,7 +50,7 @@ At HEAD, `DATA_CONTRACT.md` § `ModelFailureReceipt`, the long `model_failure_re
 - **Do not widen the `ModelFailureReceipt` field table** or mint new `phase` / `reason` values. Describe routing only: which JSONL file, which existing producer, which negative paths.
 - **Standalone non-iterate completeness** must remain explicit in all three docs: no `RunLogWriter.start` for that invocation, no `plan_audit` receipt. Do not imply this slice opens a log for one-shot `completeness-audit`.
 - **One JSONL per parent run** — State that `_suppress_run_log` prevents a second `command` `completeness` log; receipts land on the parent’s `.plan-tool/runs/<plan-slug>/<parent-run-id>.jsonl` with `run_start.command` `detail`, `split`, or `merge` as appropriate.
-- **Parent logger absent** — Document that when `_parent_run_logger` is missing or the forwarded logger lacks `repo_root`, `slug`, or `run_id`, nested tails emit no `plan_audit` receipt (and no drift receipt on paths that need a complete logger). This matches `check_plan_audit` and step-scoped reconcile guards.
+- **Parent logger absent** — Document that a missing `_parent_run_logger`, or a forwarded logger missing `slug` or `run_id`, emits no `plan_audit` receipt. `check_plan_audit` does not read `repo_root` from the logger; the sidecar uses the `repo_root` argument. Drift `detail-reconcile` receipts still require `repo_root`, `slug`, and `run_id` on the logger.
 
 **Recommended approach (one way per file)**
 

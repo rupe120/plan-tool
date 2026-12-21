@@ -76,8 +76,8 @@ Step 3 owns new assertions for receipts and parent JSONL shape. For step 1, the 
 
 ### Tests for this step
 
-- `tests/cli/test_completeness_cmd.py::test_nested_tail_reraises_keyboard_interrupt` — Still passes: suppressed tail does not create JSONL and re-raises `KeyboardInterrupt`.
-- `tests/cli/test_completeness_cmd.py::test_nested_tail_suppress_run_log_emits_no_receipt` — Still passes at step 1 (no receipt without step 2 sampler + invoker stubs); step 3 rewrites this test to require `_parent_run_logger` forwarding.
+- `tests/cli/test_completeness_cmd.py::TestCompletenessIterateInterruptRunEnd::test_nested_tail_reraises_keyboard_interrupt` — Still passes: suppressed tail does not create JSONL and re-raises `KeyboardInterrupt`.
+- `tests/cli/test_completeness_cmd.py::TestCompletenessDriftAutoReconcileRunLogReceipts::test_nested_tail_suppress_run_log_emits_no_receipt` — Still passes at step 1 (no receipt without step 2 sampler + invoker stubs); step 3 rewrites this test to require `_parent_run_logger` forwarding.
 - Full suite — `uv run pytest tests/ -q -n auto` (or plan `test_command`) green after the edit.
 
 No new test file is in this step’s `files:` list; do not block step 1 on step 3’s integration roster.
@@ -91,7 +91,7 @@ No new test file is in this step’s `files:` list; do not block step 1 on step 
 - On nested suppressed tails, `_iter_run_logger` remains `None`, `finally` does not call `run_end`, and `KeyboardInterrupt` still re-raises when `_iter_run_logger is None`.
 - Parent handlers still emit exactly one `run_end` on their `run_logger` after the tail returns (unchanged `finally` blocks in the three commands).
 - Default nested tail copies do not enable purity (`getattr(completeness_args, "purity", False)` is false for default detail/split/merge); parent JSONL gains no `purity_scan` rows from nested finalize on those paths.
-- `uv run pytest tests/cli/test_completeness_cmd.py::TestConceptualAuditFailureReceipts::test_nested_tail_reraises_keyboard_interrupt tests/cli/test_completeness_cmd.py::TestConceptualAuditFailureReceipts::test_nested_tail_suppress_run_log_emits_no_receipt -q` passes (class name approximate — use the enclosing class that hosts those tests at HEAD).
+- `uv run pytest tests/cli/test_completeness_cmd.py::TestCompletenessIterateInterruptRunEnd::test_nested_tail_reraises_keyboard_interrupt tests/cli/test_completeness_cmd.py::TestCompletenessDriftAutoReconcileRunLogReceipts::test_nested_tail_suppress_run_log_emits_no_receipt -q` passes.
 
 ## References
 
