@@ -25,7 +25,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/01-before-tail-cmd-detail-cmd-split-cmd.md
-  status: current
+  status: done
   description: 'Before the tail, cmd_detail, cmd_split, and cmd_merge set args._parent_run_logger
     to their open RunLogWriter. cmd_split and cmd_merge set it before _structural_authoring_tail.
     vars(args) copies that field into the completeness namespace inside _run_completeness_tail,
@@ -36,10 +36,9 @@ steps:
     completeness-owned _iter_run_logger when it is set, otherwise the borrowed parent
     writer, as the existing run_logger argument of _run_iterate_convergence_loop and
     finalize_completeness_run. Never assign the parent writer to _iter_run_logger.
-    Because _iter_run_logger stays None on a nested tail, finally does
-    not call run_end and KeyboardInterrupt still re-raises to the parent. The parent
-    command writes the single run_end after the tail. Destructive operations: none
-    new.'
+    Because _iter_run_logger stays None on a nested tail, finally does not call run_end
+    and KeyboardInterrupt still re-raises to the parent. The parent command writes
+    the single run_end after the tail. Destructive operations: none new.'
 - id: 2
   intent: Make default detail's nested audit-only conceptual pass emit plan_audit
     receipts on the parent log.
@@ -54,6 +53,7 @@ steps:
     1: finalize_completeness_run must receive the borrowed parent logger before the
       sampler can forward it.
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md
+  status: current
   description: 'Add an optional run_logger parameter to _sample_conceptual_audit and
     forward it into audit_plan_until_stable. Thread finalize_completeness_run''s run_logger
     into the audit-only _sample_conceptual_audit call so default detail tails (no
