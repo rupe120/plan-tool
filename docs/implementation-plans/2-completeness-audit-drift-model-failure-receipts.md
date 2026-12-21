@@ -87,6 +87,7 @@ steps:
   - 1
   depends_on_notes:
     1: Doc bullets must describe the wiring landed in step 1.
+  detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/03-update-producer-documentation-so.md
   description: 'Update producer documentation so completeness-audit drift auto-reconcile
     is listed beside the existing `plan_audit` completeness receipt, not left implicit
     under generic step-scoped reconcile text alone. In `DATA_CONTRACT.md`, extend
