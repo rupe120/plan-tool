@@ -3201,6 +3201,32 @@ class TestDetailTailAuditFollowUp:
         assert "warning: auto-completeness pass failed" in err
         assert "transient audit failure" in err
 
+    def test_completeness_tail_copies_parent_logger_and_leaves_purity_off(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The nested tail forwards the parent writer and does not request purity."""
+        import argparse
+
+        import plan_tool.cli.app as app
+        import plan_tool.cli.authoring as authoring
+
+        captured: dict[str, object] = {}
+
+        def fake(args):
+            captured["logger"] = getattr(args, "_parent_run_logger", None)
+            captured["purity"] = getattr(args, "purity", None)
+            captured["suppress"] = getattr(args, "_suppress_run_log", None)
+            return 0
+
+        monkeypatch.setattr(app, "cmd_completeness", fake)
+        parent = object()
+        args = argparse.Namespace(purity=True, iterate=False, commit=False)
+        args._parent_run_logger = parent
+        authoring._run_completeness_tail(args, what="detail")
+        assert captured["logger"] is parent
+        assert captured["purity"] is False
+        assert captured["suppress"] is True
+
     @pytest.mark.parametrize(
         "result",
         [
@@ -7402,3 +7428,62 @@ def test_a_stopped_detail_run_prints_commands_with_the_flags_it_was_started_with
     for line in resumes:
         assert "--model chosen-model" in line and "--backend claude" in line
         assert "--max-iterations 4" in line and "--no-triage" in line
+
+
+@pytest.mark.integration
+class TestNestedStructuralTailPlanAuditReceipts:
+    """Nested ``split`` / ``merge`` iterate tails record ``plan_audit`` on the parent JSONL."""
+
+    @pytest.mark.parametrize("structural_command", ["split", "merge"], indirect=True)
+    def test_nested_split_or_merge_iterate_tail_emits_plan_audit_receipt_on_parent_log(
+        self,
+        detail_stop_repo,
+        monkeypatch: pytest.MonkeyPatch,
+        structural_command: list[str],
+        structural_body_stub,
+    ) -> None:
+        from tests.cli.test_completeness_cmd import (
+            _assert_no_completeness_command_run_start,
+            _bind_nested_plan_audit_invoker,
+            _plan_audit_receipts,
+            _read_parent_command_events,
+            _PLAN_AUDIT_HEADINGLESS,
+        )
+        from tests.cli.test_review_cmds import (
+            _assert_no_rejected_text_in_jsonl,
+            _sidecar_files,
+        )
+
+        repo = detail_stop_repo
+        _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
+        parent_command = structural_command[0]
+        main(repo.argv(*structural_command))
+        events = _read_parent_command_events(
+            repo.root, "demo", command=parent_command
+        )
+        receipts = _plan_audit_receipts(events)
+        assert receipts
+        assert all(r["reason"] == "missing-headings" for r in receipts)
+        assert _sidecar_files(repo.root)
+        _assert_no_completeness_command_run_start(repo.root, "demo")
+        _assert_no_rejected_text_in_jsonl(
+            events, _PLAN_AUDIT_HEADINGLESS.split()[0]
+        )
+
+    def test_nested_detail_tail_single_run_end_after_completeness_tail(
+        self, detail_stop_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_completeness_cmd import (
+            _bind_nested_plan_audit_invoker,
+            _read_parent_command_events,
+            _PLAN_AUDIT_HEADINGLESS,
+        )
+
+        repo = detail_stop_repo
+        from tests.cli.test_completeness_cmd import _stub_nested_detail_authoring
+
+        _stub_nested_detail_authoring(monkeypatch, repo)
+        _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
+        assert main(repo.argv("detail", "demo", "--step", "1", "--force")) == 0
+        events = _read_parent_command_events(repo.root, "demo", command="detail")
+        assert len([e for e in events if e.get("event") == "run_end"]) == 1

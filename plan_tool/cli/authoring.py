@@ -2015,6 +2015,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
             "recover_refused": recover_refused,
         },
     )
+    args._parent_run_logger = run_logger
     # Default rc/err defensively so an unexpected escape path still
     # records a sensible terminal event.
     rc = 1
@@ -2595,6 +2596,9 @@ def _run_completeness_tail(
     # slug (the run/detail "exactly one JSONL per run" contract). Its
     # apply/audit phases stay unlogged here, as before this instrumentation.
     completeness_args._suppress_run_log = True
+    # Nested tails do not run the optional purity battery, so a borrowed
+    # parent log never gains purity_scan rows from this follow-on audit.
+    completeness_args.purity = False
     # The caller (detail/split) owns the single end-of-run commit when
     # ``--commit`` is set; the tail must not commit too or the run would
     # produce two commits and the caller's would capture nothing.
@@ -2746,6 +2750,7 @@ def cmd_split(args: argparse.Namespace) -> int:
         step_filter=args.step,
         flags={"into": titles, "author_details": author_details},
     )
+    args._parent_run_logger = run_logger
     rc = 1
     stop_reason = None
     err_msg: Optional[str] = None
@@ -2943,6 +2948,7 @@ def cmd_merge(args: argparse.Namespace) -> int:
         step_filter=None,
         flags={"steps": ids, "title": title, "author_details": author_details},
     )
+    args._parent_run_logger = run_logger
     rc = 1
     stop_reason = None
     err_msg: Optional[str] = None

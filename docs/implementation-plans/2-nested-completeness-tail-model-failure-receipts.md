@@ -7,7 +7,7 @@ intent: Every conceptual `plan_audit` call spent by the nested completeness tail
   one redacted `model_failure_receipt` in the parent command's run log, backed by
   the shared sidecar owner. Printed findings, saved reports, coverage verdicts and
   exit codes stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -25,7 +25,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/01-before-tail-cmd-detail-cmd-split-cmd.md
-  status: current
+  status: done
   description: 'Before the tail, cmd_detail, cmd_split, and cmd_merge set args._parent_run_logger
     to their open RunLogWriter. cmd_split and cmd_merge set it before _structural_authoring_tail.
     vars(args) copies that field into the completeness namespace inside _run_completeness_tail,
@@ -36,10 +36,9 @@ steps:
     completeness-owned _iter_run_logger when it is set, otherwise the borrowed parent
     writer, as the existing run_logger argument of _run_iterate_convergence_loop and
     finalize_completeness_run. Never assign the parent writer to _iter_run_logger.
-    Because _iter_run_logger stays None on a nested tail, finally does
-    not call run_end and KeyboardInterrupt still re-raises to the parent. The parent
-    command writes the single run_end after the tail. Destructive operations: none
-    new.'
+    Because _iter_run_logger stays None on a nested tail, finally does not call run_end
+    and KeyboardInterrupt still re-raises to the parent. The parent command writes
+    the single run_end after the tail. Destructive operations: none new.'
 - id: 2
   intent: Make default detail's nested audit-only conceptual pass emit plan_audit
     receipts on the parent log.
@@ -54,6 +53,7 @@ steps:
     1: finalize_completeness_run must receive the borrowed parent logger before the
       sampler can forward it.
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md
+  status: done
   description: 'Add an optional run_logger parameter to _sample_conceptual_audit and
     forward it into audit_plan_until_stable. Thread finalize_completeness_run''s run_logger
     into the audit-only _sample_conceptual_audit call so default detail tails (no
@@ -75,6 +75,7 @@ steps:
     2: Both the iterate and audit-only logger paths must exist before integration
       cases can assert receipts.
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md
+  status: done
   description: 'Add deterministic tests with a stubbed review invoker and no live
     model: default detail whose nested audit-only plan_audit reply lacks required
     headings yields phase plan_audit model_failure_receipt rows on the parent detail
@@ -108,6 +109,7 @@ steps:
   depends_on_notes:
     3: Doc claims must match the tested nested-tail receipt behavior.
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md
+  status: done
   description: 'Update DATA_CONTRACT.md, docs/OPERATIONS.md, and RUNBOOK.md so plan_audit
     model_failure_receipt coverage names nested detail, split, and merge tails on
     the parent command JSONL (not only standalone completeness-audit --iterate), still

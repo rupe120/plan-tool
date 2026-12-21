@@ -2135,23 +2135,37 @@ and a candidate run writes
 The `parse_failure` pointer is unchanged. The sidecar files are local evidence
 read by hand with `cat`.
 
-`completeness-audit --iterate` emits a `model_failure_receipt` for each failed
-or rejected conceptual-audit call, with no `parse_failure` row. Its phase is
-`plan_audit` and its reason is `invoker-raised`, `plan-quota`, `invoke` or
-`missing-headings`. The audit pass is `(attempt + 1) // 2`; an odd `attempt` is
-that pass's first reply and an even one is the re-prompt. `plan-tool runs show`
-does not print `reason` or `sidecar_path`; read them from the run's JSONL (`grep
-model_failure_receipt .plan-tool/runs/<slug>/<run-id>.jsonl`), and when
-`sidecar_path` is present, read the reply there. The same JSONL also holds drift
-`detail-reconcile` receipts from logged standalone `completeness-audit --iterate`
-when auto-reconcile runs: `phase` `claude_call`, `attempt` `1`, reasons `invoke`,
-`invoker-raised`, or `malformed-findings`, sidecars under
+Logged standalone `completeness-audit --iterate` emits a `model_failure_receipt`
+for each failed or rejected conceptual-audit call, with no `parse_failure` row.
+Its phase is `plan_audit` and its reason is `invoker-raised`, `plan-quota`,
+`invoke` or `missing-headings`. The audit pass is `(attempt + 1) // 2`; an odd
+`attempt` is that pass's first reply and an even one is the re-prompt.
+`plan-tool completeness-audit <slug>` **without** `--iterate` opens no run log
+and emits no `plan_audit` receipt.
+
+Nested completeness tails on default `plan-tool detail`, `split`, or `merge`
+(through `cli/authoring.py:_run_completeness_tail` with a suppressed completeness
+log and forwarded `args._parent_run_logger`) append the same `plan_audit`
+receipts to the **parent** command JSONL — grep
+`model_failure_receipt .plan-tool/runs/<slug>/<parent-run-id>.jsonl`, not a
+second `command` `completeness` file. Default `detail` runs an audit-only tail;
+default `split` and `merge` run nested iterate. When the tail has no forwarded
+parent logger, or the logger lacks `slug` or `run_id`, no `plan_audit` receipt
+is written.
+
+`plan-tool runs show` does not print `reason` or `sidecar_path`; read them from
+the relevant JSONL as above, and when `sidecar_path` is present, read the reply
+there. On logged standalone `completeness-audit --iterate`, the same JSONL also
+holds drift `detail-reconcile` receipts when auto-reconcile runs: `phase`
+`claude_call`, `attempt` `1`, reasons `invoke`, `invoker-raised`, or
+`malformed-findings`, sidecars under
 `.plan-tool/parse-failures/_run/<run-log-slug>/` when disposition is `written`.
-No drift receipt on `--allow-drift`, `--no-auto-reconcile-on-drift`, a nested
-completeness tail with a suppressed run log, an empty auto-reconcile bucket, a
-post-apply drift you merge and continue past at the collision prompt (the loop
-neither halts nor reconciles), or when no iterate logger is attached or the
-logger lacks `repo_root`, `slug`, or `run_id`.
+Nested iterate tails with a complete forwarded parent logger record those drift
+receipts on the parent JSONL when auto-reconcile runs. No drift receipt on
+`--allow-drift`, `--no-auto-reconcile-on-drift`, a nested tail without a
+forwarded parent logger, an empty auto-reconcile bucket, a post-apply drift you
+merge and continue past at the collision prompt (the loop neither halts nor
+reconciles), or when the active logger lacks `repo_root`, `slug`, or `run_id`.
 
 A failed or unusable step-scoped reconcile call (`run_step` in
 `detail-reconcile` or `run-reconcile` mode) also emits a `model_failure_receipt`, with no
@@ -2159,8 +2173,10 @@ A failed or unusable step-scoped reconcile call (`run_step` in
 `malformed-findings`, and its sidecars are under
 `.plan-tool/parse-failures/_run/<run-log-slug>/`. Any such call with a run logger
 writes into that run log, whichever command started it — including logged
-`completeness-audit --iterate` drift auto-reconcile on the same
-`command` `completeness` JSONL as `plan_audit` (see above). A call with no
+standalone `completeness-audit --iterate` drift auto-reconcile on the same
+`command` `completeness` JSONL as `plan_audit`, and nested iterate tails on
+parent `detail` / `split` / `merge` when a parent logger was forwarded (see
+above). A call with no
 `run_logger`, or a logger missing any of `repo_root`, `slug`, or `run_id`, writes
 none. A runner failure that the production invoker catches appears as `invoke`,
 with the error text in the sidecar. An empty reply has no sidecar. Read `reason`

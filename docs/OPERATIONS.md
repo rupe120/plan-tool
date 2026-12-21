@@ -319,10 +319,15 @@ past your terminal's scroll buffer.
   roadmap fresh-stage authoring, `create` (`propose_steps`,
   `propose_references`), `detail` (`detail-step-NN`, `reason: parse`),
   candidate proposal and review (`roadmap-candidate-*` phases), the
-  conceptual-audit call of `completeness-audit --iterate` (`plan_audit`;
-  `reason` is one of `invoker-raised`, `plan-quota`, `invoke`,
-  `missing-headings`; the audit pass is `(attempt + 1) // 2`, with an odd
-  `attempt` for the first reply and an even one for the re-prompt), step-scoped
+  conceptual-audit call of logged standalone `completeness-audit --iterate` and
+  of nested completeness tails on default `detail`, `split`, or `merge`
+  (`plan_audit` on the standalone `command` `completeness` JSONL or on the
+  parent `detail` / `split` / `merge` JSONL via
+  `authoring.py:_run_completeness_tail` and `args._parent_run_logger`; no second
+  completeness log; standalone `completeness-audit` without `--iterate` opens no
+  log and emits none); `reason` is one of `invoker-raised`, `plan-quota`,
+  `invoke`, `missing-headings`; the audit pass is `(attempt + 1) // 2`, with an
+  odd `attempt` for the first reply and an even one for the re-prompt), step-scoped
   reconcile (`run_step` modes `detail-reconcile` and `run-reconcile`; `reason`
   is one of `invoke`, `invoker-raised`, `malformed-findings`; written by any
   such call that has a run logger, into that run log, including logged
@@ -330,10 +335,12 @@ past your terminal's scroll buffer.
   and logged standalone `completeness-audit --iterate` drift auto-reconcile when
   iterate opens `command` `completeness` — same `phase` `claude_call`, reason
   set, and sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`;
-  completeness drift shares that run's JSONL with `plan_audit` receipts; no log
-  on no-drift, footprint-only restamp, `--dry-run`, or zero-spend reconcile
-  tail on `--refresh`; no drift receipt on a nested suppressed completeness tail,
-  `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile
+  completeness drift shares that run's JSONL with `plan_audit` receipts; nested
+  iterate tails with a forwarded complete parent logger record drift receipts on
+  that parent JSONL; no log on no-drift, footprint-only restamp, `--dry-run`, or
+  zero-spend reconcile tail on `--refresh`; no drift receipt when a nested tail
+  has no forwarded parent logger, `--no-auto-reconcile-on-drift`, `--allow-drift`,
+  an empty auto-reconcile
   bucket, a post-apply drift the operator merges and continues past at the
   collision prompt, or a logger missing `repo_root`, `slug`, or `run_id`),
   logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
@@ -446,8 +453,12 @@ copy of what gets logged.
 
 Rejected model replies also emit `model_failure_receipt` in the same run log.
 Correlate receipts with `attempt_failed` by `(phase, attempt)`. On a logged
-`completeness-audit --iterate` run, grep one JSONL for both `plan_audit`
-conceptual-audit receipts and drift `claude_call` reconcile receipts:
+standalone `completeness-audit --iterate` run, grep that command's JSONL for
+both `plan_audit` conceptual-audit receipts and drift `claude_call` reconcile
+receipts. After default `detail`, `split`, or `merge`, grep the **parent**
+command's `<run-id>.jsonl` the same way — nested completeness tails do not open
+a second completeness log. One-shot `completeness-audit` without `--iterate` has
+no run log to grep for `plan_audit`. Example:
 `grep model_failure_receipt .plan-tool/runs/<slug>/<run-id>.jsonl`. Full field
 rules are in
 [DATA_CONTRACT.md](../DATA_CONTRACT.md#modelfailurereceipt); the seed-action
