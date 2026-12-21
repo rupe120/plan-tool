@@ -5246,6 +5246,7 @@ working straight down the tiers.
 **#180 — Structural renumbering: fix detail-file H1s and report surviving step references after split/merge/scope-out**
 
 - **Labels:** Route `plan` · Readiness `ready` · Tier `experienced` · Principle `converge-on-correct-plan`
+- **Status:** plan-authored: `docs/implementation-plans/2-structural-renumber-detail-h1s.md`
 - **What:** `plan-tool split` (and the same renumber path used by `merge` and
   `scope-out`) renames detail files and repairs `depends_on`, but leaves every
   human-readable step reference stale. After a split it does not update: the

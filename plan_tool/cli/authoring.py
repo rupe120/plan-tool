@@ -209,6 +209,7 @@ from plan_tool.review_persistence import (
     normalize_qualified_result,
 )
 from plan_tool.run_log import RunLogWriter, _bounded_violations
+from plan_tool.renumber_refs import RefSweepHit
 from plan_tool.style import detail, error, info, success, warn
 
 
@@ -2714,6 +2715,17 @@ def _print_archive_preview(bodies: "list[Path]", repo_root: Path) -> None:
         info(f"    {literal_path(body, repo_root)}")
 
 
+def _render_ref_scan_hits(hits: list[RefSweepHit]) -> None:
+    """Render surviving stale step-id references after a structural edit."""
+    for hit in hits:
+        detail = (
+            f"step {hit.old_id} (now step {hit.new_id} after renumber)"
+            if hit.new_id is not None
+            else f"step {hit.old_id} (carved out)"
+        )
+        warn(f"  L{hit.line_no} [{hit.kind}] {detail}: {hit.line}")
+
+
 def cmd_split(args: argparse.Namespace) -> int:
     """Split and renumber steps, author details, then audit the bundle.
 
@@ -2813,6 +2825,7 @@ def cmd_split(args: argparse.Namespace) -> int:
                 dep_txt = f"  (depends_on {deps})" if deps else ""
                 info(f"    {sid:>2}. {title}{dep_txt}")
             _print_archive_preview(result.archived_bodies, ctx.repo_root)
+            _render_ref_scan_hits(result.ref_scan_hits)
             rc = 0
             return rc
 
@@ -2824,6 +2837,7 @@ def cmd_split(args: argparse.Namespace) -> int:
         info(f"  was: {result.original_title}")
         for sid, title in zip(result.new_ids, result.new_titles):
             info(f"  {sid:>2}. {title}")
+        _render_ref_scan_hits(result.ref_scan_hits)
 
         # Authoring outcome for the new halves, grouped like a detail run.
         rc = 0
@@ -3034,12 +3048,14 @@ def cmd_merge(args: argparse.Namespace) -> int:
                 dep_txt = f"  (depends_on {deps})" if deps else ""
                 info(f"    {sid:>2}. {title_}{dep_txt}")
             _print_archive_preview(result.archived_bodies, ctx.repo_root)
+            _render_ref_scan_hits(result.ref_scan_hits)
             rc = 0
             return rc
 
         folded_txt = ", ".join(str(i) for i in result.folded_ids)
         success(f"merged step(s) {folded_txt} into step {result.merged_id}")
         info(f"  now: {result.merged_title}")
+        _render_ref_scan_hits(result.ref_scan_hits)
 
         # Authoring outcome for the merged step, grouped like a detail run.
         rc = 0

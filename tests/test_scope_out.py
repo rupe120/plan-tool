@@ -1075,7 +1075,7 @@ def _write_plan_file(
     return path
 
 
-def test_find_scope_out_body_hits_flags_carved_shifted_and_title():
+def test_find_scope_out_body_hits_only_flags_carved_titles():
     body = (
         "## Risks\n\n"
         "- Open until measured (**step 9**).\n"
@@ -1088,11 +1088,9 @@ def test_find_scope_out_body_hits_flags_carved_shifted_and_title():
         carved_titles=["Measurement Gate"],
         renumber=[(10, 9)],
     )
-    kinds = {h.kind for h in hits}
-    assert kinds == {"carved-id", "shifted-id", "carved-title"}
-    assert any(h.detail.startswith("step 9") for h in hits)
-    assert any("now step 9" in h.detail for h in hits)
-    assert any("Measurement Gate" in h.detail for h in hits)
+    assert [(h.kind, h.detail) for h in hits] == [
+        ("carved-title", "title 'Measurement Gate'")
+    ]
 
 
 def test_find_scope_out_body_hits_title_is_word_boundary():
@@ -1155,6 +1153,176 @@ def test_scope_out_step_reports_body_sweep_hits(tmp_path):
     on_disk = path.read_text(encoding="utf-8")
     assert "**step 2**" in on_disk
     assert "Measurement Gate" in on_disk
+
+
+def test_narrow_result_ref_scan_hits_includes_detail_file_hits(tmp_path):
+    plan = _mk_plan(
+        [
+            _mk_step(1, "First", detail=_detail("01-first.md")),
+            _mk_step(2, "Second", detail=_detail("02-second.md")),
+            _mk_step(3, "Third", detail=_detail("03-third.md")),
+        ],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(tmp_path, plan)
+    plan = parse_plan(path)
+    _touch_detail(tmp_path, _detail("01-first.md"), text="# First\n")
+    _touch_detail(tmp_path, _detail("02-second.md"), text="# Second\n")
+    _touch_detail(
+        tmp_path,
+        _detail("03-third.md"),
+        text="# Third\n\nSee step 3 for the moved work.\n",
+    )
+
+    _, result = _apply(tmp_path, path, plan, 2)
+
+    hit = next(hit for hit in result.ref_scan_hits if hit.old_id == 3)
+    assert hit.kind == "shifted-id"
+    assert hit.new_id == 2
+    assert hit.path == tmp_path / _detail("02-third.md")
+    assert hit.line_no == 3
+
+
+def test_narrow_result_ref_scan_hits_carved_id_in_detail_file(tmp_path):
+    plan = _mk_plan(
+        [
+            _mk_step(1, "First", detail=_detail("01-first.md")),
+            _mk_step(2, "Second", detail=_detail("02-second.md")),
+            _mk_step(3, "Third", detail=_detail("03-third.md")),
+        ],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(tmp_path, plan)
+    plan = parse_plan(path)
+    _touch_detail(
+        tmp_path,
+        _detail("01-first.md"),
+        text="# First\n\nDo not resurrect step 2.\n",
+    )
+    _touch_detail(tmp_path, _detail("02-second.md"), text="# Second\n")
+    _touch_detail(tmp_path, _detail("03-third.md"), text="# Third\n")
+
+    _, result = _apply(tmp_path, path, plan, 2)
+
+    hit = next(hit for hit in result.ref_scan_hits if hit.old_id == 2)
+    assert hit.kind == "carved-id"
+    assert hit.new_id is None
+    assert hit.path == tmp_path / _detail("01-first.md")
+
+
+def test_scope_out_step_body_sweep_hits_includes_id_hits_from_detail_files(
+    tmp_path,
+):
+    plan = _mk_plan(
+        [
+            _mk_step(1, "First", detail=_detail("01-first.md")),
+            _mk_step(2, "Second", detail=_detail("02-second.md")),
+            _mk_step(3, "Third", detail=_detail("03-third.md")),
+        ],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(tmp_path, plan)
+    _touch_detail(tmp_path, _detail("01-first.md"), text="# First\n")
+    _touch_detail(tmp_path, _detail("02-second.md"), text="# Second\n")
+    _touch_detail(
+        tmp_path,
+        _detail("03-third.md"),
+        text="# Third\n\nSee step 3 for the moved work.\n",
+    )
+
+    result = scope_out_step(
+        path, carved_id=2, repo_root=tmp_path, allow_scope_out=True, yes=True
+    )
+
+    assert result.outcome == "applied"
+    assert any(
+        hit.kind == "shifted-id"
+        and hit.detail == "step 3 (now step 2 after renumber)"
+        for hit in result.body_sweep_hits
+    )
+
+
+def test_scope_out_step_body_sweep_hits_includes_carved_title_hits(tmp_path):
+    plan = _mk_plan(
+        [
+            _mk_step(1, "First", detail=_detail("01-first.md")),
+            _mk_step(2, "Measurement Gate", detail=_detail("02-second.md")),
+            _mk_step(3, "Third", detail=_detail("03-third.md")),
+        ],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(
+        tmp_path,
+        plan,
+        body="## Risks\n\nDo not drop the Measurement Gate review.\n",
+    )
+    for rel in ("01-first.md", "02-second.md", "03-third.md"):
+        _touch_detail(tmp_path, _detail(rel), text=f"# {rel}\n")
+
+    result = scope_out_step(
+        path, carved_id=2, repo_root=tmp_path, allow_scope_out=True, yes=True
+    )
+
+    assert result.outcome == "applied"
+    assert any(
+        hit.kind == "carved-title" and "Measurement Gate" in hit.detail
+        for hit in result.body_sweep_hits
+    )
+
+
+def test_scope_out_step_recommend_body_sweep_hits_scans_detail_files(tmp_path):
+    plan = _mk_plan(
+        [
+            _mk_step(1, "First", detail=_detail("01-first.md")),
+            _mk_step(2, "Second", detail=_detail("02-second.md")),
+            _mk_step(3, "Third", detail=_detail("03-third.md")),
+        ],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(tmp_path, plan)
+    _touch_detail(tmp_path, _detail("01-first.md"), text="# First\n")
+    _touch_detail(tmp_path, _detail("02-second.md"), text="# Second\n")
+    _touch_detail(
+        tmp_path,
+        _detail("03-third.md"),
+        text="# Third\n\nSee step 3 for the moved work.\n",
+    )
+    before = path.read_bytes()
+
+    result = scope_out_step(
+        path, carved_id=2, repo_root=tmp_path, allow_scope_out=False
+    )
+
+    assert result.outcome == "recommended"
+    assert path.read_bytes() == before
+    assert any(
+        hit.kind == "shifted-id"
+        and hit.detail == "step 3 (now step 2 after renumber)"
+        for hit in result.body_sweep_hits
+    )
+
+
+def test_scope_out_no_ref_scan_hits_when_no_stale_references(tmp_path):
+    plan = _mk_plan(
+        [
+            _mk_step(1, "First", detail=_detail("01-first.md")),
+            _mk_step(2, "Second", detail=_detail("02-second.md")),
+            _mk_step(3, "Third", detail=_detail("03-third.md")),
+        ],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(tmp_path, plan)
+    for rel in ("01-first.md", "02-second.md", "03-third.md"):
+        _touch_detail(tmp_path, _detail(rel), text="# Detail\n\nCurrent text.\n")
+
+    result = scope_out_step(
+        path, carved_id=2, repo_root=tmp_path, allow_scope_out=True, yes=True
+    )
+
+    assert result.outcome == "applied"
+    assert result.narrow is not None
+    assert result.narrow.ref_scan_hits == []
+    assert result.body_sweep_hits == []
 
 
 def _touch_detail(tmp_path: Path, rel: str, text: str = "# detail\n") -> Path:
@@ -1222,6 +1390,71 @@ def test_apply_migrates_downstream_detail_files(tmp_path):
     third = {s.id: s for s in narrowed.steps}[2]
     assert third.title == "Third"
     assert third.detail == _detail("02-third.md")
+
+
+def test_narrow_heading_rewritten_to_new_id(tmp_path):
+    plan = _mk_plan(
+        [
+            _mk_step(1, "First", depends_on=[], detail=_detail("01-first.md")),
+            _mk_step(2, "Second", depends_on=[1], detail=_detail("02-second.md")),
+            _mk_step(3, "Third", depends_on=[1], detail=_detail("03-third.md")),
+        ],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(tmp_path, plan)
+    plan = parse_plan(path)
+    for rel in ("01-first.md", "02-second.md"):
+        _touch_detail(tmp_path, _detail(rel))
+    old_body = "# Step 3 — Third\n\n## Summary\n\nKeep this byte-identical.\n"
+    _touch_detail(tmp_path, _detail("03-third.md"), text=old_body)
+
+    _preview, result = _apply(tmp_path, path, plan, 2)
+
+    new_path = tmp_path / _detail("02-third.md")
+    assert result.heading_rewrites == [new_path]
+    assert new_path.read_bytes() == (
+        b"# Step 2" + old_body.encode("utf-8")[len(b"# Step 3") :]
+    )
+
+
+def test_narrow_heading_no_rewrite_when_heading_absent(tmp_path):
+    plan = _mk_plan(
+        [
+            _mk_step(1, "First", depends_on=[], detail=_detail("01-first.md")),
+            _mk_step(2, "Second", depends_on=[1], detail=_detail("02-second.md")),
+            _mk_step(3, "Third", depends_on=[1], detail=_detail("03-third.md")),
+        ],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(tmp_path, plan)
+    plan = parse_plan(path)
+    for rel in ("01-first.md", "02-second.md"):
+        _touch_detail(tmp_path, _detail(rel))
+    old_body = b"# Third\n\nNo step-id heading to rewrite.\n"
+    _touch_detail(
+        tmp_path, _detail("03-third.md"), text=old_body.decode("utf-8")
+    )
+
+    _preview, result = _apply(tmp_path, path, plan, 2)
+
+    new_path = tmp_path / _detail("02-third.md")
+    assert new_path.read_bytes() == old_body
+    assert result.migrated == [new_path]
+    assert result.heading_rewrites == []
+
+
+def test_narrow_result_heading_rewrites_defaults_empty():
+    result = NarrowResult(
+        carved_ids=[2],
+        renumber=[],
+        new_current_id=None,
+        new_plan_status=PlanStatus.PLANNING,
+        archived=[],
+        migrated=[],
+    )
+
+    assert result.heading_rewrites == []
+    assert result.ref_scan_hits == []
 
 
 def test_apply_migrates_downstream_canonical_detail_without_pointer(tmp_path):
@@ -3395,3 +3628,123 @@ def test_carved_seed_copies_a_body_opening_with_a_thematic_break_without_losing_
     seed = _render(source_body=source)
     assert _section(seed, "Scope guardrails") == "scope body"
     assert _section(seed, "Audit guardrails") == "audit body"
+
+
+@pytest.mark.integration
+class TestScopeOutHeadingAndRefScan:
+    """End-to-end heading rewrite + stale-reference report after a carve."""
+
+    _AFTER_BODY = "# Step 3 — After\n\nSee step 2 for the moved work.\n"
+    _PLAN_BODY = "## Risks\n\nDo not drop the Carved Gate review.\n"
+
+    def _build_fixture(self, tmp_path: Path) -> tuple[Path, bytes, Path, bytes]:
+        plan = _mk_plan(
+            [
+                _mk_step(1, "First", detail=_detail("01-first.md")),
+                _mk_step(2, "Carved Gate", depends_on=[1]),
+                _mk_step(
+                    3,
+                    "After",
+                    depends_on=[1],
+                    detail=_detail("03-after.md"),
+                ),
+            ],
+            status=PlanStatus.PLANNING,
+        )
+        plan_path = _write_plan_file(tmp_path, plan, body=self._PLAN_BODY)
+        after = _touch_detail(
+            tmp_path, _detail("03-after.md"), text=self._AFTER_BODY
+        )
+        first = _touch_detail(
+            tmp_path,
+            _detail("01-first.md"),
+            text="# Step 1 — First\n\nUnrelated prose.\n",
+        )
+        return plan_path, after.read_bytes(), first, first.read_bytes()
+
+    @staticmethod
+    def _apply(plan_path: Path, tmp_path: Path) -> ScopeOutResult:
+        return scope_out_step(
+            plan_path,
+            carved_id=2,
+            repo_root=tmp_path,
+            allow_scope_out=True,
+            yes=True,
+        )
+
+    def test_carved_step_detail_heading_is_updated_to_new_id(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, _after_before, _first, _first_before = self._build_fixture(
+            tmp_path
+        )
+
+        result = self._apply(plan_path, tmp_path)
+
+        assert result.outcome == "applied"
+        renamed = tmp_path / _detail("02-after.md")
+        assert renamed.read_text(encoding="utf-8").splitlines()[0] == (
+            "# Step 2 — After"
+        )
+
+    def test_narrow_heading_rewrites_contains_renamed_file(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, _after_before, _first, _first_before = self._build_fixture(
+            tmp_path
+        )
+
+        result = self._apply(plan_path, tmp_path)
+
+        assert result.narrow is not None
+        assert result.narrow.heading_rewrites == [
+            tmp_path / _detail("02-after.md")
+        ]
+
+    def test_carved_id_ref_in_detail_body_appears_in_ref_scan_hits(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, _after_before, _first, _first_before = self._build_fixture(
+            tmp_path
+        )
+
+        result = self._apply(plan_path, tmp_path)
+
+        renamed = tmp_path / _detail("02-after.md")
+        hit = next(
+            hit
+            for hit in result.narrow.ref_scan_hits
+            if hit.path == renamed and hit.line_no == 3
+        )
+        assert (hit.kind, hit.old_id, hit.new_id, hit.line) == (
+            "carved-id",
+            2,
+            None,
+            "See step 2 for the moved work.",
+        )
+
+    def test_carved_title_hit_still_appears_in_body_sweep_hits(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, _after_before, _first, _first_before = self._build_fixture(
+            tmp_path
+        )
+
+        result = self._apply(plan_path, tmp_path)
+
+        assert any(
+            hit.kind == "carved-title" and hit.detail == "title 'Carved Gate'"
+            for hit in result.body_sweep_hits
+        )
+
+    def test_prose_after_heading_is_byte_unchanged(self, tmp_path: Path) -> None:
+        plan_path, after_before, first, first_before = self._build_fixture(tmp_path)
+
+        self._apply(plan_path, tmp_path)
+
+        renamed = tmp_path / _detail("02-after.md")
+        assert renamed.read_bytes().partition(b"\n")[2] == after_before.partition(
+            b"\n"
+        )[2]
+        # The upstream detail file was not renamed and must be untouched.
+        assert first.read_bytes() == first_before
