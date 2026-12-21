@@ -89,7 +89,7 @@ steps:
   depends_on_notes:
     1: Doc bullets must describe the wiring landed in step 1.
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/03-update-producer-documentation-so.md
-  status: current
+  status: done
   description: 'Update producer documentation so completeness-audit drift auto-reconcile
     is listed beside the existing `plan_audit` completeness receipt, not left implicit
     under generic step-scoped reconcile text alone. In `DATA_CONTRACT.md`, extend
@@ -119,6 +119,7 @@ steps:
     2: Bookkeeping should follow tests that pin the shipped behavior.
     3: Bookkeeping should match the updated producer docs.
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/04-update-bug-backlog-md-entry-model.md
+  status: current
   description: 'Update `BUG_BACKLOG.md` entry "Model-backed commands do not share
     one complete terminal failure receipt": add a dated shipped-slice line for completeness-audit
     drift auto-reconcile (logged standalone `--iterate` through `completeness_phases`

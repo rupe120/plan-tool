@@ -307,10 +307,15 @@ past your terminal's scroll buffer.
   reconcile (`run_step` modes `detail-reconcile` and `run-reconcile`; `reason`
   is one of `invoke`, `invoker-raised`, `malformed-findings`; written by any
   such call that has a run logger, into that run log, including logged
-  `reconcile-plan --refresh` drift reconcile when the spend-gated opener fired —
-  same `phase` `claude_call`, reason set, and sidecars under
-  `.plan-tool/parse-failures/_run/<run-log-slug>/`; no log on no-drift,
-  footprint-only restamp, or zero-spend reconcile tail),
+  `reconcile-plan --refresh` drift reconcile when the spend-gated opener fired
+  and logged standalone `completeness-audit --iterate` drift auto-reconcile when
+  iterate opens `command` `completeness` — same `phase` `claude_call`, reason
+  set, and sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`;
+  completeness drift shares that run's JSONL with `plan_audit` receipts; no log
+  on no-drift, footprint-only restamp, or zero-spend reconcile tail on
+  `--refresh`; no drift receipt on a nested suppressed completeness tail,
+  `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile
+  bucket, or a logger missing `repo_root`, `slug`, or `run_id`),
   `plan-tool reconcile-plan` and its `reconcile`/`review` aliases (run log under
   `.plan-tool/runs/<plan-slug>/`; semantic review `phase` `reconcile_plan` with
   `reason` one of `invoke`, `empty`, `invoker-raised`; optional `--lessons` call
@@ -409,7 +414,10 @@ seed-refresh report stays the human-facing comparison — it's not a
 copy of what gets logged.
 
 Rejected model replies also emit `model_failure_receipt` in the same run log.
-Correlate receipts with `attempt_failed` by `(phase, attempt)`. Full field
+Correlate receipts with `attempt_failed` by `(phase, attempt)`. On a logged
+`completeness-audit --iterate` run, grep one JSONL for both `plan_audit`
+conceptual-audit receipts and drift `claude_call` reconcile receipts:
+`grep model_failure_receipt .plan-tool/runs/<slug>/<run-id>.jsonl`. Full field
 rules are in
 [DATA_CONTRACT.md](../DATA_CONTRACT.md#modelfailurereceipt); the seed-action
 lifecycle contract remains at
