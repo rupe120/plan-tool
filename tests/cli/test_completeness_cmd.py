@@ -14826,3 +14826,41 @@ class TestCompletenessIterateInterruptRunEnd:
             cmd_completeness(args)
         runs = registered_plan.root / ".plan-tool" / "runs"
         assert not runs.exists() or not any(runs.rglob("*.jsonl"))
+
+    def test_nested_tail_forwards_borrowed_logger_and_does_not_close_it(
+        self, registered_plan, monkeypatch
+    ) -> None:
+        """A borrowed parent logger is write-only: the loop sees it, finally does not."""
+        from plan_tool.cli import build_parser
+        from plan_tool.cli.completeness_cmd import cmd_completeness
+        from plan_tool.cli import completeness_phases
+
+        seen: dict[str, object] = {}
+
+        class _ParentLog:
+            slug = "demo"
+            run_id = "parent"
+
+            def run_end(self, **kwargs):
+                seen["run_end"] = kwargs
+
+        def _loop(*_args, **kwargs):
+            seen["run_logger"] = kwargs.get("run_logger")
+            raise KeyboardInterrupt
+
+        _init_git_repo(registered_plan.root)
+        monkeypatch.setattr(
+            completeness_phases, "_run_iterate_convergence_loop", _loop,
+        )
+        parent = _ParentLog()
+        args = build_parser().parse_args(
+            registered_plan.argv(
+                "completeness-audit", "demo", "--iterate", "--yes", "--no-reuse-audit"
+            )
+        )
+        args._suppress_run_log = True
+        args._parent_run_logger = parent
+        with pytest.raises(KeyboardInterrupt):
+            cmd_completeness(args)
+        assert seen["run_logger"] is parent
+        assert "run_end" not in seen

@@ -3201,6 +3201,32 @@ class TestDetailTailAuditFollowUp:
         assert "warning: auto-completeness pass failed" in err
         assert "transient audit failure" in err
 
+    def test_completeness_tail_copies_parent_logger_and_leaves_purity_off(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The nested tail forwards the parent writer and does not request purity."""
+        import argparse
+
+        import plan_tool.cli.app as app
+        import plan_tool.cli.authoring as authoring
+
+        captured: dict[str, object] = {}
+
+        def fake(args):
+            captured["logger"] = getattr(args, "_parent_run_logger", None)
+            captured["purity"] = getattr(args, "purity", None)
+            captured["suppress"] = getattr(args, "_suppress_run_log", None)
+            return 0
+
+        monkeypatch.setattr(app, "cmd_completeness", fake)
+        parent = object()
+        args = argparse.Namespace(purity=True, iterate=False, commit=False)
+        args._parent_run_logger = parent
+        authoring._run_completeness_tail(args, what="detail")
+        assert captured["logger"] is parent
+        assert captured["purity"] is False
+        assert captured["suppress"] is True
+
     @pytest.mark.parametrize(
         "result",
         [

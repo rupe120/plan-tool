@@ -1220,6 +1220,15 @@ def cmd_completeness(args: argparse.Namespace) -> int:
                 "include_info": bool(getattr(args, "include_info", False)),
             },
         )
+    _suppress_run_log = getattr(args, "_suppress_run_log", False)
+    borrowed_logger = (
+        getattr(args, "_parent_run_logger", None)
+        if _suppress_run_log
+        else None
+    )
+    effective_run_logger = (
+        _iter_run_logger if _iter_run_logger is not None else borrowed_logger
+    )
     # One ``finally`` over the loop *and* the finalize tail: finalize runs the
     # per-step purity pass (claude), so closing the log after the loop alone
     # reported ``run_end``/torn-down in-flight.json on a run still spending
@@ -1244,7 +1253,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
                 reused_audit_recs=reused_audit_recs,
                 reused_audit_advisory=reused_audit_advisory,
                 reused_audit_coverage=reused_audit_coverage,
-                run_logger=_iter_run_logger,
+                run_logger=effective_run_logger,
                 code_drifted=code_drifted,
                 stop_request=stop_request,
             )
@@ -1278,7 +1287,7 @@ def cmd_completeness(args: argparse.Namespace) -> int:
             code_drifted=code_drifted,
             audit_passes=_audit_passes,
             audit_dry_rounds=_audit_dry,
-            run_logger=_iter_run_logger,
+            run_logger=effective_run_logger,
             bundle_status=bundle_status,
             audit_stage=audit_stage,
             audit_input_snapshot=audit_input_snapshot,
