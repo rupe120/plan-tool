@@ -734,7 +734,7 @@ class TestUnsinkedCallWarning:
         )
         shell.claude_invoke("hello")
         err = capsys.readouterr().err
-        assert "claude call at test_shell.py:" in err
+        assert "backend call at test_shell.py:" in err
         assert "rate_limit_loop.py" not in err
 
 
@@ -2550,7 +2550,7 @@ class TestShellStyleOutput:
         err = capsys.readouterr().err
         assert err == (
             "warning: run-log sink raised ValueError: boom; "
-            "claude call result is unaffected\n"
+            "backend call result is unaffected\n"
         )
 
     def test_missing_exe_warn_color_prefix_only(

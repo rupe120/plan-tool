@@ -11,7 +11,7 @@ verbs are strictly read-only. None changes step *run-state*.
   apply-walk edits the plan/detail to match code. Aliases: ``reconcile``,
   ``review``.
 - ``reconcile-plan-walk`` walks and applies a saved reconcile's findings
-  interactively — no fresh audit (applying a finding may spend claude).
+  interactively — no fresh audit (applying a finding may spend a backend call).
   Kind-agnostic despite the name. Aliases: ``reconcile-walk``,
   ``review-walk``.
 - ``verify-all`` audits every done step read-only: ``--mode <m>`` sweeps a
@@ -515,7 +515,7 @@ def _render_refresh(outcome, plan_name: str) -> int:
     if not outcome.drifted:
         print(
             f"✓ '{outcome.plan_slug}' is still grounded against the current "
-            f"code — nothing to refresh (no Claude call)."
+            f"code — nothing to refresh (no backend call)."
         )
         return 0
 
@@ -1556,13 +1556,13 @@ def register(subparsers) -> dict[str, Handler]:
         help=(
             "re-ground the plan against the current code instead of running "
             "a full audit. Gates the plan's grounding fingerprint against the "
-            "code with NO claude call; on no drift exits fast (nothing to "
+            "code with NO backend call; on no drift exits fast (nothing to "
             "do). On drift, runs a reconcile scoped to exactly the changed "
             "files and saves the findings for 'reconcile-plan-walk'; it "
             "re-stamps the grounding sidecar ONLY when that reconcile is clean "
             "(pending findings leave the drift gate open until you apply them, "
             "so a re-run never masks the staleness). Contrast a plain audit (always "
-            "spends claude) and 'create --reprocess' (fills placeholder text, "
+            "spends a backend call) and 'create --reprocess' (fills placeholder text, "
             "no code involvement)."
         ),
     )
@@ -1706,11 +1706,11 @@ def register(subparsers) -> dict[str, Handler]:
         dest="lessons",
         help=(
             "capture lessons learned (default: off). When on, after "
-            "the review produces recommendations, a second claude call "
+            "the review produces recommendations, a second backend call "
             "distills new general lessons into "
             "~/.plan-tool/lessons/general.md and project-specific "
             "lessons into <repo_root>/.plan-tool/lessons/project.md. "
-            "Off by default because it costs an extra claude call; "
+            "Off by default because it costs an extra backend call; "
             "pass --lessons to opt in. --no-lessons is the explicit "
             "form of the default."
         ),
@@ -1800,7 +1800,7 @@ def register(subparsers) -> dict[str, Handler]:
         action="store_true",
         help=(
             "with --rollup, check every acceptance-criteria bullet from "
-            "each step's detail file individually (one extra claude call "
+            "each step's detail file individually (one extra backend call "
             "per bullet; opt-in due to cost)"
         ),
     )
@@ -1830,7 +1830,7 @@ def register(subparsers) -> dict[str, Handler]:
         help=(
             "walk and apply the findings from a saved reconcile (any kind: "
             "reconcile-plan / reconcile-code / detail --reconcile), no fresh "
-            "audit (applying a finding may spend claude); loads the newest "
+            "audit (applying a finding may spend a backend call); loads the newest "
             "eligible final save for <name> by default"
         ),
         parents=[yes_parent],

@@ -6322,6 +6322,29 @@ working straight down the tiers.
 - **Origin:** annotate-model-failure-receipts `/code-review` passes 1 and 2, 2026-12-18. The annotate plan specified best-effort `write-failed`, so the length cap stayed out of that slice.
 - **Status:** not started.
 
+**#562 — Docs and user-visible messages say "claude" where they mean whichever backend runs, so codex and cursor operators read wrong text**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `experienced`
+  · Principle `none` — wording accuracy across the three supported backends
+- **What:** help text, runtime messages and live docs use "claude" as the generic word for "the model backend" ("claude call", "spends claude", "claude returned an unparseable response", "do not invoke claude"). `claude`, `codex`, `cursor` and `agy` are all supported, so the text is wrong whenever another backend is active. The generic terms "backend call" (136 uses) and "model call" (104) already exist. The spend phrases in help text and runtime messages are corrected in the wording follow-up to the drift-flag help PR; this entry covers the rest.
+- **Evidence:** 2026-12-21 count of live docs and code, excluding plans, `docs/history`, `docs/evidence` and handoffs: about 380 `claude call` / `Claude call`, 54 `no claude`, 58 `claude's`, 16 `extra claude`. An `ast` scan of non-docstring string literals under `plan_tool/` found 140 mentioning "claude", about 100 of them outside the backend-specific modules (`backend.py`, `model_specs.py`, `cli/skill_cmd.py`, `cli/app.py`). Examples that misdescribe a non-claude backend: `claude returned an unparseable response` (`create.py`, `detail.py`), `re-invoke claude` and `do not invoke claude` in flag help (`cli/authoring.py`, `cli/run_cmd.py`, `cli/review_cmd.py`), `claude exited N` (`auto_reconcile.py`).
+- **Effort:** medium: mechanical, but every site needs a per-site call between "generic" and "names the claude backend", and the doc volume is about 200 sites.
+- **Risks / fallout:** tests and the golden help snapshot pin message text, so they change with the strings. A wrong generic replacement at a claude-specific site (`claude -p` argv, claude CLI error classification) would misstate that backend.
+- **Dependencies:** the spend-phrase wording follow-up on the drift-flag help PR lands first, so this entry starts from the settled term "backend call".
+- **Outcome:** no live doc, help string or runtime message uses "claude" to mean "the active backend"; the word remains only where it names the claude backend or an identifier.
+- **In scope:** `plan_tool/**/*.py` string literals and the generated `docs/cli/` pages; live docs (`README.md`, `RUNBOOK.md`, `DATA_CONTRACT.md`, `docs/`, the three `integrations/*/SKILL.md` routers); comments and docstrings only in files the change already touches.
+- **Out of scope / Non-goals:** renaming `claude_call_start` / `claude_call_end` / `claude_call` / `claude_call_progress` / `claude_call_stall_suspected` / `claude_call_count` (stored event names, phases and fields in run logs and consumers); `claude -p` argv and the claude backend's own behavior; dated records (plans, seeds, `docs/history`, `docs/evidence`); `.plan-tool/lessons/project.md` (tool-managed with a citations sidecar); the `shell_claude_invoker` seam names; a backend display-name API (file separately if a message must name the active backend).
+- **Allowed behavior changes:** message and help text only, plus the regenerated `docs/cli/` pages and golden help snapshot. No rc, flag or output-shape change.
+- **Allowed reorganization:** none.
+- **Verification:** re-run the `ast` string scan and a vocabulary grep (`claude call`, `no claude`, `spend claude`, `claude's`) and review each residual hit as backend-specific, identifier or dated. Deliberately **not** a test that fails on the word "claude": at this false-positive rate it measures vocabulary, not the property (CLAUDE.md § "Validating a semantic property you cannot observe").
+- **Stop / defer:** if a message needs the active backend's actual name, file a display-name entry and keep the generic word here.
+- **Approach:** `direct`, one bounded commit per document family or module group.
+- **Quality:** none — wording accuracy.
+- **Origin:** 2026-12-21, owner request during the receipt-logging docs audit: "we should make the docs more generic than saying 'claude tokens' since we fully support both Codex and Cursor". The narrow phrase fix shipped first; this is the deeper cleanup.
+- **Status:** not started.
+
 ### E. Cosmetic / churn
 
 **#393 — `ROADMAP_FORMAT.md` calls a field "discharges" where the schema keyword is `constraint_ids`**
