@@ -89,6 +89,7 @@ steps:
   - 2
   depends_on_notes:
     2: tests pin the logging and receipt behavior the docs and backlog entries describe
+  detail: docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/03-update-producer-docs-data-contract-md.md
   description: 'Update producer docs: in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`,
     and `RUNBOOK.md`, name logged standalone `reconcile-plan-walk` follow-on `detail-reconcile`
     as covered by the shipped step-scoped receipt when a complete logger is attached;
