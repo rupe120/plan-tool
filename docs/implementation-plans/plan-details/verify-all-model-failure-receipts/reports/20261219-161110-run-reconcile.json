@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "plan_slug": "verify-all-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-verify-all-model-failure-receipts.md",
+  "created_at": "2026-12-19T16:11:10Z",
+  "kind": "run-reconcile",
+  "step_id": 3,
+  "plan_fingerprint": "64ed1a8f58c0467f3b473e33596906c7a960def2cb4be652f28c1ac2cec9e2d8",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "f84b6270e1e03a84f8e6efb2ae4b790903fc3a4fe428e8a1cbe3725c7c236b6a",
+    "DATA_CONTRACT.md": "9da228c8d5f955954e3359789726e480581f497dda887b283f1ddd6b01053de7",
+    "RUNBOOK.md": "f0c99253ca906bc90a399c79665e0498cde2cc379f0e1946c1bed125ccffc307",
+    "changelog.d/verify-all-model-failure-receipts.md": "8d7acdd68a50cf76d7b7c98bb85024b4498d5b986c7be4dffda578f234034129",
+    "docs/OPERATIONS.md": "c6a9cab01391ae3441a0902803114ac68ba3fc95bc9e3ee34753f3248d2670ae",
+    "plan_tool/cli/review_cmd.py": "34d2f90c8ecdb90a52ce108a9f8e3affa0249cbaef1d2fc9b51edc361f6d3f32",
+    "plan_tool/launcher.py": "26eab7c9365b6188e1f646ec696c90b79ee8f00b8dbacd226a3e6e44db28a86d",
+    "tests/cli/test_review_cmds.py": "485a5d81fb1c370381bd978225b971136b260ea56889f567e77137bbf1ef32dd",
+    "tests/test_launcher.py": "15affa8a2bd44a6245dd7b50f0a4548605c81064309ccffb749fb8c66638d190"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 3 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 3 of 3 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}

@@ -26492,3 +26492,66 @@ def test_direct_split_assessment_rejects_anything_beyond_one_wrapper(raw):
     )
     assert assessment is None
     assert error.startswith("response body was not valid JSON")
+
+
+_FENCED_REJECTED_REPLY = 'Here is the object:\n```json\n{"a": 1}\n```'
+
+
+def _assert_rejected_reply_stays_inside_its_fence(prompt: str, reply: str) -> None:
+    from plan_tool.renderer import quote_rejected_reply
+
+    quoted = quote_rejected_reply(reply)
+    assert quoted in prompt
+    assert quoted.startswith("````\n")
+    inner = quoted.split("\n", 1)[1].rsplit("\n", 1)[0]
+    assert inner == reply.strip()
+    assert "```json" in inner
+
+
+def test_synthesis_retry_quotes_a_fenced_reply_inside_a_longer_fence() -> None:
+    prompt = create_module._render_synthesis_prompt(
+        "seed",
+        repair_error="not json",
+        prior_response=_FENCED_REJECTED_REPLY,
+    )
+    _assert_rejected_reply_stays_inside_its_fence(prompt, _FENCED_REJECTED_REPLY)
+
+
+def test_distill_retry_quotes_a_fenced_reply_inside_a_longer_fence() -> None:
+    prompt = create_module._render_distill_prompt(
+        "seed",
+        repair_error="not json",
+        prior_response=_FENCED_REJECTED_REPLY,
+    )
+    _assert_rejected_reply_stays_inside_its_fence(prompt, _FENCED_REJECTED_REPLY)
+
+
+def test_split_assessment_retry_quotes_a_fenced_reply_inside_a_longer_fence() -> None:
+    prompt = create_module._render_direct_split_assessment_prompt(
+        "seed",
+        repair_error="not json",
+        prior_response=_FENCED_REJECTED_REPLY,
+    )
+    _assert_rejected_reply_stays_inside_its_fence(prompt, _FENCED_REJECTED_REPLY)
+
+
+def test_references_retry_quotes_a_fenced_reply_inside_a_longer_fence() -> None:
+    prompt = create_module._render_references_repair_prompt(
+        "BASE", _FENCED_REJECTED_REPLY
+    )
+    _assert_rejected_reply_stays_inside_its_fence(prompt, _FENCED_REJECTED_REPLY)
+
+
+def test_steps_retry_quotes_a_fenced_reply_inside_a_longer_fence() -> None:
+    prompts: list[str] = []
+
+    def invoker(prompt: str) -> str:
+        prompts.append(prompt)
+        return _FENCED_REJECTED_REPLY if len(prompts) == 1 else _ONE_STEP_JSON
+
+    steps = propose_steps_from_claude("build a thing", invoker)
+    assert steps is not None
+    assert len(prompts) == 2
+    _assert_rejected_reply_stays_inside_its_fence(
+        prompts[1], _FENCED_REJECTED_REPLY
+    )

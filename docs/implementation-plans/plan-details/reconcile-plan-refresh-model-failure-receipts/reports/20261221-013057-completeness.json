@@ -1,0 +1,171 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-plan-refresh-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-reconcile-plan-refresh-model-failure-receipts.md",
+  "created_at": "2026-12-21T01:30:57Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "097170ba3c814cad38060cf304df0865470d549a91243dbfb356d77376b3e72e",
+  "code_fingerprint": {
+    "BACKLOG.md": "8530630e7f482bb1a5cb66f6828882a33bcc6b7dd5abb0b2cf9d790e4f572ba3",
+    "BUG_BACKLOG.md": "c9431725c7f35a2ca66e5c276df56a51ec0de4433e30fe5f1d942048f931f14b",
+    "DATA_CONTRACT.md": "792371930b49c53cde7e859bc6c58ac8506d97d9274d758f5e4d5d911a8bb8c2",
+    "RUNBOOK.md": "3776031b106fbd5f0b193103074a02ce0be5c777700a0f1a230eb181ebc237b5",
+    "docs/OPERATIONS.md": "0c5145dd55e74b145d079e1bee29e4fbaf4aa729bf13028fb0879fb054d86431",
+    "plan_tool/cli/review_cmd.py": "34d2f90c8ecdb90a52ce108a9f8e3affa0249cbaef1d2fc9b51edc361f6d3f32",
+    "plan_tool/refresh.py": "49576495452597fce8e94414476b7942f9151ce6353bd586e044c9655fa195a9",
+    "tests/cli/test_review_cmds.py": "2c51d0e951ffef60d8c7a3d15d482d2e253c24f2d55afb3836434ac63f8f4143",
+    "tests/test_refresh.py": "9f65b3ee8c9e6c2428c91e2c242605dcb4e6f0e832b4e8763954a3a474712358"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/01-optional-keyword-only-run-logger-opener.md": "dc63fccd72ab1732a3f94d9493a71d749f88ef2774b5ba5f1916fd1a14f95ad9",
+    "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md": "2bf9f1879de5a2176c98df7fc24c55885d030cc077d271c6590fb83e6473593e",
+    "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/03-integration-coverage-tests-cli-test.md": "03c185d293a37add54272dbfe556cae2a197d26128fedaaa1267f190286c42fb",
+    "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/04-update-producer-documentation-so.md": "a5f6ee9065dca417d60ef0380a61bc779f4757f9aafea1b3b3b7c83f037e8aba",
+    "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md": "4e25589d9d3b7ef4073d2357068cb123f07b69e6a4be87a206fe6753bb9aa5d9"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Plan Refresh Model Failure Receipts\n\n`reconcile-plan-refresh-model-failure-receipts` \u00b7 generated 2026-12-21T01:30:57Z \u00b7 mode: audit-only \u00b7 round 3\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `daf0dbc4f431270acc7d5172cc0806f4b0ebb57a45d7b043b349239fef9bc23a`\n- **Detail bundle digest:** `d61ab1213fe2e18897a88062d014787a69d3df3fbdb28fb195d45b8b80d6e7a6`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 5 (+0 vs. first audit)\n- **Detail-bundle size:** 79742 bytes (+79742 vs. first audit)\n- **Keystone fan-out:** 0.25\n- **Satellite ratio:** 0.20\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- HIGH `[invoker-raised-exit-code]` [confidence: limited]: Step 3 treats every logged `--refresh` failure as exit `0`, but Architecture commits that an `invoker-raised` rejection is recorded and then re-raised, and `run_auto_reconcile_on_drift` only catches `LauncherError`, not a bare invoker exception from `run_step(..., mode=\"detail-reconcile\")`. On that path `refresh_plan` and `cmd_review` do not swallow the exception, so today a raising invoker still fails the command with a non-zero exit (the semantic audit CLI already expects `rc == 1` in `TestReconcilePlanCmdRunLogReceipts::test_semantic_invoker_raised_emits_receipt_without_exception_text_in_jsonl`). Sites: Architecture \u201cCaptured outcomes stay the shipped `detail-reconcile` contract\u201d (`A raise is invoker-raised` and is re-raised after the receipt), step 3 frontmatter description (\u201ccommand exit code stays `0`\u201d), step 3 detail `03-integration-coverage-tests-cli-test.md` (\u201cAssertions every failure case must share\u201d / `rc == 0`), versus `plan_tool/auto_reconcile.py`\u2019s per-step `try`/`except LauncherError` only.\n  - Fix: Split exit-code expectations by rejection shape: keep `rc == 0` for `invoke` and `malformed-findings` (returned outcomes), and require `invoker-raised` to still exit non-zero after one receipt, matching semantic CLI precedent and unchanged `--refresh` behavior.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-31ba3b96]` [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-c7953e03]` [confidence: limited]: The plan's `## Acceptance criteria` names `claude_call`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9088d771]` [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-bae4405c]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-6ec93e9e]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_disposition`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- Close the blocking `data-contract` finding (medium) directly \u2014 Stale Input contract reference `refresh.py`\n- Close the blocking `data-contract` finding (medium) directly \u2014 Stale Input contract reference `tests/cli/test_review_cmds.py:TestReconcilePlanRefreshCmdRunLogReceipts`\n- `plan-tool completeness-audit reconcile-plan-refresh-model-failure-receipts --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Plan Refresh Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `daf0dbc4f431270acc7d5172cc0806f4b0ebb57a45d7b043b349239fef9bc23a`\n- **Detail bundle digest:** `d61ab1213fe2e18897a88062d014787a69d3df3fbdb28fb195d45b8b80d6e7a6`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Data contract\n\n_Persisted data shapes in code and `DATA_CONTRACT.md` have drifted. Update the named contract section before treating the plan as complete._\n\n- MEDIUM `[data-contract-input-refresh-py]` [confidence: limited]: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md:## Input cites `refresh.py`, but code anchor path `refresh.py` does not exist.\n- MEDIUM `[data-contract-input-tests-cli-test-review-cmds-py:testreconcileplanrefreshcmdrunlogreceipts]` [confidence: limited]: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md:## Input cites `tests/cli/test_review_cmds.py:TestReconcilePlanRefreshCmdRunLogReceipts`, but code anchor `tests/cli/test_review_cmds.py:TestReconcilePlanRefreshCmdRunLogReceipts` does not resolve in HEAD.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `claude_call`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_disposition`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- The convergence loop in the re-audit below auto-applies the deterministic finding(s) above.\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit reconcile-plan-refresh-model-failure-receipts --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-81b59c7f",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 3 treats every logged `--refresh` failure as exit `0`, but Architecture commits that an `invoker-raised` rejection ",
+      "body": "Step 3 treats every logged `--refresh` failure as exit `0`, but Architecture commits that an `invoker-raised` rejection is recorded and then re-raised, and `run_auto_reconcile_on_drift` only catches `LauncherError`, not a bare invoker exception from `run_step(..., mode=\"detail-reconcile\")`. On that path `refresh_plan` and `cmd_review` do not swallow the exception, so today a raising invoker still fails the command with a non-zero exit (the semantic audit CLI already expects `rc == 1` in `TestReconcilePlanCmdRunLogReceipts::test_semantic_invoker_raised_emits_receipt_without_exception_text_in_jsonl`). Sites: Architecture \u201cCaptured outcomes stay the shipped `detail-reconcile` contract\u201d (`A raise is invoker-raised` and is re-raised after the receipt), step 3 frontmatter description (\u201ccommand exit code stays `0`\u201d), step 3 detail `03-integration-coverage-tests-cli-test.md` (\u201cAssertions every failure case must share\u201d / `rc == 0`), versus `plan_tool/auto_reconcile.py`\u2019s per-step `try`/`except LauncherError` only.",
+      "suggested_action": "Split exit-code expectations by rejection shape: keep `rc == 0` for `invoke` and `malformed-findings` (returned outcomes), and require `invoker-raised` to still exit non-zero after one receipt, matching semantic CLI precedent and unchanged `--refresh` behavior.",
+      "impact": "high",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "invoker-raised-exit-code",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step2-data-contract-5acfeb7c",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 2,
+      "title": "Stale Input contract reference `refresh.py`",
+      "body": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md:## Input cites `refresh.py`, but code anchor path `refresh.py` does not exist.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-refresh-py",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step5-data-contract-d5c8bbc0",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 5,
+      "title": "Stale Input contract reference `tests/cli/test_review_cmds.py:TestReconcilePlanRefreshCmdRunLogReceipts`",
+      "body": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md:## Input cites `tests/cli/test_review_cmds.py:TestReconcilePlanRefreshCmdRunLogReceipts`, but code anchor `tests/cli/test_review_cmds.py:TestReconcilePlanRefreshCmdRunLogReceipts` does not resolve in HEAD.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-tests-cli-test-review-cmds-py:testreconcileplanrefreshcmdrunlogreceipts",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 2,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 2,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "daf0dbc4f431270acc7d5172cc0806f4b0ebb57a45d7b043b349239fef9bc23a",
+      "detail_bundle_digest": "d61ab1213fe2e18897a88062d014787a69d3df3fbdb28fb195d45b8b80d6e7a6",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/01-optional-keyword-only-run-logger-opener.md",
+          "state": "present",
+          "digest": "dc63fccd72ab1732a3f94d9493a71d749f88ef2774b5ba5f1916fd1a14f95ad9"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md",
+          "state": "present",
+          "digest": "2bf9f1879de5a2176c98df7fc24c55885d030cc077d271c6590fb83e6473593e"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/03-integration-coverage-tests-cli-test.md",
+          "state": "present",
+          "digest": "03c185d293a37add54272dbfe556cae2a197d26128fedaaa1267f190286c42fb"
+        },
+        {
+          "step_id": 4,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/04-update-producer-documentation-so.md",
+          "state": "present",
+          "digest": "a5f6ee9065dca417d60ef0380a61bc779f4757f9aafea1b3b3b7c83f037e8aba"
+        },
+        {
+          "step_id": 5,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md",
+          "state": "present",
+          "digest": "4e25589d9d3b7ef4073d2357068cb123f07b69e6a4be87a206fe6753bb9aa5d9"
+        }
+      ],
+      "source_seed_digest": "e786964a02e47888ca2c1da0965ba83633f494fc4d520201e4907835ecf7facf",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 5,
+    "detail_bundle_bytes": 79742,
+    "keystone_fan_out": 0.25,
+    "satellite_ratio": 0.2,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}

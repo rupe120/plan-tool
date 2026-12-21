@@ -44,7 +44,7 @@ authored-artifact version work were renumbered: former roadmap #362 → #383
 
 | ID | Delivery record or current contract |
 | --- | --- |
-| #164 | The side-by-side Jira-grade detail route shipped 2026-07-30, stopped new authoring 2026-08-24, and is selected for full retirement by live #308. |
+| #164 | The side-by-side Jira-grade detail route shipped 2026-07-30, stopped new authoring 2026-08-24, and was fully retired by #308 (shipped 2026-11-03). |
 | #181, #182 | [Risk-profile declaration](../implementation-plans/archive/2-risk-profile-1.md) and [advisory detail context](../implementation-plans/archive/2-risk-profile-2.md). #314 was a separate evidence-gated follow-up and is since discarded. |
 | #247 | The read-only saved-audit ledger in `plan_tool/review_persistence.py` and `plan_tool/completeness_report.py`; #303, the separate comparison proposal, is closed with no action (see § "Closed decisions"). |
 | #293 | [Jira developer handoff plan](../implementation-plans/archive/2-jira-developer-handoff-companion.md); the current paired export contract is `JIRA_FORMAT.md`. |
@@ -78,8 +78,8 @@ preflight without a new source-evidence failure.
 ### #205 — Jira-grade renumber migration withdrawn
 
 Withdrawn 2026-09-02. The user selected full Jira-grade artifact and reader
-retirement in #308. A renumber migration for that lane has no live consumer;
-do not revive it as a compatibility path.
+retirement in #308, which shipped 2026-11-03. A renumber migration for that
+lane has no live consumer; do not revive it as a compatibility path.
 
 ### #293 — The former opt-in Jira handoff is superseded
 

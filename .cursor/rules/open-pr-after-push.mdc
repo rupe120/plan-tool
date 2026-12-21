@@ -1,0 +1,14 @@
+---
+description: After pushing a feature branch, open the pull request
+alwaysApply: true
+---
+
+# Open the pull request after a push
+
+When a change is committed and pushed on a feature branch, open the pull
+request in the same turn. Do not stop at the create-PR link.
+
+- Bitbucket (`bitbucket.org`): `bkt pr create`
+- GitHub: `gh pr create`
+- Target `main` unless the user names another base
+- Do not merge, approve, or decline unless the user asks for that action

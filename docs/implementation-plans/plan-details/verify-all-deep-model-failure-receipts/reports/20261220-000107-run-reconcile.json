@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "plan_slug": "verify-all-deep-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-verify-all-deep-model-failure-receipts.md",
+  "created_at": "2026-12-20T00:01:07Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "f6bacdd4c11a03a25b49443185ca4d00a632783e2ca78914ab03d7a7b093428f",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "ac34653dd158d34f314146dd81dccd3decdd00ec637a01a201dbafecd00746ee",
+    "DATA_CONTRACT.md": "792371930b49c53cde7e859bc6c58ac8506d97d9274d758f5e4d5d911a8bb8c2",
+    "RUNBOOK.md": "3776031b106fbd5f0b193103074a02ce0be5c777700a0f1a230eb181ebc237b5",
+    "changelog.d/verify-all-deep-model-failure-receipts.md": "f7578e23bd3484ac1b1c29ff70838aca5a4ddd6f83bc72c990c27d6def9cb262",
+    "docs/OPERATIONS.md": "0c5145dd55e74b145d079e1bee29e4fbaf4aa729bf13028fb0879fb054d86431",
+    "plan_tool/launcher.py": "3c6616e6ca7d2cd204dc21e80af06427eb88ed2953243edc039a8a26ad8f29ba",
+    "tests/cli/test_review_cmds.py": "2c51d0e951ffef60d8c7a3d15d482d2e253c24f2d55afb3836434ac63f8f4143",
+    "tests/test_launcher.py": "5fdbb1d06fc59a4e49e08428050e9ac01539ae7ca9341fc280e940b5d74216d8"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 3 of 4 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}

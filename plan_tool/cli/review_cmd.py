@@ -599,8 +599,10 @@ def _run_logged_audit(
     ``preflight`` retains no-spend validation ahead of the log, but may call
     the supplied opener when it reaches a blocking interaction. ``--dry-run``
     renders prompts and spends nothing, so it opens no log and the body runs
-    with ``None`` — the log exists iff the verb may spend Claude, matching
-    ``--refresh`` and ``convergence``.
+    with ``None`` — the log exists iff this audit path may spend Claude,
+    matching ``convergence``. ``--refresh`` is a separate early return: it
+    still reconciles on drift under ``--dry-run`` and opens a log only when
+    that spend path fires.
     """
     if getattr(args, "dry_run", False):
         if preflight is not None:
@@ -682,10 +684,46 @@ def cmd_review(args: argparse.Namespace) -> int:
     # --refresh short-circuits the audit: drift-gate the plan's grounding
     # against the code (no claude call) and reconcile only the changed files.
     # Branch before the reuse prompt / review_plan_full so neither runs.
-    # Ahead of the run log too: a no-Claude path opens no log, matching
-    # ``convergence``'s no-spend/no-log contract.
+    # Run log opens lazily via ``run_logger_opener`` only when drift reconcile
+    # will spend Claude — not on no-drift / zero-spend tails (see ``refresh_plan``).
     if getattr(args, "refresh", False):
-        return _render_refresh(refresh_plan(path, ctx.repo_root), args.name)
+        run_logger: Optional[RunLogWriter] = None
+
+        def _open_run_log() -> RunLogWriter:
+            nonlocal run_logger
+            if run_logger is None:
+                run_logger = RunLogWriter.start(
+                    repo_root=ctx.repo_root,
+                    slug=args.name,
+                    command="reconcile-plan",
+                    argv=list(sys.argv[1:]),
+                    plan_path=path,
+                    flags={
+                        "refresh": True,
+                        "dry_run": bool(getattr(args, "dry_run", False)),
+                    },
+                )
+            return run_logger
+
+        rc = 1
+        err_msg: Optional[str] = None
+        try:
+            outcome = refresh_plan(
+                path, ctx.repo_root, run_logger_opener=_open_run_log
+            )
+            rc = _render_refresh(outcome, args.name)
+            return rc
+        except KeyboardInterrupt:
+            rc = 130
+            err_msg = "interrupted"
+            raise SystemExit(130)
+        finally:
+            if run_logger is not None:
+                run_logger.run_end(
+                    outcome=("success" if rc == 0 else "error"),
+                    rc=rc,
+                    error=err_msg,
+                )
 
     reuse_path: Path | None = None
 
@@ -808,6 +846,7 @@ def _cmd_review_body(
                 allow_missing_parent=args.allow_missing_parent,
                 extract_lessons=getattr(args, "lessons", False),
                 walk_will_run=_tty_review_walk_allowed(args),
+                run_logger=run_logger,
             )
     except ReviewError as exc:
         error(str(exc))
@@ -1137,6 +1176,8 @@ def _cmd_review_all_body(
                 mode=args.mode,
                 max_steps=args.max_steps,
                 dry_run=args.dry_run,
+                run_logger=run_logger,
+                receipt_phase="review_sweep",
             )
     except LauncherError as exc:
         error(str(exc))
@@ -1265,6 +1306,8 @@ def _cmd_verify_body(
                 max_steps=args.max_steps,
                 dry_run=args.dry_run,
                 deep=args.deep,
+                run_logger=run_logger,
+                receipt_phase="verify_rollup",
             )
     except LauncherError as exc:
         error(str(exc))

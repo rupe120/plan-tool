@@ -13,13 +13,15 @@ from __future__ import annotations
 import contextvars
 import hashlib
 import logging
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
 import time
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -540,14 +542,14 @@ def _select_rate_limit_backend(name: str) -> bool:
         scoped_selection = scoped_select_active_backend(
             name,
             repo_root=repo_root,
-            fallback_factory=model_specs.synthesize_model_family_backend,
-            known_override_names=model_specs.model_family_backend_names(),
+            fallback_factory=model_specs.synthesize_fallback_backend,
+            known_override_names=model_specs.known_backend_override_names(),
         )
         selection = scoped_selection.__enter__()
     except (BackendConfigError, ValueError) as exc:
         _notify_or_print(str(exc), kind="info")
         return False
-    known_names = set(registered_names()) | model_specs.model_family_backend_names()
+    known_names = set(registered_names()) | model_specs.known_backend_override_names()
     for key in getattr(selection, "unknown_override_names", ()):
         _notify_or_print(
             unknown_backend_override_warning(key, known_names), kind="info"
@@ -925,6 +927,74 @@ def _files_unchanged_since(
 _VALIDATION_RE = re.compile(r"^##\s*Validation\b", re.MULTILINE)
 
 
+def _timeout_stream_text(value: str | bytes | None) -> str:
+    """Normalize one ``TimeoutExpired`` stream; ``text=True`` still yields bytes."""
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    return value
+
+
+_TEST_GATE_DRAIN_S = 2
+
+
+def _kill_test_gate_group(proc: subprocess.Popen) -> None:
+    """Kill the gate shell and every child it started."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        # Darwin returns EPERM for a zombie-only group; the leader is
+        # already dead, so killing it is enough to reap.
+        proc.kill()
+
+
+def _drain_killed_test_gate(
+    proc: subprocess.Popen,
+) -> tuple[str | bytes | None, str | bytes | None]:
+    """Collect output after a group kill without waiting on an escaped writer."""
+    try:
+        return proc.communicate(timeout=_TEST_GATE_DRAIN_S)
+    except subprocess.TimeoutExpired as exc:
+        for stream in (proc.stdout, proc.stderr):
+            if stream is not None:
+                stream.close()
+        try:
+            proc.wait(timeout=1)
+        except Exception:
+            pass
+        return exc.stdout, exc.stderr
+
+
+@contextmanager
+def _kill_gate_group_on_hangup(proc: subprocess.Popen):
+    """Forward SIGHUP/SIGTERM to the detached gate group while it runs."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    previous: dict[int, signal.Handlers] = {}
+
+    def _forward(signum: int, frame: object) -> None:
+        if proc.returncode is None:
+            _kill_test_gate_group(proc)
+        signal.signal(signum, previous[signum])
+        os.kill(os.getpid(), signum)
+
+    try:
+        for signum in (signal.SIGHUP, signal.SIGTERM):
+            handler = signal.getsignal(signum)
+            # An ignored hangup is inherited by the gate; leave it ignored.
+            if handler in (signal.SIG_IGN, None):
+                continue
+            previous[signum] = handler
+            signal.signal(signum, _forward)
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+
+
 def _run_test_gate(
     command: str,
     repo_root: Path,
@@ -939,28 +1009,42 @@ def _run_test_gate(
     on timeout (matching coreutils ``timeout``).
     """
     try:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             command,
             shell=True,
             cwd=str(repo_root),
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=timeout_s,
+            start_new_session=True,
         )
-    except subprocess.TimeoutExpired as exc:
-        raw = (exc.stdout or "") + (exc.stderr or "")
-        if isinstance(raw, bytes):
-            raw = raw.decode("utf-8", "replace")
-        clean = _ANSI_RE.sub("", raw)
-        return 124, f"timeout after {timeout_s}s: {clean[-400:].strip()}"
     except (FileNotFoundError, PermissionError, OSError) as exc:
         # A missing shell, missing test_command script, or any OS-level
         # spawn failure should fail the gate cleanly — not crash
         # ``run_step`` after the mutating claude call has already landed.
         return 127, f"test gate spawn failed: {type(exc).__name__}: {exc}"[:500]
-    combined = proc.stdout + proc.stderr
-    clean = _ANSI_RE.sub("", combined)
-    return proc.returncode, clean[-500:].strip()
+    with _kill_gate_group_on_hangup(proc):
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            _kill_test_gate_group(proc)
+            stdout, stderr = _drain_killed_test_gate(proc)
+            raw = _timeout_stream_text(stdout) + _timeout_stream_text(stderr)
+            clean = _ANSI_RE.sub("", raw)
+            return 124, f"timeout after {timeout_s}s: {clean[-400:].strip()}"
+        except BaseException:
+            # ``start_new_session`` detaches the gate from the terminal, so an
+            # interrupt must kill the group the way ``subprocess.run`` killed
+            # the child.
+            _kill_test_gate_group(proc)
+            try:
+                _drain_killed_test_gate(proc)
+            except Exception:
+                proc.wait()
+            raise
+        combined = (stdout or "") + (stderr or "")
+        clean = _ANSI_RE.sub("", combined)
+        return proc.returncode, clean[-500:].strip()
 
 
 def _has_validation_block(
@@ -1751,6 +1835,60 @@ def _record_reconcile_failure_receipt(
     )
 
 
+def _verify_all_failure_receipt_enabled(
+    run_logger: Optional["RunLogWriter"],
+    *,
+    receipt_phase: Optional[str],
+    dry_run: bool,
+) -> bool:
+    if dry_run or receipt_phase is None or run_logger is None:
+        return False
+    repo_root = getattr(run_logger, "repo_root", None)
+    slug = getattr(run_logger, "slug", None)
+    run_id = getattr(run_logger, "run_id", None)
+    return repo_root is not None and slug is not None and run_id is not None
+
+
+def _record_verify_all_failure_receipt(
+    run_logger: Optional["RunLogWriter"],
+    *,
+    receipt_phase: Optional[str],
+    step_id: int,
+    reason: str,
+    reply: str,
+    bullet_index: Optional[int] = None,
+) -> None:
+    """Best-effort receipt for a verify-all sweep step rejection."""
+    if receipt_phase is None or run_logger is None:
+        return
+    repo_root = getattr(run_logger, "repo_root", None)
+    slug = getattr(run_logger, "slug", None)
+    run_id = getattr(run_logger, "run_id", None)
+    if repo_root is None or slug is None or run_id is None:
+        return
+    identity = f"{run_id}-verify-all-step{step_id:02d}"
+    if bullet_index is not None:
+        identity = f"{identity}-bullet{bullet_index:02d}"
+    identity = f"{identity}-attempt1"
+    try:
+        sidecar = store_model_response_sidecar(
+            repo_root=Path(repo_root),
+            producer_slug=slug,
+            receipt_identity=identity,
+            raw_response=reply if len(reply) != 0 else None,
+        )
+        run_logger.model_failure_receipt(
+            phase=receipt_phase,
+            attempt=1,
+            reason=reason,
+            response_bytes=sidecar.response_bytes,
+            response_sha256=sidecar.digest,
+            sidecar_result=sidecar,
+        )
+    except OSError as exc:
+        print(f"warning: could not record model failure receipt: {exc}", file=sys.stderr)
+
+
 @spawn_cwd_from_repo_root
 def run_step(
     plan_path: Path,
@@ -2278,7 +2416,7 @@ def run_step(
             )
             wb_step.status_note = (
                 f"test gate failed (rc={tg_rc}); step not advanced. "
-                f"Tail: {tg_tail[:400]}"
+                f"Tail: {tg_tail[-400:]}"
             )
             write_plan(plan_path, wb_plan)
             print(
@@ -2328,7 +2466,7 @@ def run_step(
             )
             wb_step.status_note = (
                 f"gate failed (rc={g_rc}); step not advanced. "
-                f"Command: {cmd}\nTail: {g_tail[:400]}"
+                f"Command: {cmd}\nTail: {g_tail[-400:]}"
             )
             write_plan(plan_path, wb_plan)
             print(
@@ -3682,6 +3820,8 @@ def verify_plan(
     dry_run: bool = False,
     reporter: Optional[ProgressReporter] = None,
     deep: bool = False,
+    run_logger: Optional["RunLogWriter"] = None,
+    receipt_phase: Optional[str] = None,
 ) -> list[VerifyVerdict]:
     """Run the detail-reconcile prompt across every done step and aggregate verdicts.
 
@@ -3703,6 +3843,9 @@ def verify_plan(
       - mixed ``PASS`` + ``UNKNOWN`` → step ``warn`` (passed=True)
       - no parseable bullets → fall back to the reconcile verdict
         (no override)
+
+    ``run_logger`` and ``receipt_phase`` are optional; defaults mean no
+    model-failure receipt emission (used by the logged verify-all CLI path).
     """
     results = run_all_done_steps(
         plan_path,
@@ -3712,6 +3855,8 @@ def verify_plan(
         max_steps=max_steps,
         dry_run=dry_run,
         reporter=reporter,
+        run_logger=run_logger,
+        receipt_phase=receipt_phase,
     )
     verdicts: list[VerifyVerdict] = []
     for r in results:
@@ -3759,6 +3904,8 @@ def verify_plan(
                 repo_root=repo_root,
                 invoker=invoker,
                 reporter=reporter,
+                run_logger=run_logger,
+                receipt_phase=receipt_phase,
             )
             if deep_outcome is not None:
                 bullet_results, status, passed, line = deep_outcome
@@ -3785,6 +3932,8 @@ def _run_deep_for_step(
     repo_root: Path,
     invoker: Invoker,
     reporter: Optional[ProgressReporter],
+    run_logger: Optional["RunLogWriter"] = None,
+    receipt_phase: Optional[str] = None,
 ) -> Optional[tuple[tuple[BulletResult, ...], str, bool, str]]:
     """Run the deep-reconcile pass for one done step.
 
@@ -3827,6 +3976,9 @@ def _run_deep_for_step(
 
     results: list[BulletResult] = []
     total = len(bullets)
+    record_receipts = _verify_all_failure_receipt_enabled(
+        run_logger, receipt_phase=receipt_phase, dry_run=False,
+    )
     for idx, bullet in enumerate(bullets, start=1):
         prompt = render_prompt(
             plan,
@@ -3846,8 +3998,39 @@ def _run_deep_for_step(
             f"step {step_id} bullet {idx}/{total}: {bullet[:60]}",
         )
         start = time.monotonic()
-        exit_code, stdout = invoker(prompt)
+        try:
+            exit_code, stdout = invoker(prompt)
+        except Exception:
+            if record_receipts:
+                _record_verify_all_failure_receipt(
+                    run_logger,
+                    receipt_phase=receipt_phase,
+                    step_id=step_id,
+                    bullet_index=idx,
+                    reason=REASON_INVOKER_RAISED,
+                    reply="",
+                )
+            raise
         elapsed = time.monotonic() - start
+        if record_receipts:
+            if exit_code != 0:
+                _record_verify_all_failure_receipt(
+                    run_logger,
+                    receipt_phase=receipt_phase,
+                    step_id=step_id,
+                    bullet_index=idx,
+                    reason=REASON_INVOKE,
+                    reply=_invoker_stats(invoker).final_text or stdout,
+                )
+            elif parse_deep_verdict(stdout) is None:
+                _record_verify_all_failure_receipt(
+                    run_logger,
+                    receipt_phase=receipt_phase,
+                    step_id=step_id,
+                    bullet_index=idx,
+                    reason="parse",
+                    reply=_invoker_stats(invoker).final_text or stdout,
+                )
         if exit_code != 0:
             handle.fail(elapsed, f"{get_active_backend().name} exited with code {exit_code}")
             results.append(BulletResult(bullet=bullet, verdict="UNKNOWN"))
@@ -3888,6 +4071,8 @@ def run_all_done_steps(
     max_steps: Optional[int] = None,
     dry_run: bool = False,
     reporter: Optional[ProgressReporter] = None,
+    run_logger: Optional["RunLogWriter"] = None,
+    receipt_phase: Optional[str] = None,
 ) -> list[RunResult]:
     """Run a review mode against every done step in the plan, one subprocess each.
 
@@ -3899,6 +4084,9 @@ def run_all_done_steps(
     Progress: one ``[N/M] step X: <title> (mode=<mode>)`` line per claude
     call on stderr, with heartbeats during long calls and a closing
     ``done in Xs`` / ``FAILED in Xs`` per step. Dry-run emits no progress.
+
+    ``run_logger`` and ``receipt_phase`` are optional; defaults mean no
+    model-failure receipt emission (used by the logged verify-all CLI path).
     """
     if mode in MUTATING_MODES:
         raise LauncherError(
@@ -3930,8 +4118,39 @@ def run_all_done_steps(
                 idx, total, f"step {step.id}: {step.title} (mode={mode})"
             )
             start = time.monotonic()
-            exit_code, stdout = invoker(prompt)
+            record_receipts = _verify_all_failure_receipt_enabled(
+                run_logger, receipt_phase=receipt_phase, dry_run=dry_run,
+            )
+            try:
+                exit_code, stdout = invoker(prompt)
+            except Exception:
+                if record_receipts:
+                    _record_verify_all_failure_receipt(
+                        run_logger,
+                        receipt_phase=receipt_phase,
+                        step_id=step.id,
+                        reason=REASON_INVOKER_RAISED,
+                        reply="",
+                    )
+                raise
             elapsed = time.monotonic() - start
+            if record_receipts:
+                if exit_code != 0:
+                    _record_verify_all_failure_receipt(
+                        run_logger,
+                        receipt_phase=receipt_phase,
+                        step_id=step.id,
+                        reason=REASON_INVOKE,
+                        reply=_invoker_stats(invoker).final_text or stdout,
+                    )
+                elif not findings_output_is_valid(stdout):
+                    _record_verify_all_failure_receipt(
+                        run_logger,
+                        receipt_phase=receipt_phase,
+                        step_id=step.id,
+                        reason=REASON_MALFORMED_FINDINGS,
+                        reply=_invoker_stats(invoker).final_text or stdout,
+                    )
             if exit_code == 0:
                 handle.complete(elapsed, len(stdout.encode("utf-8")))
             else:

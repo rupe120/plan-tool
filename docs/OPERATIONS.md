@@ -306,8 +306,46 @@ past your terminal's scroll buffer.
   `attempt` for the first reply and an even one for the re-prompt), step-scoped
   reconcile (`run_step` modes `detail-reconcile` and `run-reconcile`; `reason`
   is one of `invoke`, `invoker-raised`, `malformed-findings`; written by any
-  such call that has a run logger, into that run log), and for a
-  failed `run` step (a `run` receipt
+  such call that has a run logger, into that run log, including logged
+  `reconcile-plan --refresh` drift reconcile when the spend-gated opener fired
+  and logged standalone `completeness-audit --iterate` drift auto-reconcile when
+  iterate opens `command` `completeness` — same `phase` `claude_call`, reason
+  set, and sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`;
+  completeness drift shares that run's JSONL with `plan_audit` receipts; no log
+  on no-drift, footprint-only restamp, or zero-spend reconcile tail on
+  `--refresh`; no drift receipt on a nested suppressed completeness tail,
+  `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile
+  bucket, or a logger missing `repo_root`, `slug`, or `run_id`),
+  `plan-tool reconcile-plan` and its `reconcile`/`review` aliases (run log under
+  `.plan-tool/runs/<plan-slug>/`; semantic review `phase` `reconcile_plan` with
+  `reason` one of `invoke`, `empty`, `invoker-raised`; optional `--lessons` call
+  `phase` `reconcile_plan_lessons` with `reason` one of `invoke`, `parse`,
+  `invoker-raised`; `attempt` always `1`; sidecar under
+  `.plan-tool/parse-failures/<plan-slug>/`; written only on the logged CLI
+  semantic-audit path, not `--dry-run`, saved-review reuse, or `--refresh` for
+  the semantic audit and lessons calls),
+  `plan-tool verify-all` and its `reconcile-all`/`review-all`/`verify` aliases
+  when they hit the logged paths (run log under `.plan-tool/runs/<plan-slug>/`;
+  sweep `phase` `review_sweep` for `--mode`; rollup `phase` `verify_rollup` for
+  `--rollup` reconcile calls with `reason` one of `invoke`, `invoker-raised`,
+  `malformed-findings` and identity stem `verify-all-step` without `-bullet`;
+  logged `--rollup --deep` acceptance-bullet calls also emit under `verify_rollup`
+  with `reason` one of `invoke`, `invoker-raised`, `parse` and sidecar paths
+  including `verify-all-step` plus `-bullet` before `-attempt1`; `attempt` always
+  `1`; sidecar under `.plan-tool/parse-failures/<plan-slug>/`; logged CLI only,
+  not `--dry-run`; diagnostic write failure does not change command outcome),
+  `roadmap --materialize` and `--refresh-seeds` (`phase`
+  `seed-materialize:<plan-id>`; `reason` is one of `invoke`, `parse`, `gates`;
+  `attempt` is 1-based `seed_attempt`; sidecar under
+  `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/`; no `gate_violations`;
+  written only when the command run logger attaches a materialization observer),
+  `plan-tool annotate` (fixed run slug `annotate` under
+  `.plan-tool/runs/annotate/`; `phase` is `annotate` or
+  `annotate:<source-key>`; `reason` is one of `invoke`, `parse`,
+  `invoker-raised`; `attempt` is always `1`; sidecar under
+  `.plan-tool/parse-failures/_annotate/`; no `parse_failure`; written only
+  when `cmd_annotate` opens its command run logger after validation),
+  and for a failed `run` step (a `run` receipt
   has no `gate_violations` or `attempt_failed` partner; its `reason` is one of
   `invoke`, `no-edits-applied`, `test-authoring-gate`, `test-gate`, `gate`).
   Find the receipt in `plan-tool runs` by phase and
@@ -374,6 +412,16 @@ keep prompts, seed bodies, replies or reply heads, validation prose,
 `failure_detail`, provider transcripts, or tool-input summaries. The
 seed-refresh report stays the human-facing comparison — it's not a
 copy of what gets logged.
+
+Rejected model replies also emit `model_failure_receipt` in the same run log.
+Correlate receipts with `attempt_failed` by `(phase, attempt)`. On a logged
+`completeness-audit --iterate` run, grep one JSONL for both `plan_audit`
+conceptual-audit receipts and drift `claude_call` reconcile receipts:
+`grep model_failure_receipt .plan-tool/runs/<slug>/<run-id>.jsonl`. Full field
+rules are in
+[DATA_CONTRACT.md](../DATA_CONTRACT.md#modelfailurereceipt); the seed-action
+lifecycle contract remains at
+[DATA_CONTRACT.md](../DATA_CONTRACT.md#roadmap-seed-action-context-and-lifecycle).
 
 These boundaries stay separate from the other roadmap modes: `--apply`
 stays backend-free but still writes its existing apply-specific run
@@ -454,9 +502,10 @@ cat .plan-tool/runs/<plan-slug>/in-flight.json | jq .
   subprocess is still emitting activity, or whether it's
   intentionally sleeping in a rate-limit/transient recovery wait
   rather than hung.
-- `annotate`, `jira`, and `create`'s slug-generation call open no
-  `RunLogWriter`, so they produce no snapshot — same as they produce
-  no JSONL trail.
+- `jira` and `create`'s slug-generation call open no `RunLogWriter`, so they
+  produce no snapshot — same as they produce no JSONL trail. `plan-tool annotate`
+  owns one command run log and snapshot under `.plan-tool/runs/annotate/` when
+  it reaches model work after validation (validation-only exits open no log).
 - **Not removed by `runs clear --older-than`** (mtime would race the
   active writer). `runs clear --all` and `runs clear <slug>` do
   remove it.

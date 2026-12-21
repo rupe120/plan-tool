@@ -386,3 +386,54 @@ class TestAutoReconcileFingerprints:
         )
         assert captured["plan_fingerprint"] == ""
         assert captured["code_fingerprint"] is None
+
+
+def test_run_logger_forwarded_to_run_step_when_supplied_and_none_when_omitted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``run_auto_reconcile_on_drift`` threads ``run_logger`` through to ``run_step``."""
+    import plan_tool.launcher as launcher
+
+    src = tmp_path / "src.py"
+    src.write_text("changed\n", encoding="utf-8")
+    file_to_step = {src.resolve(): (1, "the title")}
+    plan_path = tmp_path / "plans" / "2-foo.md"
+    plan_path.parent.mkdir(parents=True, exist_ok=True)
+    plan_path.write_text("# plan\n", encoding="utf-8")
+
+    captured: list[dict] = []
+
+    def capture_run_step(*_a, **kwargs):
+        captured.append(dict(kwargs))
+        return _FakeResult()
+
+    monkeypatch.setattr(launcher, "run_step", capture_run_step)
+    monkeypatch.setattr(
+        "plan_tool.review.extract_reconcile_recommendations",
+        lambda *a, **k: [],
+    )
+
+    fake_logger = object()
+    run_auto_reconcile_on_drift(
+        drifted=[src],
+        file_to_step=file_to_step,
+        plan_path=plan_path,
+        plan_slug="foo",
+        repo_root=tmp_path,
+        run_logger=fake_logger,
+        file=io.StringIO(),
+    )
+    assert len(captured) == 1
+    assert captured[0]["run_logger"] is fake_logger
+
+    captured.clear()
+    run_auto_reconcile_on_drift(
+        drifted=[src],
+        file_to_step=file_to_step,
+        plan_path=plan_path,
+        plan_slug="foo",
+        repo_root=tmp_path,
+        file=io.StringIO(),
+    )
+    assert len(captured) == 1
+    assert captured[0]["run_logger"] is None

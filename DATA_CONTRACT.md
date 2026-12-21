@@ -910,8 +910,8 @@ that, when omitted (every one of its 23 existing call sites), falls back to
 the writer's own tracked value — whatever `BackendTermination` or
 `RunInterrupted` most recently set on that writer via their `reason` /
 `"operator_interrupt"`. No call site needs to thread the reason through by
-hand, and a run that never reaches either event (`jira`, `annotate`, and
-`create.py`'s slug-generation call, none of which open a `RunLogWriter` at
+hand, and a run that never reaches either event (`jira` and
+`create.py`'s slug-generation call, neither of which open a `RunLogWriter` at
 all) keeps emitting `run_end` with no `termination_reason` key at all, rather
 than an explicit `null`.
 
@@ -957,8 +957,9 @@ cache-creation tokens; Cursor reports no `cost_usd`) is listed in
 `partial_fields` is complete. `calls` and the sums cover the run's recorded
 `claude_call_end` events, so a call made while no run-log sink was installed is
 in neither. `cost_usd` is an API-equivalent estimate, not a charge, and
-`cost_usd_basis` says so. A run with no backend call (`jira`, `annotate`, ...)
-omits `usage`. Wall time stays `run_end.duration_ms`. Totals do not reconcile
+`cost_usd_basis` says so. A run with no backend call (`jira`, a validation-only
+`cmd_annotate` exit, `create`'s slug-generation call, ...) omits `usage`. Wall
+time stays `run_end.duration_ms`. Totals do not reconcile
 `tokens_input` across backends: Codex counts cached tokens in it and Claude does
 not (`input_includes_cached`), and one run uses one backend.
 
@@ -1027,8 +1028,13 @@ terminal outcome together with `rc` to interpret the durable record.
 
 Seed-action logs are redacted by contract. They may retain lifecycle timing,
 retry counters, safe failure kind, numeric return code, and aggregate counts.
-They must not retain prompts, seed bodies, replies, reply heads, validation
-prose, `failure_detail`, provider transcripts, or tool-input summaries.
+They may also include `model_failure_receipt` with redacted `response_bytes`,
+`response_sha256`, `sidecar_disposition`, and optional `sidecar_path` only; raw
+reply content, when retained, lives only at the sidecar path named on the
+receipt. Gate-rejected drafts may therefore be retained on disk via sidecar
+while staying out of JSONL. They must not retain prompts, seed bodies, replies,
+reply heads, validation prose, `failure_detail`, provider transcripts, or
+tool-input summaries.
 `_render_seed_refresh_report()` remains a human-facing report outside this log
 contract.
 
@@ -1149,12 +1155,169 @@ failure that the production `shell_invoker` catches is recorded as `invoke`, not
 `invoker-raised`: it returns exit 1 with the error text as stdout, so the sidecar
 holds that error text rather than a model reply. Any call in these two modes with
 a run logger writes the receipt into that run log, whichever command started it,
-so a `create` or `detail` run log can hold one. A call with no run logger, or a
-logger missing its repository root or run identity, writes none. An empty reply
+so a `create` or `detail` run log can hold one. Logged
+`plan-tool reconcile-plan --refresh` (and `reconcile`/`review` aliases) opens
+`command` `reconcile-plan` through `plan_tool/cli/review_cmd.py:cmd_review` and
+`refresh_plan`'s spend-gated `run_logger_opener`; failed `detail-reconcile` calls
+on that path write into JSONL under `.plan-tool/runs/<plan-slug>/` with the same
+`phase`, `reason`, and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar
+rules as other step-scoped reconcile. No-drift, footprint-only restamp, and a
+reconcile tail that spends no `run_step` (including an empty auto-reconcile
+bucket) open no run log and emit no receipts on `--refresh`.
+Logged standalone `plan-tool completeness-audit --iterate` drift auto-reconcile
+opens `command` `completeness` when the iterate budget is enabled and the run
+log is not suppressed. Failed `detail-reconcile` calls on that path append to
+the same JSONL under `.plan-tool/runs/<plan-slug>/` alongside the `plan_audit`
+conceptual-audit receipts, not a second log, with the same `phase`, `reason`,
+and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar rules as other
+step-scoped reconcile. Nested completeness tails with a suppressed run log,
+`--no-auto-reconcile-on-drift`, `--allow-drift`, and an empty auto-reconcile
+bucket emit no drift reconcile receipts. A call with no `run_logger`, or a logger
+missing any of `repo_root`, `slug`, or `run_id`, writes none. An empty reply
 on any reason is `no-response` with no sidecar file, unlike the completeness
 producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile
 result unchanged.
+
+**`verify-all` emits this receipt** from two helpers in
+`plan_tool/launcher.py` — `run_all_done_steps` (rollup reconcile per done
+step) and `_run_deep_for_step` (acceptance bullets after a zero-exit rollup
+reconcile when `--deep` is set) — not from `run_step`,
+`_record_reconcile_failure_receipt`, or `roadmap.record_model_failure_receipt`.
+`plan_tool/cli/review_cmd.py` opens the run log through `_run_logged_audit` with
+command `verify-all` and run-log slug equal to the plan name; `reconcile-all`,
+`review-all`, and `verify` all register to `cmd_verify_all`, which dispatches
+`--rollup` (including `--deep`) to `cmd_verify` → `_cmd_verify_body` →
+`verify_plan` under `_audit_sink(run_logger, "verify_rollup")`, and `--mode`
+sweeps to `cmd_review_all` → `_cmd_review_all_body` → `run_all_done_steps`
+under `_audit_sink(run_logger, "review_sweep")`. `--deep` adds bullet
+invocations under the same `verify_rollup` phase after rollup reconcile succeeds
+for that step (`verify_plan` calls `_run_deep_for_step` only when `deep and not
+dry_run` and the per-step rollup `RunResult` has `exit_code == 0`).
+
+**Rollup reconcile (`run_all_done_steps`).** On each per-step rollup call its
+`reason` values are the closed set `invoke` (`REASON_INVOKE`), `invoker-raised`
+(`REASON_INVOKER_RAISED`), and `malformed-findings` (`REASON_MALFORMED_FINDINGS`)
+— the same trio as step-scoped reconcile; there is no `empty` on this path.
+Precedence: invoker raise → non-zero exit → exit-0 reply that fails
+`findings_output_is_valid` on invoker `stdout` only. Usable exit-0 findings
+emit no receipt. Retained bytes use `_invoker_stats(invoker).final_text or stdout`;
+length-zero reply is handed as `None` to the leaf (`no-response`). `attempt` is
+always `1`. The sidecar lives under `.plan-tool/parse-failures/<plan-slug>/`
+with identity `{run_id}-verify-all-step{step.id:02d}-attempt1` and
+`producer_slug` equal to the plan slug (not `_run/<slug>/`).
+
+**Deep bullets (`_run_deep_for_step`).** One model call per acceptance bullet
+from the step detail (`mode` `reconcile-deep`, `## Verdict` contract in
+`plan_tool/prompts/reconcile-deep.md` and
+`plan_tool/response_contract.py:DEEP_VERDICT_RESPONSE_CONTRACT`). Closed reasons
+are `invoke`, `invoker-raised`, and `parse` — not `malformed-findings`.
+Precedence: invoker raise → non-zero exit → exit-0 reply where
+`parse_deep_verdict(stdout)` is `None`. Parseable `PASS` / `FAIL` / `UNKNOWN`
+tokens emit no receipt even when the bullet is `FAIL` or `UNKNOWN` in the rollup
+report. Sidecar identity
+`{run_id}-verify-all-step{step_id:02d}-bullet{bullet_index:02d}-attempt1` via
+`_record_verify_all_failure_receipt` when `bullet_index` is set (1-based,
+zero-padded from the bullet loop); same directory, `producer_slug`, retained-byte
+rule, ordering, and `OSError` warn-only behavior as rollup. Bullet receipts do
+not change deep rollup lines, `[WARN]`/`[FAIL]` aggregation, `--fail-on-findings`,
+or command exit code.
+
+Shared gates: a receipt is emitted only when `_verify_all_failure_receipt_enabled`
+passes — not `--dry-run` (`_run_logged_audit` passes `run_logger=None`), not when
+`run_logger` or `receipt_phase` is `None`, not when the logger lacks `repo_root`,
+`slug`, or `run_id`, not on usable rollup findings or parseable bullet verdicts,
+and not on a direct `run_all_done_steps`, `verify_plan`, or `_run_deep_for_step`
+call without the CLI logger. An `OSError` on receipt write prints
+`warning: could not record model failure receipt` and does not change `RunResult`,
+rollup lines, per-step reports, bullet display, or exit code.
+
+**`reconcile-plan` emits this receipt** from `review_plan_full` in
+`plan_tool/review.py` (semantic review) and, when `--lessons` opts in and the
+existing lesson guards pass, from `extract_and_append_review_lessons` in the
+same module. `plan_tool/cli/review_cmd.py:_cmd_review_body` attaches the
+run logger opened by `_run_logged_audit` with command `reconcile-plan` and run-log
+slug equal to the plan slug (`args.name`), passing it into `review_plan_full`
+inside `_audit_sink(run_logger, "reconcile_plan")`. Both calls use
+`store_model_response_sidecar` then `RunLogWriter.model_failure_receipt`; ordering,
+`OSError` on receipt write (warn only), and disposition rules match the global
+section above. The semantic review call uses `phase` `reconcile_plan`, `attempt`
+`1`, and `reason` `invoke` (non-zero exit, including plan-quota-style exits
+classified as invoke on this producer), `empty` (exit 0 and empty
+`stdout.strip()` — a producer-local token, not shared vocabulary), or
+`invoker-raised` (the invoker raised; the exception still propagates after the
+receipt). A non-empty exit-0 reply emits no receipt on this path (no
+`findings_output_is_valid` check). The lessons call uses `phase`
+`reconcile_plan_lessons`, `attempt` `1`, and `reason` `invoke` (non-zero exit
+or empty `stdout.strip()`), `parse` (non-empty stdout but
+`plan_tool/lessons.py:parse_lessons_extract_response` returns `None`), or
+`invoker-raised` (receipt then existing swallow by the caller). No receipt when
+lessons are skipped by the existing guards or when JSON parses successfully. The
+sidecar lives under `.plan-tool/parse-failures/<plan-slug>/` with identities
+`{run_id}-reconcile-plan-attempt1` and `{run_id}-reconcile-plan-lessons-attempt1`;
+`producer_slug` is the plan slug. `no-response` applies when there are no bytes
+to retain (including length-zero stdout handed as `None` to the leaf);
+whitespace-only stdout can still be `written` when retained. A receipt is
+emitted only on the logged CLI semantic-audit path. `--dry-run` (no run log),
+saved-review reuse without a fresh `review_plan_full` call, `reconcile-plan
+--refresh` (returns before `review_plan_full` — no `reconcile_plan` /
+`reconcile_plan_lessons` receipt; `detail-reconcile` failures on a spend path are
+covered under step-scoped reconcile above when a complete logger opened; no-drift,
+footprint-only restamp, and a zero-spend reconcile tail open no run log and emit
+no receipts), a direct `review_plan_full` with `run_logger=None`, or a logger
+missing `repo_root`, `slug`, or `run_id` writes none on this semantic-audit path. A failed sidecar
+or receipt write does not change the reconcile report, saved review, walk,
+lessons append, or exit code.
+
+**Seed materialization emits this receipt** from `_materialize_plan_seed` in
+`plan_tool/roadmap.py`, reached from `roadmap --materialize` and
+`--refresh-seeds` through `_materialize_seed_rows` when a
+`_MaterializationObserver` is attached. Its `phase` is
+`seed-materialize:<plan-id>` (the plan row id, not the roadmap slug). Its
+`attempt` is the 1-based `seed_attempt` for that row — the same value on
+seed-action context fields and on `attempt_failed` for that rejection. Its
+`reason` values are the closed set `invoke`, `parse`, and `gates`. The sidecar
+lives under `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/` with identity
+`{run_id}-{phase}-attempt{attempt}`. Gate rejections use the helper's default
+`retain_response=True`, so disposition follows the shared
+`written` / `not-retained` / `no-response` / `write-failed` rules;
+materialization does not emit `gate_violations` and does not pair gate receipts
+with `not-retained` the way fresh-stage `_run_stage` does with
+`retain_response=False`. A receipt is emitted only when a run logger is
+attached through `_MaterializationObserver` (the CLI materialize and refresh
+paths); a direct `materialize_plan_seed` call with no observer writes none.
+The pre-loop stack-citation refusal before any model call writes none by design.
+A failed sidecar or receipt write does not change `RoadmapSeedMaterializeResult`,
+the refresh report, lifecycle `run_end.outcome`, or exit code.
+
+**`annotate` emits this receipt** from `classify_plan_implementation` in
+`plan_tool/annotate.py` when `cmd_annotate` attaches a run logger from
+`plan_tool/cli/annotate_cmd.py`. Its `phase` is literal `annotate` for a
+single-source command, or `annotate:<source-key>` for each batch row, where
+`source-key` is derived from the source path (relative to the repo root when
+inside it, otherwise the resolved path; non-allowed characters replaced and
+trimmed to a `[A-Za-z0-9._-]` stem with an empty stem replaced by `source`,
+then `-` plus the first 12 hex characters of SHA-256 of the unsanitized path
+string — see `docs/implementation-plans/2-annotate-model-failure-receipts.md`
+Architecture for the full rule). Its `attempt` is always `1` (no retry loop).
+Its `reason` values are the closed set `invoke` (non-zero exit before a
+parseable reply), `parse` (exit 0 or stdout-only stub and
+`_parse_annotation_result` rejects the reply), and `invoker-raised` (the invoker
+raised; receipt before re-raise). A parseable reply emits no receipt even when
+the command's process exit code is non-zero. The sidecar lives under
+`.plan-tool/parse-failures/_annotate/` via `store_model_response_sidecar` with
+`producer_slug="_annotate"`; the leaf filename uses the filename-safe stem of
+`phase` (non-allowed characters stripped; an empty stem becomes `annotate`) so
+`:` from batch phases never appears on disk, with identity
+`{run_id}-{safe_phase}-attempt1`. A receipt is emitted only when a run logger
+is attached on the CLI path; a direct `classify_plan_implementation` call with
+`run_logger=None` writes neither sidecar nor receipt. `cmd_annotate` returns
+before `RunLogWriter.start` on validation-only exits (for example `--iterate`,
+an empty source list, duplicate-output preflight failure, incompatible
+multi-source flags, or source expansion errors), so those paths open no JSONL
+and emit no receipt. There is no `parse_failure` row on this path. A failed
+sidecar or receipt write does not change annotate reports, seeds, batch summary,
+archive moves, or exit code.
 
 Every sidecar above holds the model's final reply unfiltered (the whole stream
 when no final text was captured), which can contain credential-shaped text. It is

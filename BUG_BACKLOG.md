@@ -113,18 +113,13 @@ Durable re-open conditions for retired items are recorded in
 
 ### Model-backed commands do not share one complete terminal failure receipt
 
-- **Files:** `plan_tool/roadmap.py` (`_materialize_plan_seed`), the annotate
-  orchestrators, the owners of the open reconcile calls (`plan_tool/review.py`
-  `review_plan_full`, `plan_tool/launcher.py` `run_all_done_steps`,
-  `_run_deep_for_step` and `apply_finding`, `plan_tool/refresh.py` `refresh_plan`,
-  `plan_tool/cli/reconcile.py` `_run_auto_reconcile_on_drift`,
-  `plan_tool/cli/completeness_phases.py`), the owners of the uncovered completeness paths
+- **Files:** the owners of the open reconcile calls (`plan_tool/launcher.py`
+  `apply_finding`), the owners of the uncovered completeness paths
   (`plan_tool/detail.py` `_cached_purity_findings`, `plan_tool/launcher.py`
   `apply_finding`, `plan_tool/cli/completeness_cmd.py`,
   `plan_tool/cli/completeness_phases.py`, `plan_tool/cli/authoring.py`
   `_run_completeness_tail`), and their focused run-log and command tests.
-- **Symptom:** seed materialization, annotate, the open reconcile calls (listed
-  under Remaining slices), the completeness
+- **Symptom:** the open reconcile calls (listed under Remaining slices), the completeness
   purity scan and `apply_finding` calls, the non-`--iterate` completeness audit
   and the follow-on audit of `detail`, `split` and `merge` do
   not retain the facts an operator needs to diagnose a failed model call:
@@ -165,18 +160,83 @@ Durable re-open conditions for retired items are recorded in
 - **Reconcile slice shipped 2026-12-03:** step-scoped reconcile (`run_step`
   modes `detail-reconcile` and `run-reconcile`) emits the shared receipt for a
   failed, raised or malformed-findings call that has a run logger.
-- **Remaining slices:** seed materialization, annotate and the open reconcile
-  calls, each its own later plan. The open reconcile calls are:
-  - `reconcile-plan` and its `reconcile`/`review` aliases
-    (`review.review_plan_full`; the CLI's run log is not passed in);
-  - `verify-all` and its `reconcile-all`/`review-all`/`verify` aliases,
-    including `--rollup` (`launcher.run_all_done_steps`; no logger passed);
-  - the per-bullet calls of `verify-all --rollup --deep`
-    (`launcher._run_deep_for_step`);
-  - `reconcile-plan --refresh` (`refresh_plan` is called with no logger);
-  - the drift auto-reconcile inside `completeness-audit --iterate`
-    (`cli/completeness_phases.py` through
-    `cli/reconcile.py:_run_auto_reconcile_on_drift`; no logger passed);
+- **Seed materialization slice shipped 2026-12-18:** `roadmap --materialize` and
+  `--refresh-seeds` emit the shared receipt from `_materialize_plan_seed` when a
+  run logger is attached (`_MaterializationObserver`), with `phase`
+  `seed-materialize:<plan-id>`, `attempt` equal to 1-based `seed_attempt`,
+  `reason` one of `invoke` / `parse` / `gates`, and sidecars under
+  `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/`. Gate rejections retain
+  replies via the default sidecar retention path; there is no `gate_violations`
+  row.   Diagnostic write failure does not change materialize or refresh results.
+- **Annotate slice shipped 2026-12-18:** `plan-tool annotate` via
+  `classify_plan_implementation` with `cmd_annotate`'s run logger; phases
+  `annotate` / `annotate:<source-key>`; reasons `invoke` / `parse` /
+  `invoker-raised`; `attempt` 1; sidecars under
+  `.plan-tool/parse-failures/_annotate/`; receipt only with a logger;
+  validation-only exits open no log; diagnostic write failure does not change
+  command outcome.
+- **Reconcile-plan slice shipped 2026-12-19:** `plan-tool reconcile-plan` and
+  its `reconcile`/`review` aliases via `review_plan_full` and optional
+  `extract_and_append_review_lessons` with `cmd_review`'s run logger; phases
+  `reconcile_plan` / `reconcile_plan_lessons`; reasons `invoke` / `empty` /
+  `invoker-raised` on the audit call and `invoke` / `parse` / `invoker-raised`
+  on lessons; `attempt` 1; sidecars under
+  `.plan-tool/parse-failures/<plan-slug>/`; receipt only on the logged CLI audit
+  path; diagnostic write failure does not change command outcome.
+- **Verify-all slice shipped 2026-12-19:** `plan-tool verify-all` and
+  `reconcile-all`/`review-all`/`verify` aliases via `run_all_done_steps` on the
+  logged CLI; phases `review_sweep` / `verify_rollup`; reasons `invoke` /
+  `invoker-raised` / `malformed-findings`; `attempt` 1; sidecars under
+  `.plan-tool/parse-failures/<plan-slug>/` with `{run_id}-verify-all-step{NN}-attempt1`;
+  no receipt on `--dry-run`, usable findings, or incomplete logger; diagnostic
+  write failure does not change outcomes.
+- **Verify-all `--rollup --deep` bullet slice shipped 2026-12-19:** logged
+  `plan-tool verify-all --rollup --deep` and `reconcile-all`/`review-all`/`verify`
+  aliases via `plan_tool/cli/review_cmd.py:_cmd_verify_body` →
+  `plan_tool/launcher.py:verify_plan` → `plan_tool/launcher.py:_run_deep_for_step`;
+  phase `verify_rollup`; reasons `invoke` / `invoker-raised` / `parse`; `attempt` 1;
+  sidecars under `.plan-tool/parse-failures/<plan-slug>/` with
+  `{run_id}-verify-all-step{NN}-bullet{MM}-attempt1`; no receipt when
+  `_verify_all_failure_receipt_enabled` is false (no/incomplete logger, `--dry-run`,
+  skipped deep because reconcile failed, parseable `PASS` / `FAIL` / `UNKNOWN` bullet
+  replies); diagnostic write failure does not change command outcome.
+- **Reconcile-plan --refresh slice shipped 2026-12-20:** logged
+  `plan-tool reconcile-plan <slug> --refresh` and `reconcile`/`review` aliases
+  via `plan_tool/cli/review_cmd.py:cmd_review` → `plan_tool/refresh.py:refresh_plan`
+  (spend-gated `run_logger_opener`) → `plan_tool/auto_reconcile.py:run_auto_reconcile_on_drift`
+  → `run_step(..., mode="detail-reconcile", run_logger=...)`; receipt via the same
+  step-scoped path as **Reconcile slice shipped 2026-12-03** (`_record_reconcile_failure_receipt`
+  / `_record_step_failure_receipt` when a complete logger is present); `phase`
+  `claude_call`; reasons `invoke` / `invoker-raised` / `malformed-findings`;
+  sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`; no log and no
+  receipt on no-drift, footprint-only grounding restamp, or a reconcile tail that
+  spends no `run_step` (including empty step buckets after drift); run log opens
+  only when the opener runs (at least one drifted path maps to a step); diagnostic
+  write failure does not change command outcome, printed refresh outcome, saved
+  findings, grounding restamp, or exit code.
+- **Completeness-audit drift auto-reconcile slice shipped 2026-12-20:** logged
+  standalone `plan-tool completeness-audit <slug> --iterate` via
+  `plan_tool/cli/completeness_cmd.py:cmd_completeness` (`RunLogWriter.start`,
+  `command` `completeness`, unless `args._suppress_run_log`) →
+  `plan_tool/cli/completeness_phases.py:_run_iterate_convergence_loop` (pre-apply
+  and post-apply drift branches) →
+  `plan_tool/cli/reconcile.py:_run_auto_reconcile_on_drift` →
+  `plan_tool/auto_reconcile.py:run_auto_reconcile_on_drift` →
+  `run_step(..., mode="detail-reconcile", run_logger=...)`; receipt via the same
+  step-scoped path as **Reconcile slice shipped 2026-12-03**
+  (`_record_reconcile_failure_receipt` / `_record_step_failure_receipt` when a
+  complete logger is present); `phase` `claude_call`; reasons `invoke` /
+  `invoker-raised` / `malformed-findings`; sidecars under
+  `.plan-tool/parse-failures/_run/<run-log-slug>/`; no log and no receipt when the
+  iterate logger is absent or missing any of `repo_root`, `slug`, or `run_id`
+  (nested tail with `plan_tool/cli/authoring.py:_run_completeness_tail`
+  suppressing the log), `--no-auto-reconcile-on-drift`, `--allow-drift` paths
+  that skip auto-reconcile, empty auto-reconcile buckets, or successful usable
+  findings; diagnostic write failure does not change command outcome, printed
+  drift halt, or saved findings. `invoke` and `malformed-findings` still halt
+  with exit `2`; `invoker-raised` still fails the command.
+- **Remaining slices:** the open reconcile calls, each its own later plan. The
+  open reconcile calls are:
   - a walk's follow-on `detail-reconcile` call when that walk carries no logger;
   - reconcile walks' own `launcher.apply_finding` calls.
 - **Remaining follow-ups, uncovered completeness paths:** the purity scan
@@ -194,7 +254,7 @@ Durable re-open conditions for retired items are recorded in
   expanding that seed.
 - **Route:** plan · **Readiness:** ready · **Tier:** architect.
   Triaged 2026-11-30: the start condition above cleared (Seed Ingestion Routing is archived), and
-  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the three producers named under Remaining slices (for reconcile, only the calls listed there) plus the uncovered completeness paths.
+  `plan_tool/model_response_sidecar.py` is the shared leaf the migrated producers import. What remains is the open reconcile calls listed under Remaining slices and the uncovered completeness paths.
 - **Origin:** observed 2026-09-03 while a candidate proposal completed its
   backend call but ended as `response-rejected`; its run log retained the
   outcome but not the parser reason or response evidence. The narrow candidate
@@ -204,7 +264,7 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/roadmap_revision_run.py` caught the `RevisionContractError`
   without logging its message; a 2026-09-17 `--from-stage 1` run ended `stage-invalid`
   in 13 ms with no reason recorded.
-- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), and step-scoped reconcile (2026-12-03). Seed materialization, annotate, the open reconcile calls and the uncovered completeness paths remain, each its own later plan.
+- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), `verify-all` sweep/rollup (2026-12-19) and `--rollup --deep` bullets (2026-12-19), `reconcile-plan --refresh` (2026-12-20), and completeness-audit drift auto-reconcile (2026-12-20). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
 
 ### `plan-tool sweep` fails with an error while printing its report when the repository path goes through a symlink
 
@@ -718,6 +778,15 @@ Durable re-open conditions for retired items are recorded in
 - **Approach:** decision first.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** architect
 
+### `plan-tool reconcile-plan --refresh` re-stamps grounding after a failed or unusable drift reconcile, so the next refresh reports the plan as still grounded
+
+- **Files:** `plan_tool/auto_reconcile.py` (`run_auto_reconcile_on_drift` returns `total_findings` and skips a step whose `run_step` exits non-zero or raises a non-format `LauncherError`); `plan_tool/refresh.py` (`refresh_plan` re-stamps when `findings == 0`); `plan_tool/cli/review_cmd.py` (`_render_refresh`); `tests/test_refresh.py`; `tests/test_auto_reconcile.py`.
+- **Symptom:** confirmed 2026-12-20 by reproduction. A grounded plan whose declared file then changes, with `run_step` stubbed to exit 1, prints `claude exited 1; skipping`, returns `findings 0`, writes `grounding.json` to the drifted fingerprint, and the next `refresh_plan` takes the no-drift fast path (`drifted False`). The same `findings == 0` restamp happens when an exit-0 reply has no usable findings block, because `extract_reconcile_recommendations` then yields none, and when `run_step` raises `LauncherError` before the invoker (confirmed by deleting a declared file's parent directory so path preflight fails). `invoker-raised` does not restamp, because the exception skips the tail. BACKLOG #68 already keeps the gate dirty when findings are pending; this path never records those findings.
+- **Fix:** decide whether a skipped or unusable drift reconcile must leave the grounding sidecar unstamped, and whether `_render_refresh` must say the reconcile did not finish. Do not change receipt emission, spend-gated logging, or the pending-findings restamp rule from #68.
+- **Approach:** `plan-tool` if the seam's return contract changes; `direct` if `refresh_plan` can observe the skip without that change.
+- **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
+- **Origin:** `reconcile-plan-refresh-model-failure-receipts` code review pass 2, 2026-12-20. Pre-existing; the receipt slice kept the restamp rule unchanged.
+
 ### `claude_call_end` reports only the last turn's cache tokens, so multi-turn calls are undercounted several times over
 
 - **Files:** `plan_tool/backend.py` (the `result` branch of the stream-line parser that builds `ClaudeRunStats`),
@@ -1075,8 +1144,10 @@ Durable re-open conditions for retired items are recorded in
   `-y` use the existing headless path.
 - **Fix:** keep stdout reserved for the payload on this route. Verify the
   collision case with terminal input and preserve its headless halt behavior.
-- **Approach:** direct if the prompt remains. Check whether the no-prompt
-  contract in iteration part 04 removes the route before taking a separate fix.
+- **Approach:** direct if the prompt remains. Iteration part 04 shipped
+  2026-12-07 (`iteration-04-uncapped-loops`) and left `handle_drift_collision`
+  on the completeness-audit path. Decide whether this `--json` stdout case
+  still needs its own fix.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced
 
 ### A detail-reconcile sub-walk that was quit or fully skipped still records its outer finding as applied

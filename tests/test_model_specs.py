@@ -116,8 +116,9 @@ class TestProviderAndDefault:
             ("openai/gpt-5-codex", "codex"),
             ("claude-sonnet-4-5", "claude"),
             ("anthropic:claude-opus-4-6", "claude"),
-            ("gemini-3-pro", "gemini"),
-            ("google/gemini-3-pro", "gemini"),
+            ("gemini-3-pro", "agy"),
+            ("google/gemini-3-pro", "agy"),
+            ("gemini-4-hydrogen-low", "agy"),
             ("claude:anthropic/foo", "claude"),
             ("gpt-6.1:anthropic/foo", "codex"),
             ("anthropic.claude-3-5-sonnet-20241022-v2:0", "claude"),
@@ -146,9 +147,34 @@ class TestProviderAndDefault:
         assert set(ms._MODEL_FAMILY_PREFIXES) <= set(ms._BACKEND_PROVIDER_ALIASES)
 
     def test_synthesize_model_family_backend_rejects_unrecognized_name(self) -> None:
-        assert ms.synthesize_model_family_backend("gemini").name == "gemini"
+        from plan_tool.backend import resolve_backend
+
+        resolved = ms.synthesize_model_family_backend("agy")
+        assert resolved.name == "agy"
+        assert resolved == resolve_backend("agy")
+        with pytest.raises(ValueError, match="unknown model-family backend"):
+            ms.synthesize_model_family_backend("gemini")
         with pytest.raises(ValueError, match="unknown model-family backend"):
             ms.synthesize_model_family_backend("typo")
+
+    def test_synthesize_fallback_backend_keeps_explicit_gemini_provisional(
+        self,
+    ) -> None:
+        from plan_tool.backend import resolve_backend
+
+        resolved = ms.synthesize_fallback_backend("agy")
+        assert resolved == resolve_backend("agy")
+        gemini = ms.synthesize_fallback_backend("gemini")
+        assert gemini.name == "gemini"
+        assert gemini.binary == "gemini"
+        with pytest.raises(ValueError, match="unknown fallback backend"):
+            ms.synthesize_fallback_backend("typo")
+
+    def test_known_backend_override_names_include_explicit_gemini(self) -> None:
+        assert "gemini" in ms.known_backend_override_names()
+        assert ms.known_backend_override_names() == (
+            ms.model_family_backend_names() | frozenset({"gemini"})
+        )
 
     def test_synthesize_model_family_backend_resolves_registered_family_by_case(
         self,

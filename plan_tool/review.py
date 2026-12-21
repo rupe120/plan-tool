@@ -107,6 +107,10 @@ from plan_tool.telemetry import (
 
 Invoker = Callable[[str], tuple[int, str]]
 
+# Structural typing for the run-log writer, mirroring ``create.RunLoggerLike``
+# — tests pass recording fakes without the real writer's filesystem needs.
+RunLoggerLike = object
+
 
 @dataclass(frozen=True)
 class _PlanAuditInvocation:
@@ -9353,6 +9357,7 @@ def review_plan(
     strict_check: bool = False,
     equivalence_invoker: Optional[EquivalenceInvoker] = None,
     walk_will_run: bool = False,
+    run_logger: Optional[RunLoggerLike] = None,
 ) -> str:
     """Backwards-compatible wrapper around :func:`review_plan_full`.
 
@@ -9375,6 +9380,7 @@ def review_plan(
         strict_check=strict_check,
         equivalence_invoker=equivalence_invoker,
         walk_will_run=walk_will_run,
+        run_logger=run_logger,
     )
     return result.report
 
@@ -9395,6 +9401,7 @@ def review_plan_full(
     strict_check: bool = False,
     equivalence_invoker: Optional[EquivalenceInvoker] = None,
     walk_will_run: bool = False,
+    run_logger: Optional[RunLoggerLike] = None,
 ) -> ReviewResult:
     """End-to-end: parse, run deterministic checks, optionally call claude.
 
@@ -9403,6 +9410,10 @@ def review_plan_full(
     reparsing the report. Behaviorally identical to the prior
     ``review_plan`` (the ``str``-returning wrapper above) — same flags,
     same prompt rendering, same claude invocation.
+
+    ``run_logger`` is optional and defaults to no run-log emission; when
+    lesson extraction runs it is forwarded to
+    :func:`extract_and_append_review_lessons`.
 
     When ``dry_run=True``, ``report`` carries the rendered Claude prompt
     and ``recommendations`` is empty.
@@ -9510,10 +9521,51 @@ def review_plan_full(
         # fast to be worth reporting on.
         if reporter is None:
             reporter = StderrReporter()
+
+        def _record_semantic_rejection(
+            reason: str, raw_response: Optional[str]
+        ) -> None:
+            if run_logger is None:
+                return
+            log_repo = getattr(run_logger, "repo_root", None)
+            slug = getattr(run_logger, "slug", None)
+            run_id = getattr(run_logger, "run_id", None)
+            if log_repo is None or slug is None or run_id is None:
+                return
+            sidecar = store_model_response_sidecar(
+                repo_root=log_repo,
+                producer_slug=slug,
+                receipt_identity=f"{run_id}-reconcile-plan-attempt1",
+                raw_response=raw_response,
+            )
+            try:
+                run_logger.model_failure_receipt(
+                    phase="reconcile_plan",
+                    attempt=1,
+                    reason=reason,
+                    response_bytes=sidecar.response_bytes,
+                    response_sha256=sidecar.digest,
+                    sidecar_result=sidecar,
+                )
+            except OSError as exc:
+                print(
+                    f"warning: could not record model failure receipt: {exc}",
+                    file=sys.stderr,
+                )
+
         handle = reporter.start_step(1, 1, "Claude semantic review")
         start = time.monotonic()
-        exit_code, stdout = invoker(prompt)
+        try:
+            exit_code, stdout = invoker(prompt)
+        except Exception:
+            _record_semantic_rejection("invoker-raised", None)
+            raise
         elapsed = time.monotonic() - start
+        if exit_code != 0:
+            _record_semantic_rejection("invoke", stdout or None)
+        elif not stdout.strip():
+            raw_for_sidecar = None if len(stdout) == 0 else stdout
+            _record_semantic_rejection("empty", raw_for_sidecar)
         # Lazy import: review is imported by backend-adjacent modules;
         # resolving the name at call time keeps the edge one-way and
         # honors test patches.
@@ -9606,6 +9658,7 @@ def review_plan_full(
                 reporter=reporter,
                 strict_check=strict_check,
                 equivalence_invoker=equivalence_invoker,
+                run_logger=run_logger,
             )
             if (n_general + n_project) > 0:
                 # Surface on stderr so users can see a lesson actually
@@ -9640,6 +9693,7 @@ def extract_and_append_review_lessons(
     reporter: Optional[ProgressReporter] = None,
     strict_check: bool = False,
     equivalence_invoker: Optional[EquivalenceInvoker] = None,
+    run_logger: Optional[RunLoggerLike] = None,
 ) -> AppendLessonsResult:
     """Run the extract-lessons-review prompt and append distilled lessons.
 
@@ -9661,15 +9715,54 @@ def extract_and_append_review_lessons(
     )
     if reporter is None:
         reporter = StderrReporter()
+
+    def _record_lessons_rejection(
+        reason: str, raw_response: Optional[str]
+    ) -> None:
+        if run_logger is None:
+            return
+        log_repo = getattr(run_logger, "repo_root", None)
+        slug = getattr(run_logger, "slug", None)
+        run_id = getattr(run_logger, "run_id", None)
+        if log_repo is None or slug is None or run_id is None:
+            return
+        sidecar = store_model_response_sidecar(
+            repo_root=log_repo,
+            producer_slug=slug,
+            receipt_identity=f"{run_id}-reconcile-plan-lessons-attempt1",
+            raw_response=raw_response,
+        )
+        try:
+            run_logger.model_failure_receipt(
+                phase="reconcile_plan_lessons",
+                attempt=1,
+                reason=reason,
+                response_bytes=sidecar.response_bytes,
+                response_sha256=sidecar.digest,
+                sidecar_result=sidecar,
+            )
+        except OSError as exc:
+            print(
+                f"warning: could not record model failure receipt: {exc}",
+                file=sys.stderr,
+            )
+
     handle = reporter.start_step(1, 1, "Distilling lessons from review")
     start = time.monotonic()
-    exit_code, stdout = invoker(prompt)
+    try:
+        exit_code, stdout = invoker(prompt)
+    except Exception:
+        _record_lessons_rejection("invoker-raised", None)
+        raise
     elapsed = time.monotonic() - start
     if exit_code != 0 or not stdout.strip():
+        raw_for_sidecar = None if len(stdout) == 0 else stdout
+        _record_lessons_rejection("invoke", raw_for_sidecar)
         handle.fail(elapsed, f"exit {exit_code}, {len(stdout)} bytes")
         return AppendLessonsResult(0, 0)
     parsed = parse_lessons_extract_response(stdout)
     if parsed is None:
+        _record_lessons_rejection("parse", stdout)
         handle.fail(elapsed, "unparseable JSON")
         return AppendLessonsResult(0, 0)
     general, project = parsed

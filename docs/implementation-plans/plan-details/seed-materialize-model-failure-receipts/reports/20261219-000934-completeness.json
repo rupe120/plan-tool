@@ -1,0 +1,184 @@
+{
+  "version": 4,
+  "plan_slug": "seed-materialize-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-seed-materialize-model-failure-receipts.md",
+  "created_at": "2026-12-19T00:09:34Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "0955b05a9f46812a1231eb27956ecc7dfc61d6020b96bc6a3241e8e296e3eca8",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "04a7e70be8d7a8ccc583a79d071d9aa05d0c952bdfd0a0f0e6258c8c1f725da8",
+    "DATA_CONTRACT.md": "369bc96dafd772c55d82774e5748c7c6e3bf201a08abc426d03ee361f69d2a48",
+    "RUNBOOK.md": "0120287f940b460a7ab2439fa2f31361308641f953dd6715681e821eb6abe078",
+    "docs/OPERATIONS.md": "b0fe0ae3d12bf6c4bfa4f32000809f82ad6e2a2bee076ed76f4783f0ab44a527",
+    "plan_tool/roadmap.py": "448caa8458e417073bcff509a7d80272d3b824c70d411cb46dd001857b5a5d28",
+    "tests/cli/test_roadmap_cmd.py": "8cdc25700ddb4629e9a7087fd38e74e8ff33942f79f280f8015cc1b8d522b5f8",
+    "tests/test_roadmap.py": "61e9f117ca6ca2ea1baa27d1553914c72ac7d6d748330fa8c7622565dfdc0fda"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/01-plan-tool-roadmap-py-materialize-plan.md": "2b3af7dafaa85de8cc0c50976d6984050081dd007c5555d0576f851d94782f47",
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/02-deterministic-receipt-coverage-tests.md": "1decf2c7660377652d73c0f0f5beba4c3d3046f429bcc95233d86e73666b92ad",
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/03-one-cli-wiring-test-tests-cli-test.md": "bef4934632ecd92164c1fb0f1546d37086a4d8d6d2539f446bb18e5fd9de92d0",
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md": "156794d6c4f29573acb61544fd0e5588175bfedccc2518fba68a0ed0394a64f3"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Seed Materialize Model Failure Receipts\n\n`seed-materialize-model-failure-receipts` \u00b7 generated 2026-12-19T00:09:34Z \u00b7 mode: audit-only \u00b7 round 2\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `c9b830508e898e9fd636d9bc008860be7c1bff1375c29387141fda6fcacb8a66`\n- **Detail bundle digest:** `1e05a7360996445f8281a5a1baf87b65d40121232cdc971bd1c7b4ac27bed4bf`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 2\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 4 (+0 vs. first audit)\n- **Detail-bundle size:** 60892 bytes (+60892 vs. first audit)\n- **Keystone fan-out:** 0.33\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.33\n- **Audit-induced growth:** 0.00\n\n**Prose-declared soft edges** \u2014 `depends_on` edges the detail prose marks as ordering-only or test-only:\n  - step 3 \u2192 step 1: \"- **Depends on step 1** \u2014 No local test-only receipt emission; the production path must record the event.\"\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[receipt-emission-ordering]` [confidence: limited]: Plan body **Architecture** \u00a7 \u201cOrdering and best-effort\u201d lists only classify \u2192 sidecar \u2192 receipt \u2192 retry, but step 1 (`01-plan-tool-roadmap-py-materialize-plan.md` \u00a7 Implementation **Ordering**), the step-1 frontmatter description, and fresh-stage `_run_stage` at `plan_tool/roadmap.py` all require `attempt_failed` via `candidate_failed` **before** `record_model_failure_receipt`. A reader who treats the Architecture bullet as the full sequence could emit receipts ahead of `attempt_failed` and break parity with `_run_stage` and the Risk \u00a7 \u201cThe receipt lies about capture\u201d story (which points at \u201cordering above\u201d).\n  - Fix: State the full sequence once in **Architecture** (classify \u2192 `candidate_failed` \u2192 `record_model_failure_receipt` \u2192 retry/return) and align **Risks** so \u201cordering above\u201d references that sequence, matching step 1 and `_run_stage`.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[per-rejection-receipt-on-exhaust]` [confidence: limited]: Acceptance criteria require each captured rejection on `--materialize` and `--refresh-seeds` to emit exactly one receipt:\n\n  ```\n  - Each captured rejection on `--materialize` and `--refresh-seeds` emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.\n  ```\n\n  Step 2 (`02-deterministic-receipt-coverage-tests.md` case matrix and named tests) and plan **Testing** cover recovered paths only; they never assert receipts when the loop spends all `MAX_STAGE_ATTEMPTS` (3) without a successful write and returns `SEED_MATERIALIZE_OUTCOME_EXHAUSTED`, so a regression that drops receipts on the final failing attempt could still satisfy the nine listed tests.\n  - Fix: Add one step-2 case (and a matching **Testing** bullet) for full budget exhaustion with an observer: expect one receipt per spent `seed_attempt` and unchanged exhausted materialize/refresh outcome semantics.\n- MEDIUM `[backlog-route-readiness-after-slice]` [confidence: limited]: Step 4 narrows **Files**, **Symptom**, **Remaining slices**, and **Status** on BUG_BACKLOG.md entry \u201cModel-backed commands do not share one complete terminal failure receipt\u201d, but plan acceptance and step-4 acceptance criteria do not require updating the **Route** readiness sentence, which today still says seed materialization remains open (\u201cWhat remains is the three producers named under Remaining slices\u2026\u201d). After seed materialization is removed from **Remaining slices**, that **Route** line can stay stale alongside an updated **Status**.\n  - Fix: Extend step 4 acceptance (plan body and detail) so closing the slice also updates the **Route** readiness sentence whenever it still counts seed materialization among remaining producers, in the same edit pass as **Remaining slices** and **Status**.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files first (design gaps; not auto-applied under #85), then 1 conceptual-completeness gap(s).\n- 1 conceptual gap(s) are listed in the report as advisory (outside the blocking set).\n- Close the blocking `data-contract` finding (medium) directly \u2014 Stale Input contract reference `tests/test_roadmap.py:TestMaterializeModelFailureReceipts`\n- `plan-tool completeness-audit seed-materialize-model-failure-receipts --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Seed Materialize Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `c9b830508e898e9fd636d9bc008860be7c1bff1375c29387141fda6fcacb8a66`\n- **Detail bundle digest:** `1e05a7360996445f8281a5a1baf87b65d40121232cdc971bd1c7b4ac27bed4bf`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Data contract\n\n_Persisted data shapes in code and `DATA_CONTRACT.md` have drifted. Update the named contract section before treating the plan as complete._\n\n- MEDIUM `[data-contract-input-tests-test-roadmap-py:testmaterializemodelfailurereceipts]` [confidence: limited]: docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md:## Input cites `tests/test_roadmap.py:TestMaterializeModelFailureReceipts`, but code anchor `tests/test_roadmap.py:TestMaterializeModelFailureReceipts` does not resolve in HEAD.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[per-rejection-receipt-on-exhaust]` [confidence: limited]: Acceptance criteria require each captured rejection on `--materialize` and `--refresh-seeds` to emit exactly one receipt:\n\n  ```\n  - Each captured rejection on `--materialize` and `--refresh-seeds` emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.\n  ```\n\n  Step 2 (`02-deterministic-receipt-coverage-tests.md` case matrix and named tests) and plan **Testing** cover recovered paths only; they never assert receipts when the loop spends all `MAX_STAGE_ATTEMPTS` (3) without a successful write and returns `SEED_MATERIALIZE_OUTCOME_EXHAUSTED`, so a regression that drops receipts on the final failing attempt could still satisfy the nine listed tests.\n- MEDIUM `[backlog-route-readiness-after-slice]` [confidence: limited]: Step 4 narrows **Files**, **Symptom**, **Remaining slices**, and **Status** on BUG_BACKLOG.md entry \u201cModel-backed commands do not share one complete terminal failure receipt\u201d, but plan acceptance and step-4 acceptance criteria do not require updating the **Route** readiness sentence, which today still says seed materialization remains open (\u201cWhat remains is the three producers named under Remaining slices\u2026\u201d). After seed materialization is removed from **Remaining slices**, that **Route** line can stay stale alongside an updated **Status**.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- The convergence loop in the re-audit below auto-applies the deterministic finding(s) above.\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files first (design gaps; not auto-applied under #85), then 1 conceptual-completeness gap(s).\n- `plan-tool completeness-audit seed-materialize-model-failure-receipts --iterate` \u2014 3 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-11f38e54",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Plan body **Architecture** \u00a7 \u201cOrdering and best-effort\u201d lists only classify \u2192 sidecar \u2192 receipt \u2192 retry, but step 1 (`01",
+      "body": "Plan body **Architecture** \u00a7 \u201cOrdering and best-effort\u201d lists only classify \u2192 sidecar \u2192 receipt \u2192 retry, but step 1 (`01-plan-tool-roadmap-py-materialize-plan.md` \u00a7 Implementation **Ordering**), the step-1 frontmatter description, and fresh-stage `_run_stage` at `plan_tool/roadmap.py` all require `attempt_failed` via `candidate_failed` **before** `record_model_failure_receipt`. A reader who treats the Architecture bullet as the full sequence could emit receipts ahead of `attempt_failed` and break parity with `_run_stage` and the Risk \u00a7 \u201cThe receipt lies about capture\u201d story (which points at \u201cordering above\u201d).",
+      "suggested_action": "State the full sequence once in **Architecture** (classify \u2192 `candidate_failed` \u2192 `record_model_failure_receipt` \u2192 retry/return) and align **Risks** so \u201cordering above\u201d references that sequence, matching step 1 and `_run_stage`.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "receipt-emission-ordering",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-2800d817",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Acceptance criteria require each captured rejection on `--materialize` and `--refresh-seeds` to emit exactly one receipt",
+      "body": "Acceptance criteria require each captured rejection on `--materialize` and `--refresh-seeds` to emit exactly one receipt:\n\n```\n- Each captured rejection on `--materialize` and `--refresh-seeds` emits exactly one receipt with the reason from the table, and a `sidecar_path` only when the disposition is `written`.\n```\n\nStep 2 (`02-deterministic-receipt-coverage-tests.md` case matrix and named tests) and plan **Testing** cover recovered paths only; they never assert receipts when the loop spends all `MAX_STAGE_ATTEMPTS` (3) without a successful write and returns `SEED_MATERIALIZE_OUTCOME_EXHAUSTED`, so a regression that drops receipts on the final failing attempt could still satisfy the nine listed tests.",
+      "suggested_action": "Add one step-2 case (and a matching **Testing** bullet) for full budget exhaustion with an observer: expect one receipt per spent `seed_attempt` and unchanged exhausted materialize/refresh outcome semantics.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "per-rejection-receipt-on-exhaust",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-39345d2b",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 4 narrows **Files**, **Symptom**, **Remaining slices**, and **Status** on BUG_BACKLOG.md entry \u201cModel-backed comman",
+      "body": "Step 4 narrows **Files**, **Symptom**, **Remaining slices**, and **Status** on BUG_BACKLOG.md entry \u201cModel-backed commands do not share one complete terminal failure receipt\u201d, but plan acceptance and step-4 acceptance criteria do not require updating the **Route** readiness sentence, which today still says seed materialization remains open (\u201cWhat remains is the three producers named under Remaining slices\u2026\u201d). After seed materialization is removed from **Remaining slices**, that **Route** line can stay stale alongside an updated **Status**.",
+      "suggested_action": "Extend step 4 acceptance (plan body and detail) so closing the slice also updates the **Route** readiness sentence whenever it still counts seed materialization among remaining producers, in the same edit pass as **Remaining slices** and **Status**.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "backlog-route-readiness-after-slice",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step4-data-contract-1bfc6ee9",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 4,
+      "title": "Stale Input contract reference `tests/test_roadmap.py:TestMaterializeModelFailureReceipts`",
+      "body": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md:## Input cites `tests/test_roadmap.py:TestMaterializeModelFailureReceipts`, but code anchor `tests/test_roadmap.py:TestMaterializeModelFailureReceipts` does not resolve in HEAD.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-tests-test-roadmap-py:testmaterializemodelfailurereceipts",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 2,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 2,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "c9b830508e898e9fd636d9bc008860be7c1bff1375c29387141fda6fcacb8a66",
+      "detail_bundle_digest": "1e05a7360996445f8281a5a1baf87b65d40121232cdc971bd1c7b4ac27bed4bf",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/01-plan-tool-roadmap-py-materialize-plan.md",
+          "state": "present",
+          "digest": "2b3af7dafaa85de8cc0c50976d6984050081dd007c5555d0576f851d94782f47"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/02-deterministic-receipt-coverage-tests.md",
+          "state": "present",
+          "digest": "1decf2c7660377652d73c0f0f5beba4c3d3046f429bcc95233d86e73666b92ad"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/03-one-cli-wiring-test-tests-cli-test.md",
+          "state": "present",
+          "digest": "bef4934632ecd92164c1fb0f1546d37086a4d8d6d2539f446bb18e5fd9de92d0"
+        },
+        {
+          "step_id": 4,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md",
+          "state": "present",
+          "digest": "156794d6c4f29573acb61544fd0e5588175bfedccc2518fba68a0ed0394a64f3"
+        }
+      ],
+      "source_seed_digest": "cebbf382b4d8fd5cfc103608f6903fc64b636cebba75d3aaf94a205e394d6fb3",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 4,
+    "detail_bundle_bytes": 60892,
+    "keystone_fan_out": 0.3333333333333333,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.3333333333333333,
+    "audit_induced_growth": 0.0,
+    "soft_edges": [
+      {
+        "step_id": 3,
+        "depends_on_id": 1,
+        "note": "- **Depends on step 1** \u2014 No local test-only receipt emission; the production path must record the event."
+      }
+    ]
+  },
+  "audit_stage": "detail"
+}

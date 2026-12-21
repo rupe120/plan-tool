@@ -12,6 +12,7 @@ Template variables (passed as a dict to `render`):
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from string import Template
 from typing import Optional
@@ -267,3 +268,14 @@ def _load_lessons_section(plan: Plan, *, repo_root: Path) -> str:
     if not body:
         return ""
     return f"\n## Lessons from earlier steps\n\n{body}\n"
+
+
+def quote_rejected_reply(reply: str) -> str:
+    """Quote a rejected model reply in a fence it cannot close.
+
+    The fence is one backtick longer than the longest run in the reply, and
+    at least three backticks.
+    """
+    runs = [len(run) for run in re.findall(r"`+", reply)]
+    fence = "`" * max([3, *(length + 1 for length in runs)])
+    return f"{fence}\n{reply.strip()}\n{fence}"

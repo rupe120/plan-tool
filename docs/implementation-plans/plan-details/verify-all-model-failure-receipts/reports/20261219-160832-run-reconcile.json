@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "plan_slug": "verify-all-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-verify-all-model-failure-receipts.md",
+  "created_at": "2026-12-19T16:08:32Z",
+  "kind": "run-reconcile",
+  "step_id": 3,
+  "plan_fingerprint": "8365d83607ee9a979e53e05cb93b61877851da3bcf70a6ee5c103f92f0041810",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "f84b6270e1e03a84f8e6efb2ae4b790903fc3a4fe428e8a1cbe3725c7c236b6a",
+    "DATA_CONTRACT.md": "9da228c8d5f955954e3359789726e480581f497dda887b283f1ddd6b01053de7",
+    "RUNBOOK.md": "f0c99253ca906bc90a399c79665e0498cde2cc379f0e1946c1bed125ccffc307",
+    "changelog.d/verify-all-model-failure-receipts.md": "8d7acdd68a50cf76d7b7c98bb85024b4498d5b986c7be4dffda578f234034129",
+    "docs/OPERATIONS.md": "c6a9cab01391ae3441a0902803114ac68ba3fc95bc9e3ee34753f3248d2670ae",
+    "plan_tool/cli/review_cmd.py": "34d2f90c8ecdb90a52ce108a9f8e3affa0249cbaef1d2fc9b51edc361f6d3f32",
+    "plan_tool/launcher.py": "26eab7c9365b6188e1f646ec696c90b79ee8f00b8dbacd226a3e6e44db28a86d",
+    "tests/cli/test_review_cmds.py": "66c37f1c2131242fb3be995fe027d29ed7b6aa8b7ec7a7c2b6b4affe059218c8",
+    "tests/test_launcher.py": "15affa8a2bd44a6245dd7b50f0a4548605c81064309ccffb749fb8c66638d190"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 3 \u2014 0 critical / 0 high / 2 medium / 0 nits\n\nCompleted-sibling context informed this classification: 3 of 3 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: selected-step drift was reported in 2 finding(s).",
+  "recommendations": [
+    {
+      "id": "step3-run-reconcile-55e26591",
+      "source": "run-reconcile",
+      "severity": "medium",
+      "step_id": 3,
+      "title": "`TestVerifyAllCmdRunLogReceipts` (step 3 \u201cCLI integration tests\u201d) leaves seven failure-path receipt tests without `_asse",
+      "body": "`TestVerifyAllCmdRunLogReceipts` (step 3 \u201cCLI integration tests\u201d) leaves seven failure-path receipt tests without `_assert_no_rejected_text_in_jsonl`, so a regression that leaks stub reply text into JSONL could stay green",
+      "suggested_action": "give each listed test a unique sentinel in the stub stdout/exception payload and call `_assert_no_rejected_text_in_jsonl(events, sentinel)` after reading events",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": null,
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step3-run-reconcile-7986923f",
+      "source": "run-reconcile",
+      "severity": "medium",
+      "step_id": 3,
+      "title": "`_bind_launcher_invoker_stub` vs step 3 **Implementation** / acceptance (step 3): the detail requires stubbing `plan_too",
+      "body": "`_bind_launcher_invoker_stub` vs step 3 **Implementation** / acceptance (step 3): the detail requires stubbing `plan_tool.launcher.shell_invoker` and forbids patching `review_cmd` orchestrators, but import-time binding of `run_all_done_steps` / `verify_plan` forces the reconcile-style forwarder already in the file \u2014 plan text is stale, not the forwarder pattern\n\n## Redirect\n\n- **Reason**: `review_cmd` imports `run_all_done_steps` and `verify_plan` at module load with default `invoker=shell_invoker`; reassigning `launcher.shell_invoker` alone does not change those CLI calls, so the shipped forwarder matches `TestReconcilePlanCmdRunLogReceipts` and satisfies the step\u2019s wiring intent while the detail\u2019s `shell_invoker`-only and no-orchestrator-patch acceptance lines are inaccurate.\n- **Suggested next**: detail --reconcile",
+      "suggested_action": null,
+      "impact": "low",
+      "complexity": "low",
+      "redirect": {
+        "reason": "`review_cmd` imports `run_all_done_steps` and `verify_plan` at module load with default `invoker=shell_invoker`; reassigning `launcher.shell_invoker` alone does not change those CLI calls, so the shipped forwarder matches `TestReconcilePlanCmdRunLogReceipts` and satisfies the step\u2019s wiring intent while the detail\u2019s `shell_invoker`-only and no-orchestrator-patch acceptance lines are inaccurate.",
+        "suggested_next": "detail --reconcile"
+      },
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": null,
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {}
+}

@@ -286,7 +286,7 @@ lens exists to produce; keep it in sync as entries land or are added):
   audit mode — complements the stochastic sampler), **#175** (jira-readiness
   deterministic checks in `jira --lint` / `validate` — HEAD-anchor
   verification and frontmatter↔detail footprint coherence, no model call), and the run-log coverage
-  arc **#176** / **#177** (four verbs spend Claude with no log at all;
+  arc **#176** / **#177** (three verbs spend Claude with no log at all;
   `create`'s slug call precedes its own log; an unsinked call now warns once
   per process naming its call site, so the remaining gaps announce themselves),
   **#295** (give `Recommendation` a confidence signal distinct from severity,
@@ -343,17 +343,19 @@ backlog entries below **and the authored plans** in
 mission-aligned one is the cheapest path to shipped value, but *authored ≠
 priority*; the mission decides.
 
-**Current queue facts (checked 2026-12-09):**
+**Current queue facts (checked 2026-12-18):**
 
 1. **`BUG_BACKLOG.md` has no `direct` + `ready` entry outside the
-   owner-tracked `ROADMAP` section.** Four `plan` + `ready` entries about `create`
-   publication locking form one arc under one decision (refuse and report,
-   2026-12-09) and want one plan. The seventh
-   2026-12-01 `MINOR` entry, `review.fenced_spans`, is `decision-needed`. The
-   stop-only-plans entry is `evidence-gated` (it did not reproduce on
-   2026-12-01). The shared model-failure receipt entry (`plan` + `ready`)
-   carries its own shipped/remaining slice list in its Status line, current
-   through step-scoped reconcile (2026-12-03).
+   owner-tracked `ROADMAP` section.** Drain takes `direct` + `ready` work;
+   TRACKING promotion still leads with an unblocked
+   `BUG`. Five `plan` + `ready` `BUG` entries sit ahead of feature work: four
+   about `create` publication locking form one arc under one decision (refuse
+   and report, 2026-12-09) and want one plan; the shared model-failure receipt
+   entry carries its own remaining-slice list, current through step-scoped
+   reconcile (2026-12-03). The JSON-stdout collision prompt is
+   `decision-needed`. Iteration part 04 shipped 2026-12-07 and did not remove
+   `handle_drift_collision`. `review.fenced_spans` is `decision-needed`. The
+   stop-only-plans entry is `evidence-gated`. #552 is `evidence-gated`.
 2. **#102 is promoted (IPPT-11, 2026-09-27) and remains independent of the
    delivered seed-ingestion route.** Its future alias-matching decision does
    not reopen the source-selection or preparation contract.
@@ -369,7 +371,7 @@ competes for the next session?"
 
 | Lane | Item | Why |
 |---|---|---|
-| **Now — drain candidates (unpicked)** | *(none)* | No `direct` + `ready` entry is left in `BUG`, `RISK` or `MINOR` (the drain finished 2026-12-09). Not on this lane, deliberately: the four `create` publication-lock entries (`plan` route, one arc), the JSON-stdout collision prompt (waits on iteration part 04, which removes the route), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
+| **Now — drain candidates (unpicked)** | *(none)* | No remaining `direct` + `ready` entry in `BUG`, `RISK` or `MINOR`. Not on this lane, deliberately: the four `create` publication-lock entries and the remaining model-failure receipt slices (`plan` route), the JSON-stdout collision prompt (`decision-needed`; iteration part 04 shipped 2026-12-07 and left `handle_drift_collision` in place), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
 | **Roadmap — Integration** *(owner-tracked; not re-checked 2026-11-16)* | Replay the prose-only follow-up on candidate c886d0f | The 384 KiB candidate context ceiling shipped (PR #58): the follow-up's 211,712-byte context should now be admitted once this build is installed. The model-aware budget warning shipped (PR #60 and its review follow-up); #472 (a Claude window before the first call) is the next item; #468 (targeted retry) stays parked. Existing ROADMAP bug entries remain tracked. |
 | **Next (idle plans)** | *(none)* | The authored plans below each have a recorded disposition. |
 | **Ready seeds** *(listed seeds judged 2026-09-16; twelve on-disk seeds are not judged ready or blocked: `connectivity-pause-and-poll`, `convergence-handoff-guide`, `convergence-policy-channel-ownership`, `create-detail-phase-decomposition`, `disable-jira-grade-detail-authoring`, `immutable-lifecycle-journal-recovery`, `reconcile-plan-unattended-apply`, `reconcile-recommended-scoring`, `reseed-advisor`, `risk-profile-3-advisory-effectiveness`, `seed-extraction-alias-prefill`, `verify-plan-doc-links`)* | `premise-ledger` · `audit-shape-saturation-and-provenance` · `audit-shape-advisory-generic-walk` · `walk-advisory-chat-mode` · `completeness-output-quality` · `audit-finding-staleness-classification` · `feature-health-2-attribution-and-ledger` · `lessons-store-restructure` | Keep; `create` only when that lane is the pick. Two more seeds sit on disk but are **blocked**, not ready — `jira-sweep-verify-code-truth` and `deferred-findings-digest`, each on the plan it cites |
@@ -398,7 +400,7 @@ consuming repositories remain untested.
 
 **Priority bands:**
 
-Refreshed 2026-12-09 (the tier lists below are unchanged since 2026-12-01; only the board's Now lane and queue facts moved). Promotion stubs (the Jira ticket owns the brief) and
+Refreshed 2026-12-18 (the tier lists below are unchanged since 2026-12-01; the board's Now lane, queue facts, and the T2–T5 arc files moved). Promotion stubs (the Jira ticket owns the brief) and
 entries labelled Readiness `parked` (listed on the board's Parked lane) are
 not ranked here. Entries with Principle `untriaged` are placed once touched and
 triaged (`docs/TRACKING.md` § "Labels every entry carries").
@@ -5123,10 +5125,10 @@ working straight down the tiers.
   left is the staged-file hook, scoped to `plan_tool/`; clearing the 14 test
   errors is optional follow-up.
 
-**#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`, `reconcile-plan --refresh`)**
+**#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`)**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
-- **What:** these four spend Claude and open no run log at all — no cost
+- **What:** these three spend Claude and open no run log at all — no cost
   record, no `in-flight.json`, nothing in `plan-tool runs list`. Verified
   empirically against every saved log in this repo: the only `run_start`
   commands ever recorded are `run`, `completeness`, `detail`, `create`,
@@ -5135,11 +5137,6 @@ working straight down the tiers.
   Statically, `cli/jira_cmd.py` and `cli/annotate_cmd.py` contain no
   `RunLogWriter` reference; the standalone `reconcile-plan-walk` likewise.
   (`merge` logs now: `command="merge"` in `cli/authoring.py`.) `annotate` is one call per file, so a batch run multiplies it.
-  `reconcile-plan --refresh` (checked 2026-12-03) opens no log even when it
-  finds drift and reconciles: `cmd_review` calls `refresh_plan` before any log
-  exists and passes no `run_logger`, though `refresh_plan` accepts one. Its
-  comment calling this a no-Claude path holds only for the no-drift case.
-  A logger attached here also gives the call its `model_failure_receipt`.
 - **Why:** an unlogged verb is invisible to the whole observability surface —
   `runs list` / `runs diff` / `runs profile`, the in-flight "is it hung?"
   recipe in RUNBOOK, and any cost attribution. The 2026-07 purity-scan
@@ -5152,18 +5149,16 @@ working straight down the tiers.
   `_audit_sink` rather than re-deriving it (moving them to a shared leaf is
   a judgment call for whoever takes this — see Allowed reorganization).
 - **Scope contract:**
-  - **Outcome:** each of the four verbs writes one run log per invocation that
+  - **Outcome:** each of the three verbs writes one run log per invocation that
     may spend Claude, with its Claude calls recorded under a named phase.
   - **In scope:** `plan_tool/cli/jira_cmd.py`, `plan_tool/cli/annotate_cmd.py`,
-    `cmd_review_walk` and
-    the `--refresh` branch of `cmd_review` in
-    `plan_tool/cli/review_cmd.py`; their tests.
+    `cmd_review_walk`; their tests.
   - **Out of scope / Non-goals:** #177 (the slug pre-log ordering), the
     already-satisfied `run` phase attribution, adding new run-log *event kinds* or
     fields; changing `DATA_CONTRACT.md`; any orchestrator signature change
     (bind the sink at the command level, as `741fdf6` did).
   - **Allowed behavior changes:** a `.plan-tool/runs/<slug>/` log appears for
-    these four verbs. Nothing else — no output, rc, or prompt changes.
+    these three verbs. Nothing else — no output, rc, or prompt changes.
   - **Allowed reorganization:** promoting `_run_logged_audit` / `_audit_sink`
     out of `review_cmd.py` into a shared CLI leaf **is** permitted here,
     since two of the callers live in other modules and importing from
@@ -5179,19 +5174,17 @@ working straight down the tiers.
   `.plan-tool` directory as a proxy for "nothing was saved" — `741fdf6` hit
   exactly that in `test_no_save_skips_persistence`. Decide per verb whether
   a `--dry-run` opens a log; the precedent set in `741fdf6` is **no** (the
-  log exists iff the verb may spend Claude, matching `--refresh` and
-  `convergence`).
+  log exists iff the verb may spend Claude, matching `convergence`).
 - **Dependencies:** none. `741fdf6` is the reference implementation.
 - **Test pin:** `render_jira_export` and `classify_plan_implementation` sit in
   `DEFERRED_SITES` in `tests/test_run_log_call_coverage.py`; wiring a verb's
   sink at the command level moves its site to `CALLER_BOUND_SITES`.
   `reconcile-plan-walk`'s model-call site is in no list yet; add it to
   `CALLER_BOUND_SITES` when its bind lands.
-- **Effort:** small — mechanical wrappers against a settled pattern. `--refresh`
-  also needs its log to open only on drift, not on the no-drift path.
+- **Effort:** small — mechanical wrappers against a settled pattern.
 - **Approach:** `direct` — the design question was answered by `741fdf6`;
-  what's left is applying it four times.
-- **Quality:** `audit-coverage` — makes the spend of four verbs observable at
+  what's left is applying it three times.
+- **Quality:** `audit-coverage` — makes the spend of three verbs observable at
   all, which is the precondition for diagnosing anything about them.
 - **Origin:** 2026-07-28, logging-gap audit run after the empty-response
   entry in `BUG_BACKLOG.md` proved only measurable once `8b7615c` added
@@ -6149,6 +6142,26 @@ working straight down the tiers.
 - **Verification:** a counting patch shows one manifest parse for a sweep of N plans; the selected sets are byte-identical.
 - **Stop / defer:** defer if a larger roadmap shows the cost stays under a second.
 - **Quality:** none — throughput.
+- **Status:** not started.
+
+**#556 — A long batch annotate source path can make the rejected-reply sidecar miss `NAME_MAX`**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `experienced`
+  · Principle `none` — diagnostic retention on an uncommon path length
+- **What:** batch annotate builds sidecar identity from the whole sanitized source path plus a 12-hex digest. A path near 170 characters after sanitizing pushes `{run_id}-annotate-{key}-attempt1.txt` past the 255-byte filename limit. The write then fails, the receipt records `write-failed`, and the rejected reply is not retained. Command outcome stays unchanged.
+- **Effort:** small; cap the stem, keep the digest for uniqueness, add one long-path test.
+- **Risks / fallout:** a truncated stem must stay unique with the digest; JSONL `phase` stays the human-readable unsanitized form.
+- **Dependencies:** none.
+- **Outcome:** a batch annotate failure on a long source path still writes the sidecar when the filesystem would otherwise reject the leaf name.
+- **In scope:** `plan_tool/cli/annotate_cmd.py` (`_annotate_source_key`), `plan_tool/annotate.py` (`_annotate_phase_safe_stem`, `_record_annotate_failure_receipt`), `tests/test_annotate.py`, `tests/cli/test_annotate_cmd.py`.
+- **Out of scope / Non-goals:** changing receipt reasons, JSONL redaction, or other producers' sidecar identity schemes.
+- **Allowed behavior changes:** sidecar leaf names for long batch paths may shorten; receipts still emit.
+- **Allowed reorganization:** none.
+- **Verification:** a 300-character batch source path with an unparseable reply writes a sidecar and records `written`.
+- **Stop / defer:** if a producer-wide filename budget belongs on `store_model_response_sidecar`, file that separately rather than widening this entry.
+- **Origin:** annotate-model-failure-receipts `/code-review` passes 1 and 2, 2026-12-18. The annotate plan specified best-effort `write-failed`, so the length cap stayed out of that slice.
 - **Status:** not started.
 
 ### E. Cosmetic / churn
@@ -8073,16 +8086,16 @@ their lanes; `backlog-arc-public-release` coordinates the release sequence.
   · Readiness `parked` (parked 2026-11-14: each backend is permanent surface pinned to one CLI version, no user has asked, and the provisional route exists)
   · Tier `experienced`
   · Principle `write-for-the-human`
-- **What:** the registered backends are `claude`, `codex` and `cursor`. Other common coding CLIs have a headless JSON mode and could be driven the same way. An unregistered name already works as a provisional backend (`[binary, prompt]`, the claude parser, generic failure patterns, extra flags from `.plan-tool/backends.json`), which is best-effort for plain-text CLIs in batch mode and gives no streaming progress or real error classification.
+- **What:** the registered backends are `claude`, `codex`, `cursor`, and `agy` (Antigravity CLI; a `gemini-*` model selects it, while explicit `--backend gemini` stays the provisional descriptor whose binary is `gemini`). Other common coding CLIs have a headless JSON mode and could be driven the same way. An unregistered name already works as a provisional backend (`[binary, prompt]`, the claude parser, generic failure patterns, extra flags from `.plan-tool/backends.json`), which is best-effort for plain-text CLIs in batch mode and gives no streaming progress or real error classification.
 - **Unpark when:** a named user requests a specific CLI as a backend; unpark one CLI at a time (Kiro is the cheapest capture and settles the template, Gemini has the largest demand; capture needs the CLI installed and an authenticated account).
 - **Arc assignment:** `backlog-arc-installed-skill`.
 - **Effort:** about 1–2 days per CLI, mostly capturing real transcripts and failure copy; about a day for the capture template first. Measured 2026-11-06: a backend is a manifest (`integrations/<name>/backend.json`, about 40 lines), a stream-line parser registered in `_PARSER_REGISTRY` when its event schema differs (cursor's is about 120 lines in `plan_tool/backend.py`), a contract document with fixtures (cursor 150 lines, codex 434), tests, and a skill variant.
 - **Candidates:**
   - **Kiro CLI.** Verified from the real binary's help (kiro-cli 2.37.0, 2026-11-06): `kiro-cli chat --output-format stream-json` writes the run's ACP events as JSON Lines, one self-describing event per line, and implies `--no-interactive`; `--trust-all-tools` auto-approves tools and `--model` selects a model. It has two engines (`--v2`, `--v3`) and `--trust-workspace` is V3 only, so capture both engines or pin one. It is the only candidate installed on the maintainer's machine, so it is the cheapest capture and the natural first backend for settling the capture template. Login status was not checked.
-  - **Gemini CLI.** Headless `gemini -p --output-format stream-json`. A `gemini-*` model-family stub already exists (`plan_tool/model_specs.py`) and `docs/BACKENDS.md` says it selects a provisional backend until a packaged integration exists. Largest demand.
+  - **Gemini CLI.** The enterprise `gemini` binary. Headless `gemini -p --output-format stream-json` is still unverified. Antigravity CLI (`agy`) is the registered backend a `gemini-*` model selects; explicit `--backend gemini` stays the provisional descriptor whose binary is `gemini`.
   - **OpenCode.** `opencode run --format json`. Its event structure is not documented, so pin a version. One backend reaches many providers.
   - **GitHub Copilot CLI.** `copilot -p --output-format json` (JSONL). Do it when someone asks.
-- **Evidence status:** the Kiro flags are read from the installed binary's help, but no transcript has been captured yet. The Gemini, Copilot and OpenCode flags come from one secondary source (a DEV Community comparison of headless modes, 2026-11-06) and are unverified; capture each against the real binary and record the version, as `docs/reference/contracts/cursor-agent-cli.md` does. Amp, Goose and Aider were not researched; Aider is plain text, so the provisional route may already cover it.
+- **Evidence status:** the Kiro flags are read from the installed binary's help, but no transcript has been captured yet. Antigravity (`agy` 1.5.32) has captured transcripts and a registered backend; that slice does not unpark the remaining CLIs. The enterprise Gemini CLI, Copilot and OpenCode flags come from one secondary source (a DEV Community comparison of headless modes, 2026-11-06) and are unverified; capture each against the real binary and record the version, as `docs/reference/contracts/cursor-agent-cli.md` does. Amp, Goose and Aider were not researched; Aider is plain text, so the provisional route may already cover it.
 - **Risks / fallout:** each backend is permanent surface and pins one CLI version's output (the cursor contract warns that drift is likely). Real rate-limit, quota and auth failure copy cannot be captured without hitting those limits, so start from the generic patterns and mark the new patterns provisional. Assistants read skills from different places (Codex needed `.agents` and copies, not symlinks), so check each. No evidence yet that plan-tool's prompts work as well on other models.
 - **Outcome:** `plan-tool --backend <name> run` completes a step end to end for each added CLI, with streaming progress and failure classification taken from captured behavior, and `install-skill --integration <name>` installs a skill its assistant reads.
 - **In scope:** for each chosen CLI: the manifest, the parser if needed, captured fixtures and a contract document, tests, a skill variant and its install location, the model-family mapping, and the `docs/BACKENDS.md` and README tables. First, a capture checklist and contract-document template drawn from the cursor and codex contracts.

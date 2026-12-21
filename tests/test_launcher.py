@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import shlex
+import signal
+import subprocess
+import sys
 import threading
+import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Optional
@@ -1860,6 +1866,30 @@ class TestRunAllDoneSteps:
         assert len(results) == 3
         assert "First Done" in results[0].stdout  # prompt, not claude output
 
+    def test_run_all_done_steps_with_run_logger_and_receipt_phase_emits_no_model_failure_receipt(
+        self, all_done_path: Path, tmp_path: Path
+    ) -> None:
+        class _ReceiptRaisingLogger:
+            def model_failure_receipt(self, **_kwargs: object) -> None:
+                raise AssertionError("step 1 must not emit model_failure_receipt")
+
+        def fake_invoker(prompt: str) -> tuple[int, str]:
+            return (0, "## Findings\n\n_(none)_\n")
+
+        kwargs = dict(
+            repo_root=tmp_path,
+            mode="check",
+            invoker=fake_invoker,
+        )
+        baseline = run_all_done_steps(all_done_path, **kwargs)
+        with_logger = run_all_done_steps(
+            all_done_path,
+            **kwargs,
+            run_logger=_ReceiptRaisingLogger(),
+            receipt_phase="review_sweep",
+        )
+        assert baseline == with_logger
+
 
 # --- progress reporting ----------------------------------------------------
 
@@ -3102,6 +3132,613 @@ class TestRunStepReconcileFailureReceipts:
         assert not _sidecar_files(tmp_path)
 
 
+class TestRunAllDoneStepsVerifyAllFailureReceipts:
+    def _plan(self, tmp_path: Path) -> Path:
+        p = tmp_path / "all_done.md"
+        p.write_text(_ALL_DONE_PLAN, encoding="utf-8")
+        return p
+
+    def _run(
+        self,
+        tmp_path: Path,
+        invoker,
+        logger=None,
+        *,
+        receipt_phase: str = "review_sweep",
+        **kwargs,
+    ):
+        """Run with logging; assert results match an unlogged baseline."""
+        plan = self._plan(tmp_path)
+        writer = _writer(tmp_path)
+        base_kwargs = dict(repo_root=tmp_path, mode="check", invoker=invoker, **kwargs)
+        expected = run_all_done_steps(plan, **base_kwargs)
+        result = run_all_done_steps(
+            plan,
+            **base_kwargs,
+            run_logger=logger(writer) if logger else writer,
+            receipt_phase=receipt_phase,
+        )
+        assert result == expected
+        return writer
+
+    def test_verify_all_nonzero_exit_records_invoke_with_sidecar_under_plan_slug_not_run_namespace(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = "boom SECRET-MARKER\n"
+        writer = self._run(
+            tmp_path, _replying(3, reply), receipt_phase="verify_rollup", max_steps=1,
+        )
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoke"
+        assert (receipt["phase"], receipt["attempt"]) == ("verify_rollup", 1)
+        assert receipt["response_bytes"] == len(reply.encode())
+        assert receipt["response_sha256"] == hashlib.sha256(reply.encode()).hexdigest()
+        assert receipt["sidecar_disposition"] == "written"
+        path = receipt["sidecar_path"]
+        assert path.startswith(".plan-tool/parse-failures/plan/")
+        assert "_run/" not in path
+        assert "verify-all-step" in path and "attempt1" in path
+        assert (tmp_path / path).read_text(encoding="utf-8") == reply
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    def test_verify_all_malformed_exit_zero_records_malformed_findings(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = "no heading here\n"
+        writer = self._run(tmp_path, _replying(0, reply), max_steps=1)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "malformed-findings"
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == reply
+
+    def test_verify_all_invoker_raised_records_no_response_and_reraises_same_exception(
+        self, tmp_path: Path,
+    ) -> None:
+        plan = self._plan(tmp_path)
+        writer = _writer(tmp_path)
+        error = RuntimeError("SECRET-MARKER")
+
+        with pytest.raises(RuntimeError) as caught:
+            run_all_done_steps(
+                plan,
+                repo_root=tmp_path,
+                mode="check",
+                invoker=_raising(error),
+                run_logger=writer,
+                receipt_phase="review_sweep",
+            )
+
+        assert caught.value is error
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("reply", [_USABLE_REPLY, "## Findings\n_(none)_\n"])
+    def test_verify_all_usable_findings_exit_zero_records_no_receipt(
+        self, tmp_path: Path, reply: str
+    ) -> None:
+        writer = self._run(tmp_path, _replying(0, reply))
+
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    @pytest.mark.parametrize(
+        "missing",
+        [None, "receipt_phase", "repo_root", "slug", "run_id"],
+    )
+    def test_verify_all_without_receipt_phase_or_incomplete_logger_writes_nothing(
+        self, tmp_path: Path, missing: Optional[str]
+    ) -> None:
+        plan = self._plan(tmp_path)
+        writer = _writer(tmp_path)
+        invoker = _replying(3, "boom")
+        kwargs = dict(repo_root=tmp_path, mode="check", invoker=invoker)
+        if missing is None:
+            run_all_done_steps(plan, **kwargs)
+        elif missing == "receipt_phase":
+            run_all_done_steps(plan, **kwargs, run_logger=writer, receipt_phase=None)
+        else:
+            run_all_done_steps(
+                plan,
+                **kwargs,
+                run_logger=_IdentityOverrideLogger(writer, missing),
+                receipt_phase="review_sweep",
+            )
+
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    def test_verify_all_dry_run_emits_no_receipt(self, tmp_path: Path) -> None:
+        class _ReceiptRaisingLogger:
+            def model_failure_receipt(self, **_kwargs: object) -> None:
+                raise AssertionError("dry-run must not emit model_failure_receipt")
+
+            repo_root = None
+            slug = "plan"
+            run_id = "run"
+
+        plan = self._plan(tmp_path)
+        run_all_done_steps(
+            plan,
+            repo_root=tmp_path,
+            mode="check",
+            invoker=_replying(3, "boom"),
+            run_logger=_ReceiptRaisingLogger(),  # type: ignore[arg-type]
+            receipt_phase="review_sweep",
+            dry_run=True,
+        )
+
+    @pytest.mark.parametrize("rc, reason", [(3, "invoke"), (0, "malformed-findings")])
+    def test_verify_all_empty_reply_is_no_response_without_sidecar_file(
+        self, tmp_path: Path, rc: int, reason: str
+    ) -> None:
+        writer = self._run(tmp_path, _replying(rc, ""), max_steps=1)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == reason
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+
+    def test_verify_all_whitespace_only_reply_is_retained_in_sidecar(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = " \n"
+        writer = self._run(tmp_path, _replying(0, reply), max_steps=1)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "malformed-findings"
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_bytes() == reply.encode()
+
+    @pytest.mark.parametrize(
+        "stdout, final_text, reasons",
+        [
+            (_USABLE_REPLY, "unusable\n", []),
+            ("unusable\n", _USABLE_REPLY, ["malformed-findings"] * 3),
+        ],
+    )
+    def test_verify_all_validity_is_judged_on_returned_stdout_not_final_text(
+        self, tmp_path: Path, stdout: str, final_text: str, reasons: list
+    ) -> None:
+        writer = self._run(tmp_path, _replying(0, stdout, final_text=final_text))
+
+        assert [r["reason"] for r in _receipts(writer)] == reasons
+
+    def test_verify_all_two_steps_distinct_sidecar_identities(self, tmp_path: Path) -> None:
+        writer = self._run(
+            tmp_path, _replying(3, "x"), max_steps=2, receipt_phase="review_sweep",
+        )
+
+        receipts = _receipts(writer)
+        assert len(receipts) == 2
+        paths = [r["sidecar_path"] for r in receipts]
+        assert paths[0] != paths[1]
+        assert "verify-all-step02" in paths[0] or "verify-all-step02" in paths[1]
+        assert "verify-all-step03" in paths[0] or "verify-all-step03" in paths[1]
+
+    def test_verify_all_sidecar_is_on_disk_before_receipt_is_written(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        seen: list = []
+        original = RunLogWriter.model_failure_receipt
+
+        def spy(self, **kwargs):
+            seen.append([p.read_text(encoding="utf-8") for p in _sidecar_files(tmp_path)])
+            original(self, **kwargs)
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", spy)
+        self._run(tmp_path, _replying(3, "boom"), max_steps=1)
+
+        assert seen == [["boom"]]
+
+    def test_verify_all_sidecar_write_error_records_write_failed_keeping_digest(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def fail(*_args, **_kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr("plan_tool.model_response_sidecar.durable_write_bytes", fail)
+        writer = self._run(tmp_path, _replying(3, "boom"), max_steps=1)
+
+        [receipt] = _receipts(writer)
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt["response_bytes"] == 4
+        assert receipt["response_sha256"] == hashlib.sha256(b"boom").hexdigest()
+        assert receipt.get("sidecar_path") is None
+
+    def test_verify_all_receipt_write_oserror_warns_and_run_results_unchanged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        def fail(self, **_kwargs):
+            raise OSError("log unwritable")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", fail)
+
+        for invoker in (_replying(3, "boom"), _replying(0, "unusable")):
+            self._run(tmp_path, invoker, max_steps=1)
+            err = capsys.readouterr().err
+            assert "warning: could not record model failure receipt" in err
+
+    @pytest.mark.parametrize("rc, reason", [(3, "invoke"), (0, "malformed-findings")])
+    def test_verify_all_sidecar_keeps_final_text_over_verbose_stdout(
+        self, tmp_path: Path, rc: int, reason: str,
+    ) -> None:
+        writer = self._run(
+            tmp_path, _replying(rc, "tool chatter\n", final_text="final\n"), max_steps=1,
+        )
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == reason
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == "final\n"
+
+
+class TestRunDeepForStepVerifyAllFailureReceipts:
+    def _run(
+        self,
+        tmp_path: Path,
+        invoker_factory,
+        logger=None,
+        *,
+        receipt_phase: str = "verify_rollup",
+        **kwargs,
+    ):
+        """Run deep with logging; assert results match an unlogged baseline."""
+        from plan_tool.launcher import _run_deep_for_step
+
+        plan_path = _setup_deep_plan(tmp_path)
+        writer = _writer(tmp_path)
+        base_kwargs = dict(
+            step_id=1, repo_root=tmp_path, reporter=None, **kwargs
+        )
+        expected = _run_deep_for_step(
+            plan_path, invoker=invoker_factory(), **base_kwargs
+        )
+        result = _run_deep_for_step(
+            plan_path,
+            invoker=invoker_factory(),
+            **base_kwargs,
+            run_logger=logger(writer) if logger else writer,
+            receipt_phase=receipt_phase,
+        )
+        assert result == expected
+        return writer
+
+    def test_deep_bullet_nonzero_exit_records_invoke_with_bullet_sidecar_stem(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = "boom SECRET-MARKER\n"
+
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (3, reply)
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(
+            tmp_path, invoker_factory, receipt_phase="verify_rollup",
+        )
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoke"
+        assert (receipt["phase"], receipt["attempt"]) == ("verify_rollup", 1)
+        path = receipt["sidecar_path"]
+        assert "verify-all-step01-bullet01-attempt1" in path
+        assert (tmp_path / path).read_text(encoding="utf-8") == reply
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    def test_deep_bullet_invoker_raised_records_no_response_and_reraises_same_exception(
+        self, tmp_path: Path,
+    ) -> None:
+        from plan_tool.launcher import _run_deep_for_step
+
+        plan_path = _setup_deep_plan(tmp_path)
+        writer = _writer(tmp_path)
+        error = RuntimeError("SECRET-MARKER")
+
+        with pytest.raises(RuntimeError) as caught:
+            _run_deep_for_step(
+                plan_path,
+                step_id=1,
+                repo_root=tmp_path,
+                invoker=_raising(error),
+                reporter=None,
+                run_logger=writer,
+                receipt_phase="verify_rollup",
+            )
+
+        assert caught.value is error
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+        assert "SECRET-MARKER" not in writer.log_path.read_text(encoding="utf-8")
+
+    def test_deep_bullet_unparseable_exit_zero_records_parse(
+        self, tmp_path: Path,
+    ) -> None:
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 2:
+                    return (0, "no verdict heading at all")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "parse"
+
+    @pytest.mark.parametrize("token", ["PASS", "FAIL", "UNKNOWN"])
+    def test_deep_bullet_parseable_verdict_emits_no_receipt(
+        self, tmp_path: Path, token: str,
+    ) -> None:
+        writer = self._run(
+            tmp_path, lambda: _replying(0, f"## Verdict\n\n{token}\n"),
+        )
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    def test_deep_bullet_without_logger_writes_nothing(
+        self, tmp_path: Path,
+    ) -> None:
+        from plan_tool.launcher import _run_deep_for_step
+
+        plan_path = _setup_deep_plan(tmp_path)
+        invoker = _replying(3, "boom")
+        expected = _run_deep_for_step(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=invoker,
+            reporter=None,
+        )
+        writer = _writer(tmp_path)
+        assert (
+            _run_deep_for_step(
+                plan_path,
+                step_id=1,
+                repo_root=tmp_path,
+                invoker=invoker,
+                reporter=None,
+                run_logger=None,
+            )
+            == expected
+        )
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    @pytest.mark.parametrize(
+        "missing",
+        [None, "receipt_phase", "repo_root", "slug", "run_id"],
+    )
+    def test_deep_bullet_incomplete_logger_writes_nothing(
+        self, tmp_path: Path, missing: Optional[str]
+    ) -> None:
+        from plan_tool.launcher import _run_deep_for_step
+
+        plan_path = _setup_deep_plan(tmp_path)
+        writer = _writer(tmp_path)
+        invoker = _replying(3, "boom")
+        kwargs = dict(
+            step_id=1, repo_root=tmp_path, invoker=invoker, reporter=None,
+        )
+        if missing is None:
+            _run_deep_for_step(plan_path, **kwargs)
+        elif missing == "receipt_phase":
+            _run_deep_for_step(
+                plan_path, **kwargs, run_logger=writer, receipt_phase=None,
+            )
+        else:
+            _run_deep_for_step(
+                plan_path,
+                **kwargs,
+                run_logger=_IdentityOverrideLogger(writer, missing),
+                receipt_phase="verify_rollup",
+            )
+
+        assert _receipts(writer) == []
+        assert not _sidecar_files(tmp_path)
+
+    @pytest.mark.parametrize("rc, reason", [(3, "invoke"), (0, "parse")])
+    def test_deep_bullet_empty_reply_is_no_response(
+        self, tmp_path: Path, rc: int, reason: str,
+    ) -> None:
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (rc, "")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == reason
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(tmp_path)
+
+    def test_deep_bullet_whitespace_only_unparseable_reply_retained_in_sidecar(
+        self, tmp_path: Path,
+    ) -> None:
+        reply = " \n"
+
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 2:
+                    return (0, reply)
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        [receipt] = _receipts(writer)
+        assert receipt["reason"] == "parse"
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_bytes() == reply.encode()
+
+    @pytest.mark.parametrize(
+        "stdout, final_text, reasons",
+        [
+            ("## Verdict\n\nPASS\n", "unusable\n", []),
+            ("unusable\n", "## Verdict\n\nPASS\n", ["parse"]),
+        ],
+    )
+    def test_deep_bullet_parse_classification_uses_stdout_final_text_retained_in_sidecar(
+        self, tmp_path: Path, stdout: str, final_text: str, reasons: list,
+    ) -> None:
+        writer = self._run(
+            tmp_path, lambda: _replying(0, stdout, final_text=final_text),
+        )
+
+        receipts = _receipts(writer)
+        if not reasons:
+            assert receipts == []
+            return
+        assert [r["reason"] for r in receipts] == reasons * 3
+        sidecar = tmp_path / receipts[0]["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == final_text
+
+    def test_deep_bullet_two_failures_distinct_sidecar_identities(
+        self, tmp_path: Path,
+    ) -> None:
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] <= 2:
+                    return (3, f"boom-{n['i']}")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        receipts = _receipts(writer)
+        assert len(receipts) == 2
+        paths = [r["sidecar_path"] for r in receipts]
+        assert paths[0] != paths[1]
+        assert "verify-all-step01-bullet01-attempt1" in paths[0]
+        assert "verify-all-step01-bullet02-attempt1" in paths[1]
+
+    def test_deep_bullet_sidecar_on_disk_before_receipt_event(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        seen: list = []
+        original = RunLogWriter.model_failure_receipt
+
+        def spy(self, **kwargs):
+            seen.append(
+                [p.read_text(encoding="utf-8") for p in _sidecar_files(tmp_path)]
+            )
+            original(self, **kwargs)
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", spy)
+
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (3, "boom")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        self._run(tmp_path, invoker_factory)
+
+        assert seen == [["boom"]]
+
+    def test_deep_bullet_receipt_oserror_leaves_deep_outcome_unchanged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        def fail(self, **_kwargs):
+            raise OSError("log unwritable")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", fail)
+
+        for factory in (
+            lambda: _replying(3, "boom"),
+            lambda: _replying(0, "unusable"),
+        ):
+            self._run(tmp_path, factory)
+            err = capsys.readouterr().err
+            assert "warning: could not record model failure receipt" in err
+
+    def test_deep_bullet_sidecar_write_error_records_write_failed_keeping_digest(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def fail(*_args, **_kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr("plan_tool.model_response_sidecar.durable_write_bytes", fail)
+
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (3, "boom")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(tmp_path, invoker_factory)
+
+        [receipt] = _receipts(writer)
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt["response_bytes"] == 4
+        assert receipt["response_sha256"] == hashlib.sha256(b"boom").hexdigest()
+        assert receipt.get("sidecar_path") is None
+
+    def test_deep_bullet_with_complete_logger_emits_under_gate(
+        self, tmp_path: Path,
+    ) -> None:
+        def invoker_factory():
+            n = {"i": 0}
+
+            def invoker(_prompt: str) -> tuple[int, str]:
+                n["i"] += 1
+                if n["i"] == 1:
+                    return (3, "boom")
+                return (0, "## Verdict\n\nPASS\n")
+
+            return invoker
+
+        writer = self._run(
+            tmp_path, invoker_factory, receipt_phase="verify_rollup",
+        )
+
+        assert len(_receipts(writer)) == 1
+        assert _receipts(writer)[0]["phase"] == "verify_rollup"
+
+
 class TestRunStepReceiptWriteFailure:
     """A failed receipt write must not replace a ``run`` step's real result."""
 
@@ -3330,6 +3967,54 @@ class TestRunStepCreatesPostFlight:
         assert "`creates:` entries are missing" not in err
 
 
+def _pid_is_running(pid: int) -> bool:
+    """True when ``pid`` still names a live process.
+
+    ``os.kill(pid, 0)`` also succeeds for a zombie. Linux CI leaves killed
+    gate children unreaped, so a zombie must count as dead.
+    """
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    status = Path(f"/proc/{pid}/status")
+    try:
+        for line in status.read_text(encoding="utf-8").splitlines():
+            if line.startswith("State:"):
+                return line.split()[1] != "Z"
+    except OSError:
+        pass
+    try:
+        completed = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "state="],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return True
+    state = completed.stdout.strip()
+    if not state:
+        return False
+    return not state.startswith("Z")
+
+
+def _assert_gate_child_is_dead(marker: Path) -> None:
+    pid = int(marker.read_text(encoding="utf-8").strip())
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        if not _pid_is_running(pid):
+            return
+        time.sleep(0.05)
+    if not _pid_is_running(pid):
+        return
+    try:
+        os.kill(pid, 9)
+    except ProcessLookupError:
+        return
+    raise AssertionError(f"gate left child {pid} running")
+
+
 # --- post-flight mitigations: test gate, atomic-refactor, validation block --
 
 
@@ -3407,6 +4092,235 @@ class TestHelpers:
         assert "\x1b[" not in tail
         assert "red" in tail
 
+    def test_run_test_gate_timeout_with_stdout_returns_124_and_keeps_the_tail(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        rc, tail = _run_test_gate("echo out; exec sleep 5", tmp_path, timeout_s=1)
+        assert rc == 124
+        assert tail.startswith("timeout after 1s:")
+        assert "out" in tail
+
+    def test_run_test_gate_timeout_with_stderr_returns_124_and_keeps_the_tail(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        rc, tail = _run_test_gate("echo err 1>&2; exec sleep 5", tmp_path, timeout_s=1)
+        assert rc == 124
+        assert tail.startswith("timeout after 1s:")
+        assert "err" in tail
+
+    def test_run_test_gate_timeout_with_no_output_returns_124(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        rc, tail = _run_test_gate("exec sleep 5", tmp_path, timeout_s=1)
+        assert rc == 124
+        assert tail == "timeout after 1s: "
+
+    def test_assert_gate_child_is_dead_treats_a_zombie_as_dead(
+        self, tmp_path: Path
+    ) -> None:
+        proc = subprocess.Popen(["sleep", "30"])
+        marker = tmp_path / "child.pid"
+        marker.write_text(str(proc.pid), encoding="utf-8")
+        try:
+            os.kill(proc.pid, signal.SIGKILL)
+            deadline = time.monotonic() + 1
+            while time.monotonic() < deadline and _pid_is_running(proc.pid):
+                time.sleep(0.01)
+            assert not _pid_is_running(proc.pid)
+            _assert_gate_child_is_dead(marker)
+        finally:
+            proc.wait()
+
+    def test_assert_gate_child_is_dead_fails_while_the_child_is_running(
+        self, tmp_path: Path
+    ) -> None:
+        proc = subprocess.Popen(["sleep", "30"])
+        marker = tmp_path / "child.pid"
+        marker.write_text(str(proc.pid), encoding="utf-8")
+        try:
+            with pytest.raises(AssertionError, match="gate left child"):
+                _assert_gate_child_is_dead(marker)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait()
+
+    def test_run_test_gate_timeout_kills_a_child_that_outlives_the_shell(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        marker = tmp_path / "child.pid"
+        rc, tail = _run_test_gate(
+            f"sleep 30 & echo $! > {shlex.quote(str(marker))}; wait",
+            tmp_path,
+            timeout_s=1,
+        )
+        assert rc == 124
+        assert tail.startswith("timeout after 1s:")
+        _assert_gate_child_is_dead(marker)
+
+    def test_run_test_gate_interrupt_kills_a_child_that_outlives_the_shell(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        marker = tmp_path / "child.pid"
+        real_popen = _launcher.subprocess.Popen
+
+        def interrupt_after_child_starts(proc, *args, **kwargs):
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline and not marker.exists():
+                time.sleep(0.01)
+            raise KeyboardInterrupt
+
+        def spawning_popen(*args, **kwargs):
+            proc = real_popen(*args, **kwargs)
+            real_communicate = proc.communicate
+            calls = {"n": 0}
+
+            def communicate(*a, **k):
+                if calls["n"] == 0:
+                    calls["n"] += 1
+                    return interrupt_after_child_starts(proc, *a, **k)
+                return real_communicate(*a, **k)
+
+            proc.communicate = communicate
+            return proc
+
+        monkeypatch.setattr(_launcher.subprocess, "Popen", spawning_popen)
+        with pytest.raises(KeyboardInterrupt):
+            _run_test_gate(
+                f"sleep 30 & echo $! > {shlex.quote(str(marker))}; wait",
+                tmp_path,
+                timeout_s=5,
+            )
+        _assert_gate_child_is_dead(marker)
+
+    def test_run_test_gate_timeout_returns_124_when_a_descendant_leaves_the_group(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        marker = tmp_path / "escaped.pid"
+        cmd = (
+            "python3 -c "
+            + shlex.quote(
+                "import os, time; "
+                f"open({str(marker)!r}, 'w').write(str(os.getpid())); "
+                "os.setsid(); time.sleep(30)"
+            )
+            + " & sleep 30"
+        )
+        started = time.monotonic()
+        try:
+            rc, tail = _run_test_gate(cmd, tmp_path, timeout_s=1)
+            elapsed = time.monotonic() - started
+            assert rc == 124
+            assert tail.startswith("timeout after 1s:")
+            assert elapsed < 6
+        finally:
+            if marker.exists():
+                pid = int(marker.read_text(encoding="utf-8").strip())
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+
+    def test_run_test_gate_hangup_kills_a_child_that_outlives_the_shell(
+        self, tmp_path: Path
+    ) -> None:
+        marker = tmp_path / "child.pid"
+        helper = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "from pathlib import Path\n"
+                    "from plan_tool.launcher import _run_test_gate\n"
+                    f"_run_test_gate({(f'sleep 30 & echo $! > {shlex.quote(str(marker))}; wait')!r}, "
+                    f"Path({str(tmp_path)!r}), timeout_s=20)\n"
+                ),
+            ]
+        )
+        try:
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline and not marker.exists():
+                time.sleep(0.05)
+            assert marker.exists()
+            os.kill(helper.pid, signal.SIGHUP)
+            helper.wait(timeout=5)
+            _assert_gate_child_is_dead(marker)
+        finally:
+            if helper.poll() is None:
+                helper.kill()
+                helper.wait()
+
+    def test_run_test_gate_ignored_hangup_leaves_the_gate_running(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        previous = signal.getsignal(signal.SIGHUP)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        timer = threading.Timer(
+            0.4, lambda: os.kill(os.getpid(), signal.SIGHUP)
+        )
+        timer.start()
+        try:
+            rc, tail = _run_test_gate("sleep 1; echo ok", tmp_path, timeout_s=5)
+        finally:
+            timer.cancel()
+            signal.signal(signal.SIGHUP, previous)
+        assert rc == 0
+        assert "ok" in tail
+
+    def test_run_test_gate_timeout_returns_124_when_the_shell_exits_and_a_writer_escapes(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        marker = tmp_path / "escaped.pid"
+        cmd = (
+            "python3 -c "
+            + shlex.quote(
+                "import os, time; "
+                f"open({str(marker)!r}, 'w').write(str(os.getpid())); "
+                "os.setsid(); time.sleep(30)"
+            )
+            + " & exit 0"
+        )
+        try:
+            rc, tail = _run_test_gate(cmd, tmp_path, timeout_s=1)
+            assert rc == 124
+            assert tail.startswith("timeout after 1s:")
+        finally:
+            if marker.exists():
+                pid = int(marker.read_text(encoding="utf-8").strip())
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+
+    def test_run_test_gate_spawn_failure_returns_127(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.launcher import _run_test_gate
+
+        def boom(*args, **kwargs):
+            raise FileNotFoundError("no shell")
+
+        monkeypatch.setattr(_launcher.subprocess, "Popen", boom)
+        rc, tail = _run_test_gate("echo hello", tmp_path)
+        assert rc == 127
+        assert tail.startswith("test gate spawn failed")
+
     def test_has_validation_block_present(self) -> None:
         from plan_tool.launcher import _has_validation_block
 
@@ -3450,6 +4364,70 @@ class TestRunStepMitigations:
         # The failure names the route after a hand fix: a re-run cannot
         # advance a hand-fixed step, `--accept` can.
         assert "plan-tool run plan --step 1 --accept" in err
+
+    @pytest.mark.parametrize("kind", ["test_command", "step_gate"])
+    def test_failed_gate_status_note_keeps_the_end_of_the_tail(
+        self, tmp_path: Path, kind: str
+    ) -> None:
+        marker = "ENDMARK-STATUS-NOTE"
+        script = tmp_path / "fail_gate.py"
+        script.write_text(
+            f"print('A' * 450 + {marker!r})\nraise SystemExit(5)\n",
+            encoding="utf-8",
+        )
+        cmd = f"python3 {shlex.quote(str(script))}"
+        if kind == "test_command":
+            body = _TEST_GATE_PLAN.replace(
+                "test_command: __TEST_COMMAND__",
+                f"test_command: {shlex.quote(cmd)}",
+            )
+        else:
+            body = _gate_plan_body([cmd])
+        p = self._write_plan(tmp_path, body)
+
+        result = run_step(p, repo_root=tmp_path, invoker=self._ok_fake(tmp_path))
+        assert result.done is False
+        note = parse_plan(p).step_by_id(1).status_note
+        assert note is not None
+        assert marker in note
+        tail = note.split("Tail: ", 1)[1]
+        assert tail.endswith(marker)
+        assert len(tail) <= 400
+
+    def test_timed_out_gate_status_note_keeps_the_end_and_records_rc_124(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        marker = "ENDMARK-TIMEOUT-NOTE"
+        script = tmp_path / "hang_gate.py"
+        script.write_text(
+            "import time\n"
+            f"print('B' * 450 + {marker!r}, flush=True)\n"
+            "time.sleep(5)\n",
+            encoding="utf-8",
+        )
+        cmd = f"python3 {shlex.quote(str(script))}"
+        body = _TEST_GATE_PLAN.replace(
+            "test_command: __TEST_COMMAND__",
+            f"test_command: {shlex.quote(cmd)}",
+        )
+        p = self._write_plan(tmp_path, body)
+        real = _launcher._run_test_gate
+
+        def short_timeout(command, repo_root, timeout_s=600):
+            return real(command, repo_root, timeout_s=1)
+
+        monkeypatch.setattr(_launcher, "_run_test_gate", short_timeout)
+        result = run_step(p, repo_root=tmp_path, invoker=self._ok_fake(tmp_path))
+        assert result.exit_code == 124
+        note = parse_plan(p).step_by_id(1).status_note
+        assert note is not None
+        assert "rc=124" in note
+        tail = note.split("Tail: ", 1)[1]
+        assert tail.endswith(marker)
+        assert len(tail) <= 400
+        # The helper prefixes `timeout after Ns: `; the 400-char note keeps
+        # the hang output's end, and rc=124 carries the timeout.
+        assert not tail.startswith("timeout after")
 
     def test_test_gate_pass_advances_normally(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -4700,6 +5678,91 @@ class TestVerifyPlan:
         )
         assert verdicts == []
 
+    def test_verify_plan_forwards_run_logger_and_receipt_phase_to_run_all_done_steps(
+        self,
+        all_done_path: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        import plan_tool.launcher as launcher_module
+
+        sentinel = object()
+        captured: dict[str, object] = {}
+        original = launcher_module.run_all_done_steps
+
+        def _capture(*args, **kwargs):
+            captured.update(kwargs)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(launcher_module, "run_all_done_steps", _capture)
+        verify_plan(
+            all_done_path,
+            repo_root=tmp_path,
+            invoker=lambda p: (0, "## Findings\n\n_(none)_\n"),
+            run_logger=sentinel,
+            receipt_phase="verify_rollup",
+        )
+        assert captured.get("run_logger") is sentinel
+        assert captured.get("receipt_phase") == "verify_rollup"
+
+    def test_verify_plan_default_run_logger_and_receipt_phase_preserve_verdicts(
+        self, all_done_path: Path, tmp_path: Path
+    ) -> None:
+        invoker = lambda p: (0, "## Findings\n\n_(none)_\n")
+        omitted = verify_plan(all_done_path, repo_root=tmp_path, invoker=invoker)
+        explicit_none = verify_plan(
+            all_done_path,
+            repo_root=tmp_path,
+            invoker=invoker,
+            run_logger=None,
+            receipt_phase=None,
+        )
+        assert [(v.status, v.verdict_line, v.exit_code) for v in omitted] == [
+            (v.status, v.verdict_line, v.exit_code) for v in explicit_none
+        ]
+
+    def test_verify_plan_deep_forwards_run_logger_and_receipt_phase_to_run_deep_for_step(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Logged verify-all passes run_logger and receipt_phase into verify_plan;
+        the deep branch must forward the same kwargs to _run_deep_for_step."""
+        import plan_tool.launcher as launcher_module
+
+        plan_path = _setup_deep_plan(tmp_path)
+        sentinel = object()
+        captured: dict[str, object] = {}
+        original = launcher_module._run_deep_for_step
+
+        def _capture(*args, **kwargs):
+            captured.update(kwargs)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(launcher_module, "_run_deep_for_step", _capture)
+        responses = iter(
+            [
+                (0, "## Findings\n\n_(none)_\n"),
+                (0, "## Verdict\n\nPASS\n"),
+                (0, "## Verdict\n\nPASS\n"),
+                (0, "## Verdict\n\nPASS\n"),
+            ]
+        )
+
+        def fake(prompt: str) -> tuple[int, str]:
+            return next(responses)
+
+        verify_plan(
+            plan_path,
+            repo_root=tmp_path,
+            invoker=fake,
+            deep=True,
+            run_logger=sentinel,
+            receipt_phase="verify_rollup",
+        )
+        assert captured.get("run_logger") is sentinel
+        assert captured.get("receipt_phase") == "verify_rollup"
+
 
 class TestCmdVerify:
     def _setup(self, tmp_path: Path) -> Path:
@@ -4934,7 +5997,7 @@ def _setup_deep_plan(tmp_path: Path) -> Path:
     plan_path = tmp_path / "deep.md"
     plan_path.write_text(_DEEP_PLAN, encoding="utf-8")
     (tmp_path / "foo.py").write_text("x = 1\n", encoding="utf-8")
-    (tmp_path / "details").mkdir()
+    (tmp_path / "details").mkdir(exist_ok=True)
     (tmp_path / "details" / "01.md").write_text(
         _DEEP_DETAIL_BODY, encoding="utf-8"
     )
@@ -9127,7 +10190,7 @@ def test_shell_invoker_switch_policy_synthesizes_model_family_backend(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A documented inferred backend remains a valid switch target."""
+    """Explicit gemini remains a valid provisional switch target."""
     from plan_tool import claude_errors, launcher
     from plan_tool.backend import (
         CLAUDE_BACKEND,

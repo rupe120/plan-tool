@@ -13,6 +13,10 @@
 | [Audit sibling-plan created paths — review ledger](#audit-sibling-plan-created-paths--review-ledger) | 2026-11-17 |
 | [Plans-relative source_seed resolution — review ledger](#plans-relative-source_seed-resolution--review-ledger) | 2026-11-18 |
 | [Versioned-format examples — review ledger](#versioned-format-examples--review-ledger) | 2026-11-18 |
+| [Annotate and lessons-consolidate Ctrl-C `run_end` — review ledger](#annotate-and-lessons-consolidate-ctrl-c-run_end--review-ledger) | 2026-12-20 |
+| [Suggest-gates and completeness-audit Ctrl-C `run_end` — review ledger](#suggest-gates-and-completeness-audit-ctrl-c-run_end--review-ledger) | 2026-12-20 |
+| [Gate-child zombie liveness — review ledger](#gate-child-zombie-liveness--review-ledger) | 2026-12-20 |
+| [Gate `status_note` keeps the tail end — review ledger](#gate-status_note-keeps-the-tail-end--review-ledger) | 2026-12-20 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -782,3 +786,162 @@ revisions 1 and 2.
 | 5 | The README guard ignored rows for deleted files and the version columns | **Fixed in part.** The table must list exactly the example files (mutant adding a ghost row is red); the version columns are still not parsed |
 | 6 | No guard for an older audit-revision version | **Fixed.** A guard requires an example older than the current version; removing the two v3 examples turns two tests red |
 | 7 | `impact`, `step_id` and other recommendation fields unpinned | **Fixed for `impact` and `step_id`.** A first attempt compared `None` to `None` (every capture lacked both), so the four lower-version captures were redone from v1.6.0 with `impact` and `step_id` set; a mutant that drops `impact` on load is red. Recommendation `kind`, text and `sampler_state` remain unasserted |
+
+## Annotate and lessons-consolidate Ctrl-C `run_end` — review ledger
+
+*Opened 2026-12-20.*
+
+| Field | Value |
+| --- | --- |
+| Change | Direct MINOR: Ctrl-C during `annotate` or `lessons consolidate` records `run_end` as interrupted and exits 130 |
+| Branch | `fix/annotate-lessons-interrupt-run-end` (PR #440) |
+| Review range | logic `40ddca814..d0a5cd834`; later accuracy range `d0a5cd834..a3e0d6004` |
+| Checks | focused interrupt tests; mutation of both handlers; full suite 16606 passed, 65 skipped |
+| Reviewer | `/code-review high`, Claude Code CLI, report-only |
+| Disposition | Converged: two consecutive clean passes on the logic range |
+
+### Settled decisions
+
+- Match `run`: catch `KeyboardInterrupt`, set `rc=130` and `error="interrupted"`, raise `SystemExit(130)`. Leave `SystemExit` uncaught.
+- `run_end.outcome` stays `error` when `rc != 0`. Do not mint an `interrupted` outcome token.
+- Class fence: handlers that start `rc = 0`, catch only `Exception`, and emit `run_end` from `finally`. `suggest-gates` and `completeness-audit --iterate` start at `rc = 1`, so they are filed separately.
+
+### Overengineering
+
+Required outcome: Ctrl-C on those two commands records the interrupt and exits 130. Simpler alternative: set `rc` in `finally` and re-raise `KeyboardInterrupt`. That still leaves a traceback and exit 1, because `app.py` catches only `Exception`. Matching `run`'s `SystemExit(130)` is the existing contract.
+
+### Findings (pass 1, `40ddca814..d0a5cd834`)
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| 1 | `suggest-gates` records Ctrl-C as `rc=1` with no error | **tracked.** Filed as a MINOR; starts at `rc = 1`, so it is outside this false-success class. Confirmed 2026-12-20: interrupt records `outcome=error`, `rc=1`, `error=None`. |
+| 2 | `completeness-audit --iterate` records Ctrl-C as `rc=1` with no error | **tracked.** Filed as a MINOR. Confirmed 2026-12-20: no `KeyboardInterrupt` handler in `completeness_cmd.py`, `completeness_phases.py`, or `app.py`. |
+| 3 | New tests do not pin the success path stays `rc=0` | **declined.** Existing receipt tests already cover the success path. Removing either handler fails `pytest.raises(SystemExit)`. |
+
+Pass 2 on the same logic range was clean.
+
+### Accuracy review of later commits
+
+- `89944c114` removed the fulfilled annotate/lessons entry. Accurate.
+- `0f0e89dda` moved the sibling filings into the MINOR section and added `Approach:` lines. Accurate.
+- `29dedee34` said `cmd_annotate` returns 130 on Ctrl-C. The handler raises `SystemExit(130)` and does not return 130. **fixed `a3e0d6004`:** the docstring now says the handler records `run_end` and exits via `SystemExit`. The completeness sibling entry now records the 2026-12-20 wrapper check.
+
+### Closure
+
+Logic review converged on two consecutive clean passes. The later docstring claim was corrected in `a3e0d6004` after the accuracy check. No pull-request comments on #440.
+
+## Suggest-gates and completeness-audit Ctrl-C `run_end` — review ledger
+
+*Opened 2026-12-20.*
+
+| Field | Value |
+| --- | --- |
+| Change | Direct MINOR: Ctrl-C during `suggest-gates` or standalone `completeness-audit --iterate` records `run_end` as interrupted and exits 130 |
+| Branch | `fix/suggest-gates-completeness-interrupt-run-end` |
+| Review range | logic `71dec53be..656bbfb21` |
+| Checks | focused interrupt tests; mutation of both handlers and the nested re-raise; full suite 16609 passed, 65 skipped |
+| Reviewer | `/code-review high`, Claude Code CLI, report-only |
+| Disposition | Converged: two consecutive clean passes on the logic range |
+
+### Settled decisions
+
+- Match `run`: catch `KeyboardInterrupt`, set `rc=130` and `error="interrupted"`, raise `SystemExit(130)`. Leave `SystemExit` uncaught.
+- `run_end.outcome` stays `error` when `rc != 0`. Do not mint an `interrupted` outcome token.
+- Nested completeness tails suppress their own run log. That path re-raises `KeyboardInterrupt` so the parent `detail`/`split` handler records the interrupt.
+- Non-iterate `completeness-audit` opens no run log; this change leaves that path's `KeyboardInterrupt` propagating.
+
+### Overengineering
+
+Required outcome: Ctrl-C on those two logged commands records the interrupt and exits 130, and a nested completeness tail still lets the parent record it. Simpler alternative: set `rc` in `finally` and re-raise `KeyboardInterrupt`. That still leaves a traceback and exit 1, because `app.py` catches only `Exception`. Matching `run`'s `SystemExit(130)` is the existing contract. Converting the nested tail as well would skip the parent's `KeyboardInterrupt` handler, so the re-raise when no logger is open is required.
+
+### Findings
+
+Pass 1 on `71dec53be..656bbfb21` was clean. Pass 2 on the same range was clean.
+
+### Accuracy review of later commits
+
+- `9749ac987` removed both fulfilled MINOR entries and recorded the drain line. Accurate.
+- `77ff7d052` recorded this ledger. Accurate.
+
+### Closure
+
+Logic review converged on two consecutive clean passes. The later backlog and ledger commits passed the accuracy check.
+
+## Gate-child zombie liveness — review ledger
+
+*Opened 2026-12-20.*
+
+| Field | Value |
+| --- | --- |
+| Change | Direct CI fix: `_assert_gate_child_is_dead` treats an unreaped zombie as dead |
+| Branch | `fix/gate-child-zombie-liveness` |
+| Review range | logic `62c72bf8c..e2539358d` |
+| Checks | focused helper and kill tests; mutation of `_pid_is_running` back to `kill(pid, 0)`; Darwin full suite 16611 passed, 65 skipped; Linux CI command 16610 passed, 66 skipped |
+| Reviewer | `/code-review high`, Claude Code CLI, report-only |
+| Disposition | Converged: two consecutive clean passes on the logic range |
+
+### Settled decisions
+
+- The product kill in `_run_test_gate` is working. CI failed because `os.kill(pid, 0)` succeeds for a zombie.
+- Linux Bitbucket CI PID 1 does not reap adopted children.
+- The fix belongs in the test helper. Do not change `launcher.py` and do not wrap CI in an init/reaper.
+- A zombie counts as dead. A live `sleep` must still fail the assertion.
+- Tests-only change: no changelog fragment.
+
+### Overengineering
+
+Required outcome: the three gate-child kill tests pass on Linux CI when the child is a zombie, and still fail if a live child remains. Simpler alternative: wrap CI in a reaper so the old `kill(pid, 0)` check starts passing. That leaves the helper wrong on any non-reaping runner and hides unreaped children. The helper change is the smallest correction of the assertion.
+
+### Findings
+
+Pass 1 on `62c72bf8c..e2539358d` was clean. Pass 2 on the same range was clean.
+
+### Accuracy review of later commits
+
+- `69fdc5b65` recorded this ledger. The range, suite counts, clean-pass verdicts, and tests-only changelog decision match the commits and review files.
+
+### Closure
+
+Logic review converged on two consecutive clean passes. The later ledger commit passed the accuracy check.
+
+## Gate `status_note` keeps the tail end — review ledger
+
+*Opened 2026-12-20.*
+
+| Field | Value |
+| --- | --- |
+| Change | Direct MINOR: a failed `run` gate `status_note` keeps the end of the gate output |
+| Branch | `fix/gate-status-note-keeps-tail-end` |
+| Review range | logic `cad8e0499..f67fa7dc5` |
+| Checks | focused tail-end and timeout pins; mutation of both `[-400:]` sites back to `[:400]`; full suite 16614 passed, 65 skipped |
+| Reviewer | `/code-review high`, Claude Code CLI, report-only |
+| Disposition | Converged: two consecutive clean passes on the logic range |
+
+### Settled decisions
+
+- `_run_test_gate` already returns the last 500 characters, or a timeout prefix plus the last 400.
+- Both `status_note` sites keep the end via `[-400:]`. Do not move the cap into `_run_test_gate`; `--accept` prints the helper's full tail.
+- A timeout note may drop the `timeout after Ns:` prefix when the helper tail exceeds 400 characters; `rc=124` carries the timeout. That carve-out is deliberate and pinned.
+- Spawn-failure `rc=127` may likewise clip its label; the rc and the exception text's end remain.
+
+### Overengineering
+
+Required outcome: a failed test-command gate and a failed step gate keep the last line of the gate output in `status_note`. Simpler alternative: cap the helper at 400 characters so callers need no slice. That would shrink `--accept`'s printed tail. The two caller slices are the smallest change that closes the invariant.
+
+### Findings (pass 1, `cad8e0499..1069dd721`)
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| 1 | Timeout prefix is cut from `status_note` | **accepted.** `rc=124` names the timeout; the note keeps the hang output's end. |
+| 2 | No test pins the timeout-prefix carve-out | **fixed `f67fa7dc5`.** The timeout pin asserts `rc=124`, the end marker, and that the note tail does not start with `timeout after`. |
+
+Pass 2 and pass 3 on `cad8e0499..f67fa7dc5` were clean.
+
+### Accuracy review of later commits
+
+- `b9a5bbd3c` removed the fulfilled MINOR entry and recorded the drain line. Accurate.
+- `10a71e556` recorded this ledger. Accurate.
+
+### Closure
+
+Logic review converged on two consecutive clean passes. The later backlog and ledger commits passed the accuracy check.

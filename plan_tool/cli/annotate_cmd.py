@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -49,10 +51,13 @@ from plan_tool.annotate_render import (
 )
 from plan_tool.create import CreateError, archive_existing_source
 from plan_tool.locator import load_manifest_plan_paths
-from plan_tool.cli.console import _report_archive_result, _short_path
+from plan_tool.cli.console import _repo_rel, _report_archive_result, _short_path
 from plan_tool.cli.context import _load_context
 from plan_tool.cli.parser import Handler
+from plan_tool.run_log import RunLogWriter
 from plan_tool.style import detail, error, success, warn
+
+_SOURCE_KEY_SANITIZE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 @dataclass(frozen=True)
@@ -99,7 +104,9 @@ def cmd_annotate(
 
     Returns 2 (no artifact written) when ``--iterate`` is requested, 1 on a
     non-file source (``CreateError``) or an unparseable Claude response
-    (``AnnotateError``), and 0 on success.
+    (``AnnotateError``), and 0 on success. On Ctrl-C it records ``run_end``
+    with ``rc=130`` and ``error="interrupted"``, then exits 130 via
+    ``SystemExit``.
 
     See ``docs/reference/contracts/process.md`` for annotate's forward-only handoff.
     """
@@ -130,21 +137,65 @@ def cmd_annotate(
         return 2
 
     inv = invoker if invoker is not None else shell_annotate_invoker
-    results: list[AnnotateBatchResult] = []
-    for source_path in sources:
-        results.append(
-            _annotate_one(
-                args,
-                source_path=source_path,
-                repo_root=ctx.repo_root,
-                invoker=inv,
+    run_logger = RunLogWriter.start(
+        repo_root=ctx.repo_root,
+        slug="annotate",
+        command="annotate",
+        argv=list(sys.argv[1:]),
+        plan_path=None,
+        step_filter=None,
+        flags={
+            "archive": args.archive,
+            "report_explicit": args.report is not None,
+            "seed_explicit": args.seed is not None,
+            "output_dir": args.output_dir is not None,
+            "report_dir": getattr(args, "report_dir", None) is not None,
+            "seed_dir": getattr(args, "seed_dir", None) is not None,
+            "source_count": len(sources),
+        },
+    )
+    rc = 0
+    err_msg: Optional[str] = None
+    try:
+        results: list[AnnotateBatchResult] = []
+        single_source = len(sources) == 1
+        for source_path in sources:
+            phase = (
+                "annotate"
+                if single_source
+                else f"annotate:{_annotate_source_key(source_path, ctx.repo_root)}"
             )
+            results.append(
+                _annotate_one(
+                    args,
+                    source_path=source_path,
+                    repo_root=ctx.repo_root,
+                    invoker=inv,
+                    run_logger=run_logger,
+                    phase=phase,
+                )
+            )
+
+        if len(results) > 1:
+            _print_batch_summary(results, repo_root=ctx.repo_root)
+
+        rc = 0 if all(r.ok for r in results) else 1
+        return rc
+    except KeyboardInterrupt:
+        # Match `run`: record POSIX 130 and convert so the process exits 130.
+        rc = 130
+        err_msg = "interrupted"
+        raise SystemExit(130)
+    except Exception as exc:  # noqa: BLE001 — record then re-raise to main.
+        rc = 1
+        err_msg = str(exc)
+        raise
+    finally:
+        run_logger.run_end(
+            outcome=("success" if rc == 0 else "error"),
+            rc=rc,
+            error=err_msg,
         )
-
-    if len(results) > 1:
-        _print_batch_summary(results, repo_root=ctx.repo_root)
-
-    return 0 if all(r.ok for r in results) else 1
 
 
 def _raw_plan_file_args(args: argparse.Namespace) -> list[Path]:
@@ -195,12 +246,30 @@ def _is_active_plan_markdown(path: Path) -> bool:
     return not any(part in {"archive", "plan-details"} for part in path.parts)
 
 
+def _annotate_source_key(source_path: Path, repo_root: Path) -> str:
+    """Filename-safe batch row key for annotate run-log ``phase`` strings."""
+    resolved = source_path.resolve()
+    root = repo_root.resolve()
+    try:
+        resolved.relative_to(root)
+        unsanitized = _repo_rel(source_path, repo_root)
+    except ValueError:
+        unsanitized = str(resolved)
+    stem = _SOURCE_KEY_SANITIZE_RE.sub("-", unsanitized).strip("-")
+    if not stem:
+        stem = "source"
+    digest = hashlib.sha256(unsanitized.encode("utf-8")).hexdigest()[:12]
+    return f"{stem}-{digest}"
+
+
 def _annotate_one(
     args: argparse.Namespace,
     *,
     source_path: Path,
     repo_root: Path,
     invoker: AnnotateInvoker,
+    run_logger: Optional[RunLogWriter] = None,
+    phase: str = "annotate",
 ) -> AnnotateBatchResult:
     """Classify one source and write its report/seed artifacts."""
     resolved_source = source_path.resolve()
@@ -237,7 +306,11 @@ def _annotate_one(
 
     try:
         annotation = classify_plan_implementation(
-            resolved_source, repo_root=repo_root, invoker=invoker
+            resolved_source,
+            repo_root=repo_root,
+            invoker=invoker,
+            run_logger=run_logger,
+            phase=phase,
         )
     except (CreateError, AnnotateError) as exc:
         error(str(exc))

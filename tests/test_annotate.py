@@ -8,16 +8,22 @@ from __future__ import annotations
 
 from plan_tool.scope_fence import is_acceptable_guardrail_body
 
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
+
+from plan_tool import model_response_sidecar
+from plan_tool.run_log import RunLogWriter, read_run_events
+from plan_tool.shell import EXEC_NOT_FOUND_EXIT
 
 from plan_tool.annotate import (
     AnnotateError,
     AnnotationStatus,
     PlanAnnotation,
     _load_step_specs,
+    _annotate_invocation_parts,
     classify_plan_implementation,
     render_annotate_prompt,
 )
@@ -76,6 +82,45 @@ def _write_plan_file(
 
 
 # --- core return shape ------------------------------------------------------
+
+
+def test_annotate_invocation_parts_str_implies_exit_zero() -> None:
+    assert _annotate_invocation_parts("body") == (0, "body")
+
+
+def test_annotate_invocation_parts_unpacks_rc_stdout_tuple() -> None:
+    assert _annotate_invocation_parts((42, "body")) == (42, "body")
+
+
+def test_classify_stdout_only_invoker_stub_classifies_unchanged(
+    tmp_path: Path,
+) -> None:
+    """Stdout-only invoker stubs still classify as at HEAD (_annotate_invocation_parts maps str → rc 0)."""
+    _write_grounding_files(tmp_path, "src/a.py", "src/b.py", "src/c.py")
+    (tmp_path / "src" / "a.py").write_text(
+        "def implemented():\n    return None\n", encoding="utf-8"
+    )
+    src = _write_notes(
+        tmp_path,
+        "notes.md",
+        "# Overview\n\nDo a thing in `src/a.py`, `src/b.py`, and `src/c.py`.\n",
+    )
+    response = _canned(
+        [
+            {"heading": "Overview", "status": "IMPLEMENTED",
+             "evidence": "done", "code_refs": ["src/a.py:implemented"]},
+            {"heading": "Risks", "status": "NOT-IMPLEMENTED",
+             "evidence": "absent", "code_refs": []},
+        ]
+    )
+    result = classify_plan_implementation(
+        src, repo_root=tmp_path, invoker=_stub(response)
+    )
+    assert [s.heading for s in result.sections] == ["Overview", "Risks"]
+    assert [s.status for s in result.sections] == [
+        AnnotationStatus.IMPLEMENTED,
+        AnnotationStatus.NOT_IMPLEMENTED,
+    ]
 
 
 def test_classify_returns_sections_from_stubbed_invoker(tmp_path: Path) -> None:
@@ -1124,3 +1169,247 @@ def test_annotate_prompt_contains_the_guardrail_fence_instruction() -> None:
     assert "only when the document already implies that fence" in prompt
     assert "add no scope, mechanism or requirement" in prompt
     assert '"guardrails"' in prompt
+
+
+# --- classify model-failure receipts ----------------------------------------
+
+
+def _make_classify_run_logger(tmp_path: Path) -> RunLogWriter:
+    return RunLogWriter.start(
+        repo_root=tmp_path,
+        slug="annotate-receipt-test",
+        command="annotate",
+        argv=[],
+    )
+
+
+def _filter_events(logger: RunLogWriter, event_name: str) -> list[dict]:
+    return [
+        event
+        for event in read_run_events(logger.log_path)
+        if event.get("event") == event_name
+    ]
+
+
+def _minimal_classify_source(tmp_path: Path) -> Path:
+    return _write_notes(tmp_path, "notes.md", "# Overview\n\nSome notes.\n")
+
+
+def _tuple_invoker(rc: int, stdout: str):
+    return lambda _prompt: (rc, stdout)
+
+
+def _classify_expecting_annotate_error(
+    tmp_path: Path,
+    invoker,
+    *,
+    run_logger: RunLogWriter | None = None,
+    phase: str = "annotate",
+) -> str:
+    src = _minimal_classify_source(tmp_path)
+    try:
+        classify_plan_implementation(
+            src,
+            repo_root=tmp_path,
+            invoker=invoker,
+            run_logger=run_logger,
+            phase=phase,
+        )
+    except AnnotateError as exc:
+        if run_logger is not None:
+            run_logger.run_end(outcome="error", rc=1)
+        return str(exc)
+    raise AssertionError("expected AnnotateError")
+
+
+class TestClassifyModelFailureReceipts:
+    """``classify_plan_implementation`` receipts are redacted and optional."""
+
+    @staticmethod
+    def _receipts(logger: RunLogWriter) -> list[dict]:
+        return _filter_events(logger, "model_failure_receipt")
+
+    def test_parseable_nonzero_rc_succeeds_without_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        logger = _make_classify_run_logger(tmp_path)
+        src = _minimal_classify_source(tmp_path)
+        response = _canned([_ONE_SECTION])
+        result = classify_plan_implementation(
+            src,
+            repo_root=tmp_path,
+            invoker=_tuple_invoker(1, response),
+            run_logger=logger,
+        )
+        logger.run_end(outcome="success", rc=0)
+        assert isinstance(result, PlanAnnotation)
+        assert self._receipts(logger) == []
+
+    def test_nonzero_unparseable_emits_invoke_receipt_without_reply_text_in_jsonl(
+        self, tmp_path: Path
+    ) -> None:
+        marker = "SENTINEL-INVOKE-UNPARSEABLE-body"
+        logger = _make_classify_run_logger(tmp_path)
+        _classify_expecting_annotate_error(
+            tmp_path, _tuple_invoker(7, marker), run_logger=logger
+        )
+        [receipt] = self._receipts(logger)
+        payload = marker.encode("utf-8")
+        assert receipt["reason"] == "invoke"
+        assert receipt["phase"] == "annotate"
+        assert receipt["attempt"] == 1
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["response_bytes"] == len(payload)
+        assert receipt["response_sha256"] == hashlib.sha256(payload).hexdigest()
+        sidecar = tmp_path / receipt["sidecar_path"]
+        assert sidecar.read_bytes() == payload
+        assert str(sidecar).startswith(
+            str(tmp_path / ".plan-tool" / "parse-failures" / "_annotate")
+        )
+        log_text = logger.log_path.read_text(encoding="utf-8")
+        assert marker not in log_text
+        assert marker not in json.dumps(read_run_events(logger.log_path))
+
+    def test_nonzero_unparseable_annotate_error_matches_no_logger_baseline(
+        self, tmp_path: Path
+    ) -> None:
+        marker = "SENTINEL-INVOKE-ERROR-PARITY"
+        invoker = _tuple_invoker(7, marker)
+        with_logger = _classify_expecting_annotate_error(
+            tmp_path, invoker, run_logger=_make_classify_run_logger(tmp_path)
+        )
+        without = _classify_expecting_annotate_error(tmp_path, invoker)
+        assert with_logger == without
+
+    def test_nonempty_invoke_failure_empty_stdout_is_no_response(
+        self, tmp_path: Path
+    ) -> None:
+        logger = _make_classify_run_logger(tmp_path)
+        _classify_expecting_annotate_error(
+            tmp_path, _tuple_invoker(1, ""), run_logger=logger
+        )
+        [receipt] = self._receipts(logger)
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert receipt["response_bytes"] is None
+        assert receipt["response_sha256"] is None
+        root = tmp_path / ".plan-tool" / "parse-failures" / "_annotate"
+        assert not root.exists() or not list(root.glob("*.txt"))
+
+    def test_exit_zero_unparseable_emits_parse_with_annotate_sidecar(
+        self, tmp_path: Path
+    ) -> None:
+        rejected = "not json at all"
+        logger = _make_classify_run_logger(tmp_path)
+        _classify_expecting_annotate_error(
+            tmp_path, _stub(rejected), run_logger=logger
+        )
+        [receipt] = self._receipts(logger)
+        payload = rejected.encode("utf-8")
+        assert receipt["reason"] == "parse"
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["sidecar_path"].startswith(
+            ".plan-tool/parse-failures/_annotate/"
+        )
+        assert (tmp_path / receipt["sidecar_path"]).read_bytes() == payload
+        assert rejected not in logger.log_path.read_text(encoding="utf-8")
+
+    def test_missing_binary_stub_127_emits_one_claude_call_end(
+        self, tmp_path: Path
+    ) -> None:
+        logger = _make_classify_run_logger(tmp_path)
+        _classify_expecting_annotate_error(
+            tmp_path,
+            _tuple_invoker(EXEC_NOT_FOUND_EXIT, ""),
+            run_logger=logger,
+        )
+        [receipt] = self._receipts(logger)
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert len(_filter_events(logger, "claude_call_start")) == 1
+        assert len(_filter_events(logger, "claude_call_end")) == 1
+
+    def test_whitespace_only_unparseable_parse_retains_byte_identity(
+        self, tmp_path: Path
+    ) -> None:
+        rejected = " \n\t "
+        logger = _make_classify_run_logger(tmp_path)
+        _classify_expecting_annotate_error(
+            tmp_path, _stub(rejected), run_logger=logger
+        )
+        [receipt] = self._receipts(logger)
+        payload = rejected.encode("utf-8")
+        assert receipt["reason"] == "parse"
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["response_bytes"] == len(payload)
+        assert receipt["response_sha256"] == hashlib.sha256(payload).hexdigest()
+
+    def test_raised_invoker_emits_invoker_raised_no_response_and_reraises(
+        self, tmp_path: Path
+    ) -> None:
+        secret = "SECRET-EXCEPTION-TEXT"  # pragma: allowlist secret
+
+        def boom(_prompt: str) -> None:
+            raise RuntimeError(secret)
+
+        logger = _make_classify_run_logger(tmp_path)
+        src = _minimal_classify_source(tmp_path)
+        with pytest.raises(RuntimeError, match=secret):
+            classify_plan_implementation(
+                src,
+                repo_root=tmp_path,
+                invoker=boom,
+                run_logger=logger,
+            )
+        logger.run_end(outcome="error", rc=1)
+        [receipt] = self._receipts(logger)
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert secret not in logger.log_path.read_text(encoding="utf-8")
+
+    def test_success_with_logger_emits_no_model_failure_receipt(
+        self, tmp_path: Path
+    ) -> None:
+        logger = _make_classify_run_logger(tmp_path)
+        src = _minimal_classify_source(tmp_path)
+        result = classify_plan_implementation(
+            src,
+            repo_root=tmp_path,
+            invoker=_stub(_canned([_ONE_SECTION])),
+            run_logger=logger,
+        )
+        logger.run_end(outcome="success", rc=0)
+        assert isinstance(result, PlanAnnotation)
+        assert self._receipts(logger) == []
+
+    def test_sidecar_durable_write_oserror_emits_write_failed_and_keeps_annotate_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        rejected = "not an annotation reply"
+
+        def fail_write(_path: object, _data: bytes) -> None:
+            raise OSError("disk unavailable")
+
+        monkeypatch.setattr(
+            model_response_sidecar, "durable_write_bytes", fail_write
+        )
+        invoker = _stub(rejected)
+        without = _classify_expecting_annotate_error(tmp_path, invoker)
+        logger = _make_classify_run_logger(tmp_path)
+        with_logger = _classify_expecting_annotate_error(
+            tmp_path, invoker, run_logger=logger
+        )
+        assert with_logger == without
+        [receipt] = self._receipts(logger)
+        payload = rejected.encode("utf-8")
+        assert receipt["sidecar_disposition"] == "write-failed"
+        assert receipt["response_bytes"] == len(payload)
+        assert receipt["response_sha256"] == hashlib.sha256(payload).hexdigest()
+        assert receipt.get("sidecar_path") is None
+
+    def test_run_logger_none_writes_no_annotate_sidecar_on_failure(
+        self, tmp_path: Path
+    ) -> None:
+        _classify_expecting_annotate_error(tmp_path, _stub("not json"))
+        root = tmp_path / ".plan-tool" / "parse-failures" / "_annotate"
+        assert not root.exists()

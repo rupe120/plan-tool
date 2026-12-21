@@ -80,6 +80,33 @@ def _spy_reconcile(monkeypatch: pytest.MonkeyPatch, *, returns: int = 0):
     return calls
 
 
+def _spy_opener_that_raises() -> object:
+    raise AssertionError("run_logger_opener must not run on this path")
+
+
+def _seed_plan_no_declared_files(tmp_path: Path) -> Path:
+    """Parseable plan with a step that declares no files: or creates:."""
+    frontmatter = (
+        "---\n"
+        "title: No Files Plan\n"
+        "status: planning\n"
+        "priority: medium\n"
+        "steps:\n"
+        "  - id: 1\n"
+        "    title: Doc-only step\n"
+        "    detail: docs/details/step-1.md\n"
+        "---\n"
+        "# No Files Plan\n"
+    )
+    plan_path = tmp_path / "docs" / "plans" / "2-no-files.md"
+    plan_path.parent.mkdir(parents=True, exist_ok=True)
+    plan_path.write_text(frontmatter, encoding="utf-8")
+    detail = tmp_path / "docs" / "details" / "step-1.md"
+    detail.parent.mkdir(parents=True, exist_ok=True)
+    detail.write_text("# detail\n", encoding="utf-8")
+    return plan_path
+
+
 def test_no_drift_returns_clean_outcome(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -142,7 +169,133 @@ def test_drift_runs_scoped_reconcile_over_exact_files(
     assert kwargs["file_to_step"] == build_file_to_step_map(
         parse_plan(plan_path), tmp_path
     )
+    assert kwargs["run_logger"] is None
     assert outcome.drifted_files == [changed.resolve()]
+
+
+def test_drift_forwards_resolved_logger_from_opener_on_content_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_path = _seed_plan(tmp_path)
+    _ground(tmp_path, plan_path)
+    calls = _spy_reconcile(monkeypatch)
+    opener_calls: list[object] = []
+    sentinel = object()
+
+    def _opener() -> object:
+        opener_calls.append(True)
+        return sentinel
+
+    (tmp_path / "src" / "foo.py").write_text("foo = 99\n", encoding="utf-8")
+    refresh_plan(plan_path, tmp_path, run_logger_opener=_opener)
+
+    assert opener_calls == [True]
+    assert len(calls) == 1
+    assert calls[0]["run_logger"] is sentinel
+
+
+def test_no_baseline_forwards_resolved_logger_from_opener_when_scope_maps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_path = _seed_plan(tmp_path)
+    calls = _spy_reconcile(monkeypatch)
+    opener_calls: list[object] = []
+    sentinel = object()
+
+    def _opener() -> object:
+        opener_calls.append(True)
+        return sentinel
+
+    refresh_plan(plan_path, tmp_path, run_logger_opener=_opener)
+
+    assert opener_calls == [True]
+    assert len(calls) == 1
+    assert calls[0]["run_logger"] is sentinel
+
+
+def test_no_drift_never_calls_run_logger_opener(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_path = _seed_plan(tmp_path)
+    _ground(tmp_path, plan_path)
+
+    outcome = refresh_plan(
+        plan_path, tmp_path, run_logger_opener=_spy_opener_that_raises
+    )
+
+    assert outcome == RefreshOutcome(plan_slug="demo")
+
+
+def test_footprint_only_restamp_never_calls_run_logger_opener(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_path = _seed_plan(tmp_path)
+    _ground(tmp_path, plan_path)
+    calls = _spy_reconcile(monkeypatch)
+
+    text = plan_path.read_text(encoding="utf-8").replace(
+        "      - src/bar.py\n",
+        "",
+    )
+    plan_path.write_text(text, encoding="utf-8")
+
+    outcome = refresh_plan(
+        plan_path, tmp_path, run_logger_opener=_spy_opener_that_raises
+    )
+
+    assert calls == []
+    assert outcome.reconciled is False
+    assert outcome.grounding_path is not None
+
+
+def test_zero_spend_reconcile_tail_never_calls_run_logger_opener(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No-baseline with empty file_to_step still hits reconcile but spends no Claude."""
+    plan_path = _seed_plan_no_declared_files(tmp_path)
+    calls = _spy_reconcile(monkeypatch)
+
+    refresh_plan(
+        plan_path, tmp_path, run_logger_opener=_spy_opener_that_raises
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["drifted"] == []
+
+
+def test_direct_refresh_without_logger_or_opener_passes_run_logger_none_to_reconcile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_path = _seed_plan(tmp_path)
+    _ground(tmp_path, plan_path)
+    calls = _spy_reconcile(monkeypatch)
+
+    (tmp_path / "src" / "foo.py").write_text("foo = 99\n", encoding="utf-8")
+    refresh_plan(plan_path, tmp_path)
+
+    assert calls[0]["run_logger"] is None
+
+
+def test_explicit_run_logger_wins_over_run_logger_opener(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_path = _seed_plan(tmp_path)
+    _ground(tmp_path, plan_path)
+    calls = _spy_reconcile(monkeypatch)
+    explicit = object()
+
+    def _must_not_run() -> object:
+        raise AssertionError("opener must be suppressed when run_logger is set")
+
+    (tmp_path / "src" / "foo.py").write_text("foo = 99\n", encoding="utf-8")
+    refresh_plan(
+        plan_path,
+        tmp_path,
+        run_logger=explicit,
+        run_logger_opener=_must_not_run,
+    )
+
+    assert calls[0]["run_logger"] is explicit
 
 
 def test_drift_restamps_grounding(

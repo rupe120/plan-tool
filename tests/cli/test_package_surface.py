@@ -422,7 +422,7 @@ class TestBackendSelection:
         )
         assert get_active_backend().name == "claude"
 
-    def test_gemini_model_selects_provisional_gemini_without_catalog_fetch(
+    def test_gemini_model_selects_agy_without_catalog_fetch(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.delenv("PLAN_TOOL_BACKEND", raising=False)
@@ -431,11 +431,17 @@ class TestBackendSelection:
             "fetch_catalog",
             lambda **_kw: pytest.fail("an explicit model needs no default lookup"),
         )
-        monkeypatch.setattr(shutil, "which", lambda _binary: "/usr/bin/gemini")
+        monkeypatch.setattr(shutil, "which", lambda _binary: "/usr/bin/agy")
         assert cli.main(tmp_repo.argv("--model", "gemini-3-pro", "list")) == 0
         active = get_active_backend()
-        assert active.name == "gemini"
-        assert active.streaming_argv("P")[-3:] == ["--model", "gemini-3-pro", "P"]
+        assert active.name == "agy"
+        assert active.binary == "agy"
+        assert active.streaming_argv("P")[-3:] == [
+            "--model",
+            "gemini-3-pro",
+            "--print=P",
+        ]
+        assert active.streaming_transport("P").prompt_bytes == 1
 
     def test_unregistered_backend_is_synthesized(
         self, tmp_repo, capsys: pytest.CaptureFixture[str],
@@ -531,7 +537,7 @@ class TestBackendSelection:
 
     @pytest.mark.parametrize(
         ("model", "backend"),
-        (("gpt-6.1-sol", "codex"), ("gemini-3-pro", "gemini")),
+        (("gpt-6.1-sol", "codex"), ("gemini-3-pro", "agy")),
     )
     def test_nondefault_model_family_preflights_missing_binary(
         self, tmp_repo, capsys: pytest.CaptureFixture[str],
@@ -717,14 +723,18 @@ class TestModelSelection:
     ) -> None:
         monkeypatch.delenv("PLAN_TOOL_BACKEND", raising=False)
         _write_backends_json(
-            tmp_repo, {"gemini": {"extra_streaming_argv": ["--project-flag"]}}
+            tmp_repo, {"agy": {"extra_streaming_argv": ["--project-flag"]}}
         )
-        monkeypatch.setattr(shutil, "which", lambda _binary: "/usr/bin/gemini")
+        monkeypatch.setattr(shutil, "which", lambda _binary: "/usr/bin/agy")
 
         assert cli.main(tmp_repo.argv("--model", "gemini-3-pro", "list")) == 0
-        assert "--project-flag" in get_active_backend().streaming_argv("P")
+        active = get_active_backend()
+        assert active.name == "agy"
+        argv = active.streaming_argv("P")
+        assert "--project-flag" in argv
+        assert argv[-1] == "--print=P"
         err = capsys.readouterr().err
-        assert "unknown backend 'gemini'" not in err
+        assert "unknown backend 'agy'" not in err
 
     def test_unknown_override_key_warns(
         self, tmp_repo, capsys: pytest.CaptureFixture[str],

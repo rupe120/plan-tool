@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "plan_slug": "annotate-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-annotate-model-failure-receipts.md",
+  "created_at": "2026-12-19T03:44:32Z",
+  "kind": "run-reconcile",
+  "step_id": 5,
+  "plan_fingerprint": "0f88f168ce26d0304b7a4eb351b34f7eae61bf591063147808677f46191683b8",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "60eae91a790196ece4e3c3b947ab1e6575ebaea34a22474ec6b8f6ae77b84a52",
+    "DATA_CONTRACT.md": "dddaca65bdbfe3a228bbe1684792dc3eafcfb00825de1f8d658eb71d3dbd99f1",
+    "RUNBOOK.md": "2cd4775aafb5d0117089745d97b4ebca29706af927e12153900406bb28622c72",
+    "changelog.d/annotate-model-failure-receipts.md": "f7623bd117f37a67ab808c9bb6210e610b4f540d40fd8f9faf18b0106193a799",
+    "docs/OPERATIONS.md": "c45281175c55e274945a91ec76a9d255161621e9f97ab42803a269255f024117",
+    "plan_tool/annotate.py": "857dc09f21cb377105be3d5039038230772fe2ceb9cfee224c5710a17e7baea5",
+    "plan_tool/cli/annotate_cmd.py": "263ea052c38fd0d39c51edb022b0a4b49a65dae3f5ee4599bc8fc7789224c708",
+    "tests/cli/test_annotate_cmd.py": "b4e79a578a0bdd2836a33c2a61e8a2d9e82a90ed4830defcddeeb9e0e0222222",
+    "tests/test_annotate.py": "271e62dc72bcaab7d23c98a73d99cc66e42c1f45847314b5d0c6a150145c257a",
+    "tests/test_run_log_call_coverage.py": "50f795f0aaf79e32e80097b1071ab630ca739adfc209de90fa7193d43b9ac9ae"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 5 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 5 of 5 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}

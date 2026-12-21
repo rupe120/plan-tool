@@ -1,0 +1,25 @@
+{
+  "plan_slug": "annotate-model-failure-receipts",
+  "grounded_at": "2026-12-19T03:15:52Z",
+  "plan_fingerprint": "2ab98c53788337a699bdc3548b5c1b7e7aec36a20f25ec0845c3282f4c5a3340",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "cc607c776cbb3769bf7ca6b82939b036eeca67fc5e88410d6b878ca6c0b3c50c",
+    "DATA_CONTRACT.md": "35cf64f3e05fe00a7ccb0d14142b56091050268f0f0b96ea1f1549846c820bea",
+    "RUNBOOK.md": "de08cfc2938f2a4105878b0bd9bf71a0db56cc6f6e568a91a74f5324d5e3dec9",
+    "docs/OPERATIONS.md": "32a825262d483e2dd11d2985fa6f17dea86e69deac803c169ecc923247684f4c",
+    "plan_tool/annotate.py": "c16f53cfad7984660c89f493985cb2117a3aa6b59d620013531a05c601b15eae",
+    "plan_tool/cli/annotate_cmd.py": "3d19ea14a6ba8889c71078e1ac94617232ec17ec4f3eddb7b81b1c33c301238a",
+    "tests/cli/test_annotate_cmd.py": "a3fe7b3c6fa2861aa8fde39cf4d191a494931ca8ff86ccac8b41398e26e71f9a",
+    "tests/test_annotate.py": "7a651f0893c0ab3ee8821bff15cc6659e08ed9c3853efbc17beed6744cb68ec3",
+    "tests/test_run_log_call_coverage.py": "4a74ed96211b85ad77a454b95504740c810fdbf05713d3052fc1bc0e04ee6057"
+  },
+  "step_authoring_fingerprints": {
+    "1": "2ed1679ba3f0c9f6c252a9332d74375794bad9cfd34cc86eebb51185fb010127",
+    "2": "1b6158be1f8ad8227f7ec035660a053608f4cd48bb978c6c31484b369edc9a13",
+    "3": "f394f715197cbce9ccfbce2372d2e44c66c3b363344af349aab7415b683726af",
+    "4": "1432aeab9f390dee5c4d29455ddf5a54ee7a4f822f97247b92b126fe59870e18",
+    "5": "960d36b1fb79f786268b744c1eca00e623255c2f62f8565a1cb05d42cb656508",
+    "6": "bea643b039ffbb954dffa220a40f11b60652fa1fe9cea6c804573a5c9c36098e"
+  },
+  "schema_version": 1
+}

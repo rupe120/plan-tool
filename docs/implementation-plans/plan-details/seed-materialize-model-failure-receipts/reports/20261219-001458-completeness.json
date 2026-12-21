@@ -1,0 +1,91 @@
+{
+  "version": 4,
+  "plan_slug": "seed-materialize-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-seed-materialize-model-failure-receipts.md",
+  "created_at": "2026-12-19T00:14:58Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "d602ab18838d22989e3caccfb265f32dfec8926d601addc47c617cd9a12045f6",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "04a7e70be8d7a8ccc583a79d071d9aa05d0c952bdfd0a0f0e6258c8c1f725da8",
+    "DATA_CONTRACT.md": "369bc96dafd772c55d82774e5748c7c6e3bf201a08abc426d03ee361f69d2a48",
+    "RUNBOOK.md": "0120287f940b460a7ab2439fa2f31361308641f953dd6715681e821eb6abe078",
+    "docs/OPERATIONS.md": "b0fe0ae3d12bf6c4bfa4f32000809f82ad6e2a2bee076ed76f4783f0ab44a527",
+    "plan_tool/roadmap.py": "448caa8458e417073bcff509a7d80272d3b824c70d411cb46dd001857b5a5d28",
+    "tests/cli/test_roadmap_cmd.py": "8cdc25700ddb4629e9a7087fd38e74e8ff33942f79f280f8015cc1b8d522b5f8",
+    "tests/test_roadmap.py": "61e9f117ca6ca2ea1baa27d1553914c72ac7d6d748330fa8c7622565dfdc0fda"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/01-plan-tool-roadmap-py-materialize-plan.md": "2b3af7dafaa85de8cc0c50976d6984050081dd007c5555d0576f851d94782f47",
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/02-deterministic-receipt-coverage-tests.md": "f1b513b67f73d810abd7f1906bad98aa34a91b4de90dcdf8b8327e42720a7f4d",
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/03-one-cli-wiring-test-tests-cli-test.md": "bef4934632ecd92164c1fb0f1546d37086a4d8d6d2539f446bb18e5fd9de92d0",
+    "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md": "b504fc0fe24406ebe883d5f44ff73bfbbc59fddab410a2ce712901362c1ec340"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Seed Materialize Model Failure Receipts\n\n`seed-materialize-model-failure-receipts` \u00b7 generated 2026-12-19T00:14:58Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit seed-materialize-model-failure-receipts --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Seed Materialize Model Failure Receipts\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit seed-materialize-model-failure-receipts --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "99248847719205de2c988cd64ffc10e1f7bea79efaed63d532540526caa012ae",
+    "detail_bundle_digest": "7bfba3cfb9119846ce7ea5c91b6b012e09790ed4d5a984bb8b57a4cc833410d6",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/01-plan-tool-roadmap-py-materialize-plan.md",
+        "state": "present",
+        "digest": "2b3af7dafaa85de8cc0c50976d6984050081dd007c5555d0576f851d94782f47"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/02-deterministic-receipt-coverage-tests.md",
+        "state": "present",
+        "digest": "f1b513b67f73d810abd7f1906bad98aa34a91b4de90dcdf8b8327e42720a7f4d"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/03-one-cli-wiring-test-tests-cli-test.md",
+        "state": "present",
+        "digest": "bef4934632ecd92164c1fb0f1546d37086a4d8d6d2539f446bb18e5fd9de92d0"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/seed-materialize-model-failure-receipts/04-document-seed-materialization-producer.md",
+        "state": "present",
+        "digest": "b504fc0fe24406ebe883d5f44ff73bfbbc59fddab410a2ce712901362c1ec340"
+      }
+    ],
+    "source_seed_digest": "cebbf382b4d8fd5cfc103608f6903fc64b636cebba75d3aaf94a205e394d6fb3",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}

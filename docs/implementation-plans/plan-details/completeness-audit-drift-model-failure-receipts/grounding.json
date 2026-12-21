@@ -1,0 +1,22 @@
+{
+  "plan_slug": "completeness-audit-drift-model-failure-receipts",
+  "grounded_at": "2026-12-21T03:15:42Z",
+  "plan_fingerprint": "f31d177014d96f44bd9358237a98042bd31a6b343b5fe967d3bcd4cc3f126af7",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "9d881a1fdde2bb29476049c23242af6cd96dab935fc6ffb7fe043b5720bd2009",
+    "DATA_CONTRACT.md": "01d13d3dddcda1b9ef4ba006e6498cf531638034de745a58c4fa6d62b9b8d6d7",
+    "RUNBOOK.md": "86c045a381139043224ed0093818f2510c63acb0e6a126c4abccd5903167e8db",
+    "docs/OPERATIONS.md": "98c5762ec67b8e2800be6b3034f3aa837ab5f15316ac55af88dd946ac7544cfc",
+    "plan_tool/cli/completeness_phases.py": "19c2bacef3a6afdf3db6aa0c52b34cb37b521b1d74af1c9046780d580e15276f",
+    "tests/cli/test_completeness_cmd.py": "72d0fbce2eb42861cc985acc88efdac0a26b486fd7139569146a0c1032c8df0d",
+    "tests/test_auto_reconcile.py": "c77a602d00d1a67f6645eda1449d26c96c1706996ebb5fa79ca28530e3a373a1",
+    "tests/test_cli.py": "be0128734bbfd06a1d8badc57f5b21b1681291ba65724d17cfb434a3aff84b2a"
+  },
+  "step_authoring_fingerprints": {
+    "1": "886c2705ff98ea47c9f259960124388c034e245464254575e2b7f2a0c900ab82",
+    "2": "b69afa1d6879c5150c3bf2a6e434355a4c478d5ed402a324b350d2ab231ef23c",
+    "3": "f093de119ffac17c3ba64cf99fa2b6bfbfc6cfb12abe205d771999393c1dcc8a",
+    "4": "f9e063662b59384492ed851a750041b71a41c5a5e65a78da5f5a9cd71d8d54b2"
+  },
+  "schema_version": 1
+}

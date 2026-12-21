@@ -1,0 +1,117 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-plan-walk-detail-reconcile-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-reconcile-plan-walk-detail-reconcile-model-failure-receipts.md",
+  "created_at": "2026-12-21T13:33:38Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "e91e849dc94845a0e016e5f67e46819758bcd9c1d2399b7c6f88f2b9b3a83470",
+  "code_fingerprint": {
+    "BACKLOG.md": "6d880f37e5dbbfb66f43697b154ab6178139132cda7014f7b3be08d7a2cab1c2",
+    "BUG_BACKLOG.md": "34233398db5522d62d1dd81deb65b03e26237b12f77cff5920a14ca597710b0c",
+    "DATA_CONTRACT.md": "bb9618bbb4e4fe925cb1d697b44cd1563c2942936e527e73484d1b554636c11c",
+    "RUNBOOK.md": "a2d47a0d2e5495cdb1ec60a0b7faf01e9121731b2deaf2cdc216a8c8739f785c",
+    "docs/OPERATIONS.md": "cacbe39623d6eb170eeab6a0e346c554c21ddc45616d2507b872413d3da48c2c",
+    "plan_tool/cli/review_cmd.py": "fe2856f00424afc2c435f694a890f69b3690a435229f0eb288890bd3580a26c3",
+    "tests/cli/test_review_actions.py": "f8edf6dbaceb5889e7a642c167adea499f7a17692b5fc9b80669e2073f86dc3c",
+    "tests/cli/test_review_cmds.py": "cb5edf10266fdedf9e3cf6e129c142323cd3dcc702e33e538d144a5f5c1f85a9",
+    "tests/test_review_walk.py": "835cbc10eb29e0a87dc39716569cfb76a989a83d4bc27658e8978a1aab54757d"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/01-cmd-review-walk-open-runlogwriter-when.md": "cfa9696123f5b4c95ab9986af336e2d857a79f1329ea24464c6d0b6608107e71",
+    "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/02-pin-standalone-reconcile-plan-walk.md": "4d7f5606cd4815d2b9688e9819a1de0a64255fafe1a336b93ac40ef69a5cdd5f",
+    "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/03-update-producer-docs-data-contract-md.md": "baddbe6cfd4208366650ac90fbe2bda3e99e0f2e7549034d2fc6e8d3f0caefea"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Plan Walk Detail Reconcile Model Failure Receipts\n\n`reconcile-plan-walk-detail-reconcile-model-failure-receipts` \u00b7 generated 2026-12-21T13:33:37Z \u00b7 mode: iterate \u00b7 round 5 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `66da2320e86f84a27444aadea08082af6679811da2b47352663514427203d679`\n- **Detail bundle digest:** `d57cfbc65424624bfad319a73f7729804fa32252a17bd152c5574f3cc54a5eb8`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 3 (+0 vs. first audit)\n- **Detail-bundle size:** 48924 bytes (+48924 vs. first audit)\n- **Keystone fan-out:** 0.50\n- **Satellite ratio:** 0.33\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[step-1-test-module-ownership]` [confidence: limited]: Step 1 detail obligates `tests/test_review_walk.py` changes (run_logger on the builder, run-log open/close fences, interrupt `run_end`) in its Tests and Acceptance criteria sections, but the plan frontmatter step 1 `files:` lists only `plan_tool/cli/review_cmd.py` while step 2 `files:` also lists `tests/test_review_walk.py`, and both detail files name overlapping cases such as `test_cmd_review_walk_interrupt_emits_run_end_error_130` without stating which step lands them first. With `enforce_step_tests: true`, that leaves the committed step graph ambiguous about where those tests ship and which run step must go green before docs (step 3). Sites: plan frontmatter step 1 `files:`; plan frontmatter step 2 `files:`; `01-cmd-review-walk-open-runlogwriter-when.md` Files, Tests, Acceptance criteria; `02-pin-standalone-reconcile-plan-walk.md` Files and Tests (`TestCliReviewWalkSubcommand` extensions).\n  - Fix: Add the step 1 test paths to step 1 `files:` (or narrow step 1 acceptance to wiring-only and move every listed walk log fence test into step 2 only), and add one explicit split sentence in both detail files listing which test names are step-1 versus step-2 deliverables.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-31ba3b96]` [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-c7953e03]` [confidence: limited]: The plan's `## Acceptance criteria` names `claude_call`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-6649e754]` [confidence: limited]: The plan's `## Acceptance criteria` names `rc=130`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9088d771]` [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-5b894c9a]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_end`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-bae4405c]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-6ec93e9e]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_disposition`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step2-granularity-split-c353f6d2]` [confidence: limited]: Step 2 \"Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile` receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py` refresh receipt tests where they fit): on a logged TTY walk, each closed rejection (`invoke`, `invoker-raised`, `malformed-findings`) emits one `model_failure_receipt` with phase `claude_call` and the shipped sidecar rules; a length-zero retained reply keeps `reason` in that trio and records `sidecar_disposition` `no-response` with no sidecar file; usable findings, saved `detail-reconcile` reuse, and diagnostic-write failure leave printed walk outcome and exit code unchanged; JSONL holds no raw reply text. Assert `RunLogWriter.start`/`run_end` fire only when an action handler is built (`test_review_walk.py` TTY setup case gains `run_logger` on the builder call). Pin logged-walk interrupt: `run_end` records `rc=130` / `interrupted` and the command exits 130. Add no-spend silence cases (validation rc 2, empty recommendations, non-TTY, remote skip-only, unresolved plan). Assert `reconcile-plan` inline walks still use the existing command logger and create no `reconcile-plan-walk` JSONL. Drive receipt matrix through `main([...,'reconcile-plan-walk',...])` in `test_review_cmds.py`; dispatch/detail-reconcile seams in `test_review_actions.py` as needed. No new runtime dependencies.\" carries refactor verb(s) ['inline'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n## Suggested next steps\n\n- Close 1 conceptual-completeness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (not auto-applied; each needs your judgment).\n- `plan-tool completeness-audit reconcile-plan-walk-detail-reconcile-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Plan Walk Detail Reconcile Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `66da2320e86f84a27444aadea08082af6679811da2b47352663514427203d679`\n- **Detail bundle digest:** `d57cfbc65424624bfad319a73f7729804fa32252a17bd152c5574f3cc54a5eb8`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[step-1-test-module-ownership]` [confidence: limited]: Step 1 detail obligates `tests/test_review_walk.py` changes (run_logger on the builder, run-log open/close fences, interrupt `run_end`) in its Tests and Acceptance criteria sections, but the plan frontmatter step 1 `files:` lists only `plan_tool/cli/review_cmd.py` while step 2 `files:` also lists `tests/test_review_walk.py`, and both detail files name overlapping cases such as `test_cmd_review_walk_interrupt_emits_run_end_error_130` without stating which step lands them first. With `enforce_step_tests: true`, that leaves the committed step graph ambiguous about where those tests ship and which run step must go green before docs (step 3). Sites: plan frontmatter step 1 `files:`; plan frontmatter step 2 `files:`; `01-cmd-review-walk-open-runlogwriter-when.md` Files, Tests, Acceptance criteria; `02-pin-standalone-reconcile-plan-walk.md` Files and Tests (`TestCliReviewWalkSubcommand` extensions).\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `claude_call`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `rc=130`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_end`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_disposition`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 2 \"Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile` receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py` refresh receipt tests where they fit): on a logged TTY walk, each closed rejection (`invoke`, `invoker-raised`, `malformed-findings`) emits one `model_failure_receipt` with phase `claude_call` and the shipped sidecar rules; a length-zero retained reply keeps `reason` in that trio and records `sidecar_disposition` `no-response` with no sidecar file; usable findings, saved `detail-reconcile` reuse, and diagnostic-write failure leave printed walk outcome and exit code unchanged; JSONL holds no raw reply text. Assert `RunLogWriter.start`/`run_end` fire only when an action handler is built (`test_review_walk.py` TTY setup case gains `run_logger` on the builder call). Pin logged-walk interrupt: `run_end` records `rc=130` / `interrupted` and the command exits 130. Add no-spend silence cases (validation rc 2, empty recommendations, non-TTY, remote skip-only, unresolved plan). Assert `reconcile-plan` inline walks still use the existing command logger and create no `reconcile-plan-walk` JSONL. Drive receipt matrix through `main([...,'reconcile-plan-walk',...])` in `test_review_cmds.py`; dispatch/detail-reconcile seams in `test_review_actions.py` as needed. No new runtime dependencies.\" carries refactor verb(s) ['inline'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- Close 1 conceptual-completeness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (not auto-applied; each needs your judgment).\n- `plan-tool completeness-audit reconcile-plan-walk-detail-reconcile-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-7fff953a",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1 detail obligates `tests/test_review_walk.py` changes (run_logger on the builder, run-log open/close fences, inter",
+      "body": "Step 1 detail obligates `tests/test_review_walk.py` changes (run_logger on the builder, run-log open/close fences, interrupt `run_end`) in its Tests and Acceptance criteria sections, but the plan frontmatter step 1 `files:` lists only `plan_tool/cli/review_cmd.py` while step 2 `files:` also lists `tests/test_review_walk.py`, and both detail files name overlapping cases such as `test_cmd_review_walk_interrupt_emits_run_end_error_130` without stating which step lands them first. With `enforce_step_tests: true`, that leaves the committed step graph ambiguous about where those tests ship and which run step must go green before docs (step 3). Sites: plan frontmatter step 1 `files:`; plan frontmatter step 2 `files:`; `01-cmd-review-walk-open-runlogwriter-when.md` Files, Tests, Acceptance criteria; `02-pin-standalone-reconcile-plan-walk.md` Files and Tests (`TestCliReviewWalkSubcommand` extensions).",
+      "suggested_action": "Add the step 1 test paths to step 1 `files:` (or narrow step 1 acceptance to wiring-only and move every listed walk log fence test into step 2 only), and add one explicit split sentence in both detail files listing which test names are step-1 versus step-2 deliverables.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "step-1-test-module-ownership",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "66da2320e86f84a27444aadea08082af6679811da2b47352663514427203d679",
+      "detail_bundle_digest": "d57cfbc65424624bfad319a73f7729804fa32252a17bd152c5574f3cc54a5eb8",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/01-cmd-review-walk-open-runlogwriter-when.md",
+          "state": "present",
+          "digest": "cfa9696123f5b4c95ab9986af336e2d857a79f1329ea24464c6d0b6608107e71"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/02-pin-standalone-reconcile-plan-walk.md",
+          "state": "present",
+          "digest": "4d7f5606cd4815d2b9688e9819a1de0a64255fafe1a336b93ac40ef69a5cdd5f"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/03-update-producer-docs-data-contract-md.md",
+          "state": "present",
+          "digest": "baddbe6cfd4208366650ac90fbe2bda3e99e0f2e7549034d2fc6e8d3f0caefea"
+        }
+      ],
+      "source_seed_digest": "b249f68641fed328a0e558016948ae15ac4f2cab49b579ec72f6330055470b64",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 3,
+    "detail_bundle_bytes": 48924,
+    "keystone_fan_out": 0.5,
+    "satellite_ratio": 0.3333333333333333,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}

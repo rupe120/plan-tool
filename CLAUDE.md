@@ -106,12 +106,24 @@ uv run pytest tests/test_review.py::TestSomething -q   # single test/class
 
 `uv tool install --editable .` puts `plan-tool` on PATH against this clone (no reinstall on `git pull`). There is no separate lint/build step beyond pytest.
 
+## Adding a subcommand
+
+Update these together:
+
+- Add or extend the owning command module's `register(subparsers) -> dict[str, Handler]`: the `sub.add_parser(...)` block plus the returned `{name: handler}` dispatch entries. For a brand-new module, append it to `COMMAND_MODULES` in `plan_tool/cli/app.py`.
+- Update the intent-grouped subcommand catalog in the package docstring at the top of `plan_tool/cli/__init__.py`. It is the byte-exact source of the `--help` description, pinned by `tests/cli/package_surface_help.golden.txt`.
+- Update the "Subcommands at a glance" table in each installed router (`integrations/{claude,codex,cursor}/SKILL.md`).
+- Add characterization tests under `tests/cli/` (see `TESTING.md`).
+
 ## Model selection
 
 **Use the strongest tier for conceptual work (Claude `claude-opus-5-5`) and the
 working tier for audit, implementation, and validation (Claude
 `claude-sonnet-5-5`). Codex uses `gpt-6.2-sol` for both. Cursor passes no
-`--model` and uses Auto.** The general
+`--model` and uses Auto.** These are the models to set in
+`.plan-tool/backends.json`, or to name explicitly when asked. A driving session
+passes `--backend` or `--model` only when the user or the project's
+instructions name one; otherwise plan-tool's defaults apply. The general
 rule and its rationale live in the owner's personal user-level `CLAUDE.md` (not in this repository) § "Spend the stronger model
 where a mistake compounds"; the per-subcommand mapping lives in
 [`integrations/shared/DIRECTIVES.md`](integrations/shared/DIRECTIVES.md) §

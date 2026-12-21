@@ -14,7 +14,8 @@ Tier T2 is clear (`backlog-arc-tier-t2.md`'s exit
 condition holds) and no active feature-breakout arc or `BACKLOG.md`
 Now/Next/Blocked/Parked board item is your session's constraint. #327 is
 complete; its [seed-ingestion arc](backlog-arc-seed-ingestion.md) records the
-delivered route and is not a current T3 pick.
+delivered route and is not a current T3 pick. Membership below matches
+`BACKLOG.md` § "Priority bands" as of 2026-12-18.
 
 ## Delivery cadence
 
@@ -25,7 +26,20 @@ push automatically; push only when the user explicitly requests it.
 
 ## Ordered route
 
-1. **#66** — contract-trace audit mode.
+Read each item's full `BACKLOG.md` entry before acting; this file does not
+restate the work.
+
+1. **#66** — contract-trace audit mode. The readiness lens records a
+   spike-gated front: validate contract extraction from plan prose before
+   the build.
+2. **#202** — each acceptance criterion names its test, checked to exist.
+3. **#312** — `detail` grounds on the reference text `create` already fetched.
+4. **#332** — a run-log sink for `create`'s developer-doc research call.
+5. **#539** — `decision-needed`. Exit checks reported as unverified; setting
+   `test_command` is the interim workaround.
+
+**#385** is P2 and `evidence-gated` (it waits on a connector consumer that
+needs it) and routed by `backlog-arc-roadmap.md`.
 
 ## Exit and handoff
 
@@ -33,12 +47,13 @@ This tier is clear — proceed to the remaining idle plans (see `BACKLOG.md`'s
 Now/Next/Blocked/Parked board, "Next (idle plans)" row, for the current list
 — it is a working, frequently-refreshed list and is not duplicated here to
 avoid drift), then to
-[tier T4](backlog-arc-tier-t4.md) once #66 is resolved or
-explicitly deferred with a stated reason in `BACKLOG.md`.
+[tier T4](backlog-arc-tier-t4.md) once #66, #202, #312, and #332 are each
+resolved or explicitly deferred with a stated reason in `BACKLOG.md`. #539
+stays until its decision lands.
 
 ## Out of scope
 
-This file does not carry #66's implementation content — read the
-item's full `BACKLOG.md` entry before acting. It does not widen to cover
-unrelated verifiability/grounding work
-that has not been tier-tagged T3 in `BACKLOG.md`.
+This file does not carry the implementation content of the items above —
+read each full `BACKLOG.md` entry before acting. It does not widen to cover
+unrelated verifiability/grounding work that has not been tier-tagged T3 in
+`BACKLOG.md`.

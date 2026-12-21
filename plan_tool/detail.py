@@ -179,7 +179,7 @@ from plan_tool.project_profile import (
     render_project_context_block,
 )
 from plan_tool.telemetry import record_prompt_budget
-from plan_tool.renderer import prompts_dir, read_plain_words_swaps
+from plan_tool.renderer import prompts_dir, quote_rejected_reply, read_plain_words_swaps
 from plan_tool.scenario_capture import (
     CATEGORY_FAILURE,
     CATEGORY_FOUNDATIONAL,
@@ -2773,7 +2773,7 @@ def _author_step_detail(
                     "the detail file parses, but its required deferrals "
                     "envelope is missing or has invalid JSON.\n\n"
                     "Previous response:\n\n"
-                    + rejected_raw
+                    + quote_rejected_reply(rejected_raw)
                     + "\n\nReturn ONLY the trailing "
                     "`<!-- plan-tool-detail-deferrals` JSON envelope. "
                     "State the deferrals explicitly, using "

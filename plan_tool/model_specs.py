@@ -224,17 +224,24 @@ def fetch_catalog(
 _BACKEND_PROVIDER_ALIASES = {
     "claude": "anthropic",
     "codex": "openai",
+    "agy": "google",
+    # Explicit ``--backend gemini`` stays provisional and still sources a
+    # Google catalog default. It is not a family key: ``_MODEL_BACKEND_ALIASES``
+    # collapses two family keys that share one provider.
     "gemini": "google",
     "gemini-cli": "google",
 }
 
-# Canonical backend names and their unambiguous model-family prefixes. Gemini
-# remains provisional until it has a packaged integration.
+# Canonical backend names and their unambiguous model-family prefixes.
+# ``agy`` owns the ``gemini`` prefix (Antigravity CLI). Explicit
+# ``--backend gemini`` is the provisional descriptor whose binary is ``gemini``.
 _MODEL_FAMILY_PREFIXES = {
     "claude": ("claude",),
-    "gemini": ("gemini",),
+    "agy": ("gemini",),
     "codex": ("gpt", "chatgpt", "codex", "o1", "o3", "o4"),
 }
+# Explicit names that stay synthesizable after they leave the family set.
+_EXPLICIT_PROVISIONAL_BACKEND_NAMES = frozenset({"gemini"})
 
 # Provider-qualified model ids use the same canonical backend set.
 _MODEL_BACKEND_ALIASES = {
@@ -273,14 +280,20 @@ def model_family_backend_names() -> frozenset[str]:
     return frozenset(_MODEL_FAMILY_PREFIXES)
 
 
+def known_backend_override_names() -> frozenset[str]:
+    """Return family and explicit provisional keys for backends.json."""
+    return model_family_backend_names() | _EXPLICIT_PROVISIONAL_BACKEND_NAMES
+
+
 def synthesize_model_family_backend(name: str) -> "CliBackend":
     """Resolve a case/whitespace-normalized model family to its real backend.
 
     Retries the registry with the normalized name first, so a case mismatch
     against an already-registered family (``Claude`` -> ``claude``) returns
-    the real backend's argv instead of a generic, broken stand-in. Only a
-    family with no registered integration yet (e.g. ``gemini``) falls
-    through to a provisional descriptor.
+    the real backend's argv instead of a generic, broken stand-in. A family
+    key with no registered integration falls through to a provisional
+    descriptor. ``gemini`` is not a family key; explicit ``--backend gemini``
+    uses :func:`plan_tool.backend.synthesize_backend` directly.
     """
     normalized = name.strip().lower()
     if normalized not in _MODEL_FAMILY_PREFIXES:
@@ -291,6 +304,23 @@ def synthesize_model_family_backend(name: str) -> "CliBackend":
         return resolve_backend(normalized)
     except ValueError:
         return synthesize_backend(normalized)
+
+
+def synthesize_fallback_backend(name: str) -> "CliBackend":
+    """Resolve a rate-limit fallback name to a family or explicit backend.
+
+    Family keys keep the registered-or-provisional family path. Explicit
+    ``gemini`` stays the provisional descriptor; other unknown names raise
+    so SWITCH can degrade to wait.
+    """
+    normalized = name.strip().lower()
+    if normalized in _MODEL_FAMILY_PREFIXES:
+        return synthesize_model_family_backend(normalized)
+    if normalized in _EXPLICIT_PROVISIONAL_BACKEND_NAMES:
+        from plan_tool.backend import synthesize_backend
+
+        return synthesize_backend(normalized)
+    raise ValueError(f"unknown fallback backend {name!r}")
 
 
 def provider_for_backend(name: str) -> str:

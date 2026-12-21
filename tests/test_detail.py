@@ -6335,6 +6335,35 @@ class TestStructuredDetailDeferrals:
         assert saved is not None
         assert [node.id for node in saved.concepts] == [bucket_id]
 
+    def test_deferral_repair_quotes_a_fenced_reply_inside_a_longer_fence(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.renderer import quote_rejected_reply
+
+        plan_path = _write_detail_plan_with_sections(tmp_path)
+        full = _structured_detail()
+        body, marker, envelope = full.partition(
+            "\n<!-- plan-tool-detail-deferrals"
+        )
+        rejected = body + "\n```json\n{\"extra\": true}\n```\n"
+        prompts: list[str] = []
+
+        def invoke(prompt: str) -> str:
+            prompts.append(prompt)
+            return rejected if len(prompts) == 1 else marker.lstrip() + envelope
+
+        results = generate_detail(
+            plan_path, repo_root=tmp_path, step_id=1,
+            invoker=invoke, reporter=NullReporter(), extract_lessons=False,
+        )
+
+        quoted = quote_rejected_reply(rejected)
+        assert results[0].written
+        assert len(prompts) == 2
+        assert quoted in prompts[1]
+        assert quoted.startswith("````\n")
+        assert "```json" in quoted
+
     def test_marker_quoted_in_body_uses_full_regeneration_not_truncation(
         self, tmp_path: Path
     ) -> None:

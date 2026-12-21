@@ -8960,6 +8960,7 @@ class TestCmdCompletenessConceptWiring:
             run_step_calls.append({
                 "step_id": kwargs.get("step_id"),
                 "mode": kwargs.get("mode"),
+                "run_logger": kwargs.get("run_logger"),
             })
             return RunResult(
                 step_id=kwargs.get("step_id") or 1,
@@ -8995,6 +8996,7 @@ class TestCmdCompletenessConceptWiring:
         assert len(run_step_calls) == 1
         assert run_step_calls[0]["mode"] == "detail-reconcile"
         assert run_step_calls[0]["step_id"] == 1
+        assert run_step_calls[0]["run_logger"] is not None
 
         err = capsys.readouterr().err
         # Header announces the auto-audit.
@@ -14595,6 +14597,31 @@ class TestCmdLessonsConsolidate:
         assert len(ends) == 1
         assert ends[0]["phase"] == "lessons_equivalence"
         assert (ends[0]["tokens_input"], ends[0]["tokens_output"]) == (100, 20)
+
+    def test_keyboard_interrupt_records_run_end_interrupted(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.cli import lessons_cmd
+
+        self._seed_project(tmp_path, "alpha rule", "beta rule")
+        self._set_tty(monkeypatch, False)
+
+        def interrupting(_prompt: str) -> str:
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(lessons_cmd, "shell_equivalence_invoker", interrupting)
+        with pytest.raises(SystemExit) as exc_info:
+            main(["--repo-root", str(tmp_path), "lessons", "consolidate"])
+        assert exc_info.value.code == 130
+        (log,) = (tmp_path / ".plan-tool" / "runs" / "lessons-consolidate").glob(
+            "*.jsonl"
+        )
+        events = [json.loads(line) for line in log.read_text().splitlines()]
+        endings = [event for event in events if event.get("event") == "run_end"]
+        assert len(endings) == 1
+        assert endings[0]["rc"] == 130
+        assert endings[0]["error"] == "interrupted"
+        assert endings[0]["outcome"] == "error"
 
     def test_atomic_write_leaves_no_tmp_artifact_on_success(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

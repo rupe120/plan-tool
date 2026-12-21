@@ -231,7 +231,7 @@ def make_base_parser(description: str) -> argparse.ArgumentParser:
         metavar="BACKEND",
         help=(
             "select the CLI backend that runs steps. Registered backends "
-            "(claude, codex, cursor) run with their shipped integration; an "
+            "(claude, codex, cursor, agy) run with their shipped integration; an "
             "unregistered name is synthesized into a provisional backend "
             "(generic argv, models.dev-sourced default model) so a new CLI "
             "is batch-invocable before an integration manifest exists. "
@@ -247,10 +247,10 @@ def make_base_parser(description: str) -> argparse.ArgumentParser:
         dest="model",
         help=(
             "model the selected backend runs steps with, passed via its "
-            "model_flag (--model for claude and cursor, -m for codex). When "
-            "--backend is absent, gpt-* / chatgpt-* / o1 / o3 / o4 / codex-* "
-            "select codex, "
-            "claude-* selects claude, and gemini-* selects gemini. Other "
+            "model_flag (--model for claude, cursor, and agy, -m for codex). "
+            "When --backend is absent, gpt-* / chatgpt-* / o1 / o3 / o4 / "
+            "codex-* select codex, "
+            "claude-* selects claude, and gemini-* selects agy. Other "
             "names stay on the configured backend. Free-form model names "
             "remain backend-specific and open-ended, so this takes no "
             "choices. Precedence: this flag > .plan-tool/backends.json "

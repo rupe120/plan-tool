@@ -1,0 +1,129 @@
+{
+  "version": 4,
+  "plan_slug": "verify-all-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-verify-all-model-failure-receipts.md",
+  "created_at": "2026-12-19T15:34:46Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "f36302e93fb122295adaaebf59a670e3b1c86966f6cfce67eba8b59dd88fe250",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "669483cc977be348f76efa136c67ddcd660e4079fba75c4f713d1c3ea2c6b17d",
+    "DATA_CONTRACT.md": "13eb46297f1fafc22b15ca4f0bfc98fc2855635d543abd5bb81f48e7e766f3a5",
+    "RUNBOOK.md": "2ab05544f59c2d9facd2d36524bdab37d351a3601139bc261f64f35461af4f56",
+    "docs/OPERATIONS.md": "0ab3a70c52497ca1f8f92dfe562e54fde00a4ce88f6f14ed2a583b0a62b59549",
+    "plan_tool/cli/review_cmd.py": "b8f95756962fff63f3c730b2351eefa5208dfdc927567cd77d1f18cb475e7780",
+    "plan_tool/launcher.py": "1f99993989eb8a3e5faaa61f0b77580784aaa85cf3486a53454c30293655ee1d",
+    "tests/cli/test_review_cmds.py": "7301b633a6d810efa482100b8e284165df0439ef7754ae88b53e2ff8129b4cba",
+    "tests/test_launcher.py": "784b8dbd97680dac1d5b1b7e4fb40871ab3333bd543fb96ec8d03d96a1bb7fe1"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/verify-all-model-failure-receipts/01-optional-keyword-only-run-logger-none.md": "7869cb267946d261da55471be8bd2472c815e3a9c63e75e2a8f0adfbb34803f6",
+    "docs/implementation-plans/plan-details/verify-all-model-failure-receipts/02-run-all-done-steps-when-receipt-phase.md": "15ee2129573869d586142ee5b5ff08cf33f6e988b6e6caf47fcfad2f36b3236e",
+    "docs/implementation-plans/plan-details/verify-all-model-failure-receipts/03-cli-integration-tests-tests-cli-test.md": "7d00443a57f776492f916f166d360d06f2359fdb18da2039fc267e34715f52c1",
+    "docs/implementation-plans/plan-details/verify-all-model-failure-receipts/04-document-verify-all-producer-data.md": "2b8905a312fa91aa1e2d3e062f417438e8f2ce9df7e40675b5d44c67c052f87b"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Verify All Model Failure Receipts\n\n`verify-all-model-failure-receipts` \u00b7 generated 2026-12-19T15:34:46Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 2\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas are reported for visibility in this bare-plan audit. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring. Correct plan contracts through a session-directed edit before authoring details.\n\n- MEDIUM `[sidecar-retained-reply]` [confidence: limited]: ## Acceptance criteria and ## Testing require `final_text or stdout` retention and malformed classification on returned `stdout` only (e.g. \u201cA non-empty `final_text` is retained over verbose stdout; malformed judgment stays on returned stdout\u201d), and step 2 states classify on `stdout` while retaining `_invoker_stats(invoker).final_text or stdout`, but step 2\u2019s enumerated unit proof in the frontmatter never names launcher tests mirroring `tests/test_launcher.py::TestReconcileFailureReceipts::test_reconcile_sidecar_keeps_final_text_over_verbose_stdout` or `test_reconcile_validity_is_judged_on_returned_stdout_not_final_text`, and step 3\u2019s CLI mirror list does not cover that pair either \u2014 an implementation can satisfy the listed cases yet ship wrong sidecar bytes on production-shaped invokers while still meeting the written acceptance bullets on paper. Sites: step 2 (`description` unit-proof list), step 3 (`description`), ## Testing (third bullet), ## Acceptance criteria (`final_text` / `stdout` bullet).\n  - Fix: Add explicit step 2 (and optionally step 3) test obligations that mirror the two reconcile receipt tests for logged `run_all_done_steps` with `receipt_phase` set, and tie them to the acceptance criteria so the property is mechanically pinned.\n- MEDIUM `[sidecar-write-failed]` [confidence: limited]: Architecture and step 2 commit that a sidecar `OSError` yields `sidecar_disposition` `write-failed` while the receipt still carries response identity, and step-scoped reconcile already pins that in `test_reconcile_sidecar_write_error_records_write_failed_keeping_identity`, but step 2\u2019s unit-proof list only names receipt-write `OSError` and neither ## Testing nor step 3 requires a `write-failed` disposition assertion for verify-all \u2014 a regression could omit the sidecar-failure path entirely and stay inside the enumerated tests. Sites: Architecture (\u201cOrdering and best-effort\u201d), step 2 (`description`), ## Testing (\u201cdiagnostic write failure\u201d), step 3 (`description`).\n  - Fix: Name a launcher (or CLI) test that forces sidecar `durable_write_bytes` failure and asserts `write-failed` with digest/byte fields present and no `sidecar_path`, matching the reconcile producer test shape.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-9fe0421c]` [confidence: limited]: The plan's `## Acceptance criteria` names `final_text`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-59e0fe80]` [confidence: limited]: The plan's `## Acceptance criteria` names `oserror`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9088d771]` [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-437581b2]` [confidence: limited]: The plan's `## Acceptance criteria` names `review_sweep`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-bae4405c]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9e38250e]` [confidence: limited]: The plan's `## Acceptance criteria` names `verify_rollup`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit verify-all-model-failure-receipts --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Verify All Model Failure Receipts\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 4 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[sidecar-retained-reply]` [confidence: limited]: ## Acceptance criteria and ## Testing require `final_text or stdout` retention and malformed classification on returned `stdout` only (e.g. \u201cA non-empty `final_text` is retained over verbose stdout; malformed judgment stays on returned stdout\u201d), and step 2 states classify on `stdout` while retaining `_invoker_stats(invoker).final_text or stdout`, but step 2\u2019s enumerated unit proof in the frontmatter never names launcher tests mirroring `tests/test_launcher.py::TestReconcileFailureReceipts::test_reconcile_sidecar_keeps_final_text_over_verbose_stdout` or `test_reconcile_validity_is_judged_on_returned_stdout_not_final_text`, and step 3\u2019s CLI mirror list does not cover that pair either \u2014 an implementation can satisfy the listed cases yet ship wrong sidecar bytes on production-shaped invokers while still meeting the written acceptance bullets on paper. Sites: step 2 (`description` unit-proof list), step 3 (`description`), ## Testing (third bullet), ## Acceptance criteria (`final_text` / `stdout` bullet).\n- MEDIUM `[sidecar-write-failed]` [confidence: limited]: Architecture and step 2 commit that a sidecar `OSError` yields `sidecar_disposition` `write-failed` while the receipt still carries response identity, and step-scoped reconcile already pins that in `test_reconcile_sidecar_write_error_records_write_failed_keeping_identity`, but step 2\u2019s unit-proof list only names receipt-write `OSError` and neither ## Testing nor step 3 requires a `write-failed` disposition assertion for verify-all \u2014 a regression could omit the sidecar-failure path entirely and stay inside the enumerated tests. Sites: Architecture (\u201cOrdering and best-effort\u201d), step 2 (`description`), ## Testing (\u201cdiagnostic write failure\u201d), step 3 (`description`).\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `final_text`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `oserror`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `review_sweep`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `verify_rollup`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit verify-all-model-failure-receipts --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-completeness-6b57889b",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "## Acceptance criteria and ## Testing require `final_text or stdout` retention and malformed classification on returned ",
+      "body": "## Acceptance criteria and ## Testing require `final_text or stdout` retention and malformed classification on returned `stdout` only (e.g. \u201cA non-empty `final_text` is retained over verbose stdout; malformed judgment stays on returned stdout\u201d), and step 2 states classify on `stdout` while retaining `_invoker_stats(invoker).final_text or stdout`, but step 2\u2019s enumerated unit proof in the frontmatter never names launcher tests mirroring `tests/test_launcher.py::TestReconcileFailureReceipts::test_reconcile_sidecar_keeps_final_text_over_verbose_stdout` or `test_reconcile_validity_is_judged_on_returned_stdout_not_final_text`, and step 3\u2019s CLI mirror list does not cover that pair either \u2014 an implementation can satisfy the listed cases yet ship wrong sidecar bytes on production-shaped invokers while still meeting the written acceptance bullets on paper. Sites: step 2 (`description` unit-proof list), step 3 (`description`), ## Testing (third bullet), ## Acceptance criteria (`final_text` / `stdout` bullet).",
+      "suggested_action": "Add explicit step 2 (and optionally step 3) test obligations that mirror the two reconcile receipt tests for logged `run_all_done_steps` with `receipt_phase` set, and tie them to the acceptance criteria so the property is mechanically pinned.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "sidecar-retained-reply",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-b88bae7d",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Architecture and step 2 commit that a sidecar `OSError` yields `sidecar_disposition` `write-failed` while the receipt st",
+      "body": "Architecture and step 2 commit that a sidecar `OSError` yields `sidecar_disposition` `write-failed` while the receipt still carries response identity, and step-scoped reconcile already pins that in `test_reconcile_sidecar_write_error_records_write_failed_keeping_identity`, but step 2\u2019s unit-proof list only names receipt-write `OSError` and neither ## Testing nor step 3 requires a `write-failed` disposition assertion for verify-all \u2014 a regression could omit the sidecar-failure path entirely and stay inside the enumerated tests. Sites: Architecture (\u201cOrdering and best-effort\u201d), step 2 (`description`), ## Testing (\u201cdiagnostic write failure\u201d), step 3 (`description`).",
+      "suggested_action": "Name a launcher (or CLI) test that forces sidecar `durable_write_bytes` failure and asserts `write-failed` with digest/byte fields present and no `sidecar_path`, matching the reconcile producer test shape.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "sidecar-write-failed",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "f36302e93fb122295adaaebf59a670e3b1c86966f6cfce67eba8b59dd88fe250",
+    "detail_bundle_digest": "dec72155be00dfa3528a09f3f3251c73b51b3e4abb08722025b888ff42be3143",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/verify-all-model-failure-receipts/01-optional-keyword-only-run-logger-none.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/verify-all-model-failure-receipts/02-run-all-done-steps-when-receipt-phase.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 3,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/verify-all-model-failure-receipts/03-cli-integration-tests-tests-cli-test.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 4,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/verify-all-model-failure-receipts/04-document-verify-all-producer-data.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "cb7e0d8fdd69032971c2dcc9d243ca6176831f6e4978d31aeb2aa85704d5a560",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}

@@ -7,7 +7,7 @@ arguments that reach the orchestrator, and the mapping from a ``RoadmapResult``
 onto an exit code and a printed summary. Whether the orchestrator itself is
 correct is ``tests/test_roadmap.py``'s job.
 
-**Ten deliberate exceptions**:
+**Eleven deliberate exceptions**:
 :class:`TestOverwriteAdviceIsPrintedExactlyOnce` and
 :class:`TestFeedbackSummaryOverTheRealOrchestrator` run the CLI over the *real*
 orchestrator with a stubbed invoker. Layer-isolated tests on both sides passed
@@ -38,6 +38,10 @@ built from the replacement the library stored rather than from the candidate tha
 runs the operator's whole sequence over the real orchestrator with only the model replies canned: the seam
 between the proposal output, the answered-route refusal, and the two approve invocations is visible only
 over the real orchestrator.
+``test_materialize_recovered_invoke_emits_model_failure_receipt_in_command_jsonl`` runs
+``--materialize`` over the real ``materialize_and_diff_one_plan`` / ``_materialize_plan_seed`` chain
+with only the invoker canned: a stubbed materialize function cannot show that the command-owned run log
+records a redacted ``model_failure_receipt`` on the wired path.
 """
 
 from __future__ import annotations
@@ -5251,6 +5255,12 @@ class TestMaterializeMode:
             json.loads(line) for line in logs[0].read_text(encoding="utf-8").splitlines()
         ]
 
+    @staticmethod
+    def _receipts_from_events(events: list[dict]) -> list[dict]:
+        return [
+            event for event in events if event["event"] == "model_failure_receipt"
+        ]
+
     def _assert_snapshot_removed(self, tmp_path: Path) -> None:
         assert not (
             tmp_path / ".plan-tool" / "runs" / "my-roadmap" / "in-flight.json"
@@ -6063,6 +6073,58 @@ class TestMaterializeMode:
             calls[0]["materialization_observer"],
             roadmap._MaterializationObserver,
         )
+
+    def test_materialize_recovered_invoke_emits_model_failure_receipt_in_command_jsonl(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The command-owned run log records a redacted receipt on the real materialize path."""
+        _init_receipt_worktree(tmp_path)
+        _write_apply_fixtures(tmp_path)
+        rejected_marker = "cli-materialize-rejected-reply-marker"
+        success_seed = _cite_accepted(
+            _draft_seed_text(body="# Seed a\n"), tmp_path, "my-roadmap"
+        )
+        responses = iter(
+            (
+                (7, f"{rejected_marker}: unusable draft seed"),
+                (0, success_seed),
+            )
+        )
+
+        def invoker(_prompt: str) -> tuple[int, str]:
+            return next(responses)
+
+        def boom(*_args, **_kwargs) -> None:
+            raise AssertionError("materialize mode must not dispatch another mode")
+
+        monkeypatch.setattr(f"{MODULE}.run_roadmap", boom)
+        monkeypatch.setattr(f"{MODULE}.apply_roadmap_seeds", boom)
+        monkeypatch.setattr(
+            f"{MODULE}.classify_draft_seeds",
+            lambda _artifact, **_kwargs: _classifications(
+                **{"plan-a": "missing", "plan-b": "current"}
+            ),
+        )
+        monkeypatch.setattr(
+            f"{MODULE}.write_seed_refresh_report", lambda *_args, **_kwargs: None
+        )
+
+        assert (
+            cmd_roadmap(
+                _ns(tmp_path, materialize="plan-a", from_existing=None),
+                invoker=invoker,
+            )
+            == 0
+        )
+
+        events = self._lifecycle_events(tmp_path)
+        receipts = self._receipts_from_events(events)
+        assert len(receipts) == 1
+        assert receipts[0]["phase"] == "seed-materialize:plan-a"
+        assert receipts[0]["attempt"] == 1
+        assert receipts[0]["reason"] == FAILURE_INVOKE
+        assert rejected_marker not in json.dumps(events)
+        self._assert_snapshot_removed(tmp_path)
 
     def test_materialize_row_preparation_refusal_closes_the_active_phase(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

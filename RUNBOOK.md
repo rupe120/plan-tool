@@ -2142,19 +2142,100 @@ or rejected conceptual-audit call, with no `parse_failure` row. Its phase is
 that pass's first reply and an even one is the re-prompt. `plan-tool runs show`
 does not print `reason` or `sidecar_path`; read them from the run's JSONL (`grep
 model_failure_receipt .plan-tool/runs/<slug>/<run-id>.jsonl`), and when
-`sidecar_path` is present, read the reply there.
+`sidecar_path` is present, read the reply there. The same JSONL also holds drift
+`detail-reconcile` receipts from logged standalone `completeness-audit --iterate`
+when auto-reconcile runs: `phase` `claude_call`, `attempt` `1`, reasons `invoke`,
+`invoker-raised`, or `malformed-findings`, sidecars under
+`.plan-tool/parse-failures/_run/<run-log-slug>/` when disposition is `written`.
+No drift receipt on `--allow-drift`, `--no-auto-reconcile-on-drift`, a nested
+completeness tail with a suppressed run log, an empty auto-reconcile bucket, or
+when no iterate logger is attached or the logger lacks `repo_root`, `slug`, or
+`run_id`.
 
 A failed or unusable step-scoped reconcile call (`run_step` in
 `detail-reconcile` or `run-reconcile` mode) also emits a `model_failure_receipt`, with no
 `parse_failure` row. Its reason is `invoke`, `invoker-raised` or
 `malformed-findings`, and its sidecars are under
 `.plan-tool/parse-failures/_run/<run-log-slug>/`. Any such call with a run logger
-writes into that run log, whichever command started it; a call with no run
-logger writes none, and neither do `reconcile-plan`'s own audit call or the
-`verify-all` sweep, rollup and `--deep` calls. A runner
-failure that the production invoker catches appears as `invoke`, with the error
-text in the sidecar. An empty reply has no sidecar. Read `reason` and
-`sidecar_path` from the JSONL as for the completeness receipt above.
+writes into that run log, whichever command started it — including logged
+`completeness-audit --iterate` drift auto-reconcile on the same
+`command` `completeness` JSONL as `plan_audit` (see above). A call with no
+`run_logger`, or a logger missing any of `repo_root`, `slug`, or `run_id`, writes
+none. A runner failure that the production invoker catches appears as `invoke`,
+with the error text in the sidecar. An empty reply has no sidecar. Read `reason`
+and `sidecar_path` from the JSONL as for the completeness receipt above.
+
+`plan-tool reconcile-plan` (and `reconcile`/`review` aliases) emits a
+`model_failure_receipt` for a failed or unusable semantic review call and, when
+`--lessons` runs and fails, for the lessons extract call — neither with a
+`parse_failure` row. Phases are `reconcile_plan` and `reconcile_plan_lessons`;
+reasons are `invoke`, `empty`, and `invoker-raised` on the audit call and
+`invoke`, `parse`, and `invoker-raised` on the lessons call. Run logs live under
+`.plan-tool/runs/<plan-slug>/`. `plan-tool runs show` may omit `reason` and
+`sidecar_path`; read them from the JSONL (`grep model_failure_receipt
+.plan-tool/runs/<plan-slug>/<run_id>.jsonl`). When `sidecar_disposition` is
+`written`, read the repo-relative `sidecar_path` under
+`.plan-tool/parse-failures/<plan-slug>/`. `--dry-run` and saved-review reuse open
+no semantic-audit receipt path. `--refresh` skips the semantic audit path; when
+code drift triggers scoped `detail-reconcile` and the CLI opened a run logger on
+the spend path, failures use the same step-scoped receipt shape (`phase`
+`claude_call`, reasons `invoke`, `invoker-raised`, and `malformed-findings`,
+sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`, JSONL under
+`.plan-tool/runs/<plan-slug>/`). No drift, footprint-only restamp, or a
+zero-spend reconcile tail leaves no JSONL on `--refresh`.
+
+`plan-tool verify-all` (`reconcile-all`/`review-all`/`verify` aliases) emits a
+`model_failure_receipt` for each rejecting per-step call on logged `--mode`
+sweeps and `--rollup` runs — neither with a `parse_failure` row. Sweep uses
+phase `review_sweep`; rollup reconcile uses `verify_rollup` with reasons `invoke`,
+`invoker-raised`, and `malformed-findings` for `run_all_done_steps`.
+When `--rollup --deep` runs after a successful per-step reconcile, each rejecting
+acceptance-bullet call in `_run_deep_for_step` emits a `verify_rollup` receipt
+with reasons `invoke`, `invoker-raised`, or `parse`; JSONL grep and sidecar
+paths match rollup except identity includes `-bullet{MM}-` (zero-padded) before
+`-attempt1`. `attempt` is always `1`. Run logs live under
+`.plan-tool/runs/<plan-slug>/`. `plan-tool runs show` may omit `reason` and
+`sidecar_path`; read them from the JSONL (`grep model_failure_receipt
+.plan-tool/runs/<plan-slug>/<run_id>.jsonl`). When `sidecar_disposition` is
+`written`, read the repo-relative `sidecar_path` under
+`.plan-tool/parse-failures/<plan-slug>/` (identity stem includes
+`verify-all-step`). `--dry-run` opens no run log.
+
+`roadmap --materialize` and `--refresh-seeds` emit a `model_failure_receipt` for
+each rejected draft-seed model reply when the command attaches a run logger. Run
+logs live under `.plan-tool/runs/<roadmap-slug>/` like other roadmap commands.
+There is no `parse_failure` row — `attempt_failed` records the failure kind but
+not reply bytes.
+
+```bash
+grep model_failure_receipt .plan-tool/runs/<roadmap-slug>/<run_id>.jsonl
+```
+
+Filter receipts with `"phase": "seed-materialize:<plan-id>"`; `attempt` is the
+1-based seed correction attempt for that row. `plan-tool runs show` may omit
+`reason` and `sidecar_path` (same as completeness and reconcile receipts).
+When `sidecar_disposition` is `written`, read the repo-relative `sidecar_path`
+under `.plan-tool/parse-failures/_roadmap/<roadmap-slug>/`. `--materialize` and
+`--refresh-seeds` share the same receipt shape; refresh runs multiple
+`seed-materialize:<plan-id>` phases in `PlansArtifact.plans` order, so grep
+for every plan id when batching. Do not look for `gate_violations` on seed
+materialize — gate diagnosis is in the sidecar plus the refresh report or CLI
+result, not a structured `gate_violations` event (unlike fresh-stage roadmap
+runs). A receipt on attempt 1 with a later successful attempt is normal, the
+same recovery story as `attempt_failed` elsewhere in the file.
+
+`plan-tool annotate` emits a `model_failure_receipt` when
+`classify_plan_implementation` rejects a reply or the backend fails, with no
+`parse_failure` row. Run logs live under `.plan-tool/runs/annotate/` (fixed
+slug, not per-source plan slug). One command may hold several receipts in a
+batch run — filter JSONL by `"phase": "annotate"` or
+`"phase": "annotate:<source-key>"`. `plan-tool runs show` may omit `reason` and
+`sidecar_path`; read them from the JSONL (`grep model_failure_receipt
+.plan-tool/runs/annotate/<run_id>.jsonl`). When `sidecar_disposition` is
+`written`, read the repo-relative `sidecar_path` under
+`.plan-tool/parse-failures/_annotate/` (batch phases use `annotate:…` only in
+JSONL; colons never appear in sidecar leaf names). Validation-only exits (for
+example `--iterate` or an empty source list) open no run log.
 
 ### 5. Clean up when you're done
 
@@ -2420,12 +2501,15 @@ Two outcomes:
 
 - **No drift** — the plan's stored grounding baseline still matches the
   current code fingerprint. The command prints `✓ '<slug>' is still
-  grounded …` and exits 0 having spawned **no Claude call** and rewritten
-  nothing.
+  grounded …` and exits 0 having spawned **no Claude call**, left **no run
+  log**, and rewritten nothing.
 - **Drift** — a watched file changed. The command runs a reconcile
   **scoped to exactly the changed file(s)**, saves the findings for
   `reconcile-plan-walk`, and re-stamps the grounding baseline. Apply the
-  saved findings with `plan-tool reconcile-plan-walk <name>`.
+  saved findings with `plan-tool reconcile-plan-walk <name>`. When reconcile
+  spends on `detail-reconcile`, a run log may appear under
+  `.plan-tool/runs/<slug>/`; grep it for `model_failure_receipt` like other
+  logged reconcile commands if a call fails or returns unusable findings.
 
 The **grounding baseline** is a tracked sidecar at
 `<plan-dir>/plan-details/<slug>/grounding.json`, stamped after a
@@ -3753,8 +3837,10 @@ back with `plan-tool --backend claude …`.
 **Symptom:** a run surfaces `cursor not authenticated; check credentials
 and re-login`.
 
-Cause: neither `agent login` credentials nor a valid `CURSOR_API_KEY` is
-available. This is the `AUTH` failure class — no wait or retry.
+Cause: neither an `agent login` session nor a valid `CURSOR_API_KEY` is
+available. The agent reports `Authentication required. Please run
+'cursor agent login' first, or set CURSOR_API_KEY environment variable.`
+This is the `AUTH` failure class — no wait or retry.
 
 Fix: run `agent login` or export a valid `CURSOR_API_KEY`, then re-run.
 
@@ -4018,8 +4104,9 @@ plan's frontmatter. There's no `unrun` command by design.
 ## Backends
 
 plan-tool drives a CLI subprocess per step. The default backend is
-`claude`; registered alternatives are `codex` (OpenAI Codex CLI) and
-`cursor` (Cursor Agent CLI, binary `agent`). Select per-run with the
+`claude`; registered alternatives are `codex` (OpenAI Codex CLI),
+`cursor` (Cursor Agent CLI, binary `agent`), and `agy` (Antigravity CLI,
+binary `agy`). Select per-run with the
 global `--backend` flag, or for a shell session with `PLAN_TOOL_BACKEND`:
 
 ```bash
@@ -4033,8 +4120,8 @@ Backend selection precedence is: the explicit `--backend` flag, then a
 recognized `--model` family, then the `PLAN_TOOL_BACKEND` environment
 variable, then the project's `default_backend`, then the default `claude`.
 `gpt-*`, `chatgpt-*`, `o1`/`o3`/`o4`, and `codex-*` select Codex; `claude-*`
-selects Claude; and `gemini-*` selects the provisional `gemini` backend until a
-packaged Gemini integration is available. Other model
+selects Claude; and `gemini-*` selects `agy`. Explicit `--backend gemini`
+remains the provisional descriptor whose binary is `gemini`. Other model
 names stay on the configured backend. An explicit `--backend` remains the
 escape hatch for an intentional non-default pairing.
 
