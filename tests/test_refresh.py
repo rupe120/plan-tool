@@ -572,3 +572,108 @@ def test_drift_gate_record_is_best_effort(
     # A raising recorder must not change the outcome or propagate.
     outcome = refresh_plan(plan_path, tmp_path)
     assert outcome == RefreshOutcome(plan_slug="demo")
+
+
+# --- dry run: detect drift, spend and write nothing -------------------------
+
+
+def _files_under(root: Path) -> dict[str, bytes]:
+    return {
+        str(p.relative_to(root)): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+def test_dry_run_on_drift_reports_the_steps_and_spends_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The point of ``--dry-run``: the operator sees what a refresh would do and
+    nothing changes. No reconcile call, no logger, no sidecar or telemetry write."""
+    plan_path = _seed_plan(tmp_path)
+    _ground(tmp_path, plan_path)
+    calls = _spy_reconcile(monkeypatch)
+    changed = tmp_path / "src" / "foo.py"
+    changed.write_text("foo = 99\n", encoding="utf-8")
+    before = _files_under(tmp_path)
+
+    outcome = refresh_plan(
+        plan_path, tmp_path, run_logger_opener=_spy_opener_that_raises, dry_run=True
+    )
+
+    assert calls == []
+    assert outcome.dry_run is True
+    assert outcome.drifted is True
+    assert outcome.reconciled is False
+    assert outcome.findings == 0
+    assert outcome.grounding_path is None
+    assert outcome.drifted_files == [changed.resolve()]
+    assert outcome.would_reconcile_steps == [(1, "First step")]
+    assert _files_under(tmp_path) == before  # no sidecar, findings, or telemetry
+
+
+def test_dry_run_without_a_baseline_does_not_write_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_path = _seed_plan(tmp_path)
+    calls = _spy_reconcile(monkeypatch)
+    before = _files_under(tmp_path)
+
+    outcome = refresh_plan(plan_path, tmp_path, dry_run=True)
+
+    assert calls == []
+    assert outcome.needs_grounding is True
+    assert outcome.dry_run is True
+    assert outcome.would_reconcile_steps == [(1, "First step")]
+    assert read_grounding(plan_path) is None
+    assert _files_under(tmp_path) == before
+
+
+def test_dry_run_on_a_footprint_only_change_does_not_restamp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan_path = _seed_plan(tmp_path)
+    _ground(tmp_path, plan_path)
+    plan_path.write_text(
+        plan_path.read_text(encoding="utf-8").replace("      - src/bar.py\n", ""),
+        encoding="utf-8",
+    )
+    sidecar_before = read_grounding(plan_path).code_fingerprint
+    before = _files_under(tmp_path)
+
+    outcome = refresh_plan(plan_path, tmp_path, dry_run=True)
+
+    assert outcome.dry_run is True
+    assert outcome.drifted is True
+    assert outcome.drifted_files == []
+    assert outcome.grounding_path is None
+    assert read_grounding(plan_path).code_fingerprint == sidecar_before
+    assert _files_under(tmp_path) == before
+
+
+def test_dry_run_with_no_drift_writes_no_drift_gate_line(tmp_path: Path) -> None:
+    plan_path = _seed_plan(tmp_path)
+    _ground(tmp_path, plan_path)
+
+    outcome = refresh_plan(plan_path, tmp_path, dry_run=True)
+
+    assert outcome.drifted is False
+    assert outcome.dry_run is True
+    assert _drift_gate_events(tmp_path) == []
+
+
+def test_a_real_refresh_still_reconciles_and_restamps_after_the_dry_run_option(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The carve-out: ``dry_run=False`` (the default) keeps spending and stamping."""
+    plan_path = _seed_plan(tmp_path)
+    _ground(tmp_path, plan_path)
+    calls = _spy_reconcile(monkeypatch)
+    (tmp_path / "src" / "foo.py").write_text("foo = 99\n", encoding="utf-8")
+
+    outcome = refresh_plan(plan_path, tmp_path, dry_run=False)
+
+    assert len(calls) == 1
+    assert outcome.dry_run is False
+    assert outcome.reconciled is True
+    assert outcome.grounding_path is not None

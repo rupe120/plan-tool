@@ -2319,20 +2319,32 @@ class TestReconcilePlanRefreshCmdRunLogReceipts:
         assert rc == 0
         assert _reconcile_run_log_paths(registered_plan.root, "demo") == []
 
-    def test_refresh_dry_run_with_drift_still_emits_receipt_when_reconcile_spends(
-        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    def test_refresh_dry_run_with_drift_makes_no_backend_call_and_writes_no_log(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
-        sentinel = "REFRESH-DRY-RUN-SECRET"  # pragma: allowlist secret
+        """``--dry-run`` means no spend: the backend is never invoked, so there is no
+        run log, no receipt, and no sidecar. (Before 2026-12-21 a drifted
+        ``--refresh --dry-run`` reconciled and wrote a receipt anyway.)"""
+        calls: list[object] = []
+
+        def _forbidden_invoker(*args, **kwargs):
+            calls.append((args, kwargs))
+            raise AssertionError("--refresh --dry-run must not invoke the backend")
+
         rc = _stub_refresh_cli(
             registered_plan,
             monkeypatch,
-            _tuple_invoker(3, sentinel + "\n"),
+            _forbidden_invoker,
             extra_argv=["--dry-run"],
         )
         assert rc == 0
-        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
-        assert len(_receipts(events)) == 1
-        _assert_no_rejected_text_in_jsonl(events, sentinel)
+        assert calls == []
+        assert _reconcile_run_log_paths(registered_plan.root, "demo") == []
+        assert not _sidecar_files(registered_plan.root)
+        assert "Dry run: 'demo'" in capsys.readouterr().out
 
     def test_refresh_incomplete_logger_emits_no_sidecar_nor_receipt(
         self,
@@ -3356,7 +3368,26 @@ class TestCmdReviewRefreshBranch:
         assert repo_root.resolve() == registered_plan.root.resolve()
         assert callable(kwargs.get("run_logger_opener"))
 
-    def test_refresh_forwards_run_logger_opener_on_dry_run(
+    def test_refresh_dry_run_is_forwarded_so_refresh_spends_and_writes_nothing(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``--dry-run`` must reach ``refresh_plan``: without it the refresh
+        reconciles on drift (a backend call) and writes findings and a baseline."""
+        calls: list[dict] = []
+
+        def _spy(*args, **kwargs):
+            calls.append(kwargs)
+            return RefreshOutcome(plan_slug="demo", dry_run=True)
+
+        monkeypatch.setattr(review_cmd, "refresh_plan", _spy)
+        rc = main(
+            registered_plan.argv("reconcile-plan", "demo", "--refresh", "--dry-run")
+        )
+        assert rc == 0
+        assert len(calls) == 1
+        assert calls[0].get("dry_run") is True
+
+    def test_refresh_without_dry_run_forwards_dry_run_false(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls: list[dict] = []
@@ -3366,12 +3397,36 @@ class TestCmdReviewRefreshBranch:
             return RefreshOutcome(plan_slug="demo")
 
         monkeypatch.setattr(review_cmd, "refresh_plan", _spy)
+        assert main(registered_plan.argv("reconcile-plan", "demo", "--refresh")) == 0
+        assert calls[0].get("dry_run") is False
+        assert callable(calls[0].get("run_logger_opener"))
+
+    def test_refresh_dry_run_prints_the_steps_a_refresh_would_reconcile(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        monkeypatch.setattr(
+            review_cmd,
+            "refresh_plan",
+            lambda *a, **k: RefreshOutcome(
+                plan_slug="demo",
+                drifted=True,
+                drifted_files=[Path("/repo/src/foo.py")],
+                dry_run=True,
+                would_reconcile_steps=[(1, "First step"), (3, "Third step")],
+            ),
+        )
         rc = main(
             registered_plan.argv("reconcile-plan", "demo", "--refresh", "--dry-run")
         )
+        out = capsys.readouterr().out
         assert rc == 0
-        assert len(calls) == 1
-        assert callable(calls[0].get("run_logger_opener"))
+        assert "Dry run: 'demo'" in out
+        assert "steps 1 (First step), 3 (Third step)" in out
+        assert "one backend call each" in out
+        assert "Nothing was run, saved, or written." in out
 
     def test_refresh_no_drift_does_not_create_run_log(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch

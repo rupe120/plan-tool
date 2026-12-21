@@ -519,6 +519,9 @@ def _render_refresh(outcome, plan_name: str) -> int:
         )
         return 0
 
+    if outcome.dry_run:
+        return _render_refresh_dry_run(outcome)
+
     n_files = len(outcome.drifted_files)
     n_findings = outcome.findings
     files_word = "file" if n_files == 1 else "files"
@@ -563,6 +566,38 @@ def _render_refresh(outcome, plan_name: str) -> int:
     return 0
 
 
+def _render_refresh_dry_run(outcome) -> int:
+    """Say what a real ``--refresh`` would do; nothing was run or written."""
+    slug = outcome.plan_slug
+    steps = outcome.would_reconcile_steps
+    n_files = len(outcome.drifted_files)
+    files_word = "file" if n_files == 1 else "files"
+    if not outcome.drifted_files:
+        action = (
+            "its declared files: or creates: changed without code drift; a "
+            "refresh would re-stamp the grounding sidecar (no backend call)"
+        )
+    elif not steps:
+        action = (
+            f"{n_files} {files_word} drifted but none maps to a plan step; a "
+            f"refresh would reconcile nothing (no backend call)"
+        )
+    else:
+        names = ", ".join(f"{sid} ({title})" for sid, title in steps)
+        step_word = "step" if len(steps) == 1 else "steps"
+        basis = (
+            "had no grounding baseline, so the whole declared surface "
+            if outcome.needs_grounding
+            else f"{n_files} {files_word} drifted; "
+        )
+        action = (
+            f"{basis}a refresh would reconcile {step_word} {names}, one "
+            f"backend call each"
+        )
+    print(f"Dry run: '{slug}' {action}. Nothing was run, saved, or written.")
+    return 0
+
+
 def _audit_sink(run_logger: Optional[RunLogWriter], phase: str):
     """Bind this audit's claude calls to *phase*, or nothing on a dry run.
 
@@ -601,9 +636,10 @@ def _run_logged_audit(
     the supplied opener when it reaches a blocking interaction. ``--dry-run``
     renders prompts and spends nothing, so it opens no log and the body runs
     with ``None`` — the log exists iff this audit path may spend Claude,
-    matching ``convergence``. ``--refresh`` is a separate early return: it
-    still reconciles on drift under ``--dry-run`` and opens a log only when
-    that spend path fires.
+    matching ``convergence``. ``--refresh`` is a separate early return: under
+    ``--dry-run`` it reports the drift and the steps it would reconcile, and
+    spends and writes nothing; otherwise it opens a log only when its spend
+    path fires.
     """
     if getattr(args, "dry_run", False):
         if preflight is not None:
@@ -710,7 +746,10 @@ def cmd_review(args: argparse.Namespace) -> int:
         err_msg: Optional[str] = None
         try:
             outcome = refresh_plan(
-                path, ctx.repo_root, run_logger_opener=_open_run_log
+                path,
+                ctx.repo_root,
+                run_logger_opener=_open_run_log,
+                dry_run=bool(getattr(args, "dry_run", False)),
             )
             rc = _render_refresh(outcome, args.name)
             return rc
@@ -1547,7 +1586,11 @@ def register(subparsers) -> dict[str, Handler]:
     p_review.add_argument(
         "--dry-run",
         action="store_true",
-        help="render the claude prompt and print it; do not invoke",
+        help=(
+            "render the backend prompt and print it; do not invoke. With "
+            "--refresh, report the drifted files and the steps a refresh "
+            "would reconcile, and write nothing"
+        ),
     )
     p_review.add_argument(
         "--refresh",

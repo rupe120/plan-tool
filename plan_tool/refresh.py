@@ -82,6 +82,30 @@ class RefreshOutcome:
     findings: int = 0
     reconciled: bool = False
     grounding_path: Optional[Path] = None
+    # ``--dry-run``: nothing was reconciled, saved, stamped, or logged.
+    # ``would_reconcile_steps`` is the ``(id, title)`` of each step a real
+    # refresh would spend one backend call on.
+    dry_run: bool = False
+    would_reconcile_steps: list[tuple[int, str]] = field(default_factory=list)
+
+
+def _steps_for_drifted_paths(
+    drifted: list[Path],
+    file_to_step: dict,
+    repo_root: Path,
+) -> list[tuple[int, str]]:
+    """The ``(id, title)`` of every step a drifted path buckets to, sorted by id.
+
+    Mirrors the bucket loop in :func:`run_auto_reconcile_on_drift` before its
+    ``if not buckets:`` early return: one backend call per step returned.
+    """
+    steps: dict[int, str] = {}
+    for p in drifted:
+        key = p.resolve() if p.is_absolute() else (repo_root / p).resolve()
+        owner = file_to_step.get(key)
+        if owner is not None:
+            steps.setdefault(owner[0], owner[1])
+    return sorted(steps.items())
 
 
 def _drifted_paths_map_to_steps(
@@ -89,16 +113,8 @@ def _drifted_paths_map_to_steps(
     file_to_step: dict,
     repo_root: Path,
 ) -> bool:
-    """True when at least one drifted path buckets to a plan step (spend imminent).
-
-    Mirrors the bucket loop in :func:`run_auto_reconcile_on_drift` before its
-    ``if not buckets:`` early return.
-    """
-    for p in drifted:
-        key = p.resolve() if p.is_absolute() else (repo_root / p).resolve()
-        if file_to_step.get(key) is not None:
-            return True
-    return False
+    """True when at least one drifted path buckets to a plan step (spend imminent)."""
+    return bool(_steps_for_drifted_paths(drifted, file_to_step, repo_root))
 
 
 def refresh_plan(
@@ -107,6 +123,7 @@ def refresh_plan(
     *,
     run_logger: Optional[RunLoggerLike] = None,
     run_logger_opener: Optional[Callable[[], RunLoggerLike]] = None,
+    dry_run: bool = False,
     file=None,
 ) -> RefreshOutcome:
     """Drift-gate ``plan_path`` against the code, reconcile + re-stamp on drift.
@@ -126,6 +143,11 @@ def refresh_plan(
     omitted, direct callers keep today's silent behavior (``run_logger=None``).
     An explicit ``run_logger`` wins and suppresses the opener.
 
+    ``dry_run`` reads the baseline and detects drift, then stops: no backend
+    call, no saved findings, no baseline write, no telemetry line, and the
+    opener never runs. The outcome names the steps a real refresh would
+    reconcile.
+
     A malformed plan markdown lets ``parse_plan``'s ``ParseError`` /
     ``ValidationError`` propagate — a hard caller error, distinct from the
     soft "absent sidecar" case ``read_grounding`` swallows.
@@ -142,6 +164,8 @@ def refresh_plan(
         findings_count: int,
         plan_fp: Optional[str] = None,
     ) -> None:
+        if dry_run:
+            return
         # Best-effort at the caller: the plan-fingerprint compute runs in refresh's
         # code before record_drift_gate (itself best-effort), so wrap the whole
         # body — a raising fingerprint compute must not change the outcome. Skip
@@ -185,7 +209,7 @@ def refresh_plan(
             # no sidecar rewrite — the working tree stays byte-identical. The
             # only write is one gitignored telemetry line (no tracked file).
             _emit_drift_gate(DRIFT_VERDICT_NO_DRIFT, 0, 0)
-            return RefreshOutcome(plan_slug=plan_slug)
+            return RefreshOutcome(plan_slug=plan_slug, dry_run=dry_run)
         file_to_step = build_file_to_step_map(plan, repo_root)
         # Declared paths missing from the current fingerprint (deleted on
         # disk while still in files:/creates:). Same shape as a files:
@@ -200,6 +224,14 @@ def refresh_plan(
             if still_declared:
                 drifted_files = still_declared
                 needs_grounding = False
+            elif dry_run:
+                # A real refresh would re-stamp the sidecar here; a dry run only says so.
+                return RefreshOutcome(
+                    plan_slug=plan_slug,
+                    drifted=True,
+                    drifted_files=[],
+                    dry_run=True,
+                )
             else:
                 plan_fp = compute_plan_fingerprint(plan_path)
                 grounding_out = write_grounding(
@@ -233,6 +265,18 @@ def refresh_plan(
     # in launcher/review, reinforcing the zero-Claude guarantee and letting
     # tests patch the reconcile entry point.
     from plan_tool.auto_reconcile import run_auto_reconcile_on_drift
+
+    if dry_run:
+        return RefreshOutcome(
+            plan_slug=plan_slug,
+            needs_grounding=needs_grounding,
+            drifted=True,
+            drifted_files=drifted_files,
+            dry_run=True,
+            would_reconcile_steps=_steps_for_drifted_paths(
+                drifted_files, file_to_step, repo_root
+            ),
+        )
 
     resolved_run_logger: Optional[RunLoggerLike] = run_logger
     if resolved_run_logger is None and run_logger_opener is not None:
