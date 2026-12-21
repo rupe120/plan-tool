@@ -848,7 +848,7 @@ Durable re-open conditions for retired items are recorded in
   Sequenced after the entry above, which shares its files and its comparison method.
 - **Origin:** 2026-12-17, same run.
 
-### `run` halts the sweep on a Codex `429 Too Many Requests` instead of using rate-limit recovery, and leaves the aborted turn's edits uncommitted
+### `run` halts the sweep when the Codex backend gets a provider `429 Too Many Requests`, instead of using rate-limit recovery, and leaves the aborted turn's edits uncommitted
 
 - **Files:** `plan_tool/claude_errors.py` (the classification that returns `RATE_LIMIT`), the streaming path that hands a
   backend's output to it (`plan_tool/backend_runner.py` and the launcher's `run` caller), `plan_tool/rate_limit_loop.py`,
