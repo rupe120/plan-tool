@@ -5,7 +5,9 @@ intent: Every logged `plan-tool completeness-audit --iterate` drift `detail-reco
   call that fails, raises, or returns an exit-0 reply without a usable findings block
   leaves one redacted `model_failure_receipt` in that command's run log, backed by
   the shared sidecar owner. The command's printed halt, saved findings, drift-halt
-  rule and exit code stay exactly as they are today.
+  rule and exit code stay exactly as they are today. `invoke` and
+  `malformed-findings` still halt on drift with today's exit `2`;
+  `invoker-raised` still fails the command after the receipt.
 status: planning
 priority: medium
 risk_profile: standard
@@ -34,7 +36,8 @@ steps:
     any write or delete path.'
 - id: 2
   intent: Prove operators get the same step-scoped failure receipts on completeness
-    drift reconcile without changing halt semantics.
+    drift reconcile. `invoke` and `malformed-findings` keep today's drift halt;
+    `invoker-raised` still fails the command after the receipt.
   files:
   - tests/test_cli.py
   - tests/test_auto_reconcile.py
@@ -54,14 +57,19 @@ steps:
     forwards a supplied `run_logger` to `run_step` and passes `None` when omitted.
     In `tests/cli/test_completeness_cmd.py`, add `@pytest.mark.integration` cases
     driving real `main([... completeness-audit ... --iterate ...])` with drift and
-    a stub invoker on `run_step` mode `detail-reconcile`: each closed rejection (`invoke`,
+    a stub invoker through real `run_step` (the shipped
+    `tests/cli/test_review_cmds.py:_bind_run_step_invoker_stub` pattern), not a
+    full `run_step` stub: each closed rejection (`invoke`,
     `invoker-raised`, `malformed-findings`) emits exactly one `model_failure_receipt`
     with `phase` `claude_call` and sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`
     when disposition is `written`; usable findings, `--no-auto-reconcile-on-drift`,
-    an empty step bucket, a nested tail with `_suppress_run_log`, and a missing or
-    incomplete logger emit none; rejected reply text never appears in JSONL; printed
-    drift halt and exit code match a baseline when receipt or sidecar write is blocked
-    (`OSError`); cover at least one sidecar-before-receipt ordering assert and pre-apply
+    `--allow-drift`, an empty step bucket, a nested tail with `_suppress_run_log`,
+    and a missing or incomplete logger emit none; rejected reply text never appears
+    in JSONL. For `invoke` and `malformed-findings`, printed drift halt and exit
+    code match a baseline when receipt or sidecar write is blocked (`OSError`).
+    The `invoker-raised` case asserts receipt fields and no rejected text in JSONL,
+    and still fails the command after the receipt rather than completing the drift
+    halt. Cover at least one sidecar-before-receipt ordering assert and pre-apply
     vs post-apply drift branches where practical. Keep existing drift auto-reconcile
     behavior tests green.'
 - id: 3
@@ -178,18 +186,24 @@ returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
   `attempt` stays 1. The completeness gate stays the shipped one: a
   logger missing `repo_root`, `slug`, or `run_id` writes none.
 - **Captured outcomes stay the shipped `detail-reconcile` contract.**
-  A raise is `invoker-raised` and is re-raised after the receipt. Else a
+  A raise is `invoker-raised` and is re-raised after the receipt.
+  Auto-reconcile does not catch that raise, so the completeness iterate
+  loop never reaches the drift halt; `app.py` catches the exception and
+  the command still fails with exit `1`. Else a
   non-zero exit, including coerced `is_error`, is `invoke`. Else an
   exit-0 reply that fails `findings_output_is_valid` is
   `malformed-findings` and `run_step` still returns exit 0. A usable
   findings reply emits no receipt. Auto-reconcile's current skip,
-  continue, and save rules stay as they are. The drift halt still
-  returns as today after auto-reconcile finishes or is skipped.
+  continue, and save rules stay as they are. For `invoke` and
+  `malformed-findings`, the drift halt still returns as today after
+  auto-reconcile finishes or is skipped.
 - **Ordering and best-effort.** Classify, write the sidecar, emit the
   receipt, then skip, continue, or re-raise as today. Length-zero
   retained reply is handed to the leaf as `None`. A sidecar or receipt
   write failure warns and leaves the printed halt, saved findings,
-  drift-halt rule, and exit code unchanged.
+  drift-halt rule, and exit code unchanged. `invoke` and
+  `malformed-findings` keep today's drift-halt exit `2`;
+  `invoker-raised` still fails the command after the receipt.
 
 ## Scope guardrails
 
@@ -197,7 +211,9 @@ returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
   in the run-log JSONL.
 - Do not change any completeness-audit printed halt, saved finding,
   drift-halt rule or exit code. A failed sidecar write never replaces
-  the command's real result.
+  the command's real result. `invoke` and `malformed-findings` keep
+  today's drift-halt exit `2`; `invoker-raised` still fails the command
+  after the receipt.
 - Do not add a store, namespace beyond the shipped `_run/<slug>/` path,
   sidecar disposition, shared reason vocabulary, phase or receipt field.
 - Do not emit receipts from any producer named in Out of scope.
@@ -303,22 +319,29 @@ See the `steps:` block in the frontmatter.
   writes reply text.
 - **A helper call without a complete logger starts writing files.**
   Emission stays behind the shipped completeness gate.
-- **A receipt turns a failed drift reconcile into a different halt or
-  exit code.** The allowed-behavior fence keeps today's halt contract.
+- **A receipt turns an `invoke` or `malformed-findings` drift
+  reconcile into a different halt or exit code.** The allowed-behavior
+  fence keeps today's exits: those two still halt with exit `2`, and
+  `invoker-raised` still fails the command after the receipt.
 - **`--no-auto-reconcile-on-drift` starts spending or receipting.** The
   existing opt-out still skips the call.
 
 ## Testing
 
-Deterministic tests with a stubbed invoker prove the Outcome on logged
-standalone `completeness-audit --iterate`: each closed rejection on a
-pre-apply or post-apply drift reconcile emits one receipt with the
-matching reason, phase and sidecar disposition; a usable findings reply,
-`--no-auto-reconcile-on-drift`, an empty bucket, a nested tail with a
-suppressed log, and a missing or incomplete logger emit no receipt;
-retained replies, redaction, and unchanged printed halt / exit code
-hold, including when a diagnostic write fails. Existing completeness
-drift tests stay green.
+Deterministic tests prove the Outcome on logged standalone
+`completeness-audit --iterate`. The existing concept-wiring test may stub
+`run_step` only to pin that the iterate loop now passes a non-`None`
+`run_logger`. Receipt JSONL and sidecar asserts keep `run_step` real and
+inject only the invoker. Each closed rejection on a pre-apply or
+post-apply drift reconcile emits one receipt with the matching reason,
+phase and sidecar disposition; a usable findings reply,
+`--no-auto-reconcile-on-drift`, `--allow-drift`, an empty bucket, a
+nested tail with a suppressed log, and a missing or incomplete logger
+emit no receipt; retained replies and redaction hold. For `invoke` and
+`malformed-findings`, printed drift halt and exit code stay as today,
+including when a diagnostic write fails. `invoker-raised` still fails
+the command after the receipt. Existing completeness drift tests stay
+green.
 
 Bare-plan audit retains this producer reuse, the closed reason set, the
 logger pass-through, and the nested-tail silence fence, and defers
@@ -337,7 +360,9 @@ named tests and the docs producer entries.
 - Receipts use phase `claude_call` and the shipped `_run/<slug>/`
   sidecar namespace.
 - Printed halt, saved findings, drift-halt rule and exit code do not
-  change, including when a diagnostic write fails.
+  change, including when a diagnostic write fails. `invoke` and
+  `malformed-findings` still halt on drift with exit `2`;
+  `invoker-raised` still fails the command after the receipt.
 - Length-zero rejected final reply records `no-response` and writes no
   sidecar file; a whitespace-only retained reply is kept.
 - A missing logger, or a logger missing `repo_root`, `slug`, or
