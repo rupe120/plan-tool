@@ -18,6 +18,7 @@
     "docs/implementation-plans/2-verify-all-deep-model-failure-receipts.md",
     "docs/implementation-plans/2-reconcile-plan-refresh-model-failure-receipts.md",
     "docs/implementation-plans/2-completeness-audit-drift-model-failure-receipts.md",
-    "docs/implementation-plans/2-reconcile-plan-walk-detail-reconcile-model-failure-receipts.md"
+    "docs/implementation-plans/2-reconcile-plan-walk-detail-reconcile-model-failure-receipts.md",
+    "docs/implementation-plans/2-nested-completeness-tail-model-failure-receipts.md"
   ]
 }

@@ -1,0 +1,112 @@
+{
+  "version": 4,
+  "plan_slug": "nested-completeness-tail-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-nested-completeness-tail-model-failure-receipts.md",
+  "created_at": "2026-12-21T21:32:07Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "12eb80ff1b6fe99db1a604fd1ca76da4f44b0083def7b10c724a1ce80b75beb7",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "b9c81b3173738f5176a9df86cd67eaf4e1085cdc299e3da0846d5e851a1e5286",
+    "DATA_CONTRACT.md": "1d2a67b590241084456012b559b39fdc4e932d651af09db84cade2d7f36bf33c",
+    "RUNBOOK.md": "b632dbfc41db44b1b15133c834186007560d8076e956e719ff862be076e97dc0",
+    "docs/OPERATIONS.md": "a3ff281e839d2e1b7a0f21085d75548685173f688fb9a8ff07390cc7a5eef89b",
+    "plan_tool/cli/authoring.py": "566242bd46af9e962497de8d7fc1740ab4c95ba1b5adaf2b103f2147b88355e0",
+    "plan_tool/cli/completeness_cmd.py": "c7db80f656a60ca0a9110e6d49a1fef0f359e2c9f0419315f34d73868efe7ff8",
+    "plan_tool/cli/completeness_phases.py": "13d132ea5b6aa05e98d1ff4229afc17298ade448d3da61146a10b36e5172b39f",
+    "tests/cli/test_authoring_cmds.py": "896ea8766e245f291dd2ce3f130d39dfcab09f82df1066f3810bc15a9c0f83c9",
+    "tests/cli/test_completeness_cmd.py": "f81355943c6be9b5ad5139eb863adc883e26da9cafc047a198c8fa25ca9c2821"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/01-pass-open-parent-runlogwriter-cmd.md": "d063cae914276d4d15dc9f0ba9b323a27ca449cc06fd25edd3a8916740c765f1",
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md": "e94c850e5d5840dd0e589222056ae46fcc6920f65523575f936e89108f15210d",
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md": "9a6d8329f2c2eb186f893b8a6f741866b90ca639b8d3997b6f728df939a9fcab",
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md": "6f52cfba15826f724392eebd567ec1bb0ad17e90e6d664bc596abc46c7770a8f"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Nested Completeness Tail Model Failure Receipts\n\n`nested-completeness-tail-model-failure-receipts` \u00b7 generated 2026-12-21T21:32:07Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk nested-completeness-tail-model-failure-receipts  # optional interactive review of the saved findings\n\n- HIGH `[borrowed-run-log-lifecycle]` [confidence: limited]: Step 1 tells `cmd_completeness` to log through the parent `RunLogWriter` but to call `run_end` only on a completeness-owned logger, while at HEAD `plan_tool/cli/completeness_cmd.py:cmd_completeness` always calls `run_end` on `_iter_run_logger` whenever it is non-None (including its `finally` after the nested tail), and its `KeyboardInterrupt` handler treats a non-`None` `_iter_run_logger` as completeness-owned (it records exit 130 and does not re-raise). If step 1 wires the parent logger into `_iter_run_logger` without a separate owned-vs-borrowed rule, the nested tail can emit an early `run_end` on the parent JSONL before `cmd_detail` / `cmd_split` / `cmd_merge` finishes, and nested Ctrl-C behavior can diverge from today\u2019s suppress path. The plan states the parent-close rule in Architecture (\u201cReuse the parent logger\u201d), Risks (\u201cThe parent log closes before the tail runs\u201d), step 1, and acceptance bullet 2, but never names the interrupt path or a test that the parent log gets exactly one terminal close. Sites: step 1 description, Architecture \u201cOrdering and best-effort\u201d, Risks \u201cThe parent log closes before the tail runs\u201d, Testing, acceptance criteria 2, `plan_tool/cli/completeness_cmd.py:cmd_completeness` `except KeyboardInterrupt` / `finally`.\n  - Fix: Spell out in step 1, Risks, and acceptance criteria that a borrowed parent logger is write-only for nested tails (iterate loop, finalize, and audit-only sampling), that `cmd_completeness` must skip `run_end` and must preserve today\u2019s re-raise interrupt behavior when the logger is borrowed, and add step 3 coverage that a nested tail leaves a single parent `run_end` and unchanged nested interrupt propagation.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-caca4275]` [confidence: limited]: The plan's `## Acceptance criteria` names `apply_finding`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-1d696ba4]` [confidence: limited]: The plan's `## Acceptance criteria` names `plan_audit`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit nested-completeness-tail-model-failure-receipts --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Nested Completeness Tail Model Failure Receipts\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 4 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `apply_finding`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `plan_audit`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Self-consistency\n\n_Blocking-capable plan-internal consistency findings (a medium+ finding here blocks, unlike the advisory smells above): claims the plan makes that its own steps don't deliver, or deliverables no step consumes, including signed-off concepts with neither an explicit committed owner nor a valid structured deferral, plus a plan or step declaring no `intent`._\n\n- MEDIUM [confidence: limited]: Step 4's title or detail (`## Summary` / `## Why`) states its own deliverable suppresses/downgrades/bypasses an existing audit gate, check, finding, or severity. Silencing a quality gate is a brittle shape \u2014 confirm the gate is wrong rather than the step that trips it.\n\n### Suggested next steps\n\n- Close the 1 blocking self-consistency finding(s) above (suppression-shape) \u2014 make a session-directed edit to the plan. No apply verb targets them.\n- `plan-tool completeness-audit nested-completeness-tail-model-failure-receipts --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-0949f230",
+      "source": "plan-correctness",
+      "severity": "high",
+      "step_id": null,
+      "title": "Step 1 tells `cmd_completeness` to log through the parent `RunLogWriter` but to call `run_end` only on a completeness-ow",
+      "body": "Step 1 tells `cmd_completeness` to log through the parent `RunLogWriter` but to call `run_end` only on a completeness-owned logger, while at HEAD `plan_tool/cli/completeness_cmd.py:cmd_completeness` always calls `run_end` on `_iter_run_logger` whenever it is non-None (including its `finally` after the nested tail), and its `KeyboardInterrupt` handler treats a non-`None` `_iter_run_logger` as completeness-owned (it records exit 130 and does not re-raise). If step 1 wires the parent logger into `_iter_run_logger` without a separate owned-vs-borrowed rule, the nested tail can emit an early `run_end` on the parent JSONL before `cmd_detail` / `cmd_split` / `cmd_merge` finishes, and nested Ctrl-C behavior can diverge from today\u2019s suppress path. The plan states the parent-close rule in Architecture (\u201cReuse the parent logger\u201d), Risks (\u201cThe parent log closes before the tail runs\u201d), step 1, and acceptance bullet 2, but never names the interrupt path or a test that the parent log gets exactly one terminal close. Sites: step 1 description, Architecture \u201cOrdering and best-effort\u201d, Risks \u201cThe parent log closes before the tail runs\u201d, Testing, acceptance criteria 2, `plan_tool/cli/completeness_cmd.py:cmd_completeness` `except KeyboardInterrupt` / `finally`.",
+      "suggested_action": "Spell out in step 1, Risks, and acceptance criteria that a borrowed parent logger is write-only for nested tails (iterate loop, finalize, and audit-only sampling), that `cmd_completeness` must skip `run_end` and must preserve today\u2019s re-raise interrupt behavior when the logger is borrowed, and add step 3 coverage that a nested tail leaves a single parent `run_end` and unchanged nested interrupt propagation.",
+      "impact": "high",
+      "complexity": "medium",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "borrowed-run-log-lifecycle",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "12eb80ff1b6fe99db1a604fd1ca76da4f44b0083def7b10c724a1ce80b75beb7",
+    "detail_bundle_digest": "7d2404477e1aa4642eb008a6ab523d92567a617e4f5ecba8c23047d6f93b3c78",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/01-pass-open-parent-runlogwriter-cmd.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 2,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 3,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md",
+        "state": "missing",
+        "digest": null
+      },
+      {
+        "step_id": 4,
+        "resolution": "canonical",
+        "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md",
+        "state": "missing",
+        "digest": null
+      }
+    ],
+    "source_seed_digest": "3b5901b7c003e6d67c5d11e99432e926b5faf1d967298156b818ee96dcdc0ac9",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "bare"
+}

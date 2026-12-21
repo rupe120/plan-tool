@@ -1,0 +1,112 @@
+{
+  "version": 4,
+  "plan_slug": "nested-completeness-tail-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-nested-completeness-tail-model-failure-receipts.md",
+  "created_at": "2026-12-21T22:03:58Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "70417b585280fde9be2931cab9d4a713bc0db3a5a4981aa4c0c7a0b3cc69b0ba",
+  "code_fingerprint": {
+    "BUG_BACKLOG.md": "b9c81b3173738f5176a9df86cd67eaf4e1085cdc299e3da0846d5e851a1e5286",
+    "DATA_CONTRACT.md": "1d2a67b590241084456012b559b39fdc4e932d651af09db84cade2d7f36bf33c",
+    "RUNBOOK.md": "b632dbfc41db44b1b15133c834186007560d8076e956e719ff862be076e97dc0",
+    "docs/OPERATIONS.md": "a3ff281e839d2e1b7a0f21085d75548685173f688fb9a8ff07390cc7a5eef89b",
+    "plan_tool/cli/authoring.py": "566242bd46af9e962497de8d7fc1740ab4c95ba1b5adaf2b103f2147b88355e0",
+    "plan_tool/cli/completeness_cmd.py": "c7db80f656a60ca0a9110e6d49a1fef0f359e2c9f0419315f34d73868efe7ff8",
+    "plan_tool/cli/completeness_phases.py": "13d132ea5b6aa05e98d1ff4229afc17298ade448d3da61146a10b36e5172b39f",
+    "tests/cli/test_authoring_cmds.py": "896ea8766e245f291dd2ce3f130d39dfcab09f82df1066f3810bc15a9c0f83c9",
+    "tests/cli/test_completeness_cmd.py": "f81355943c6be9b5ad5139eb863adc883e26da9cafc047a198c8fa25ca9c2821"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/01-before-tail-cmd-detail-cmd-split-cmd.md": "01b0769b6e88850b780fc59f1231162602fee8d4d1f0ea3b81a70c19198e8e7e",
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md": "cab083c878ac8cae900cad8ec2804bd088220ac64707acf6a2c7f9300d01036e",
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md": "2d614361818cbe8fff7717b3d458d0454e7a78ca4cd48c6e1b3fc8207a237fb6",
+    "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md": "e7db5bb87492bb3885e897ef29678eb8501d071f2366267431dfcb2f89a91bf2"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Nested Completeness Tail Model Failure Receipts\n\n`nested-completeness-tail-model-failure-receipts` \u00b7 generated 2026-12-21T22:03:58Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[missing-parent-logger-absence-scope]` [confidence: limited]: Step 4 acceptance criteria (`04-update-data-contract-md-docs-operations.md` \u00a7 Acceptance criteria) limits the \u201cno parent logger\u201d rule to auto-reconcile paths:\n\n  ```\n  - `DATA_CONTRACT.md` states nested iterate tails with a forwarded complete parent logger record drift `detail-reconcile` `model_failure_receipt` rows on that parent JSONL when auto-reconcile runs; a nested tail without a parent logger emits neither `plan_audit` nor drift receipts on auto-reconcile paths.\n  ```\n\n  The same detail file\u2019s **Parent logger absent** bullet and Summary already say a missing `_parent_run_logger` (or incomplete `slug` / `run_id`) emits **no `plan_audit` receipt** on every nested tail, matching `plan_tool/review.py:check_plan_audit` and step 3\u2019s `_IdentityOverrideLogger` cases. The trailing phrase \u201con auto-reconcile paths\u201d lets a doc author treat default audit-only `detail` (no iterate drift) as still allowing `plan_audit` rows without a forwarded logger, or omit parent-log `plan_audit` negatives while only fixing drift text. Sites: step 4 \u00a7 Acceptance criteria (quoted), step 4 \u00a7 Implementation **Parent logger absent**, plan ## Acceptance criteria (parent one-JSONL / no second log), seed **In scope** outcome.\n  - Fix: State in step 4 acceptance (and keep the three operator docs consistent) that no forwarded complete parent logger means no nested-tail `plan_audit` receipts on all nested paths and no drift receipts when auto-reconcile would have run.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-caca4275]` [confidence: limited]: The plan's `## Acceptance criteria` names `apply_finding`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-1d696ba4]` [confidence: limited]: The plan's `## Acceptance criteria` names `plan_audit`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-5b894c9a]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_end`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit nested-completeness-tail-model-failure-receipts --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Nested Completeness Tail Model Failure Receipts\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `apply_finding`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `plan_audit`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_end`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit nested-completeness-tail-model-failure-receipts --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-7cc7151b",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 4 acceptance criteria (`04-update-data-contract-md-docs-operations.md` \u00a7 Acceptance criteria) limits the \u201cno parent",
+      "body": "Step 4 acceptance criteria (`04-update-data-contract-md-docs-operations.md` \u00a7 Acceptance criteria) limits the \u201cno parent logger\u201d rule to auto-reconcile paths:\n\n```\n- `DATA_CONTRACT.md` states nested iterate tails with a forwarded complete parent logger record drift `detail-reconcile` `model_failure_receipt` rows on that parent JSONL when auto-reconcile runs; a nested tail without a parent logger emits neither `plan_audit` nor drift receipts on auto-reconcile paths.\n```\n\nThe same detail file\u2019s **Parent logger absent** bullet and Summary already say a missing `_parent_run_logger` (or incomplete `slug` / `run_id`) emits **no `plan_audit` receipt** on every nested tail, matching `plan_tool/review.py:check_plan_audit` and step 3\u2019s `_IdentityOverrideLogger` cases. The trailing phrase \u201con auto-reconcile paths\u201d lets a doc author treat default audit-only `detail` (no iterate drift) as still allowing `plan_audit` rows without a forwarded logger, or omit parent-log `plan_audit` negatives while only fixing drift text. Sites: step 4 \u00a7 Acceptance criteria (quoted), step 4 \u00a7 Implementation **Parent logger absent**, plan ## Acceptance criteria (parent one-JSONL / no second log), seed **In scope** outcome.",
+      "suggested_action": "State in step 4 acceptance (and keep the three operator docs consistent) that no forwarded complete parent logger means no nested-tail `plan_audit` receipts on all nested paths and no drift receipts when auto-reconcile would have run.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "missing-parent-logger-absence-scope",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "d7f6fa481fad18e694ff5cb7eabe1500bec8f3c3187e16134882067cf30e10c8",
+    "detail_bundle_digest": "1c2ac5eec77df72f8b8510a8732f4b9da397d02a5eab62d252d1e4a937c9cf50",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/01-before-tail-cmd-detail-cmd-split-cmd.md",
+        "state": "present",
+        "digest": "01b0769b6e88850b780fc59f1231162602fee8d4d1f0ea3b81a70c19198e8e7e"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md",
+        "state": "present",
+        "digest": "cab083c878ac8cae900cad8ec2804bd088220ac64707acf6a2c7f9300d01036e"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md",
+        "state": "present",
+        "digest": "2d614361818cbe8fff7717b3d458d0454e7a78ca4cd48c6e1b3fc8207a237fb6"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md",
+        "state": "present",
+        "digest": "e7db5bb87492bb3885e897ef29678eb8501d071f2366267431dfcb2f89a91bf2"
+      }
+    ],
+    "source_seed_digest": "3b5901b7c003e6d67c5d11e99432e926b5faf1d967298156b818ee96dcdc0ac9",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}
