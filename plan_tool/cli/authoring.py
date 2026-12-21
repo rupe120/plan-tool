@@ -2591,14 +2591,10 @@ def _run_completeness_tail(
     if stop_request is not None:
         completeness_args._stop_request = stop_request
     completeness_args.json = False
-    # Nested tail: the parent (detail/split) owns the run log, so the
-    # completeness iterate loop must NOT open a second one under the same
-    # slug (the run/detail "exactly one JSONL per run" contract). Its
-    # apply/audit phases stay unlogged here, as before this instrumentation.
+    # Nested tail: one JSONL per run, so no second log is opened. The audit,
+    # apply and reconcile events go to the parent's writer
+    # (``_parent_run_logger``). See DATA_CONTRACT.md § "ModelFailureReceipt".
     completeness_args._suppress_run_log = True
-    # Nested tails do not run the optional purity battery, so a borrowed
-    # parent log never gains purity_scan rows from this follow-on audit.
-    completeness_args.purity = False
     # The caller (detail/split) owns the single end-of-run commit when
     # ``--commit`` is set; the tail must not commit too or the run would
     # produce two commits and the caller's would capture nothing.

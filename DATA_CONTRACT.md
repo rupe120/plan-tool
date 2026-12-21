@@ -1164,7 +1164,9 @@ opens `command` `completeness` with `--iterate` and without
 `cmd_completeness` with `_suppress_run_log` and forwards
 `args._parent_run_logger` into conceptual sampling (audit-only default `detail`
 via `plan_tool/cli/completeness_phases.py:_sample_conceptual_audit`; default
-`split` and `merge` use the iterate convergence loop). Receipts append to the
+`split` and `merge` use the iterate convergence loop, which also writes its
+`apply_finding_dispatch` phase events and apply-call rows to that writer).
+Receipts append to the
 **parent** JSONL already opened by `cmd_detail`, `cmd_split`, or `cmd_merge`
 (`.plan-tool/runs/<plan-slug>/<parent-run-id>.jsonl` with `run_start.command`
 `detail`, `split`, or `merge`), not a second `command` `completeness` log. No

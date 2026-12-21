@@ -3201,10 +3201,10 @@ class TestDetailTailAuditFollowUp:
         assert "warning: auto-completeness pass failed" in err
         assert "transient audit failure" in err
 
-    def test_completeness_tail_copies_parent_logger_and_leaves_purity_off(
+    def test_completeness_tail_copies_parent_logger(
         self, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """The nested tail forwards the parent writer and does not request purity."""
+        """The nested tail forwards the parent writer and opens no log of its own."""
         import argparse
 
         import plan_tool.cli.app as app
@@ -3214,17 +3214,15 @@ class TestDetailTailAuditFollowUp:
 
         def fake(args):
             captured["logger"] = getattr(args, "_parent_run_logger", None)
-            captured["purity"] = getattr(args, "purity", None)
             captured["suppress"] = getattr(args, "_suppress_run_log", None)
             return 0
 
         monkeypatch.setattr(app, "cmd_completeness", fake)
         parent = object()
-        args = argparse.Namespace(purity=True, iterate=False, commit=False)
+        args = argparse.Namespace(iterate=False, commit=False)
         args._parent_run_logger = parent
         authoring._run_completeness_tail(args, what="detail")
         assert captured["logger"] is parent
-        assert captured["purity"] is False
         assert captured["suppress"] is True
 
     @pytest.mark.parametrize(
@@ -7457,7 +7455,7 @@ class TestNestedStructuralTailPlanAuditReceipts:
         repo = detail_stop_repo
         _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
         parent_command = structural_command[0]
-        main(repo.argv(*structural_command))
+        assert main(repo.argv(*structural_command)) == 0
         events = _read_parent_command_events(
             repo.root, "demo", command=parent_command
         )
@@ -7470,20 +7468,25 @@ class TestNestedStructuralTailPlanAuditReceipts:
             events, _PLAN_AUDIT_HEADINGLESS.split()[0]
         )
 
-    def test_nested_detail_tail_single_run_end_after_completeness_tail(
+    def test_nested_detail_tail_run_end_follows_completeness_tail(
         self, detail_stop_repo, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from tests.cli.test_completeness_cmd import (
             _bind_nested_plan_audit_invoker,
+            _plan_audit_receipts,
             _read_parent_command_events,
+            _stub_nested_detail_authoring,
             _PLAN_AUDIT_HEADINGLESS,
         )
 
         repo = detail_stop_repo
-        from tests.cli.test_completeness_cmd import _stub_nested_detail_authoring
 
         _stub_nested_detail_authoring(monkeypatch, repo)
         _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
         assert main(repo.argv("detail", "demo", "--step", "1", "--force")) == 0
         events = _read_parent_command_events(repo.root, "demo", command="detail")
-        assert len([e for e in events if e.get("event") == "run_end"]) == 1
+        assert _plan_audit_receipts(events)
+        kinds = [e.get("event") for e in events]
+        assert kinds.count("run_end") == 1
+        # Last row, so the parent closed its log after the tail wrote to it.
+        assert kinds[-1] == "run_end"
