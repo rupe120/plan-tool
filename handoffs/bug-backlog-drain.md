@@ -104,26 +104,11 @@ they resolve.
   `detail --split` renames and `evidence-gated` (`detail --force` never writes
   outside `plan-details/<slug>/`; none of 1,033 declared pointers is out of
   tree).
-- 2026-12-18 — Retry prompts quote the rejected reply without a boundary it
-  cannot break (`BUG_BACKLOG.md`, MINOR section): `fixed cbc94852b`; entry
-  removed in `f6f52a769`.
-- 2026-12-19 — A timed-out `run` test gate leaves the commands it started
-  running (`BUG_BACKLOG.md`, BUG section): `fixed 7420a30bb`; entry removed
-  in `7ded91897`. Review converged on passes 5–6 against
-  `16cd78a66..7420a30bb`.
-- 2026-12-20 — `annotate` and `lessons-consolidate` record `run_end` success
-  when Ctrl-C interrupts the command (`BUG_BACKLOG.md`, MINOR section):
-  `fixed d0a5cd834`. Review converged on passes 1–2 against
-  `40ddca814..d0a5cd834`. Sibling Ctrl-C records on `suggest-gates` and
-  `completeness-audit --iterate` filed as new MINOR entries. Ledger:
-  `handoffs/run-and-completeness.md` § "Annotate and lessons-consolidate
-  Ctrl-C `run_end`".
-- 2026-12-20 — `suggest-gates` records Ctrl-C as `rc=1` with no error, and
-  `completeness-audit --iterate` records Ctrl-C as `rc=1` with no error
-  (`BUG_BACKLOG.md`, MINOR section): `fixed 656bbfb21`. Review converged on
-  passes 1–2 against `71dec53be..656bbfb21`. Ledger:
-  `handoffs/run-and-completeness.md` § "Suggest-gates and completeness-audit
-  Ctrl-C `run_end`".
+- 2026-12-20 — A failed `run` gate's `status_note` drops the end of the gate
+  output (`BUG_BACKLOG.md`, after ROADMAP): `fixed 1069dd721`. Review
+  converged on passes 2–3 against `cad8e0499..f67fa7dc5`. Ledger:
+  `handoffs/run-and-completeness.md` § "Gate `status_note` keeps the tail
+  end".
 
 ## Deliberately not in this handoff
 
