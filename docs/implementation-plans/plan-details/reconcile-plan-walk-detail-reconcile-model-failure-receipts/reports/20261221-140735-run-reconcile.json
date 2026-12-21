@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "plan_slug": "reconcile-plan-walk-detail-reconcile-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-reconcile-plan-walk-detail-reconcile-model-failure-receipts.md",
+  "created_at": "2026-12-21T14:07:35Z",
+  "kind": "run-reconcile",
+  "step_id": 2,
+  "plan_fingerprint": "fe100664b30875c23b1e2818f6c1c471c70edcca8d232e12becc75be84255a1d",
+  "code_fingerprint": {
+    "BACKLOG.md": "74f824ead5b238f585d38ae322dea741377ca2be600d837e48fa9e0c9371a2d1",
+    "BUG_BACKLOG.md": "50813a143becc93f0c46b0820268fa4c2dc847d214bde730b534c27907907598",
+    "DATA_CONTRACT.md": "3416c5d3ab4df09f0ae95036929ba3f843769c138f686e0edf87527ad5cd35d6",
+    "RUNBOOK.md": "1cc1ded5f480bee59618141711298070f7df753c5e77597584150b0d28ae077b",
+    "changelog.d/reconcile-plan-walk-model-failure-receipts.md": "ecd82eeabeb140aeea59c9addbd188e8e6c2c542935bd8e1798d569d33e93ec4",
+    "docs/OPERATIONS.md": "6ec7036e09a34b3df8d1c2c43d7e89d7418b8457d45518fbee128308e8560c00",
+    "plan_tool/cli/review_cmd.py": "b27adf71b1fb80ba9e56b56693737469af2938c0a71575cbb57fd6f7cca06217",
+    "tests/cli/test_review_actions.py": "ceadd9c99d4edb098891c382d32333a1ec41ec72fd7b63b5352eb9c9a805adf0",
+    "tests/cli/test_review_cmds.py": "867530c306b36961e323c30193eb104d2f056718d5f2cdb484a13198abd0c68c",
+    "tests/test_review_walk.py": "3f3b5f685a095e1604e674f4124858a7a743d032629dad0ddea52e372b40cd21"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 2 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 2 of 2 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}
