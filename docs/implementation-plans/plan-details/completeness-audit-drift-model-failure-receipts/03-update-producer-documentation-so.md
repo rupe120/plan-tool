@@ -46,7 +46,7 @@ After step 1, drift `detail-reconcile` during logged `completeness-audit --itera
 - **Producer** — Logged standalone `plan-tool completeness-audit --iterate` when drift auto-reconcile runs `_run_auto_reconcile_on_drift` and a failing or unusable `detail-reconcile` `run_step` occurs.
 - **Run log** — Same JSONL opened for the iterate command (`command` `completeness` under `.plan-tool/runs/<slug>/`), not a second log for drift reconcile alone.
 - **Receipt shape** — Same as other step-scoped reconcile: `event` `model_failure_receipt`, `phase` `claude_call`, `attempt` `1`, closed `reason` set `invoke` / `invoker-raised` / `malformed-findings`, sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/` when disposition is `written`.
-- **Negative paths (must say writes none)** — Nested completeness tail (`_suppress_run_log`), `--no-auto-reconcile-on-drift`, empty drift buckets (no `run_step`), and any path where `run_logger` is not attached or incomplete.
+- **Negative paths (must say writes none)** — Nested completeness tail (`_suppress_run_log`), `--no-auto-reconcile-on-drift`, `--allow-drift`, empty drift buckets (no `run_step`), and a missing `run_logger` or a logger missing any of `repo_root`, `slug`, or `run_id`.
 
 **Recommended edit shape:**
 
@@ -54,18 +54,19 @@ After step 1, drift `detail-reconcile` during logged `completeness-audit --itera
   - Locate `### ModelFailureReceipt` and the bold producer sub-bullets (`completeness-audit --iterate` `plan_audit` vs **Step-scoped reconcile**).
   - After the existing `reconcile-plan --refresh` sentence in the step-scoped paragraph, add a explicit sentence (or short sub-clause) for **logged standalone `completeness-audit --iterate` drift** `detail-reconcile`, naming `command` `completeness` and that receipts share that log with `plan_audit` events.
   - Reuse the same reason and sidecar path wording already in that paragraph; do not duplicate the full field table.
+  - Replace the shared no-receipt logger sentence in that paragraph with the shipped three-field gate: missing `run_logger`, or missing any of `repo_root`, `slug`, or `run_id`, writes none. Do not copy the current "repository root or run identity" phrase, which does not name `slug`.
   - One way: mirror the `reconcile-plan --refresh` clause structure so readers see three call sites in one place: generic `run_step`, refresh drift, completeness iterate drift.
 
 - **`docs/OPERATIONS.md`**
-  - In the long `model_failure_receipt` bullet (around the `plan_audit` parenthetical), extend the step-scoped reconcile parenthetical to name **logged `completeness-audit --iterate` drift** alongside `--refresh` drift.
+  - In the long `model_failure_receipt` bullet (around the `plan_audit` parenthetical), extend the step-scoped reconcile parenthetical to name **logged `completeness-audit --iterate` drift** alongside `--refresh` drift, and state the same three-field logger gate plus the `--allow-drift` / `--no-auto-reconcile-on-drift` / nested-tail no-receipt paths.
   - Add grep guidance in the same neighborhood as existing receipt text: `grep model_failure_receipt .plan-tool/runs/<slug>/<run-id>.jsonl`, noting both `plan_audit` and drift `claude_call` lines can appear in one completeness run.
 
 - **`RUNBOOK.md`**
-  - Immediately after the `plan_audit` completeness paragraph (~lines discussing `completeness-audit --iterate` and `grep model_failure_receipt`), add a short paragraph for drift `detail-reconcile` on the same command: same JSONL path, `phase` `claude_call`, reason trio, `_run/<run-log-slug>/` sidecars.
-  - In the existing step-scoped reconcile paragraph, cross-reference completeness iterate so the two sections reinforce each other (drift receipts are not only `reconcile-plan --refresh`).
+  - Immediately after the `plan_audit` completeness paragraph (~lines discussing `completeness-audit --iterate` and `grep model_failure_receipt`), add a short paragraph for drift `detail-reconcile` on the same command: same JSONL path, `phase` `claude_call`, reason trio, `_run/<run-log-slug>/` sidecars, three-field logger gate, and no receipt on `--allow-drift`, `--no-auto-reconcile-on-drift`, or a nested suppressed tail.
+  - In the existing step-scoped reconcile paragraph, cross-reference completeness iterate so the two sections reinforce each other (drift receipts are not only `reconcile-plan --refresh`), and name `repo_root`, `slug`, and `run_id` rather than "run identity" alone.
 
 - **`changelog.d/completeness-audit-drift-model-failure-receipts.md`**
-  - `### Added` bullet: logged `completeness-audit --iterate` records `model_failure_receipt` for failed drift `detail-reconcile` in the command run log, with sidecar retention when applicable; no receipt when auto-reconcile is off or the run log is suppressed.
+  - `### Added` bullet: logged `completeness-audit --iterate` records `model_failure_receipt` for failed drift `detail-reconcile` in the command run log, with sidecar retention when applicable; no receipt when auto-reconcile is off, `--allow-drift` skips the spend, or the run log is suppressed.
 
 **Design choices:**
 
@@ -85,7 +86,7 @@ After step 1, drift `detail-reconcile` during logged `completeness-audit --itera
 
 The test-authoring gate does not apply (`change_type: non-code`). Use this checklist before marking the step done:
 
-1. **`DATA_CONTRACT.md`** — Grep confirms the step-scoped `ModelFailureReceipt` paragraph mentions logged standalone `completeness-audit --iterate` drift `detail-reconcile`, `command` `completeness`, and negative paths (`--no-auto-reconcile-on-drift`, nested suppressed log).
+1. **`DATA_CONTRACT.md`** — Grep confirms the step-scoped `ModelFailureReceipt` paragraph mentions logged standalone `completeness-audit --iterate` drift `detail-reconcile`, `command` `completeness`, the three-field logger gate (`repo_root`, `slug`, `run_id`), and negative paths (`--no-auto-reconcile-on-drift`, `--allow-drift`, nested suppressed log).
 2. **`DATA_CONTRACT.md`** — The `plan_audit` producer bullet still documents `phase: plan_audit` and its distinct sidecar path; no accidental merge that implies drift uses `plan_audit`.
 3. **`docs/OPERATIONS.md`** — The `model_failure_receipt` bullet lists completeness iterate drift beside `plan_audit` and step-scoped reconcile; grep examples mention the completeness run JSONL.
 4. **`RUNBOOK.md`** — A reader can find drift completeness receipts adjacent to the existing `plan_audit` and step-scoped reconcile guidance without scrolling unrelated sections.
@@ -96,10 +97,10 @@ The test-authoring gate does not apply (`change_type: non-code`). Use this check
 
 ## Acceptance criteria
 
-- `DATA_CONTRACT.md` step-scoped `ModelFailureReceipt` text states that logged standalone `completeness-audit --iterate` writes drift `detail-reconcile` failures into the same `command` `completeness` run log with `phase` `claude_call`, the closed reconcile reason set, and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecars when a complete iterate logger is attached.
-- The same `DATA_CONTRACT.md` section states that nested suppressed completeness tails and `--no-auto-reconcile-on-drift` emit no drift reconcile receipts.
+- `DATA_CONTRACT.md` step-scoped `ModelFailureReceipt` text states that logged standalone `completeness-audit --iterate` writes drift `detail-reconcile` failures into the same `command` `completeness` run log with `phase` `claude_call`, the closed reconcile reason set, and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecars when a complete iterate logger is attached, and that a missing `run_logger` or a logger missing any of `repo_root`, `slug`, or `run_id` writes none.
+- The same `DATA_CONTRACT.md` section states that nested suppressed completeness tails, `--no-auto-reconcile-on-drift`, and `--allow-drift` emit no drift reconcile receipts.
 - The `completeness-audit --iterate` `plan_audit` receipt bullet remains present and accurate (phase, reasons, sidecar path pattern).
-- `docs/OPERATIONS.md` and `RUNBOOK.md` each carry an operator-facing summary equivalent to the contract text, including grep guidance for `model_failure_receipt` on a completeness run JSONL.
+- `docs/OPERATIONS.md` and `RUNBOOK.md` each carry an operator-facing summary equivalent to the contract text, including the three-field logger gate, `--allow-drift` as a no-receipt path, and grep guidance for `model_failure_receipt` on a completeness run JSONL.
 - `changelog.d/completeness-audit-drift-model-failure-receipts.md` exists and follows `changelog.d/README.md` fragment format.
 - `rg -n 'completeness-audit --iterate.*drift|drift.*completeness-audit --iterate' DATA_CONTRACT.md docs/OPERATIONS.md RUNBOOK.md` returns at least one hit per file (wording may vary slightly but all three must mention the pairing).
 - No files outside the declared step file list are modified unless an implementer explicitly expands scope with user approval.
@@ -123,7 +124,7 @@ The test-authoring gate does not apply (`change_type: non-code`). Use this check
 - **Plan intent** — Docs must reflect delivered receipts only; no new gates, exit-code changes, or verification requirements keyed on receipts.
 - **Step intent** — Contract and runbook honesty for this producer only; do not document out-of-scope producers or imply BACKLOG #176 is closed here.
 - **Scope guardrails** — No new reason vocabulary, phases, sidecar namespaces, or retry semantics in prose; describe what step 1 attaches to the existing step-scoped contract.
-- **Audit guardrails** — Negative paths (`--no-auto-reconcile-on-drift`, suppressed nested tail, empty bucket, no logger) must be explicit so audits do not flag them as gaps.
+- **Audit guardrails** — Negative paths (`--no-auto-reconcile-on-drift`, `--allow-drift`, suppressed nested tail, empty bucket, missing logger or missing `repo_root` / `slug` / `run_id`) must be explicit so audits do not flag them as gaps.
 
 ## Deferred
 

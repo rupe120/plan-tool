@@ -95,8 +95,10 @@ steps:
     accurate) to state that logged standalone `completeness-audit --iterate` writes
     drift `detail-reconcile` failures into the same `command` `completeness` run log
     with `phase` `claude_call`, the closed reason set, and `.plan-tool/parse-failures/_run/<run-log-slug>/`
-    sidecars when a complete iterate logger is attached; nested suppressed tails and
-    `--no-auto-reconcile-on-drift` still write none. In `docs/OPERATIONS.md` and `RUNBOOK.md`,
+    sidecars when a complete iterate logger is attached — missing `run_logger`, or
+    missing any of `repo_root`, `slug`, or `run_id`, writes none; nested suppressed
+    tails, `--no-auto-reconcile-on-drift`, and `--allow-drift` still write none. In
+    `docs/OPERATIONS.md` and `RUNBOOK.md`,
     add the same operator-facing summary and grep guidance next to the existing completeness
     `plan_audit` and step-scoped reconcile paragraphs. Add `changelog.d/completeness-audit-drift-model-failure-receipts.md`
     for release notes. Read landed names from code; do not cite symbols from modules

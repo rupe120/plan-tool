@@ -91,7 +91,7 @@ Step 2 adds receipt-focused tests. For step 1, rely on regression: the change mu
 - [BUG_BACKLOG.md](BUG_BACKLOG.md) — “Model-backed commands do not share one complete terminal failure receipt”; this slice is the completeness drift auto-reconcile line
 - `plan_tool/cli/completeness_cmd.py:cmd_completeness` — where `_iter_run_logger` is opened and passed into `_run_iterate_convergence_loop`
 - `plan_tool/auto_reconcile.py:run_auto_reconcile_on_drift` — `run_logger` parameter forwarded to `run_step`
-- `plan_tool/launcher.py:_record_reconcile_failure_receipt` — receipt emission when `mode` is reconcile-family and logger has `slug` / `run_id`
+- `plan_tool/launcher.py:_record_reconcile_failure_receipt` — receipt emission when `mode` is reconcile-family and the logger has `repo_root`, `slug`, and `run_id`
 
 ## Applicable guardrails
 

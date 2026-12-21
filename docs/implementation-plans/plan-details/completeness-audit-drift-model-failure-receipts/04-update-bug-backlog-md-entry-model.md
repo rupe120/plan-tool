@@ -58,7 +58,7 @@ That bug entry is the durable map of which model-backed producers still lack a t
   - **Phase:** `claude_call`.
   - **Reasons:** `invoke`, `invoker-raised`, `malformed-findings`.
   - **Sidecars:** `.plan-tool/parse-failures/_run/<run-log-slug>/`.
-  - **No log / no receipt** when the iterate logger is absent or incomplete (nested tail with `plan_tool/cli/authoring.py:_run_completeness_tail` suppressing the log), `--no-auto-reconcile-on-drift`, `--allow-drift` paths that skip auto-reconcile, empty auto-reconcile buckets, or successful usable findings.
+  - **No log / no receipt** when the iterate logger is absent or missing any of `repo_root`, `slug`, or `run_id` (nested tail with `plan_tool/cli/authoring.py:_run_completeness_tail` suppressing the log), `--no-auto-reconcile-on-drift`, `--allow-drift` paths that skip auto-reconcile, empty auto-reconcile buckets, or successful usable findings.
   - **Closing constraint:** diagnostic write failure does not change command outcome, printed drift halt, saved findings, drift-halt exit code, or exit `2` on `invoke` / `malformed-findings` vs command failure on `invoker-raised` — same constraint family as sibling shipped bullets.
 
 ### Narrow **Files**
