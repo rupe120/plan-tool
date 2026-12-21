@@ -5125,10 +5125,10 @@ working straight down the tiers.
   left is the staged-file hook, scoped to `plan_tool/`; clearing the 14 test
   errors is optional follow-up.
 
-**#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`, `reconcile-plan --refresh`)**
+**#176 — Run-log writers for the remaining Claude-spending verbs (`jira`, `annotate`, `reconcile-plan-walk`)**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
-- **What:** these four spend Claude and open no run log at all — no cost
+- **What:** these three spend Claude and open no run log at all — no cost
   record, no `in-flight.json`, nothing in `plan-tool runs list`. Verified
   empirically against every saved log in this repo: the only `run_start`
   commands ever recorded are `run`, `completeness`, `detail`, `create`,
@@ -5137,11 +5137,6 @@ working straight down the tiers.
   Statically, `cli/jira_cmd.py` and `cli/annotate_cmd.py` contain no
   `RunLogWriter` reference; the standalone `reconcile-plan-walk` likewise.
   (`merge` logs now: `command="merge"` in `cli/authoring.py`.) `annotate` is one call per file, so a batch run multiplies it.
-  `reconcile-plan --refresh` (checked 2026-12-03) opens no log even when it
-  finds drift and reconciles: `cmd_review` calls `refresh_plan` before any log
-  exists and passes no `run_logger`, though `refresh_plan` accepts one. Its
-  comment calling this a no-Claude path holds only for the no-drift case.
-  A logger attached here also gives the call its `model_failure_receipt`.
 - **Why:** an unlogged verb is invisible to the whole observability surface —
   `runs list` / `runs diff` / `runs profile`, the in-flight "is it hung?"
   recipe in RUNBOOK, and any cost attribution. The 2026-07 purity-scan
@@ -5154,18 +5149,16 @@ working straight down the tiers.
   `_audit_sink` rather than re-deriving it (moving them to a shared leaf is
   a judgment call for whoever takes this — see Allowed reorganization).
 - **Scope contract:**
-  - **Outcome:** each of the four verbs writes one run log per invocation that
+  - **Outcome:** each of the three verbs writes one run log per invocation that
     may spend Claude, with its Claude calls recorded under a named phase.
   - **In scope:** `plan_tool/cli/jira_cmd.py`, `plan_tool/cli/annotate_cmd.py`,
-    `cmd_review_walk` and
-    the `--refresh` branch of `cmd_review` in
-    `plan_tool/cli/review_cmd.py`; their tests.
+    `cmd_review_walk`; their tests.
   - **Out of scope / Non-goals:** #177 (the slug pre-log ordering), the
     already-satisfied `run` phase attribution, adding new run-log *event kinds* or
     fields; changing `DATA_CONTRACT.md`; any orchestrator signature change
     (bind the sink at the command level, as `741fdf6` did).
   - **Allowed behavior changes:** a `.plan-tool/runs/<slug>/` log appears for
-    these four verbs. Nothing else — no output, rc, or prompt changes.
+    these three verbs. Nothing else — no output, rc, or prompt changes.
   - **Allowed reorganization:** promoting `_run_logged_audit` / `_audit_sink`
     out of `review_cmd.py` into a shared CLI leaf **is** permitted here,
     since two of the callers live in other modules and importing from
@@ -5181,20 +5174,18 @@ working straight down the tiers.
   `.plan-tool` directory as a proxy for "nothing was saved" — `741fdf6` hit
   exactly that in `test_no_save_skips_persistence`. Decide per verb whether
   a `--dry-run` opens a log; the precedent set in `741fdf6` is **no** (the
-  log exists iff the verb may spend Claude, matching `--refresh` and
-  `convergence`).
+  log exists iff the verb may spend Claude, matching `convergence`).
 - **Dependencies:** none. `741fdf6` is the reference implementation.
 - **Test pin:** `render_jira_export` and `classify_plan_implementation` sit in
   `DEFERRED_SITES` in `tests/test_run_log_call_coverage.py`; wiring a verb's
   sink at the command level moves its site to `CALLER_BOUND_SITES`.
   `reconcile-plan-walk`'s model-call site is in no list yet; add it to
   `CALLER_BOUND_SITES` when its bind lands.
-- **Effort:** small — mechanical wrappers against a settled pattern. `--refresh`
-  also needs its log to open only on drift, not on the no-drift path.
+- **Effort:** small — mechanical wrappers against a settled pattern.
 - **Approach:** `direct` — the design question was answered by `741fdf6`;
-  what's left is applying it four times.
-- **Quality:** `audit-coverage` — makes the spend of four verbs observable at
-  all, which is the precondition for diagnosing anything about them.
+  what's left is applying it three times.
+- **Quality:** `audit-coverage` — makes the spend of three verbs observable at
+    all, which is the precondition for diagnosing anything about them.
 - **Origin:** 2026-07-28, logging-gap audit run after the empty-response
   entry in `BUG_BACKLOG.md` proved only measurable once `8b7615c` added
   `purity_scan` logging.

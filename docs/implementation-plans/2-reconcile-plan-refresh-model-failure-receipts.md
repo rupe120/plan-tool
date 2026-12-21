@@ -7,7 +7,7 @@ intent: Every logged `plan-tool reconcile-plan --refresh` `detail-reconcile` cal
   sidecar owner. The same holds for the `reconcile` / `review` aliases with `--refresh`.
   The command's printed outcome, saved findings, grounding re-stamp rule and exit
   code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -148,7 +148,7 @@ steps:
     3: Integration tests are the evidence this slice actually closes.
     4: Operator docs should match the backlog claim before the entry is narrowed.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md
-  status: current
+  status: done
   description: 'Update backlog bookkeeping for this shipped slice. Edit `BUG_BACKLOG.md`
     entry "Model-backed commands do not share one complete terminal failure receipt":
     add a dated shipped line for `reconcile-plan --refresh`, remove `--refresh` from
