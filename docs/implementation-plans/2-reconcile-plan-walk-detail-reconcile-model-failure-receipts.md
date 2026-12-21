@@ -1,23 +1,101 @@
-# Seed: model-failure receipts for a standalone walk's follow-on detail-reconcile
-
-Source: `BUG_BACKLOG.md` — "Model-backed commands do not share one complete
-terminal failure receipt" — the next remaining open-reconcile slice, a
-walk's follow-on `detail-reconcile` call when that walk carries no logger
-(`plan_tool/cli/review_cmd.py:cmd_review_walk`). Not promoted to Jira.
-The resulting plan updates that entry when this slice ships. If this
-slice opens a `reconcile-plan-walk` run log, it also updates
-`BACKLOG.md` #176 so that entry no longer lists `reconcile-plan-walk`
-as unlogged.
-
-## Outcome
-
-Every follow-on `detail-reconcile` call started by a logged standalone
-`plan-tool reconcile-plan-walk` that fails, raises, or returns an exit-0
-reply without a usable findings block leaves one redacted
-`model_failure_receipt` in that command's run log, backed by the shared
-sidecar owner. The same holds for the `reconcile-walk` / `review-walk`
-aliases. The walk's printed result, saved findings, apply outcomes and
-exit code stay exactly as they are today.
+---
+format_version: 1
+title: Reconcile Plan Walk Detail Reconcile Model Failure Receipts
+intent: Every follow-on `detail-reconcile` call started by a logged standalone `plan-tool
+  reconcile-plan-walk` that fails, raises, or returns an exit-0 reply without a usable
+  findings block leaves one redacted `model_failure_receipt` in that command's run
+  log, backed by the shared sidecar owner. The same holds for the `reconcile-walk`
+  / `review-walk` aliases. The walk's printed result, saved findings, apply outcomes
+  and exit code stay exactly as they are today.
+status: planning
+priority: medium
+risk_profile: standard
+risk_profile_rationale: Risk declaration uses standard because --yes does not accept
+  model risk proposals.
+test_command: uv run pytest tests/ -q -n auto
+enforce_step_tests: true
+source_seed: docs/implementation-plans/plan-seeds/reconcile-plan-walk-detail-reconcile-model-failure-receipts.md
+steps:
+- id: 1
+  intent: Attach a complete run logger on the only reconcile-plan-walk path that can
+    spend follow-on detail-reconcile calls but today passes none.
+  files:
+  - plan_tool/cli/review_cmd.py
+  complexity: medium
+  change_type: feature
+  status: current
+  description: 'In `cmd_review_walk`, open a `RunLogWriter` when a TTY standalone
+    walk builds `_build_review_action_fn` (`plan_path` resolved, after validation/empty-save/remote/non-TTY
+    early exits): `command` `reconcile-plan-walk`, `slug` `args.name`, `plan_path`,
+    `argv`, and walk flags (`rewalk`, `include_info`, structural-remedy flags). Pass
+    that logger into `_build_review_action_fn` so follow-on `detail-reconcile` `run_step`
+    calls reuse the shipped `_record_reconcile_failure_receipt` in `launcher.py` unchanged.
+    Wrap the walk in `try`/`finally` and call `run_end` with the real exit rc (including
+    interrupt), matching `_run_logged_audit` in the same file. Leave validation exits,
+    empty saves, remote skip-only walks, non-TTY report-only walks, `plan_path is
+    None` (no action handler), and `cmd_review`/`reconcile.py` already-logged walks
+    untouched — no second log. This path only appends run-log JSONL and may trigger
+    existing sidecar writes via `run_step`; it does not delete, truncate, or overwrite
+    walk findings, saved reviews, or operator stdout/stderr.'
+- id: 2
+  intent: Prove the outcome and no-spend fences with deterministic tests before docs
+    claim the slice shipped.
+  files:
+  - tests/test_review_walk.py
+  - tests/cli/test_review_actions.py
+  - tests/cli/test_review_cmds.py
+  complexity: medium
+  change_type: feature
+  depends_on:
+  - 1
+  depends_on_notes:
+    1: standalone walk opens a run log and forwards it into `_build_review_action_fn`
+  description: 'Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile`
+    receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py`
+    refresh receipt tests where they fit): on a logged TTY walk, each closed rejection
+    (`invoke`, `invoker-raised`, `malformed-findings`, length-zero `no-response`)
+    emits one `model_failure_receipt` with phase `claude_call` and the shipped sidecar
+    rules; usable findings, saved `detail-reconcile` reuse, and diagnostic-write failure
+    leave printed walk outcome and exit code unchanged; JSONL holds no raw reply text.
+    Assert `RunLogWriter.start`/`run_end` fire only when an action handler is built
+    (`test_review_walk.py` TTY setup case gains `run_logger` on the builder call).
+    Add no-spend silence cases (validation rc 2, empty recommendations, non-TTY, remote
+    skip-only, unresolved plan). Assert `reconcile-plan` inline walks still use the
+    existing command logger and create no `reconcile-plan-walk` JSONL. Drive receipt
+    matrix through `main([...,''reconcile-plan-walk'',...])` in `test_review_cmds.py`;
+    dispatch/detail-reconcile seams in `test_review_actions.py` as needed. No new
+    runtime dependencies.'
+- id: 3
+  intent: Record where operators should look for receipts and mark this backlog slice
+    shipped.
+  files:
+  - DATA_CONTRACT.md
+  - docs/OPERATIONS.md
+  - RUNBOOK.md
+  - BUG_BACKLOG.md
+  - BACKLOG.md
+  creates:
+  - changelog.d/reconcile-plan-walk-model-failure-receipts.md
+  complexity: medium
+  change_type: non-code
+  depends_on:
+  - 2
+  depends_on_notes:
+    2: tests pin the logging and receipt behavior the docs and backlog entries describe
+  description: 'Update producer docs: in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`,
+    and `RUNBOOK.md`, name logged standalone `reconcile-plan-walk` follow-on `detail-reconcile`
+    as covered by the shipped step-scoped receipt when a complete logger is attached;
+    correct `RUNBOOK.md` verb-table/claude-spend wording so it matches walk apply
+    dispatch without editing argparse help. Add `changelog.d/reconcile-plan-walk-model-failure-receipts.md`.
+    Close the slice in `BUG_BACKLOG.md` (dated shipped line for standalone-walk follow-on
+    `detail-reconcile`, narrow `Files`/`Symptom`/`Remaining slices`/`Route` to still-open
+    producers). If a walk log now exists, drop `reconcile-plan-walk` from `BACKLOG.md`
+    #176''s unlogged-verb list. Non-code step: `enforce_step_tests` does not apply;
+    verify with reviewer checks — cited doc paths exist, producer bullets agree with
+    step 1 wiring, backlog diffs match acceptance criteria, `uv run pytest` for step
+    2 tests green.'
+---
+# Reconcile Plan Walk Detail Reconcile Model Failure Receipts
 
 ## Overview
 
@@ -58,22 +136,6 @@ happened or inspect the reply that produced it. Step-scoped
 attached. The standalone walk is this slice's remaining caller that
 spends those calls with no logger. Walk `apply_finding` receipts and
 the uncovered completeness paths remain later slices.
-
-## In scope
-
-- The standalone `cmd_review_walk` path for `reconcile-plan-walk` and
-  its `reconcile-walk` / `review-walk` aliases.
-- Opening a run log when that TTY walk builds an action handler, and
-  passing that logger into `_build_review_action_fn`.
-- Reusing the shipped `run_step` step-scoped receipt. No new producer.
-- The producer entries in `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and
-  `RUNBOOK.md` that currently describe step-scoped reconcile receipts
-  without naming this standalone walk. `RUNBOOK.md` currently also
-  says the walk spends no Claude.
-- The source backlog entry in `BUG_BACKLOG.md`, the
-  `reconcile-plan-walk` mention in `BACKLOG.md` #176 if a log now
-  exists, and one `changelog.d` fragment.
-- Existing standalone-walk tests that drive `cmd_review_walk`.
 
 ## Architecture
 
@@ -123,44 +185,6 @@ returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
   write failure warns and leaves the printed walk result, saved
   findings, apply outcomes, and exit code unchanged.
 
-## Out of scope
-
-- The other remaining producers: walk `apply_finding` receipts, and the
-  uncovered completeness paths. Each is its own later plan.
-- Receipts for already-logged walks: `reconcile-plan`, `detail
-  --reconcile`, `run --reconcile`, saved-reconcile reuse, and the
-  reconcile iterate loop.
-- Opening a run log for `jira`, or finishing BACKLOG #176 beyond
-  dropping `reconcile-plan-walk` if this slice opens that log.
-- Changing follow-on reuse, save, nested-walk, non-TTY, or apply-failed
-  rules.
-- Making an unusable exit-0 findings reply a command failure.
-- Adding a retry loop.
-- Plan-quota classification. A quota exit stays `invoke`.
-- The entry's `Not this effort` list.
-- Sidecar retention or cleanup, and a sidecar reader.
-- Rewriting the parser help text that currently says the walk makes no
-  Claude call.
-
-## Allowed behavior changes
-
-- A standalone TTY `reconcile-plan-walk` that builds an action handler
-  writes one run log under `.plan-tool/runs/<plan-slug>/`.
-- That logged walk emits a `model_failure_receipt` for each captured
-  rejection of a follow-on `detail-reconcile` call it starts.
-- A retained reply is written under
-  `.plan-tool/parse-failures/_run/<run-log-slug>/`.
-- Attaching the walk logger may also record `apply_finding` call events
-  that `apply_finding` already writes when a logger is present.
-
-Nothing else changes: stdout, stderr, saved findings, apply outcomes,
-and exit codes stay as they are.
-
-## Allowed reorganization
-
-`cmd_review_walk` may open a run log and pass it into
-`_build_review_action_fn`. No other reorganization.
-
 ## Scope guardrails
 
 - Do not put raw reply, prompt, report, exception or findings-parse text
@@ -204,6 +228,68 @@ event in `plan_tool/run_log.py`. Tests go in `tests/test_review_walk.py`,
 `tests/cli/test_review_actions.py` and `tests/cli/test_review_cmds.py`.
 Docs go in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`,
 `BUG_BACKLOG.md`, `BACKLOG.md` and `changelog.d/`.
+
+## References
+
+- BUG_BACKLOG.md entry: Model-backed commands do not share one complete
+  terminal failure receipt (not promoted to Jira). Remaining slices list
+  a walk's follow-on `detail-reconcile` when that walk carries no logger.
+  The resulting plan updates it when this slice ships.
+- `plan_tool/cli/review_cmd.py:cmd_review_walk`: standalone walk; TTY
+  path builds `_build_review_action_fn` with no `run_logger` and opens
+  no `RunLogWriter`. Remote skip-only and non-TTY report-only paths
+  build no action handler. `plan_path is None` leaves `action_fn` as
+  `None`.
+- `plan_tool/cli/review_cmd.py:cmd_review`: both walk builders already
+  pass `run_logger`.
+- `plan_tool/cli/reconcile.py`: saved-reuse, save-and-walk, and iterate
+  walk builders already pass `run_logger`.
+- `plan_tool/cli/review_actions.py:_build_review_action_fn` /
+  `_dispatch_detail_reconcile`: already forward `run_logger` into
+  `run_step(..., mode="detail-reconcile")` and into nested sub-walk
+  builders.
+- `plan_tool/launcher.py:run_step`, `_record_reconcile_failure_receipt`:
+  shipped `detail-reconcile` receipts when a complete logger is present.
+  A raise is re-raised after the receipt. `malformed-findings` still
+  returns exit 0.
+- `plan_tool/launcher.py:apply_finding`: already writes call events when
+  `run_logger` is present; it does not emit `model_failure_receipt`.
+- `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`: step-scoped
+  reconcile receipts name logged `--refresh` and completeness-audit
+  drift auto-reconcile; they do not name standalone
+  `reconcile-plan-walk`. `RUNBOOK.md`'s verb table currently says
+  `reconcile-plan-walk` spends no Claude.
+- `BACKLOG.md` #176: still lists `reconcile-plan-walk` among verbs that
+  open no run log. `annotate` already opens a log; `jira` still does
+  not.
+- `tests/test_review_walk.py:TestCliReviewWalkSubcommand.test_cmd_review_walk_tty_keeps_full_policy_and_action_setup`:
+  drives a TTY standalone walk and stubs the action builder. No current
+  test pins omission of `run_logger` on that call.
+- `docs/implementation-plans/plan-seeds/archive/completeness-audit-drift-model-failure-receipts.replaced.md`:
+  the previous slice's settled receipt decisions.
+
+## Steps
+
+See the `steps:` block in the frontmatter.
+
+## Out of scope
+
+- The other remaining producers: walk `apply_finding` receipts, and the
+  uncovered completeness paths. Each is its own later plan.
+- Receipts for already-logged walks: `reconcile-plan`, `detail
+  --reconcile`, `run --reconcile`, saved-reconcile reuse, and the
+  reconcile iterate loop.
+- Opening a run log for `jira`, or finishing BACKLOG #176 beyond
+  dropping `reconcile-plan-walk` if this slice opens that log.
+- Changing follow-on reuse, save, nested-walk, non-TTY, or apply-failed
+  rules.
+- Making an unusable exit-0 findings reply a command failure.
+- Adding a retry loop.
+- Plan-quota classification. A quota exit stays `invoke`.
+- The entry's `Not this effort` list.
+- Sidecar retention or cleanup, and a sidecar reader.
+- Rewriting the parser help text that currently says the walk makes no
+  Claude call.
 
 ## Risks
 
@@ -279,54 +365,8 @@ tests and the docs producer entries.
   walk run log now exists, `BACKLOG.md` #176 no longer lists
   `reconcile-plan-walk` among verbs that open no run log.
 
-## Stop / defer
-
-Stop and file separate backlog work if delivery requires changing
-follow-on reuse, walk apply outcomes, or already-logged walk logger
-wiring. Record any out-of-scope producer in the existing backlog
-entries rather than expanding this plan.
-
 ## Deferred
 
 - Walk `apply_finding` receipts, once this walk logger exists.
 - The uncovered completeness paths, each its own later plan.
 - BACKLOG #176's remaining `jira` verb.
-
-## References
-
-- BUG_BACKLOG.md entry: Model-backed commands do not share one complete
-  terminal failure receipt (not promoted to Jira). Remaining slices list
-  a walk's follow-on `detail-reconcile` when that walk carries no logger.
-  The resulting plan updates it when this slice ships.
-- `plan_tool/cli/review_cmd.py:cmd_review_walk`: standalone walk; TTY
-  path builds `_build_review_action_fn` with no `run_logger` and opens
-  no `RunLogWriter`. Remote skip-only and non-TTY report-only paths
-  build no action handler. `plan_path is None` leaves `action_fn` as
-  `None`.
-- `plan_tool/cli/review_cmd.py:cmd_review`: both walk builders already
-  pass `run_logger`.
-- `plan_tool/cli/reconcile.py`: saved-reuse, save-and-walk, and iterate
-  walk builders already pass `run_logger`.
-- `plan_tool/cli/review_actions.py:_build_review_action_fn` /
-  `_dispatch_detail_reconcile`: already forward `run_logger` into
-  `run_step(..., mode="detail-reconcile")` and into nested sub-walk
-  builders.
-- `plan_tool/launcher.py:run_step`, `_record_reconcile_failure_receipt`:
-  shipped `detail-reconcile` receipts when a complete logger is present.
-  A raise is re-raised after the receipt. `malformed-findings` still
-  returns exit 0.
-- `plan_tool/launcher.py:apply_finding`: already writes call events when
-  `run_logger` is present; it does not emit `model_failure_receipt`.
-- `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`: step-scoped
-  reconcile receipts name logged `--refresh` and completeness-audit
-  drift auto-reconcile; they do not name standalone
-  `reconcile-plan-walk`. `RUNBOOK.md`'s verb table currently says
-  `reconcile-plan-walk` spends no Claude.
-- `BACKLOG.md` #176: still lists `reconcile-plan-walk` among verbs that
-  open no run log. `annotate` already opens a log; `jira` still does
-  not.
-- `tests/test_review_walk.py:TestCliReviewWalkSubcommand.test_cmd_review_walk_tty_keeps_full_policy_and_action_setup`:
-  drives a TTY standalone walk and stubs the action builder. No current
-  test pins omission of `run_logger` on that call.
-- `docs/implementation-plans/plan-seeds/archive/completeness-audit-drift-model-failure-receipts.replaced.md`:
-  the previous slice's settled receipt decisions.
