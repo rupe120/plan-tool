@@ -353,8 +353,10 @@ See the `steps:` block in the frontmatter.
   writes reply text.
 - **A direct `refresh_plan` call without a complete logger starts
   writing files.** Emission stays behind the shipped completeness gate.
-- **A receipt turns a failed refresh reconcile into a command
-  failure.** The allowed-behavior fence keeps today's exit-0 contract.
+- **A receipt turns an `invoke` or `malformed-findings` refresh
+  reconcile into a command failure.** The allowed-behavior fence keeps
+  today's exits: those two stay `0`, and `invoker-raised` still fails
+  the command after the receipt.
 
 ## Testing
 
@@ -364,9 +366,11 @@ emits one receipt with the matching reason, phase and sidecar
 disposition; a usable findings reply, a no-drift refresh, a
 footprint-only restamp, a zero-spend reconcile tail, and a missing or
 incomplete logger emit no receipt; retained replies, redaction, and
-unchanged printed outcome / exit code hold, including when a diagnostic
-write fails. Existing refresh tests stay green except those that
-currently require `refresh_plan` to be called with no logger.
+unchanged printed outcome hold, including when a diagnostic write fails.
+`invoke` and `malformed-findings` keep today's exit `0`; `invoker-raised`
+still exits non-zero after the receipt. Existing refresh tests stay green
+except those that currently require `refresh_plan` to be called with no
+logger.
 
 Bare-plan audit retains this producer reuse, the closed reason set, the
 logger pass-through, the spend-only log rule and the dry-run
@@ -387,6 +391,8 @@ entries.
   sidecar namespace.
 - Printed outcome, saved findings, grounding re-stamp, walk pointers
   and exit code do not change, including when a diagnostic write fails.
+  `invoke` and `malformed-findings` stay exit `0`; `invoker-raised`
+  still exits non-zero after the receipt.
 - A length-zero rejected final reply keeps its step-scoped `reason` and
   records `sidecar_disposition` `no-response` with no sidecar file; a
   whitespace-only retained reply is kept.
