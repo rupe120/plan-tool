@@ -12980,7 +12980,7 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
     def test_allow_drift_emits_no_receipt(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from tests.cli.test_review_cmds import _reconcile_run_log_paths, _receipts
+        from tests.cli.test_review_cmds import _receipts
 
         def must_not_run(_prompt: str) -> tuple[int, str]:
             raise AssertionError("invoker must not run when drift is allowed")
@@ -13024,16 +13024,19 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
     ) -> None:
         from plan_tool.cli import build_parser
         from plan_tool.cli.completeness_cmd import cmd_completeness
-        from tests.cli.test_review_cmds import _tuple_invoker
 
         sentinel = "NESTED-SUPPRESS"  # pragma: allowlist secret
+        calls: list[str] = []
+
+        def failing(prompt: str) -> tuple[int, str]:
+            calls.append(prompt)
+            return 3, sentinel + "\n"
+
         _prepare_drift_iterate_demo(registered_plan)
         _wire_drift_iterate_stubs(monkeypatch, registered_plan)
         from tests.cli.test_review_cmds import _bind_run_step_invoker_stub
 
-        _bind_run_step_invoker_stub(
-            monkeypatch, _tuple_invoker(3, sentinel + "\n")
-        )
+        _bind_run_step_invoker_stub(monkeypatch, failing)
         args = build_parser().parse_args(
             registered_plan.argv(
                 "completeness-audit",
@@ -13049,6 +13052,7 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
         args._suppress_run_log = True
         rc = cmd_completeness(args)
         assert rc == 2
+        assert len(calls) == 1
         runs = registered_plan.root / ".plan-tool" / "runs"
         assert not runs.exists() or not any(runs.rglob("*.jsonl"))
 
@@ -13064,16 +13068,20 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
             _bind_run_step_invoker_stub,
             _receipts,
             _sidecar_files,
-            _tuple_invoker,
         )
 
         sentinel = "INCOMPLETE-DRIFT-LOGGER"  # pragma: allowlist secret
-        invoker = _tuple_invoker(3, sentinel + "\n")
+        calls: list[str] = []
+
+        def failing(prompt: str) -> tuple[int, str]:
+            calls.append(prompt)
+            return 3, sentinel + "\n"
+
         _prepare_drift_iterate_demo(registered_plan)
         _wire_drift_iterate_stubs(monkeypatch, registered_plan)
         _bind_run_step_invoker_stub(
             monkeypatch,
-            invoker,
+            failing,
             logger_wrapper=lambda w: _IdentityOverrideLogger(w, "run_id"),
         )
         rc = main(
@@ -13090,12 +13098,13 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
         )
         err_logged = capsys.readouterr().err
         events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        assert len(calls) == 1
         assert _receipts(events) == []
         assert not _sidecar_files(registered_plan.root)
 
         _prepare_drift_iterate_demo(registered_plan)
         _wire_drift_iterate_stubs(monkeypatch, registered_plan)
-        _bind_run_step_invoker_stub(monkeypatch, invoker)
+        _bind_run_step_invoker_stub(monkeypatch, failing)
         rc_baseline = main(
             registered_plan.argv(
                 "completeness-audit",

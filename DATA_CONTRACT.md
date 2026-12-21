@@ -1163,12 +1163,13 @@ on that path write into JSONL under `.plan-tool/runs/<plan-slug>/` with the same
 `phase`, `reason`, and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar
 rules as other step-scoped reconcile. No-drift, footprint-only restamp, and a
 reconcile tail that spends no `run_step` (including an empty auto-reconcile
-bucket) open no run log and emit no receipts on `--refresh`. Logged standalone `plan-tool completeness-audit --iterate` drift auto-reconcile
+bucket) open no run log and emit no receipts on `--refresh`.
+Logged standalone `plan-tool completeness-audit --iterate` drift auto-reconcile
 opens `command` `completeness` when the iterate budget is enabled and the run
-log is not suppressed; failed `detail-reconcile` calls on that path append to the same
-JSONL under `.plan-tool/runs/<plan-slug>/` as `plan_audit` receipts (not a
-second log), with the same `phase`, `reason`, and
-`.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar rules as other
+log is not suppressed. Failed `detail-reconcile` calls on that path append to
+the same JSONL under `.plan-tool/runs/<plan-slug>/` alongside the `plan_audit`
+conceptual-audit receipts, not a second log, with the same `phase`, `reason`,
+and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar rules as other
 step-scoped reconcile. Nested completeness tails with a suppressed run log,
 `--no-auto-reconcile-on-drift`, `--allow-drift`, and an empty auto-reconcile
 bucket emit no drift reconcile receipts. A call with no `run_logger`, or a logger

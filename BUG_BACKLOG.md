@@ -233,8 +233,8 @@ Durable re-open conditions for retired items are recorded in
   suppressing the log), `--no-auto-reconcile-on-drift`, `--allow-drift` paths
   that skip auto-reconcile, empty auto-reconcile buckets, or successful usable
   findings; diagnostic write failure does not change command outcome, printed
-  drift halt, saved findings, drift-halt exit code, or exit `2` on `invoke` /
-  `malformed-findings` vs command failure on `invoker-raised`.
+  drift halt, or saved findings. `invoke` and `malformed-findings` still halt
+  with exit `2`; `invoker-raised` still fails the command.
 - **Remaining slices:** the open reconcile calls, each its own later plan. The
   open reconcile calls are:
   - a walk's follow-on `detail-reconcile` call when that walk carries no logger;
