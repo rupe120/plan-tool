@@ -4441,7 +4441,7 @@ working straight down the tiers.
 - **Dependencies:** none.
 - **Outcome:** a checked list of every place a backend is invoked, each marked as writing a receipt, tracked as a gap by an existing entry, or an untracked gap; each untracked gap is filed as its own entry.
 - **In scope:** `plan_tool/` call sites that invoke a backend (`shell.py` invokers, `launcher.py`, `create.py`, `detail.py`, `review.py`, `annotate.py`, `roadmap*.py`); the `BUG_BACKLOG.md` uncovered-paths list.
-- **Out of scope / Non-goals:** adding any receipt; changing receipt reasons or sidecar rules; the run-log guards in #563.
+- **Out of scope / Non-goals:** adding any receipt; changing receipt reasons or sidecar rules; run-log append guards (shipped).
 - **Allowed behavior changes:** none.
 - **Allowed reorganization:** none.
 - **Verification:** the list names each call site with a file and line, and a reviewer can pick three at random and confirm them.
@@ -6388,29 +6388,6 @@ working straight down the tiers.
 - **Approach:** `direct`, one bounded commit per document family or module group.
 - **Quality:** none — wording accuracy.
 - **Origin:** 2026-12-21, owner request during the receipt-logging docs audit: "we should make the docs more generic than saying 'claude tokens' since we fully support both Codex and Cursor". The narrow phrase fix shipped first; this is the deeper cleanup.
-- **Status:** not started.
-
-**#563 — A full disk in the middle of a command can still replace its result with a traceback, because 26 of the run log's event methods write without a guard**
-
-- **Labels:** Route `direct`
-  · Readiness `ready`
-  · Tier `experienced`
-  · Principle `none` — diagnostic writes must not change outcomes
-- **What:** `RunLogWriter.run_end` and `model_failure_receipt` warn and carry on when the log append fails. The other 26 event methods do not: `phase_start`, `phase_end`, `claude_call_start`, `attempt_failed`, `gate_violations`, `backend_spawn`, `backend_termination`, `run_interrupted`, `backend_recovery_wait`, `parse_failure`, `audit_pass_end`, `checkpoint_hit`, `checkpoint_save`, `checkpoint_discard`, `claude_stream_event`, `claude_call_progress`, `claude_call_stall_suspected` and the `roadmap_*` events all append through `_emit`. A disk error part-way through a run raises into the command that was working.
-- **Evidence:** 2026-12-21, an `ast` scan of `RunLogWriter` methods that call `_emit` or `_emit_terminal`: 26 with no `OSError` handler, 3 with one.
-- **Effort:** small: one guard in `_emit`, plus one test per event family.
-- **Risks / fallout:** a run that loses its log mid-way keeps going with an incomplete record; the warning must say so once and not on every event. Tests that assert an append error propagates change.
-- **Dependencies:** the `run_end` and receipt guard (the pull request that wrote the rule in `DATA_CONTRACT.md`) lands first.
-- **Outcome:** no `RunLogWriter` event method raises `OSError` into its caller; the first failed append prints one warning per run.
-- **In scope:** `plan_tool/run_log.py` (`_emit` and the event methods); `tests/test_run_log.py`; the one-paragraph rule in `DATA_CONTRACT.md` and `docs/OPERATIONS.md`.
-- **Out of scope / Non-goals:** the run-log open (a command that spends a backend call still refuses to start without a log); event schemas; retry or buffering of failed appends.
-- **Allowed behavior changes:** a stderr warning once per run when an append fails; no other output.
-- **Allowed reorganization:** none.
-- **Verification:** with every append failing, each event method returns, one warning prints, and the command's return code is unchanged; removing the guard fails the test.
-- **Stop / defer:** if a buffered fallback is wanted, file it separately.
-- **Approach:** `direct`.
-- **Quality:** none — resilience of diagnostics.
-- **Origin:** 2026-12-21, scope left out of the `run_end` and receipt guard decision.
 - **Status:** not started.
 
 **#564 — The same plan can log under two different run directories, depending on how the operator typed its name**
