@@ -12985,16 +12985,15 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
         def must_not_run(_prompt: str) -> tuple[int, str]:
             raise AssertionError("invoker must not run when drift is allowed")
 
-        _run_drift_iterate_cli(
+        rc = _run_drift_iterate_cli(
             registered_plan,
             monkeypatch,
             must_not_run,
             extra_argv=("--allow-drift",),
         )
-        logs = _reconcile_run_log_paths(registered_plan.root, "demo")
-        if logs:
-            events = _read_completeness_iterate_events(registered_plan.root, "demo")
-            assert _receipts(events) == []
+        assert rc == 0
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
 
     def test_empty_auto_reconcile_bucket_emits_no_receipt(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
