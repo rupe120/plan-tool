@@ -1,0 +1,222 @@
+{
+  "version": 4,
+  "plan_slug": "structural-renumber-detail-h1s",
+  "plan_path": "docs/implementation-plans/2-structural-renumber-detail-h1s.md",
+  "created_at": "2026-12-21T17:22:42Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "cfe0dcc5d25aaca3e6b4e3dce4a17780389b1a3043e6ca1466d858a3894a3704",
+  "code_fingerprint": {
+    "BACKLOG.md": "6d880f37e5dbbfb66f43697b154ab6178139132cda7014f7b3be08d7a2cab1c2",
+    "plan_tool/cli/authoring.py": "63c2245b8bb9413e869f67a90991d5102203ed469b3c5ca6aa5347dfd194f326",
+    "plan_tool/cli/scope_out_cmd.py": "439e0f2032ae12cee8397fe4436c2bbe6d311480dd2816b322f82c416be35c9c",
+    "plan_tool/detail.py": "b8e24408b949a6904a075c11815f4b61d971bada66745f4e10fff53c96d2347d",
+    "plan_tool/scope_out.py": "db671e7509555335ccb1b74ed8491518b7eafd9699100aa438eb63a8dc70320b",
+    "tests/test_scope_out.py": "442931168459b38571d007a1cc4fb2f9fdec4c467764f81f1e12931ff8087346"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/01-shared-heading-rewrite-reference-scan.md": "50fcb77df6d6e17c178932fe2dc0aca6ee117a770b8d9bcc539bf199ff313b90",
+    "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/02-wire-heading-rewrite-three-rename-paths.md": "dea554bf533342c5e08db22ff6aac57babaa5f665446761c3ca2c3019c600c59",
+    "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/03-wire-reference-scan-three-commands.md": "71116418792e37a5c8c14b25c171cf0ca316013a43a11589068616305c3cf568",
+    "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/04-tests-shared-helper-heading-rewrite.md": "fef4536232334ae35000e7caa3b64cc1a7c38ff12413c00f56fdb97efb0af52f",
+    "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/05-update-backlog-md-mark-180-plan.md": "09354d440306d9234a603df9357fdcdab084f53a905f2922b0a9e43d89fb26d2"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Structural Renumber Detail H1S\n\n`structural-renumber-detail-h1s` \u00b7 generated 2026-12-21T17:22:42Z \u00b7 mode: iterate \u00b7 round 3 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `0388d72d3a5d76d9e3bd9e68c02053ab5181d9e16975c54f6d8bc799982a7ecd`\n- **Detail bundle digest:** `041c11da5b1cf4321c69ca4d49bc69c40487d96bea36ced96be4c4cb495a66c1`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 5 (0 missing-concept-link, 5 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 5 (+0 vs. first audit)\n- **Detail-bundle size:** 62978 bytes (+62978 vs. first audit)\n- **Keystone fan-out:** 0.75\n- **Satellite ratio:** 0.20\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[steps-range-second-id-undetected]` [confidence: limited]: The plan acceptance criterion states \"Every surviving `step N` or `steps A\u2013B` reference to a moved or carved id is listed in the command's output,\" implying that for a range like `steps 3\u20135`, both id 3 and id 5 are detected. The step 1 detail explicitly defers this: \"steps A\u2013B range parsing (e.g. `steps 2\u20134` flagging ids 2, 3, 4) \u2014 `_STEP_REF_RE` captures only the first number in a range; this is existing behavior and is not changed here.\" The pinned test (`test_scan_step_refs_plural_form_steps_N_matches`) confirms only one hit for `\"steps 2\u20133\"` (id 2 only). If step 3 or later ids in the range shifted or were carved, those references go undetected, contradicting the acceptance criterion. Either the acceptance criterion must be scoped down to exclude range endpoints beyond the first, or the step 1 detail must add range handling.\n  - Fix: Narrow the acceptance criterion to match what the implementation delivers: replace \"Every surviving `step N` or `steps A\u2013B` reference\" with \"Every surviving `step N` reference and the first id in any `steps A\u2013B` range\" (or the equivalent), so the criterion and the step 1 deferred section agree.\n- MEDIUM `[scope-out-apply-scan-coverage]` [confidence: limited]: The plan acceptance criterion and the step 3 acceptance criterion both promise that after a scope-out, every surviving detail file is scanned for stale references. However, the step 3 implementation specifies that inside `apply_narrow`, only `[plan_path] + migrated` is passed to `scan_step_refs` (step 3 detail, \"Implementation\" section). `migrated` contains only the renamed detail files \u2014 those whose numeric prefix changed \u2014 and excludes surviving detail files for steps that come *before* the carved step (which never get renamed). For example, scoping out step 5 from a 7-step plan leaves steps 1\u20134 unnumbered and unscanned; a step 2 detail that says \"see step 6\" (now step 5) is silently missed. The recommend path in `scope_out_step` correctly collects all surviving detail paths from `preview.new_steps`, so there is an inconsistency between the two paths. The acceptance criterion's \"every surviving\" promise is unmet on the apply path whenever the carved step is not the first step.\n  - Fix: In step 3, change the scope-out apply path so that `apply_narrow` (or `scope_out_step` after receiving `narrow`) collects all surviving detail paths \u2014 using `parse_plan` after the plan write, as the split and merge paths already do \u2014 instead of using only `migrated`, and update the acceptance criterion to reflect this consistent approach across all three verbs.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[step1-granularity-split-2e7cebc0]` [confidence: limited]: Step 1 \"Add a shared heading-rewrite and reference-scan helper. Extract `_STEP_REF_RE` from `scope_out.py` into a small shared module that (a) rewrites the `# Step N \u2014 <title>` heading line in a detail file to a new step id, preserving the rest of the file byte-for-byte, and (b) scans a list of files (detail bodies + plan body) for `step N` / `steps A\u2013B` references to any id in a given old-to-new map, returning a list of hits classified as `shifted-id` or `carved-id`. The heading rewriter reads line 1 with a regex anchored to `# Step <N>`, replaces only the number, and writes the file back; it is a no-op when the heading does not match the pattern. `scope_out.py:find_scope_out_body_hits` is narrowed to call the shared scanner internally, preserving its existing `carved-title` logic as a scope-out-only extension. `BodySweepHit` stays in `scope_out.py` (it carries `carved-title`, which is scope-out-specific); the shared scanner returns its own minimal hit type.\" carries refactor verb(s) ['extract'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO `[step2-granularity-split-c353f6d2]` [confidence: limited]: Step 2 \"Wire heading rewrite into the three rename paths. After each detail file is renamed in `_migrate_downstream_details_after_split` (detail.py:5922), `_migrate_downstream_details_after_merge` (detail.py:6478), and `apply_narrow` (scope_out.py:1078), call the heading rewriter from step 1 on every migrated file whose old id differs from its new id. In `scope_out.py:apply_narrow`, the `old_to_new` map already exists at line 748; in detail.py's split and merge paths, the old id is derivable from the `_DetailMigration` journal entry's `previous_detail` filename prefix. Each call site's rollback path (`_rollback_detail_migration`, `scope_out._rollback`) reverses renames by moving files back to their original paths but does not restore file content. If a failure occurs after a heading rewrite has been applied to the renamed file but before the plan write, rollback returns the file to its original path with the rewritten heading still in place. This is accepted as a known best-effort residual: after rollback the plan is unmodified and the heading disagrees with the filename only until the operator re-runs the structural command, which rewrites it again. No content snapshot is required. Add `heading_rewrites: list[Path]` to `NarrowResult`, `SplitResult`, and `MergeResult` so callers know which files were rewritten. Test: a split on a fixture plan whose detail files carry `# Step N \u2014 <title>` headings asserts every renamed file's heading matches its new step id and the rest of the file is byte-identical.\" carries refactor verb(s) ['rename'] and feature verb(s) ['add', 'wire'] \u2014 likely two concerns in one step.\n\n## Deferred \u2014 structural diagnostics (resolve directly)\n\n_Structural diagnostics. `apply_finding` edits plan/detail prose; it cannot create a file, rewrite `step.files`, author a missing detail file, or write lessons \u2014 so dispatching these only returns NOT-APPLICABLE. Resolve them directly (fix the declared path, run `plan-tool detail`, author the lessons file)._\n\n- MEDIUM `[data-contract-input-detail-py]` [confidence: limited]: docs/implementation-plans/plan-details/structural-renumber-detail-h1s/02-wire-heading-rewrite-three-rename-paths.md:## Input cites `detail.py`, but code anchor path `detail.py` does not exist.\n- MEDIUM `[data-contract-input-scope-out-py]` [confidence: limited]: docs/implementation-plans/plan-details/structural-renumber-detail-h1s/02-wire-heading-rewrite-three-rename-paths.md:## Input cites `scope_out.py`, but code anchor path `scope_out.py` does not exist.\n- NIT `[step3-files-coherence-6bf13888]` [confidence: limited]: `plan_tool/cli/scope_out_cmd.py` is in step 3's `files:` array but the detail body doesn't mention it. Low-confidence drift signal \u2014 files may be touched without explicit mention.\n- MEDIUM `[data-contract-input-renumber-refs-py]` [confidence: limited]: docs/implementation-plans/plan-details/structural-renumber-detail-h1s/03-wire-reference-scan-three-commands.md:## Input cites `renumber_refs.py`, but code anchor path `renumber_refs.py` does not exist.\n- MEDIUM `[data-contract-input-scope-out-py:find-scope-out-body-hits]` [confidence: limited]: docs/implementation-plans/plan-details/structural-renumber-detail-h1s/04-tests-shared-helper-heading-rewrite.md:## Input cites `scope_out.py:find_scope_out_body_hits`, but code anchor path `scope_out.py` does not exist.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- Resolve 5 structural diagnostic(s) directly:\n    \u2022 Inspect each cited path and hand-edit the detail citation or the step's `files:`/`allowed_mentions:` declaration as appropriate. A real file alone does not establish step scope or justify an exemption; correct typo citations in the detail prose. (1 files-coherence drift(s)).\n    \u2022 Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.\n    \u2022 Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.\n    \u2022 Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.\n    \u2022 Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.\n- `plan-tool completeness-audit structural-renumber-detail-h1s --iterate` \u2014 6 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Structural Renumber Detail H1S\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `0388d72d3a5d76d9e3bd9e68c02053ab5181d9e16975c54f6d8bc799982a7ecd`\n- **Detail bundle digest:** `041c11da5b1cf4321c69ca4d49bc69c40487d96bea36ced96be4c4cb495a66c1`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Files coherence\n\n- NIT: step 3 declared `plan_tool/cli/scope_out_cmd.py` not mentioned in detail\n\n### Data contract\n\n_Persisted data shapes in code and `DATA_CONTRACT.md` have drifted. Update the named contract section before treating the plan as complete._\n\n- MEDIUM `[data-contract-input-detail-py]` [confidence: limited]: docs/implementation-plans/plan-details/structural-renumber-detail-h1s/02-wire-heading-rewrite-three-rename-paths.md:## Input cites `detail.py`, but code anchor path `detail.py` does not exist.\n- MEDIUM `[data-contract-input-scope-out-py]` [confidence: limited]: docs/implementation-plans/plan-details/structural-renumber-detail-h1s/02-wire-heading-rewrite-three-rename-paths.md:## Input cites `scope_out.py`, but code anchor path `scope_out.py` does not exist.\n- MEDIUM `[data-contract-input-renumber-refs-py]` [confidence: limited]: docs/implementation-plans/plan-details/structural-renumber-detail-h1s/03-wire-reference-scan-three-commands.md:## Input cites `renumber_refs.py`, but code anchor path `renumber_refs.py` does not exist.\n- MEDIUM `[data-contract-input-scope-out-py:find-scope-out-body-hits]` [confidence: limited]: docs/implementation-plans/plan-details/structural-renumber-detail-h1s/04-tests-shared-helper-heading-rewrite.md:## Input cites `scope_out.py:find_scope_out_body_hits`, but code anchor path `scope_out.py` does not exist.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: Step 1 \"Add a shared heading-rewrite and reference-scan helper. Extract `_STEP_REF_RE` from `scope_out.py` into a small shared module that (a) rewrites the `# Step N \u2014 <title>` heading line in a detail file to a new step id, preserving the rest of the file byte-for-byte, and (b) scans a list of files (detail bodies + plan body) for `step N` / `steps A\u2013B` references to any id in a given old-to-new map, returning a list of hits classified as `shifted-id` or `carved-id`. The heading rewriter reads line 1 with a regex anchored to `# Step <N>`, replaces only the number, and writes the file back; it is a no-op when the heading does not match the pattern. `scope_out.py:find_scope_out_body_hits` is narrowed to call the shared scanner internally, preserving its existing `carved-title` logic as a scope-out-only extension. `BodySweepHit` stays in `scope_out.py` (it carries `carved-title`, which is scope-out-specific); the shared scanner returns its own minimal hit type.\" carries refactor verb(s) ['extract'] and feature verb(s) ['add'] \u2014 likely two concerns in one step.\n- INFO [confidence: limited]: Step 2 \"Wire heading rewrite into the three rename paths. After each detail file is renamed in `_migrate_downstream_details_after_split` (detail.py:5922), `_migrate_downstream_details_after_merge` (detail.py:6478), and `apply_narrow` (scope_out.py:1078), call the heading rewriter from step 1 on every migrated file whose old id differs from its new id. In `scope_out.py:apply_narrow`, the `old_to_new` map already exists at line 748; in detail.py's split and merge paths, the old id is derivable from the `_DetailMigration` journal entry's `previous_detail` filename prefix. Each call site's rollback path (`_rollback_detail_migration`, `scope_out._rollback`) reverses renames by moving files back to their original paths but does not restore file content. If a failure occurs after a heading rewrite has been applied to the renamed file but before the plan write, rollback returns the file to its original path with the rewritten heading still in place. This is accepted as a known best-effort residual: after rollback the plan is unmodified and the heading disagrees with the filename only until the operator re-runs the structural command, which rewrites it again. No content snapshot is required. Add `heading_rewrites: list[Path]` to `NarrowResult`, `SplitResult`, and `MergeResult` so callers know which files were rewritten. Test: a split on a fixture plan whose detail files carry `# Step N \u2014 <title>` headings asserts every renamed file's heading matches its new step id and the rest of the file is byte-identical.\" carries refactor verb(s) ['rename'] and feature verb(s) ['add', 'wire'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- `plan-tool reconcile-plan-walk structural-renumber-detail-h1s` \u2014 interactively review the finding(s) the iterate loop left open.\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit structural-renumber-detail-h1s --iterate` \u2014 6 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-38d64373",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The plan acceptance criterion states \"Every surviving `step N` or `steps A\u2013B` reference to a moved or carved id is liste",
+      "body": "The plan acceptance criterion states \"Every surviving `step N` or `steps A\u2013B` reference to a moved or carved id is listed in the command's output,\" implying that for a range like `steps 3\u20135`, both id 3 and id 5 are detected. The step 1 detail explicitly defers this: \"steps A\u2013B range parsing (e.g. `steps 2\u20134` flagging ids 2, 3, 4) \u2014 `_STEP_REF_RE` captures only the first number in a range; this is existing behavior and is not changed here.\" The pinned test (`test_scan_step_refs_plural_form_steps_N_matches`) confirms only one hit for `\"steps 2\u20133\"` (id 2 only). If step 3 or later ids in the range shifted or were carved, those references go undetected, contradicting the acceptance criterion. Either the acceptance criterion must be scoped down to exclude range endpoints beyond the first, or the step 1 detail must add range handling.",
+      "suggested_action": "Narrow the acceptance criterion to match what the implementation delivers: replace \"Every surviving `step N` or `steps A\u2013B` reference\" with \"Every surviving `step N` reference and the first id in any `steps A\u2013B` range\" (or the equivalent), so the criterion and the step 1 deferred section agree.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "steps-range-second-id-undetected",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-88acae9d",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The plan acceptance criterion and the step 3 acceptance criterion both promise that after a scope-out, every surviving d",
+      "body": "The plan acceptance criterion and the step 3 acceptance criterion both promise that after a scope-out, every surviving detail file is scanned for stale references. However, the step 3 implementation specifies that inside `apply_narrow`, only `[plan_path] + migrated` is passed to `scan_step_refs` (step 3 detail, \"Implementation\" section). `migrated` contains only the renamed detail files \u2014 those whose numeric prefix changed \u2014 and excludes surviving detail files for steps that come *before* the carved step (which never get renamed). For example, scoping out step 5 from a 7-step plan leaves steps 1\u20134 unnumbered and unscanned; a step 2 detail that says \"see step 6\" (now step 5) is silently missed. The recommend path in `scope_out_step` correctly collects all surviving detail paths from `preview.new_steps`, so there is an inconsistency between the two paths. The acceptance criterion's \"every surviving\" promise is unmet on the apply path whenever the carved step is not the first step.",
+      "suggested_action": "In step 3, change the scope-out apply path so that `apply_narrow` (or `scope_out_step` after receiving `narrow`) collects all surviving detail paths \u2014 using `parse_plan` after the plan write, as the split and merge paths already do \u2014 instead of using only `migrated`, and update the acceptance criterion to reflect this consistent approach across all three verbs.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "scope-out-apply-scan-coverage",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step2-data-contract-06b6262c",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 2,
+      "title": "Stale Input contract reference `detail.py`",
+      "body": "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/02-wire-heading-rewrite-three-rename-paths.md:## Input cites `detail.py`, but code anchor path `detail.py` does not exist.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-detail-py",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step2-data-contract-e817f692",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 2,
+      "title": "Stale Input contract reference `scope_out.py`",
+      "body": "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/02-wire-heading-rewrite-three-rename-paths.md:## Input cites `scope_out.py`, but code anchor path `scope_out.py` does not exist.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-scope-out-py",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step3-data-contract-0cf5b529",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 3,
+      "title": "Stale Input contract reference `renumber_refs.py`",
+      "body": "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/03-wire-reference-scan-three-commands.md:## Input cites `renumber_refs.py`, but code anchor path `renumber_refs.py` does not exist.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-renumber-refs-py",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "step4-data-contract-48781c2c",
+      "source": "data-contract",
+      "severity": "medium",
+      "step_id": 4,
+      "title": "Stale Input contract reference `scope_out.py:find_scope_out_body_hits`",
+      "body": "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/04-tests-shared-helper-heading-rewrite.md:## Input cites `scope_out.py:find_scope_out_body_hits`, but code anchor path `scope_out.py` does not exist.",
+      "suggested_action": "Update the plan/detail `## Input` reference to match HEAD, or remove it if this step no longer consumes that contract.",
+      "impact": null,
+      "complexity": null,
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "data-contract-input-scope-out-py:find-scope-out-body-hits",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 2,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 2,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "detail",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "0388d72d3a5d76d9e3bd9e68c02053ab5181d9e16975c54f6d8bc799982a7ecd",
+      "detail_bundle_digest": "041c11da5b1cf4321c69ca4d49bc69c40487d96bea36ced96be4c4cb495a66c1",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/01-shared-heading-rewrite-reference-scan.md",
+          "state": "present",
+          "digest": "50fcb77df6d6e17c178932fe2dc0aca6ee117a770b8d9bcc539bf199ff313b90"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/02-wire-heading-rewrite-three-rename-paths.md",
+          "state": "present",
+          "digest": "dea554bf533342c5e08db22ff6aac57babaa5f665446761c3ca2c3019c600c59"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/03-wire-reference-scan-three-commands.md",
+          "state": "present",
+          "digest": "71116418792e37a5c8c14b25c171cf0ca316013a43a11589068616305c3cf568"
+        },
+        {
+          "step_id": 4,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/04-tests-shared-helper-heading-rewrite.md",
+          "state": "present",
+          "digest": "fef4536232334ae35000e7caa3b64cc1a7c38ff12413c00f56fdb97efb0af52f"
+        },
+        {
+          "step_id": 5,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/structural-renumber-detail-h1s/05-update-backlog-md-mark-180-plan.md",
+          "state": "present",
+          "digest": "09354d440306d9234a603df9357fdcdab084f53a905f2922b0a9e43d89fb26d2"
+        }
+      ],
+      "source_seed_digest": "8ee0b0ebef886b4820ccc82bbf107fb38cab9985fd1d926332e3e39f98d8ff88",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 5,
+    "detail_bundle_bytes": 62978,
+    "keystone_fan_out": 0.75,
+    "satellite_ratio": 0.2,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}

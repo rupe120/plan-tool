@@ -1,0 +1,21 @@
+{
+  "plan_slug": "structural-renumber-detail-h1s",
+  "grounded_at": "2026-12-21T17:17:37Z",
+  "plan_fingerprint": "cfe0dcc5d25aaca3e6b4e3dce4a17780389b1a3043e6ca1466d858a3894a3704",
+  "code_fingerprint": {
+    "BACKLOG.md": "6d880f37e5dbbfb66f43697b154ab6178139132cda7014f7b3be08d7a2cab1c2",
+    "plan_tool/cli/authoring.py": "63c2245b8bb9413e869f67a90991d5102203ed469b3c5ca6aa5347dfd194f326",
+    "plan_tool/cli/scope_out_cmd.py": "439e0f2032ae12cee8397fe4436c2bbe6d311480dd2816b322f82c416be35c9c",
+    "plan_tool/detail.py": "b8e24408b949a6904a075c11815f4b61d971bada66745f4e10fff53c96d2347d",
+    "plan_tool/scope_out.py": "db671e7509555335ccb1b74ed8491518b7eafd9699100aa438eb63a8dc70320b",
+    "tests/test_scope_out.py": "442931168459b38571d007a1cc4fb2f9fdec4c467764f81f1e12931ff8087346"
+  },
+  "step_authoring_fingerprints": {
+    "1": "bfc3ba0ad257ba241e63aa58d6d9e128c9a381c7d508d566a2df2abab7521bc5",
+    "2": "9e3bb02f815a860ba8170995d6c26586e036cac84504e3e7810225fc5c7f1018",
+    "3": "bc9c2711e71aa7935eab9f7e97da72ca1ba98f8317080a17bc465902a08e4992",
+    "4": "42262235d1f6cbb2c9db1681c05460ab96669770130a1dfd8438f76c429bab87",
+    "5": "3d2606b9894c25055b8286ffad60cf47c10af3741af050f966ce91f230c3afd4"
+  },
+  "schema_version": 1
+}
