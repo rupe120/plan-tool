@@ -61,9 +61,9 @@ use the plan tool skill to add optional due dates and `todo list --overdue`
 to this task-list CLI. Leave reminders and changes to ordering out of scope.
 ```
 
-The [worked plan below](#follow-a-worked-plan) shows this request end to end:
-a verified seed, a three-step plan, and an audit that catches whether a task
-due today counts as overdue before any code changes.
+The [worked plan below](#follow-a-worked-plan) shows this change taken through
+seed, plan and detail review: a verified seed, a three-step plan, and an audit
+that catches whether a task due today counts as overdue before any code changes.
 
 <a id="use-with-your-assistant"></a>
 <a id="install"></a>
