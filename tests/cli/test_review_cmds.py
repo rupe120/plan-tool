@@ -26,7 +26,10 @@ no-done-steps and ``--mode reconcile`` routing notice are driven through
 
 ``TestReconcilePlanCmdRunLogReceipts`` pins redacted ``model_failure_receipt``
 rows on the real ``reconcile-plan`` CLI path (stub ``shell_review_invoker``,
-JSONL under ``.plan-tool/runs/<slug>/``). ``TestVerifyAllCmdRunLogReceipts``
+JSONL under ``.plan-tool/runs/<slug>/``).
+``TestReconcilePlanRefreshCmdRunLogReceipts`` does the same for logged
+``--refresh`` ``detail-reconcile`` (stub ``launcher.run_step`` invoker).
+``TestVerifyAllCmdRunLogReceipts``
 does the same for logged ``verify-all`` ``--mode`` / ``--rollup`` and
 ``--rollup --deep`` bullet calls (injected invoker on the
 ``run_all_done_steps`` / ``verify_plan`` seam). For run-log
@@ -1411,6 +1414,127 @@ def _stub_reconcile_cli(
     return main(registered_plan.argv(*argv))
 
 
+_REFRESH_DRIFT_PLAN = (
+    "---\n"
+    "title: Demo Plan\n"
+    "status: planning\n"
+    "priority: medium\n"
+    "steps:\n"
+    "  - id: 1\n"
+    "    title: First step\n"
+    "    files:\n"
+    "      - src/foo.py\n"
+    "      - src/bar.py\n"
+    "---\n"
+    "# Demo Plan\n"
+)
+
+_REFRESH_ZERO_SPEND_PLAN = (
+    "---\n"
+    "title: No Files Plan\n"
+    "status: planning\n"
+    "priority: medium\n"
+    "steps:\n"
+    "  - id: 1\n"
+    "    title: Doc-only step\n"
+    "    detail: docs/details/step-1.md\n"
+    "---\n"
+    "# No Files Plan\n"
+)
+
+_MALFORMED_RECONCILE_REPLY = "no heading here\n"
+
+
+def _ground_refresh_demo(registered_plan) -> None:
+    from plan_tool.grounding import write_grounding
+
+    plan_path = registered_plan.plans[0]
+    plan = parse_plan(plan_path)
+    write_grounding(
+        plan_path,
+        plan_fingerprint=compute_plan_fingerprint(plan_path),
+        code_fingerprint=compute_code_fingerprint(
+            plan, plan_path, registered_plan.root
+        ),
+    )
+
+
+def _prepare_refresh_drift_demo(
+    registered_plan,
+    *,
+    ground: bool = True,
+    content_drift: bool = False,
+    footprint_only: bool = False,
+    zero_spend: bool = False,
+) -> None:
+    """Registered ``demo`` plan with refresh drift fixtures (see ``test_refresh``)."""
+    root = registered_plan.root
+    plan_path = registered_plan.plans[0]
+    if zero_spend:
+        # No declared ``files:`` → reconcile tail runs with empty buckets (no ``run_step``).
+        plan_path.write_text(_REFRESH_ZERO_SPEND_PLAN, encoding="utf-8")
+        detail = root / "docs" / "details" / "step-1.md"
+        detail.parent.mkdir(parents=True, exist_ok=True)
+        detail.write_text("# detail\n", encoding="utf-8")
+        return
+    plan_path.write_text(_REFRESH_DRIFT_PLAN, encoding="utf-8")
+    src = root / "src"
+    src.mkdir(parents=True, exist_ok=True)
+    (src / "foo.py").write_text("foo = 1\n", encoding="utf-8")
+    (src / "bar.py").write_text("bar = 2\n", encoding="utf-8")
+    if footprint_only:
+        text = plan_path.read_text(encoding="utf-8").replace(
+            "      - src/bar.py\n",
+            "",
+        )
+        plan_path.write_text(text, encoding="utf-8")
+        if ground:
+            _ground_refresh_demo(registered_plan)
+        return
+    if ground:
+        _ground_refresh_demo(registered_plan)
+    if content_drift:
+        (src / "foo.py").write_text("foo = 99\n", encoding="utf-8")
+
+
+def _bind_run_step_invoker_stub(
+    monkeypatch: pytest.MonkeyPatch,
+    invoker,
+    *,
+    logger_wrapper=None,
+) -> None:
+    """Inject ``invoker`` for logged ``--refresh`` ``detail-reconcile`` calls."""
+    import plan_tool.launcher as launcher
+
+    real_run_step = launcher.run_step
+
+    def _run_with_invoker(plan_path, /, **kwargs):
+        kwargs["invoker"] = invoker
+        if logger_wrapper is not None and kwargs.get("run_logger") is not None:
+            kwargs["run_logger"] = logger_wrapper(kwargs["run_logger"])
+        return real_run_step(plan_path, **kwargs)
+
+    monkeypatch.setattr(launcher, "run_step", _run_with_invoker)
+
+
+def _stub_refresh_cli(
+    registered_plan,
+    monkeypatch: pytest.MonkeyPatch,
+    invoker,
+    *,
+    command: str = "reconcile-plan",
+    extra_argv: list[str] | None = None,
+    prepare_drift: bool = True,
+) -> int:
+    if prepare_drift:
+        _prepare_refresh_drift_demo(registered_plan, content_drift=True)
+    _bind_run_step_invoker_stub(monkeypatch, invoker)
+    argv = [command, "demo", "--refresh"]
+    if extra_argv:
+        argv.extend(extra_argv)
+    return main(registered_plan.argv(*argv))
+
+
 def _latest_saved_review(plan_path: Path, repo_root: Path):
     from plan_tool.review_persistence import list_saved_reviews, load_review
 
@@ -1905,6 +2029,265 @@ class TestReconcilePlanCmdRunLogReceipts:
         if _reconcile_run_log_paths(registered_plan.root, "demo"):
             events = _read_reconcile_cmd_events(registered_plan.root, "demo")
             assert _receipts(events) == []
+
+
+class TestReconcilePlanRefreshCmdRunLogReceipts:
+    """``reconcile-plan --refresh`` via ``main`` records ``detail-reconcile`` receipts."""
+
+    def test_refresh_invoke_nonzero_emits_one_claude_call_invoke_receipt_with_written_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "SECRET-REFRESH-INVOKE"  # pragma: allowlist secret
+        reply = sentinel + "\n"
+        rc = _stub_refresh_cli(
+            registered_plan, monkeypatch, _tuple_invoker(3, reply)
+        )
+        assert rc == 0
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        receipt = receipts[0]
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["sidecar_path"].startswith(
+            ".plan-tool/parse-failures/_run/demo/"
+        )
+        sidecar = registered_plan.root / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == reply
+        assert receipt["response_bytes"] == len(reply.encode("utf-8"))
+        assert receipt["response_sha256"] == hashlib.sha256(
+            reply.encode("utf-8")
+        ).hexdigest()
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_refresh_invoker_raised_emits_invoker_raised_no_response_without_jsonl_secret(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        secret = "REFRESH-CLI-RAISE"  # pragma: allowlist secret
+
+        def boom(_prompt: str) -> tuple[int, str]:
+            raise RuntimeError(secret)
+
+        rc = _stub_refresh_cli(registered_plan, monkeypatch, boom)
+        assert rc != 0
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+        _assert_no_rejected_text_in_jsonl(events, secret)
+
+    def test_refresh_malformed_findings_exit_zero_emits_malformed_findings_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        reply = _MALFORMED_RECONCILE_REPLY
+        rc = _stub_refresh_cli(
+            registered_plan, monkeypatch, _tuple_invoker(0, reply)
+        )
+        assert rc == 0
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "malformed-findings"
+        assert receipt["sidecar_disposition"] == "written"
+        assert (
+            registered_plan.root / receipt["sidecar_path"]
+        ).read_text(encoding="utf-8") == reply
+
+    @pytest.mark.parametrize(
+        "rc, reason", [(3, "invoke"), (0, "malformed-findings")]
+    )
+    def test_refresh_length_zero_reply_emits_no_response_without_sidecar(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        rc: int,
+        reason: str,
+    ) -> None:
+        _stub_refresh_cli(
+            registered_plan, monkeypatch, _tuple_invoker(rc, "")
+        )
+
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == reason
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_refresh_usable_findings_emit_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        rc = _stub_refresh_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(0, _USABLE_FINDINGS_STDOUT),
+        )
+        assert rc == 0
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_review_refresh_alias_emits_same_receipt_shape_as_reconcile_plan(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "REFRESH-ALIAS-SECRET"  # pragma: allowlist secret
+        reply = sentinel + "\n"
+        rc = _stub_refresh_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(3, reply),
+            command="review",
+        )
+        assert rc == 0
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["sidecar_path"].startswith(
+            ".plan-tool/parse-failures/_run/demo/"
+        )
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_refresh_no_drift_creates_no_run_log_jsonl(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _prepare_refresh_drift_demo(registered_plan, ground=True)
+
+        def must_not_run(_prompt: str) -> tuple[int, str]:
+            raise AssertionError("invoker must not run on no-drift refresh")
+
+        _bind_run_step_invoker_stub(monkeypatch, must_not_run)
+        rc = main(registered_plan.argv("reconcile-plan", "demo", "--refresh"))
+        assert rc == 0
+        assert _reconcile_run_log_paths(registered_plan.root, "demo") == []
+
+    def test_refresh_footprint_only_restamp_creates_no_run_log_jsonl(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _prepare_refresh_drift_demo(registered_plan, footprint_only=True)
+
+        def must_not_run(_prompt: str) -> tuple[int, str]:
+            raise AssertionError("invoker must not run on footprint-only restamp")
+
+        _bind_run_step_invoker_stub(monkeypatch, must_not_run)
+        rc = main(registered_plan.argv("reconcile-plan", "demo", "--refresh"))
+        assert rc == 0
+        assert _reconcile_run_log_paths(registered_plan.root, "demo") == []
+
+    def test_refresh_zero_spend_reconcile_tail_creates_no_run_log_jsonl(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _prepare_refresh_drift_demo(registered_plan, zero_spend=True)
+
+        def must_not_run(_prompt: str) -> tuple[int, str]:
+            raise AssertionError("invoker must not run when reconcile buckets are empty")
+
+        _bind_run_step_invoker_stub(monkeypatch, must_not_run)
+        rc = main(registered_plan.argv("reconcile-plan", "demo", "--refresh"))
+        assert rc == 0
+        assert _reconcile_run_log_paths(registered_plan.root, "demo") == []
+
+    def test_refresh_dry_run_with_drift_still_emits_receipt_when_reconcile_spends(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "REFRESH-DRY-RUN-SECRET"  # pragma: allowlist secret
+        rc = _stub_refresh_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(3, sentinel + "\n"),
+            extra_argv=["--dry-run"],
+        )
+        assert rc == 0
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        assert len(_receipts(events)) == 1
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_refresh_incomplete_logger_emits_no_sidecar_nor_receipt(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        sentinel = "INCOMPLETE-REFRESH-LOGGER"  # pragma: allowlist secret
+        invoker = _tuple_invoker(3, sentinel + "\n")
+        _prepare_refresh_drift_demo(registered_plan, content_drift=True)
+        _bind_run_step_invoker_stub(
+            monkeypatch,
+            invoker,
+            logger_wrapper=lambda w: _IdentityOverrideLogger(w, "run_id"),
+        )
+        rc = main(registered_plan.argv("reconcile-plan", "demo", "--refresh"))
+        out_logged = capsys.readouterr().out
+        assert rc == 0
+        assert _reconcile_run_log_paths(registered_plan.root, "demo")
+        events = _read_reconcile_cmd_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+        _prepare_refresh_drift_demo(registered_plan, content_drift=True)
+        _bind_run_step_invoker_stub(monkeypatch, invoker)
+        rc_baseline = main(
+            registered_plan.argv("reconcile-plan", "demo", "--refresh")
+        )
+        out_baseline = capsys.readouterr().out
+        assert rc_baseline == rc
+        assert out_baseline == out_logged
+
+    def test_refresh_receipt_oserror_leaves_exit_code_unchanged(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        sentinel = "REFRESH-RECEIPT-OSERROR"  # pragma: allowlist secret
+        invoker = _tuple_invoker(3, sentinel + "\n")
+        original_receipt = RunLogWriter.model_failure_receipt
+
+        def block_receipt(self, **_kwargs):
+            raise OSError("blocked")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", block_receipt)
+        baseline_rc = _stub_refresh_cli(registered_plan, monkeypatch, invoker)
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", original_receipt)
+
+        rc = _stub_refresh_cli(registered_plan, monkeypatch, invoker)
+        err = capsys.readouterr().err
+        assert rc == baseline_rc == 0
+        assert "warning: could not record model failure receipt" in err
+        events = _read_reconcile_cmd_events(
+            registered_plan.root, "demo", latest=True
+        )
+        assert len(_receipts(events)) == 1
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_refresh_sidecar_store_completes_before_model_failure_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        body = "refresh-sidecar-order-body\n"
+        seen: list[list[str]] = []
+        original = RunLogWriter.model_failure_receipt
+
+        def spy(self, **kwargs):
+            seen.append(
+                [
+                    p.read_text(encoding="utf-8")
+                    for p in _sidecar_files(registered_plan.root)
+                ]
+            )
+            return original(self, **kwargs)
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", spy)
+        _stub_refresh_cli(
+            registered_plan, monkeypatch, _tuple_invoker(3, body)
+        )
+        assert seen and seen[0] and seen[0][0] == body
 
 
 class TestVerifyAllCmdRunLogReceipts:
@@ -2584,12 +2967,40 @@ class TestCmdReviewRefreshBranch:
         assert rc == 0
         assert len(calls) == 1
         (args, kwargs) = calls[0]
-        # Shim forwards the resolved plan path + repo root positionally only.
-        assert kwargs == {}
         assert len(args) == 2
         plan_path, repo_root = args
         assert plan_path.name == "1-demo.md"
         assert repo_root.resolve() == registered_plan.root.resolve()
+        assert callable(kwargs.get("run_logger_opener"))
+
+    def test_refresh_forwards_run_logger_opener_on_dry_run(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls: list[dict] = []
+
+        def _spy(*args, **kwargs):
+            calls.append(kwargs)
+            return RefreshOutcome(plan_slug="demo")
+
+        monkeypatch.setattr(review_cmd, "refresh_plan", _spy)
+        rc = main(
+            registered_plan.argv("reconcile-plan", "demo", "--refresh", "--dry-run")
+        )
+        assert rc == 0
+        assert len(calls) == 1
+        assert callable(calls[0].get("run_logger_opener"))
+
+    def test_refresh_no_drift_does_not_create_run_log(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            review_cmd,
+            "refresh_plan",
+            lambda *a, **k: RefreshOutcome(plan_slug="demo"),
+        )
+        rc = main(registered_plan.argv("reconcile-plan", "demo", "--refresh"))
+        assert rc == 0
+        assert _reconcile_run_log_paths(registered_plan.root, "demo") == []
 
 
 class TestReprocessHelpMentionsRefresh:

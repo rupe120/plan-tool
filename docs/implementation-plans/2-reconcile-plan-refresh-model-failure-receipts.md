@@ -7,7 +7,7 @@ intent: Every logged `plan-tool reconcile-plan --refresh` `detail-reconcile` cal
   sidecar owner. The same holds for the `reconcile` / `review` aliases with `--refresh`.
   The command's printed outcome, saved findings, grounding re-stamp rule and exit
   code stay exactly as they are today.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -25,7 +25,7 @@ steps:
   complexity: medium
   change_type: feature
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/01-optional-keyword-only-run-logger-opener.md
-  status: current
+  status: done
   description: Add an optional keyword-only `run_logger_opener` callable to `plan_tool/refresh.py:refresh_plan`
     that opens a run logger only when a `detail-reconcile` call is about to spend
     Claude. Entering the auto-reconcile tail is not enough; `run_auto_reconcile_on_drift`
@@ -56,6 +56,7 @@ steps:
     1: Supplies `run_logger_opener` and the contract that the opener fires only when
       a `detail-reconcile` call is about to spend Claude.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md
+  status: done
   description: 'Wire the `--refresh` early-return branch in `plan_tool/cli/review_cmd.py:cmd_review`
     so it passes a lazy `run_logger_opener` into `refresh_plan`, opens `RunLogWriter.start`
     with `command` `reconcile-plan`, run-log slug `args.name`, resolved `plan_path`,
@@ -82,6 +83,7 @@ steps:
     2: CLI must open the run log and pass the opener before these cases can observe
       receipts.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/03-integration-coverage-tests-cli-test.md
+  status: done
   description: Add integration coverage in `tests/cli/test_review_cmds.py` (new class
     beside `TestReconcilePlanCmdRunLogReceipts`, reusing `_reconcile_run_log_paths`,
     `_read_reconcile_cmd_events`, `_receipts`, `_assert_no_rejected_text_in_jsonl`,
@@ -90,11 +92,10 @@ steps:
     with drift, stubbing the shell invoker used by `run_step` mode `detail-reconcile`.
     Assert each closed rejection emits exactly one `model_failure_receipt` with `phase`
     `claude_call` and the matching step-scoped reason (`invoke`, `invoker-raised`,
-    `malformed-findings`), usable findings emit no receipt, `invoke` and
-    `malformed-findings` keep today's exit `0`, `invoker-raised` still fails the
-    command after the receipt, rejected reply text never appears in JSONL, and
-    sidecars live under `.plan-tool/parse-failures/_run/<slug>/` when disposition
-    is `written`. A length-zero retained reply keeps that same reason
+    `malformed-findings`), usable findings emit no receipt, `invoke` and `malformed-findings`
+    keep today's exit `0`, `invoker-raised` still fails the command after the receipt,
+    rejected reply text never appears in JSONL, and sidecars live under `.plan-tool/parse-failures/_run/<slug>/`
+    when disposition is `written`. A length-zero retained reply keeps that same reason
     and records `sidecar_disposition` `no-response` with no sidecar file. Cover no-drift,
     footprint-only restamp, and a zero-spend reconcile tail producing no JSONL under
     `.plan-tool/runs/`, `--refresh --dry-run` still emitting receipts when reconcile
@@ -120,6 +121,7 @@ steps:
     2: Docs must describe the spend-gated opener and CLI logging behavior that step
       2 ships.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/04-update-producer-documentation-so.md
+  status: done
   description: Update producer documentation so operators and audits no longer treat
     `reconcile-plan --refresh` as a silent path. In `DATA_CONTRACT.md`, revise the
     step-scoped reconcile bullet and the `reconcile-plan` audit bullet to state that
@@ -146,6 +148,7 @@ steps:
     3: Integration tests are the evidence this slice actually closes.
     4: Operator docs should match the backlog claim before the entry is narrowed.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md
+  status: done
   description: 'Update backlog bookkeeping for this shipped slice. Edit `BUG_BACKLOG.md`
     entry "Model-backed commands do not share one complete terminal failure receipt":
     add a dated shipped line for `reconcile-plan --refresh`, remove `--refresh` from
