@@ -55,7 +55,7 @@ Step 1 opens `RunLogWriter` with `command="reconcile-plan-walk"` on the logged T
 ### `docs/OPERATIONS.md`
 
 - **Primary edit** — Fold logged standalone `reconcile-plan-walk` into the existing `model_failure_receipt` bullet in **Run logs** (the bullet that already lists step-scoped reconcile, `--refresh`, and completeness drift). Use the same phrasing constraints as `DATA_CONTRACT.md`: grep path hint `.plan-tool/runs/<slug>/<run-id>.jsonl`, pointer to `DATA_CONTRACT.md` for field rules.
-- **Optional** — If the headless subsection **plan-tool reconcile-plan / reconcile-plan-walk** reads as “no backend spend,” add one short clarifier: the walk replays disk; `-y` apply may still dispatch `detail-reconcile` when the walk is logged and the recommendation is dispatchable — without changing exit-code or apply semantics.
+- **Optional** — If the headless subsection **plan-tool reconcile-plan / reconcile-plan-walk** reads as “no backend spend,” add one short clarifier: the walk replays disk; an interactive TTY apply (or in-walk `yes_to_all` fast-forward) may still dispatch `detail-reconcile` when the walk is logged and the recommendation is dispatchable. Do not cite `-y`/`--yes` as a walk argv trigger: `cmd_review_walk` never reads `args.yes`. Do not change exit-code or apply semantics.
 
 ### `RUNBOOK.md`
 

@@ -49,7 +49,9 @@ Step 1 opens `RunLogWriter` on TTY standalone `cmd_review_walk` and forwards `ru
   - **`invoker-raised`** — invoker raises → `reason=="invoker-raised"`, `sidecar_disposition=="no-response"`, no sidecar files; walk outcome still completes via existing action exception handling (no new exit-code contract).
   - **`malformed-findings`** — rc 0 with `_MALFORMED_RECONCILE_REPLY` → `reason=="malformed-findings"`, walk command exit `0` unchanged.
   - **Length-zero reply** — Parametrize `(rc, reason)` like refresh tests: `(3, "invoke")` and `(0, "malformed-findings")` with `""` stdout → `sidecar_disposition=="no-response"`, no sidecar file, `reason` stays in that pair.
+  - **Whitespace-only retained reply** — Exit-0 malformed stdout that retains whitespace bytes (for example `"   "`) → `reason=="malformed-findings"`, `sidecar_disposition=="written"`, sidecar file present. This is not `no-response`.
 - **No receipt when nothing failed** — Usable findings (`_USABLE_FINDINGS_STDOUT` or `## Findings\n_(none)_\n`), saved `detail-reconcile` reuse without calling `run_step`, and validation / empty-save / non-TTY / remote skip-only / unresolved-plan paths must emit **zero** `model_failure_receipt` on any new walk log.
+- **Incomplete logger** — Mirror `test_refresh_incomplete_logger_emits_no_sidecar_nor_receipt`: wrap the walk logger so `run_id` is missing; a rejecting follow-on call writes neither sidecar nor receipt.
 - **Observable walk unchanged** — For usable findings, reuse, and `RunLogWriter.model_failure_receipt` `OSError` (refresh pattern: `test_refresh_receipt_oserror_leaves_exit_code_unchanged`), assert exit code and captured stdout/stderr match the baseline without receipt blocking; stderr may still carry `warning: could not record model failure receipt`.
 - **JSONL redaction** — Every matrix case uses a unique sentinel substring in the stub reply and calls `_assert_no_rejected_text_in_jsonl(events, sentinel)`.
 - **Run log lifecycle** — `RunLogWriter.start` and `run_end` appear only when `_build_review_action_fn` is built (`plan_path is not None` on the TTY path with non-empty recommendations). No log when `action_fn` stays `None` (unresolved plan), and no log on early exits named in the step title.
@@ -93,6 +95,8 @@ Green-before-done: every test below must pass before this step is done.
 - `test_walk_invoker_raised_emits_invoker_raised_no_response_without_jsonl_secret` — raising invoker; one receipt; no sidecar; sentinel absent.
 - `test_walk_malformed_findings_exit_zero_emits_malformed_findings_receipt` — rc 0 + `_MALFORMED_RECONCILE_REPLY`; walk rc 0.
 - `test_walk_length_zero_reply_emits_no_response_without_sidecar` — parametrized `(3, invoke)` / `(0, malformed-findings)` with empty stdout.
+- `test_walk_whitespace_only_reply_writes_sidecar` — exit-0 malformed whitespace-only retained stdout; `sidecar_disposition=="written"`; sidecar file present.
+- `test_walk_incomplete_logger_emits_no_sidecar_nor_receipt` — `_IdentityOverrideLogger` drops `run_id`; rejecting follow-on call writes neither sidecar nor receipt.
 - `test_walk_usable_findings_emit_no_receipt` — `_USABLE_FINDINGS_STDOUT`; empty `_receipts`.
 - `test_walk_saved_detail_reconcile_reuse_emits_no_receipt` — reuse `"y"`, `run_step` not called.
 - `test_walk_receipt_oserror_leaves_exit_code_unchanged` — block/unblock `model_failure_receipt`; stderr warning; rc unchanged.

@@ -329,9 +329,10 @@ standalone TTY `reconcile-plan-walk`: each closed rejection on a
 follow-on `detail-reconcile` emits one receipt with the matching reason
 from the shipped trio, phase and sidecar disposition, including
 `sidecar_disposition` `no-response` for a length-zero retained reply; a
-usable findings reply, saved-reconcile
-reuse, a no-spend walk path, and a missing or incomplete logger emit no
-receipt; retained replies, redaction, and unchanged printed walk result
+whitespace-only retained reply writes a sidecar; a usable findings
+reply, saved-reconcile reuse, a no-spend walk path, and a missing or
+incomplete logger emit no receipt; retained replies, redaction, and
+unchanged printed walk result
 / exit code hold, including when a diagnostic write fails. Existing
 standalone-walk tests stay green. Already-logged walks keep their
 current logger and are not re-proven here except to show this slice
