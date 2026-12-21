@@ -3300,6 +3300,53 @@ class TestSampleConceptualAudit:
         assert recs is sentinel_recs
         assert resumed == [True]
 
+    def test_sample_conceptual_audit_forwards_run_logger_to_audit_plan_until_stable(
+        self, tmp_repo, monkeypatch
+    ) -> None:
+        """``run_logger`` is an optional hop: the domain seam must see the parent writer."""
+        import plan_tool.review
+
+        captured: dict[str, object] = {}
+
+        def fake(*_args, **kwargs):
+            captured.update(kwargs)
+            return []
+
+        monkeypatch.setattr(plan_tool.review, "audit_plan_until_stable", fake)
+        plan, path = _write_and_parse(tmp_repo, _CLEAN_STEPS)
+        parent = SimpleNamespace(slug="demo", run_id="parent")
+        _sample_conceptual_audit(
+            plan,
+            path,
+            SimpleNamespace(repo_root=tmp_repo.root),
+            max_passes=1,
+            dry_rounds=1,
+            run_logger=parent,
+        )
+        assert captured["run_logger"] is parent
+
+    def test_sample_conceptual_audit_run_logger_none_by_default(
+        self, tmp_repo, monkeypatch
+    ) -> None:
+        import plan_tool.review
+
+        captured: dict[str, object] = {}
+
+        def fake(*_args, **kwargs):
+            captured.update(kwargs)
+            return []
+
+        monkeypatch.setattr(plan_tool.review, "audit_plan_until_stable", fake)
+        plan, path = _write_and_parse(tmp_repo, _CLEAN_STEPS)
+        _sample_conceptual_audit(
+            plan,
+            path,
+            SimpleNamespace(repo_root=tmp_repo.root),
+            max_passes=1,
+            dry_rounds=1,
+        )
+        assert captured.get("run_logger") is None
+
 
 class TestFingerprintTelemetry:
     """Phase-2 backfill: the granularity + audit-coverage recorder calls stamp a
@@ -12818,6 +12865,103 @@ def _drift_halt_stderr_without_receipt_io_warnings(text: str) -> str:
     return "\n".join(lines)
 
 
+_PLAN_AUDIT_HEADINGLESS = "SECRET-REPLY-BODY without the required headings"
+_PLAN_AUDIT_TWO_SECTION = (
+    "Prose audit.\n\n"
+    "## Correctness findings\n\n"
+    "- HIGH: step 1 writes a cache no step establishes\n"
+    "- MEDIUM: step 5 assumes step 2 ran but is sequenced first\n\n"
+    "## Completeness findings\n\n"
+    "- MEDIUM: Risks names a rollback hazard no step mitigates\n"
+)
+
+
+def _read_parent_command_events(
+    repo_root: Path, slug: str, *, command: str, latest: bool = False
+) -> list[dict]:
+    """Events from the JSONL whose ``run_start.command`` matches the parent."""
+    from plan_tool.run_log import read_run_events
+    from tests.cli.test_review_cmds import _reconcile_run_log_paths
+
+    matched: list[tuple[Path, list[dict]]] = []
+    for log in _reconcile_run_log_paths(repo_root, slug):
+        events = read_run_events(log)
+        starts = [e for e in events if e.get("event") == "run_start"]
+        if starts and starts[0].get("command") == command:
+            matched.append((log, events))
+    assert matched, f"expected a {command!r} run log under {slug}"
+    if not latest:
+        assert len(matched) == 1, (
+            f"expected exactly one {command!r} run log, found "
+            f"{[p for p, _ in matched]} (pass latest=True to read the newest)"
+        )
+        return matched[0][1]
+    _path, events = max(matched, key=lambda item: item[0].stat().st_mtime)
+    return events
+
+
+def _assert_no_completeness_command_run_start(repo_root: Path, slug: str) -> None:
+    from plan_tool.run_log import read_run_events
+    from tests.cli.test_review_cmds import _reconcile_run_log_paths
+
+    for log in _reconcile_run_log_paths(repo_root, slug):
+        for event in read_run_events(log):
+            if event.get("event") == "run_start":
+                assert event.get("command") != "completeness", (
+                    "nested tail must not open a completeness-owned log"
+                )
+
+
+def _stub_nested_detail_authoring(monkeypatch, repo) -> None:
+    import plan_tool.detail as detail_module
+    from plan_tool.cli import authoring as authoring_module
+    from plan_tool.detail import DetailResult
+
+    root = repo.root
+
+    def generate(*_args, **_kwargs):
+        out = root / "plans" / "details" / "01-only-step.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text("# Step 1\n\n## Summary\n\nDetail.\n", encoding="utf-8")
+        return [DetailResult(step_id=1, output_path=out, written=True)]
+
+    monkeypatch.setattr(authoring_module, "generate_detail", generate)
+    monkeypatch.setattr(
+        detail_module, "_cached_purity_findings", lambda *_a, **_kw: []
+    )
+
+
+def _bind_nested_plan_audit_invoker(monkeypatch, reply: str) -> None:
+    import plan_tool.review as review_module
+
+    monkeypatch.setattr(
+        review_module, "shell_review_invoker", lambda _prompt: (0, reply)
+    )
+
+
+def _plan_audit_receipts(events: list[dict]) -> list[dict]:
+    from tests.cli.test_review_cmds import _receipts
+
+    return [r for r in _receipts(events) if r.get("phase") == "plan_audit"]
+
+
+def _run_nested_detail_plan_audit(
+    repo,
+    monkeypatch,
+    *,
+    reply: str = _PLAN_AUDIT_HEADINGLESS,
+    extra_argv: tuple[str, ...] = (),
+) -> int:
+    from plan_tool.cli.app import main
+
+    _prepare_clean_demo_plan(repo)
+    _stub_nested_detail_authoring(monkeypatch, repo)
+    _bind_nested_plan_audit_invoker(monkeypatch, reply)
+    return main(
+        repo.argv("detail", "demo", "--step", "1", "--force", *extra_argv)
+    )
+
+
 def _run_drift_iterate_cli(
     registered_plan,
     monkeypatch,
@@ -13028,42 +13172,39 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
         events = _read_completeness_iterate_events(registered_plan.root, "demo")
         assert _receipts(events) == []
 
-    def test_nested_tail_suppress_run_log_emits_no_receipt(
+    def test_nested_audit_only_tail_requires_parent_logger_and_sampler_run_logger(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from plan_tool.cli import build_parser
         from plan_tool.cli.completeness_cmd import cmd_completeness
+        from plan_tool.run_log import RunLogWriter
+        from tests.cli.test_review_cmds import (
+            _assert_no_rejected_text_in_jsonl,
+            _receipts,
+            _sidecar_files,
+        )
 
-        sentinel = "NESTED-SUPPRESS"  # pragma: allowlist secret
-        calls: list[str] = []
-
-        def failing(prompt: str) -> tuple[int, str]:
-            calls.append(prompt)
-            return 3, sentinel + "\n"
-
-        _prepare_drift_iterate_demo(registered_plan)
-        _wire_drift_iterate_stubs(monkeypatch, registered_plan)
-        from tests.cli.test_review_cmds import _bind_run_step_invoker_stub
-
-        _bind_run_step_invoker_stub(monkeypatch, failing)
+        _prepare_clean_demo_plan(registered_plan)
+        _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
+        parent = RunLogWriter.start(
+            repo_root=registered_plan.root,
+            slug="demo",
+            command="detail",
+            argv=["detail", "demo"],
+        )
         args = build_parser().parse_args(
-            registered_plan.argv(
-                "completeness-audit",
-                "demo",
-                "--iterate",
-                "--yes",
-                "--max-iterations",
-                "3",
-                "--audit-passes",
-                "1",
-            )
+            registered_plan.argv("completeness-audit", "demo", "-y", "--no-reuse-audit")
         )
         args._suppress_run_log = True
-        rc = cmd_completeness(args)
-        assert rc == 2
-        assert len(calls) == 1
-        runs = registered_plan.root / ".plan-tool" / "runs"
-        assert not runs.exists() or not any(runs.rglob("*.jsonl"))
+        args._parent_run_logger = parent
+        assert cmd_completeness(args) == 0
+        events = _read_parent_command_events(registered_plan.root, "demo", command="detail")
+        plan_audit = _plan_audit_receipts(events)
+        assert plan_audit
+        assert {r["reason"] for r in plan_audit} == {"missing-headings"}
+        assert all(r["sidecar_disposition"] == "written" for r in plan_audit)
+        assert _sidecar_files(registered_plan.root)
+        _assert_no_rejected_text_in_jsonl(events, _PLAN_AUDIT_HEADINGLESS.split()[0])
 
     def test_incomplete_run_logger_emits_no_sidecar_nor_receipt(
         self,
@@ -13300,6 +13441,262 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
         assert _normalize_drift_halt_stderr("Elapsed: 0.0s") == (
             _normalize_drift_halt_stderr("Elapsed: 0.1s")
         )
+
+
+@pytest.mark.integration
+class TestNestedCompletenessTailPlanAuditReceipts:
+    """Nested audit-only/detail tails record ``plan_audit`` receipts on the parent log."""
+
+    def test_nested_detail_audit_only_emits_plan_audit_receipt_on_parent_log(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import (
+            _assert_no_rejected_text_in_jsonl,
+            _sidecar_files,
+        )
+
+        rc = _run_nested_detail_plan_audit(registered_plan, monkeypatch)
+        assert rc == 0
+        events = _read_parent_command_events(
+            registered_plan.root, "demo", command="detail"
+        )
+        receipts = _plan_audit_receipts(events)
+        assert receipts
+        assert receipts[0]["phase"] == "plan_audit"
+        assert receipts[0]["reason"] == "missing-headings"
+        assert receipts[0]["sidecar_disposition"] == "written"
+        assert _sidecar_files(registered_plan.root)
+        _assert_no_completeness_command_run_start(registered_plan.root, "demo")
+        _assert_no_rejected_text_in_jsonl(events, _PLAN_AUDIT_HEADINGLESS.split()[0])
+        endings = [e for e in events if e.get("event") == "run_end"]
+        assert len(endings) == 1
+
+    def test_nested_tail_conforming_plan_audit_emits_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import _receipts, _sidecar_files
+
+        before = _sidecar_files(registered_plan.root)
+        rc = _run_nested_detail_plan_audit(
+            registered_plan, monkeypatch, reply=_PLAN_AUDIT_TWO_SECTION
+        )
+        assert rc == 0
+        events = _read_parent_command_events(
+            registered_plan.root, "demo", command="detail"
+        )
+        assert _plan_audit_receipts(events) == []
+        assert _receipts(events) == []
+        assert _sidecar_files(registered_plan.root) == before
+
+    def test_nested_detail_no_completeness_emits_no_plan_audit_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import _receipts, _sidecar_files
+
+        before = _sidecar_files(registered_plan.root)
+        rc = _run_nested_detail_plan_audit(
+            registered_plan,
+            monkeypatch,
+            extra_argv=("--no-completeness",),
+        )
+        assert rc == 0
+        logs = list(
+            (registered_plan.root / ".plan-tool" / "runs" / "demo").glob("*.jsonl")
+        )
+        assert len(logs) == 1
+        from plan_tool.run_log import read_run_events
+
+        events = read_run_events(logs[0])
+        assert _plan_audit_receipts(events) == []
+        assert _receipts(events) == []
+        assert _sidecar_files(registered_plan.root) == before
+
+    def test_nested_tail_plan_audit_sidecar_oserror_leaves_parent_rc_unchanged(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch, capsys
+    ) -> None:
+        from tests.cli.test_review_cmds import _receipts
+
+        baseline_rc = _run_nested_detail_plan_audit(registered_plan, monkeypatch)
+        capsys.readouterr()
+        monkeypatch.setattr(
+            "plan_tool.model_response_sidecar.durable_write_bytes",
+            lambda *_a, **_k: (_ for _ in ()).throw(OSError("disk full")),
+        )
+        rc = _run_nested_detail_plan_audit(registered_plan, monkeypatch)
+        assert rc == baseline_rc == 0
+        events = _read_parent_command_events(
+            registered_plan.root, "demo", command="detail", latest=True
+        )
+        receipts = _receipts(events)
+        assert any(r.get("sidecar_disposition") == "write-failed" for r in receipts)
+
+    @pytest.mark.parametrize("missing", ["slug", "run_id"])
+    def test_nested_tail_borrowed_logger_missing_identity_emits_no_plan_audit_receipt(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        missing: str,
+    ) -> None:
+        from plan_tool.cli import build_parser
+        from plan_tool.cli.completeness_cmd import cmd_completeness
+        from plan_tool.run_log import RunLogWriter
+        from tests.cli.test_review_cmds import (
+            _IdentityOverrideLogger,
+            _receipts,
+            _sidecar_files,
+        )
+
+        _prepare_clean_demo_plan(registered_plan)
+        _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
+        parent = RunLogWriter.start(
+            repo_root=registered_plan.root,
+            slug="demo",
+            command="detail",
+            argv=["detail", "demo"],
+        )
+        args = build_parser().parse_args(
+            registered_plan.argv("completeness-audit", "demo", "-y", "--no-reuse-audit")
+        )
+        args._suppress_run_log = True
+        args._parent_run_logger = _IdentityOverrideLogger(parent, missing)
+        assert cmd_completeness(args) == 0
+        events = _read_parent_command_events(
+            registered_plan.root, "demo", command="detail"
+        )
+        assert _plan_audit_receipts(events) == []
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_nested_detail_tail_emits_no_purity_scan_rows(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _run_nested_detail_plan_audit(registered_plan, monkeypatch)
+        events = _read_parent_command_events(
+            registered_plan.root, "demo", command="detail"
+        )
+        purity = [
+            e
+            for e in events
+            if e.get("phase") == "purity_scan"
+            or (e.get("event") == "phase_start" and e.get("phase") == "purity_scan")
+        ]
+        assert purity == []
+
+    def test_nested_split_iterate_tail_emits_drift_receipt_on_parent_log(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.cli import app as app_module
+        from plan_tool.cli import authoring as authoring_module
+        from plan_tool.detail import DetailResult, SplitResult
+        from tests.cli.test_review_cmds import (
+            _bind_run_step_invoker_stub,
+            _receipts,
+            _tuple_invoker,
+        )
+
+        _prepare_drift_iterate_demo(registered_plan)
+        _wire_drift_iterate_stubs(monkeypatch, registered_plan)
+        _bind_run_step_invoker_stub(
+            monkeypatch, _tuple_invoker(3, "nested-split-drift\n")
+        )
+        root = registered_plan.root
+
+        def split(path, *, target_id, new_titles, **_k):
+            return SplitResult(
+                target_id=target_id,
+                original_title="build the thing",
+                new_ids=[1, 2],
+                new_titles=list(new_titles),
+                detail_results=[
+                    DetailResult(1, root / "a.md", written=True),
+                    DetailResult(2, root / "b.md", written=True),
+                ],
+            )
+
+        monkeypatch.setattr(authoring_module, "split_step", split)
+        monkeypatch.setattr(
+            "plan_tool.detail._cached_purity_findings", lambda *_a, **_kw: []
+        )
+        rc = app_module.main(
+            registered_plan.argv(
+                "split",
+                "demo",
+                "--step",
+                "1",
+                "--into",
+                "Half A",
+                "--into",
+                "Half B",
+                "--yes",
+            )
+        )
+        events = _read_parent_command_events(
+            registered_plan.root, "demo", command="split", latest=True
+        )
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        assert receipts[0]["phase"] == "claude_call"
+        _assert_no_completeness_command_run_start(registered_plan.root, "demo")
+
+
+@pytest.mark.integration
+class TestNestedCompletenessTailPlanAuditWiringRegressions:
+    """Dropping parent logger attachment or sampler forwarding must silence receipts."""
+
+    @pytest.mark.parametrize(
+        "break_wiring",
+        ["clear_parent_run_logger", "strip_sampler_run_logger"],
+    )
+    def test_nested_audit_only_tail_wiring_regression(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        break_wiring: str,
+    ) -> None:
+        from plan_tool.cli import build_parser
+        from plan_tool.cli import completeness_cmd
+        from plan_tool.cli.completeness_cmd import cmd_completeness
+        from plan_tool.run_log import RunLogWriter
+        from tests.cli.test_review_cmds import _receipts, _sidecar_files
+
+        _prepare_clean_demo_plan(registered_plan)
+        _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
+        parent = None
+        if break_wiring != "clear_parent_run_logger":
+            parent = RunLogWriter.start(
+                repo_root=registered_plan.root,
+                slug="demo",
+                command="detail",
+                argv=["detail", "demo"],
+            )
+        args = build_parser().parse_args(
+            registered_plan.argv("completeness-audit", "demo", "-y", "--no-reuse-audit")
+        )
+        args._suppress_run_log = True
+        args._parent_run_logger = parent
+        if break_wiring == "strip_sampler_run_logger":
+            real_sample = completeness_cmd._sample_conceptual_audit
+
+            def sample_without_logger(*a, **kw):
+                kw = dict(kw)
+                kw["run_logger"] = None
+                return real_sample(*a, **kw)
+
+            monkeypatch.setattr(
+                completeness_cmd,
+                "_sample_conceptual_audit",
+                sample_without_logger,
+            )
+        assert cmd_completeness(args) == 0
+        if break_wiring == "clear_parent_run_logger":
+            runs = registered_plan.root / ".plan-tool" / "runs"
+            assert not runs.exists() or not any(runs.rglob("*.jsonl"))
+        else:
+            events = _read_parent_command_events(
+                registered_plan.root, "demo", command="detail"
+            )
+            assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
 
 
 @pytest.mark.integration

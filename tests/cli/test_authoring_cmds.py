@@ -7428,3 +7428,62 @@ def test_a_stopped_detail_run_prints_commands_with_the_flags_it_was_started_with
     for line in resumes:
         assert "--model chosen-model" in line and "--backend claude" in line
         assert "--max-iterations 4" in line and "--no-triage" in line
+
+
+@pytest.mark.integration
+class TestNestedStructuralTailPlanAuditReceipts:
+    """Nested ``split`` / ``merge`` iterate tails record ``plan_audit`` on the parent JSONL."""
+
+    @pytest.mark.parametrize("structural_command", ["split", "merge"], indirect=True)
+    def test_nested_split_or_merge_iterate_tail_emits_plan_audit_receipt_on_parent_log(
+        self,
+        detail_stop_repo,
+        monkeypatch: pytest.MonkeyPatch,
+        structural_command: list[str],
+        structural_body_stub,
+    ) -> None:
+        from tests.cli.test_completeness_cmd import (
+            _assert_no_completeness_command_run_start,
+            _bind_nested_plan_audit_invoker,
+            _plan_audit_receipts,
+            _read_parent_command_events,
+            _PLAN_AUDIT_HEADINGLESS,
+        )
+        from tests.cli.test_review_cmds import (
+            _assert_no_rejected_text_in_jsonl,
+            _sidecar_files,
+        )
+
+        repo = detail_stop_repo
+        _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
+        parent_command = structural_command[0]
+        main(repo.argv(*structural_command))
+        events = _read_parent_command_events(
+            repo.root, "demo", command=parent_command
+        )
+        receipts = _plan_audit_receipts(events)
+        assert receipts
+        assert all(r["reason"] == "missing-headings" for r in receipts)
+        assert _sidecar_files(repo.root)
+        _assert_no_completeness_command_run_start(repo.root, "demo")
+        _assert_no_rejected_text_in_jsonl(
+            events, _PLAN_AUDIT_HEADINGLESS.split()[0]
+        )
+
+    def test_nested_detail_tail_single_run_end_after_completeness_tail(
+        self, detail_stop_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_completeness_cmd import (
+            _bind_nested_plan_audit_invoker,
+            _read_parent_command_events,
+            _PLAN_AUDIT_HEADINGLESS,
+        )
+
+        repo = detail_stop_repo
+        from tests.cli.test_completeness_cmd import _stub_nested_detail_authoring
+
+        _stub_nested_detail_authoring(monkeypatch, repo)
+        _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
+        assert main(repo.argv("detail", "demo", "--step", "1", "--force")) == 0
+        events = _read_parent_command_events(repo.root, "demo", command="detail")
+        assert len([e for e in events if e.get("event") == "run_end"]) == 1

@@ -75,7 +75,7 @@ steps:
     2: Both the iterate and audit-only logger paths must exist before integration
       cases can assert receipts.
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md
-  status: current
+  status: done
   description: 'Add deterministic tests with a stubbed review invoker and no live
     model: default detail whose nested audit-only plan_audit reply lacks required
     headings yields phase plan_audit model_failure_receipt rows on the parent detail
@@ -109,6 +109,7 @@ steps:
   depends_on_notes:
     3: Doc claims must match the tested nested-tail receipt behavior.
   detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/04-update-data-contract-md-docs-operations.md
+  status: current
   description: 'Update DATA_CONTRACT.md, docs/OPERATIONS.md, and RUNBOOK.md so plan_audit
     model_failure_receipt coverage names nested detail, split, and merge tails on
     the parent command JSONL (not only standalone completeness-audit --iterate), still
