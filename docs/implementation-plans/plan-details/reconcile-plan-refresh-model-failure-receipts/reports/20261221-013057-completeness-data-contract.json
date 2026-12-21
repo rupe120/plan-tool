@@ -1,0 +1,28 @@
+{
+  "kind": "data-contract",
+  "payloads": {
+    "step2-data-contract-5acfeb7c": {
+      "code_anchor": "refresh.py",
+      "field_or_key": null,
+      "location": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": null,
+      "path": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md",
+      "reason": "code anchor path `refresh.py` does not exist",
+      "step_id": 2,
+      "target": "plan-detail"
+    },
+    "step5-data-contract-d5c8bbc0": {
+      "code_anchor": "tests/cli/test_review_cmds.py:TestReconcilePlanRefreshCmdRunLogReceipts",
+      "field_or_key": null,
+      "location": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md:## Input",
+      "operation": "validate-input-reference",
+      "owner": null,
+      "path": "docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md",
+      "reason": "code anchor `tests/cli/test_review_cmds.py:TestReconcilePlanRefreshCmdRunLogReceipts` does not resolve in HEAD",
+      "step_id": 5,
+      "target": "plan-detail"
+    }
+  },
+  "review_id": "20261221-013057-completeness"
+}
