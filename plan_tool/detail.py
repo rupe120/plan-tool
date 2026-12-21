@@ -129,7 +129,13 @@ from plan_tool.launcher import (
     revert_apply_if_parse_broken,
 )
 from plan_tool.response_contract import FINDINGS_RESPONSE_CONTRACT
-from plan_tool.renumber_refs import RefSweepHit, rewrite_detail_h1, scan_step_refs
+from plan_tool.renumber_refs import (
+    RefSweepHit,
+    moved_or_carved,
+    rewrite_detail_h1,
+    scan_step_refs,
+    warn_ref_hits,
+)
 from plan_tool import lessons
 from plan_tool.lessons import (
     AppendLessonsResult,
@@ -6165,23 +6171,6 @@ def _confirm_split(
     return raw in {"y", "yes"}
 
 
-def _ref_scan_old_to_new(
-    renumber: Sequence[tuple[int, int]],
-    *,
-    carved_ids: Iterable[int] = (),
-) -> dict[int, int | None]:
-    """Map only ids a structural operation moved or carved.
-
-    Unchanged ids must stay absent: the scanner treats every key as a moved
-    reference and would otherwise flag clean prose.
-    """
-    old_to_new: dict[int, int | None] = {
-        old: new for old, new in renumber if old != new
-    }
-    old_to_new.update({old: None for old in carved_ids})
-    return old_to_new
-
-
 def _scan_surviving_step_refs(
     plan_path: Path,
     steps: Sequence[Step],
@@ -6375,7 +6364,7 @@ def split_step(
             plan_path,
             plan.steps,
             repo_root=repo_root,
-            old_to_new=_ref_scan_old_to_new(renumber),
+            old_to_new=moved_or_carved(renumber),
             replaced_ids=[target_id],
         )
         return SplitResult(
@@ -6429,35 +6418,48 @@ def split_step(
         pass
 
     detail_results: list[DetailResult] = []
-    if author_details:
-        if batch_stop is not None:
-            batch_stop.published_split = True
-            batch_stop.pending.update(dict.fromkeys(new_ids, False))
-        for hid in new_ids:
-            if batch_stop is not None and batch_stop.observe():
-                break
-            detail_results.extend(
-                generate_detail(
-                    plan_path,
-                    repo_root=repo_root,
-                    step_id=hid,
-                    force=False,
-                    invoker=invoker,
-                    reporter=reporter,
-                    resume=False,
-                    prompt_fn=prompt_fn,
-                    run_logger=run_logger,
-                    budget=budget,
-                    allow_split=False,
-                    **({"batch_stop": batch_stop} if batch_stop is not None else {}),
+    try:
+        if author_details:
+            if batch_stop is not None:
+                batch_stop.published_split = True
+                batch_stop.pending.update(dict.fromkeys(new_ids, False))
+            for hid in new_ids:
+                if batch_stop is not None and batch_stop.observe():
+                    break
+                detail_results.extend(
+                    generate_detail(
+                        plan_path,
+                        repo_root=repo_root,
+                        step_id=hid,
+                        force=False,
+                        invoker=invoker,
+                        reporter=reporter,
+                        resume=False,
+                        prompt_fn=prompt_fn,
+                        run_logger=run_logger,
+                        budget=budget,
+                        allow_split=False,
+                        **({"batch_stop": batch_stop} if batch_stop is not None else {}),
+                    )
                 )
+    except BaseException:
+        # The renumber is published and a re-run cannot rebuild its id map.
+        warn_ref_hits(
+            _scan_surviving_step_refs(
+                plan_path,
+                new_steps,
+                repo_root=repo_root,
+                old_to_new=moved_or_carved(renumber),
+                replaced_ids=new_ids,
             )
+        )
+        raise
     saved = parse_plan(plan_path)
     ref_scan_hits = _scan_surviving_step_refs(
         plan_path,
         saved.steps,
         repo_root=repo_root,
-        old_to_new=_ref_scan_old_to_new(renumber),
+        old_to_new=moved_or_carved(renumber),
         replaced_ids=new_ids,
     )
     return SplitResult(
@@ -6909,7 +6911,7 @@ def merge_steps(
         return old_id - eliminated
 
     renumber = [(s.id, _old_to_new(s.id)) for s in plan.steps]
-    ref_scan_old_to_new = _ref_scan_old_to_new(
+    ref_scan_old_to_new = moved_or_carved(
         ((old, new) for old, new in renumber if old not in members),
         carved_ids=members,
     )
@@ -7040,25 +7042,38 @@ def merge_steps(
     #    prevents re-splitting the just-merged step; ``prior_body`` carries the
     #    full member bodies untruncated via ``${prior_body_block}``.
     detail_results: list[DetailResult] = []
-    if author_details:
-        if batch_stop is not None:
-            batch_stop.pending[merged_new_id] = False
-        detail_results = generate_detail(
-            plan_path,
-            repo_root=repo_root,
-            step_id=merged_new_id,
-            force=True,
-            invoker=invoker,
-            reporter=reporter,
-            resume=False,
-            prompt_fn=prompt_fn,
-            run_logger=run_logger,
-            budget=budget,
-            allow_split=False,
-            extract_lessons=False,
-            prior_body=prior_body,
-            **({"batch_stop": batch_stop, "finish_first_body": True} if batch_stop is not None else {}),
+    try:
+        if author_details:
+            if batch_stop is not None:
+                batch_stop.pending[merged_new_id] = False
+            detail_results = generate_detail(
+                plan_path,
+                repo_root=repo_root,
+                step_id=merged_new_id,
+                force=True,
+                invoker=invoker,
+                reporter=reporter,
+                resume=False,
+                prompt_fn=prompt_fn,
+                run_logger=run_logger,
+                budget=budget,
+                allow_split=False,
+                extract_lessons=False,
+                prior_body=prior_body,
+                **({"batch_stop": batch_stop, "finish_first_body": True} if batch_stop is not None else {}),
+            )
+    except BaseException:
+        # The renumber is published and a re-run cannot rebuild its id map.
+        warn_ref_hits(
+            _scan_surviving_step_refs(
+                plan_path,
+                new_steps,
+                repo_root=repo_root,
+                old_to_new=ref_scan_old_to_new,
+                replaced_ids=[merged_new_id],
+            )
         )
+        raise
 
     # A downstream detail may now occupy an original member's path.
     saved = parse_plan(plan_path)

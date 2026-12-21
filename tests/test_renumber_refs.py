@@ -182,6 +182,8 @@ class TestScanStepRefs:
         "text",
         [
             "See step 1 — 429 retry handling",  # em dash separates a title
+            "See step 2 - 429 retry handling",  # so can a spaced hyphen
+            "See steps 2 — 429 retries",  # an em dash, even after the plural
             "add step 1 and 5 retries",  # a list follows only the plural
             "move step 1 to 9 seconds",  # so does a word range
         ],
@@ -193,6 +195,22 @@ class TestScanStepRefs:
         path.write_text(f"{text}\n", encoding="utf-8")
 
         assert scan_step_refs([path], old_to_new={5: 6, 9: 10, 429: 430}) == []
+
+    @pytest.mark.parametrize("text", ["step 5 - 3 retries", "steps 5-3"])
+    def test_a_dash_counting_down_still_reports_the_first_id(
+        self, tmp_path: Path, text: str
+    ) -> None:
+        path = tmp_path / "body.md"
+        path.write_text(f"{text}\n", encoding="utf-8")
+
+        assert [h.old_id for h in scan_step_refs([path], old_to_new={5: 4})] == [5]
+
+    def test_unnumbered_file_heading_is_checked(self, tmp_path: Path) -> None:
+        # A rename leaves such a file's heading alone, so it can go stale.
+        path = tmp_path / "custom-notes.md"
+        path.write_text("# Step 4 — Notes\n", encoding="utf-8")
+
+        assert [h.old_id for h in scan_step_refs([path], old_to_new={4: 5})] == [4]
 
     def test_heading_number_is_skipped_but_its_title_is_checked(
         self, tmp_path: Path

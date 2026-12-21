@@ -1220,10 +1220,13 @@ Durable re-open conditions for retired items are recorded in
   "step N (carved out)" although step N exists. When `write_plan` fails after a
   `split` or `merge` has rewritten detail headings, the rollback restores the file
   paths and leaves the new step number on line 1 until the command is re-run.
-  `warn_ref_hits` prints no introductory line.
+  `warn_ref_hits` prints no introductory line. A reference to a split step reads
+  "now step <last half>", and a dry run or recommend-only `scope-out` words the
+  renumber as done.
 - **Fix:** Label the survivor by what happened to it rather than as carved;
   restore the original heading line on rollback; give the report the header
-  `_render_body_sweep_hits` prints.
+  `_render_body_sweep_hits` prints;
+  name both halves of a split step; say "would become" in previews.
 - **Approach:** direct.
 
 ## ROADMAP

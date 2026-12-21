@@ -18889,3 +18889,34 @@ def test_ref_scan_leaves_out_bodies_of_replaced_steps(
         authored = [s.detail for s in parse_plan(plan_path).steps if s.detail]
         assert any("See step 3" in (tmp_path / d).read_text() for d in authored)
     assert result.ref_scan_hits == []
+
+
+@pytest.mark.parametrize("verb", ["split", "merge"])
+def test_ref_report_survives_a_failed_re_authoring(
+    tmp_path: Path, verb: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The renumber is published before authoring, and a re-run cannot redo the report."""
+    from plan_tool.detail import split_step
+
+    plan_path = _build_merge_plan(tmp_path)
+    plan_path.write_text(
+        plan_path.read_text(encoding="utf-8") + "\nThen step 4 runs.\n",
+        encoding="utf-8",
+    )
+
+    def interrupt(_prompt: str) -> str:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        if verb == "split":
+            split_step(
+                plan_path, target_id=2, new_titles=["Core", "Integration"],
+                repo_root=tmp_path, invoker=interrupt,
+            )
+        else:
+            merge_steps(
+                plan_path, merge_ids=[2, 3], repo_root=tmp_path, invoker=interrupt
+            )
+
+    new_id = 5 if verb == "split" else 3
+    assert f"step 4 (now step {new_id} after renumber)" in capsys.readouterr().err

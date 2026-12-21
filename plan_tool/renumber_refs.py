@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 import stat
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,9 +21,11 @@ from plan_tool.fileio import atomic_write_bytes
 from plan_tool.style import warn
 
 _STEP_REF_RE = re.compile(r"(?i)\bstep(s?)\s+(\d+)\b")
-# A spaced em dash separates a title (``step 1 — 429 retry``), so only an
-# unspaced one joins a range.
-_DASH_RANGE_RE = re.compile(r"(?:\s*[-–]\s*|—)(\d+)\b")
+# A spaced dash after a number usually starts a title or a clause
+# (``step 1 — 429 retry``). It joins a range only after the plural, and never
+# for an em dash.
+_DASH_RANGE_RE = re.compile(r"[-–—](\d+)\b")
+_SPACED_DASH_RANGE_RE = re.compile(r"\s*[-–]\s*(\d+)\b")
 # Word ranges and lists follow only the plural: ``steps 3, 5 and 7``.
 _WORD_RANGE_RE = re.compile(r"(?i)\s+(?:to|through)\s+(\d+)\b")
 _LIST_ITEM_RE = re.compile(
@@ -31,6 +33,8 @@ _LIST_ITEM_RE = re.compile(
 )
 _DETAIL_H1_RE = re.compile(r"^# Step (\d+)\b")
 _DETAIL_H1_BYTES_RE = re.compile(rb"# Step (\d+)\b")
+# A rename moves the number in an ``NN-`` file name and its heading together.
+_NUMBERED_NAME_RE = re.compile(r"\d+-")
 
 
 @dataclass(frozen=True)
@@ -43,6 +47,29 @@ class RefSweepHit:
     path: Path
     line_no: int
     line: str
+
+    @property
+    def description(self) -> str:
+        if self.new_id is None:
+            return f"step {self.old_id} (carved out)"
+        return f"step {self.old_id} (now step {self.new_id} after renumber)"
+
+
+def moved_or_carved(
+    renumber: Iterable[tuple[int, int]],
+    *,
+    carved_ids: Iterable[int] = (),
+) -> dict[int, int | None]:
+    """Map only the ids a structural operation moved or carved.
+
+    Unchanged ids must stay absent: the scanner treats every key as a moved
+    reference and would otherwise flag clean prose.
+    """
+    old_to_new: dict[int, int | None] = {
+        old: new for old, new in renumber if old != new
+    }
+    old_to_new.update({old: None for old in carved_ids})
+    return old_to_new
 
 
 def rewrite_detail_h1(path: Path, *, old_id: int, new_id: int) -> bool:
@@ -80,9 +107,14 @@ def _referenced_spans(line: str, start: int) -> list[tuple[int, int]]:
         pos = match.end()
         while True:
             ranged = _DASH_RANGE_RE.match(line, pos) or (
-                plural and _WORD_RANGE_RE.match(line, pos)
+                plural
+                and (
+                    _SPACED_DASH_RANGE_RE.match(line, pos)
+                    or _WORD_RANGE_RE.match(line, pos)
+                )
             )
-            if ranged:
+            # ``step 5 - 3 retries`` counts down, so it is not a range.
+            if ranged and int(ranged.group(1)) > last:
                 last = int(ranged.group(1))
                 pos = ranged.end()
                 continue
@@ -106,9 +138,13 @@ def _scan_text(
     hits: list[RefSweepHit] = []
     seen: set[tuple[int, int]] = set()
     for line_no, line in enumerate(text.splitlines(), start=1):
-        # A detail heading's own number is rewritten by the rename, so only the
+        # The rename rewrites a numbered file's heading number, so only the
         # title after it can hold a stale reference.
-        heading = _DETAIL_H1_RE.match(line) if line_no == 1 else None
+        heading = (
+            _DETAIL_H1_RE.match(line)
+            if line_no == 1 and _NUMBERED_NAME_RE.match(path.name)
+            else None
+        )
         for first, last in _referenced_spans(line, heading.end() if heading else 0):
             # Walk the mapped ids, not the range, so a large bound costs nothing.
             for old_id in sorted(i for i in old_to_new if first <= i <= last):
@@ -157,9 +193,7 @@ def scan_step_refs(
 def warn_ref_hits(hits: Sequence[RefSweepHit]) -> None:
     """Print surviving stale step-id references after a structural edit."""
     for hit in hits:
-        what = (
-            f"step {hit.old_id} (now step {hit.new_id} after renumber)"
-            if hit.new_id is not None
-            else f"step {hit.old_id} (carved out)"
+        warn(
+            f"  {hit.path.name}:L{hit.line_no} [{hit.kind}] "
+            f"{hit.description}: {hit.line}"
         )
-        warn(f"  {hit.path.name}:L{hit.line_no} [{hit.kind}] {what}: {hit.line}")

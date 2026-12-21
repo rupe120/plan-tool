@@ -59,6 +59,7 @@ from plan_tool.parser import (
 )
 from plan_tool.renumber_refs import (
     RefSweepHit,
+    moved_or_carved,
     rewrite_detail_h1,
     scan_step_refs,
 )
@@ -521,13 +522,12 @@ def find_scope_out_body_hits(
 
 def _body_sweep_hit_from_ref(hit: RefSweepHit) -> BodySweepHit:
     """Convert a shared scanner hit into scope-out's body-sweep shape."""
-    detail = (
-        f"step {hit.old_id} (carved out)"
-        if hit.new_id is None
-        else f"step {hit.old_id} (now step {hit.new_id} after renumber)"
-    )
     return BodySweepHit(
-        kind=hit.kind, detail=detail, line_no=hit.line_no, line=hit.line, path=hit.path
+        kind=hit.kind,
+        detail=hit.description,
+        line_no=hit.line_no,
+        line=hit.line,
+        path=hit.path,
     )
 
 
@@ -562,10 +562,6 @@ def _narrow_ref_scan_hits(
     before_apply: bool,
 ) -> list[RefSweepHit]:
     """Scan the plan body and every surviving detail after a narrow."""
-    old_to_new = {
-        old: new for old, new in preview.renumber if old != new
-    }
-    old_to_new.update({carved_id: None for carved_id in preview.carved_ids})
     return scan_step_refs(
         [
             plan_path,
@@ -573,7 +569,7 @@ def _narrow_ref_scan_hits(
                 preview, repo_root, before_apply=before_apply
             ),
         ],
-        old_to_new=old_to_new,
+        old_to_new=moved_or_carved(preview.renumber, carved_ids=preview.carved_ids),
     )
 
 
