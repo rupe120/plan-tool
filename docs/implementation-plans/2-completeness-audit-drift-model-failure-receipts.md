@@ -26,6 +26,8 @@ steps:
   change_type: feature
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/01-pass-iterate-loop-existing-run-logger.md
   status: current
+  status_note: 'test-authoring gate failed: feature step created or modified no test
+    file; step not advanced.'
   description: 'Pass the iterate loop''s existing `run_logger` into both pre-apply
     and post-apply `_run_auto_reconcile_on_drift` calls in `plan_tool/cli/completeness_phases.py:_run_iterate_convergence_loop`,
     matching `plan_tool/cli/reconcile.py:_iterate_reconcile_loop`, `plan_tool/create.py`,
@@ -98,9 +100,9 @@ steps:
     sidecars when a complete iterate logger is attached — missing `run_logger`, or
     missing any of `repo_root`, `slug`, or `run_id`, writes none; nested suppressed
     tails, `--no-auto-reconcile-on-drift`, and `--allow-drift` still write none. In
-    `docs/OPERATIONS.md` and `RUNBOOK.md`,
-    add the same operator-facing summary and grep guidance next to the existing completeness
-    `plan_audit` and step-scoped reconcile paragraphs. Add `changelog.d/completeness-audit-drift-model-failure-receipts.md`
+    `docs/OPERATIONS.md` and `RUNBOOK.md`, add the same operator-facing summary and
+    grep guidance next to the existing completeness `plan_audit` and step-scoped reconcile
+    paragraphs. Add `changelog.d/completeness-audit-drift-model-failure-receipts.md`
     for release notes. Read landed names from code; do not cite symbols from modules
     this plan did not change. Destructive operations: none.'
 - id: 4
