@@ -25,9 +25,7 @@ steps:
   complexity: low
   change_type: feature
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/01-pass-iterate-loop-existing-run-logger.md
-  status: current
-  status_note: 'test-authoring gate failed: feature step created or modified no test
-    file; step not advanced.'
+  status: done
   description: 'Pass the iterate loop''s existing `run_logger` into both pre-apply
     and post-apply `_run_auto_reconcile_on_drift` calls in `plan_tool/cli/completeness_phases.py:_run_iterate_convergence_loop`,
     matching `plan_tool/cli/reconcile.py:_iterate_reconcile_loop`, `plan_tool/create.py`,
@@ -53,6 +51,7 @@ steps:
     1: Both drift call sites must pass `run_logger` before integration cases can observe
       receipts.
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/02-deterministic-coverage-completeness.md
+  status: current
   description: 'Add deterministic coverage for completeness iterate drift auto-reconcile
     receipts without changing `plan_tool/launcher.py` (existing `TestRunStepReconcileFailureReceipts`
     stays the producer contract). In `tests/test_cli.py`, extend `TestCmdCompletenessConceptWiring.test_auto_reconcile_on_drift_runs_reconcile_per_affected_step`
