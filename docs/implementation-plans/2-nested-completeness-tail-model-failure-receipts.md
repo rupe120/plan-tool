@@ -24,19 +24,20 @@ steps:
   - plan_tool/cli/completeness_cmd.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/01-before-tail-cmd-detail-cmd-split-cmd.md
   status: current
-  description: 'Before the tail, cmd_detail, cmd_split, and cmd_merge set
-    args._parent_run_logger to their open RunLogWriter. cmd_split and cmd_merge set it
-    before _structural_authoring_tail. vars(args) copies that field into the completeness
-    namespace inside _run_completeness_tail, so the structural wrapper keeps its signature.
-    cmd_completeness reads _parent_run_logger with getattr. Keep _suppress_run_log so
-    completeness never calls RunLogWriter.start(command="completeness"), and leave
-    _iter_run_logger None on a nested tail. The copied completeness args also leave
-    purity false, so the parent JSONL gains no purity_scan rows. Forward the parent
-    writer only as the existing run_logger argument of _run_iterate_convergence_loop
+  description: 'Before the tail, cmd_detail, cmd_split, and cmd_merge set args._parent_run_logger
+    to their open RunLogWriter. cmd_split and cmd_merge set it before _structural_authoring_tail.
+    vars(args) copies that field into the completeness namespace inside _run_completeness_tail,
+    so the structural wrapper keeps its signature. cmd_completeness reads _parent_run_logger
+    with getattr. Keep _suppress_run_log so completeness never calls RunLogWriter.start(command="completeness"),
+    and leave _iter_run_logger None on a nested tail. The copied completeness args
+    also leave purity false, so the parent JSONL gains no purity_scan rows. Forward
+    the parent writer only as the existing run_logger argument of _run_iterate_convergence_loop
     and finalize_completeness_run. Because _iter_run_logger stays None, finally does
     not call run_end and KeyboardInterrupt still re-raises to the parent. The parent
-    command writes the single run_end after the tail. Destructive operations: none new.'
+    command writes the single run_end after the tail. Destructive operations: none
+    new.'
 - id: 2
   intent: Make default detail's nested audit-only conceptual pass emit plan_audit
     receipts on the parent log.
@@ -75,17 +76,16 @@ steps:
     headings yields phase plan_audit model_failure_receipt rows on the parent detail
     JSONL, a sidecar under .plan-tool/parse-failures/<plan-slug>/, and no completeness
     command JSONL; that parent JSONL has exactly one run_end, written by the parent
-    after the tail; a nested KeyboardInterrupt still propagates to the parent;
-    conforming nested replies emit no receipt; split or merge nested
-    iterate tails record the same plan_audit receipt on the parent log; --no-completeness
-    writes none; blocked sidecar OSError still yields write-failed and leaves the
-    parent command rc unchanged; rewrite tests/cli/test_completeness_cmd.py:test_nested_tail_suppress_run_log_emits_no_receipt
+    after the tail; a nested KeyboardInterrupt still propagates to the parent; conforming
+    nested replies emit no receipt; split or merge nested iterate tails record the
+    same plan_audit receipt on the parent log; --no-completeness writes none; blocked
+    sidecar OSError still yields write-failed and leaves the parent command rc unchanged;
+    rewrite tests/cli/test_completeness_cmd.py:test_nested_tail_suppress_run_log_emits_no_receipt
     so dropping args._parent_run_logger or omitting sampler run_logger fails; a borrowed
     parent logger missing slug or run_id emits no plan_audit receipt and no sidecar;
-    keep TestConceptualAuditFailureReceipts
-    standalone --iterate behavior green. Use @pytest.mark.integration for main([...])
-    paths per TESTING.md; keep unit cases beside existing _sample_conceptual_audit
-    and tail helpers.'
+    keep TestConceptualAuditFailureReceipts standalone --iterate behavior green. Use
+    @pytest.mark.integration for main([...]) paths per TESTING.md; keep unit cases
+    beside existing _sample_conceptual_audit and tail helpers.'
 - id: 4
   intent: Keep operator docs and the bug backlog accurate once nested-tail plan_audit
     receipts ship.
@@ -107,10 +107,10 @@ steps:
     model_failure_receipt coverage names nested detail, split, and merge tails on
     the parent command JSONL (not only standalone completeness-audit --iterate), still
     stating standalone non-iterate completeness opens no log and emits none. Those
-    same three docs also say a nested iterate tail records already-shipped drift
-    detail-reconcile receipts on the parent JSONL, and that a tail with no parent
-    logger still emits none. Add changelog.d/nested-completeness-tail-model-failure-receipts.md.
-    Update BUG_BACKLOG.md entry "Model-backed commands do not share one complete terminal
+    same three docs also say a nested iterate tail records already-shipped drift detail-reconcile
+    receipts on the parent JSONL, and that a tail with no parent logger still emits
+    none. Add changelog.d/nested-completeness-tail-model-failure-receipts.md. Update
+    BUG_BACKLOG.md entry "Model-backed commands do not share one complete terminal
     failure receipt": mark this nested-tail slice shipped and leave purity scan, apply_finding,
     and standalone non-iterate audit in Remaining follow-ups. No production code;
     enforce_step_tests does not apply — verify with rg checks that docs mention nested
