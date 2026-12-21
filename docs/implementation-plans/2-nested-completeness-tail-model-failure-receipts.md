@@ -27,13 +27,14 @@ steps:
   status: current
   description: 'Pass the open parent RunLogWriter from cmd_detail, cmd_split, and
     cmd_merge through _structural_authoring_tail and _run_completeness_tail into cmd_completeness
-    as args._parent_run_logger (read with getattr for hand-built test namespaces).
+    as a borrowed logger (read with getattr for hand-built test namespaces).
     Keep _suppress_run_log so completeness never calls RunLogWriter.start(command="completeness").
-    When the tail is nested and _parent_run_logger is set, use that borrowed logger
-    for _run_iterate_convergence_loop and finalize_completeness_run but only call
-    run_end on a completeness-owned logger in cmd_completeness finally — the parent
-    command still closes the JSONL after the tail. Destructive operations: none new;
-    today''s suppress path simply leaves run_logger None on the iterate loop.'
+    The borrowed logger is write-only: the iterate loop, finalize, and audit-only
+    sampling may append events, but cmd_completeness must not call run_end on it
+    and must not treat it as a completeness-owned logger. A nested KeyboardInterrupt
+    still re-raises to the parent, as today when completeness owns no logger.
+    The parent command writes the single run_end after the tail. Destructive
+    operations: none new.'
 - id: 2
   intent: Make default detail's nested audit-only conceptual pass emit plan_audit
     receipts on the parent log.
@@ -71,11 +72,13 @@ steps:
     model: default detail whose nested audit-only plan_audit reply lacks required
     headings yields phase plan_audit model_failure_receipt rows on the parent detail
     JSONL, a sidecar under .plan-tool/parse-failures/<plan-slug>/, and no completeness
-    command JSONL; conforming nested replies emit no receipt; split or merge nested
+    command JSONL; that parent JSONL has exactly one run_end, written by the parent
+    after the tail; a nested KeyboardInterrupt still propagates to the parent;
+    conforming nested replies emit no receipt; split or merge nested
     iterate tails record the same plan_audit receipt on the parent log; --no-completeness
     writes none; blocked sidecar OSError still yields write-failed and leaves the
     parent command rc unchanged; rewrite tests/cli/test_completeness_cmd.py:test_nested_tail_suppress_run_log_emits_no_receipt
-    so dropping _parent_run_logger or omitting sampler run_logger fails; keep TestConceptualAuditFailureReceipts
+    so dropping the borrowed parent logger or omitting sampler run_logger fails; keep TestConceptualAuditFailureReceipts
     standalone --iterate behavior green. Use @pytest.mark.integration for main([...])
     paths per TESTING.md; keep unit cases beside existing _sample_conceptual_audit
     and tail helpers.'
@@ -104,7 +107,7 @@ steps:
     failure receipt": mark this nested-tail slice shipped and leave purity scan, apply_finding,
     and standalone non-iterate audit in Remaining follow-ups. No production code;
     enforce_step_tests does not apply — verify with rg checks that docs mention nested
-    tails and the backlog no longer lists the suppressed follow-on audit as uncovered.'
+    tails and the backlog no longer lists that follow-on audit as uncovered.'
 ---
 # Nested Completeness Tail Model Failure Receipts
 
@@ -158,8 +161,11 @@ real rejected response. The receipt is delivered, not verified.
 
 - **Reuse the parent logger; do not open a second log.** `detail`,
   `split` and `merge` already open one run log for the parent command.
-  The nested tail keeps `_suppress_run_log`. Completeness uses the
-  parent logger instead of starting a `command` `completeness` log.
+  The nested tail keeps `_suppress_run_log`. Completeness appends to
+  the parent logger instead of starting a `command` `completeness` log.
+  That borrowed logger is write-only. Completeness must not call
+  `run_end` on it, and a nested interrupt must still re-raise to the
+  parent. The parent writes the one `run_end` after the tail.
   Deliberately not a nested completeness log, because the parent
   already owns the "exactly one JSONL per run" contract named in
   `_run_completeness_tail`.
@@ -300,10 +306,12 @@ See the `steps:` block in the frontmatter.
 - **Audit-only sampling still drops the logger.** Default `detail`
   tails never enter the iterate loop. Forwarding `run_logger` through
   `_sample_conceptual_audit` guards against this.
-- **The parent log closes before the tail runs.** `cmd_detail` writes
-  `run_end` in `finally` after the tail. Split and merge do the same.
-  A receipt written during the tail still lands in the open parent
-  log.
+- **The nested tail closes the parent log early.** At HEAD,
+  `cmd_completeness` calls `run_end` and records interrupt exit 130
+  whenever its own logger is set. A borrowed parent logger must stay
+  out of that owned-logger path. The parent still writes the one
+  `run_end` after the tail, and a nested interrupt still re-raises.
+  A test pins both.
 - **A diagnostic failure turns into an authoring or audit failure.**
   The shipped best-effort catch in `check_plan_audit` guards against
   this, and a test pins it.
@@ -315,6 +323,8 @@ Deterministic tests with a stubbed invoker and no live model call:
 - Default `detail` whose nested audit-only `plan_audit` reply is
   unusable yields a `plan_audit` receipt on the parent `detail` JSONL,
   a sidecar under the plan slug, and no second completeness JSONL.
+  That parent JSONL has one `run_end`, written after the tail, and a
+  nested interrupt still reaches the parent.
 - The same nested tail with a conforming reply writes no receipt.
 - `split` or `merge` nested iterate tails write the same `plan_audit`
   receipt onto the parent log when the conceptual audit rejects a
@@ -339,8 +349,10 @@ policy.
 - Each captured nested-tail `plan_audit` rejection emits exactly one
   receipt on the parent run log, with the shipped reason set, and a
   `sidecar_path` only when the disposition is `written`.
-- The parent command still writes one JSONL. Completeness does not
-  open a second log for the nested tail.
+- The parent command still writes one JSONL and one `run_end`, after
+  the tail. Completeness does not open a second log, does not call
+  `run_end` on the borrowed logger, and does not swallow a nested
+  interrupt.
 - Audit outcome, saved report, nested-tail warning policy and exit
   code do not change, including when the sidecar or receipt write
   fails.
