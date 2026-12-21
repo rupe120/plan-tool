@@ -2584,12 +2584,40 @@ class TestCmdReviewRefreshBranch:
         assert rc == 0
         assert len(calls) == 1
         (args, kwargs) = calls[0]
-        # Shim forwards the resolved plan path + repo root positionally only.
-        assert kwargs == {}
         assert len(args) == 2
         plan_path, repo_root = args
         assert plan_path.name == "1-demo.md"
         assert repo_root.resolve() == registered_plan.root.resolve()
+        assert callable(kwargs.get("run_logger_opener"))
+
+    def test_refresh_forwards_run_logger_opener_on_dry_run(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls: list[dict] = []
+
+        def _spy(*args, **kwargs):
+            calls.append(kwargs)
+            return RefreshOutcome(plan_slug="demo")
+
+        monkeypatch.setattr(review_cmd, "refresh_plan", _spy)
+        rc = main(
+            registered_plan.argv("reconcile-plan", "demo", "--refresh", "--dry-run")
+        )
+        assert rc == 0
+        assert len(calls) == 1
+        assert callable(calls[0].get("run_logger_opener"))
+
+    def test_refresh_no_drift_does_not_create_run_log(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            review_cmd,
+            "refresh_plan",
+            lambda *a, **k: RefreshOutcome(plan_slug="demo"),
+        )
+        rc = main(registered_plan.argv("reconcile-plan", "demo", "--refresh"))
+        assert rc == 0
+        assert _reconcile_run_log_paths(registered_plan.root, "demo") == []
 
 
 class TestReprocessHelpMentionsRefresh:

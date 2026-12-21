@@ -1521,7 +1521,7 @@ class TestCliReviewRemoteNonTty:
         _configure_remote_non_tty(monkeypatch, tmp_path)
         monkeypatch.setattr(
             "plan_tool.cli.review_cmd.refresh_plan",
-            lambda *args: RefreshOutcome(plan_slug="plan"),
+            lambda *args, **kwargs: RefreshOutcome(plan_slug="plan"),
         )
         monkeypatch.setattr(
             "plan_tool.cli.review_cmd.review_plan_full",

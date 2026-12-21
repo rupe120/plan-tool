@@ -682,10 +682,46 @@ def cmd_review(args: argparse.Namespace) -> int:
     # --refresh short-circuits the audit: drift-gate the plan's grounding
     # against the code (no claude call) and reconcile only the changed files.
     # Branch before the reuse prompt / review_plan_full so neither runs.
-    # Ahead of the run log too: a no-Claude path opens no log, matching
-    # ``convergence``'s no-spend/no-log contract.
+    # Run log opens lazily via ``run_logger_opener`` only when drift reconcile
+    # will spend Claude — not on no-drift / zero-spend tails (see ``refresh_plan``).
     if getattr(args, "refresh", False):
-        return _render_refresh(refresh_plan(path, ctx.repo_root), args.name)
+        run_logger: Optional[RunLogWriter] = None
+
+        def _open_run_log() -> RunLogWriter:
+            nonlocal run_logger
+            if run_logger is None:
+                run_logger = RunLogWriter.start(
+                    repo_root=ctx.repo_root,
+                    slug=args.name,
+                    command="reconcile-plan",
+                    argv=list(sys.argv[1:]),
+                    plan_path=path,
+                    flags={
+                        "refresh": True,
+                        "dry_run": bool(getattr(args, "dry_run", False)),
+                    },
+                )
+            return run_logger
+
+        rc = 1
+        err_msg: Optional[str] = None
+        try:
+            outcome = refresh_plan(
+                path, ctx.repo_root, run_logger_opener=_open_run_log
+            )
+            rc = _render_refresh(outcome, args.name)
+            return rc
+        except KeyboardInterrupt:
+            rc = 130
+            err_msg = "interrupted"
+            raise SystemExit(130)
+        finally:
+            if run_logger is not None:
+                run_logger.run_end(
+                    outcome=("success" if rc == 0 else "error"),
+                    rc=rc,
+                    error=err_msg,
+                )
 
     reuse_path: Path | None = None
 
