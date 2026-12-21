@@ -51,6 +51,7 @@ steps:
   depends_on_notes:
     1: finalize_completeness_run must receive the borrowed parent logger before the
       sampler can forward it.
+  detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/02-optional-run-logger-parameter-sample.md
   description: 'Add an optional run_logger parameter to _sample_conceptual_audit and
     forward it into audit_plan_until_stable. Thread finalize_completeness_run''s run_logger
     into the audit-only _sample_conceptual_audit call so default detail tails (no
