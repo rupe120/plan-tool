@@ -117,6 +117,7 @@ steps:
   depends_on_notes:
     2: Docs must describe the spend-gated opener and CLI logging behavior that step
       2 ships.
+  detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/04-update-producer-documentation-so.md
   description: Update producer documentation so operators and audits no longer treat
     `reconcile-plan --refresh` as a silent path. In `DATA_CONTRACT.md`, revise the
     step-scoped reconcile bullet and the `reconcile-plan` audit bullet to state that
