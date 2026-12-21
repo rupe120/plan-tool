@@ -5185,7 +5185,7 @@ working straight down the tiers.
 - **Approach:** `direct` — the design question was answered by `741fdf6`;
   what's left is applying it three times.
 - **Quality:** `audit-coverage` — makes the spend of three verbs observable at
-    all, which is the precondition for diagnosing anything about them.
+  all, which is the precondition for diagnosing anything about them.
 - **Origin:** 2026-07-28, logging-gap audit run after the empty-response
   entry in `BUG_BACKLOG.md` proved only measurable once `8b7615c` added
   `purity_scan` logging.

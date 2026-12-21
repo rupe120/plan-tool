@@ -599,8 +599,10 @@ def _run_logged_audit(
     ``preflight`` retains no-spend validation ahead of the log, but may call
     the supplied opener when it reaches a blocking interaction. ``--dry-run``
     renders prompts and spends nothing, so it opens no log and the body runs
-    with ``None`` — the log exists iff the verb may spend Claude, matching
-    ``--refresh`` and ``convergence``.
+    with ``None`` — the log exists iff this audit path may spend Claude,
+    matching ``convergence``. ``--refresh`` is a separate early return: it
+    still reconciles on drift under ``--dry-run`` and opens a log only when
+    that spend path fires.
     """
     if getattr(args, "dry_run", False):
         if preflight is not None:
