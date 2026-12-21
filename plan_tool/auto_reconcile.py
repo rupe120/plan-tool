@@ -6,11 +6,10 @@ findings. Replaces the legacy "drift detected on file X; halt + bare
 warning" UX with structured findings the operator can act on via
 ``plan-tool reconcile-plan-walk``.
 
-The helper lives in its own module so the four iteration entry
-points (``cmd_completeness``, ``_iterate_reconcile_loop``,
-``create_plan``, ``generate_detail``) share one implementation
-without create.py / detail.py taking a backward dependency on
-cli.py. Module dependencies:
+The helper lives in its own module so the iteration loops
+(completeness, reconcile, ``create_plan``, ``generate_detail``) and
+``refresh_plan`` share one implementation without create.py /
+detail.py taking a backward dependency on cli.py. Module dependencies:
 
 - ``plan_tool.launcher`` for ``run_step`` + ``LauncherError``
 - ``plan_tool.review`` for ``extract_reconcile_recommendations``
@@ -48,14 +47,15 @@ def run_auto_reconcile_on_drift(
     Implements Lesson 13 ("audit beats observe"): instead of just
     surfacing "drift on file X" as a raw signal that puts the
     investigative burden on the operator, run the downstream analysis
-    primitive (``reconcile``) on the affected scope and emit findings
+    primitive (``detail-reconcile``) on the affected scope and emit findings
     inline with the halt. The reconcile findings are persisted via
     ``save_review`` so ``plan-tool reconcile-plan-walk`` can pick them up
     interactively.
 
-    Best-effort throughout: launcher errors, non-zero claude exits,
-    and disk-write failures emit fallback notes and continue rather
-    than crashing the iteration loop. Returns the total number of
+    Best-effort: launcher errors, non-zero claude exits, and
+    disk-write failures emit fallback notes and continue rather than
+    crashing the iteration loop. A detail-format refusal
+    (``DetailFormatError``) is the exception and propagates. Returns the total number of
     findings raised across all reconciled steps so the caller can
     include a count in further output if useful.
 
@@ -113,7 +113,7 @@ def run_auto_reconcile_on_drift(
     )
 
     # Local imports keep the module's load-time graph clean -- the
-    # auto-reconcile path is opt-in and we don't want to pull in
+    # auto-reconcile path is opt-out (``--no-auto-reconcile-on-drift``) and we don't want to pull in
     # launcher/review at every iteration-loop import.
     from plan_tool.detail_artifacts import DetailFormatError
     from plan_tool.fingerprint import compute_code_fingerprint
