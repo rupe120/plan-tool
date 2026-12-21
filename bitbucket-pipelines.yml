@@ -1,6 +1,14 @@
 # Runs the test suite on every pull request and on pushes to main.
 # CONTRIBUTING.md's "Remote of record: Bitbucket" section names this file.
 #
+# A pull request that changes none of the paths under `includePaths` below skips
+# the suite. The list is every path the suite reads or runs: code, tests,
+# config, and the documents tests read from the live repository (found by
+# recording the files the suite opens, 2026-12-21). `main` always runs the full
+# suite, so a document a future test starts reading is caught there at the
+# latest; tests/test_ci_pipeline_paths.py fails first when a test names a repo
+# file this list does not cover.
+#
 # No secrets or credentials: the suite is hermetic (tests/conftest.py raises
 # if a test spawns a real backend binary or reaches the real network), so this
 # pipeline needs nothing beyond what `uv sync` installs.
@@ -19,10 +27,66 @@ definitions:
         name: Test suite
         caches:
           - uv
-        script:
+        script: &test-script
           - pip install uv
           - uv sync
           - uv run pytest tests/ -q -n auto
+
+    # Pull requests only: the same step, run when the pull request touches a path
+    # the suite depends on. A documentation-only change elsewhere skips it.
+    - step: &test-when-suite-inputs-change
+        name: Test suite
+        condition:
+          changesets:
+            includePaths:
+              # Code, tests, configuration, and tooling.
+              - "plan_tool/**"
+              - "tests/**"
+              - "scripts/**"
+              - "benchmarks/**"
+              - "integrations/**"
+              - "plan-seeds/**"
+              - "plans/**"
+              - "changelog.d/**"
+              - ".plan-tool/**"
+              - ".claude/**"
+              - ".github/**"
+              - "bitbucket-pipelines.yml"
+              - "pyproject.toml"
+              - "uv.lock"
+              - ".python-version"
+              # Root documents that tests read.
+              - "BACKLOG.md"
+              - "BUG_BACKLOG.md"
+              - "CAPABILITIES.md"
+              - "CHANGELOG.md"
+              - "CLAUDE.md"
+              - "DATA_CONTRACT.md"
+              - "DETAIL_FORMAT.md"
+              - "JIRA_FORMAT.md"
+              - "MISSION.md"
+              - "PLAN_FORMAT.md"
+              - "QUESTIONS.md"
+              - "README.md"
+              - "ROADMAP_FEEDBACK_FORMAT.md"
+              - "ROADMAP_FORMAT.md"
+              - "RUNBOOK.md"
+              - "SEED_FORMAT.md"
+              # Documents under docs/ that tests read.
+              - "docs/cli/**"
+              - "docs/implementation-plans/**"
+              - "docs/history/**"
+              - "docs/ARCHITECTURE.md"
+              - "docs/BACKENDS.md"
+              - "docs/ITERATION.md"
+              - "docs/demos/roadmap-demo.md"
+              - "docs/how-to/common-workflows.md"
+              - "docs/how-to/roadmap.md"
+              - "docs/how-to/use-cases.md"
+              - "docs/reference/commands.md"
+        caches:
+          - uv
+        script: *test-script
 
     # A pull request that changes plan_tool/ adds a changelog fragment or says
     # `No-changelog: <reason>` in a commit message (docs/RELEASING.md). The full
@@ -39,7 +103,7 @@ pipelines:
   pull-requests:
     '**':
       - parallel:
-          - step: *test
+          - step: *test-when-suite-inputs-change
           - step: *fragment
   branches:
     main:
