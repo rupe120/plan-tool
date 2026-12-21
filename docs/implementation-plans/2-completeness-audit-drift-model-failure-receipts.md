@@ -50,6 +50,7 @@ steps:
   depends_on_notes:
     1: Both drift call sites must pass `run_logger` before integration cases can observe
       receipts.
+  detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/02-deterministic-coverage-completeness.md
   description: 'Add deterministic coverage for completeness iterate drift auto-reconcile
     receipts without changing `plan_tool/launcher.py` (existing `TestRunStepReconcileFailureReceipts`
     stays the producer contract). In `tests/test_cli.py`, extend `TestCmdCompletenessConceptWiring.test_auto_reconcile_on_drift_runs_reconcile_per_affected_step`
