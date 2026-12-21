@@ -1,0 +1,117 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-plan-walk-detail-reconcile-model-failure-receipts",
+  "plan_path": "docs/implementation-plans/2-reconcile-plan-walk-detail-reconcile-model-failure-receipts.md",
+  "created_at": "2026-12-21T13:17:51Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "9efc77e5d979c8ea9dab3e9985946d4adc42b11ade35f97128e98f92c075375c",
+  "code_fingerprint": {
+    "BACKLOG.md": "6d880f37e5dbbfb66f43697b154ab6178139132cda7014f7b3be08d7a2cab1c2",
+    "BUG_BACKLOG.md": "34233398db5522d62d1dd81deb65b03e26237b12f77cff5920a14ca597710b0c",
+    "DATA_CONTRACT.md": "bb9618bbb4e4fe925cb1d697b44cd1563c2942936e527e73484d1b554636c11c",
+    "RUNBOOK.md": "a2d47a0d2e5495cdb1ec60a0b7faf01e9121731b2deaf2cdc216a8c8739f785c",
+    "docs/OPERATIONS.md": "cacbe39623d6eb170eeab6a0e346c554c21ddc45616d2507b872413d3da48c2c",
+    "plan_tool/cli/review_cmd.py": "fe2856f00424afc2c435f694a890f69b3690a435229f0eb288890bd3580a26c3",
+    "tests/cli/test_review_actions.py": "f8edf6dbaceb5889e7a642c167adea499f7a17692b5fc9b80669e2073f86dc3c",
+    "tests/cli/test_review_cmds.py": "cb5edf10266fdedf9e3cf6e129c142323cd3dcc702e33e538d144a5f5c1f85a9",
+    "tests/test_review_walk.py": "835cbc10eb29e0a87dc39716569cfb76a989a83d4bc27658e8978a1aab54757d"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/01-cmd-review-walk-open-runlogwriter-when.md": "abdd7a5eae412ccda67d08369707af1e9e7b27d9d02f72a155b006ec459684f9",
+    "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/02-pin-standalone-reconcile-plan-walk.md": "41190db4c33cc02a7280ff8f73806e407f840ba294983ebd5fd265c06c31f189",
+    "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/03-update-producer-docs-data-contract-md.md": "1e1e735de9aa91956814fc0af38017e3508b8c979f47836511652fb57d34bc37"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Plan Walk Detail Reconcile Model Failure Receipts\n\n`reconcile-plan-walk-detail-reconcile-model-failure-receipts` \u00b7 generated 2026-12-21T13:17:50Z \u00b7 mode: iterate \u00b7 round 2 \u00b7 loop stopped: terminal_hand_apply after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `9efc77e5d979c8ea9dab3e9985946d4adc42b11ade35f97128e98f92c075375c`\n- **Detail bundle digest:** `d65367cc24d4f26ebcccddbfa131e620dca750ba4191b8260be9faecd21ae1ba`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 3 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.50\n- **Satellite ratio:** 0.33\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk reconcile-plan-walk-detail-reconcile-model-failure-receipts  # optional interactive review of the saved findings\n\n- MEDIUM `[run-end-interrupt-contract]` [confidence: limited]: Step 1 and Architecture tell implementers to wrap the TTY walk in `try`/`finally`, call `run_end` with the real exit rc including interrupt, and match `plan_tool/cli/review_cmd.py:_run_logged_audit`, but they never name the interrupt control flow `_run_logged_audit` actually uses. A naive `try`/`finally` around `walk_recommendations` that always sets `rc = 0` before `return 0` will still run `finally`, yet `run_end` will record `rc=0` and `outcome=\"success\"` when the operator hits Ctrl+C because `KeyboardInterrupt` is not caught and `rc` is never set to 130. That contradicts the Architecture guarantee:\n\n  ```\n  The new log records the walk's real end. run_end uses the body's real rc, including an interrupt, matching other logged CLI verbs.\n  ```\n\n  and leaves a false-success run log on interrupt while `_run_logged_audit` (same file, `KeyboardInterrupt` branch) sets `rc=130`, `err_msg=\"interrupted\"`, writes `run_end` with `outcome=\"error\"`, then raises `SystemExit(130)`. Sites: step 1 description, Architecture bullet \u201cThe new log records the walk's real end\u201d, Acceptance criteria (no interrupt bullet).\n  - Plan-altitude restatement (delivered evidence, not a verdict on this finding): A logged standalone walk\u2019s run log must record operator interrupt as a non-success terminal exit, consistent with other logged CLI verbs, not as a successful `rc=0` completion.\n  - Fix: In step 1, Architecture, and Acceptance criteria, state explicitly that interrupt handling mirrors `_run_logged_audit` (`KeyboardInterrupt` \u2192 `rc=130`, `run_end` with `outcome=\"error\"` and `error=\"interrupted\"`, then `SystemExit(130)`), with `rc` tracked for every other return path before `run_end`.\n\n## Smells (advisory)\n\nAdvisory plan-structure heuristics (brittle feature refs, self-referential steps, and cross-step granularity split/merge advice). Reported for a human to act on; never auto-applied and never block the run.\n\n- INFO `[plan-claim-vs-delivery-31ba3b96]` [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-c7953e03]` [confidence: limited]: The plan's `## Acceptance criteria` names `claude_call`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-9088d771]` [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-bae4405c]` [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-d3903d29]` [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-6ec93e9e]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_disposition`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[plan-claim-vs-delivery-ec4c4adc]` [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO `[step2-granularity-split-c353f6d2]` [confidence: limited]: Step 2 \"Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile` receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py` refresh receipt tests where they fit): on a logged TTY walk, each closed rejection (`invoke`, `invoker-raised`, `malformed-findings`) emits one `model_failure_receipt` with phase `claude_call` and the shipped sidecar rules; a length-zero retained reply keeps `reason` in that trio and records `sidecar_disposition` `no-response` with no sidecar file; usable findings, saved `detail-reconcile` reuse, and diagnostic-write failure leave printed walk outcome and exit code unchanged; JSONL holds no raw reply text. Assert `RunLogWriter.start`/`run_end` fire only when an action handler is built (`test_review_walk.py` TTY setup case gains `run_logger` on the builder call). Add no-spend silence cases (validation rc 2, empty recommendations, non-TTY, remote skip-only, unresolved plan). Assert `reconcile-plan` inline walks still use the existing command logger and create no `reconcile-plan-walk` JSONL. Drive receipt matrix through `main([...,'reconcile-plan-walk',...])` in `test_review_cmds.py`; dispatch/detail-reconcile seams in `test_review_actions.py` as needed. No new runtime dependencies.\" carries refactor verb(s) ['inline'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n## Suggested next steps\n\n- Close 1 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files (design gaps; not auto-applied under #85).\n- `plan-tool completeness-audit reconcile-plan-walk-detail-reconcile-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Plan Walk Detail Reconcile Model Failure Receipts\n\n### Audit result\n\n- **Result:** `awaiting-human-action`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `9efc77e5d979c8ea9dab3e9985946d4adc42b11ade35f97128e98f92c075375c`\n- **Detail bundle digest:** `d65367cc24d4f26ebcccddbfa131e620dca750ba4191b8260be9faecd21ae1ba`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 3 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Smells (advisory)\n\n_Advisory plan-structure heuristics (brittle feature refs, self-referential steps, cross-step granularity split/merge advice, per-step mixed refactor + feature (MIXED-STEP) split findings, and claim-vs-delivery \u2014 a deliverable the acceptance prose claims that no step delivers), plus unsigned concept deferral reminders. Reported for a human to act on; never auto-applied and never block the run._\n\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `backlog.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `claude_call`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `repo_root`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `run_id`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `runbook.md`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_disposition`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: The plan's `## Acceptance criteria` names `sidecar_path`, but no step's declared footprint (`creates:` / `files:`, or a path-derived symbol) delivers it \u2014 even by fuzzy match. Confirm a step delivers it, or drop the claim. Advisory: fuzzy prose matching can false-positive, so this never blocks.\n- INFO [confidence: limited]: Step 2 \"Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile` receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py` refresh receipt tests where they fit): on a logged TTY walk, each closed rejection (`invoke`, `invoker-raised`, `malformed-findings`) emits one `model_failure_receipt` with phase `claude_call` and the shipped sidecar rules; a length-zero retained reply keeps `reason` in that trio and records `sidecar_disposition` `no-response` with no sidecar file; usable findings, saved `detail-reconcile` reuse, and diagnostic-write failure leave printed walk outcome and exit code unchanged; JSONL holds no raw reply text. Assert `RunLogWriter.start`/`run_end` fire only when an action handler is built (`test_review_walk.py` TTY setup case gains `run_logger` on the builder call). Add no-spend silence cases (validation rc 2, empty recommendations, non-TTY, remote skip-only, unresolved plan). Assert `reconcile-plan` inline walks still use the existing command logger and create no `reconcile-plan-walk` JSONL. Drive receipt matrix through `main([...,'reconcile-plan-walk',...])` in `test_review_cmds.py`; dispatch/detail-reconcile seams in `test_review_actions.py` as needed. No new runtime dependencies.\" carries refactor verb(s) ['inline'] and feature verb(s) ['add', 'create'] \u2014 likely two concerns in one step.\n\n### Suggested next steps\n\n- Close the 1 conceptual-correctness gap(s) above through a session-directed edit to the plan body.\n- `plan-tool completeness-audit reconcile-plan-walk-detail-reconcile-model-failure-receipts --iterate` \u2014 1 blocking gap(s) open \u2014 re-audit after the session-directed edit; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-2b92c330",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1 and Architecture tell implementers to wrap the TTY walk in `try`/`finally`, call `run_end` with the real exit rc ",
+      "body": "Step 1 and Architecture tell implementers to wrap the TTY walk in `try`/`finally`, call `run_end` with the real exit rc including interrupt, and match `plan_tool/cli/review_cmd.py:_run_logged_audit`, but they never name the interrupt control flow `_run_logged_audit` actually uses. A naive `try`/`finally` around `walk_recommendations` that always sets `rc = 0` before `return 0` will still run `finally`, yet `run_end` will record `rc=0` and `outcome=\"success\"` when the operator hits Ctrl+C because `KeyboardInterrupt` is not caught and `rc` is never set to 130. That contradicts the Architecture guarantee:\n\n```\nThe new log records the walk's real end. run_end uses the body's real rc, including an interrupt, matching other logged CLI verbs.\n```\n\nand leaves a false-success run log on interrupt while `_run_logged_audit` (same file, `KeyboardInterrupt` branch) sets `rc=130`, `err_msg=\"interrupted\"`, writes `run_end` with `outcome=\"error\"`, then raises `SystemExit(130)`. Sites: step 1 description, Architecture bullet \u201cThe new log records the walk's real end\u201d, Acceptance criteria (no interrupt bullet).",
+      "suggested_action": "In step 1, Architecture, and Acceptance criteria, state explicitly that interrupt handling mirrors `_run_logged_audit` (`KeyboardInterrupt` \u2192 `rc=130`, `run_end` with `outcome=\"error\"` and `error=\"interrupted\"`, then `SystemExit(130)`), with `rc` tracked for every other return path before `run_end`.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "run-end-interrupt-contract",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": "A logged standalone walk\u2019s run log must record operator interrupt as a non-success terminal exit, consistent with other logged CLI verbs, not as a successful `rc=0` completion."
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 1,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "awaiting-human-action",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "9efc77e5d979c8ea9dab3e9985946d4adc42b11ade35f97128e98f92c075375c",
+      "detail_bundle_digest": "d65367cc24d4f26ebcccddbfa131e620dca750ba4191b8260be9faecd21ae1ba",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/01-cmd-review-walk-open-runlogwriter-when.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/02-pin-standalone-reconcile-plan-walk.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/03-update-producer-docs-data-contract-md.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "b249f68641fed328a0e558016948ae15ac4f2cab49b579ec72f6330055470b64",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 3,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.5,
+    "satellite_ratio": 0.3333333333333333,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}
