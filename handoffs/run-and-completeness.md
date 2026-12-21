@@ -959,7 +959,7 @@ Logic review converged on two consecutive clean passes. The later backlog and le
 | Last logic change | `522edb853` |
 | Checks | Full suite after the pass 3 fixes: 16,806 passed, 65 skipped, without backend binaries |
 | Reviewers | Pass 0: `/code-review 469` at `bddaa6f2f`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
-| Disposition | Paused after pass 4 for an owner decision on wrapped references |
+| Disposition | In review |
 
 Settled: prose references are reported and never rewritten. Bodies of replaced steps
 (previewed for archive, or newly authored) are not scanned. Detail files that no
@@ -1005,8 +1005,9 @@ Pass 3 (`1dcd860af`):
 
 Pass 4 (`522edb853`):
 
-1. A reference wrapped between `step` and its number is not reported: `pending`, owner decision.
+1. A reference wrapped between `step` and its number is not reported: `fixed` in the pass 4 fix commit (owner chose to match across the
+   break between `step` and its first number; lists and ranges stay on one line).
    A search of the plan files (saved reports excluded) found at most 28 wrapped references
    against 18,887 on one line, in 12 of 1,602 files.
-2. `heading_rewrites` has no production reader: `pending`.
-3. `docs/ARCHITECTURE.md` has no entry for `renumber_refs.py`: `pending`.
+2. `heading_rewrites` has no production reader: `fixed` in the pass 4 fix commit (removed).
+3. `docs/ARCHITECTURE.md` has no entry for `renumber_refs.py`: `fixed` in the pass 4 fix commit.

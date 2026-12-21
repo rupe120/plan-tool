@@ -4703,10 +4703,6 @@ class TestSplitStepOnDemand:
             author_details=False,
         )
 
-        assert result.heading_rewrites == [
-            ddir / "04-third.md",
-            ddir / "03-downstream.md",
-        ]
         for old_name, old_id, new_id in (
             ("02-downstream.md", 2, 3),
             ("03-third.md", 3, 4),
@@ -4742,21 +4738,6 @@ class TestSplitStepOnDemand:
 
         new_path = ddir / "03-downstream.md"
         assert new_path.read_bytes() == old_body
-        assert result.heading_rewrites == []
-        assert result.ref_scan_hits == []
-
-    def test_split_result_heading_rewrites_defaults_empty(self) -> None:
-        from plan_tool.detail import SplitResult
-
-        result = SplitResult(
-            target_id=1,
-            original_title="Mixed step",
-            new_ids=[1, 2],
-            new_titles=["First half", "Second half"],
-            detail_results=[],
-        )
-
-        assert result.heading_rewrites == []
         assert result.ref_scan_hits == []
 
     def test_split_halves_do_not_inherit_the_target_intent(
@@ -11286,18 +11267,15 @@ class TestMigrateDownstreamDetailsAfterSplit:
             Step(id=2, title="two"),
             Step(id=3, title="three", detail="plan-details/p/03-three.md"),
         ]
-        heading_rewrites: list[Path] = []
 
         _migrate_downstream_details_after_split(
             new_steps,
             repo_root=tmp_path,
             target_id=2,
             shift=0,
-            heading_rewrites=heading_rewrites,
         )
 
         assert path.read_bytes() == original
-        assert heading_rewrites == []
 
     def test_rollback_restores_files_and_pointers(self, tmp_path: Path) -> None:
         # The journal the migration returns must put every rename back and
@@ -15648,17 +15626,14 @@ class TestMigrateDownstreamDetailsAfterMerge:
             Step(id=2, title="merged"),
             Step(id=3, title="three", detail="plan-details/p/03-three.md"),
         ]
-        heading_rewrites: list[Path] = []
 
         _migrate_downstream_details_after_merge(
             new_steps,
             repo_root=tmp_path,
             merged_new_id=2,
-            heading_rewrites=heading_rewrites,
         )
 
         assert path.read_bytes() == original
-        assert heading_rewrites == []
 
     def test_processes_low_to_high_without_clobber(self, tmp_path: Path) -> None:
         # source 04 -> target 03, source 05 -> target 04. Ascending renames
@@ -16036,7 +16011,6 @@ class TestMergeSteps:
         )
 
         new_path = ddir / "03-wire-cli.md"
-        assert result.heading_rewrites == [new_path]
         assert new_path.read_bytes() == (
             b"# Step 3" + old_body.encode("utf-8")[len(b"# Step 4") :]
         )
@@ -16060,19 +16034,6 @@ class TestMergeSteps:
 
         new_path = ddir / "03-wire-cli.md"
         assert new_path.read_bytes() == old_body
-        assert result.heading_rewrites == []
-
-    def test_merge_result_heading_rewrites_defaults_empty(self) -> None:
-        result = MergeResult(
-            merged_id=2,
-            merged_title="Build core",
-            folded_ids=[2, 3],
-            folded_titles=["Build core", "Add feature"],
-            detail_results=[],
-        )
-
-        assert result.heading_rewrites == []
-        assert result.ref_scan_hits == []
 
     def _detail_member_files(self, tmp_path: Path, plan_path: Path) -> Path:
         ddir = tmp_path / "plan-details" / "merge"
@@ -18684,19 +18645,6 @@ class TestSplitHeadingAndRefScan:
             "# Step 4 — Wire"
         )
 
-    def test_heading_rewrites_contains_the_renamed_downstream_file(
-        self, tmp_path: Path
-    ) -> None:
-        plan_path, _target, _target_before, _downstream_before = (
-            self._build_fixture(tmp_path)
-        )
-
-        result = self._split(plan_path, tmp_path)
-
-        assert result.heading_rewrites == [
-            tmp_path / "plan-details" / "split" / "04-wire.md"
-        ]
-
     def test_ref_to_downstream_step_in_target_detail_body_appears_in_ref_scan_hits(
         self, tmp_path: Path
     ) -> None:
@@ -18783,19 +18731,6 @@ class TestMergeHeadingAndRefScan:
         assert renamed.read_text(encoding="utf-8").splitlines()[0] == (
             "# Step 3 — Post"
         )
-
-    def test_heading_rewrites_contains_the_renamed_downstream_file(
-        self, tmp_path: Path
-    ) -> None:
-        plan_path, _post_before, _setup, _setup_before = self._build_fixture(
-            tmp_path
-        )
-
-        result = self._merge(plan_path, tmp_path)
-
-        assert result.heading_rewrites == [
-            tmp_path / "plan-details" / "merge" / "03-post.md"
-        ]
 
     def test_folded_step_ref_in_plan_body_appears_as_carved_id_hit(
         self, tmp_path: Path

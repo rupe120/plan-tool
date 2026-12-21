@@ -5933,7 +5933,6 @@ def _migrate_downstream_details_after_split(
     target_id: int,
     shift: int,
     journal: "Optional[list[_DetailMigration]]" = None,
-    heading_rewrites: Optional[list[Path]] = None,
 ) -> "list[_DetailMigration]":
     """Rename downstream detail files to their post-split ids and repoint
     ``step.detail``, mutating ``new_steps`` in place.
@@ -5967,8 +5966,6 @@ def _migrate_downstream_details_after_split(
     )
     if journal is None:
         journal = []
-    if heading_rewrites is None:
-        heading_rewrites = []
     for step in downstream:
         rename = _detail_rename(step, repo_root)
         if rename is None:
@@ -6000,11 +5997,9 @@ def _migrate_downstream_details_after_split(
             old_id_match = _DETAIL_ID_PREFIX_RE.match(Path(previous_detail).name)
             if old_id_match is not None:
                 old_id = int(old_id_match.group(1))
-                if old_id != step.id and rewrite_detail_h1(
-                    new_path, new_id=step.id
-                ):
+                if old_id != step.id:
                     # Rollback restores paths only; a structural re-run reconciles the heading.
-                    heading_rewrites.append(new_path)
+                    rewrite_detail_h1(new_path, new_id=step.id)
         step.detail = new_pointer
     return journal
 
@@ -6097,7 +6092,6 @@ def _migrate_and_write_split(
     repo_root: Path,
     target_id: int,
     shift: int,
-    heading_rewrites: Optional[list[Path]] = None,
 ) -> None:
     """Migrate details, then persist the split plan — all-or-nothing.
 
@@ -6127,7 +6121,7 @@ def _migrate_and_write_split(
     try:
         _migrate_downstream_details_after_split(
             new_steps, repo_root=repo_root, target_id=target_id, shift=shift,
-            journal=journal, heading_rewrites=heading_rewrites,
+            journal=journal,
         )
         for stale in _split_target_bodies(plan_path, plan, new_steps, target, repo_root):
             archived = _archive_orphan_file(stale)
@@ -6223,8 +6217,6 @@ class SplitResult:
     stopped_before_publication: bool = False
     # Preview only: the detail bodies a real run would move to ``archive/``.
     archived_bodies: list[Path] = field(default_factory=list)
-    # Detail files whose line-1 heading was rewritten to their new step id.
-    heading_rewrites: list[Path] = field(default_factory=list)
     # Surviving prose references to moved or carved step ids.
     ref_scan_hits: list[RefSweepHit] = field(default_factory=list)
 
@@ -6388,7 +6380,6 @@ def split_step(
             target_id, target.title, new_ids, titles, [], stopped_before_publication=True,
         )
 
-    heading_rewrites: list[Path] = []
     _migrate_and_write_split(
         plan_path,
         plan,
@@ -6396,7 +6387,6 @@ def split_step(
         repo_root=repo_root,
         target_id=target_id,
         shift=shift,
-        heading_rewrites=heading_rewrites,
     )
 
     # Best-effort step-provenance telemetry (#238 plan-mass "audit-induced
@@ -6468,7 +6458,6 @@ def split_step(
         new_ids=new_ids,
         new_titles=titles,
         detail_results=detail_results,
-        heading_rewrites=heading_rewrites,
         ref_scan_hits=ref_scan_hits,
     )
 
@@ -6564,7 +6553,6 @@ def _migrate_downstream_details_after_merge(
     repo_root: Path,
     merged_new_id: int,
     journal: "Optional[list[_DetailMigration]]" = None,
-    heading_rewrites: Optional[list[Path]] = None,
 ) -> "list[_DetailMigration]":
     """Rename downstream detail files to their post-merge ids and repoint
     ``step.detail``, mutating ``new_steps`` in place.
@@ -6590,8 +6578,6 @@ def _migrate_downstream_details_after_merge(
     """
     if journal is None:
         journal = []
-    if heading_rewrites is None:
-        heading_rewrites = []
     # Downstream = steps strictly above the survivor id. Low→high so a rename
     # never clobbers the next (lower) step's not-yet-moved file.
     downstream = sorted(
@@ -6636,11 +6622,9 @@ def _migrate_downstream_details_after_merge(
             old_id_match = _DETAIL_ID_PREFIX_RE.match(Path(previous_detail).name)
             if old_id_match is not None:
                 old_id = int(old_id_match.group(1))
-                if old_id != step.id and rewrite_detail_h1(
-                    new_path, new_id=step.id
-                ):
+                if old_id != step.id:
                     # Rollback restores paths only; a structural re-run reconciles the heading.
-                    heading_rewrites.append(new_path)
+                    rewrite_detail_h1(new_path, new_id=step.id)
         step.detail = new_pointer
     return journal
 
@@ -6699,8 +6683,6 @@ class MergeResult:
     stopped_before_publication: bool = False
     # Preview only: the existing folded-member bodies a real run would archive.
     archived_bodies: list[Path] = field(default_factory=list)
-    # Detail files whose line-1 heading was rewritten to their new step id.
-    heading_rewrites: list[Path] = field(default_factory=list)
     # Surviving prose references to moved or carved step ids.
     ref_scan_hits: list[RefSweepHit] = field(default_factory=list)
 
@@ -7004,7 +6986,6 @@ def merge_steps(
     survivor = next(step for step in new_steps if step.id == merged_new_id)
     retired: list[tuple[Path, Path]] = []
     migrations: "list[_DetailMigration]" = []
-    heading_rewrites: list[Path] = []
     try:
         for body in _split_target_bodies(plan_path, plan, new_steps, survivor, repo_root):
             archived = _archive_orphan_file(body)
@@ -7021,7 +7002,7 @@ def merge_steps(
         # inside ``write_plan`` itself, after its atomic replace, is not undone.
         _migrate_downstream_details_after_merge(
             new_steps, repo_root=repo_root, merged_new_id=merged_new_id,
-            journal=migrations, heading_rewrites=heading_rewrites,
+            journal=migrations,
         )
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
     except BaseException:  # Ctrl-C between the renames and the write must roll back too
@@ -7097,7 +7078,6 @@ def merge_steps(
         folded_ids=folded_ids,
         folded_titles=folded_titles,
         detail_results=detail_results,
-        heading_rewrites=heading_rewrites,
         ref_scan_hits=ref_scan_hits,
     )
 

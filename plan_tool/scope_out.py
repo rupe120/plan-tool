@@ -461,7 +461,6 @@ class NarrowResult:
     new_plan_status: PlanStatus
     archived: list[Path]
     migrated: list[Path]
-    heading_rewrites: list[Path] = field(default_factory=list)
     ref_scan_hits: list[RefSweepHit] = field(default_factory=list)
 
 
@@ -1098,7 +1097,6 @@ def apply_narrow(
     journal: list[tuple] = []  # (inverse-op-tag, *paths) replayed LIFO
     archived: list[Path] = []
     migrated: list[Path] = []
-    heading_rewrites: list[Path] = []
     receipts: dict[Path, tuple[bytes, bytes, int]] = {}
     plan_destination: Path | None = None
 
@@ -1151,11 +1149,9 @@ def apply_narrow(
             if src_id_match is not None and dst_id_match is not None:
                 old_id = int(src_id_match.group(1))
                 new_id = int(dst_id_match.group(1))
-                if old_id != new_id and rewrite_detail_h1(
-                    dst, new_id=new_id
-                ):
+                if old_id != new_id:
                     # Rollback restores paths only; a structural re-run reconciles the heading.
-                    heading_rewrites.append(dst)
+                    rewrite_detail_h1(dst, new_id=new_id)
 
         for path in archive_after:
             dest = _archive_file_strict(path)
@@ -1209,7 +1205,6 @@ def apply_narrow(
         new_plan_status=preview.new_plan_status,
         archived=archived,
         migrated=migrated,
-        heading_rewrites=heading_rewrites,
         ref_scan_hits=ref_scan_hits,
     )
 

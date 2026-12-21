@@ -1429,7 +1429,6 @@ def test_narrow_heading_rewritten_to_new_id(tmp_path):
     _preview, result = _apply(tmp_path, path, plan, 2)
 
     new_path = tmp_path / _detail("02-third.md")
-    assert result.heading_rewrites == [new_path]
     assert new_path.read_bytes() == (
         b"# Step 2" + old_body.encode("utf-8")[len(b"# Step 3") :]
     )
@@ -1458,21 +1457,6 @@ def test_narrow_heading_no_rewrite_when_heading_absent(tmp_path):
     new_path = tmp_path / _detail("02-third.md")
     assert new_path.read_bytes() == old_body
     assert result.migrated == [new_path]
-    assert result.heading_rewrites == []
-
-
-def test_narrow_result_heading_rewrites_defaults_empty():
-    result = NarrowResult(
-        carved_ids=[2],
-        renumber=[],
-        new_current_id=None,
-        new_plan_status=PlanStatus.PLANNING,
-        archived=[],
-        migrated=[],
-    )
-
-    assert result.heading_rewrites == []
-    assert result.ref_scan_hits == []
 
 
 def test_apply_migrates_downstream_canonical_detail_without_pointer(tmp_path):
@@ -3704,20 +3688,6 @@ class TestScopeOutHeadingAndRefScan:
         assert renamed.read_text(encoding="utf-8").splitlines()[0] == (
             "# Step 2 — After"
         )
-
-    def test_narrow_heading_rewrites_contains_renamed_file(
-        self, tmp_path: Path
-    ) -> None:
-        plan_path, _after_before, _first, _first_before = self._build_fixture(
-            tmp_path
-        )
-
-        result = self._apply(plan_path, tmp_path)
-
-        assert result.narrow is not None
-        assert result.narrow.heading_rewrites == [
-            tmp_path / _detail("02-after.md")
-        ]
 
     def test_carved_id_ref_in_detail_body_appears_in_ref_scan_hits(
         self, tmp_path: Path

@@ -20,16 +20,18 @@ from pathlib import Path
 from plan_tool.fileio import atomic_write_bytes
 from plan_tool.style import warn
 
-_STEP_REF_RE = re.compile(r"(?i)\bstep(s?)\s+(\d+)\b")
+# Hard wrapping can put the first number on the next line. Lists and ranges stay
+# on that number's line, so a following list item is not joined to them.
+_STEP_REF_RE = re.compile(r"(?i)\bstep(s?)(?:[ \t]+|[ \t]*\n[ \t>]*)(\d+)\b")
 # A spaced dash after a number usually starts a title or a clause
 # (``step 1 — 429 retry``). It joins a range only after the plural, and never
 # for an em dash.
 _DASH_RANGE_RE = re.compile(r"[-–—](\d+)\b")
-_SPACED_DASH_RANGE_RE = re.compile(r"\s*[-–]\s*(\d+)\b")
+_SPACED_DASH_RANGE_RE = re.compile(r"[ \t]*[-–][ \t]*(\d+)\b")
 # Word ranges and lists follow only the plural: ``steps 3, 5 and 7``.
-_WORD_RANGE_RE = re.compile(r"(?i)\s+(?:to|through)\s+(\d+)\b")
+_WORD_RANGE_RE = re.compile(r"(?i)[ \t]+(?:to|through)[ \t]+(\d+)\b")
 _LIST_ITEM_RE = re.compile(
-    r"(?i)(?:\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+|\s*&\s*)(\d+)\b"
+    r"(?i)(?:[ \t]*,[ \t]*(?:(?:and|or)[ \t]+)?|[ \t]+(?:and|or)[ \t]+|[ \t]*&[ \t]*)(\d+)\b"
 )
 _DETAIL_H1_RE = re.compile(r"^# Step (\d+)\b")
 _DETAIL_H1_BYTES_RE = re.compile(rb"# Step (\d+)\b")
@@ -101,19 +103,28 @@ def rewrite_detail_h1(path: Path, *, new_id: int) -> bool:
     return True
 
 
-def _referenced_spans(line: str, start: int) -> list[tuple[int, int]]:
-    """Return the id spans of every ``step``/``steps`` reference from ``start``."""
-    spans: list[tuple[int, int]] = []
-    for match in _STEP_REF_RE.finditer(line, start):
+def _referenced_spans(
+    window: str, start: int, *, before: int
+) -> list[tuple[int, int, bool]]:
+    """Return ``(first, last, wrapped)`` for each reference in a two-line window.
+
+    Only references whose ``step`` word begins in ``[start, before)``, the first
+    line, are returned. ``wrapped`` marks one whose number is on the second.
+    """
+    spans: list[tuple[int, int, bool]] = []
+    for match in _STEP_REF_RE.finditer(window, start):
+        if match.start() >= before:
+            break
+        wrapped = match.start(2) > before
         plural = bool(match.group(1))
         first = last = int(match.group(2))
         pos = match.end()
         while True:
-            ranged = _DASH_RANGE_RE.match(line, pos) or (
+            ranged = _DASH_RANGE_RE.match(window, pos) or (
                 plural
                 and (
-                    _SPACED_DASH_RANGE_RE.match(line, pos)
-                    or _WORD_RANGE_RE.match(line, pos)
+                    _SPACED_DASH_RANGE_RE.match(window, pos)
+                    or _WORD_RANGE_RE.match(window, pos)
                 )
             )
             # ``step 5 - 3 retries`` counts down, so it is not a range.
@@ -121,13 +132,13 @@ def _referenced_spans(line: str, start: int) -> list[tuple[int, int]]:
                 last = int(ranged.group(1))
                 pos = ranged.end()
                 continue
-            item = _LIST_ITEM_RE.match(line, pos) if plural else None
+            item = _LIST_ITEM_RE.match(window, pos) if plural else None
             if item is None:
                 break
-            spans.append((first, last))
+            spans.append((first, last, wrapped))
             first = last = int(item.group(1))
             pos = item.end()
-        spans.append((first, last))
+        spans.append((first, last, wrapped))
     return spans
 
 
@@ -140,7 +151,8 @@ def _scan_text(
     """Scan in-memory text with the same rule as :func:`scan_step_refs`."""
     hits: list[RefSweepHit] = []
     seen: set[tuple[int, int]] = set()
-    for line_no, line in enumerate(text.splitlines(), start=1):
+    lines = text.splitlines()
+    for line_no, (line, following) in enumerate(zip(lines, [*lines[1:], ""]), start=1):
         # The rename rewrites a numbered file's heading number, so only the
         # title after it can hold a stale reference.
         heading = (
@@ -148,7 +160,12 @@ def _scan_text(
             if line_no == 1 and _NUMBERED_NAME_RE.match(path.name)
             else None
         )
-        for first, last in _referenced_spans(line, heading.end() if heading else 0):
+        spans = _referenced_spans(
+            f"{line}\n{following}",
+            heading.end() if heading else 0,
+            before=len(line),
+        )
+        for first, last, wrapped in spans:
             # Walk the mapped ids, not the range, so a large bound costs nothing.
             for old_id in sorted(i for i in old_to_new if first <= i <= last):
                 if (old_id, line_no) in seen:
@@ -162,7 +179,11 @@ def _scan_text(
                         new_id=new_id,
                         path=path,
                         line_no=line_no,
-                        line=line.strip(),
+                        line=(
+                            f"{line.strip()} {following.strip()}"
+                            if wrapped
+                            else line.strip()
+                        ),
                     )
                 )
     return hits

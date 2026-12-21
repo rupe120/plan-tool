@@ -199,6 +199,42 @@ class TestScanStepRefs:
 
         assert scan_step_refs([path], old_to_new={5: 6, 9: 10, 429: 430}) == []
 
+    @pytest.mark.parametrize(
+        ("text", "line"),
+        [
+            ("wired in step\n5 of this plan", "wired in step 5 of this plan"),
+            ("  - scope-out (step\n    5) and more", "- scope-out (step 5) and more"),
+            ("> see Step  \n> 5.", "> see Step > 5."),
+            ("after steps\r\n3 and 5 land", "after steps 3 and 5 land"),
+        ],
+    )
+    def test_a_reference_wrapped_after_the_word_is_reported_once(
+        self, tmp_path: Path, text: str, line: str
+    ) -> None:
+        # Hard-wrapped prose and folded frontmatter must not hide a stale id.
+        path = tmp_path / "body.md"
+        path.write_bytes(f"{text}\n".encode())
+
+        hits = scan_step_refs([path], old_to_new={5: 4})
+
+        assert [(h.old_id, h.line_no, h.line) for h in hits] == [(5, 1, line)]
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "the next step\n\n5 files changed",  # a blank line ends the text
+            "see steps 2,\n5. Another item",  # a list stays on its line
+            "see steps 2 and\n5 more",
+        ],
+    )
+    def test_numbers_beyond_the_wrap_rule_are_not_reported(
+        self, tmp_path: Path, text: str
+    ) -> None:
+        path = tmp_path / "body.md"
+        path.write_text(f"{text}\n", encoding="utf-8")
+
+        assert scan_step_refs([path], old_to_new={5: 4}) == []
+
     @pytest.mark.parametrize("text", ["step 5 - 3 retries", "steps 5-3"])
     def test_a_dash_counting_down_still_reports_the_first_id(
         self, tmp_path: Path, text: str
