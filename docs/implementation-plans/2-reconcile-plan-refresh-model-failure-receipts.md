@@ -55,6 +55,7 @@ steps:
   depends_on_notes:
     1: Supplies `run_logger_opener` and the contract that the opener fires only when
       a `detail-reconcile` call is about to spend Claude.
+  detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md
   description: 'Wire the `--refresh` early-return branch in `plan_tool/cli/review_cmd.py:cmd_review`
     so it passes a lazy `run_logger_opener` into `refresh_plan`, opens `RunLogWriter.start`
     with `command` `reconcile-plan`, run-log slug `args.name`, resolved `plan_path`,
