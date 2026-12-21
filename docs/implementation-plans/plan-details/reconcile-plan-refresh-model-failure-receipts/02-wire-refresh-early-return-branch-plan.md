@@ -29,7 +29,7 @@ Step 1 keeps the “will we spend Claude?” decision inside `refresh_plan` and 
 - **`plan_tool/cli/review_cmd.py:_run_logged_audit`** — reference for `RunLogWriter.start` arguments, `run_end` in `finally`, and `KeyboardInterrupt` → `rc=130` / `err_msg="interrupted"` / `raise SystemExit(130)`. Refresh must mirror the **close** semantics, not the dry-run early return at the top of `_run_logged_audit`.
 - **`plan_tool/cli/review_cmd.py:_render_refresh`** — takes `RefreshOutcome` and `plan_name`; exit code is always `0` on completed refresh (findings do not flip rc). This step must not change it.
 - **`plan_tool/run_log.py:RunLogWriter.start`** — already imported in `review_cmd`; `command` must be the canonical string `reconcile-plan`, not `args.command` (alias-safe grepping, same rule as `_run_logged_audit` docstring).
-- **At HEAD before step 1** — `run_logger_opener` is absent from `refresh.py`; confirm with `rg run_logger_opener plan_tool/refresh.py`. This step assumes step 1 has landed.
+- **At HEAD before step 1** — `run_logger_opener` is absent from `plan_tool/refresh.py`; confirm with `rg run_logger_opener plan_tool/refresh.py`. This step assumes step 1 has landed.
 
 ## Files (creates vs edits)
 
@@ -56,7 +56,7 @@ Step 1 keeps the “will we spend Claude?” decision inside `refresh_plan` and 
 - **`KeyboardInterrupt`** — On interrupt during `refresh_plan` or `_render_refresh`, set `rc = 130`, `err_msg = "interrupted"`, re-raise `SystemExit(130)` after `finally` closes the log if one was opened. Match `_run_logged_audit` so POSIX 130 is preserved.
 - **Dry-run is not a no-log shortcut for refresh** — Do **not** route `--refresh` through `_run_logged_audit` and do **not** copy its `if getattr(args, "dry_run", False): return body(None)` gate. `--refresh --dry-run` still reconciles on drift today; when step 1 invokes the opener, the CLI must still open a complete logger. `dry_run` belongs only in the `flags` dict for log metadata, not as a reason to pass `run_logger_opener=None`.
 - **No opener call means no log file** — When step 1 never calls the opener (no-drift fast path, footprint-only restamp, zero-spend reconcile tail), `run_logger` stays `None` and `finally` must not call `run_end`. Do not eagerly open a log at the start of the refresh branch.
-- **User-visible behavior frozen** — stdout/stderr text, saved findings, grounding re-stamp, walk pointer, and exit codes come only from `refresh_plan` + `_render_refresh`; opening/closing the log must not add prints or change rc.
+- **User-visible behavior frozen** — stdout/stderr text, saved findings, grounding re-stamp, walk pointer, and exit codes come only from `refresh_plan` + `_render_refresh`; opening/closing the log must not add prints or change rc. An invoker raise still propagates after the receipt; do not catch it into a zero exit.
 
 ### Recommended approach (adapt as needed)
 

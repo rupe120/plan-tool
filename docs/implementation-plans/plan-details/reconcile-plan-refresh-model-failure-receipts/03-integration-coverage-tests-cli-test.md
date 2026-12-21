@@ -4,7 +4,7 @@
 
 ## Summary
 
-After steps 1–2 attach a spend-gated run log to `reconcile-plan --refresh`, this step adds `TestReconcilePlanRefreshCmdRunLogReceipts` in `tests/cli/test_review_cmds.py` beside `TestReconcilePlanCmdRunLogReceipts`. The class drives real `main([...])` for `reconcile-plan <slug> --refresh` (and one `review --refresh` case) on a registered plan with code drift, stubbing the `invoker` that reaches `run_step(..., mode="detail-reconcile")` the same way verify-all tests stub `plan_tool.launcher.run_step`. It reuses the existing JSONL helpers and mirrors `tests/test_launcher.py::TestRunStepReconcileFailureReceipts` for `phase` `claude_call`, step-scoped reasons, sidecars under `.plan-tool/parse-failures/_run/<slug>/`, redaction, exit code `0`, and no-log paths. No production code and no edits to `tests/test_launcher.py`.
+After steps 1–2 attach a spend-gated run log to `reconcile-plan --refresh`, this step adds `TestReconcilePlanRefreshCmdRunLogReceipts` in `tests/cli/test_review_cmds.py` beside `TestReconcilePlanCmdRunLogReceipts`. The class drives real `main([...])` for `reconcile-plan <slug> --refresh` (and one `review --refresh` case) on a registered plan with code drift, stubbing the `invoker` that reaches `run_step(..., mode="detail-reconcile")` the same way verify-all tests stub `plan_tool.launcher.run_step`. It reuses the existing JSONL helpers and mirrors `tests/test_launcher.py::TestRunStepReconcileFailureReceipts` for `phase` `claude_call`, step-scoped reasons, sidecars under `.plan-tool/parse-failures/_run/<slug>/`, redaction, unchanged exit codes (`0` for `invoke` / `malformed-findings`, non-zero for `invoker-raised`), and no-log paths. No production code and no edits to `tests/test_launcher.py`.
 
 ## Table of Contents
 
@@ -73,7 +73,7 @@ Add `_stub_refresh_cli(registered_plan, monkeypatch, invoker, *, command="reconc
 
 ### Assertions every failure case must share
 
-- **`main` exit code** — `rc == 0` even when findings are unusable (refresh does not treat that as command failure).
+- **`main` exit code** — `rc == 0` for `invoke` and `malformed-findings`, including unusable findings (refresh does not treat those as command failure). `invoker-raised` still exits non-zero after the receipt, matching today's `--refresh` path and `TestReconcilePlanCmdRunLogReceipts::test_semantic_invoker_raised_emits_receipt_without_exception_text_in_jsonl`.
 - **Receipt cardinality** — exactly one `model_failure_receipt` per closed rejection on the spend path; filter with `_receipts` and, if needed, `phase == "claude_call"`.
 - **Phase and reason** — `phase` `claude_call`; `reason` one of `invoke`, `invoker-raised`, `malformed-findings` (not semantic-review phases `reconcile_plan` / `reconcile_plan_lessons`).
 - **Sidecar** — when `sidecar_disposition` is `written`, `sidecar_path` starts with `.plan-tool/parse-failures/_run/demo/` (slug from run logger / producer), file bytes match the stubbed reply, and hash/size fields match `tests/test_launcher.py` patterns.
@@ -119,7 +119,7 @@ Green-before-done: full new class passes under `uv run pytest tests/cli/test_rev
 ### Tests for this step
 
 - `test_refresh_invoke_nonzero_emits_one_claude_call_invoke_receipt_with_written_sidecar` — drift + `invoker` rc≠0; one receipt, `phase` `claude_call`, `reason` `invoke`, sidecar under `_run/demo/`, `rc == 0`, sentinel absent from JSONL.
-- `test_refresh_invoker_raised_emits_invoker_raised_no_response_without_jsonl_secret` — raising invoker; one receipt, `reason` `invoker-raised`, `no-response`, no sidecar files, exception text absent from JSONL.
+- `test_refresh_invoker_raised_emits_invoker_raised_no_response_without_jsonl_secret` — raising invoker; one receipt, `reason` `invoker-raised`, `no-response`, no sidecar files, exception text absent from JSONL, `rc != 0`.
 - `test_refresh_malformed_findings_exit_zero_emits_malformed_findings_receipt` — rc 0 with unusable body; `reason` `malformed-findings`, written sidecar, `rc == 0`.
 - `test_refresh_length_zero_reply_emits_no_response_without_sidecar` — parametrize `(rc, reason)` `(3, invoke)` and `(0, malformed-findings)` with empty stdout; `no-response`, no sidecar.
 - `test_refresh_usable_findings_emit_no_receipt` — parseable `## Findings` block; zero receipts, no sidecar, `rc == 0`.
@@ -136,7 +136,7 @@ Green-before-done: full new class passes under `uv run pytest tests/cli/test_rev
 
 - New class `TestReconcilePlanRefreshCmdRunLogReceipts` lives in `tests/cli/test_review_cmds.py` adjacent to `TestReconcilePlanCmdRunLogReceipts` and reuses `_reconcile_run_log_paths`, `_read_reconcile_cmd_events`, `_receipts`, and `_assert_no_rejected_text_in_jsonl`.
 - Each closed `detail-reconcile` rejection on `--refresh` produces exactly one `model_failure_receipt` with `phase` `claude_call` and the matching step-scoped `reason`; usable findings produce zero receipts.
-- `main` return value stays `0` on those paths; rejected reply text never appears in JSONL events.
+- `main` return value stays `0` for `invoke` and `malformed-findings`; `invoker-raised` still exits non-zero after the receipt; rejected reply text never appears in JSONL events.
 - Written sidecars live under `.plan-tool/parse-failures/_run/demo/`; length-zero replies use `sidecar_disposition` `no-response` with no sidecar file.
 - No-drift, footprint-only restamp, and zero-spend reconcile tail leave no `*.jsonl` under `.plan-tool/runs/demo/`.
 - `--refresh --dry-run` still emits receipts when refresh reconcile spends.

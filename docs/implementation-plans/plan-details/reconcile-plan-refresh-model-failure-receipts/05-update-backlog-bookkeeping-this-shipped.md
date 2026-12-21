@@ -25,7 +25,7 @@ The cross-command receipt entry in `BUG_BACKLOG.md` is the durable list of which
 
 ## Input
 
-- **Depends on steps 3–4** — `tests/cli/test_review_cmds.py:TestReconcilePlanRefreshCmdRunLogReceipts` must be green on the commit you document, and step 4 must have updated `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`, and `changelog.d/reconcile-plan-refresh-model-failure-receipts.md` for spend-gated `--refresh` receipts. **On disagreement, read landed files and mirror them** in the new shipped bullet; do not copy field names from this detail alone.
+- **Depends on steps 3–4** — the `--refresh` receipt cases in `tests/cli/test_review_cmds.py` must be green on the commit you document, and step 4 must have updated `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`, and `changelog.d/reconcile-plan-refresh-model-failure-receipts.md` for spend-gated `--refresh` receipts. **On disagreement, read landed files and mirror them** in the new shipped bullet; do not copy field names from this detail alone.
 - **Depends on steps 1–2** — `refresh_plan` must accept `run_logger_opener` and invoke it only when at least one drifted path maps to a plan step before the first spending `run_step(..., mode="detail-reconcile")`; `cmd_review` must open `RunLogWriter.start` with `command="reconcile-plan"` in `finally` when the opener runs. Direct `refresh_plan` calls with no logger stay receipt-less by design (plan out of scope).
 - **Receipt contract** — Reuse the **Reconcile slice shipped 2026-12-03** vocabulary: step-scoped reconcile via `run_step` modes `detail-reconcile` / `run-reconcile`, `phase` `claude_call`, reasons `invoke`, `invoker-raised`, `malformed-findings`, sidecars under `.plan-tool/parse-failures/_run/<slug>/`. `--refresh` does **not** use the **Reconcile-plan slice shipped 2026-12-19** semantic-audit phases (`reconcile_plan` / `reconcile_plan_lessons`); that path still short-circuits before `review_plan_full`.
 - **BUG entry anchor** — `### Model-backed commands do not share one complete terminal failure receipt` in `BUG_BACKLOG.md` (the block whose **Remaining slices** today lists `reconcile-plan --refresh` first).
@@ -57,7 +57,7 @@ The cross-command receipt entry in `BUG_BACKLOG.md` is the durable list of which
 
 - Place after **Verify-all `--rollup --deep` bullet slice shipped 2026-12-19** (or the last verify-all shipped line at HEAD) and before **Remaining slices**.
 - **Bold label (one way):** `**Reconcile-plan --refresh slice shipped <YYYY-MM-DD>:**` — match sibling bullets such as **Annotate slice shipped 2026-12-18**.
-- **Content must match landed behavior** (from steps 2–4 and `TestReconcilePlanRefreshCmdRunLogReceipts`):
+- **Content must match landed behavior** (from steps 2–4 and the `--refresh` receipt tests in `tests/cli/test_review_cmds.py`):
   - **Surface:** `plan-tool reconcile-plan <slug> --refresh` and `reconcile` / `review` aliases via `plan_tool/cli/review_cmd.py:cmd_review` → `plan_tool/refresh.py:refresh_plan` (spend-gated `run_logger_opener`) → `plan_tool/auto_reconcile.py:run_auto_reconcile_on_drift` → `run_step(..., mode="detail-reconcile", run_logger=...)`.
   - **Receipt producer:** same step-scoped path as **Reconcile slice shipped 2026-12-03** (`_record_reconcile_failure_receipt` / `_record_step_failure_receipt` when a complete logger is present).
   - **Phase:** `claude_call`.

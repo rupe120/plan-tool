@@ -90,9 +90,11 @@ steps:
     with drift, stubbing the shell invoker used by `run_step` mode `detail-reconcile`.
     Assert each closed rejection emits exactly one `model_failure_receipt` with `phase`
     `claude_call` and the matching step-scoped reason (`invoke`, `invoker-raised`,
-    `malformed-findings`), usable findings emit no receipt, command exit code stays
-    `0`, rejected reply text never appears in JSONL, and sidecars live under `.plan-tool/parse-failures/_run/<slug>/`
-    when disposition is `written`. A length-zero retained reply keeps that same reason
+    `malformed-findings`), usable findings emit no receipt, `invoke` and
+    `malformed-findings` keep today's exit `0`, `invoker-raised` still fails the
+    command after the receipt, rejected reply text never appears in JSONL, and
+    sidecars live under `.plan-tool/parse-failures/_run/<slug>/` when disposition
+    is `written`. A length-zero retained reply keeps that same reason
     and records `sidecar_disposition` `no-response` with no sidecar file. Cover no-drift,
     footprint-only restamp, and a zero-spend reconcile tail producing no JSONL under
     `.plan-tool/runs/`, `--refresh --dry-run` still emitting receipts when reconcile
