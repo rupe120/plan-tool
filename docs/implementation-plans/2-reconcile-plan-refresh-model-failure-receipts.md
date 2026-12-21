@@ -26,16 +26,18 @@ steps:
   change_type: feature
   status: current
   description: Add an optional keyword-only `run_logger_opener` callable to `plan_tool/refresh.py:refresh_plan`
-    that opens a run logger only immediately before `run_auto_reconcile_on_drift`
-    runs. If `run_logger` is already set, use it and never call the opener. If neither
-    is provided, keep today's silent behavior for direct callers. Do not call the
-    opener on the fast no-drift return or on the footprint-only `write_grounding`
-    restamp branch that skips reconcile — those paths must stay free of opener side
-    effects. Cache the opened logger for the rest of the call. Extend `tests/test_refresh.py`
-    with cases that monkeypatch `run_auto_reconcile_on_drift` to assert the resolved
-    logger is forwarded on content-drift and no-baseline paths, that no-baseline with
-    still-declared deletes opens the logger, that no-drift and footprint-only restamp
-    never call the opener, that a direct call without opener or logger passes `run_logger=None`,
+    that opens a run logger only when a `detail-reconcile` call is about to spend
+    Claude. Entering the auto-reconcile tail is not enough: `run_auto_reconcile_on_drift`
+    returns without `run_step` when no drifted file maps to a plan step. If `run_logger`
+    is already set, use it and never call the opener. If neither is provided, keep
+    today's silent behavior for direct callers. Do not call the opener on the fast
+    no-drift return, on the footprint-only `write_grounding` restamp branch that
+    skips reconcile, or on a reconcile tail that spends no Claude — those paths
+    must stay free of opener side effects. Cache the opened logger for the rest of
+    the call. Extend `tests/test_refresh.py` with cases that assert the resolved
+    logger is forwarded on content-drift and no-baseline paths that spend, that
+    no-drift, footprint-only restamp, and a zero-spend reconcile tail never call
+    the opener, that a direct call without opener or logger passes `run_logger=None`,
     and that when both `run_logger` and opener are supplied the explicit logger wins.
     Preserve `write_grounding`, `save_review` via auto-reconcile, and telemetry `record_drift_gate`
     behavior unchanged on every branch.
@@ -50,8 +52,8 @@ steps:
   depends_on:
   - 1
   depends_on_notes:
-    1: Supplies `run_logger_opener` and the spend-only invocation contract `cmd_review`
-      must call.
+    1: Supplies `run_logger_opener` and the contract that the opener fires only when
+      a `detail-reconcile` call is about to spend Claude.
   description: 'Wire the `--refresh` early-return branch in `plan_tool/cli/review_cmd.py:cmd_review`
     so it passes a lazy `run_logger_opener` into `refresh_plan`, opens `RunLogWriter.start`
     with `command` `reconcile-plan`, run-log slug `args.name`, resolved `plan_path`,
@@ -87,7 +89,9 @@ steps:
     `claude_call` and the matching step-scoped reason (`invoke`, `invoker-raised`,
     `malformed-findings`), usable findings emit no receipt, command exit code stays
     `0`, rejected reply text never appears in JSONL, and sidecars live under `.plan-tool/parse-failures/_run/<slug>/`
-    when disposition is `written`. Cover no-drift and footprint-only restamp producing
+    when disposition is `written`. A length-zero retained reply keeps that same
+    reason and records `sidecar_disposition` `no-response` with no sidecar file.
+    Cover no-drift, footprint-only restamp, and a zero-spend reconcile tail producing
     no JSONL under `.plan-tool/runs/`, `--refresh --dry-run` still emitting receipts
     when reconcile spends, a missing or incomplete logger producing neither sidecar
     nor receipt, receipt `OSError` leaving printed outcome and exit code unchanged,
@@ -114,8 +118,8 @@ steps:
     `reconcile-plan --refresh` as a silent path. In `DATA_CONTRACT.md`, revise the
     step-scoped reconcile bullet and the `reconcile-plan` audit bullet to state that
     `--refresh` writes `detail-reconcile` receipts into a `reconcile-plan` run log
-    only when a complete logger was opened on a spend path, while no-drift and footprint-only
-    restamp still open no log. In `docs/OPERATIONS.md` and `RUNBOOK.md`, replace the
+    only when a complete logger was opened on a spend path, while no-drift, footprint-only
+    restamp, and a zero-spend reconcile tail still open no log. In `docs/OPERATIONS.md` and `RUNBOOK.md`, replace the
     lines that say `--refresh` opens no receipt path with the spend-gated logging
     and receipt rules (phase `claude_call`, reasons `invoke` / `invoker-raised` /
     `malformed-findings`, sidecars under `_run/<slug>/`). Add `changelog.d/reconcile-plan-refresh-model-failure-receipts.md`
@@ -160,9 +164,11 @@ is complete. The CLI never opens a log and never passes one, so those
 calls write none. The shipped audit log uses command `reconcile-plan` and
 slug `args.name`; a `--refresh` log reuses that identity.
 
-`refresh_plan` spends Claude only on missing baseline, content drift, or
-a still-declared path that vanished from disk. No-drift and a
-footprint-only restamp spend none. `create` and `detail` already pass
+`refresh_plan` spends Claude only when auto-reconcile actually calls
+`run_step`: missing baseline, content drift, or a still-declared path
+that vanished from disk, and only when at least one drifted file maps to
+a plan step. No-drift, a footprint-only restamp, and a reconcile tail
+with no mapped step spend none. `create` and `detail` already pass
 their run loggers into the same auto-reconcile seam; those receipts are
 already shipped. Completeness-audit drift auto-reconcile still passes no
 logger and is a later slice.
@@ -191,10 +197,13 @@ rejected response. The receipt is delivered, not verified. Classify on
 returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
 
 - **Open a log only when `--refresh` spends Claude; pass that logger
-  through.** No-drift and footprint-only restamp stay unlogged, matching
-  today's no-spend / no-log contract and BACKLOG #176. The CLI does not
+  through.** No-drift, footprint-only restamp, and a reconcile tail that
+  maps no drifted file to a plan step stay unlogged, matching today's
+  no-spend / no-log contract and BACKLOG #176. The CLI does not
   re-implement the drift gate. `refresh_plan` already knows when it will
-  call auto-reconcile. Direct `refresh_plan` calls that receive no logger
+  call auto-reconcile; the opener still waits until a `detail-reconcile`
+  call is about to spend, because auto-reconcile can return without
+  `run_step`. Direct `refresh_plan` calls that receive no logger
   stay silent. Completeness-audit drift auto-reconcile stays out of
   scope even though it uses the same seam.
 - **Reuse the shipped step-scoped producer unchanged.** Emission stays in
@@ -236,7 +245,8 @@ returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
 - Do not start treating an unusable exit-0 findings reply as a command
   failure.
 - Do not start making `--refresh --dry-run` skip the reconcile.
-- Do not open a log on the no-drift or footprint-only restamp paths.
+- Do not open a log on the no-drift path, the footprint-only restamp
+  path, or a reconcile tail that spends no Claude.
 - Do not re-implement the drift gate in the CLI.
 
 ## Audit guardrails
@@ -247,8 +257,8 @@ returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
 - Do not ask for a gate, finding or exit-code change keyed on a receipt.
   The receipt is delivered, not verified.
 - Do not treat a usable findings reply, a no-drift refresh, a
-  footprint-only restamp, or a direct `refresh_plan` call with no logger
-  as a missing receipt.
+  footprint-only restamp, a reconcile tail that spends no Claude, or a
+  direct `refresh_plan` call with no logger as a missing receipt.
 - Do not reopen the shipped step-scoped receipt contract except to
   attach the `--refresh` logger that contract already requires.
 - Do not ask this slice to finish BACKLOG #176's other unlogged verbs.
@@ -259,10 +269,11 @@ The `--refresh` branch lives in `plan_tool/cli/review_cmd.py:cmd_review`.
 `refresh_plan` already forwards `run_logger`. Auto-reconcile already
 passes it to `run_step`. Emission stays in `plan_tool/launcher.py`. The
 sidecar write stays in `plan_tool/model_response_sidecar.py` and the
-event in `plan_tool/run_log.py`. Tests go in `tests/test_refresh.py`,
-`tests/test_launcher.py` and `tests/cli/test_review_cmds.py`. Docs go in
-`DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`, `BUG_BACKLOG.md`,
-`BACKLOG.md` and `changelog.d/`.
+event in `plan_tool/run_log.py`. Tests go in `tests/test_refresh.py` and
+`tests/cli/test_review_cmds.py`. `tests/test_launcher.py` remains the
+existing producer-contract proof and is not a change target for this
+slice. Docs go in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `RUNBOOK.md`,
+`BUG_BACKLOG.md`, `BACKLOG.md` and `changelog.d/`.
 
 ## References
 
@@ -322,8 +333,9 @@ See the `steps:` block in the frontmatter.
 
 - **The CLI duplicates the drift gate to decide when to log.** The
   delayed-opener allowance keeps that decision inside `refresh_plan`.
-- **A no-drift refresh starts writing a run log.** The no-spend / no-log
-  fence keeps the hot path unlogged.
+- **A no-drift refresh, or a reconcile tail that maps no step, starts
+  writing a run log.** The no-spend / no-log fence keeps those paths
+  unlogged.
 - **`--refresh --dry-run` is wrapped in `_run_logged_audit` and loses
   its logger while still spending.** The dry-run preservation rule
   guards this.
@@ -342,11 +354,11 @@ Deterministic tests with a stubbed invoker prove the Outcome on the
 logged `--refresh` path, including one alias: each closed rejection
 emits one receipt with the matching reason, phase and sidecar
 disposition; a usable findings reply, a no-drift refresh, a
-footprint-only restamp, and a missing or incomplete logger emit no
-receipt; retained replies, redaction, and unchanged printed outcome /
-exit code hold, including when a diagnostic write fails. Existing
-refresh tests stay green except those that currently require
-`refresh_plan` to be called with no logger.
+footprint-only restamp, a zero-spend reconcile tail, and a missing or
+incomplete logger emit no receipt; retained replies, redaction, and
+unchanged printed outcome / exit code hold, including when a diagnostic
+write fails. Existing refresh tests stay green except those that
+currently require `refresh_plan` to be called with no logger.
 
 Bare-plan audit retains this producer reuse, the closed reason set, the
 logger pass-through, the spend-only log rule and the dry-run
@@ -367,13 +379,14 @@ entries.
   sidecar namespace.
 - Printed outcome, saved findings, grounding re-stamp, walk pointers
   and exit code do not change, including when a diagnostic write fails.
-- Length-zero rejected final reply records `no-response` and writes no
-  sidecar file; a whitespace-only retained reply is kept.
+- A length-zero rejected final reply keeps its step-scoped `reason` and
+  records `sidecar_disposition` `no-response` with no sidecar file; a
+  whitespace-only retained reply is kept.
 - A missing logger, or a logger missing `repo_root`, `slug`, or
   `run_id`, writes neither sidecar nor receipt.
 - The run-log JSONL holds no rejected reply text.
-- A no-drift or footprint-only `--refresh` opens no run log and writes
-  no receipt.
+- A no-drift `--refresh`, a footprint-only restamp, or a reconcile tail
+  that spends no Claude opens no run log and writes no receipt.
 - `--refresh --dry-run` still reconciles on drift and still receipts a
   captured rejection.
 - `DATA_CONTRACT.md`, `docs/OPERATIONS.md` and `RUNBOOK.md` list
