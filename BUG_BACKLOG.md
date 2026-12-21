@@ -1969,18 +1969,3 @@ not include them.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** `roadmap-versioned-from-birth` code review 2, 2026-10-06; moved
   from BACKLOG #452, 2026-11-14.
-
-### A failed `run` gate's `status_note` drops the end of the gate output
-
-- **Files:** `plan_tool/launcher.py` (`tg_tail[:400]` and `g_tail[:400]` in the
-  test-gate and step-gate failure notes), `tests/test_launcher.py`.
-- **Symptom:** found by code review of PR #437, confirmed in the code.
-  `_run_test_gate` returns the last 500 characters of output (or a
-  `timeout after Ns: ` prefix plus the last 400), and the caller then keeps
-  `tail[:400]`. The slice keeps the start of the tail and cuts its end, which
-  holds the last line a reader needs to see where the gate failed or hung.
-- **Fix:** keep the end of the tail (`tail[-400:]`), or cap the output inside
-  `_run_test_gate` so no second cut is needed. Pin both sites with one
-  parametrized test.
-- **Approach:** direct edit.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner

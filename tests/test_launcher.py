@@ -4365,6 +4365,70 @@ class TestRunStepMitigations:
         # advance a hand-fixed step, `--accept` can.
         assert "plan-tool run plan --step 1 --accept" in err
 
+    @pytest.mark.parametrize("kind", ["test_command", "step_gate"])
+    def test_failed_gate_status_note_keeps_the_end_of_the_tail(
+        self, tmp_path: Path, kind: str
+    ) -> None:
+        marker = "ENDMARK-STATUS-NOTE"
+        script = tmp_path / "fail_gate.py"
+        script.write_text(
+            f"print('A' * 450 + {marker!r})\nraise SystemExit(5)\n",
+            encoding="utf-8",
+        )
+        cmd = f"python3 {shlex.quote(str(script))}"
+        if kind == "test_command":
+            body = _TEST_GATE_PLAN.replace(
+                "test_command: __TEST_COMMAND__",
+                f"test_command: {shlex.quote(cmd)}",
+            )
+        else:
+            body = _gate_plan_body([cmd])
+        p = self._write_plan(tmp_path, body)
+
+        result = run_step(p, repo_root=tmp_path, invoker=self._ok_fake(tmp_path))
+        assert result.done is False
+        note = parse_plan(p).step_by_id(1).status_note
+        assert note is not None
+        assert marker in note
+        tail = note.split("Tail: ", 1)[1]
+        assert tail.endswith(marker)
+        assert len(tail) <= 400
+
+    def test_timed_out_gate_status_note_keeps_the_end_and_records_rc_124(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        marker = "ENDMARK-TIMEOUT-NOTE"
+        script = tmp_path / "hang_gate.py"
+        script.write_text(
+            "import time\n"
+            f"print('B' * 450 + {marker!r}, flush=True)\n"
+            "time.sleep(5)\n",
+            encoding="utf-8",
+        )
+        cmd = f"python3 {shlex.quote(str(script))}"
+        body = _TEST_GATE_PLAN.replace(
+            "test_command: __TEST_COMMAND__",
+            f"test_command: {shlex.quote(cmd)}",
+        )
+        p = self._write_plan(tmp_path, body)
+        real = _launcher._run_test_gate
+
+        def short_timeout(command, repo_root, timeout_s=600):
+            return real(command, repo_root, timeout_s=1)
+
+        monkeypatch.setattr(_launcher, "_run_test_gate", short_timeout)
+        result = run_step(p, repo_root=tmp_path, invoker=self._ok_fake(tmp_path))
+        assert result.exit_code == 124
+        note = parse_plan(p).step_by_id(1).status_note
+        assert note is not None
+        assert "rc=124" in note
+        tail = note.split("Tail: ", 1)[1]
+        assert tail.endswith(marker)
+        assert len(tail) <= 400
+        # The helper prefixes `timeout after Ns: `; the 400-char note keeps
+        # the hang output's end, and rc=124 carries the timeout.
+        assert not tail.startswith("timeout after")
+
     def test_test_gate_pass_advances_normally(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
