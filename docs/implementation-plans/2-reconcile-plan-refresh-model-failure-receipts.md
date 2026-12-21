@@ -83,7 +83,7 @@ steps:
     2: CLI must open the run log and pass the opener before these cases can observe
       receipts.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/03-integration-coverage-tests-cli-test.md
-  status: current
+  status: done
   description: Add integration coverage in `tests/cli/test_review_cmds.py` (new class
     beside `TestReconcilePlanCmdRunLogReceipts`, reusing `_reconcile_run_log_paths`,
     `_read_reconcile_cmd_events`, `_receipts`, `_assert_no_rejected_text_in_jsonl`,
@@ -121,6 +121,7 @@ steps:
     2: Docs must describe the spend-gated opener and CLI logging behavior that step
       2 ships.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/04-update-producer-documentation-so.md
+  status: current
   description: Update producer documentation so operators and audits no longer treat
     `reconcile-plan --refresh` as a silent path. In `DATA_CONTRACT.md`, revise the
     step-scoped reconcile bullet and the `reconcile-plan` audit bullet to state that
