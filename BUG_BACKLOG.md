@@ -214,8 +214,9 @@ Durable re-open conditions for retired items are recorded in
   spends no `run_step` (including empty step buckets after drift); run log opens
   only when the opener runs (at least one drifted path maps to a step); diagnostic
   receipt write failure does not change command outcome, printed refresh outcome,
-  saved findings, grounding restamp, or exit code. (Run-log open and `run_end`
-  failures on `--refresh` are unguarded and can fail the command.)
+  saved findings, grounding restamp, or exit code. A `run_end` append failure also
+  leaves the outcome unchanged (the writer guards it); a failed run-log open
+  still stops the refresh before it spends, by design.
 - **Standalone reconcile-plan-walk follow-on detail-reconcile slice shipped 2026-12-21:** logged
   standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` / `review-walk` via
   `plan_tool/cli/review_cmd.py:cmd_review_walk` (TTY, non-empty recommendations,
