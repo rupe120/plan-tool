@@ -72,6 +72,7 @@ steps:
   depends_on_notes:
     2: Both the iterate and audit-only logger paths must exist before integration
       cases can assert receipts.
+  detail: docs/implementation-plans/plan-details/nested-completeness-tail-model-failure-receipts/03-deterministic-tests-stubbed-review.md
   description: 'Add deterministic tests with a stubbed review invoker and no live
     model: default detail whose nested audit-only plan_audit reply lacks required
     headings yields phase plan_audit model_failure_receipt rows on the parent detail
