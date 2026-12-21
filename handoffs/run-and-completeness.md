@@ -895,6 +895,10 @@ Required outcome: the three gate-child kill tests pass on Linux CI when the chil
 
 Pass 1 on `62c72bf8c..e2539358d` was clean. Pass 2 on the same range was clean.
 
+### Accuracy review of later commits
+
+- `69fdc5b65` recorded this ledger. The range, suite counts, clean-pass verdicts, and tests-only changelog decision match the commits and review files.
+
 ### Closure
 
-Logic review converged on two consecutive clean passes.
+Logic review converged on two consecutive clean passes. The later ledger commit passed the accuracy check.
