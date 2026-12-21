@@ -212,8 +212,9 @@ Durable re-open conditions for retired items are recorded in
   receipt on no-drift, footprint-only grounding restamp, or a reconcile tail that
   spends no `run_step` (including empty step buckets after drift); run log opens
   only when the opener runs (at least one drifted path maps to a step); diagnostic
-  write failure does not change command outcome, printed refresh outcome, saved
-  findings, grounding restamp, or exit code.
+  receipt write failure does not change command outcome, printed refresh outcome,
+  saved findings, grounding restamp, or exit code. (Run-log open and `run_end`
+  failures on `--refresh` are unguarded and can fail the command.)
 - **Standalone reconcile-plan-walk follow-on detail-reconcile slice shipped 2026-12-21:** logged
   standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` / `review-walk` via
   `plan_tool/cli/review_cmd.py:cmd_review_walk` (TTY, non-empty recommendations,
@@ -230,9 +231,10 @@ Durable re-open conditions for retired items are recorded in
   `.plan-tool/parse-failures/_run/<run-log-slug>/`; JSONL under
   `.plan-tool/runs/<plan-slug>/` with `run_start.command` `reconcile-plan-walk`;
   no log and no receipt on validation/selection failures, empty recommendations,
-  remote skip-only, non-TTY report-only, unresolved `plan_path`, a walk that
-  never reaches the handler, saved `detail-reconcile` reuse without a fresh `run_step`,
-  usable findings, or an incomplete logger; diagnostic write failure does not
+  remote skip-only, non-TTY report-only, unresolved `plan_path`, or a walk that
+  never reaches the handler; a log but no receipt on saved `detail-reconcile`
+  reuse without a fresh `run_step`, usable findings, or an incomplete logger;
+  diagnostic write failure (receipt write, run-log open, `run_end`) does not
   change walk outcome.
 - **Completeness-audit drift auto-reconcile slice shipped 2026-12-20:** logged
   standalone `plan-tool completeness-audit <slug> --iterate` via

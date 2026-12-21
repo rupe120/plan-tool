@@ -2109,14 +2109,14 @@ Per-phase delta table:
 
 ### 4. Cross-check against the parse-failure archive
 
-A spike in `claude_call_end.duration_ms` under the `per_step_body`
+A spike in `claude_call_end.duration_ms` under the `detail-step-NN`
 phase that includes more than one `claude_call_start` (attempt index
 ≥ 2) means the parse-retry loop fired. The `parse_failure` event
 carries a relative path under `.plan-tool/parse-failures/`:
 
 ```bash
 plan-tool runs show my-plan/<run_id> | grep parse_failure
-# parse_failure phase=per_step_body attempt=1 failure_path=.plan-tool/parse-failures/my-plan/04-attempt1-2026-05-14T12-34-56.txt
+# parse_failure phase=detail-step-04 attempt=1 failure_path=.plan-tool/parse-failures/my-plan/04-attempt1-2026-05-14T12-34-56.txt
 
 cat .plan-tool/parse-failures/my-plan/04-attempt1-2026-05-14T12-34-56.txt
 ```
@@ -2505,8 +2505,9 @@ Two outcomes:
   log**, and rewritten nothing.
 - **Drift** — a watched file changed. The command runs a reconcile
   **scoped to exactly the changed file(s)**, saves the findings for
-  `reconcile-plan-walk`, and re-stamps the grounding baseline. Apply the
-  saved findings with `plan-tool reconcile-plan-walk <name>`. When reconcile
+  `reconcile-plan-walk`, and re-stamps the grounding baseline only when the
+  reconcile leaves no findings (otherwise the gate stays dirty until a walk
+  applies them). Apply the saved findings with `plan-tool reconcile-plan-walk <name>`. When reconcile
   spends on `detail-reconcile`, a run log may appear under
   `.plan-tool/runs/<slug>/`; grep it for `model_failure_receipt` like other
   logged reconcile commands if a call fails or returns unusable findings.

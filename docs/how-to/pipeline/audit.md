@@ -1048,8 +1048,8 @@ not rebuild the audit policy or promote a saved finding into current evidence.
    from the review (best-effort).
 
 `plan-tool reconcile-plan-walk <name>` replays a saved ordinary-final review
-later (`cmd_review_walk`) — same per-finding apply/skip loop, no new claude
-call. Its persisted-role reader boundary above describes its kind-agnostic
+later (`cmd_review_walk`) — same per-finding apply/skip loop, no fresh audit
+(applying a finding may still spend Claude). Its persisted-role reader boundary above describes its kind-agnostic
 default and exact `--id` selection rules.
 
 ## When to reach past `reconcile`

@@ -1114,7 +1114,7 @@ classified reason uses `reason: "unclassified_rejection"`. The sidecar lives und
 A receipt is emitted only where a run logger is attached.
 
 **`detail` emits this receipt** from the parse-retry loop with the loop's phase
-(`per_step_body`), `reason: "parse"`, and the existing
+(`detail-step-NN`), `reason: "parse"`, and the existing
 `.plan-tool/parse-failures/<plan-slug>/<NN>-attemptK-<ts>.txt` sidecar that the
 `parse_failure` pointer already names.
 
@@ -1198,16 +1198,20 @@ the walk's JSONL under `.plan-tool/runs/<plan-slug>/` can carry:
 - `detail` dispatch receipts via `_dispatch_detail` → `generate_detail(...,
   run_logger=...)`: `reason` `parse` per failed parse attempt
   (`plan_tool/detail.py`);
-- `apply_finding_dispatch` phase events from the `apply_finding` and structural
-  bridge dispatchers (phase timing only, no model-failure receipt).
+- `apply_finding_dispatch` phase events from `_dispatch_apply_finding`
+  (`plan_tool/cli/review_actions.py`; phase timing only, no model-failure
+  receipt). The merge structural bridge also reaches `generate_detail(...,
+  run_logger=...)` (`plan_tool/detail.py`), so a re-authored detail step can add
+  `detail` `parse` receipts to the same JSONL.
 
 Sidecars follow the same `.plan-tool/parse-failures/_run/<run-log-slug>/` rules
-as other step-scoped receipts. No run log and no receipt on validation or
-selection failures, empty recommendations, remote skip-only walk, non-TTY
-report-only walk, unresolved `plan_path`, a walk whose apply/run keys never reach the handler,
-a usable findings reply, saved `detail-reconcile` reuse without a fresh
-`run_step`, or a logger missing any of `repo_root`, `slug`, or `run_id`. The
-walk does not run `review_plan_full` (no semantic-audit receipt on this
+as other step-scoped receipts. No run log on validation or selection failures,
+empty recommendations, remote skip-only walk, non-TTY report-only walk,
+unresolved `plan_path`, or a walk whose apply/run keys never reach the handler.
+A run log with no receipt on a usable findings reply, saved `detail-reconcile`
+reuse without a fresh `run_step`, or a logger missing any of `repo_root`, `slug`,
+or `run_id` (the log opened at the first apply or run key; only the receipt is
+withheld). The walk does not run `review_plan_full` (no semantic-audit receipt on this
 command). `run_end` records `outcome` `error`, `rc` `1` and
 `error` the exception type name only (never its message, which can quote model
 or file text) when the walk raises, `rc` `130` / `interrupted` on Ctrl-C, and
