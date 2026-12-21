@@ -14,18 +14,21 @@ class TestRewriteDetailH1:
         path = tmp_path / "02-build-core.md"
         path.write_text("# Step 2 — Build core\n\nBody line.\n", encoding="utf-8")
 
-        assert rewrite_detail_h1(path, old_id=2, new_id=5) is True
+        assert rewrite_detail_h1(path, new_id=5) is True
         assert path.read_text(encoding="utf-8").splitlines()[0] == (
             "# Step 5 — Build core"
         )
 
-    def test_non_matching_h1_is_a_noop_and_returns_false(self, tmp_path: Path) -> None:
-        path = tmp_path / "02-build-core.md"
-        original = b"# Step 2 \xe2\x80\x94 Build core\n\nBody line.\n"
-        path.write_bytes(original)
+    def test_heading_already_stale_before_the_rename_is_corrected(
+        self, tmp_path: Path
+    ) -> None:
+        # The scan skips a numbered file's heading, so the rewrite must own it
+        # even when an earlier renumber left it naming some other step.
+        path = tmp_path / "05-build-core.md"
+        path.write_text("# Step 3 — Build core\n", encoding="utf-8")
 
-        assert rewrite_detail_h1(path, old_id=3, new_id=5) is False
-        assert path.read_bytes() == original
+        assert rewrite_detail_h1(path, new_id=5) is True
+        assert path.read_text(encoding="utf-8") == "# Step 5 — Build core\n"
 
     def test_rewrite_preserves_all_bytes_after_the_heading_line(
         self, tmp_path: Path
@@ -41,7 +44,7 @@ class TestRewriteDetailH1:
         path = tmp_path / "02-build-core.md"
         path.write_bytes(b"# Step 2 \xe2\x80\x94 Build core\r\n" + body)
 
-        assert rewrite_detail_h1(path, old_id=2, new_id=5) is True
+        assert rewrite_detail_h1(path, new_id=5) is True
 
         first_line, separator, rest = path.read_bytes().partition(b"\n")
         assert first_line == b"# Step 5 \xe2\x80\x94 Build core\r"
@@ -53,7 +56,7 @@ class TestRewriteDetailH1:
         original = b"## Step 3 \xe2\x80\x94 Foo\n\nBody line.\n"
         path.write_bytes(original)
 
-        assert rewrite_detail_h1(path, old_id=3, new_id=5) is False
+        assert rewrite_detail_h1(path, new_id=5) is False
         assert path.read_bytes() == original
 
     def test_already_at_new_id_is_a_noop(self, tmp_path: Path) -> None:
@@ -61,7 +64,7 @@ class TestRewriteDetailH1:
         original = b"# Step 3 \xe2\x80\x94 Foo\n\nBody line.\n"
         path.write_bytes(original)
 
-        assert rewrite_detail_h1(path, old_id=3, new_id=3) is False
+        assert rewrite_detail_h1(path, new_id=3) is False
         assert path.read_bytes() == original
 
 
@@ -72,7 +75,7 @@ class TestRewriteDetailH1:
         path.write_bytes(b"# Step 2\ncaf\xe9\n")
         path.chmod(0o640)
 
-        assert rewrite_detail_h1(path, old_id=2, new_id=5) is True
+        assert rewrite_detail_h1(path, new_id=5) is True
         assert path.read_bytes() == b"# Step 5\ncaf\xe9\n"
         assert path.stat().st_mode & 0o777 == 0o640
 
@@ -88,7 +91,7 @@ class TestRewriteDetailH1:
 
         monkeypatch.setattr("os.replace", fail)
 
-        assert rewrite_detail_h1(path, old_id=2, new_id=5) is False
+        assert rewrite_detail_h1(path, new_id=5) is False
         assert path.read_bytes() == b"# Step 2\nbody\n"
         assert list(tmp_path.iterdir()) == [path]
 

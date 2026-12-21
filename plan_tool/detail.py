@@ -6001,7 +6001,7 @@ def _migrate_downstream_details_after_split(
             if old_id_match is not None:
                 old_id = int(old_id_match.group(1))
                 if old_id != step.id and rewrite_detail_h1(
-                    new_path, old_id=old_id, new_id=step.id
+                    new_path, new_id=step.id
                 ):
                     # Rollback restores paths only; a structural re-run reconciles the heading.
                     heading_rewrites.append(new_path)
@@ -6637,7 +6637,7 @@ def _migrate_downstream_details_after_merge(
             if old_id_match is not None:
                 old_id = int(old_id_match.group(1))
                 if old_id != step.id and rewrite_detail_h1(
-                    new_path, old_id=old_id, new_id=step.id
+                    new_path, new_id=step.id
                 ):
                     # Rollback restores paths only; a structural re-run reconciles the heading.
                     heading_rewrites.append(new_path)

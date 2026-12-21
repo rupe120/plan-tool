@@ -3766,3 +3766,27 @@ class TestScopeOutHeadingAndRefScan:
         )[2]
         # The upstream detail file was not renamed and must be untouched.
         assert first.read_bytes() == first_before
+
+
+def test_scope_out_preview_scans_details_behind_a_directory_symlink(tmp_path):
+    """The preview reads a to-be-renamed file at its source, however it is spelled."""
+    plan = _mk_plan(
+        [
+            _mk_step(1, "First"),
+            _mk_step(2, "Second"),
+            _mk_step(3, "Third", detail="linked/03-third.md"),
+        ],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(tmp_path, plan)
+    (tmp_path / "real").mkdir()
+    (tmp_path / "linked").symlink_to("real")
+    (tmp_path / "real" / "03-third.md").write_text("# Step 3\n\nSee step 3.\n")
+
+    result = scope_out_step(
+        path, carved_id=2, repo_root=tmp_path, allow_scope_out=False
+    )
+
+    assert [(h.path.name, h.line_no) for h in result.body_sweep_hits] == [
+        ("03-third.md", 3)
+    ]

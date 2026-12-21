@@ -1211,6 +1211,18 @@ Durable re-open conditions for retired items are recorded in
   already-present detail reads resolved; then pin the choice in both dispatches.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 
+### The escalated split renumbers a plan whose step ids have gaps
+
+- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
+- **Files:** `plan_tool/launcher.py` (`escalate_to_split`),
+  `plan_tool/detail.py:split_step`.
+- **Symptom:** `split_step` refuses a plan whose ids are not contiguous `1..N`;
+  `escalate_to_split` does not. On ids 1, 3, 5 it renumbers by position, and its
+  stale-reference report computes new ids as if the plan were contiguous, naming
+  a step that does not exist. Only a hand-edited plan has gaps.
+- **Fix:** Apply `split_step`'s canonical-id refusal in the bridge.
+- **Approach:** direct.
+
 ### The stale-step-reference report mislabels a merge survivor, and a rollback keeps rewritten headings
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `junior`

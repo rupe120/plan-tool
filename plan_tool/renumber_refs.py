@@ -33,7 +33,7 @@ _LIST_ITEM_RE = re.compile(
 )
 _DETAIL_H1_RE = re.compile(r"^# Step (\d+)\b")
 _DETAIL_H1_BYTES_RE = re.compile(rb"# Step (\d+)\b")
-# A rename moves the number in an ``NN-`` file name and its heading together.
+# A rename sets the heading of an ``NN-`` file to its new number.
 _NUMBERED_NAME_RE = re.compile(r"\d+-")
 
 
@@ -72,18 +72,21 @@ def moved_or_carved(
     return old_to_new
 
 
-def rewrite_detail_h1(path: Path, *, old_id: int, new_id: int) -> bool:
-    """Rewrite line 1's ``# Step <old_id>`` number to ``new_id``.
+def rewrite_detail_h1(path: Path, *, new_id: int) -> bool:
+    """Set the number of a renamed file's ``# Step N`` heading to ``new_id``.
+
+    The heading names the file's own step, so a number already stale before the
+    rename is corrected too.
 
     Only the leading heading's digit span changes; every other byte is kept and
     nothing is decoded. The file is replaced atomically. Returns ``False``
-    without writing when line 1 is not a matching heading, already carries the
+    without writing when line 1 is not a step heading, already carries the
     target id, or the file cannot be read or written.
     """
     try:
         data = path.read_bytes()
         match = _DETAIL_H1_BYTES_RE.match(data)
-        if match is None or int(match.group(1)) != old_id or old_id == new_id:
+        if match is None or int(match.group(1)) == new_id:
             return False
         target = path.resolve()  # replace a symlink's target, not the link
         mode = stat.S_IMODE(target.stat().st_mode)

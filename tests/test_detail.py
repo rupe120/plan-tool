@@ -17495,7 +17495,10 @@ def test_split_stop_after_publication_keeps_renumbering_without_starting_a_body(
     saved = parse_plan(path)
     assert [step.id for step in saved.steps] == [1, 2, 3, 4, 5]
     assert saved.step_by_id(4).detail == "04-add-feature.md"
-    assert (tmp_path / "04-add-feature.md").read_text() == _GOOD_BODY
+    # Only the heading follows the rename, whatever number it held before.
+    assert (tmp_path / "04-add-feature.md").read_text() == _GOOD_BODY.replace(
+        "# Step 1 ", "# Step 4 ", 1
+    )
     assert not body.exists()
 
 

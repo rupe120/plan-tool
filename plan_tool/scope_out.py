@@ -542,14 +542,15 @@ def _narrow_surviving_detail_paths(
     Before the apply, downstream files still sit at their rename sources;
     afterward the destination pointers in ``preview.new_steps`` are live.
     """
-    rename_sources = {dst: src for src, dst in preview.detail_renames}
+    # Resolved keys: a narrowed pointer is spelled through any directory symlink.
+    rename_sources = {dst.resolve(): src for src, dst in preview.detail_renames}
     paths: list[Path] = []
     for step in preview.new_steps:
         if not step.detail:
             continue
         path = repo_root / step.detail
         if before_apply:
-            path = rename_sources.get(path, path)
+            path = rename_sources.get(path.resolve(), path)
         paths.append(path)
     return list(dict.fromkeys(paths))
 
@@ -1151,7 +1152,7 @@ def apply_narrow(
                 old_id = int(src_id_match.group(1))
                 new_id = int(dst_id_match.group(1))
                 if old_id != new_id and rewrite_detail_h1(
-                    dst, old_id=old_id, new_id=new_id
+                    dst, new_id=new_id
                 ):
                     # Rollback restores paths only; a structural re-run reconciles the heading.
                     heading_rewrites.append(dst)

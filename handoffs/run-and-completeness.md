@@ -956,8 +956,8 @@ Logic review converged on two consecutive clean passes. The later backlog and le
 | Change | PR #469: `split`, `merge` and `scope-out` rewrite detail headings and report stale step references |
 | Branch | `structural-renumber-detail-h1s` |
 | Review range | `origin/main...HEAD` |
-| Last logic change | `4cf9cc6cb` |
-| Checks | Full suite at `4cf9cc6cb`: 16,805 passed, 65 skipped |
+| Last logic change | the pass 3 fix commit |
+| Checks | Full suite after the pass 3 fixes: 16,806 passed, 65 skipped, without backend binaries |
 | Reviewers | Pass 0: `/code-review 469` at `bddaa6f2f`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
 | Disposition | In review |
 
@@ -994,3 +994,12 @@ Pass 2 (`4cf9cc6cb`), low-yield:
 2. Changelog named a nonexistent `run --allow-split`: `fixed` with this section (now `detail --split`).
 3. Wrapped lines, `steps 3/4` and `step 2 to step 5` are partly missed: `declined`, the report
    covers the written forms the changelog names, and matching free prose further would add false hits.
+
+Pass 3 (`1dcd860af`):
+
+1. A heading already stale before a rename was neither rewritten nor reported: `fixed` in the
+   pass 3 fix commit. This was the third fix around the heading skip, so the rule moved to the
+   rewrite: a renamed file's heading takes its new id whatever number it held.
+2. The escalated split reports wrong ids on a plan with gapped ids: `tracked` in `BUG_BACKLOG.md`
+   (the missing refusal predates this change).
+3. A `scope-out` preview missed details behind a directory symlink: `fixed` in the pass 3 fix commit.
