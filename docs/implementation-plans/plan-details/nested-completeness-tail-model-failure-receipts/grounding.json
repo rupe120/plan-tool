@@ -1,7 +1,7 @@
 {
   "plan_slug": "nested-completeness-tail-model-failure-receipts",
-  "grounded_at": "2026-12-21T21:24:49Z",
-  "plan_fingerprint": "12eb80ff1b6fe99db1a604fd1ca76da4f44b0083def7b10c724a1ce80b75beb7",
+  "grounded_at": "2026-12-21T21:57:34Z",
+  "plan_fingerprint": "fa534882c4e0445402b394d68eae386a680ab2d76c9aa9e875f3b591c452686a",
   "code_fingerprint": {
     "BUG_BACKLOG.md": "b9c81b3173738f5176a9df86cd67eaf4e1085cdc299e3da0846d5e851a1e5286",
     "DATA_CONTRACT.md": "1d2a67b590241084456012b559b39fdc4e932d651af09db84cade2d7f36bf33c",
@@ -13,6 +13,11 @@
     "tests/cli/test_authoring_cmds.py": "896ea8766e245f291dd2ce3f130d39dfcab09f82df1066f3810bc15a9c0f83c9",
     "tests/cli/test_completeness_cmd.py": "f81355943c6be9b5ad5139eb863adc883e26da9cafc047a198c8fa25ca9c2821"
   },
-  "step_authoring_fingerprints": {},
+  "step_authoring_fingerprints": {
+    "1": "816bf6066ccafb94f2a8f3a9abcf44ac8b344c97066cdcfe8092dbb5b306503d",
+    "2": "e86ed9e9bf7bd552a92ce0979c463c30e9d2fd80bd789dbe5ec84912d28af32c",
+    "3": "db76a0da953f97c671edee90f01ebe88557fbb3431414aec2a0f357b3f0d4d44",
+    "4": "e5cbec22b27a1ecc5fdfd5f12eba11e936ed5d52cbc69dbf9268d23737d7da67"
+  },
   "schema_version": 1
 }
