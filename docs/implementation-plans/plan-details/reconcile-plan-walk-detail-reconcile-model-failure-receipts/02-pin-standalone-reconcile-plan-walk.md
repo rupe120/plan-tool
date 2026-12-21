@@ -4,7 +4,7 @@
 
 ## Summary
 
-This step adds deterministic tests that prove step 1’s logger wiring delivers the same redacted `model_failure_receipt` contract as logged `reconcile-plan --refresh` when a TTY `reconcile-plan-walk` applies a finding that runs follow-on `detail-reconcile`. Tests live only in `tests/test_review_walk.py`, `tests/cli/test_review_cmds.py`, and optionally `tests/cli/test_review_actions.py`; production modules do not change. The main design choice is to drive the receipt matrix through `main([..., "reconcile-plan-walk", ...])` and reuse helpers from `TestReconcilePlanRefreshCmdRunLogReceipts` (`_tuple_invoker`, `_receipts`, `_assert_no_rejected_text_in_jsonl`, `_bind_run_step_invoker_stub`) instead of duplicating launcher-level cases. No-spend paths, interrupt `rc=130`, and inline `reconcile-plan` walks must stay free of `reconcile-plan-walk` JSONL.
+This step adds deterministic tests that prove step 1’s logger wiring delivers the same redacted `model_failure_receipt` contract as logged `reconcile-plan --refresh` when a TTY `reconcile-plan-walk` applies a finding that runs follow-on `detail-reconcile`. Receipt tests live in `tests/cli/test_review_cmds.py` and optionally `tests/cli/test_review_actions.py`; production modules do not change. Step 1 already lands the `tests/test_review_walk.py` lifecycle cases. The main design choice is to drive the receipt matrix through `main([..., "reconcile-plan-walk", ...])` and reuse helpers from `TestReconcilePlanRefreshCmdRunLogReceipts` (`_tuple_invoker`, `_receipts`, `_assert_no_rejected_text_in_jsonl`, `_bind_run_step_invoker_stub`) instead of duplicating launcher-level cases. Inline `reconcile-plan` walks must stay free of `reconcile-plan-walk` JSONL.
 
 ## Table of Contents
 
@@ -21,7 +21,7 @@ This step adds deterministic tests that prove step 1’s logger wiring delivers 
 
 ## Why
 
-Step 1 opens `RunLogWriter` on TTY standalone `cmd_review_walk` and forwards `run_logger` into `_build_review_action_fn`; `plan_tool/launcher.py:_record_reconcile_failure_receipt` already emits receipts when a complete logger reaches `run_step(..., mode="detail-reconcile")`. Without tests, regressions could reopen the walk with no logger, emit receipts on no-spend paths, leak raw replies into JSONL, or add a second `reconcile-plan-walk` log during an inline `reconcile-plan` walk. This step pins those fences before docs claim the slice shipped.
+Step 1 opens `RunLogWriter` on TTY standalone `cmd_review_walk`, forwards `run_logger` into `_build_review_action_fn`, and lands the walk log lifecycle tests. `plan_tool/launcher.py:_record_reconcile_failure_receipt` already emits receipts when a complete logger reaches `run_step(..., mode="detail-reconcile")`. Without this step's receipt tests, a logged walk could still leak raw replies into JSONL, emit receipts on reuse or usable findings, or add a second `reconcile-plan-walk` log during an inline `reconcile-plan` walk. This step pins those receipt fences before docs claim the slice shipped.
 
 ## Input
 
@@ -37,7 +37,7 @@ Step 1 opens `RunLogWriter` on TTY standalone `cmd_review_walk` and forwards `ru
 
 - **Existing files (edits only):**
   - **`tests/cli/test_review_cmds.py`** — New class (e.g. `TestReconcilePlanWalkCmdRunLogReceipts`) plus small helpers to read the walk-owned JSONL (`run_start.command == "reconcile-plan-walk"`). Extend module docstring to list the new class beside `TestReconcilePlanRefreshCmdRunLogReceipts`. Receipt matrix via `main(registered_plan.argv("reconcile-plan-walk", ...))`. One case that inline `reconcile-plan` walk leaves no `reconcile-plan-walk` log (only existing `reconcile-plan` command logger).
-  - **`tests/test_review_walk.py`** — Extend `TestCliReviewWalkSubcommand:test_cmd_review_walk_tty_keeps_full_policy_and_action_setup` to assert non-`None` `run_logger` on `_build_review_action_fn`. Add run-log lifecycle cases: `run_start`/`run_end` only when the action handler is built, no-spend silence, interrupt `130`, unresolved `plan_path` (no log). Reuse `_setup_walk_repo`, `_force_tty`, `_save_direct_walk_sidecar` patterns from sibling tests.
+  - **`tests/test_review_walk.py`** — Step 1 already lands the lifecycle cases listed in that step's Tests section. This step may extend that module only if a receipt-matrix case needs a walk fixture there; it does not re-author those lifecycle names.
   - **`tests/cli/test_review_actions.py`** — Only if needed: one focused case that `_build_review_action_fn(..., run_logger=writer)` forwards the same object into `run_step` for `_dispatch_detail_reconcile` (stub `plan_tool.launcher.run_step`, decline saved reuse). Prefer not duplicating `TestNestedReconcileWalk` mechanics; add the smallest seam test the CLI matrix does not already cover.
 
 ## Implementation
@@ -54,8 +54,7 @@ Step 1 opens `RunLogWriter` on TTY standalone `cmd_review_walk` and forwards `ru
 - **Incomplete logger** — Mirror `test_refresh_incomplete_logger_emits_no_sidecar_nor_receipt`: wrap the walk logger so `run_id` is missing; a rejecting follow-on call writes neither sidecar nor receipt.
 - **Observable walk unchanged** — For usable findings, reuse, and `RunLogWriter.model_failure_receipt` `OSError` (refresh pattern: `test_refresh_receipt_oserror_leaves_exit_code_unchanged`), assert exit code and captured stdout/stderr match the baseline without receipt blocking; stderr may still carry `warning: could not record model failure receipt`.
 - **JSONL redaction** — Every matrix case uses a unique sentinel substring in the stub reply and calls `_assert_no_rejected_text_in_jsonl(events, sentinel)`.
-- **Run log lifecycle** — `RunLogWriter.start` and `run_end` appear only when `_build_review_action_fn` is built (`plan_path is not None` on the TTY path with non-empty recommendations). No log when `action_fn` stays `None` (unresolved plan), and no log on early exits named in the step title.
-- **Interrupt** — Stub `walk_recommendations` to raise `KeyboardInterrupt` on the logged TTY path; expect `SystemExit(130)` and a `run_end` with `rc==130`, `error=="interrupted"`, `outcome=="error"`.
+- **Run log lifecycle** — Step 1 already pins `RunLogWriter.start` / `run_end` only when `_build_review_action_fn` is built, no log on unresolved plan or early exits, and interrupt `rc=130`. This step keeps those cases green and does not re-author them.
 - **Inline reconcile-plan** — A TTY `reconcile-plan` run that walks inline (existing `run_logger`, `command=="reconcile-plan"`) must not create any JSONL whose `run_start.command` is `reconcile-plan-walk`.
 
 ### Recommended approach
@@ -67,8 +66,7 @@ Step 1 opens `RunLogWriter` on TTY standalone `cmd_review_walk` and forwards `ru
   - Call `_bind_run_step_invoker_stub(monkeypatch, invoker)` before `main(registered_plan.argv("reconcile-plan-walk", "demo", ...))`.
   - Read events with a helper that selects the walk log, e.g. the JSONL under `.plan-tool/runs/<slug>/` whose first event is `run_start` with `command=="reconcile-plan-walk"` (if multiple logs exist in one slug dir after inline-walk tests, filter by `command`, do not assume a single file).
 - **Reuse refresh assertions verbatim** — Field-level expectations should match `TestReconcilePlanRefreshCmdRunLogReceipts` for the same invoker stubs; only the argv prefix and log `command` differ.
-- **`test_review_walk.py` stays the home for log open/close fences** — Step 1’s detail already lists several cases; step 2 owns the full set including `run_logger` on the builder stub and `plan_path is None`:
-  - Unresolved plan: manifest without a resolvable plan file but a saved review for `args.name` → TTY walk runs with `action_fn=None`, **no** `.plan-tool/runs` JSONL for `reconcile-plan-walk`.
+- **`test_review_walk.py` lifecycle fences land in step 1** — Those names (`run_logger` on the builder, log only when an action handler is built, no-spend silence, unresolved plan, interrupt `130`) are step 1 deliverables. Step 2 assumes they exist and does not re-author them.
 - **`test_review_actions.py` optional seam** — Add only `test_build_review_action_fn_forwards_run_logger_to_run_step_on_detail_reconcile` if the CLI matrix cannot observe `kwargs["run_logger"]` without a direct builder call (split-proof: import `_build_review_action_fn` from `plan_tool.cli`, construct `PlanToolContext` like existing tests).
 
 ### Gotchas
@@ -102,16 +100,18 @@ Green-before-done: every test below must pass before this step is done.
 - `test_walk_receipt_oserror_leaves_exit_code_unchanged` — block/unblock `model_failure_receipt`; stderr warning; rc unchanged.
 - `test_reconcile_plan_inline_walk_creates_no_reconcile_plan_walk_jsonl` — TTY `reconcile-plan` with walk; any JSONL has `run_start.command=="reconcile-plan"` only; no `reconcile-plan-walk` command in repo `.plan-tool/runs`.
 
-**`tests/test_review_walk.py` (`TestCliReviewWalkSubcommand` extensions)**
+**`tests/test_review_walk.py` (`TestCliReviewWalkSubcommand`)**
 
-- `test_cmd_review_walk_tty_keeps_full_policy_and_action_setup` — extend: `kwargs["run_logger"]` is not `None`.
-- `test_cmd_review_walk_tty_opens_run_log_only_when_action_handler_built` — resolved plan + recs: one `run_start`/`run_end`, `command=="reconcile-plan-walk"`.
-- `test_cmd_review_walk_unresolved_plan_tty_opens_no_run_log` — `plan_path` unresolved, TTY walk: no walk JSONL; `action_fn` not built (stub builder or forbid call).
-- `test_cmd_review_walk_non_tty_opens_no_run_log` — alongside existing report-only test; assert no `.plan-tool/runs` JSONL.
-- `test_cmd_review_walk_remote_skip_opens_no_run_log` — remote skip-only; no JSONL.
-- `test_cmd_review_walk_validation_failure_opens_no_run_log` — invalid `--id`; rc 2; no JSONL.
-- `test_cmd_review_walk_empty_recommendations_opens_no_run_log` — rc 0; no JSONL.
-- `test_cmd_review_walk_interrupt_emits_run_end_error_130` — `KeyboardInterrupt`; `SystemExit(130)`; `run_end` fields pinned.
+Step 1 lands these lifecycle names; this step keeps them green and does not re-author them:
+
+- `test_cmd_review_walk_tty_keeps_full_policy_and_action_setup`
+- `test_cmd_review_walk_tty_opens_run_log_only_when_action_handler_built`
+- `test_cmd_review_walk_unresolved_plan_tty_opens_no_run_log`
+- `test_cmd_review_walk_non_tty_opens_no_run_log`
+- `test_cmd_review_walk_remote_skip_opens_no_run_log`
+- `test_cmd_review_walk_validation_failure_opens_no_run_log`
+- `test_cmd_review_walk_empty_recommendations_opens_no_run_log`
+- `test_cmd_review_walk_interrupt_emits_run_end_error_130`
 
 **`tests/cli/test_review_actions.py` (if added)**
 
@@ -120,12 +120,13 @@ Green-before-done: every test below must pass before this step is done.
 ## Acceptance criteria
 
 - `uv run pytest tests/cli/test_review_cmds.py -k ReconcilePlanWalkCmdRunLogReceipts -q` passes (class name may differ slightly but must be discoverable by `-k reconcile_plan_walk` and receipt behavior).
-- `uv run pytest tests/test_review_walk.py::TestCliReviewWalkSubcommand -q` passes including new/extended run-log cases.
+- `uv run pytest tests/test_review_walk.py::TestCliReviewWalkSubcommand -q` passes, including the step 1 lifecycle cases this step keeps green.
 - If `test_review_actions.py` gains a case, `uv run pytest tests/cli/test_review_actions.py -q` passes.
 - Walk receipt tests fail at HEAD before step 1 and pass with step 1 wired.
 - No test file introduces runtime dependencies beyond existing dev deps.
 - `rg 'reconcile-plan-walk' tests/cli/test_review_cmds.py` shows the new receipt class driving `main(..., "reconcile-plan-walk", ...)`.
 - No production file under `plan_tool/` is modified in this step’s commit.
+- The step 1 lifecycle test names listed above already exist; this step does not add a second copy of those cases.
 
 ## References
 

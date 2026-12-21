@@ -36,11 +36,9 @@ TTY `reconcile-plan-walk` (and aliases) will open one `RunLogWriter` for the int
 
 - **Existing files (edits only):**
   - **`plan_tool/cli/review_cmd.py`** — In `cmd_review_walk`, after the TTY check and when `plan_path is not None`, open `RunLogWriter`, pass `run_logger` into `_build_review_action_fn`, wrap the walk in `try`/`finally`, track `rc` on every return from that region.
-  - **`tests/test_review_walk.py`** — Extend the TTY policy test; add cases that the log opens only on the logged path and stays closed on excluded paths.
-  - **`tests/cli/test_review_cmds.py`** — Optional small class mirroring `TestVerifyAllRunLog` for `reconcile-plan-walk` `run_start` / `run_end` JSONL (if not fully covered in `test_review_walk.py`).
-  - **`tests/cli/test_review_actions.py`** — Only if a CLI-level assertion is needed that `run_logger` is non-`None` at the builder; prefer concentrating walk log tests in `test_review_walk.py`.
+  - **`tests/test_review_walk.py`** — This step lands the walk log lifecycle cases listed under Tests. Step 2 does not re-author them.
 
-Add the test paths to the step frontmatter `files:` list before implementation if plan validation requires the list to match every edited path.
+Do not edit `tests/cli/test_review_cmds.py` or `tests/cli/test_review_actions.py` in this step; those modules belong to step 2.
 
 ## Implementation
 
@@ -91,13 +89,16 @@ Green-before-done: every test listed here must pass before the step is done.
 
 ### Tests for this step
 
+Step 1 deliverables (step 2 must not re-author these names):
+
 - **`test_cmd_review_walk_tty_keeps_full_policy_and_action_setup`** (`tests/test_review_walk.py`) — Extend to assert `_build_review_action_fn` receives a non-`None` `run_logger` (and existing policy kwargs unchanged).
-- **`test_cmd_review_walk_tty_opens_run_log_with_canonical_command`** (`tests/test_review_walk.py`) — TTY walk with resolved plan: one `run_start` with `command=="reconcile-plan-walk"`, one `run_end` with `rc==0`, log under `.plan-tool/runs/<slug>/`.
+- **`test_cmd_review_walk_tty_opens_run_log_only_when_action_handler_built`** (`tests/test_review_walk.py`) — TTY walk with resolved plan and non-empty recommendations: one `run_start` with `command=="reconcile-plan-walk"`, one `run_end` with `rc==0`, log under `.plan-tool/runs/<slug>/`.
+- **`test_cmd_review_walk_unresolved_plan_tty_opens_no_run_log`** (`tests/test_review_walk.py`) — `plan_path` unresolved, TTY walk: no walk JSONL; `action_fn` not built.
 - **`test_cmd_review_walk_non_tty_opens_no_run_log`** (`tests/test_review_walk.py`) — Reuse or add alongside `test_cmd_review_walk_non_tty_without_exact_remote_mode_remains_report_only`: no `.plan-tool/runs` JSONL after report-only exit.
 - **`test_cmd_review_walk_remote_skip_opens_no_run_log`** (`tests/test_review_walk.py`) — Remote skip-only path: no run log (align with existing remote non-TTY tests).
-- **`test_cmd_review_walk_validation_failure_opens_no_run_log`** (`tests/test_review_walk.py` or `tests/cli/test_review_cmds.py`) — e.g. invalid `--id`: exit `2`, no run log.
+- **`test_cmd_review_walk_validation_failure_opens_no_run_log`** (`tests/test_review_walk.py`) — e.g. invalid `--id`: exit `2`, no run log.
 - **`test_cmd_review_walk_empty_recommendations_opens_no_run_log`** (`tests/test_review_walk.py`) — Exit `0`, no run log.
-- **`test_cmd_review_walk_interrupt_emits_run_end_error_130`** (`tests/test_review_walk.py`) — Stub `walk_recommendations` to raise `KeyboardInterrupt`; expect `SystemExit(130)` and a `run_end` with `rc==130` and `error=="interrupted"` if a log was opened (only on the TTY + `plan_path` path).
+- **`test_cmd_review_walk_interrupt_emits_run_end_error_130`** (`tests/test_review_walk.py`) — Stub `walk_recommendations` to raise `KeyboardInterrupt`; expect `SystemExit(130)` and a `run_end` with `rc==130` and `error=="interrupted"` on the TTY + `plan_path` path.
 
 Pin intent in names (e.g. `opens_no_run_log`, `run_logger` is not `None`) so audits can tell deliberate behavior from regression.
 
