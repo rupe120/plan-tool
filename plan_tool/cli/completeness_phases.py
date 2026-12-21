@@ -1100,14 +1100,14 @@ def _run_deterministic_checks(
             # pass below is the one claude call this phase makes.
             print(
                 "plan-tool: [1/2] deterministic well-formedness checks "
-                "(sections, files, deps, lessons; no claude) + per-step "
-                "mixed-refactor purity check (claude)…",
+                "(sections, files, deps, lessons; no backend call) + per-step "
+                "mixed-refactor purity check (one backend call)…",
                 file=sys.stderr,
             )
         else:
             print(
                 "plan-tool: [1/2] deterministic well-formedness checks "
-                "(sections, files, deps, lessons; no claude)…",
+                "(sections, files, deps, lessons; no backend call)…",
                 file=sys.stderr,
             )
 
@@ -1386,9 +1386,9 @@ def _sample_conceptual_audit(
         bundle_status=bundle_status,
     )
     print(
-        f"plan-tool: [2/2] conceptual audit via claude "
+        f"plan-tool: [2/2] conceptual audit via the backend "
         f"(≤{max_passes} pass(es), stops after {dry_rounds} "
-        f"dry round(s); each pass is one claude call and can "
+        f"dry round(s); each pass is one backend call and can "
         f"take several minutes)…",
         file=sys.stderr,
     )

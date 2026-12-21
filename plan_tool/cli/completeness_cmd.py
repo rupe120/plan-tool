@@ -135,7 +135,7 @@ def _accept_reuse(ru, *, advisory_out=None, coverage_out=None, saved_out=None) -
     recs = list(ru.correctness_recs) + list(ru.conceptual_recs)
     print(
         f"plan-tool: reusing saved conceptual audit ({len(recs)} finding(s)) "
-        f"— skipping the conceptual Claude call",
+        f"— skipping the conceptual audit call",
         file=sys.stderr,
     )
     if advisory_out is not None:
@@ -1748,7 +1748,7 @@ def register(subparsers) -> dict[str, Handler]:
             f"convergence loop only once SECONDS pass with no forward "
             f"progress at all (default: {DEFAULT_ITERATION_BUDGET_SECONDS}). "
             f"Resets on every round and every apply_finding call, so one "
-            f"long claude call — even 15-20+ minutes — never trips it on "
+            f"long backend call — even 15-20+ minutes — never trips it on "
             f"its own; see --time-budget for a true total-elapsed cap. "
             f"Ignored when --no-iterate is set."
         ),
@@ -1791,8 +1791,8 @@ def register(subparsers) -> dict[str, Handler]:
             "opt back into the legacy 'warn but proceed' behavior when a "
             "watched file's content changes mid-iteration. Default: the "
             "loop checks drift BEFORE each apply (skips that apply's "
-            "claude call and halts if drift is detected; the default "
-            "auto-reconcile pass still spends one claude call per "
+            "backend call and halts if drift is detected; the default "
+            "auto-reconcile pass still spends one backend call per "
             "drifted step unless --no-auto-reconcile-on-drift) AND AFTER "
             "(keeps the apply's edits but halts subsequent applies if "
             "drift happened during the apply call). No revert, just "
@@ -1811,7 +1811,7 @@ def register(subparsers) -> dict[str, Handler]:
             "skip the auto-reconcile pass that fires when drift halts "
             "the iteration loop. Default: when drift is detected, "
             "plan-tool runs `detail-reconcile` against each step that "
-            "owns a drifted file (one claude call per step), saves the "
+            "owns a drifted file (one backend call per step), saves the "
             "findings, and prints a structured summary inline with the "
             "halt (Lesson 13: audit beats observe). Pass this flag to "
             "suppress those calls -- useful in CI runs that prefer a "
@@ -1869,7 +1869,7 @@ def register(subparsers) -> dict[str, Handler]:
             "are advisory (a concept too vague to audit, a heuristic "
             "hit, a detail-only path) and are excluded from the apply "
             "loop -- they're still reported in the deferred summary, "
-            "just not auto-applied. Pass this to spend claude tokens "
+            "just not auto-applied. Pass this to spend backend calls "
             "applying them as well."
         ),
     )
@@ -1902,7 +1902,7 @@ def register(subparsers) -> dict[str, Handler]:
         "completeness-audit",
         help=(
             "conceptual audit of a plan: deterministic authoring-gap "
-            "checks (body sections, detail files, lessons) plus a claude "
+            "checks (body sections, detail files, lessons) plus a backend "
             "call judging whether the plan's own concepts are correct, "
             "complete, and unambiguous (grounded in the per-step detail bundle "
             "where present + "
@@ -1992,7 +1992,7 @@ def register(subparsers) -> dict[str, Handler]:
             "a complete audit over the whole plan + code at HEAD — extra "
             "passes re-roll the LLM's non-determinism, they do not cover more "
             "of the plan, so the count is static, not scaled by plan size. 1 "
-            "reproduces the legacy single-call behavior; higher trades claude "
+            "reproduces the legacy single-call behavior; higher trades backend "
             "calls for coverage. Passing this explicitly forces a fresh audit "
             "even when a reusable saved audit exists (unless --reuse-audit is "
             "set)."
@@ -2016,7 +2016,7 @@ def register(subparsers) -> dict[str, Handler]:
         dest="reuse_audit",
         help=(
             "reuse the saved conceptual audit's findings instead of "
-            "re-running the claude call, when the saved audit is fresh "
+            "re-running the backend call, when the saved audit is fresh "
             "(plan AND code fingerprints still match). Default (unset): "
             "prompt interactively, auto-accepting under --yes / --json / "
             "non-TTY stdin. --reuse-audit always reuses a fresh save (even "
@@ -2056,7 +2056,7 @@ def register(subparsers) -> dict[str, Handler]:
             f"new finding (default: {AUDIT_DEFAULT_DRY_ROUNDS}); capped by "
             f"--audit-passes. The default 1 stops on the first no-new pass; "
             f"raise it to require a streak of confirming dry passes (treating "
-            f"a single dry pass as noise) at the cost of extra Claude calls. "
+            f"a single dry pass as noise) at the cost of extra backend calls. "
             f"Cost scales with how long the plan keeps discovering, bounded "
             f"by the --audit-passes hard cap."
         ),

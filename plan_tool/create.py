@@ -7086,7 +7086,7 @@ def _ask_change_type(
         if raw == "s":
             if can_split:
                 return _SPLIT
-            print("split unavailable (no claude invoker); choose r, f, n, or Enter")
+            print("split unavailable (no backend invoker); choose r, f, n, or Enter")
             continue
         valid = "r, f, n, s, or Enter" if can_split else "r, f, n, or Enter"
         print(f"please choose {valid}")
