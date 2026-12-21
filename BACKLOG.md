@@ -4429,6 +4429,50 @@ working straight down the tiers.
 - **Stop / defer:** Drop any criterion whose replay mostly flags justified
   complexity. Leave that judgment with the existing manual checkpoint.
 
+**#569 — Nobody has checked which commands that call a backend still write no failure record, so the "remaining gaps" list may be incomplete**
+
+- **Labels:** Route `direct`
+  · Readiness `evidence-gated` (the list does not exist yet; building it is the work)
+  · Tier `experienced`
+  · Principle `none` — diagnostic coverage
+- **What:** `BUG_BACKLOG.md`'s "Model-backed commands do not ..." entry names the paths that still write no model-failure receipt. A 2026-12-21 audit reported that other paths which call a backend are missing from that list. The report was not checked against the code, so it is a lead, not a finding.
+- **Effort:** small to medium: one scan of every call site that invokes a backend, matched to the receipt calls beside it.
+- **Risks / fallout:** none to behavior; the output is a list. The risk is a scan that misses an indirect call, so each site is read, not only matched by name.
+- **Dependencies:** none.
+- **Outcome:** a checked list of every place a backend is invoked, each marked as writing a receipt, tracked as a gap by an existing entry, or an untracked gap; each untracked gap is filed as its own entry.
+- **In scope:** `plan_tool/` call sites that invoke a backend (`shell.py` invokers, `launcher.py`, `create.py`, `detail.py`, `review.py`, `annotate.py`, `roadmap*.py`); the `BUG_BACKLOG.md` uncovered-paths list.
+- **Out of scope / Non-goals:** adding any receipt; changing receipt reasons or sidecar rules; the run-log guards in #563.
+- **Allowed behavior changes:** none.
+- **Allowed reorganization:** none.
+- **Verification:** the list names each call site with a file and line, and a reviewer can pick three at random and confirm them.
+- **Stop / defer:** file each gap separately instead of fixing it here.
+- **Approach:** `direct`.
+- **Quality:** `audit-coverage`.
+- **Origin:** 2026-12-21, receipt-logging documentation audit; one claim the audit reported and the session could not confirm.
+- **Status:** not started.
+
+**#570 — Unclear whether `reconcile-plan-walk` can apply a saved `reconcile-code` finding, although its help lists `reconcile-code` as a kind it walks**
+
+- **Labels:** Route `direct`
+  · Readiness `evidence-gated` (reproduce on a saved reconcile-code report first)
+  · Tier `experienced`
+  · Principle `none` — help text matching behavior
+- **What:** the walk's help says it applies the findings of "any kind: reconcile-plan / reconcile-code / detail --reconcile". The saved-reconcile reuse path replays only the `[REDIRECT]` blocks for a run-reconcile save, because its code edits already landed (`replay_redirects_only` in `cli/reconcile.py`). Whether the standalone walk does the same for a saved reconcile-code report was not checked, so the help may promise an apply that does not happen.
+- **Effort:** small: reproduce, then fix either the help or the behavior.
+- **Risks / fallout:** the help text is pinned by the golden snapshot and `docs/cli/`.
+- **Dependencies:** none.
+- **Outcome:** the walk's help and docs say exactly what happens to a saved reconcile-code finding on apply, and the behavior matches.
+- **In scope:** `cmd_review_walk` and the saved-reconcile reuse path in `plan_tool/cli/reconcile.py`; the help text; one test.
+- **Out of scope / Non-goals:** changing how reconcile-code applies edits.
+- **Allowed behavior changes:** help text; behavior only if the reproduction shows the help is right and the walk is wrong.
+- **Allowed reorganization:** none.
+- **Verification:** a test that walks a saved reconcile-code report and asserts what apply does.
+- **Stop / defer:** if the fix needs a new apply path, file it separately.
+- **Approach:** `direct`.
+- **Quality:** none — wording accuracy.
+- **Origin:** 2026-12-21, receipt-logging documentation audit.
+- **Status:** not started.
+
 ### D. Process / hygiene
 
 **#536 — Batch `commit_all`'s per-path git calls**
@@ -6344,6 +6388,139 @@ working straight down the tiers.
 - **Approach:** `direct`, one bounded commit per document family or module group.
 - **Quality:** none — wording accuracy.
 - **Origin:** 2026-12-21, owner request during the receipt-logging docs audit: "we should make the docs more generic than saying 'claude tokens' since we fully support both Codex and Cursor". The narrow phrase fix shipped first; this is the deeper cleanup.
+- **Status:** not started.
+
+**#563 — A full disk in the middle of a command can still replace its result with a traceback, because 26 of the run log's event methods write without a guard**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `experienced`
+  · Principle `none` — diagnostic writes must not change outcomes
+- **What:** `RunLogWriter.run_end` and `model_failure_receipt` warn and carry on when the log append fails. The other 26 event methods do not: `phase_start`, `phase_end`, `claude_call_start`, `attempt_failed`, `gate_violations`, `backend_spawn`, `backend_termination`, `run_interrupted`, `backend_recovery_wait`, `parse_failure`, `audit_pass_end`, `checkpoint_hit`, `checkpoint_save`, `checkpoint_discard`, `claude_stream_event`, `claude_call_progress`, `claude_call_stall_suspected` and the `roadmap_*` events all append through `_emit`. A disk error part-way through a run raises into the command that was working.
+- **Evidence:** 2026-12-21, an `ast` scan of `RunLogWriter` methods that call `_emit` or `_emit_terminal`: 26 with no `OSError` handler, 3 with one.
+- **Effort:** small: one guard in `_emit`, plus one test per event family.
+- **Risks / fallout:** a run that loses its log mid-way keeps going with an incomplete record; the warning must say so once and not on every event. Tests that assert an append error propagates change.
+- **Dependencies:** the `run_end` and receipt guard (the pull request that wrote the rule in `DATA_CONTRACT.md`) lands first.
+- **Outcome:** no `RunLogWriter` event method raises `OSError` into its caller; the first failed append prints one warning per run.
+- **In scope:** `plan_tool/run_log.py` (`_emit` and the event methods); `tests/test_run_log.py`; the one-paragraph rule in `DATA_CONTRACT.md` and `docs/OPERATIONS.md`.
+- **Out of scope / Non-goals:** the run-log open (a command that spends a backend call still refuses to start without a log); event schemas; retry or buffering of failed appends.
+- **Allowed behavior changes:** a stderr warning once per run when an append fails; no other output.
+- **Allowed reorganization:** none.
+- **Verification:** with every append failing, each event method returns, one warning prints, and the command's return code is unchanged; removing the guard fails the test.
+- **Stop / defer:** if a buffered fallback is wanted, file it separately.
+- **Approach:** `direct`.
+- **Quality:** none — resilience of diagnostics.
+- **Origin:** 2026-12-21, scope left out of the `run_end` and receipt guard decision.
+- **Status:** not started.
+
+**#564 — The same plan can log under two different run directories, depending on how the operator typed its name**
+
+- **Labels:** Route `direct`
+  · Readiness `evidence-gated` (reproduce with two spellings of one plan name in a scratch repo)
+  · Tier `experienced`
+  · Principle `none` — observability consistency
+- **What:** `reconcile-plan`, `reconcile-plan --refresh` and `reconcile-plan-walk` pass the name as typed to `RunLogWriter.start` (`cli/review_cmd.py`, `slug=args.name`), while `detail` passes the plan's canonical slug (`_detail_plan_slug` in `cli/authoring.py`). If a plan is reachable by more than one spelling (a priority-prefixed filename stem and its slug), its runs land in different `.plan-tool/runs/<slug>/` folders, so `plan-tool runs`, the in-flight "is it hung?" view and the single in-flight slot treat one plan as two. The call sites show this; no run has reproduced it.
+- **Effort:** small: resolve one canonical slug before starting the log, at each call site that passes `args.name`.
+- **Risks / fallout:** old logs stay under the typed name, so `runs list` shows both for a while. Tests that assert the typed name as the folder change.
+- **Dependencies:** none.
+- **Outcome:** every command logs a plan under its canonical slug, whichever spelling was typed.
+- **In scope:** the `RunLogWriter.start(slug=...)` call sites that pass `args.name`; their tests.
+- **Out of scope / Non-goals:** moving or merging existing run folders; changing how slugs are derived.
+- **Allowed behavior changes:** the run folder name for a command typed with a non-canonical spelling.
+- **Allowed reorganization:** none.
+- **Verification:** one plan run through two spellings produces one run folder.
+- **Stop / defer:** if reproduction shows spellings never differ in practice, close the entry with that evidence.
+- **Approach:** `direct`.
+- **Quality:** none — consistency.
+- **Origin:** 2026-12-21, receipt-logging documentation audit.
+- **Status:** not started.
+
+**#565 — `suggest-gates` records its run as `ok` where other commands record `success`, so anything that filters runs by outcome misses it**
+
+- **Labels:** Route `direct`
+  · Readiness `decision-needed` (which values are the contract, and who reads them)
+  · Tier `experienced`
+  · Principle `none` — a consistent persisted field
+- **What:** most commands write the `run_end` outcome as `success` or `error` (13 sites use `"success" if rc == 0 else "error"`). `suggest-gates` (`cli/gates_cmd.py`) writes `ok` or `error`, and the roadmap writers pass through their own outcome values. A reader that filters on `success` skips `suggest-gates` runs, and `docs/OPERATIONS.md` had to name the exception.
+- **Effort:** small to medium: change one writer, or document a closed set and check the readers.
+- **Risks / fallout:** changing a persisted value affects old logs and any consumer, so find the readers first (`runs`, telemetry).
+- **Dependencies:** none.
+- **Outcome:** one documented set of `run_end` outcome values, and every command writes a value from it.
+- **In scope:** `plan_tool/cli/gates_cmd.py`; the documented set in `DATA_CONTRACT.md` and `docs/OPERATIONS.md`; readers of the field.
+- **Out of scope / Non-goals:** the roadmap commands' own outcome vocabulary unless the readers need it unified; rewriting old logs.
+- **Allowed behavior changes:** the outcome string `suggest-gates` writes.
+- **Allowed reorganization:** none.
+- **Verification:** a test asserts every command's `run_end` outcome is in the documented set.
+- **Stop / defer:** if readers already accept both, document the two spellings and stop.
+- **Approach:** `direct`.
+- **Quality:** none — consistency.
+- **Origin:** 2026-12-21, receipt-logging documentation audit.
+- **Status:** not started.
+
+**#566 — GitHub Actions still runs the full test suite on documentation-only pull requests, although Bitbucket now skips it**
+
+- **Labels:** Route `direct`
+  · Readiness `decision-needed` (how to keep GitHub's required check reporting when its job is skipped)
+  · Tier `experienced`
+  · Principle `none` — pipeline cost
+- **What:** the Bitbucket pull-request pipeline runs the suite only when a path the suite reads changes (`bitbucket-pipelines.yml`, guarded by `tests/test_ci_pipeline_paths.py`). `.github/workflows/ci.yml` runs the full matrix (Python 3.13 and 3.14) on every pull request. A workflow-level path filter would leave a required check waiting forever on a skipped pull request; the safe form is a job-level condition so the check still reports.
+- **Effort:** small to medium: a changed-files step, a job `if`, and a guard test that the two path lists agree.
+- **Risks / fallout:** two copies of the path list can drift apart; a skipped required check must report success.
+- **Dependencies:** the Bitbucket skip is merged.
+- **Outcome:** a documentation-only pull request on GitHub finishes with the suite check reported and the matrix not run.
+- **In scope:** `.github/workflows/ci.yml`; extending `tests/test_ci_pipeline_paths.py` to compare both lists.
+- **Out of scope / Non-goals:** the `pre-push` hook; the changelog-fragment job.
+- **Allowed behavior changes:** the suite is skipped on documentation-only pull requests.
+- **Allowed reorganization:** none.
+- **Verification:** a throwaway documentation-only pull request shows the matrix skipped and the check green.
+- **Stop / defer:** if GitHub's required-check behavior cannot be kept green, file that as the blocker.
+- **Approach:** `direct`.
+- **Quality:** none — pipeline cost.
+- **Origin:** 2026-12-21, follow-up to the Bitbucket docs-only skip.
+- **Status:** not started.
+
+**#567 — The completeness-audit drift docs omit one case where drift is resolved with no reconcile, no halt and no receipt**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `beginner`
+  · Principle `write-for-the-human`
+- **What:** the "no receipt when ..." lists for completeness-audit drift reconcile (`DATA_CONTRACT.md`, `docs/OPERATIONS.md`, `BUG_BACKLOG.md`) leave out the interactive case where drift after an apply is resolved by a collision merge: the loop refreshes its snapshot and continues, so there is no reconcile call, no halt and no receipt (`plan_tool/cli/completeness_phases.py`, the collision-merge branch before `HALT_POST_APPLY_DRIFT`).
+- **Effort:** small: read the branch's condition, then add one clause to each list.
+- **Risks / fallout:** none beyond wording; state the condition exactly.
+- **Dependencies:** none.
+- **Outcome:** the three lists name the collision-merge case with the condition that triggers it.
+- **In scope:** the three documents above.
+- **Out of scope / Non-goals:** changing the loop's behavior.
+- **Allowed behavior changes:** none.
+- **Allowed reorganization:** none.
+- **Verification:** each list's new clause matches the branch's condition in the code.
+- **Stop / defer:** none.
+- **Approach:** `direct`.
+- **Quality:** none — doc accuracy.
+- **Origin:** 2026-12-21, receipt-logging documentation audit.
+- **Status:** not started.
+
+**#568 — A saved project lesson still says `reconcile-plan-walk` makes no Claude call, which is no longer true**
+
+- **Labels:** Route `direct`
+  · Readiness `decision-needed` (how to correct a lesson the lessons tool manages)
+  · Tier `experienced`
+  · Principle `write-for-the-human`
+- **What:** `.plan-tool/lessons/project.md` line 417 describes the four reconcile commands and says `reconcile-plan-walk` "REPLAYS a saved reconcile's findings interactively, NO Claude". Applying a finding now spends a backend call. The file is written by the lessons tool and has a citations file beside it (`project-citations.jsonl`), so an edit by hand may disagree with the citations.
+- **Effort:** small once the supported way to correct or retire a lesson is known.
+- **Risks / fallout:** a hand edit that desynchronizes the lesson from its citations.
+- **Dependencies:** none.
+- **Outcome:** the lesson no longer states the walk spends nothing, by the lessons tool's own mechanism.
+- **In scope:** the line-417 lesson.
+- **Out of scope / Non-goals:** auditing the other lessons.
+- **Allowed behavior changes:** none.
+- **Allowed reorganization:** none.
+- **Verification:** the lessons tool still reads the file and its citations without error.
+- **Stop / defer:** if the tool has no correction path, file that as its own entry.
+- **Approach:** `direct`.
+- **Quality:** none — doc accuracy.
+- **Origin:** 2026-12-21, receipt-logging documentation audit.
 - **Status:** not started.
 
 ### E. Cosmetic / churn
