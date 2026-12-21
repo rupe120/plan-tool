@@ -53,9 +53,10 @@ steps:
   description: 'Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile`
     receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py`
     refresh receipt tests where they fit): on a logged TTY walk, each closed rejection
-    (`invoke`, `invoker-raised`, `malformed-findings`, length-zero `no-response`)
+    (`invoke`, `invoker-raised`, `malformed-findings`)
     emits one `model_failure_receipt` with phase `claude_call` and the shipped sidecar
-    rules; usable findings, saved `detail-reconcile` reuse, and diagnostic-write failure
+    rules; a length-zero retained reply keeps `reason` in that trio and records
+    `sidecar_disposition` `no-response` with no sidecar file; usable findings, saved `detail-reconcile` reuse, and diagnostic-write failure
     leave printed walk outcome and exit code unchanged; JSONL holds no raw reply text.
     Assert `RunLogWriter.start`/`run_end` fire only when an action handler is built
     (`test_review_walk.py` TTY setup case gains `run_logger` on the builder call).
@@ -143,7 +144,8 @@ Settled earlier and not reopened here: each producer owns a closed reason
 set. A failed diagnostic write never changes the command's real outcome.
 Run-log JSONL never holds raw reply text. Sidecar disposition is always
 explicit, from the closed four-value contract. A failed call with no
-output is `no-response` and writes no sidecar. Whitespace is a real
+output keeps `reason` in the shipped trio and records
+`sidecar_disposition` `no-response`, writing no sidecar. Whitespace is a real
 rejected response. The receipt is delivered, not verified. Classify on
 returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
 
@@ -313,8 +315,10 @@ See the `steps:` block in the frontmatter.
 
 Deterministic tests with a stubbed invoker prove the Outcome on a logged
 standalone TTY `reconcile-plan-walk`: each closed rejection on a
-follow-on `detail-reconcile` emits one receipt with the matching reason,
-phase and sidecar disposition; a usable findings reply, saved-reconcile
+follow-on `detail-reconcile` emits one receipt with the matching reason
+from the shipped trio, phase and sidecar disposition, including
+`sidecar_disposition` `no-response` for a length-zero retained reply; a
+usable findings reply, saved-reconcile
 reuse, a no-spend walk path, and a missing or incomplete logger emit no
 receipt; retained replies, redaction, and unchanged printed walk result
 / exit code hold, including when a diagnostic write fails. Existing
@@ -340,8 +344,9 @@ tests and the docs producer entries.
   sidecar namespace. The new log uses command `reconcile-plan-walk`.
 - Printed walk result, saved findings, apply outcomes and exit code do
   not change, including when a diagnostic write fails.
-- Length-zero rejected final reply records `no-response` and writes no
-  sidecar file; a whitespace-only retained reply is kept.
+- Length-zero rejected final reply keeps `reason` as `invoke` or
+  `malformed-findings`, records `sidecar_disposition` `no-response`,
+  and writes no sidecar file; a whitespace-only retained reply is kept.
 - A missing logger, or a logger missing `repo_root`, `slug`, or
   `run_id`, writes neither sidecar nor receipt.
 - The run-log JSONL holds no rejected reply text.
