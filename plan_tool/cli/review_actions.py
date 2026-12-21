@@ -32,6 +32,7 @@ from plan_tool.fingerprint import compute_code_fingerprint
 from plan_tool.launcher import LauncherError
 from plan_tool.locator import PlanToolContext
 from plan_tool.parser import ParseError, ValidationError, parse_plan, write_plan
+from plan_tool.renumber_refs import warn_ref_hits
 from plan_tool.review import confidence_label
 from plan_tool.review_persistence import (
     compute_plan_fingerprint,
@@ -1417,6 +1418,7 @@ def _build_review_action_fn(
                 )
             merged = result.merge_result
             if merged is not None:
+                warn_ref_hits(merged.ref_scan_hits)
                 folded = ", ".join(str(i) for i in merged.folded_ids)
                 return (
                     f"merged steps {folded} into step {merged.merged_id} "

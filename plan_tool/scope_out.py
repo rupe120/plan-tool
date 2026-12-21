@@ -30,7 +30,7 @@ import re
 import stat
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional
@@ -476,15 +476,13 @@ class BodySweepHit:
     detail: str
     line_no: int
     line: str
-    path: Path | None = None  # None: ``line_no`` counts within the plan body
+    path: Path | None = None  # None: ``line_no`` counts within the scanned body
 
 
 def find_scope_out_body_hits(
     body: str,
     *,
-    carved_ids: Sequence[int],
     carved_titles: Sequence[str],
-    renumber: Sequence[tuple[int, int]],
 ) -> list[BodySweepHit]:
     """Scan plan-body prose for carved step titles.
 
@@ -493,8 +491,7 @@ def find_scope_out_body_hits(
     extension flags case-insensitive word-boundary occurrences of carved step
     titles (length ≥ 4, to skip trivial labels). Substring stems ("Measure" vs
     "Measurement") do not match. Decision/frontmatter-only plans with an empty
-    body yield ``[]``. ``carved_ids`` and ``renumber`` stay in the signature for
-    caller compatibility; id scanning no longer lives here.
+    body yield ``[]``.
     """
     if not body or not body.strip():
         return []
@@ -582,20 +579,22 @@ def _narrow_ref_scan_hits(
 
 def _scope_out_body_sweep_hits(
     ref_hits: Sequence[RefSweepHit],
-    body: str,
+    plan_path: Path,
     *,
-    carved_ids: Sequence[int],
     carved_titles: Sequence[str],
-    renumber: Sequence[tuple[int, int]],
 ) -> list[BodySweepHit]:
-    """Combine shared id hits with scope-out's carved-title extension."""
+    """Combine shared id hits with scope-out's carved-title extension.
+
+    Both report line numbers counted from the top of the plan file.
+    """
+    text = plan_path.read_text(encoding="utf-8")
+    body = _split_frontmatter(text).body
+    offset = len(text.splitlines()) - len(body.splitlines())
     return [
         *(_body_sweep_hit_from_ref(hit) for hit in ref_hits),
-        *find_scope_out_body_hits(
-            body,
-            carved_ids=carved_ids,
-            carved_titles=carved_titles,
-            renumber=renumber,
+        *(
+            replace(hit, path=plan_path, line_no=hit.line_no + offset)
+            for hit in find_scope_out_body_hits(body, carved_titles=carved_titles)
         ),
     ]
 
@@ -1383,9 +1382,6 @@ def scope_out_step(
     carved_steps = [plan.step_by_id(c) for c in carved]
 
     def recommend() -> ScopeOutResult:
-        body = _split_frontmatter(
-            plan_path.read_text(encoding="utf-8")
-        ).body
         ref_hits = _narrow_ref_scan_hits(
             plan_path, preview, repo_root, before_apply=True
         )
@@ -1396,10 +1392,8 @@ def scope_out_step(
             preview=preview,
             body_sweep_hits=_scope_out_body_sweep_hits(
                 ref_hits,
-                body,
-                carved_ids=carved,
+                plan_path,
                 carved_titles=[s.title for s in carved_steps],
-                renumber=preview.renumber,
             ),
         )
 
@@ -1497,15 +1491,10 @@ def scope_out_step(
     )
     # Frontmatter narrow leaves the prose body untouched — surface leftover
     # carved/shifted references so silence isn't the operator's only signal.
-    body = _split_frontmatter(
-        plan_path.read_text(encoding="utf-8")
-    ).body
     body_hits = _scope_out_body_sweep_hits(
         narrow.ref_scan_hits,
-        body,
-        carved_ids=carved,
+        plan_path,
         carved_titles=[s.title for s in carved_steps],
-        renumber=narrow.renumber,
     )
     return ScopeOutResult(
         outcome="applied",

@@ -18859,3 +18859,33 @@ class TestMergeHeadingAndRefScan:
         )[2]
         # The upstream detail file was not renamed and must be untouched.
         assert setup.read_bytes() == setup_before
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+@pytest.mark.parametrize("verb", ["split", "merge"])
+def test_ref_scan_leaves_out_bodies_of_replaced_steps(
+    tmp_path: Path, verb: str, dry_run: bool
+) -> None:
+    """A replaced step's body is archived or newly authored, so it is not listed."""
+    from plan_tool.detail import split_step
+
+    plan_path = _build_merge_plan(tmp_path)
+    detail_path = tmp_path / "plan-details" / "merge" / "02-build-core.md"
+    detail_path.parent.mkdir(parents=True)
+    detail_path.write_text("# Step 2\n\nSee step 3 and step 4.\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    # A newly authored body already uses the new numbers.
+    body = _GOOD_BODY + "\nSee step 3 and step 4.\n"
+    kwargs = dict(repo_root=tmp_path, dry_run=dry_run, invoker=lambda _p: body)
+
+    if verb == "split":
+        result = split_step(
+            plan_path, target_id=2, new_titles=["Core", "Integration"], **kwargs
+        )
+    else:
+        result = merge_steps(plan_path, merge_ids=[2, 3], **kwargs)
+
+    if not dry_run:
+        authored = [s.detail for s in parse_plan(plan_path).steps if s.detail]
+        assert any("See step 3" in (tmp_path / d).read_text() for d in authored)
+    assert result.ref_scan_hits == []

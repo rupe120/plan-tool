@@ -1215,16 +1215,15 @@ Durable re-open conditions for retired items are recorded in
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
 - **Files:** `plan_tool/detail.py` (`merge_steps`, `_rollback_detail_migration`),
-  `plan_tool/cli/authoring.py:_render_ref_scan_hits`.
+  `plan_tool/renumber_refs.py:warn_ref_hits`.
 - **Symptom:** After a `merge`, a reference to the surviving step reads
   "step N (carved out)" although step N exists. When `write_plan` fails after a
   `split` or `merge` has rewritten detail headings, the rollback restores the file
   paths and leaves the new step number on line 1 until the command is re-run.
-  `_render_ref_scan_hits` prints no introductory line, and its `detail` local
-  shadows the `detail` style helper.
+  `warn_ref_hits` prints no introductory line.
 - **Fix:** Label the survivor by what happened to it rather than as carved;
   restore the original heading line on rollback; give the report the header
-  `_render_body_sweep_hits` prints and rename the local.
+  `_render_body_sweep_hits` prints.
 - **Approach:** direct.
 
 ## ROADMAP

@@ -3,21 +3,34 @@
 Two leaf operations every renumber caller needs once detail files have moved:
 rewrite a detail file's ``# Step N — <title>`` line-1 heading to its new id, and
 report ``step N`` / ``steps A–B`` prose references to moved or carved ids.
-Both are stdlib-only text/path operations — no plan schema, no frontmatter,
-no model calls — so split, merge, and scope-out can share them without an
-import cycle.
+Both are text/path operations with no plan schema, frontmatter or model calls,
+so split, merge, and scope-out share them without an import cycle. Both run
+beside a structural edit that may already be published, so a detail file they
+cannot read or write is warned about and never fails the command.
 """
 
 from __future__ import annotations
 
 import re
+import stat
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-# ``step N``, or a range ``steps A–B`` (hyphen, en or em dash) covering A to B.
-_STEP_REF_RE = re.compile(r"(?i)\bsteps?\s+(\d+)(?:\s*[-–—]\s*(\d+))?\b")
+from plan_tool.fileio import atomic_write_bytes
+from plan_tool.style import warn
+
+_STEP_REF_RE = re.compile(r"(?i)\bstep(s?)\s+(\d+)\b")
+# A spaced em dash separates a title (``step 1 — 429 retry``), so only an
+# unspaced one joins a range.
+_DASH_RANGE_RE = re.compile(r"(?:\s*[-–]\s*|—)(\d+)\b")
+# Word ranges and lists follow only the plural: ``steps 3, 5 and 7``.
+_WORD_RANGE_RE = re.compile(r"(?i)\s+(?:to|through)\s+(\d+)\b")
+_LIST_ITEM_RE = re.compile(
+    r"(?i)(?:\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+|\s*&\s*)(\d+)\b"
+)
 _DETAIL_H1_RE = re.compile(r"^# Step (\d+)\b")
+_DETAIL_H1_BYTES_RE = re.compile(rb"# Step (\d+)\b")
 
 
 @dataclass(frozen=True)
@@ -33,23 +46,54 @@ class RefSweepHit:
 
 
 def rewrite_detail_h1(path: Path, *, old_id: int, new_id: int) -> bool:
-    """Rewrite line 1's ``# Step <old_id>`` number to ``new_id`` in place.
+    """Rewrite line 1's ``# Step <old_id>`` number to ``new_id``.
 
-    Only the leading heading's digit span changes; the rest of the file is
-    copied byte-for-byte (line endings included). Returns ``False`` without
-    writing when line 1 is not a matching ``# Step <N>`` heading or already
-    carries the target id.
+    Only the leading heading's digit span changes; every other byte is kept and
+    nothing is decoded. The file is replaced atomically. Returns ``False``
+    without writing when line 1 is not a matching heading, already carries the
+    target id, or the file cannot be read or written.
     """
-    text = path.read_bytes().decode("utf-8")
-    first_line, separator, rest = text.partition("\n")
-    match = _DETAIL_H1_RE.match(first_line)
-    if match is None or int(match.group(1)) != old_id or old_id == new_id:
+    try:
+        data = path.read_bytes()
+        match = _DETAIL_H1_BYTES_RE.match(data)
+        if match is None or int(match.group(1)) != old_id or old_id == new_id:
+            return False
+        target = path.resolve()  # replace a symlink's target, not the link
+        mode = stat.S_IMODE(target.stat().st_mode)
+        atomic_write_bytes(
+            target,
+            data[: match.start(1)] + str(new_id).encode() + data[match.end(1) :],
+        )
+        target.chmod(mode)
+    except OSError as exc:
+        warn(f"could not rewrite the step heading of {path.name}: {exc}")
         return False
-    rewritten = (
-        first_line[: match.start(1)] + str(new_id) + first_line[match.end(1) :]
-    )
-    path.write_bytes((rewritten + separator + rest).encode("utf-8"))
     return True
+
+
+def _referenced_spans(line: str, start: int) -> list[tuple[int, int]]:
+    """Return the id spans of every ``step``/``steps`` reference from ``start``."""
+    spans: list[tuple[int, int]] = []
+    for match in _STEP_REF_RE.finditer(line, start):
+        plural = bool(match.group(1))
+        first = last = int(match.group(2))
+        pos = match.end()
+        while True:
+            ranged = _DASH_RANGE_RE.match(line, pos) or (
+                plural and _WORD_RANGE_RE.match(line, pos)
+            )
+            if ranged:
+                last = int(ranged.group(1))
+                pos = ranged.end()
+                continue
+            item = _LIST_ITEM_RE.match(line, pos) if plural else None
+            if item is None:
+                break
+            spans.append((first, last))
+            first = last = int(item.group(1))
+            pos = item.end()
+        spans.append((first, last))
+    return spans
 
 
 def _scan_text(
@@ -60,22 +104,21 @@ def _scan_text(
 ) -> list[RefSweepHit]:
     """Scan in-memory text with the same rule as :func:`scan_step_refs`."""
     hits: list[RefSweepHit] = []
-    seen: set[tuple[Path, str, str, int]] = set()
+    seen: set[tuple[int, int]] = set()
     for line_no, line in enumerate(text.splitlines(), start=1):
-        for match in _STEP_REF_RE.finditer(line):
-            first = int(match.group(1))
-            last = int(match.group(2) or first)
+        # A detail heading's own number is rewritten by the rename, so only the
+        # title after it can hold a stale reference.
+        heading = _DETAIL_H1_RE.match(line) if line_no == 1 else None
+        for first, last in _referenced_spans(line, heading.end() if heading else 0):
             # Walk the mapped ids, not the range, so a large bound costs nothing.
             for old_id in sorted(i for i in old_to_new if first <= i <= last):
-                new_id = old_to_new[old_id]
-                kind = "carved-id" if new_id is None else "shifted-id"
-                key = (path, kind, str(old_id), line_no)
-                if key in seen:
+                if (old_id, line_no) in seen:
                     continue
-                seen.add(key)
+                seen.add((old_id, line_no))
+                new_id = old_to_new[old_id]
                 hits.append(
                     RefSweepHit(
-                        kind=kind,
+                        kind="carved-id" if new_id is None else "shifted-id",
                         old_id=old_id,
                         new_id=new_id,
                         path=path,
@@ -91,21 +134,32 @@ def scan_step_refs(
     *,
     old_to_new: Mapping[int, int | None],
 ) -> list[RefSweepHit]:
-    """Report ``step N`` / ``steps A–B`` references to ids in ``old_to_new``.
+    """Report ``step N``, range and list references to ids in ``old_to_new``.
 
     ``old_to_new`` maps each old id of interest to its new id, or ``None`` for
-    a carved id. Hits come back in file-then-line order; missing files are
-    skipped. The scanner never rewrites anything.
+    a carved id. Hits come back in file-then-line order. Missing files are
+    skipped, unreadable ones are warned about, and undecodable bytes are
+    replaced. The scanner never rewrites anything.
     """
     hits: list[RefSweepHit] = []
     for path in files:
-        if not path.exists():
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
             continue
-        hits.extend(
-            _scan_text(
-                path.read_text(encoding="utf-8"),
-                old_to_new,
-                path=path,
-            )
-        )
+        except OSError as exc:
+            warn(f"could not check {path.name} for stale step references: {exc}")
+            continue
+        hits.extend(_scan_text(text, old_to_new, path=path))
     return hits
+
+
+def warn_ref_hits(hits: Sequence[RefSweepHit]) -> None:
+    """Print surviving stale step-id references after a structural edit."""
+    for hit in hits:
+        what = (
+            f"step {hit.old_id} (now step {hit.new_id} after renumber)"
+            if hit.new_id is not None
+            else f"step {hit.old_id} (carved out)"
+        )
+        warn(f"  {hit.path.name}:L{hit.line_no} [{hit.kind}] {what}: {hit.line}")

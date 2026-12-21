@@ -1084,9 +1084,7 @@ def test_find_scope_out_body_hits_only_flags_carved_titles():
     )
     hits = find_scope_out_body_hits(
         body,
-        carved_ids=[9],
         carved_titles=["Measurement Gate"],
-        renumber=[(10, 9)],
     )
     assert [(h.kind, h.detail) for h in hits] == [
         ("carved-title", "title 'Measurement Gate'")
@@ -1097,16 +1095,12 @@ def test_find_scope_out_body_hits_title_is_word_boundary():
     """Substring stems must not false-positive (Measure ⊂ Measurement)."""
     hits = find_scope_out_body_hits(
         "Do not skip the Measurement phase.\n",
-        carved_ids=[],
         carved_titles=["Measure"],
-        renumber=[],
     )
     assert hits == []
     hits_exact = find_scope_out_body_hits(
         "Finish the Measure work next.\n",
-        carved_ids=[],
         carved_titles=["Measure"],
-        renumber=[],
     )
     assert len(hits_exact) == 1
     assert hits_exact[0].kind == "carved-title"
@@ -1115,9 +1109,7 @@ def test_find_scope_out_body_hits_title_is_word_boundary():
 def test_find_scope_out_body_hits_ignores_unrelated_step_refs():
     hits = find_scope_out_body_hits(
         "See step 1 and step 2 for context.\n",
-        carved_ids=[9],
         carved_titles=["Other"],
-        renumber=[(10, 9)],
     )
     assert hits == []
 
@@ -1300,6 +1292,32 @@ def test_scope_out_step_recommend_body_sweep_hits_scans_detail_files(tmp_path):
         and hit.detail == "step 3 (now step 2 after renumber)"
         for hit in result.body_sweep_hits
     )
+
+
+@pytest.mark.parametrize("allow", [True, False])
+def test_scope_out_title_hits_count_lines_from_the_top_of_the_plan(tmp_path, allow):
+    """Title and id hits in the plan file share one line numbering."""
+    plan = _mk_plan(
+        [_mk_step(1, "First"), _mk_step(2, "Measurement Gate"), _mk_step(3, "Third")],
+        status=PlanStatus.PLANNING,
+    )
+    path = _write_plan_file(
+        tmp_path, plan, body="## Risks\n\nstep 2 is the Measurement Gate.\n"
+    )
+
+    result = scope_out_step(
+        path, carved_id=2, repo_root=tmp_path, allow_scope_out=allow, yes=True
+    )
+
+    line_no = next(
+        n
+        for n, line in enumerate(path.read_text().splitlines(), start=1)
+        if line == "step 2 is the Measurement Gate."
+    )
+    assert {(h.kind, h.path, h.line_no) for h in result.body_sweep_hits} == {
+        ("carved-id", path, line_no),
+        ("carved-title", path, line_no),
+    }
 
 
 def test_scope_out_no_ref_scan_hits_when_no_stale_references(tmp_path):

@@ -6188,10 +6188,21 @@ def _scan_surviving_step_refs(
     *,
     repo_root: Path,
     old_to_new: dict[int, int | None],
+    replaced_ids: Iterable[int],
 ) -> list[RefSweepHit]:
-    """Scan the plan body and each surviving step's detail file."""
+    """Scan the plan file and each surviving step's detail file.
+
+    ``replaced_ids`` are the steps the operation replaces: in a preview their
+    bodies are about to be archived, and afterwards their bodies are newly
+    authored with the new numbers. A file another step also names is scanned.
+    """
+    skipped = set(replaced_ids)
     detail_paths = list(
-        dict.fromkeys(repo_root / step.detail for step in steps if step.detail)
+        dict.fromkeys(
+            repo_root / step.detail
+            for step in steps
+            if step.detail and step.id not in skipped
+        )
     )
     return scan_step_refs([plan_path, *detail_paths], old_to_new=old_to_new)
 
@@ -6365,6 +6376,7 @@ def split_step(
             plan.steps,
             repo_root=repo_root,
             old_to_new=_ref_scan_old_to_new(renumber),
+            replaced_ids=[target_id],
         )
         return SplitResult(
             target_id=target_id,
@@ -6446,6 +6458,7 @@ def split_step(
         saved.steps,
         repo_root=repo_root,
         old_to_new=_ref_scan_old_to_new(renumber),
+        replaced_ids=new_ids,
     )
     return SplitResult(
         target_id=target_id,
@@ -6933,6 +6946,7 @@ def merge_steps(
             plan.steps,
             repo_root=repo_root,
             old_to_new=ref_scan_old_to_new,
+            replaced_ids=members,
         )
         return MergeResult(
             merged_id=merged_new_id,
@@ -7060,6 +7074,7 @@ def merge_steps(
         saved.steps,
         repo_root=repo_root,
         old_to_new=ref_scan_old_to_new,
+        replaced_ids=[merged_new_id],
     )
     return MergeResult(
         merged_id=merged_new_id,

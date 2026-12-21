@@ -65,6 +65,34 @@ class TestRewriteDetailH1:
         assert path.read_bytes() == original
 
 
+    def test_undecodable_body_is_rewritten_and_keeps_its_mode(
+        self, tmp_path: Path
+    ) -> None:
+        path = tmp_path / "02-build-core.md"
+        path.write_bytes(b"# Step 2\ncaf\xe9\n")
+        path.chmod(0o640)
+
+        assert rewrite_detail_h1(path, old_id=2, new_id=5) is True
+        assert path.read_bytes() == b"# Step 5\ncaf\xe9\n"
+        assert path.stat().st_mode & 0o777 == 0o640
+
+    def test_failed_write_keeps_the_original_and_does_not_raise(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # An in-place write truncates first; the replacement must be atomic.
+        path = tmp_path / "02-build-core.md"
+        path.write_bytes(b"# Step 2\nbody\n")
+
+        def fail(*_args: object) -> None:
+            raise OSError("disk full")
+
+        monkeypatch.setattr("os.replace", fail)
+
+        assert rewrite_detail_h1(path, old_id=2, new_id=5) is False
+        assert path.read_bytes() == b"# Step 2\nbody\n"
+        assert list(tmp_path.iterdir()) == [path]
+
+
 class TestScanStepRefs:
     def test_shifted_id_hit_has_correct_kind_old_id_new_id_and_line_no(
         self, tmp_path: Path
@@ -115,7 +143,7 @@ class TestScanStepRefs:
         assert [hit.line_no for hit in hits] == [3]
 
     @pytest.mark.parametrize(
-        "text", ["steps 2–5", "steps 2-5", "Steps 2 — 5"]
+        "text", ["steps 2–5", "steps 2-5", "Steps 2—5", "steps 2 to 5", "steps 2 through 5"]
     )
     def test_range_reports_every_moved_or_carved_id_inside_it(
         self, tmp_path: Path, text: str
@@ -127,6 +155,75 @@ class TestScanStepRefs:
         hits = scan_step_refs([path], old_to_new={3: None, 5: 4, 6: 5})
 
         assert [(hit.old_id, hit.new_id) for hit in hits] == [(3, None), (5, 4)]
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("steps 3 and 5 apply", [3, 5]),
+            ("steps 3, 5", [3, 5]),
+            ("steps 3, 5, and 7", [3, 5, 7]),
+            ("Steps 3 or 5 & 7", [3, 5, 7]),
+            ("steps 1, 3–5 and 7", [3, 4, 5, 7]),
+        ],
+    )
+    def test_every_number_of_a_plural_list_is_checked(
+        self, tmp_path: Path, text: str, expected: list[int]
+    ) -> None:
+        # Catches a list read as its first number: a moved later id goes unreported.
+        path = tmp_path / "body.md"
+        path.write_text(f"{text}\n", encoding="utf-8")
+        moved = {i: i + 10 for i in (3, 4, 5, 7)}
+
+        hits = scan_step_refs([path], old_to_new=moved)
+
+        assert [hit.old_id for hit in hits] == expected
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "See step 1 — 429 retry handling",  # em dash separates a title
+            "add step 1 and 5 retries",  # a list follows only the plural
+            "move step 1 to 9 seconds",  # so does a word range
+        ],
+    )
+    def test_numbers_that_are_not_step_ids_are_not_reported(
+        self, tmp_path: Path, text: str
+    ) -> None:
+        path = tmp_path / "body.md"
+        path.write_text(f"{text}\n", encoding="utf-8")
+
+        assert scan_step_refs([path], old_to_new={5: 6, 9: 10, 429: 430}) == []
+
+    def test_heading_number_is_skipped_but_its_title_is_checked(
+        self, tmp_path: Path
+    ) -> None:
+        # The rename rewrites the heading number, which already names the new id.
+        path = tmp_path / "02-build.md"
+        path.write_text("# Step 2 — Wire step 3 output\n", encoding="utf-8")
+
+        hits = scan_step_refs([path], old_to_new={2: None, 3: 2})
+
+        assert [hit.old_id for hit in hits] == [3]
+
+    def test_undecodable_bytes_do_not_stop_the_scan(self, tmp_path: Path) -> None:
+        # The scan runs after the plan is published, so it must not raise.
+        path = tmp_path / "body.md"
+        path.write_bytes(b"caf\xe9\nsee step 3\n")
+
+        assert [h.line_no for h in scan_step_refs([path], old_to_new={3: 5})] == [2]
+
+    def test_unreadable_file_is_warned_about_and_the_rest_are_scanned(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        unreadable = tmp_path / "dir.md"
+        unreadable.mkdir()
+        readable = tmp_path / "b.md"
+        readable.write_text("step 3\n", encoding="utf-8")
+
+        hits = scan_step_refs([unreadable, readable], old_to_new={3: 5})
+
+        assert [hit.path for hit in hits] == [readable]
+        assert "could not check dir.md" in capsys.readouterr().err
 
     def test_deduplicates_same_id_same_line(self, tmp_path: Path) -> None:
         path = tmp_path / "body.md"

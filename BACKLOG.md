@@ -5444,6 +5444,19 @@ working straight down the tiers.
   initial read wrongly called it a mechanical sink wrap; the ordering
   constraint is what makes it a decision.
 
+**#180 — Rewrite prose step references after a renumber**
+
+- **Labels:** Route `plan` · Readiness `evidence-gated` · Tier `experienced` · Principle `converge-on-correct-plan`
+- **What:** `split`, `merge` and `scope-out` report surviving `step N` references
+  to moved or carved steps and leave the prose unchanged. This entry is the
+  rewriter for those references, with its ambiguity policy: a reference to a
+  split step may mean either half, and a carved step's id passes to a different
+  step.
+- **Evidence needed:** operators still rewriting the listed references by hand
+  often enough to justify the policy.
+- **Out of scope:** references by step title, archived plans, and code symbols
+  that embed a step number.
+
 **#183 — `scope-out`'s blocked-path advice should name the small fix, not jump to re-decomposition**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
