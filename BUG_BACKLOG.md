@@ -153,7 +153,8 @@ Durable re-open conditions for retired items are recorded in
   `propose_references`), `detail`'s parse-retry loop, candidate proposal and
   candidate review emit the shared receipt beside their unchanged
   `parse_failure` rows. `create`'s developer-doc research receipt is emitted
-  only where a run logger exists; installing that sink is BACKLOG #332.
+  only where a run logger exists. The sink installs wherever one does; BACKLOG
+  #332 keeps the no-run-logger case.
 - **Completeness slice shipped 2026-12-02:** the completeness audit's
   conceptual call under `--iterate` emits the shared receipt (phase
   `plan_audit`).
