@@ -1235,6 +1235,22 @@ Durable re-open conditions for retired items are recorded in
   treats the same way.
 - **Approach:** direct.
 
+### The stale-step-reference report lists lines that need no edit
+
+- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
+- **Files:** `plan_tool/renumber_refs.py` (`_STEP_REF_RE`),
+  `plan_tool/detail.py:_scan_surviving_step_refs`,
+  `plan_tool/scope_out.py:_narrow_ref_scan_hits`.
+- **Symptom:** A line ending in "step" followed by a numbered list item
+  ("Add the migration step", then "2. Add tests") reads as a reference to
+  step 2. The plan file is scanned whole, so a preview lists lines inside the
+  frontmatter entries the operation would remove, and an applied `split` can
+  list a newly written entry that already uses the new numbers.
+- **Fix:** Skip a wrapped number that has the shape of a list marker without
+  losing a wrapped reference that ends a sentence; skip the replaced or carved
+  steps' frontmatter entries in previews.
+- **Approach:** direct.
+
 ### The stale-step-reference report mislabels a merge survivor, and a rollback keeps rewritten headings
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `junior`

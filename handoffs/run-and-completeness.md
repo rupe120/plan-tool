@@ -956,8 +956,8 @@ Logic review converged on two consecutive clean passes. The later backlog and le
 | Change | PR #469: `split`, `merge` and `scope-out` rewrite detail headings and report stale step references |
 | Branch | `structural-renumber-detail-h1s` |
 | Review range | `origin/main...HEAD` |
-| Last logic change | `522edb853` |
-| Checks | Full suite after the pass 3 fixes: 16,806 passed, 65 skipped, without backend binaries |
+| Last logic change | `f1cad6cb1` |
+| Checks | Full suite at `f1cad6cb1`: 16,807 passed, 65 skipped, without backend binaries |
 | Reviewers | Pass 0: `/code-review 469` at `bddaa6f2f`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
 | Disposition | In review |
 
@@ -1011,3 +1011,9 @@ Pass 4 (`522edb853`):
    against 18,887 on one line, in 12 of 1,602 files.
 2. `heading_rewrites` has no production reader: `fixed` in the pass 4 fix commit (removed).
 3. `docs/ARCHITECTURE.md` has no entry for `renumber_refs.py`: `fixed` in the pass 4 fix commit.
+
+Pass 5 (`f1cad6cb1`), low-yield:
+
+1. A numbered list item after a line ending in `step` reads as a reference: `tracked` in
+   `BUG_BACKLOG.md`.
+2. The report scans frontmatter entries the operation replaces: `tracked` in `BUG_BACKLOG.md`.
