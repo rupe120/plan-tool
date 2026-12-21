@@ -322,8 +322,8 @@ past your terminal's scroll buffer.
   iterate opens `command` `completeness` — same `phase` `claude_call`, reason
   set, and sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`;
   completeness drift shares that run's JSONL with `plan_audit` receipts; no log
-  on no-drift, footprint-only restamp, or zero-spend reconcile tail on
-  `--refresh`; no drift receipt on a nested suppressed completeness tail,
+  on no-drift, footprint-only restamp, `--dry-run`, or zero-spend reconcile
+  tail on `--refresh`; no drift receipt on a nested suppressed completeness tail,
   `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile
   bucket, or a logger missing `repo_root`, `slug`, or `run_id`),
   logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /

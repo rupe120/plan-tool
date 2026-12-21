@@ -1163,7 +1163,10 @@ on that path write into JSONL under `.plan-tool/runs/<plan-slug>/` with the same
 `phase`, `reason`, and `.plan-tool/parse-failures/_run/<run-log-slug>/` sidecar
 rules as other step-scoped reconcile. No-drift, footprint-only restamp, and a
 reconcile tail that spends no `run_step` (including an empty auto-reconcile
-bucket) open no run log and emit no receipts on `--refresh`.
+bucket) open no run log and emit no receipts on `--refresh`. So does
+`--refresh --dry-run`, which reports the drifted files and the steps a refresh
+would reconcile and spends nothing, saves no findings, writes no baseline, and
+writes no drift-gate telemetry line.
 Logged standalone `plan-tool completeness-audit --iterate` drift auto-reconcile
 opens `command` `completeness` when the iterate budget is enabled and the run
 log is not suppressed. Failed `detail-reconcile` calls on that path append to
