@@ -50,6 +50,7 @@ from plan_tool.launcher import (
 from plan_tool.locator import (
     PlanToolContext,
     resolve_plan_for_context,
+    slug_from_filename,
 )
 from plan_tool.fingerprint import compute_code_fingerprint
 from plan_tool.parser import ParseError, ValidationError, parse_plan
@@ -655,7 +656,7 @@ def _run_logged_audit(
         if run_logger is None:
             run_logger = RunLogWriter.start(
                 repo_root=ctx.repo_root,
-                slug=args.name,
+                slug=slug_from_filename(plan_path),
                 command=command,
                 argv=list(sys.argv[1:]),
                 plan_path=plan_path,
@@ -731,7 +732,7 @@ def cmd_review(args: argparse.Namespace) -> int:
             if run_logger is None:
                 run_logger = RunLogWriter.start(
                     repo_root=ctx.repo_root,
-                    slug=args.name,
+                    slug=slug_from_filename(path),
                     command="reconcile-plan",
                     argv=list(sys.argv[1:]),
                     plan_path=path,
@@ -1159,7 +1160,7 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
                 try:
                     run_logger = RunLogWriter.start(
                         repo_root=ctx.repo_root,
-                        slug=args.name,
+                        slug=slug_from_filename(plan_path),
                         command="reconcile-plan-walk",
                         argv=list(sys.argv[1:]),
                         plan_path=plan_path,

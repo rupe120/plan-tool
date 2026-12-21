@@ -53,7 +53,7 @@ from plan_tool.launcher import (
     summarize_findings,
 )
 from plan_tool.fingerprint import compute_code_fingerprint, diff_code_fingerprint
-from plan_tool.locator import PlanToolContext
+from plan_tool.locator import PlanToolContext, slug_from_filename
 from plan_tool.parser import (
     ParseError,
     ValidationError,
@@ -1415,7 +1415,7 @@ def _start_run_reconcile_log(
     """Open the run log for one code-reconcile attempt."""
     return RunLogWriter.start(
         repo_root=ctx.repo_root,
-        slug=args.name,
+        slug=slug_from_filename(plan_path),
         command="run-reconcile",
         argv=list(sys.argv[1:]),
         plan_path=plan_path,

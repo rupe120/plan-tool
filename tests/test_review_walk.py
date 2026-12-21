@@ -1853,6 +1853,45 @@ class TestCliReviewWalkSubcommand:
         assert captured["response_policy"] is WalkResponsePolicy.FULL
         assert captured["run_logger"] is not None
 
+    @pytest.mark.parametrize("spelling", ["plan", "plan.md"])
+    def test_cmd_review_walk_logs_under_the_plans_canonical_slug_whatever_spelling_was_typed(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        spelling: str,
+    ) -> None:
+        """One plan, one run folder: the walk must not log under ``plan.md`` when
+        the operator types the filename (BACKLOG #564)."""
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("spelling")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
+        )
+
+        def walk(saved, **kwargs):
+            kwargs["action_fn"](saved.recommendations[0])
+            return WalkResult(answered=1, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(["--manifest", str(manifest), "reconcile-plan-walk", spelling])
+            == 0
+        )
+        runs = tmp_path / ".plan-tool" / "runs"
+        assert sorted(p.name for p in runs.iterdir()) == ["plan"]
+
     def test_cmd_review_walk_tty_opens_run_log_on_first_dispatch(
         self,
         tmp_path: Path,

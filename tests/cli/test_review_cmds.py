@@ -1527,11 +1527,12 @@ def _stub_refresh_cli(
     command: str = "reconcile-plan",
     extra_argv: list[str] | None = None,
     prepare_drift: bool = True,
+    name: str = "demo",
 ) -> int:
     if prepare_drift:
         _prepare_refresh_drift_demo(registered_plan, content_drift=True)
     _bind_run_step_invoker_stub(monkeypatch, invoker)
-    argv = [command, "demo", "--refresh"]
+    argv = [command, name, "--refresh"]
     if extra_argv:
         argv.extend(extra_argv)
     return main(registered_plan.argv(*argv))
@@ -2318,6 +2319,24 @@ class TestReconcilePlanRefreshCmdRunLogReceipts:
         rc = main(registered_plan.argv("reconcile-plan", "demo", "--refresh"))
         assert rc == 0
         assert _reconcile_run_log_paths(registered_plan.root, "demo") == []
+
+    @pytest.mark.parametrize("spelling", ["demo", "1-demo", "1-demo.md"])
+    def test_refresh_logs_under_the_plans_canonical_slug_whatever_spelling_was_typed(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch, spelling: str
+    ) -> None:
+        """One plan, one run folder. The CLI accepts a slug, a filename stem or a
+        filename for the same plan; the log folder must not follow the spelling,
+        or ``runs``, the in-flight view and the in-flight slot split one plan in
+        two (BACKLOG #564)."""
+        rc = _stub_refresh_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(3, "no findings\n"),
+            name=spelling,
+        )
+        assert rc == 0
+        runs = registered_plan.root / ".plan-tool" / "runs"
+        assert sorted(p.name for p in runs.iterdir()) == ["demo"]
 
     def test_refresh_dry_run_with_drift_makes_no_backend_call_and_writes_no_log(
         self,
