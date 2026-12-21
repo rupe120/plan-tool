@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from plan_tool.renumber_refs import RefSweepHit, rewrite_detail_h1, scan_step_refs
 
 
@@ -112,20 +114,19 @@ class TestScanStepRefs:
 
         assert [hit.line_no for hit in hits] == [3]
 
-    def test_plural_form_steps_n_matches(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize(
+        "text", ["steps 2–5", "steps 2-5", "Steps 2 — 5"]
+    )
+    def test_range_reports_every_moved_or_carved_id_inside_it(
+        self, tmp_path: Path, text: str
+    ) -> None:
+        # Catches a range read as its first number: 3 and 5 would go unreported.
         path = tmp_path / "body.md"
-        path.write_text("steps 2–3\n", encoding="utf-8")
+        path.write_text(f"{text} shipped\n", encoding="utf-8")
 
-        assert scan_step_refs([path], old_to_new={2: 4, 3: 5}) == [
-            RefSweepHit(
-                kind="shifted-id",
-                old_id=2,
-                new_id=4,
-                path=path,
-                line_no=1,
-                line="steps 2–3",
-            )
-        ]
+        hits = scan_step_refs([path], old_to_new={3: None, 5: 4, 6: 5})
+
+        assert [(hit.old_id, hit.new_id) for hit in hits] == [(3, None), (5, 4)]
 
     def test_deduplicates_same_id_same_line(self, tmp_path: Path) -> None:
         path = tmp_path / "body.md"

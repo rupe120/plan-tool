@@ -15,9 +15,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-# A prose reference is only the first number in ``steps A–B``; range
-# expansion is deliberately out of scope.
-_STEP_REF_RE = re.compile(r"(?i)\bsteps?\s+(\d+)\b")
+# ``step N``, or a range ``steps A–B`` (hyphen, en or em dash) covering A to B.
+_STEP_REF_RE = re.compile(r"(?i)\bsteps?\s+(\d+)(?:\s*[-–—]\s*(\d+))?\b")
 _DETAIL_H1_RE = re.compile(r"^# Step (\d+)\b")
 
 
@@ -64,25 +63,26 @@ def _scan_text(
     seen: set[tuple[Path, str, str, int]] = set()
     for line_no, line in enumerate(text.splitlines(), start=1):
         for match in _STEP_REF_RE.finditer(line):
-            old_id = int(match.group(1))
-            if old_id not in old_to_new:
-                continue
-            new_id = old_to_new[old_id]
-            kind = "carved-id" if new_id is None else "shifted-id"
-            key = (path, kind, str(old_id), line_no)
-            if key in seen:
-                continue
-            seen.add(key)
-            hits.append(
-                RefSweepHit(
-                    kind=kind,
-                    old_id=old_id,
-                    new_id=new_id,
-                    path=path,
-                    line_no=line_no,
-                    line=line.strip(),
+            first = int(match.group(1))
+            last = int(match.group(2) or first)
+            # Walk the mapped ids, not the range, so a large bound costs nothing.
+            for old_id in sorted(i for i in old_to_new if first <= i <= last):
+                new_id = old_to_new[old_id]
+                kind = "carved-id" if new_id is None else "shifted-id"
+                key = (path, kind, str(old_id), line_no)
+                if key in seen:
+                    continue
+                seen.add(key)
+                hits.append(
+                    RefSweepHit(
+                        kind=kind,
+                        old_id=old_id,
+                        new_id=new_id,
+                        path=path,
+                        line_no=line_no,
+                        line=line.strip(),
+                    )
                 )
-            )
     return hits
 
 

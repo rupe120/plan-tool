@@ -2311,7 +2311,7 @@ class TestSplitCmd:
         assert rc == 0
         err = capsys.readouterr().err
         assert (
-            "L7 [shifted-id] step 4 (now step 5 after renumber): "
+            "04-next.md:L7 [shifted-id] step 4 (now step 5 after renumber): "
             "See step 4 for the moved work." in err
         )
 
@@ -2930,7 +2930,7 @@ class TestMergeCmd:
 
         assert rc == 0
         assert (
-            "L5 [shifted-id] step 4 (now step 3 after renumber): "
+            "04-a.md:L5 [shifted-id] step 4 (now step 3 after renumber): "
             "See step 4 for the moved work." in capsys.readouterr().err
         )
 

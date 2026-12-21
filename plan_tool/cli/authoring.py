@@ -2723,7 +2723,7 @@ def _render_ref_scan_hits(hits: list[RefSweepHit]) -> None:
             if hit.new_id is not None
             else f"step {hit.old_id} (carved out)"
         )
-        warn(f"  L{hit.line_no} [{hit.kind}] {detail}: {hit.line}")
+        warn(f"  {hit.path.name}:L{hit.line_no} [{hit.kind}] {detail}: {hit.line}")
 
 
 def cmd_split(args: argparse.Namespace) -> int:

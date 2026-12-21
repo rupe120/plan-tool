@@ -476,6 +476,7 @@ class BodySweepHit:
     detail: str
     line_no: int
     line: str
+    path: Path | None = None  # None: ``line_no`` counts within the plan body
 
 
 def find_scope_out_body_hits(
@@ -529,7 +530,7 @@ def _body_sweep_hit_from_ref(hit: RefSweepHit) -> BodySweepHit:
         else f"step {hit.old_id} (now step {hit.new_id} after renumber)"
     )
     return BodySweepHit(
-        kind=hit.kind, detail=detail, line_no=hit.line_no, line=hit.line
+        kind=hit.kind, detail=detail, line_no=hit.line_no, line=hit.line, path=hit.path
     )
 
 

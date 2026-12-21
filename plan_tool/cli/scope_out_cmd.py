@@ -97,7 +97,8 @@ def _render_body_sweep_hits(hits) -> None:
         f"auto-rewrite is out of scope:"
     )
     for hit in hits:
-        warn(f"  L{hit.line_no} [{hit.kind}] {hit.detail}: {hit.line}")
+        where = hit.path.name if hit.path else "plan body"
+        warn(f"  {where}:L{hit.line_no} [{hit.kind}] {hit.detail}: {hit.line}")
 
 
 def render_scope_out_result(
