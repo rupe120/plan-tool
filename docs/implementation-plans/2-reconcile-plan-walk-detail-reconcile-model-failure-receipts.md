@@ -30,8 +30,11 @@ steps:
     `argv`, and walk flags (`rewalk`, `include_info`, structural-remedy flags). Pass
     that logger into `_build_review_action_fn` so follow-on `detail-reconcile` `run_step`
     calls reuse the shipped `_record_reconcile_failure_receipt` in `launcher.py` unchanged.
-    Wrap the walk in `try`/`finally` and call `run_end` with the real exit rc (including
-    interrupt), matching `_run_logged_audit` in the same file. Leave validation exits,
+    Track `rc` for every return path. Wrap the logged walk in `try`/`finally`.
+    On `KeyboardInterrupt`, set `rc=130` and `error="interrupted"`, then raise
+    `SystemExit(130)`, matching `_run_logged_audit` in the same file. `finally`
+    calls `run_end` with `outcome="success"` only when `rc == 0`, otherwise
+    `outcome="error"`, and passes the tracked `rc` and error. Leave validation exits,
     empty saves, remote skip-only walks, non-TTY report-only walks, `plan_path is
     None` (no action handler), and `cmd_review`/`reconcile.py` already-logged walks
     untouched — no second log. This path only appends run-log JSONL and may trigger
@@ -60,6 +63,8 @@ steps:
     leave printed walk outcome and exit code unchanged; JSONL holds no raw reply text.
     Assert `RunLogWriter.start`/`run_end` fire only when an action handler is built
     (`test_review_walk.py` TTY setup case gains `run_logger` on the builder call).
+    Pin logged-walk interrupt: `run_end` records `rc=130` / `interrupted` and the
+    command exits 130.
     Add no-spend silence cases (validation rc 2, empty recommendations, non-TTY, remote
     skip-only, unresolved plan). Assert `reconcile-plan` inline walks still use the
     existing command logger and create no `reconcile-plan-walk` JSONL. Drive receipt
@@ -177,10 +182,14 @@ returned `stdout`; retain `_invoker_stats(invoker).final_text or stdout`.
   `LauncherError` or non-zero exit still marks the finding failed and
   continues the walk. `cmd_review_walk` still returns 0 after a
   completed TTY walk.
-- **The new log records the walk's real end.** `run_end` uses the body's
-  real rc, including an interrupt, matching other logged CLI verbs.
-  This slice does not change walk prompts, apply outcomes, or the
-  command's exit code.
+- **The new log records the walk's real end.** Track `rc` for every
+  return path. On `KeyboardInterrupt`, set `rc=130` and
+  `error="interrupted"`, write `run_end` with `outcome="error"`, then
+  raise `SystemExit(130)`, matching `_run_logged_audit`. Every other
+  path writes `run_end` with the tracked rc. This slice does not change
+  walk prompts, apply outcomes, or the command's ordinary result exit
+  codes. Interrupt on a logged walk exits 130, the same logged-verb
+  contract.
 - **Ordering and best-effort.** Classify, write the sidecar, emit the
   receipt, then skip, continue, or re-raise as today. Length-zero
   retained reply is handed to the leaf as `None`. A sidecar or receipt
@@ -342,8 +351,10 @@ tests and the docs producer entries.
   A usable findings reply emits no receipt.
 - Receipts use phase `claude_call` and the shipped `_run/<slug>/`
   sidecar namespace. The new log uses command `reconcile-plan-walk`.
-- Printed walk result, saved findings, apply outcomes and exit code do
-  not change, including when a diagnostic write fails.
+- Printed walk result, saved findings, apply outcomes and ordinary
+  result exit codes do not change, including when a diagnostic write
+  fails. A logged walk interrupt records `run_end` with `rc=130`,
+  `outcome="error"`, and `error="interrupted"`, then exits 130.
 - Length-zero rejected final reply keeps `reason` as `invoke` or
   `malformed-findings`, records `sidecar_disposition` `no-response`,
   and writes no sidecar file; a whitespace-only retained reply is kept.
