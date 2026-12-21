@@ -956,10 +956,10 @@ Logic review converged on two consecutive clean passes. The later backlog and le
 | Change | PR #469: `split`, `merge` and `scope-out` rewrite detail headings and report stale step references |
 | Branch | `structural-renumber-detail-h1s` |
 | Review range | `origin/main...HEAD` |
-| Last logic change | the pass 3 fix commit |
+| Last logic change | `522edb853` |
 | Checks | Full suite after the pass 3 fixes: 16,806 passed, 65 skipped, without backend binaries |
 | Reviewers | Pass 0: `/code-review 469` at `bddaa6f2f`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
-| Disposition | In review |
+| Disposition | Paused after pass 4 for an owner decision on wrapped references |
 
 Settled: prose references are reported and never rewritten. Bodies of replaced steps
 (previewed for archive, or newly authored) are not scanned. Detail files that no
@@ -997,9 +997,16 @@ Pass 2 (`4cf9cc6cb`), low-yield:
 
 Pass 3 (`1dcd860af`):
 
-1. A heading already stale before a rename was neither rewritten nor reported: `fixed` in the
-   pass 3 fix commit. This was the third fix around the heading skip, so the rule moved to the
+1. A heading already stale before a rename was neither rewritten nor reported: `fixed 522edb853`. This was the third fix around the heading skip, so the rule moved to the
    rewrite: a renamed file's heading takes its new id whatever number it held.
 2. The escalated split reports wrong ids on a plan with gapped ids: `tracked` in `BUG_BACKLOG.md`
    (the missing refusal predates this change).
-3. A `scope-out` preview missed details behind a directory symlink: `fixed` in the pass 3 fix commit.
+3. A `scope-out` preview missed details behind a directory symlink: `fixed 522edb853`.
+
+Pass 4 (`522edb853`):
+
+1. A reference wrapped between `step` and its number is not reported: `pending`, owner decision.
+   A search of the plan files (saved reports excluded) found at most 28 wrapped references
+   against 18,887 on one line, in 12 of 1,602 files.
+2. `heading_rewrites` has no production reader: `pending`.
+3. `docs/ARCHITECTURE.md` has no entry for `renumber_refs.py`: `pending`.
