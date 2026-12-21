@@ -12650,6 +12650,649 @@ class TestConceptualAuditReportPersistence:
         assert next(r for r in saved.recommendations if r.id == "comp-x").impact == "high"
 
 
+_DRIFT_DEMO_PLAN = """---
+title: Drift receipt demo
+intent: exercise completeness iterate drift auto-reconcile receipts
+status: in-progress
+priority: medium
+steps:
+  - id: 1
+    title: build the thing
+    intent: why the only step exists
+    files:
+      - foo.py
+    status: done
+---
+
+## Overview
+
+Real overview.
+
+## Problem statement
+
+Real problem.
+
+## Architecture
+
+Real architecture.
+
+## Steps
+
+See frontmatter.
+
+## Out of scope
+
+Real scope text.
+
+## Risks
+
+Real risks.
+
+## Testing
+
+Real testing.
+
+## Acceptance criteria
+
+foo.py:bar() must return 42.
+
+## Deferred
+
+Real deferred.
+"""
+
+
+def _prepare_drift_iterate_demo(registered_plan) -> Path:
+    path = registered_plan.plans_dir / "1-demo.md"
+    path.write_text(_DRIFT_DEMO_PLAN, encoding="utf-8")
+    (registered_plan.root / "foo.py").write_text(
+        "def bar():\n    return 41\n", encoding="utf-8"
+    )
+    registered_plan.write_manifest()
+    return path
+
+
+def _wire_drift_iterate_stubs(
+    monkeypatch,
+    registered_plan,
+    *,
+    apply_mutates: bool = True,
+    check_drift_hook=None,
+) -> Path:
+    from plan_tool import drift_detection as drift_detection_module
+    from plan_tool import launcher as launcher_module
+    from plan_tool import review as review_module
+    from plan_tool.launcher import ApplyFindingResult
+    from plan_tool.review import Recommendation
+
+    foo = registered_plan.root / "foo.py"
+
+    monkeypatch.setattr(
+        review_module,
+        "shell_review_invoker",
+        lambda _p: (
+            0,
+            "## Correctness findings\n\n_(none)_\n\n"
+            "## Completeness findings\n\n_(none)_\n",
+        ),
+    )
+    monkeypatch.setattr(
+        review_module,
+        "collect_deterministic_findings",
+        lambda *a, **kw: [
+            Recommendation(
+                id="body-A",
+                source="body-completeness",
+                severity="medium",
+                step_id=None,
+                title="A",
+                body="A",
+            ),
+        ],
+    )
+
+    def fake_apply(plan_path_arg, **kwargs):
+        if apply_mutates:
+            foo.write_bytes(foo.read_bytes() + b"_drift")
+        return ApplyFindingResult(
+            step_id=kwargs.get("step_id"),
+            exit_code=0,
+            verdict="APPLIED",
+            summary="ok",
+            diff_text="",
+            pre_snapshot={},
+            stdout="",
+        )
+
+    monkeypatch.setattr(launcher_module, "apply_finding", fake_apply)
+
+    if check_drift_hook is not None:
+        real_check = drift_detection_module.check_drift
+
+        def wrapped(lock):
+            return check_drift_hook(lock, real_check)
+
+        monkeypatch.setattr(drift_detection_module, "check_drift", wrapped)
+
+    return foo
+
+
+def _read_completeness_iterate_events(
+    repo_root: Path, slug: str, *, latest: bool = False
+) -> list[dict]:
+    from plan_tool.run_log import read_run_events
+    from tests.cli.test_review_cmds import _reconcile_run_log_paths
+
+    logs = _reconcile_run_log_paths(repo_root, slug)
+    assert logs, "expected at least one completeness iterate JSONL"
+    path = max(logs, key=lambda p: p.stat().st_mtime) if latest else logs[0]
+    return read_run_events(path)
+
+
+def _normalize_drift_halt_stderr(text: str) -> str:
+    """Drop run-unique report ids/timestamps so two drift halts are comparable."""
+    text = re.sub(r"\d{8}-\d{6}-completeness\.md", "<completeness-report>", text)
+    text = re.sub(
+        r"\d{8}-\d{6}-detail-reconcile\.json", "<detail-reconcile-report>", text
+    )
+    text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", "<ts>", text)
+    text = re.sub(r"Elapsed: \d+\.\d+s", "Elapsed: <elapsed>", text)
+    return text
+
+
+def _drift_halt_stderr_without_receipt_io_warnings(text: str) -> str:
+    lines = [
+        line
+        for line in _normalize_drift_halt_stderr(text).splitlines()
+        if "could not record model failure receipt" not in line
+    ]
+    return "\n".join(lines)
+
+
+def _run_drift_iterate_cli(
+    registered_plan,
+    monkeypatch,
+    invoker,
+    *,
+    extra_argv: tuple[str, ...] = (),
+    apply_mutates: bool = True,
+    check_drift_hook=None,
+) -> int:
+    from plan_tool.cli.app import main
+    from tests.cli.test_review_cmds import _bind_run_step_invoker_stub
+
+    _prepare_drift_iterate_demo(registered_plan)
+    _wire_drift_iterate_stubs(
+        monkeypatch,
+        registered_plan,
+        apply_mutates=apply_mutates,
+        check_drift_hook=check_drift_hook,
+    )
+    _bind_run_step_invoker_stub(monkeypatch, invoker)
+    return main(
+        registered_plan.argv(
+            "completeness-audit",
+            "demo",
+            "--iterate",
+            "--yes",
+            "--max-iterations",
+            "3",
+            "--audit-passes",
+            "1",
+            *extra_argv,
+        )
+    )
+
+
+@pytest.mark.integration
+class TestCompletenessDriftAutoReconcileRunLogReceipts:
+    """Logged ``completeness-audit --iterate`` drift ``detail-reconcile`` receipts."""
+
+    def test_iterate_drift_invoke_nonzero_emits_one_claude_call_receipt_with_written_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import (
+            _assert_no_rejected_text_in_jsonl,
+            _receipts,
+            _tuple_invoker,
+        )
+
+        sentinel = "SECRET-DRIFT-INVOKE"  # pragma: allowlist secret
+        reply = sentinel + "\n"
+        rc = _run_drift_iterate_cli(
+            registered_plan, monkeypatch, _tuple_invoker(3, reply)
+        )
+        assert rc == 2
+
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        start = [e for e in events if e.get("event") == "run_start"]
+        assert start and start[0]["command"] == "completeness"
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        receipt = receipts[0]
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["sidecar_path"].startswith(
+            ".plan-tool/parse-failures/_run/demo/"
+        )
+        sidecar = registered_plan.root / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == reply
+        assert receipt["response_bytes"] == len(reply.encode("utf-8"))
+        assert receipt["response_sha256"] == hashlib.sha256(
+            reply.encode("utf-8")
+        ).hexdigest()
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_iterate_drift_malformed_findings_exit_zero_emits_malformed_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import (
+            _MALFORMED_RECONCILE_REPLY,
+            _receipts,
+            _tuple_invoker,
+        )
+
+        rc = _run_drift_iterate_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(0, _MALFORMED_RECONCILE_REPLY),
+        )
+        assert rc == 2
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "malformed-findings"
+        assert receipt["sidecar_disposition"] == "written"
+        assert (
+            registered_plan.root / receipt["sidecar_path"]
+        ).read_text(encoding="utf-8") == _MALFORMED_RECONCILE_REPLY
+
+    def test_iterate_drift_invoker_raised_emits_receipt_then_fails_command_not_drift_halt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import (
+            _assert_no_rejected_text_in_jsonl,
+            _receipts,
+            _sidecar_files,
+        )
+
+        secret = "DRIFT-ITER-RAISE"  # pragma: allowlist secret
+
+        def boom(_prompt: str) -> tuple[int, str]:
+            raise RuntimeError(secret)
+
+        rc = _run_drift_iterate_cli(registered_plan, monkeypatch, boom)
+        assert rc != 2
+        assert rc == 1
+
+        events = _read_completeness_iterate_events(
+            registered_plan.root, "demo", latest=True
+        )
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+        _assert_no_rejected_text_in_jsonl(events, secret)
+
+    def test_iterate_drift_usable_findings_emit_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import (
+            _USABLE_FINDINGS_STDOUT,
+            _receipts,
+            _sidecar_files,
+            _tuple_invoker,
+        )
+
+        rc = _run_drift_iterate_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(0, _USABLE_FINDINGS_STDOUT),
+        )
+        assert rc == 2
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_no_auto_reconcile_on_drift_emits_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import _receipts, _tuple_invoker
+
+        sentinel = "MUST-NOT-INVOKE"  # pragma: allowlist secret
+
+        def must_not_run(_prompt: str) -> tuple[int, str]:
+            raise AssertionError("invoker must not run when auto-reconcile is off")
+
+        rc = _run_drift_iterate_cli(
+            registered_plan,
+            monkeypatch,
+            must_not_run,
+            extra_argv=("--no-auto-reconcile-on-drift",),
+        )
+        assert rc == 2
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+        assert sentinel not in json.dumps(events)
+
+    def test_allow_drift_emits_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import _receipts
+
+        def must_not_run(_prompt: str) -> tuple[int, str]:
+            raise AssertionError("invoker must not run when drift is allowed")
+
+        rc = _run_drift_iterate_cli(
+            registered_plan,
+            monkeypatch,
+            must_not_run,
+            extra_argv=("--allow-drift",),
+        )
+        assert rc == 0
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+
+    def test_empty_auto_reconcile_bucket_emits_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import _receipts
+
+        orphan = registered_plan.root / "orphan.py"
+        orphan.write_text("x\n", encoding="utf-8")
+
+        def unmapped_only(_lock, _real):
+            return [orphan]
+
+        def must_not_run(_prompt: str) -> tuple[int, str]:
+            raise AssertionError("invoker must not run for unmapped drift only")
+
+        rc = _run_drift_iterate_cli(
+            registered_plan,
+            monkeypatch,
+            must_not_run,
+            check_drift_hook=unmapped_only,
+        )
+        assert rc == 2
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+
+    def test_nested_tail_suppress_run_log_emits_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.cli import build_parser
+        from plan_tool.cli.completeness_cmd import cmd_completeness
+
+        sentinel = "NESTED-SUPPRESS"  # pragma: allowlist secret
+        calls: list[str] = []
+
+        def failing(prompt: str) -> tuple[int, str]:
+            calls.append(prompt)
+            return 3, sentinel + "\n"
+
+        _prepare_drift_iterate_demo(registered_plan)
+        _wire_drift_iterate_stubs(monkeypatch, registered_plan)
+        from tests.cli.test_review_cmds import _bind_run_step_invoker_stub
+
+        _bind_run_step_invoker_stub(monkeypatch, failing)
+        args = build_parser().parse_args(
+            registered_plan.argv(
+                "completeness-audit",
+                "demo",
+                "--iterate",
+                "--yes",
+                "--max-iterations",
+                "3",
+                "--audit-passes",
+                "1",
+            )
+        )
+        args._suppress_run_log = True
+        rc = cmd_completeness(args)
+        assert rc == 2
+        assert len(calls) == 1
+        runs = registered_plan.root / ".plan-tool" / "runs"
+        assert not runs.exists() or not any(runs.rglob("*.jsonl"))
+
+    def test_incomplete_run_logger_emits_no_sidecar_nor_receipt(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        from plan_tool.cli.app import main
+        from tests.cli.test_review_cmds import (
+            _IdentityOverrideLogger,
+            _bind_run_step_invoker_stub,
+            _receipts,
+            _sidecar_files,
+        )
+
+        sentinel = "INCOMPLETE-DRIFT-LOGGER"  # pragma: allowlist secret
+        calls: list[str] = []
+
+        def failing(prompt: str) -> tuple[int, str]:
+            calls.append(prompt)
+            return 3, sentinel + "\n"
+
+        _prepare_drift_iterate_demo(registered_plan)
+        _wire_drift_iterate_stubs(monkeypatch, registered_plan)
+        _bind_run_step_invoker_stub(
+            monkeypatch,
+            failing,
+            logger_wrapper=lambda w: _IdentityOverrideLogger(w, "run_id"),
+        )
+        rc = main(
+            registered_plan.argv(
+                "completeness-audit",
+                "demo",
+                "--iterate",
+                "--yes",
+                "--max-iterations",
+                "3",
+                "--audit-passes",
+                "1",
+            )
+        )
+        err_logged = capsys.readouterr().err
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        assert len(calls) == 1
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+        _prepare_drift_iterate_demo(registered_plan)
+        _wire_drift_iterate_stubs(monkeypatch, registered_plan)
+        _bind_run_step_invoker_stub(monkeypatch, failing)
+        rc_baseline = main(
+            registered_plan.argv(
+                "completeness-audit",
+                "demo",
+                "--iterate",
+                "--yes",
+                "--max-iterations",
+                "3",
+                "--audit-passes",
+                "1",
+            )
+        )
+        err_baseline = capsys.readouterr().err
+        assert rc_baseline == rc == 2
+        assert _normalize_drift_halt_stderr(err_baseline) == _normalize_drift_halt_stderr(
+            err_logged
+        )
+
+    @pytest.mark.parametrize("reason_reply", [(3, "invoke"), (0, "malformed-findings")])
+    def test_iterate_drift_receipt_oserror_leaves_drift_halt_exit_and_stderr_unchanged(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        reason_reply: tuple[int, str],
+    ) -> None:
+        from plan_tool.run_log import RunLogWriter
+        from tests.cli.test_review_cmds import (
+            _MALFORMED_RECONCILE_REPLY,
+            _tuple_invoker,
+        )
+
+        exit_code, _reason = reason_reply
+        reply = (
+            _MALFORMED_RECONCILE_REPLY
+            if exit_code == 0
+            else "DRIFT-RECEIPT-OSERROR\n"
+        )
+        invoker = _tuple_invoker(exit_code, reply)
+        original_receipt = RunLogWriter.model_failure_receipt
+
+        def block_receipt(self, **_kwargs):
+            raise OSError("blocked")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", block_receipt)
+        baseline_rc = _run_drift_iterate_cli(registered_plan, monkeypatch, invoker)
+        baseline_err = capsys.readouterr().err
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", original_receipt)
+
+        rc = _run_drift_iterate_cli(
+            registered_plan, monkeypatch, invoker
+        )
+        err = capsys.readouterr().err
+        assert rc == baseline_rc == 2
+        assert "drift detected" in err
+        assert "drift detected" in baseline_err
+        assert _drift_halt_stderr_without_receipt_io_warnings(
+            err
+        ) == _drift_halt_stderr_without_receipt_io_warnings(baseline_err)
+        assert "warning: could not record model failure receipt" in baseline_err
+
+    @pytest.mark.parametrize("reason_reply", [(3, "invoke"), (0, "malformed-findings")])
+    def test_iterate_drift_sidecar_oserror_leaves_drift_halt_exit_and_stderr_unchanged(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        reason_reply: tuple[int, str],
+    ) -> None:
+        from plan_tool.model_response_sidecar import durable_write_bytes as real_write
+        from tests.cli.test_review_cmds import (
+            _MALFORMED_RECONCILE_REPLY,
+            _receipts,
+            _tuple_invoker,
+        )
+
+        exit_code, _reason = reason_reply
+        reply = (
+            _MALFORMED_RECONCILE_REPLY
+            if exit_code == 0
+            else "sidecar-os\n"
+        )
+        invoker = _tuple_invoker(exit_code, reply)
+
+        def run(*, sidecar_fails: bool) -> int:
+            if sidecar_fails:
+                monkeypatch.setattr(
+                    "plan_tool.model_response_sidecar.durable_write_bytes",
+                    lambda *_a, **_k: (_ for _ in ()).throw(OSError("disk full")),
+                )
+            else:
+                monkeypatch.setattr(
+                    "plan_tool.model_response_sidecar.durable_write_bytes",
+                    real_write,
+                )
+            return _run_drift_iterate_cli(registered_plan, monkeypatch, invoker)
+
+        baseline_rc = run(sidecar_fails=False)
+        baseline_err = capsys.readouterr().err
+        rc = run(sidecar_fails=True)
+        err = capsys.readouterr().err
+        assert rc == baseline_rc == 2
+        assert "drift detected" in err
+        assert "drift detected" in baseline_err
+        assert _drift_halt_stderr_without_receipt_io_warnings(
+            err
+        ) == _drift_halt_stderr_without_receipt_io_warnings(baseline_err)
+        events = _read_completeness_iterate_events(
+            registered_plan.root, "demo", latest=True
+        )
+        [receipt] = _receipts(events)
+        assert receipt["sidecar_disposition"] == "write-failed"
+
+    def test_iterate_drift_sidecar_on_disk_before_model_failure_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.run_log import RunLogWriter
+        from tests.cli.test_review_cmds import _sidecar_files, _tuple_invoker
+
+        body = "drift-sidecar-order-body\n"
+        seen: list[list[str]] = []
+        original = RunLogWriter.model_failure_receipt
+
+        def spy(self, **kwargs):
+            seen.append(
+                [
+                    p.read_text(encoding="utf-8")
+                    for p in _sidecar_files(registered_plan.root)
+                ]
+            )
+            return original(self, **kwargs)
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", spy)
+        _run_drift_iterate_cli(
+            registered_plan, monkeypatch, _tuple_invoker(3, body)
+        )
+        assert seen and seen[0] and seen[0][0] == body
+
+    def test_iterate_drift_pre_apply_branch_emits_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import _receipts, _tuple_invoker
+
+        foo = registered_plan.root / "foo.py"
+        calls = {"n": 0}
+
+        def pre_apply_only(_lock, real):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return [foo]
+            return []
+
+        rc = _run_drift_iterate_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(3, "pre-apply\n"),
+            apply_mutates=False,
+            check_drift_hook=pre_apply_only,
+        )
+        assert rc == 2
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        assert len(_receipts(events)) == 1
+
+    def test_iterate_drift_post_apply_branch_emits_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from tests.cli.test_review_cmds import _receipts, _tuple_invoker
+
+        rc = _run_drift_iterate_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(3, "post-apply\n"),
+        )
+        assert rc == 2
+        events = _read_completeness_iterate_events(registered_plan.root, "demo")
+        assert len(_receipts(events)) == 1
+
+    def test_normalize_drift_halt_stderr_drops_detail_reconcile_report_timestamps(
+        self,
+    ) -> None:
+        left = "saved to /tmp/20261221-040141-detail-reconcile.json"
+        right = "saved to /tmp/20261221-040142-detail-reconcile.json"
+        assert _normalize_drift_halt_stderr(left) == _normalize_drift_halt_stderr(right)
+        assert _normalize_drift_halt_stderr("Elapsed: 0.0s") == (
+            _normalize_drift_halt_stderr("Elapsed: 0.1s")
+        )
+
+
 @pytest.mark.integration
 class TestConceptualAuditFailureReceipts:
     def test_iterate_rejection_receipts_do_not_change_exit_code_or_saved_report(

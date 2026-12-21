@@ -8960,6 +8960,7 @@ class TestCmdCompletenessConceptWiring:
             run_step_calls.append({
                 "step_id": kwargs.get("step_id"),
                 "mode": kwargs.get("mode"),
+                "run_logger": kwargs.get("run_logger"),
             })
             return RunResult(
                 step_id=kwargs.get("step_id") or 1,
@@ -8995,6 +8996,7 @@ class TestCmdCompletenessConceptWiring:
         assert len(run_step_calls) == 1
         assert run_step_calls[0]["mode"] == "detail-reconcile"
         assert run_step_calls[0]["step_id"] == 1
+        assert run_step_calls[0]["run_logger"] is not None
 
         err = capsys.readouterr().err
         # Header announces the auto-audit.

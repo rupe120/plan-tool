@@ -8,7 +8,7 @@ intent: Every logged `plan-tool completeness-audit --iterate` drift `detail-reco
   rule and exit code stay exactly as they are today. `invoke` and `malformed-findings`
   still halt on drift with today's exit `2`; `invoker-raised` still fails the command
   after the receipt.
-status: planning
+status: completed
 priority: medium
 risk_profile: standard
 risk_profile_rationale: Risk declaration uses standard because --yes does not accept
@@ -25,7 +25,7 @@ steps:
   complexity: low
   change_type: feature
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/01-pass-iterate-loop-existing-run-logger.md
-  status: current
+  status: done
   description: 'Pass the iterate loop''s existing `run_logger` into both pre-apply
     and post-apply `_run_auto_reconcile_on_drift` calls in `plan_tool/cli/completeness_phases.py:_run_iterate_convergence_loop`,
     matching `plan_tool/cli/reconcile.py:_iterate_reconcile_loop`, `plan_tool/create.py`,
@@ -51,6 +51,7 @@ steps:
     1: Both drift call sites must pass `run_logger` before integration cases can observe
       receipts.
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/02-deterministic-coverage-completeness.md
+  status: done
   description: 'Add deterministic coverage for completeness iterate drift auto-reconcile
     receipts without changing `plan_tool/launcher.py` (existing `TestRunStepReconcileFailureReceipts`
     stays the producer contract). In `tests/test_cli.py`, extend `TestCmdCompletenessConceptWiring.test_auto_reconcile_on_drift_runs_reconcile_per_affected_step`
@@ -88,6 +89,7 @@ steps:
   depends_on_notes:
     1: Doc bullets must describe the wiring landed in step 1.
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/03-update-producer-documentation-so.md
+  status: done
   description: 'Update producer documentation so completeness-audit drift auto-reconcile
     is listed beside the existing `plan_audit` completeness receipt, not left implicit
     under generic step-scoped reconcile text alone. In `DATA_CONTRACT.md`, extend
@@ -98,9 +100,9 @@ steps:
     sidecars when a complete iterate logger is attached — missing `run_logger`, or
     missing any of `repo_root`, `slug`, or `run_id`, writes none; nested suppressed
     tails, `--no-auto-reconcile-on-drift`, and `--allow-drift` still write none. In
-    `docs/OPERATIONS.md` and `RUNBOOK.md`,
-    add the same operator-facing summary and grep guidance next to the existing completeness
-    `plan_audit` and step-scoped reconcile paragraphs. Add `changelog.d/completeness-audit-drift-model-failure-receipts.md`
+    `docs/OPERATIONS.md` and `RUNBOOK.md`, add the same operator-facing summary and
+    grep guidance next to the existing completeness `plan_audit` and step-scoped reconcile
+    paragraphs. Add `changelog.d/completeness-audit-drift-model-failure-receipts.md`
     for release notes. Read landed names from code; do not cite symbols from modules
     this plan did not change. Destructive operations: none.'
 - id: 4
@@ -117,6 +119,7 @@ steps:
     2: Bookkeeping should follow tests that pin the shipped behavior.
     3: Bookkeeping should match the updated producer docs.
   detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/04-update-bug-backlog-md-entry-model.md
+  status: done
   description: 'Update `BUG_BACKLOG.md` entry "Model-backed commands do not share
     one complete terminal failure receipt": add a dated shipped-slice line for completeness-audit
     drift auto-reconcile (logged standalone `--iterate` through `completeness_phases`

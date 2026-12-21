@@ -2142,18 +2142,28 @@ or rejected conceptual-audit call, with no `parse_failure` row. Its phase is
 that pass's first reply and an even one is the re-prompt. `plan-tool runs show`
 does not print `reason` or `sidecar_path`; read them from the run's JSONL (`grep
 model_failure_receipt .plan-tool/runs/<slug>/<run-id>.jsonl`), and when
-`sidecar_path` is present, read the reply there.
+`sidecar_path` is present, read the reply there. The same JSONL also holds drift
+`detail-reconcile` receipts from logged standalone `completeness-audit --iterate`
+when auto-reconcile runs: `phase` `claude_call`, `attempt` `1`, reasons `invoke`,
+`invoker-raised`, or `malformed-findings`, sidecars under
+`.plan-tool/parse-failures/_run/<run-log-slug>/` when disposition is `written`.
+No drift receipt on `--allow-drift`, `--no-auto-reconcile-on-drift`, a nested
+completeness tail with a suppressed run log, an empty auto-reconcile bucket, or
+when no iterate logger is attached or the logger lacks `repo_root`, `slug`, or
+`run_id`.
 
 A failed or unusable step-scoped reconcile call (`run_step` in
 `detail-reconcile` or `run-reconcile` mode) also emits a `model_failure_receipt`, with no
 `parse_failure` row. Its reason is `invoke`, `invoker-raised` or
 `malformed-findings`, and its sidecars are under
 `.plan-tool/parse-failures/_run/<run-log-slug>/`. Any such call with a run logger
-writes into that run log, whichever command started it; a call with no run
-logger writes none. A runner failure that the production invoker catches appears
-as `invoke`, with the error text in the sidecar. An empty reply has no sidecar.
-Read `reason` and `sidecar_path` from the JSONL as for the completeness receipt
-above.
+writes into that run log, whichever command started it — including logged
+`completeness-audit --iterate` drift auto-reconcile on the same
+`command` `completeness` JSONL as `plan_audit` (see above). A call with no
+`run_logger`, or a logger missing any of `repo_root`, `slug`, or `run_id`, writes
+none. A runner failure that the production invoker catches appears as `invoke`,
+with the error text in the sidecar. An empty reply has no sidecar. Read `reason`
+and `sidecar_path` from the JSONL as for the completeness receipt above.
 
 `plan-tool reconcile-plan` (and `reconcile`/`review` aliases) emits a
 `model_failure_receipt` for a failed or unusable semantic review call and, when

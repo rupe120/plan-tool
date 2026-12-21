@@ -2672,6 +2672,7 @@ def _run_iterate_convergence_loop(
                                         plan_path=path,
                                         plan_slug=args.name,
                                         repo_root=ctx.repo_root,
+                                        run_logger=run_logger,
                                     )
                                 _emit_scope_guard_plan(
                                     scope_buffer,
@@ -2943,6 +2944,7 @@ def _run_iterate_convergence_loop(
                                         plan_path=path,
                                         plan_slug=args.name,
                                         repo_root=ctx.repo_root,
+                                        run_logger=run_logger,
                                     )
                                 _emit_scope_guard_plan(
                                     scope_buffer,
