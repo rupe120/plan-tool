@@ -59,7 +59,7 @@ steps:
   depends_on_notes:
     1: standalone walk opens a run log and forwards it into `_build_review_action_fn`
   detail: docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/02-pin-standalone-reconcile-plan-walk.md
-  status: current
+  status: done
   description: 'Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile`
     receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py`
     refresh receipt tests where they fit): on a logged TTY walk, each closed rejection
@@ -94,6 +94,7 @@ steps:
   depends_on_notes:
     2: tests pin the logging and receipt behavior the docs and backlog entries describe
   detail: docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/03-update-producer-docs-data-contract-md.md
+  status: current
   description: 'Update producer docs: in `DATA_CONTRACT.md`, `docs/OPERATIONS.md`,
     and `RUNBOOK.md`, name logged standalone `reconcile-plan-walk` follow-on `detail-reconcile`
     as covered by the shipped step-scoped receipt when a complete logger is attached;
