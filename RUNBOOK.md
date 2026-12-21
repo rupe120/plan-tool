@@ -2181,8 +2181,9 @@ code drift triggers scoped `detail-reconcile` and the CLI opened a run logger on
 the spend path, failures use the same step-scoped receipt shape (`phase`
 `claude_call`, reasons `invoke`, `invoker-raised`, and `malformed-findings`,
 sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`, JSONL under
-`.plan-tool/runs/<plan-slug>/`). No drift, footprint-only restamp, or a
-zero-spend reconcile tail leaves no JSONL on `--refresh`.
+`.plan-tool/runs/<plan-slug>/`). No drift, footprint-only restamp, `--dry-run`,
+or a zero-spend reconcile tail leaves no JSONL on `--refresh`. `--refresh
+--dry-run` reports the drift and the steps it would reconcile and writes nothing.
 
 `plan-tool verify-all` (`reconcile-all`/`review-all`/`verify` aliases) emits a
 `model_failure_receipt` for each rejecting per-step call on logged `--mode`
@@ -2301,7 +2302,7 @@ distinguishing axis is *when (and whether) a Claude call fires*:
 |------|--------------|--------------|
 | `reconcile-plan <name>` | Plan-vs-code audit that mutates the plan to match drifted code. | **Every run** (one call). |
 | `reconcile-plan-walk <name>` | Replay a *saved* reconcile's findings interactively — runs no audit. | **No audit** (replays saved findings); **On apply**, Claude runs (`apply-finding`, or follow-on `detail-reconcile`/`detail`); a TTY walk logs the run from its first apply. |
-| `reconcile-plan <name> --refresh` | Cheap fingerprint gate: reconcile **only** the drifted files, skip Claude on no drift. | **Only if code drifted.** |
+| `reconcile-plan <name> --refresh` | Cheap fingerprint gate: reconcile **only** the drifted files, skip Claude on no drift. | **Only if code drifted** (never under `--dry-run`). |
 | `create <name> --reprocess` | Fill `_(TODO)_` placeholders from an archived predecessor — nothing to do with code. | **None** (deterministic merge). |
 
 One-line discriminator: **reconcile-plan = audit now; reconcile-plan-walk
