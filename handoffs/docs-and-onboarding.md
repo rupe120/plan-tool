@@ -232,3 +232,27 @@ example so readers can inspect the artifacts behind the condensed snippets.
 Local review verifies the destination and preserves existing onboarding anchors;
 this is a documentation-only link addition. The owner's earlier request to
 merge PR #279 remains pending its CI result.
+
+## README: Update an existing project
+
+*Opened 2026-12-21.*
+
+| Field | Value |
+| --- | --- |
+| Scope | README only: the first-plan example-run wording and link, a new "Update an existing project" section between "Your first plan" and "Install the skill", a back-link from "Follow a worked plan", and fenced code blocks for prompt examples. |
+| Review range | `main..docs/readme-update-existing-project` (one commit, `e6796a960`). |
+| Checks | Full suite with backend binaries stripped from PATH: 16655 passed, 65 skipped. |
+| Reviewer | Headless `/code-review` at `high`, findings in `.tmp/readme-update-existing-project-code-review-N.md`. |
+| Disposition | Pass 1 pending. |
+
+### Settled decisions
+
+- Prompt examples are fenced code blocks; the scraper step list stays a blockquote. Owner decision, 2026-12-21.
+- "Update an existing project" points at the existing due-dates worked plan, and "Follow a worked plan" links back to it. Owner decision, 2026-12-21; no separate bug-fix example.
+- The README lead keeps the skill-first order and links the public scraper example (section "Scraper output in the onboarding lead" above).
+- Documentation is forward-looking, and developer docs follow `docs/reference/documentation-style.md` (`CLAUDE.md`).
+- The due-dates fixtures and audit transcripts are authored examples, not captured runs (`docs/demos/getting-started/README.md`).
+
+### Review pass 1
+
+_(pending)_
