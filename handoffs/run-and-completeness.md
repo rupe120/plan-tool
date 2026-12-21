@@ -937,6 +937,11 @@ Required outcome: a failed test-command gate and a failed step gate keep the las
 
 Pass 2 and pass 3 on `cad8e0499..f67fa7dc5` were clean.
 
+### Accuracy review of later commits
+
+- `b9a5bbd3c` removed the fulfilled MINOR entry and recorded the drain line. Accurate.
+- `10a71e556` recorded this ledger. Accurate.
+
 ### Closure
 
-Logic review converged on two consecutive clean passes.
+Logic review converged on two consecutive clean passes. The later backlog and ledger commits passed the accuracy check.
