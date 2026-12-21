@@ -5,9 +5,9 @@ intent: Every logged `plan-tool completeness-audit --iterate` drift `detail-reco
   call that fails, raises, or returns an exit-0 reply without a usable findings block
   leaves one redacted `model_failure_receipt` in that command's run log, backed by
   the shared sidecar owner. The command's printed halt, saved findings, drift-halt
-  rule and exit code stay exactly as they are today. `invoke` and
-  `malformed-findings` still halt on drift with today's exit `2`;
-  `invoker-raised` still fails the command after the receipt.
+  rule and exit code stay exactly as they are today. `invoke` and `malformed-findings`
+  still halt on drift with today's exit `2`; `invoker-raised` still fails the command
+  after the receipt.
 status: planning
 priority: medium
 risk_profile: standard
@@ -24,6 +24,7 @@ steps:
   - plan_tool/cli/completeness_phases.py
   complexity: low
   change_type: feature
+  detail: docs/implementation-plans/plan-details/completeness-audit-drift-model-failure-receipts/01-pass-iterate-loop-existing-run-logger.md
   status: current
   description: 'Pass the iterate loop''s existing `run_logger` into both pre-apply
     and post-apply `_run_auto_reconcile_on_drift` calls in `plan_tool/cli/completeness_phases.py:_run_iterate_convergence_loop`,
@@ -36,8 +37,8 @@ steps:
     any write or delete path.'
 - id: 2
   intent: Prove operators get the same step-scoped failure receipts on completeness
-    drift reconcile. `invoke` and `malformed-findings` keep today's drift halt;
-    `invoker-raised` still fails the command after the receipt.
+    drift reconcile. `invoke` and `malformed-findings` keep today's drift halt; `invoker-raised`
+    still fails the command after the receipt.
   files:
   - tests/test_cli.py
   - tests/test_auto_reconcile.py
@@ -57,21 +58,19 @@ steps:
     forwards a supplied `run_logger` to `run_step` and passes `None` when omitted.
     In `tests/cli/test_completeness_cmd.py`, add `@pytest.mark.integration` cases
     driving real `main([... completeness-audit ... --iterate ...])` with drift and
-    a stub invoker through real `run_step` (the shipped
-    `tests/cli/test_review_cmds.py:_bind_run_step_invoker_stub` pattern), not a
-    full `run_step` stub: each closed rejection (`invoke`,
-    `invoker-raised`, `malformed-findings`) emits exactly one `model_failure_receipt`
-    with `phase` `claude_call` and sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`
-    when disposition is `written`; usable findings, `--no-auto-reconcile-on-drift`,
-    `--allow-drift`, an empty step bucket, a nested tail with `_suppress_run_log`,
-    and a missing or incomplete logger emit none; rejected reply text never appears
-    in JSONL. For `invoke` and `malformed-findings`, printed drift halt and exit
-    code match a baseline when receipt or sidecar write is blocked (`OSError`).
-    The `invoker-raised` case asserts receipt fields and no rejected text in JSONL,
-    and still fails the command after the receipt rather than completing the drift
-    halt. Cover at least one sidecar-before-receipt ordering assert and pre-apply
-    vs post-apply drift branches where practical. Keep existing drift auto-reconcile
-    behavior tests green.'
+    a stub invoker through real `run_step` (the shipped `tests/cli/test_review_cmds.py:_bind_run_step_invoker_stub`
+    pattern), not a full `run_step` stub: each closed rejection (`invoke`, `invoker-raised`,
+    `malformed-findings`) emits exactly one `model_failure_receipt` with `phase` `claude_call`
+    and sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/` when disposition
+    is `written`; usable findings, `--no-auto-reconcile-on-drift`, `--allow-drift`,
+    an empty step bucket, a nested tail with `_suppress_run_log`, and a missing or
+    incomplete logger emit none; rejected reply text never appears in JSONL. For `invoke`
+    and `malformed-findings`, printed drift halt and exit code match a baseline when
+    receipt or sidecar write is blocked (`OSError`). The `invoker-raised` case asserts
+    receipt fields and no rejected text in JSONL, and still fails the command after
+    the receipt rather than completing the drift halt. Cover at least one sidecar-before-receipt
+    ordering assert and pre-apply vs post-apply drift branches where practical. Keep
+    existing drift auto-reconcile behavior tests green.'
 - id: 3
   intent: Keep contracts and runbooks honest so audits do not treat completeness drift
     reconcile as an uncovered producer.
