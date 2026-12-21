@@ -29,6 +29,8 @@ rows on the real ``reconcile-plan`` CLI path (stub ``shell_review_invoker``,
 JSONL under ``.plan-tool/runs/<slug>/``).
 ``TestReconcilePlanRefreshCmdRunLogReceipts`` does the same for logged
 ``--refresh`` ``detail-reconcile`` (stub ``launcher.run_step`` invoker).
+``TestReconcilePlanWalkCmdRunLogReceipts`` pins the same receipt shape on
+logged standalone ``reconcile-plan-walk`` follow-on ``detail-reconcile``.
 ``TestVerifyAllCmdRunLogReceipts``
 does the same for logged ``verify-all`` ``--mode`` / ``--rollup`` and
 ``--rollup --deep`` bullet calls (injected invoker on the
@@ -1535,6 +1537,129 @@ def _stub_refresh_cli(
     return main(registered_plan.argv(*argv))
 
 
+def _detail_reconcile_dispatch_recommendation(
+    rec_id: str = "step1-heuristic",
+) -> Recommendation:
+    return Recommendation(
+        id=rec_id,
+        source="heuristic",
+        severity="medium",
+        step_id=1,
+        title="Step 1 looks done",
+        body="body",
+        suggested_action=(
+            "run `plan-tool detail demo --reconcile --step 1` to confirm"
+        ),
+    )
+
+
+def _save_walk_with_detail_reconcile_rec(registered_plan, *, rec_id: str = "step1-heuristic") -> Path:
+    return save_review(
+        plan_slug="demo",
+        plan_path=str(registered_plan.plans[0].relative_to(registered_plan.root)),
+        repo_root=registered_plan.root,
+        report_md="# Saved review",
+        recommendations=[_detail_reconcile_dispatch_recommendation(rec_id)],
+        now=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        kind="review",
+    )
+
+
+def _queue_walk_inputs(
+    monkeypatch: pytest.MonkeyPatch, responses: list[str]
+) -> None:
+    it = iter(responses)
+
+    def input_fn(prompt: str = "") -> str:
+        try:
+            return next(it)
+        except StopIteration as exc:
+            raise AssertionError(f"unexpected input prompt: {prompt!r}") from exc
+
+    monkeypatch.setattr("builtins.input", input_fn)
+
+
+def _bind_walk_recommendations_input_fn(
+    monkeypatch: pytest.MonkeyPatch, responses: list[str]
+) -> None:
+    """Drive the TTY walk loop without reading pytest-captured stdin."""
+    import plan_tool.cli.review_cmd as review_cmd_mod
+    from plan_tool.review_walk import walk_recommendations as _real_walk
+
+    it = iter(responses)
+
+    def walk_input_fn(prompt: str = "") -> str:
+        try:
+            return next(it)
+        except StopIteration as exc:
+            raise AssertionError(f"unexpected walk prompt: {prompt!r}") from exc
+
+    def _walk_with_input(saved, **kwargs):
+        kwargs["input_fn"] = walk_input_fn
+        return _real_walk(saved, **kwargs)
+
+    monkeypatch.setattr(review_cmd_mod, "walk_recommendations", _walk_with_input)
+
+
+def _read_reconcile_plan_walk_events(
+    repo_root: Path, slug: str, *, latest: bool = False
+) -> list[dict]:
+    walk_logs: list[tuple[Path, list[dict]]] = []
+    for path in _reconcile_run_log_paths(repo_root, slug):
+        events = read_run_events(path)
+        starts = [e for e in events if e.get("event") == "run_start"]
+        if starts and starts[0].get("command") == "reconcile-plan-walk":
+            walk_logs.append((path, events))
+    assert walk_logs, "expected at least one reconcile-plan-walk JSONL"
+    if not latest:
+        assert len(walk_logs) == 1, (
+            f"expected one reconcile-plan-walk JSONL, found {walk_logs!r}"
+        )
+        return walk_logs[0][1]
+    _path, events = max(walk_logs, key=lambda pair: pair[0].stat().st_mtime)
+    return events
+
+
+def _stub_walk_detail_reconcile_cli(
+    registered_plan,
+    monkeypatch: pytest.MonkeyPatch,
+    invoker,
+    *,
+    walk_input_responses: list[str] | None = None,
+    reuse_input_responses: list[str] | None = None,
+    logger_wrapper=None,
+    seed_detail_reconcile_reuse: bool = False,
+) -> int:
+    walk_path = _save_walk_with_detail_reconcile_rec(registered_plan)
+    if seed_detail_reconcile_reuse:
+        save_review(
+            plan_slug="demo",
+            plan_path=str(
+                registered_plan.plans[0].relative_to(registered_plan.root)
+            ),
+            repo_root=registered_plan.root,
+            report_md="prior detail-reconcile",
+            recommendations=[],
+            kind="detail-reconcile",
+            step_id=1,
+            now=datetime(2026, 1, 2, tzinfo=timezone.utc),
+        )
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    _bind_walk_recommendations_input_fn(
+        monkeypatch, walk_input_responses if walk_input_responses is not None else [""]
+    )
+    if reuse_input_responses:
+        _queue_walk_inputs(monkeypatch, reuse_input_responses)
+    _bind_run_step_invoker_stub(
+        monkeypatch, invoker, logger_wrapper=logger_wrapper
+    )
+    return main(
+        registered_plan.argv(
+            "reconcile-plan-walk", "demo", "--id", walk_path.stem
+        )
+    )
+
+
 def _latest_saved_review(plan_path: Path, repo_root: Path):
     from plan_tool.review_persistence import list_saved_reviews, load_review
 
@@ -2288,6 +2413,264 @@ class TestReconcilePlanRefreshCmdRunLogReceipts:
             registered_plan, monkeypatch, _tuple_invoker(3, body)
         )
         assert seen and seen[0] and seen[0][0] == body
+
+
+class TestReconcilePlanWalkCmdRunLogReceipts:
+    """Standalone ``reconcile-plan-walk`` records ``detail-reconcile`` receipts."""
+
+    def test_walk_invoke_nonzero_emits_one_claude_call_invoke_receipt_with_written_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sentinel = "SECRET-WALK-INVOKE"  # pragma: allowlist secret
+        reply = sentinel + "\n"
+        rc = _stub_walk_detail_reconcile_cli(
+            registered_plan, monkeypatch, _tuple_invoker(3, reply)
+        )
+        assert rc == 0
+
+        events = _read_reconcile_plan_walk_events(registered_plan.root, "demo")
+        receipts = _receipts(events)
+        assert len(receipts) == 1
+        receipt = receipts[0]
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "invoke"
+        assert receipt["sidecar_disposition"] == "written"
+        assert receipt["sidecar_path"].startswith(
+            ".plan-tool/parse-failures/_run/demo/"
+        )
+        sidecar = registered_plan.root / receipt["sidecar_path"]
+        assert sidecar.read_text(encoding="utf-8") == reply
+        assert receipt["response_bytes"] == len(reply.encode("utf-8"))
+        assert receipt["response_sha256"] == hashlib.sha256(
+            reply.encode("utf-8")
+        ).hexdigest()
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_walk_invoker_raised_emits_invoker_raised_no_response_without_jsonl_secret(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        secret = "WALK-CLI-RAISE"  # pragma: allowlist secret
+
+        def boom(_prompt: str) -> tuple[int, str]:
+            raise RuntimeError(secret)
+
+        rc = _stub_walk_detail_reconcile_cli(
+            registered_plan,
+            monkeypatch,
+            boom,
+            walk_input_responses=["", "s"],
+        )
+        assert rc == 0
+
+        events = _read_reconcile_plan_walk_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "invoker-raised"
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+        _assert_no_rejected_text_in_jsonl(events, secret)
+
+    def test_walk_malformed_findings_exit_zero_emits_malformed_findings_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        reply = _MALFORMED_RECONCILE_REPLY
+        rc = _stub_walk_detail_reconcile_cli(
+            registered_plan, monkeypatch, _tuple_invoker(0, reply)
+        )
+        assert rc == 0
+
+        events = _read_reconcile_plan_walk_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == "malformed-findings"
+        assert receipt["sidecar_disposition"] == "written"
+        assert (
+            registered_plan.root / receipt["sidecar_path"]
+        ).read_text(encoding="utf-8") == reply
+
+    @pytest.mark.parametrize(
+        "rc, reason", [(3, "invoke"), (0, "malformed-findings")]
+    )
+    def test_walk_length_zero_reply_emits_no_response_without_sidecar(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        rc: int,
+        reason: str,
+    ) -> None:
+        _stub_walk_detail_reconcile_cli(
+            registered_plan, monkeypatch, _tuple_invoker(rc, "")
+        )
+
+        events = _read_reconcile_plan_walk_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["phase"] == "claude_call"
+        assert receipt["reason"] == reason
+        assert receipt["sidecar_disposition"] == "no-response"
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_walk_whitespace_only_reply_writes_sidecar(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        reply = "   \n"
+        _stub_walk_detail_reconcile_cli(
+            registered_plan, monkeypatch, _tuple_invoker(0, reply)
+        )
+
+        events = _read_reconcile_plan_walk_events(registered_plan.root, "demo")
+        [receipt] = _receipts(events)
+        assert receipt["reason"] == "malformed-findings"
+        assert receipt["sidecar_disposition"] == "written"
+        assert (registered_plan.root / receipt["sidecar_path"]).read_bytes() == (
+            reply.encode("utf-8")
+        )
+
+    def test_walk_incomplete_logger_emits_no_sidecar_nor_receipt(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        sentinel = "INCOMPLETE-WALK-LOGGER"  # pragma: allowlist secret
+        invoker = _tuple_invoker(3, sentinel + "\n")
+        _bind_run_step_invoker_stub(
+            monkeypatch,
+            invoker,
+            logger_wrapper=lambda w: _IdentityOverrideLogger(w, "run_id"),
+        )
+        walk_path = _save_walk_with_detail_reconcile_rec(registered_plan)
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        _bind_walk_recommendations_input_fn(monkeypatch, [""])
+        rc_logged = main(
+            registered_plan.argv(
+                "reconcile-plan-walk", "demo", "--id", walk_path.stem
+            )
+        )
+        out_logged = capsys.readouterr().out
+        assert rc_logged == 0
+        walk_logs = [
+            p
+            for p in _reconcile_run_log_paths(registered_plan.root, "demo")
+            if read_run_events(p)[0].get("command") == "reconcile-plan-walk"
+        ]
+        assert walk_logs
+        events = _read_reconcile_plan_walk_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+        walk_path = _save_walk_with_detail_reconcile_rec(
+            registered_plan, rec_id="step1-baseline"
+        )
+        _bind_run_step_invoker_stub(monkeypatch, invoker)
+        _bind_walk_recommendations_input_fn(monkeypatch, [""])
+        rc_baseline = main(
+            registered_plan.argv(
+                "reconcile-plan-walk", "demo", "--id", walk_path.stem
+            )
+        )
+        out_baseline = capsys.readouterr().out
+        assert rc_baseline == rc_logged
+        assert out_baseline == out_logged
+
+    def test_walk_usable_findings_emit_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        rc = _stub_walk_detail_reconcile_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(0, _USABLE_FINDINGS_STDOUT),
+            walk_input_responses=["", "s"],
+        )
+        assert rc == 0
+        events = _read_reconcile_plan_walk_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+        assert not _sidecar_files(registered_plan.root)
+
+    def test_walk_saved_detail_reconcile_reuse_emits_no_receipt(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import plan_tool.launcher as launcher
+
+        def must_not_call(*_args, **_kwargs):
+            raise AssertionError("saved detail-reconcile reuse must not call run_step")
+
+        monkeypatch.setattr(launcher, "run_step", must_not_call)
+        rc = _stub_walk_detail_reconcile_cli(
+            registered_plan,
+            monkeypatch,
+            _tuple_invoker(3, "must-not-run\n"),
+            walk_input_responses=[""],
+            reuse_input_responses=["y"],
+            seed_detail_reconcile_reuse=True,
+        )
+        assert rc == 0
+        events = _read_reconcile_plan_walk_events(registered_plan.root, "demo")
+        assert _receipts(events) == []
+
+    def test_walk_receipt_oserror_leaves_exit_code_unchanged(
+        self,
+        registered_plan,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        sentinel = "WALK-RECEIPT-OSERROR"  # pragma: allowlist secret
+        invoker = _tuple_invoker(3, sentinel + "\n")
+        original_receipt = RunLogWriter.model_failure_receipt
+
+        def block_receipt(self, **_kwargs):
+            raise OSError("blocked")
+
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", block_receipt)
+        baseline_rc = _stub_walk_detail_reconcile_cli(
+            registered_plan, monkeypatch, invoker
+        )
+        monkeypatch.setattr(RunLogWriter, "model_failure_receipt", original_receipt)
+
+        rc = _stub_walk_detail_reconcile_cli(
+            registered_plan, monkeypatch, invoker
+        )
+        err = capsys.readouterr().err
+        assert rc == baseline_rc == 0
+        assert "warning: could not record model failure receipt" in err
+        events = _read_reconcile_plan_walk_events(
+            registered_plan.root, "demo", latest=True
+        )
+        assert len(_receipts(events)) == 1
+        _assert_no_rejected_text_in_jsonl(events, sentinel)
+
+    def test_reconcile_plan_inline_walk_creates_no_reconcile_plan_walk_jsonl(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.review_walk import WalkResult
+
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._prompt_reuse_saved_review",
+            lambda *a, **k: None,
+        )
+        _bind_shell_review_invoker_stub(
+            monkeypatch, _tuple_invoker(0, _SEMANTIC_FINDING_STDOUT)
+        )
+
+        def inline_walk(saved, **kwargs):
+            assert kwargs.get("action_fn") is not None
+            return WalkResult(answered=0, quit_early=False)
+
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd.walk_recommendations", inline_walk
+        )
+        rc = main(registered_plan.argv("reconcile-plan", "demo"))
+        assert rc == 0
+        runs_root = registered_plan.root / ".plan-tool" / "runs"
+        assert runs_root.exists()
+        commands: list[str] = []
+        for path in runs_root.rglob("*.jsonl"):
+            for event in read_run_events(path):
+                if event.get("event") == "run_start":
+                    commands.append(event["command"])
+        assert commands
+        assert all(cmd == "reconcile-plan" for cmd in commands)
+        assert "reconcile-plan-walk" not in commands
 
 
 class TestVerifyAllCmdRunLogReceipts:

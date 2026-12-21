@@ -11,8 +11,9 @@ verbs are strictly read-only. None changes step *run-state*.
   apply-walk edits the plan/detail to match code. Aliases: ``reconcile``,
   ``review``.
 - ``reconcile-plan-walk`` walks and applies a saved reconcile's findings
-  interactively — no claude call. Kind-agnostic despite the name. Aliases:
-  ``reconcile-walk``, ``review-walk``.
+  interactively — no fresh audit (applying a finding may spend claude).
+  Kind-agnostic despite the name. Aliases: ``reconcile-walk``,
+  ``review-walk``.
 - ``verify-all`` audits every done step read-only: ``--mode <m>`` sweeps a
   review mode (one claude call per step) via ``run_all_done_steps``, or
   ``--rollup`` aggregates the reconcile prompt into a per-step pass/warn/fail
@@ -947,7 +948,8 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
     Intent: let the operator revisit a previously-saved reconcile (of any
     kind — ``reconcile-plan`` / ``reconcile-code`` / ``detail --reconcile``
     / the automatic drift-reconcile; named for its primary producer but
-    kind-agnostic) without re-spending a claude call. Same per-rec
+    kind-agnostic) without re-running the audit (applying a finding may spend
+    claude). Same per-rec
     apply/skip/note/run/quit loop that :func:`cmd_review` and
     :func:`cmd_reconcile_code` run inline; this verb is the standalone apply
     entry point for saved reconcile findings.
@@ -1102,30 +1104,105 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
     # apply; reconcile walks use it for apply-finding on each
     # finding. The handler resolves dispatchability per-rec, so giving
     # it to both kinds is safe.
-    action_fn = None
     state = WalkState()
+    run_logger: Optional[RunLogWriter] = None
+    action_fn = None
     if plan_path is not None:
-        action_fn = _build_review_action_fn(
-            ctx=ctx,
-            plan_path=plan_path,
-            plan_name=args.name,
-            allow_structural_remedy=getattr(args, "apply_structural", False),
-            allow_merge_remedy=getattr(args, "merge_remedy", False),
-            allow_reground_remedy=getattr(args, "reground_remedy", False),
-            reground_rebaseline=getattr(args, "reground_rebaseline", False),
-            saved_plan_fingerprint=saved.plan_fingerprint,
-            allow_structural_verdict=True,
+        built_action = None
+        log_open_failed = False
+
+        def action_fn(rec):
+            # Lazy log + handler on the first apply/run key; a failed open or
+            # build never blocks the apply. See DATA_CONTRACT.md ("Logged standalone
+            # `plan-tool reconcile-plan-walk`").
+            nonlocal run_logger, built_action, log_open_failed
+            if run_logger is None and not log_open_failed:
+                try:
+                    run_logger = RunLogWriter.start(
+                        repo_root=ctx.repo_root,
+                        slug=args.name,
+                        command="reconcile-plan-walk",
+                        argv=list(sys.argv[1:]),
+                        plan_path=plan_path,
+                        flags={
+                            "rewalk": bool(args.rewalk),
+                            "include_info": bool(args.include_info),
+                            "apply_structural": bool(
+                                getattr(args, "apply_structural", False)
+                            ),
+                            "merge_remedy": bool(
+                                getattr(args, "merge_remedy", False)
+                            ),
+                            "reground_remedy": bool(
+                                getattr(args, "reground_remedy", False)
+                            ),
+                            "reground_rebaseline": bool(
+                                getattr(args, "reground_rebaseline", False)
+                            ),
+                        },
+                    )
+                except Exception as exc:  # diagnostics never block an apply
+                    log_open_failed = True
+                    warn(
+                        f"run log unavailable ({type(exc).__name__}); "
+                        f"continuing the walk without one."
+                    )
+            if built_action is None:
+                built_action = _build_review_action_fn(
+                    ctx=ctx,
+                    plan_path=plan_path,
+                    plan_name=args.name,
+                    allow_structural_remedy=getattr(
+                        args, "apply_structural", False
+                    ),
+                    allow_merge_remedy=getattr(args, "merge_remedy", False),
+                    allow_reground_remedy=getattr(args, "reground_remedy", False),
+                    reground_rebaseline=getattr(args, "reground_rebaseline", False),
+                    saved_plan_fingerprint=saved.plan_fingerprint,
+                    allow_structural_verdict=True,
+                    state=state,
+                    run_logger=run_logger,
+                )
+            return built_action(rec)
+
+    rc = 1
+    err_msg: Optional[str] = None
+    try:
+        walk_recommendations(
+            saved,
+            rewalk=args.rewalk,
+            action_fn=action_fn,
             state=state,
+            skip_info=not args.include_info,
+            response_policy=WalkResponsePolicy.FULL,
         )
-    walk_recommendations(
-        saved,
-        rewalk=args.rewalk,
-        action_fn=action_fn,
-        state=state,
-        skip_info=not args.include_info,
-        response_policy=WalkResponsePolicy.FULL,
-    )
-    return 0
+        rc = 0
+        return rc
+    except KeyboardInterrupt:
+        # Preserve POSIX 130; app's dispatcher catches only ``Exception``.
+        rc = 130
+        err_msg = "interrupted"
+        raise SystemExit(130)
+    except SystemExit as exc:
+        # A SystemExit raised inside the walk keeps its real exit code.
+        code = exc.code
+        rc = 0 if code is None else (code if isinstance(code, int) else 1)
+        err_msg = None if rc == 0 else f"exit {rc}"
+        raise
+    except Exception as exc:
+        # Type name only: the run JSONL never carries exception text.
+        err_msg = type(exc).__name__
+        raise
+    finally:
+        if run_logger is not None:
+            try:
+                run_logger.run_end(
+                    outcome=("success" if rc == 0 else "error"),
+                    rc=rc,
+                    error=err_msg,
+                )
+            except Exception as exc:  # diagnostics never change the walk's outcome
+                warn(f"run log not closed ({type(exc).__name__}).")
 
 
 def cmd_review_all(args: argparse.Namespace) -> int:
@@ -1752,8 +1829,9 @@ def register(subparsers) -> dict[str, Handler]:
         aliases=["reconcile-walk", "review-walk"],
         help=(
             "walk and apply the findings from a saved reconcile (any kind: "
-            "reconcile-plan / reconcile-code / detail --reconcile), no claude "
-            "call; loads the newest eligible final save for <name> by default"
+            "reconcile-plan / reconcile-code / detail --reconcile), no fresh "
+            "audit (applying a finding may spend claude); loads the newest "
+            "eligible final save for <name> by default"
         ),
         parents=[yes_parent],
     )

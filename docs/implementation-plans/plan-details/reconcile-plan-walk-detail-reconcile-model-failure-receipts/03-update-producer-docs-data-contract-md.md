@@ -61,7 +61,7 @@ Step 1 opens `RunLogWriter` with `command="reconcile-plan-walk"` on the logged T
 
 - **Plan-audit table** (`reconcile-plan-walk` row, currently “no claude call”) — Replace with wording that matches apply dispatch: the verb does not re-run the saved audit; on a logged TTY walk, applying a finding may call follow-on `detail-reconcile` (Claude only when dispatch runs that path). Keep **Mutating** posture unchanged.
 - **Four near-neighbors table** (`Claude call?` for `reconcile-plan-walk`) — Replace **None (replays disk)** with a split label: **No audit** (replays saved findings) and **On apply** optional follow-on `detail-reconcile` when logged — parallel to how `--refresh` is “only if code drifted.”
-- **Hard constraint** — Do not change `plan_tool/cli/review_cmd.py` `p_review_walk` `help=` (still says “no claude call”); plan scope routes operator truth to RUNBOOK/operations/DATA_CONTRACT only.
+- **Hard constraint** — Do not change `plan_tool/cli/review_cmd.py` `p_review_walk` `help=` (still says “no claude call”); plan scope routes operator truth to RUNBOOK/operations/DATA_CONTRACT only. *(Superseded 2026-12-21: code review found the help text and catalog line, the golden file, `docs/cli/README.md` and the three SKILL.md routers also claimed the walk spends no Claude, so they were reworded to "no fresh audit (applying a finding may spend claude)". The constraint applied at authoring time and no longer holds.)*
 - **Heading/link check** — If you rename table-adjacent headings, `rg` inbound `#` anchors before editing (documentation-style habit).
 
 ### `changelog.d/reconcile-plan-walk-model-failure-receipts.md`

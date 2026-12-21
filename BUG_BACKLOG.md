@@ -214,6 +214,26 @@ Durable re-open conditions for retired items are recorded in
   only when the opener runs (at least one drifted path maps to a step); diagnostic
   write failure does not change command outcome, printed refresh outcome, saved
   findings, grounding restamp, or exit code.
+- **Standalone reconcile-plan-walk follow-on detail-reconcile slice shipped 2026-12-21:** logged
+  standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` / `review-walk` via
+  `plan_tool/cli/review_cmd.py:cmd_review_walk` (TTY, non-empty recommendations,
+  resolved `plan_path`; the log and handler open on the first apply or run key that reaches the handler
+  apply/run, so skip-only walks write nothing) →
+  `plan_tool/cli/review_actions.py:_build_review_action_fn` →
+  `_dispatch_detail_reconcile` → `run_step(..., mode="detail-reconcile",
+  run_logger=...)`; receipt via the same step-scoped path as **Reconcile slice
+  shipped 2026-12-03** (`_record_reconcile_failure_receipt` /
+  `_record_step_failure_receipt` when a complete logger is present); `phase`
+  `claude_call`; reasons `invoke` / `invoker-raised` / `malformed-findings`. The
+  same logger also reaches `_dispatch_detail`, so a `detail` dispatch parse
+  failure records a `parse` receipt in the walk's JSONL. Sidecars under
+  `.plan-tool/parse-failures/_run/<run-log-slug>/`; JSONL under
+  `.plan-tool/runs/<plan-slug>/` with `run_start.command` `reconcile-plan-walk`;
+  no log and no receipt on validation/selection failures, empty recommendations,
+  remote skip-only, non-TTY report-only, unresolved `plan_path`, a walk that
+  never reaches the handler, saved `detail-reconcile` reuse without a fresh `run_step`,
+  usable findings, or an incomplete logger; diagnostic write failure does not
+  change walk outcome.
 - **Completeness-audit drift auto-reconcile slice shipped 2026-12-20:** logged
   standalone `plan-tool completeness-audit <slug> --iterate` via
   `plan_tool/cli/completeness_cmd.py:cmd_completeness` (`RunLogWriter.start`,
@@ -236,9 +256,7 @@ Durable re-open conditions for retired items are recorded in
   drift halt, or saved findings. `invoke` and `malformed-findings` still halt
   with exit `2`; `invoker-raised` still fails the command.
 - **Remaining slices:** the open reconcile calls, each its own later plan. The
-  open reconcile calls are:
-  - a walk's follow-on `detail-reconcile` call when that walk carries no logger;
-  - reconcile walks' own `launcher.apply_finding` calls.
+  open reconcile calls are reconcile walks' own `launcher.apply_finding` calls.
 - **Remaining follow-ups, uncovered completeness paths:** the purity scan
   (`detail._cached_purity_findings`); `launcher.apply_finding`; the
   non-`--iterate` audit, which opens no run log; and the follow-on audit that
@@ -264,7 +282,7 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/roadmap_revision_run.py` caught the `RevisionContractError`
   without logging its message; a 2026-09-17 `--from-stage 1` run ended `stage-invalid`
   in 13 ms with no reason recorded.
-- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), `verify-all` sweep/rollup (2026-12-19) and `--rollup --deep` bullets (2026-12-19), `reconcile-plan --refresh` (2026-12-20), and completeness-audit drift auto-reconcile (2026-12-20). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
+- **Status:** shipped slices: roadmap stages (2026-09-21), `create`, `detail` and candidate proposal and review (2026-12-01), the conceptual completeness audit under `--iterate` (2026-12-02), step-scoped reconcile (2026-12-03), seed materialization (2026-12-18), annotate (2026-12-18), `reconcile-plan` (2026-12-19), `verify-all` sweep/rollup (2026-12-19) and `--rollup --deep` bullets (2026-12-19), `reconcile-plan --refresh` (2026-12-20), completeness-audit drift auto-reconcile (2026-12-20), and standalone `reconcile-plan-walk` follow-on `detail-reconcile` (2026-12-21). The open reconcile calls and the uncovered completeness paths remain, each its own later plan.
 
 ### `plan-tool sweep` fails with an error while printing its report when the repository path goes through a symlink
 

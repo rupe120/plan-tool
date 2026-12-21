@@ -100,6 +100,14 @@ plan-tool reconcile-plan-walk my-plan-slug -y < /dev/null
 and every `apply-finding` "Keep these changes?" diff gets auto-kept.
 Saved-review walks behave the same way when you re-invoke them.
 
+On an interactive TTY only (a non-TTY or `-y < /dev/null` walk is report-only and
+never reaches apply), the walk replays disk for the saved audit and opens a run
+log on the first apply or run key. Receipts from follow-on `detail-reconcile`
+and `detail` land in that JSONL, so grep it for `model_failure_receipt` the same
+way as other logged reconcile commands. The walk takes the slug's single
+in-flight slot on that first key, so a concurrent same-slug `run` or `detail`
+shows the walk until it ends.
+
 ### Streaming output back to a chat agent
 
 Append `2>&1 | tee /tmp/plan-tool.log` to capture stdout and stderr
@@ -251,7 +259,8 @@ past your terminal's scroll buffer.
 
 #### What gets recorded
 
-- `run_start` — schema version, command, plan slug, argv, pid, cwd.
+- `run_start` — schema version, command, plan slug, argv, pid, cwd (`command`
+  may be `reconcile-plan-walk` on a logged TTY standalone walk).
 - `phase_start` / `phase_end` — one pair per logical phase (e.g.
   `propose_steps`, `propose_references`, `fetch_reference_docs`,
   `propose_body_sections`, `per_step_body`, `prompt_build`,
@@ -316,6 +325,17 @@ past your terminal's scroll buffer.
   `--refresh`; no drift receipt on a nested suppressed completeness tail,
   `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile
   bucket, or a logger missing `repo_root`, `slug`, or `run_id`),
+  logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
+  `review-walk` when `cmd_review_walk` opens `command` `reconcile-plan-walk` on
+  the first apply or run key that reaches the handler (JSONL under `.plan-tool/runs/<plan-slug>/`;
+  sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`; receipts:
+  follow-on `detail-reconcile` with `phase` `claude_call` and reason `invoke` /
+  `invoker-raised` / `malformed-findings`, plus `detail` dispatch `parse`
+  receipts; no log or receipt on validation/selection failures, empty
+  recommendations, remote skip-only, non-TTY report-only, unresolved `plan_path`,
+  a walk whose apply/run keys never reach the handler, saved `detail-reconcile` reuse without a fresh
+  `run_step`, usable findings, or an incomplete logger; no `review_plan_full`
+  receipt),
   `plan-tool reconcile-plan` and its `reconcile`/`review` aliases (run log under
   `.plan-tool/runs/<plan-slug>/`; semantic review `phase` `reconcile_plan` with
   `reason` one of `invoke`, `empty`, `invoker-raised`; optional `--lessons` call

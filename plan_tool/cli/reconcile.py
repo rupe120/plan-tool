@@ -2742,8 +2742,7 @@ def _walk_with_reconcile_phase(
     """Run ``walk_recommendations`` wrapped in a ``reconcile_walk`` phase.
 
     When ``run_logger`` is None this is a transparent passthrough so
-    callers that don't bind a logger (``cmd_review``, ``cmd_review_walk``)
-    keep working unchanged.
+    callers that don't bind a logger (``cmd_review``) keep working unchanged.
     """
     if run_logger is None:
         walk_recommendations(saved, action_fn=action_fn, state=state)

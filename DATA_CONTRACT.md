@@ -1179,6 +1179,53 @@ producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile
 result unchanged.
 
+Logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
+`review-walk` via `plan_tool/cli/review_cmd.py:cmd_review_walk` open `command`
+`reconcile-plan-walk` lazily: the log (and `_build_review_action_fn`, which
+receives it as `run_logger`) is created on the first apply or run key that
+reaches the handler (a run key on an unrecognized action still opens it, with
+a no-op reply), so a walk that only skips or annotates writes no JSONL and leaves the slug's
+in-flight snapshot untouched. The walk must also pass the earlier gates
+(`stdin.isatty()`, non-empty saved recommendations, not remote skip-only,
+`plan_path` resolved). The logger reaches every dispatcher the handler owns, so
+the walk's JSONL under `.plan-tool/runs/<plan-slug>/` can carry:
+
+- step-scoped follow-on `detail-reconcile` receipts via `_dispatch_detail_reconcile`
+  → `run_step(..., mode="detail-reconcile", run_logger=...)`: `phase`
+  `claude_call`, `reason` `invoke`, `invoker-raised` or `malformed-findings`,
+  `attempt` `1`, written through `_record_reconcile_failure_receipt` /
+  `_record_step_failure_receipt` when the logger is complete;
+- `detail` dispatch receipts via `_dispatch_detail` → `generate_detail(...,
+  run_logger=...)`: `reason` `parse` per failed parse attempt
+  (`plan_tool/detail.py`);
+- `apply_finding_dispatch` phase events from the `apply_finding` and structural
+  bridge dispatchers (phase timing only, no model-failure receipt).
+
+Sidecars follow the same `.plan-tool/parse-failures/_run/<run-log-slug>/` rules
+as other step-scoped receipts. No run log and no receipt on validation or
+selection failures, empty recommendations, remote skip-only walk, non-TTY
+report-only walk, unresolved `plan_path`, a walk whose apply/run keys never reach the handler,
+a usable findings reply, saved `detail-reconcile` reuse without a fresh
+`run_step`, or a logger missing any of `repo_root`, `slug`, or `run_id`. The
+walk does not run `review_plan_full` (no semantic-audit receipt on this
+command). `run_end` records `outcome` `error`, `rc` `1` and
+`error` the exception type name only (never its message, which can quote model
+or file text) when the walk raises, `rc` `130` / `interrupted` on Ctrl-C, and
+the real code with `error` `exit N` for a `SystemExit` (`0`/`None` is
+`success`). A walk whose apply failed or halted still ends `outcome` `success`,
+`rc` `0`: findings live in the walk output, not the exit code. A `run_end` write
+failure prints a warning and leaves the walk's return unchanged. An `OSError`
+while recording a receipt prints a warning and leaves the walk apply outcome
+unchanged.
+
+The walk's log takes the plan slug's single in-flight snapshot slot on its first
+apply or run key, exactly as `run`, `detail` and `completeness-audit` do, so a
+concurrent same-slug command's liveness signal shows the walk until that command
+ends (`run_end` never deletes a snapshot another run owns). The handler's setup,
+including its best-effort plan fingerprint for telemetry, also runs at that
+first key and not at walk start; a failed build retries on the next key without
+opening a second log.
+
 **`verify-all` emits this receipt** from two helpers in
 `plan_tool/launcher.py` — `run_all_done_steps` (rollup reconcile per done
 step) and `_run_deep_for_step` (acceptance bullets after a zero-exit rollup
