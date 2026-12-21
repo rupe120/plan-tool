@@ -100,10 +100,11 @@ plan-tool reconcile-plan-walk my-plan-slug -y < /dev/null
 and every `apply-finding` "Keep these changes?" diff gets auto-kept.
 Saved-review walks behave the same way when you re-invoke them.
 
-On an interactive TTY, the walk still replays disk for the saved audit; applying
-a dispatchable finding may run follow-on `detail-reconcile` when the walk opened
-a run log, so grep that JSONL for `model_failure_receipt` the same way as other
-logged reconcile commands.
+On an interactive TTY only (a non-TTY or `-y < /dev/null` walk is report-only and
+never reaches apply), the walk replays disk for the saved audit and opens a run
+log on the first apply or run key. Receipts from follow-on `detail-reconcile`
+and `detail` land in that JSONL, so grep it for `model_failure_receipt` the same
+way as other logged reconcile commands.
 
 ### Streaming output back to a chat agent
 

@@ -1178,6 +1178,7 @@ on any reason is `no-response` with no sidecar file, unlike the completeness
 producer, which keeps a zero-byte sidecar for an empty exit-0 reply. An
 `OSError` while recording the receipt prints a warning and leaves the reconcile
 result unchanged.
+
 Logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
 `review-walk` via `plan_tool/cli/review_cmd.py:cmd_review_walk` open `command`
 `reconcile-plan-walk` lazily: the log (and `_build_review_action_fn`, which

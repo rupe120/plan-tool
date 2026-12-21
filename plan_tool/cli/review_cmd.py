@@ -1110,15 +1110,9 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
         log_open_failed = False
 
         def action_fn(rec):
-            # Run log and handler open on the first apply/run key that reaches
-            # here (a run key on an unrecognized action still does), so a walk
-            # that only skips or annotates writes no log and leaves the slug's
-            # in-flight snapshot alone (same lazy rule as the audit verbs).
-            # The log opens at most once; a failed open or build never blocks
-            # the apply, and a failed build retries without a second log. The
-            # handler's setup (plan fingerprint) therefore runs here, not at
-            # walk start. A start() that fails after writing run_start leaves
-            # an unended log; accepted, since diagnostics never block an apply.
+            # Lazy log + handler on the first apply/run key; a failed open or
+            # build never blocks the apply. See DATA_CONTRACT.md ("Logged standalone
+            # `plan-tool reconcile-plan-walk`").
             nonlocal run_logger, built_action, log_open_failed
             if run_logger is None and not log_open_failed:
                 try:
@@ -1194,8 +1188,7 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
         err_msg = None if rc == 0 else f"exit {rc}"
         raise
     except Exception as exc:
-        # Type name only: exception text can quote model or file content,
-        # which the run JSONL deliberately never carries.
+        # Type name only: the run JSONL never carries exception text.
         err_msg = type(exc).__name__
         raise
     finally:
