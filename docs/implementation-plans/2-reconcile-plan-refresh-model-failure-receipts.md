@@ -56,7 +56,7 @@ steps:
     1: Supplies `run_logger_opener` and the contract that the opener fires only when
       a `detail-reconcile` call is about to spend Claude.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/02-wire-refresh-early-return-branch-plan.md
-  status: current
+  status: done
   description: 'Wire the `--refresh` early-return branch in `plan_tool/cli/review_cmd.py:cmd_review`
     so it passes a lazy `run_logger_opener` into `refresh_plan`, opens `RunLogWriter.start`
     with `command` `reconcile-plan`, run-log slug `args.name`, resolved `plan_path`,
@@ -83,6 +83,7 @@ steps:
     2: CLI must open the run log and pass the opener before these cases can observe
       receipts.
   detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/03-integration-coverage-tests-cli-test.md
+  status: current
   description: Add integration coverage in `tests/cli/test_review_cmds.py` (new class
     beside `TestReconcilePlanCmdRunLogReceipts`, reusing `_reconcile_run_log_paths`,
     `_read_reconcile_cmd_events`, `_receipts`, `_assert_no_rejected_text_in_jsonl`,
