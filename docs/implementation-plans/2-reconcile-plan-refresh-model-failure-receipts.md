@@ -27,7 +27,7 @@ steps:
   status: current
   description: Add an optional keyword-only `run_logger_opener` callable to `plan_tool/refresh.py:refresh_plan`
     that opens a run logger only when a `detail-reconcile` call is about to spend
-    Claude. Entering the auto-reconcile tail is not enough: `run_auto_reconcile_on_drift`
+    Claude. Entering the auto-reconcile tail is not enough; `run_auto_reconcile_on_drift`
     returns without `run_step` when no drifted file maps to a plan step. If `run_logger`
     is already set, use it and never call the opener. If neither is provided, keep
     today's silent behavior for direct callers. Do not call the opener on the fast
