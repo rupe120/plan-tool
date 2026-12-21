@@ -24,6 +24,7 @@ steps:
   - tests/test_refresh.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/01-optional-keyword-only-run-logger-opener.md
   status: current
   description: Add an optional keyword-only `run_logger_opener` callable to `plan_tool/refresh.py:refresh_plan`
     that opens a run logger only when a `detail-reconcile` call is about to spend
@@ -31,16 +32,16 @@ steps:
     returns without `run_step` when no drifted file maps to a plan step. If `run_logger`
     is already set, use it and never call the opener. If neither is provided, keep
     today's silent behavior for direct callers. Do not call the opener on the fast
-    no-drift return, on the footprint-only `write_grounding` restamp branch that
-    skips reconcile, or on a reconcile tail that spends no Claude — those paths
-    must stay free of opener side effects. Cache the opened logger for the rest of
-    the call. Extend `tests/test_refresh.py` with cases that assert the resolved
-    logger is forwarded on content-drift and no-baseline paths that spend, that
-    no-drift, footprint-only restamp, and a zero-spend reconcile tail never call
-    the opener, that a direct call without opener or logger passes `run_logger=None`,
-    and that when both `run_logger` and opener are supplied the explicit logger wins.
-    Preserve `write_grounding`, `save_review` via auto-reconcile, and telemetry `record_drift_gate`
-    behavior unchanged on every branch.
+    no-drift return, on the footprint-only `write_grounding` restamp branch that skips
+    reconcile, or on a reconcile tail that spends no Claude — those paths must stay
+    free of opener side effects. Cache the opened logger for the rest of the call.
+    Extend `tests/test_refresh.py` with cases that assert the resolved logger is forwarded
+    on content-drift and no-baseline paths that spend, that no-drift, footprint-only
+    restamp, and a zero-spend reconcile tail never call the opener, that a direct
+    call without opener or logger passes `run_logger=None`, and that when both `run_logger`
+    and opener are supplied the explicit logger wins. Preserve `write_grounding`,
+    `save_review` via auto-reconcile, and telemetry `record_drift_gate` behavior unchanged
+    on every branch.
 - id: 2
   intent: Attach a complete run logger on the logged `reconcile-plan --refresh` path
     so drift reconcile calls can reuse the existing step-scoped failure receipts.
@@ -89,14 +90,14 @@ steps:
     `claude_call` and the matching step-scoped reason (`invoke`, `invoker-raised`,
     `malformed-findings`), usable findings emit no receipt, command exit code stays
     `0`, rejected reply text never appears in JSONL, and sidecars live under `.plan-tool/parse-failures/_run/<slug>/`
-    when disposition is `written`. A length-zero retained reply keeps that same
-    reason and records `sidecar_disposition` `no-response` with no sidecar file.
-    Cover no-drift, footprint-only restamp, and a zero-spend reconcile tail producing
-    no JSONL under `.plan-tool/runs/`, `--refresh --dry-run` still emitting receipts
-    when reconcile spends, a missing or incomplete logger producing neither sidecar
-    nor receipt, receipt `OSError` leaving printed outcome and exit code unchanged,
-    and at least one sidecar-before-receipt ordering assert mirroring the reconcile
-    audit tests. Do not edit `tests/test_launcher.py` — existing `TestRunStepReconcileFailureReceipts`
+    when disposition is `written`. A length-zero retained reply keeps that same reason
+    and records `sidecar_disposition` `no-response` with no sidecar file. Cover no-drift,
+    footprint-only restamp, and a zero-spend reconcile tail producing no JSONL under
+    `.plan-tool/runs/`, `--refresh --dry-run` still emitting receipts when reconcile
+    spends, a missing or incomplete logger producing neither sidecar nor receipt,
+    receipt `OSError` leaving printed outcome and exit code unchanged, and at least
+    one sidecar-before-receipt ordering assert mirroring the reconcile audit tests.
+    Do not edit `tests/test_launcher.py` — existing `TestRunStepReconcileFailureReceipts`
     remains the producer contract proof because this slice adds no launcher code.
 - id: 4
   intent: Keep the data contract and runbooks aligned with logged `--refresh` receipts
@@ -119,11 +120,12 @@ steps:
     step-scoped reconcile bullet and the `reconcile-plan` audit bullet to state that
     `--refresh` writes `detail-reconcile` receipts into a `reconcile-plan` run log
     only when a complete logger was opened on a spend path, while no-drift, footprint-only
-    restamp, and a zero-spend reconcile tail still open no log. In `docs/OPERATIONS.md` and `RUNBOOK.md`, replace the
-    lines that say `--refresh` opens no receipt path with the spend-gated logging
-    and receipt rules (phase `claude_call`, reasons `invoke` / `invoker-raised` /
-    `malformed-findings`, sidecars under `_run/<slug>/`). Add `changelog.d/reconcile-plan-refresh-model-failure-receipts.md`
-    naming the change. No production code edits.
+    restamp, and a zero-spend reconcile tail still open no log. In `docs/OPERATIONS.md`
+    and `RUNBOOK.md`, replace the lines that say `--refresh` opens no receipt path
+    with the spend-gated logging and receipt rules (phase `claude_call`, reasons `invoke`
+    / `invoker-raised` / `malformed-findings`, sidecars under `_run/<slug>/`). Add
+    `changelog.d/reconcile-plan-refresh-model-failure-receipts.md` naming the change.
+    No production code edits.
 - id: 5
   intent: Record that the `--refresh` producer slice shipped so the cross-command
     receipt backlog and run-log gap list stay truthful.
