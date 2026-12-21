@@ -41,7 +41,7 @@ Audit — check the plan and code agree, or judge the plan's design; never advan
     plan-tool reconcile-plan <name> [--step N | --all]  Edit the PLAN to match the code — plan-wide drift audit (one claude call + deterministic checks) (aliases: reconcile, review).
     plan-tool detail <name> --reconcile [--step N | --all]  Per-step plan-side reconcile — edit a step's detail to match code; --all sweeps not-yet-done steps.
     plan-tool reconcile-code <name> [--step N | --all]  Edit the CODE to match the plan — lands edits inline (legacy form: run --reconcile).
-    plan-tool reconcile-plan-walk <name>     Apply a saved reconcile's findings interactively, no claude call (aliases: reconcile-walk, review-walk).
+    plan-tool reconcile-plan-walk <name>     Apply a saved reconcile's findings interactively, no fresh audit (applying may spend claude) (aliases: reconcile-walk, review-walk).
   Verify (read-only) — judge finished (done) steps:
     plan-tool verify-all <name> --rollup     Per-step pass/warn/fail reconcile verdict over done steps (alias: verify; add --deep for per-criterion).
     plan-tool verify-all <name> --mode <m>   Sweep a read-only review mode across every done step (aliases: reconcile-all, review-all).

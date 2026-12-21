@@ -11,7 +11,7 @@ verbs are strictly read-only. None changes step *run-state*.
   apply-walk edits the plan/detail to match code. Aliases: ``reconcile``,
   ``review``.
 - ``reconcile-plan-walk`` walks and applies a saved reconcile's findings
-  interactively — no claude call. Kind-agnostic despite the name. Aliases:
+  interactively — no fresh audit (applying a finding may spend claude). Kind-agnostic despite the name. Aliases:
   ``reconcile-walk``, ``review-walk``.
 - ``verify-all`` audits every done step read-only: ``--mode <m>`` sweeps a
   review mode (one claude call per step) via ``run_all_done_steps``, or
@@ -1107,34 +1107,47 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
     action_fn = None
     if plan_path is not None:
         built_action = None
+        log_open_failed = False
 
         def action_fn(rec):
             # Run log and handler open on the first dispatchable apply/run, so
             # a walk that only skips or annotates writes no log and leaves the
             # slug's in-flight snapshot alone (same lazy rule as the audit verbs).
-            nonlocal run_logger, built_action
+            # The log opens at most once; a failed open or build never blocks
+            # the apply, and a failed build retries without a second log.
+            nonlocal run_logger, built_action, log_open_failed
+            if run_logger is None and not log_open_failed:
+                try:
+                    run_logger = RunLogWriter.start(
+                        repo_root=ctx.repo_root,
+                        slug=args.name,
+                        command="reconcile-plan-walk",
+                        argv=list(sys.argv[1:]),
+                        plan_path=plan_path,
+                        flags={
+                            "rewalk": bool(args.rewalk),
+                            "include_info": bool(args.include_info),
+                            "apply_structural": bool(
+                                getattr(args, "apply_structural", False)
+                            ),
+                            "merge_remedy": bool(
+                                getattr(args, "merge_remedy", False)
+                            ),
+                            "reground_remedy": bool(
+                                getattr(args, "reground_remedy", False)
+                            ),
+                            "reground_rebaseline": bool(
+                                getattr(args, "reground_rebaseline", False)
+                            ),
+                        },
+                    )
+                except Exception as exc:  # diagnostics never block an apply
+                    log_open_failed = True
+                    warn(
+                        f"run log unavailable ({type(exc).__name__}); "
+                        f"continuing the walk without one."
+                    )
             if built_action is None:
-                run_logger = RunLogWriter.start(
-                    repo_root=ctx.repo_root,
-                    slug=args.name,
-                    command="reconcile-plan-walk",
-                    argv=list(sys.argv[1:]),
-                    plan_path=plan_path,
-                    flags={
-                        "rewalk": bool(args.rewalk),
-                        "include_info": bool(args.include_info),
-                        "apply_structural": bool(
-                            getattr(args, "apply_structural", False)
-                        ),
-                        "merge_remedy": bool(getattr(args, "merge_remedy", False)),
-                        "reground_remedy": bool(
-                            getattr(args, "reground_remedy", False)
-                        ),
-                        "reground_rebaseline": bool(
-                            getattr(args, "reground_rebaseline", False)
-                        ),
-                    },
-                )
                 built_action = _build_review_action_fn(
                     ctx=ctx,
                     plan_path=plan_path,
@@ -1170,8 +1183,16 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
         rc = 130
         err_msg = "interrupted"
         raise SystemExit(130)
+    except SystemExit as exc:
+        # A SystemExit raised inside the walk keeps its real exit code.
+        code = exc.code
+        rc = 0 if code is None else (code if isinstance(code, int) else 1)
+        err_msg = None if rc == 0 else f"exit {rc}"
+        raise
     except Exception as exc:
-        err_msg = f"{type(exc).__name__}: {exc}"
+        # Type name only: exception text can quote model or file content,
+        # which the run JSONL deliberately never carries.
+        err_msg = type(exc).__name__
         raise
     finally:
         if run_logger is not None:
@@ -1806,8 +1827,9 @@ def register(subparsers) -> dict[str, Handler]:
         aliases=["reconcile-walk", "review-walk"],
         help=(
             "walk and apply the findings from a saved reconcile (any kind: "
-            "reconcile-plan / reconcile-code / detail --reconcile), no claude "
-            "call; loads the newest eligible final save for <name> by default"
+            "reconcile-plan / reconcile-code / detail --reconcile), no fresh "
+            "audit (applying a finding may spend claude); loads the newest "
+            "eligible final save for <name> by default"
         ),
         parents=[yes_parent],
     )

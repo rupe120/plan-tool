@@ -1940,7 +1940,7 @@ class TestCliReviewWalkSubcommand:
         assert built == []
         assert _walk_run_log_paths(tmp_path, "plan") == []
 
-    def test_cmd_review_walk_exception_records_error_reason_in_run_end(
+    def test_cmd_review_walk_exception_records_only_the_exception_type_in_run_end(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
@@ -1987,7 +1987,160 @@ class TestCliReviewWalkSubcommand:
         assert len(ends) == 1
         assert ends[0]["outcome"] == "error"
         assert ends[0]["rc"] == 1
-        assert ends[0]["error"] == "OSError: disk gone"
+        assert ends[0]["error"] == "OSError"
+        # Exception text can quote model/file content; the JSONL never carries it.
+        assert "disk gone" not in logs[0].read_text(encoding="utf-8")
+
+    def test_cmd_review_walk_run_log_open_failure_does_not_block_apply(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # Diagnostics never change the walk outcome: an unwritable run log
+        # must not turn every apply into "action failed".
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("log-open-fails")],
+        )
+        _force_tty(monkeypatch, True)
+        seen: dict[str, object] = {}
+
+        def boom(**kwargs):
+            raise OSError("read-only")
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.RunLogWriter.start", boom)
+
+        def build_action(**kwargs):
+            seen["run_logger"] = kwargs["run_logger"]
+            return lambda rec: "applied"
+
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn", build_action
+        )
+
+        def walk(saved, **kwargs):
+            seen["msgs"] = [
+                kwargs["action_fn"](saved.recommendations[0]) for _ in range(2)
+            ]
+            return WalkResult(answered=0, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert seen["msgs"] == ["applied", "applied"]
+        assert seen["run_logger"] is None
+        err = capsys.readouterr().err
+        assert err.count("run log unavailable (OSError)") == 1  # warned once
+
+    def test_cmd_review_walk_failed_handler_build_retries_without_second_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.run_log import read_run_events
+
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("build-retry")],
+        )
+        _force_tty(monkeypatch, True)
+        builds = {"n": 0}
+
+        def flaky_build(**kwargs):
+            builds["n"] += 1
+            if builds["n"] == 1:
+                raise RuntimeError("builder broke")
+            return lambda rec: "applied"
+
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn", flaky_build
+        )
+
+        def walk(saved, **kwargs):
+            with pytest.raises(RuntimeError):
+                kwargs["action_fn"](saved.recommendations[0])
+            assert kwargs["action_fn"](saved.recommendations[0]) == "applied"
+            return WalkResult(answered=0, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        logs = _walk_run_log_paths(tmp_path, "plan")
+        assert len(logs) == 1  # one log, closed once
+        events = read_run_events(logs[0])
+        assert [e["event"] for e in events if e["event"] in ("run_start", "run_end")] == [
+            "run_start",
+            "run_end",
+        ]
+
+    def test_cmd_review_walk_system_exit_records_real_exit_code(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.run_log import read_run_events
+
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("sys-exit")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
+        )
+
+        def exit_walk(saved, **kwargs):
+            kwargs["action_fn"](saved.recommendations[0])
+            raise SystemExit(2)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", exit_walk)
+        monkeypatch.chdir(tmp_path)
+
+        with pytest.raises(SystemExit) as exc_info:
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+        assert exc_info.value.code == 2
+        logs = _walk_run_log_paths(tmp_path, "plan")
+        ends = [e for e in read_run_events(logs[0]) if e.get("event") == "run_end"]
+        assert len(ends) == 1
+        assert (ends[0]["rc"], ends[0]["outcome"], ends[0]["error"]) == (
+            2,
+            "error",
+            "exit 2",
+        )
 
     def test_cmd_review_walk_unresolved_plan_tty_opens_no_run_log(
         self,
