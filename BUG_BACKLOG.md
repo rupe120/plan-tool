@@ -1215,10 +1215,11 @@ Durable re-open conditions for retired items are recorded in
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
 - **Files:** `plan_tool/detail.py` (`merge_steps`, `_rollback_detail_migration`),
+  `plan_tool/scope_out.py` (`apply_narrow`'s rollback),
   `plan_tool/renumber_refs.py:warn_ref_hits`.
 - **Symptom:** After a `merge`, a reference to the surviving step reads
   "step N (carved out)" although step N exists. When `write_plan` fails after a
-  `split` or `merge` has rewritten detail headings, the rollback restores the file
+  `split`, `merge` or `scope-out` has rewritten detail headings, the rollback restores the file
   paths and leaves the new step number on line 1 until the command is re-run.
   `warn_ref_hits` prints no introductory line. A reference to a split step reads
   "now step <last half>", and a dry run or recommend-only `scope-out` words the

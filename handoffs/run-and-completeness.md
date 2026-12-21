@@ -17,6 +17,7 @@
 | [Suggest-gates and completeness-audit Ctrl-C `run_end` — review ledger](#suggest-gates-and-completeness-audit-ctrl-c-run_end--review-ledger) | 2026-12-20 |
 | [Gate-child zombie liveness — review ledger](#gate-child-zombie-liveness--review-ledger) | 2026-12-20 |
 | [Gate `status_note` keeps the tail end — review ledger](#gate-status_note-keeps-the-tail-end--review-ledger) | 2026-12-20 |
+| [Stale step references after a renumber — review ledger](#stale-step-references-after-a-renumber--review-ledger) | 2026-12-21 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -945,3 +946,51 @@ Pass 2 and pass 3 on `cad8e0499..f67fa7dc5` were clean.
 ### Closure
 
 Logic review converged on two consecutive clean passes. The later backlog and ledger commits passed the accuracy check.
+
+## Stale step references after a renumber — review ledger
+
+*Opened 2026-12-21.*
+
+| Field | Value |
+| --- | --- |
+| Change | PR #469: `split`, `merge` and `scope-out` rewrite detail headings and report stale step references |
+| Branch | `structural-renumber-detail-h1s` |
+| Review range | `origin/main...HEAD` |
+| Last logic change | `4cf9cc6cb` |
+| Checks | Full suite at `4cf9cc6cb`: 16,805 passed, 65 skipped |
+| Reviewers | Pass 0: `/code-review 469` at `bddaa6f2f`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
+| Disposition | In review |
+
+Settled: prose references are reported and never rewritten. Bodies of replaced steps
+(previewed for archive, or newly authored) are not scanned. Detail files that no
+`steps[].detail` names are not scanned.
+
+Pass 0 (`bddaa6f2f`):
+
+1. Correct text reported as stale (rewritten headings, newly authored bodies): `fixed fee921d84`.
+2. Only the first number of a list checked: `fixed fee921d84`.
+3. An unreadable detail file failed a published command: `fixed fee921d84`.
+4. An interrupted heading write could destroy a detail file: `fixed fee921d84` (atomic replace).
+5. No report from the review walk or an escalated split: `fixed fee921d84`.
+6. Em dash read as a range: `fixed fee921d84`.
+7. Two line numberings for the plan file in `scope-out`: `fixed fee921d84`.
+8. Dry runs listed files the real run archives: `fixed fee921d84`.
+9. Deferred prose rewriter dropped from the backlog: `fixed fee921d84` (`BACKLOG.md` #180).
+10. Unused parameters and a historical docstring: `fixed fee921d84`.
+
+Pass 1 (`fee921d84`):
+
+1. Report lost when re-authoring raises: `fixed 4cf9cc6cb`.
+2. Spaced hyphen or en dash read as a range: `fixed 4cf9cc6cb`.
+3. A split step reported as moved to its last half: `tracked` in `BUG_BACKLOG.md`.
+4. Previews word the renumber as done: `tracked` in `BUG_BACKLOG.md`.
+5. A stale heading in an unnumbered detail file was skipped: `fixed 4cf9cc6cb`.
+6. Unpointed detail files not scanned: `declined`, `steps[].detail` selects a step's detail file.
+7. Id map and hit label each had two owners: `fixed 4cf9cc6cb`.
+
+Pass 2 (`4cf9cc6cb`), low-yield:
+
+1. A failed `scope-out` keeps rewritten headings: `tracked` in `BUG_BACKLOG.md`.
+2. Changelog named a nonexistent `run --allow-split`: `fixed` with this section (now `detail --split`).
+3. Wrapped lines, `steps 3/4` and `step 2 to step 5` are partly missed: `declined`, the report
+   covers the written forms the changelog names, and matching free prose further would add false hits.
