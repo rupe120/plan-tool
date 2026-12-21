@@ -2098,6 +2098,52 @@ class TestCliReviewWalkSubcommand:
             "run_end",
         ]
 
+    def test_cmd_review_walk_run_end_write_failure_does_not_change_rc(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        # Closing the log is a diagnostic: a failed write after an applied
+        # finding must not turn the walk's success into a traceback.
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("run-end-fails")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "applied"),
+        )
+
+        def failing_run_end(self, **kwargs):
+            raise OSError("No space left on device")
+
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd.RunLogWriter.run_end", failing_run_end
+        )
+
+        def walk(saved, **kwargs):
+            assert kwargs["action_fn"](saved.recommendations[0]) == "applied"
+            return WalkResult(answered=1, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk)
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert "run log not closed (OSError)" in capsys.readouterr().err
+
     def test_cmd_review_walk_system_exit_records_real_exit_code(
         self,
         tmp_path: Path,

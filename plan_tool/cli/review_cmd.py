@@ -11,8 +11,9 @@ verbs are strictly read-only. None changes step *run-state*.
   apply-walk edits the plan/detail to match code. Aliases: ``reconcile``,
   ``review``.
 - ``reconcile-plan-walk`` walks and applies a saved reconcile's findings
-  interactively — no fresh audit (applying a finding may spend claude). Kind-agnostic despite the name. Aliases:
-  ``reconcile-walk``, ``review-walk``.
+  interactively — no fresh audit (applying a finding may spend claude).
+  Kind-agnostic despite the name. Aliases: ``reconcile-walk``,
+  ``review-walk``.
 - ``verify-all`` audits every done step read-only: ``--mode <m>`` sweeps a
   review mode (one claude call per step) via ``run_all_done_steps``, or
   ``--rollup`` aggregates the reconcile prompt into a per-step pass/warn/fail
@@ -947,7 +948,8 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
     Intent: let the operator revisit a previously-saved reconcile (of any
     kind — ``reconcile-plan`` / ``reconcile-code`` / ``detail --reconcile``
     / the automatic drift-reconcile; named for its primary producer but
-    kind-agnostic) without re-spending a claude call. Same per-rec
+    kind-agnostic) without re-running the audit (applying a finding may spend
+    claude). Same per-rec
     apply/skip/note/run/quit loop that :func:`cmd_review` and
     :func:`cmd_reconcile_code` run inline; this verb is the standalone apply
     entry point for saved reconcile findings.
@@ -1193,11 +1195,14 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
         raise
     finally:
         if run_logger is not None:
-            run_logger.run_end(
-                outcome=("success" if rc == 0 else "error"),
-                rc=rc,
-                error=err_msg,
-            )
+            try:
+                run_logger.run_end(
+                    outcome=("success" if rc == 0 else "error"),
+                    rc=rc,
+                    error=err_msg,
+                )
+            except Exception as exc:  # diagnostics never change the walk's outcome
+                warn(f"run log not closed ({type(exc).__name__}).")
 
 
 def cmd_review_all(args: argparse.Namespace) -> int:

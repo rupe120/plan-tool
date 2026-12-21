@@ -104,7 +104,9 @@ On an interactive TTY only (a non-TTY or `-y < /dev/null` walk is report-only an
 never reaches apply), the walk replays disk for the saved audit and opens a run
 log on the first apply or run key. Receipts from follow-on `detail-reconcile`
 and `detail` land in that JSONL, so grep it for `model_failure_receipt` the same
-way as other logged reconcile commands.
+way as other logged reconcile commands. The walk takes the slug's single
+in-flight slot on that first key, so a concurrent same-slug `run` or `detail`
+shows the walk until it ends.
 
 ### Streaming output back to a chat agent
 
