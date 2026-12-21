@@ -243,7 +243,7 @@ merge PR #279 remains pending its CI result.
 | Review range | `main..docs/readme-update-existing-project`: the README commit `e6796a960` plus this ledger's own commits. |
 | Checks | Full suite with backend binaries stripped from PATH: 16655 passed, 65 skipped. |
 | Reviewer | Headless `/code-review` at `high`, findings in `.tmp/readme-update-existing-project-code-review-N.md`. |
-| Disposition | Pass 1: three nits; two fixed, one declined. Pass 2 pending. |
+| Disposition | Converged after two passes: pass 1 three nits (two fixed, one declined), pass 2 clean. |
 
 ### Settled decisions
 
@@ -260,3 +260,11 @@ Scope: `main..HEAD`, two commits (`e6796a960` README, `b69d838ec` this ledger). 
 1. **Ledger review range says one commit** (nit, CONFIRMED). `main..HEAD` has two commits because the ledger commit is in range. Suggested fix: state both commits. Disposition: fixed in the next commit; the Review range row now names the README commit plus the ledger's own commits, so it stays true as ledger commits are added.
 2. **"shows this request end to end" overstates the match** (nit, PLAUSIBLE). The worked prompt adds review checkpoints and stops after detail review; the Update prompt is a bare request. Suggested fix: reword to "shows this change taken through seed, plan and detail review". Disposition: fixed in the next commit; the README sentence now says the worked plan takes this change through seed, plan and detail review.
 3. **Prompt fences have no info string** (nit, PLAUSIBLE). The existing finding block uses `text`; the new prompt blocks are bare. No fence lint exists today. Suggested fix: use `text` for non-code fences. Disposition: declined (owner, 2026-12-21): the owner chose bare fences for prompt examples, and no fence lint exists.
+
+### Review pass 2: `/code-review` high findings (2026-12-21)
+
+Scope: `main..HEAD`, four commits at review time. Method: headless report-only pass; verified both pass-1 fixes against the fixtures, re-checked anchors, links and style, and did not re-raise the declined finding. One Bash call was permission-denied; the pass read the same files with other tools. **Zero findings.**
+
+### Convergence status
+
+Converged: two consecutive low-yield passes (pass 1 nits only, pass 2 clean) under the review-ledger rule in `handoffs/README.md`. The change is README prose plus this ledger, so no code or changelog fragment is involved. Findings: 3 nits total; 2 fixed, 1 declined (bare prompt fences, owner choice), none tracked, none pending. The branch is pushed once, after convergence.
