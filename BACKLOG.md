@@ -351,9 +351,8 @@ priority*; the mission decides.
    `BUG`. Five `plan` + `ready` `BUG` entries sit ahead of feature work: four
    about `create` publication locking form one arc under one decision (refuse
    and report, 2026-12-09) and want one plan; the shared model-failure receipt
-   entry carries its own remaining-slice list, current through step-scoped
-   reconcile (2026-12-03). The JSON-stdout collision prompt is
-   `decision-needed`. Iteration part 04 shipped 2026-12-07 and did not remove
+   entry carries its own shipped-slice and remaining-slice list. The
+   JSON-stdout collision prompt is `decision-needed`. Iteration part 04 shipped 2026-12-07 and did not remove
    `handle_drift_collision`. `review.fenced_spans` is `decision-needed`. The
    stop-only-plans entry is `evidence-gated`. #552 is `evidence-gated`.
 2. **#102 is promoted (IPPT-11, 2026-09-27) and remains independent of the
@@ -1250,11 +1249,13 @@ working straight down the tiers.
 **#332 — Install the run-log sink for developer-doc research in `create`**
 
 - **Labels:** Route `plan` · Readiness `ready` · Tier `experienced` · Principle `deterministic-non-determinism`
-- **What:** the developer-doc research call (`propose_references`) runs with no
-  run-log sink, so its usage, cost and failure evidence are lost and the call
-  warns that nothing saved them. Install the run-log sink for it, so the
-  existing `claude_call_*` and `parse_failure` events land in the create run
-  record.
+- **What:** the developer-doc research call (`propose_references`) installs its
+  run-log sink only where a run logger exists (`create.py:propose_references_from_claude`,
+  both send paths, pinned in `LOGGED_SITES`; a CLI `create` run opens one). With
+  no run logger the call's usage, cost and failure evidence are lost and it
+  warns that nothing saved them. Make the guarantee unconditional, so the
+  existing `claude_call_*` and `parse_failure` events always land in the create
+  run record.
 - **Scope contract:**
   - **Outcome:** a create run that reaches `propose_references` always has an
     active compatible run-log sink for the Claude invocation, and an
@@ -1287,7 +1288,7 @@ working straight down the tiers.
     artifact separately.
 - **Dependencies:** related to the developer-doc research parse-failure bug in
   `BUG_BACKLOG.md`; neither item blocks the other.
-- **Cross-reference:** `create`'s `propose_references` already emits `model_failure_receipt` where a run logger exists (shipped 2026-12-01, `BUG_BACKLOG.md` receipts entry); this entry still owns installing the sink so one always exists.
+- **Cross-reference:** `create`'s `propose_references` already emits `model_failure_receipt` where a run logger exists (shipped 2026-12-01, `BUG_BACKLOG.md` receipts entry); this entry owns the case where no run logger exists, and the verification below.
 - **Approach:** `plan-tool` — a narrow observability change across create and
   shell/run-log integration, with contract tests.
 - **Quality:** `failure-evidence` — makes a non-happy-path model call
