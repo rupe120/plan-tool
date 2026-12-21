@@ -143,6 +143,7 @@ steps:
   depends_on_notes:
     3: Integration tests are the evidence this slice actually closes.
     4: Operator docs should match the backlog claim before the entry is narrowed.
+  detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/05-update-backlog-bookkeeping-this-shipped.md
   description: 'Update backlog bookkeeping for this shipped slice. Edit `BUG_BACKLOG.md`
     entry "Model-backed commands do not share one complete terminal failure receipt":
     add a dated shipped line for `reconcile-plan --refresh`, remove `--refresh` from
