@@ -54,6 +54,7 @@ steps:
   - 1
   depends_on_notes:
     1: standalone walk opens a run log and forwards it into `_build_review_action_fn`
+  detail: docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/02-pin-standalone-reconcile-plan-walk.md
   description: 'Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile`
     receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py`
     refresh receipt tests where they fit): on a logged TTY walk, each closed rejection
