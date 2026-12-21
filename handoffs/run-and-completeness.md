@@ -15,6 +15,7 @@
 | [Versioned-format examples — review ledger](#versioned-format-examples--review-ledger) | 2026-11-18 |
 | [Annotate and lessons-consolidate Ctrl-C `run_end` — review ledger](#annotate-and-lessons-consolidate-ctrl-c-run_end--review-ledger) | 2026-12-20 |
 | [Suggest-gates and completeness-audit Ctrl-C `run_end` — review ledger](#suggest-gates-and-completeness-audit-ctrl-c-run_end--review-ledger) | 2026-12-20 |
+| [Gate-child zombie liveness — review ledger](#gate-child-zombie-liveness--review-ledger) | 2026-12-20 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -864,3 +865,40 @@ Pass 1 on `71dec53be..656bbfb21` was clean. Pass 2 on the same range was clean.
 ### Closure
 
 Logic review converged on two consecutive clean passes. The later backlog and ledger commits passed the accuracy check.
+
+## Gate-child zombie liveness — review ledger
+
+*Opened 2026-12-20.*
+
+| Field | Value |
+| --- | --- |
+| Change | Direct CI fix: `_assert_gate_child_is_dead` treats an unreaped zombie as dead |
+| Branch | `fix/gate-child-zombie-liveness` |
+| Review range | logic `62c72bf8c..e2539358d` |
+| Checks | focused helper and kill tests; mutation of `_pid_is_running` back to `kill(pid, 0)`; Darwin full suite 16611 passed, 65 skipped; Linux CI command 16610 passed, 66 skipped |
+| Reviewer | `/code-review high`, Claude Code CLI, report-only |
+| Disposition | Converged: two consecutive clean passes on the logic range |
+
+### Settled decisions
+
+- The product kill in `_run_test_gate` is working. CI failed because `os.kill(pid, 0)` succeeds for a zombie.
+- Linux Bitbucket CI PID 1 does not reap adopted children.
+- The fix belongs in the test helper. Do not change `launcher.py` and do not wrap CI in an init/reaper.
+- A zombie counts as dead. A live `sleep` must still fail the assertion.
+- Tests-only change: no changelog fragment.
+
+### Overengineering
+
+Required outcome: the three gate-child kill tests pass on Linux CI when the child is a zombie, and still fail if a live child remains. Simpler alternative: wrap CI in a reaper so the old `kill(pid, 0)` check starts passing. That leaves the helper wrong on any non-reaping runner and hides unreaped children. The helper change is the smallest correction of the assertion.
+
+### Findings
+
+Pass 1 on `62c72bf8c..e2539358d` was clean. Pass 2 on the same range was clean.
+
+### Accuracy review of later commits
+
+- `69fdc5b65` recorded this ledger. The range, suite counts, clean-pass verdicts, and tests-only changelog decision match the commits and review files.
+
+### Closure
+
+Logic review converged on two consecutive clean passes. The later ledger commit passed the accuracy check.
