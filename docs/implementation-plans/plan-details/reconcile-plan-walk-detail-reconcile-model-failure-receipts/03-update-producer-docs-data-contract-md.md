@@ -41,7 +41,7 @@ Step 1 opens `RunLogWriter` with `command="reconcile-plan-walk"` on the logged T
   - **`docs/OPERATIONS.md`** — Extend the long `model_failure_receipt` event bullet (same producer list as `DATA_CONTRACT.md`) to include logged standalone `reconcile-plan-walk` follow-on `detail-reconcile`; optional one-line note under **Run logs** that `run_start.command` may be `reconcile-plan-walk` when the TTY walk logged.
   - **`RUNBOOK.md`** — Fix Claude-spend wording in (a) the plan-audit posture table row for `reconcile-plan-walk` and (b) the four near-neighbors **Claude call?** row; do **not** edit `plan_tool/cli/review_cmd.py` parser `help=` strings.
   - **`BUG_BACKLOG.md`** — Add **Standalone reconcile-plan-walk follow-on detail-reconcile slice shipped** with today’s date; remove that slice from **Remaining slices**; narrow **Files**, **Symptom**, **Remaining slices**, and **Route** to producers still open (walk `apply_finding`, completeness paths, etc.).
-  - **`BACKLOG.md`** — In **#176**, remove `reconcile-plan-walk` from the unlogged-verb list and adjust **What** / **In scope** / **Outcome** so only `jira` (and any still-unlogged verb) remains; note walk logging shipped via this plan if helpful.
+  - **`BACKLOG.md`** — In **#176**, remove `reconcile-plan-walk` from the unlogged-verb list and adjust **What** / **In scope** / **Outcome** so only `jira` (and any still-unlogged verb) remains. Drop the **Test pin** sentence that tells readers to add `reconcile-plan-walk` to `CALLER_BOUND_SITES`; this slice does not add a command-level `bind_shell_sink` in `cmd_review_walk`. Note that walk model calls stay callee-bound through `launcher.run_step` and `launcher.apply_finding`.
 
 ## Implementation
 
@@ -80,7 +80,7 @@ Step 1 opens `RunLogWriter` with `command="reconcile-plan-walk"` on the logged T
 ### `BACKLOG.md` **#176**
 
 - Remove `reconcile-plan-walk` from the title parenthetical, **What** bullet, **In scope** (`cmd_review_walk`), and **Outcome** “three verbs” counting.
-- Adjust **Test pin** if it only mentions adding `reconcile-plan-walk` to `CALLER_BOUND_SITES` — either note that this plan’s steps own that bind or leave a forward pointer; do not claim the walk is still unlogged.
+- Drop the **Test pin** sentence that says to add `reconcile-plan-walk` to `CALLER_BOUND_SITES` when its bind lands. This plan opens a walk log and forwards `run_logger`; it does not add `_audit_sink` / `bind_shell_sink` in `cmd_review_walk`. Replace that sentence with a note that walk model calls stay callee-bound through existing `launcher.run_step` and `launcher.apply_finding` sinks. Do not claim the walk is still unlogged, and do not send readers to add a caller-bound site this slice does not ship.
 - Leave **jira** (and any verb still without a writer) as the remaining **#176** work.
 
 ### Cross-doc consistency
@@ -97,7 +97,7 @@ Step 1 opens `RunLogWriter` with `command="reconcile-plan-walk"` on the logged T
 1. **Paths exist** — Every path in this detail’s **Files** section and the plan step `files:` list exists on disk after the edit (new changelog created).
 2. **Producer alignment** — `DATA_CONTRACT.md` and `docs/OPERATIONS.md` both name logged standalone `reconcile-plan-walk` follow-on `detail-reconcile` with the same gates as step 1 (`cmd_review_walk` logged region) and receipt emission in `plan_tool/launcher.py:_record_reconcile_failure_receipt`.
 3. **RUNBOOK vs help** — `RUNBOOK.md` reflects apply-driven `detail-reconcile`; `plan_tool/cli/review_cmd.py` parser help for `reconcile-plan-walk` is unchanged (byte-compare or `git diff` shows no `review_cmd.py` in this step’s commit).
-4. **Backlog** — `BUG_BACKLOG.md` has the dated shipped line and no longer lists the walk-no-logger follow-on slice under **Remaining slices**; `BACKLOG.md` **#176** no longer lists `reconcile-plan-walk` as unlogged.
+4. **Backlog** — `BUG_BACKLOG.md` has the dated shipped line and no longer lists the walk-no-logger follow-on slice under **Remaining slices**; `BACKLOG.md` **#176** no longer lists `reconcile-plan-walk` as unlogged, and its **Test pin** no longer tells readers to add the walk to `CALLER_BOUND_SITES`.
 5. **Changelog** — New fragment parses under `changelog.d/README.md` rules (category heading + user-facing bullets).
 6. **Links** — `DATA_CONTRACT.md` anchor `#modelfailurereceipt` (or current heading slug) still resolves from `docs/OPERATIONS.md` relative links.
 7. **No line-number citations** — Doc edits use symbol/section anchors only (future reconcile audits).
@@ -110,7 +110,7 @@ Step 1 opens `RunLogWriter` with `command="reconcile-plan-walk"` on the logged T
 - `RUNBOOK.md` plan-audit and near-neighbor tables describe walk Claude spend consistently with apply dispatch; `git diff` for this step includes no edits under `plan_tool/cli/review_cmd.py` parser registration.
 - `changelog.d/reconcile-plan-walk-model-failure-receipts.md` exists with at least one **### Added** user-facing bullet.
 - `BUG_BACKLOG.md` contains **Standalone reconcile-plan-walk follow-on detail-reconcile slice shipped** with a calendar date; **Remaining slices** omits the walk-no-logger follow-on item; **Files** and **Symptom** describe only still-open producers.
-- `BACKLOG.md` **#176** no longer names `reconcile-plan-walk` among verbs that open no run log.
+- `BACKLOG.md` **#176** no longer names `reconcile-plan-walk` among verbs that open no run log, and its **Test pin** no longer instructs adding the walk to `CALLER_BOUND_SITES`.
 - `uv run pytest tests/cli/test_review_cmds.py -k reconcile_plan_walk -q` exits 0.
 - `uv run pytest tests/test_review_walk.py::TestCliReviewWalkSubcommand -q` exits 0.
 

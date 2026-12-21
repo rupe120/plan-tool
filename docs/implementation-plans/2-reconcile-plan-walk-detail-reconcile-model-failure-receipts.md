@@ -102,7 +102,9 @@ steps:
     Close the slice in `BUG_BACKLOG.md` (dated shipped line for standalone-walk follow-on
     `detail-reconcile`, narrow `Files`/`Symptom`/`Remaining slices`/`Route` to still-open
     producers). If a walk log now exists, drop `reconcile-plan-walk` from `BACKLOG.md`
-    #176''s unlogged-verb list. Non-code step: `enforce_step_tests` does not apply;
+    #176''s unlogged-verb list, and drop that entry''s Test pin sentence that
+    tells readers to add `reconcile-plan-walk` to `CALLER_BOUND_SITES` — this
+    slice does not add a command-level bind in `cmd_review_walk`. Non-code step: `enforce_step_tests` does not apply;
     verify with reviewer checks — cited doc paths exist, producer bullets agree with
     step 1 wiring, backlog diffs match acceptance criteria, `uv run pytest` for step
     2 tests green.'
@@ -386,7 +388,10 @@ tests and the docs producer entries.
   keeps the `Remaining follow-ups`, `Not this effort`, `Approach` and
   `Seed` lines. It removes the entry only when nothing remains. If a
   walk run log now exists, `BACKLOG.md` #176 no longer lists
-  `reconcile-plan-walk` among verbs that open no run log.
+  `reconcile-plan-walk` among verbs that open no run log, and that
+  entry's Test pin no longer tells readers to add the walk to
+  `CALLER_BOUND_SITES`. Walk model calls stay callee-bound through
+  existing `launcher.run_step` and `launcher.apply_finding` sinks.
 
 ## Deferred
 
