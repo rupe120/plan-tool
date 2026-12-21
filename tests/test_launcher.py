@@ -3967,15 +3967,47 @@ class TestRunStepCreatesPostFlight:
         assert "`creates:` entries are missing" not in err
 
 
+def _pid_is_running(pid: int) -> bool:
+    """True when ``pid`` still names a live process.
+
+    ``os.kill(pid, 0)`` also succeeds for a zombie. Linux CI leaves killed
+    gate children unreaped, so a zombie must count as dead.
+    """
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    status = Path(f"/proc/{pid}/status")
+    try:
+        for line in status.read_text(encoding="utf-8").splitlines():
+            if line.startswith("State:"):
+                return line.split()[1] != "Z"
+    except OSError:
+        pass
+    try:
+        completed = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "state="],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return True
+    state = completed.stdout.strip()
+    if not state:
+        return False
+    return not state.startswith("Z")
+
+
 def _assert_gate_child_is_dead(marker: Path) -> None:
     pid = int(marker.read_text(encoding="utf-8").strip())
     deadline = time.monotonic() + 2
     while time.monotonic() < deadline:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
+        if not _pid_is_running(pid):
             return
         time.sleep(0.05)
+    if not _pid_is_running(pid):
+        return
     try:
         os.kill(pid, 9)
     except ProcessLookupError:
@@ -4088,6 +4120,36 @@ class TestHelpers:
         rc, tail = _run_test_gate("exec sleep 5", tmp_path, timeout_s=1)
         assert rc == 124
         assert tail == "timeout after 1s: "
+
+    def test_assert_gate_child_is_dead_treats_a_zombie_as_dead(
+        self, tmp_path: Path
+    ) -> None:
+        proc = subprocess.Popen(["sleep", "30"])
+        marker = tmp_path / "child.pid"
+        marker.write_text(str(proc.pid), encoding="utf-8")
+        try:
+            os.kill(proc.pid, signal.SIGKILL)
+            deadline = time.monotonic() + 1
+            while time.monotonic() < deadline and _pid_is_running(proc.pid):
+                time.sleep(0.01)
+            assert not _pid_is_running(proc.pid)
+            _assert_gate_child_is_dead(marker)
+        finally:
+            proc.wait()
+
+    def test_assert_gate_child_is_dead_fails_while_the_child_is_running(
+        self, tmp_path: Path
+    ) -> None:
+        proc = subprocess.Popen(["sleep", "30"])
+        marker = tmp_path / "child.pid"
+        marker.write_text(str(proc.pid), encoding="utf-8")
+        try:
+            with pytest.raises(AssertionError, match="gate left child"):
+                _assert_gate_child_is_dead(marker)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait()
 
     def test_run_test_gate_timeout_kills_a_child_that_outlives_the_shell(
         self, tmp_path: Path
