@@ -2416,7 +2416,7 @@ def run_step(
             )
             wb_step.status_note = (
                 f"test gate failed (rc={tg_rc}); step not advanced. "
-                f"Tail: {tg_tail[:400]}"
+                f"Tail: {tg_tail[-400:]}"
             )
             write_plan(plan_path, wb_plan)
             print(
@@ -2466,7 +2466,7 @@ def run_step(
             )
             wb_step.status_note = (
                 f"gate failed (rc={g_rc}); step not advanced. "
-                f"Command: {cmd}\nTail: {g_tail[:400]}"
+                f"Command: {cmd}\nTail: {g_tail[-400:]}"
             )
             write_plan(plan_path, wb_plan)
             print(

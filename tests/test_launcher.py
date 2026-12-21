@@ -4365,6 +4365,35 @@ class TestRunStepMitigations:
         # advance a hand-fixed step, `--accept` can.
         assert "plan-tool run plan --step 1 --accept" in err
 
+    @pytest.mark.parametrize("kind", ["test_command", "step_gate"])
+    def test_failed_gate_status_note_keeps_the_end_of_the_tail(
+        self, tmp_path: Path, kind: str
+    ) -> None:
+        marker = "ENDMARK-STATUS-NOTE"
+        script = tmp_path / "fail_gate.py"
+        script.write_text(
+            f"print('A' * 450 + {marker!r})\nraise SystemExit(5)\n",
+            encoding="utf-8",
+        )
+        cmd = f"python3 {shlex.quote(str(script))}"
+        if kind == "test_command":
+            body = _TEST_GATE_PLAN.replace(
+                "test_command: __TEST_COMMAND__",
+                f"test_command: {shlex.quote(cmd)}",
+            )
+        else:
+            body = _gate_plan_body([cmd])
+        p = self._write_plan(tmp_path, body)
+
+        result = run_step(p, repo_root=tmp_path, invoker=self._ok_fake(tmp_path))
+        assert result.done is False
+        note = parse_plan(p).step_by_id(1).status_note
+        assert note is not None
+        assert marker in note
+        tail = note.split("Tail: ", 1)[1]
+        assert tail.endswith(marker)
+        assert len(tail) <= 400
+
     def test_test_gate_pass_advances_normally(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
