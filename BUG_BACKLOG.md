@@ -217,18 +217,23 @@ Durable re-open conditions for retired items are recorded in
 - **Standalone reconcile-plan-walk follow-on detail-reconcile slice shipped 2026-12-21:** logged
   standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` / `review-walk` via
   `plan_tool/cli/review_cmd.py:cmd_review_walk` (TTY, non-empty recommendations,
-  resolved `plan_path`) → `plan_tool/cli/review_actions.py:_build_review_action_fn`
-  → `_dispatch_detail_reconcile` → `run_step(..., mode="detail-reconcile",
+  resolved `plan_path`; the log and handler open on the first dispatchable
+  apply/run, so skip-only walks write nothing) →
+  `plan_tool/cli/review_actions.py:_build_review_action_fn` →
+  `_dispatch_detail_reconcile` → `run_step(..., mode="detail-reconcile",
   run_logger=...)`; receipt via the same step-scoped path as **Reconcile slice
   shipped 2026-12-03** (`_record_reconcile_failure_receipt` /
   `_record_step_failure_receipt` when a complete logger is present); `phase`
-  `claude_call`; reasons `invoke` / `invoker-raised` / `malformed-findings`;
-  sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`; JSONL under
+  `claude_call`; reasons `invoke` / `invoker-raised` / `malformed-findings`. The
+  same logger also reaches `_dispatch_detail`, so a `detail` dispatch parse
+  failure records a `parse` receipt in the walk's JSONL. Sidecars under
+  `.plan-tool/parse-failures/_run/<run-log-slug>/`; JSONL under
   `.plan-tool/runs/<plan-slug>/` with `run_start.command` `reconcile-plan-walk`;
   no log and no receipt on validation/selection failures, empty recommendations,
-  remote skip-only, non-TTY report-only, unresolved `plan_path`, saved
-  `detail-reconcile` reuse without a fresh `run_step`, usable findings, or an
-  incomplete logger; diagnostic write failure does not change walk outcome.
+  remote skip-only, non-TTY report-only, unresolved `plan_path`, a walk that
+  dispatches nothing, saved `detail-reconcile` reuse without a fresh `run_step`,
+  usable findings, or an incomplete logger; diagnostic write failure does not
+  change walk outcome.
 - **Completeness-audit drift auto-reconcile slice shipped 2026-12-20:** logged
   standalone `plan-tool completeness-audit <slug> --iterate` via
   `plan_tool/cli/completeness_cmd.py:cmd_completeness` (`RunLogWriter.start`,

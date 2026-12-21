@@ -1814,7 +1814,6 @@ class TestCliReviewWalkSubcommand:
             report_md="# final",
             recommendations=[_rec("tty-full")],
         )
-        action = object()
         captured: dict[str, object] = {}
         monkeypatch.setenv("PLAN_TOOL_HUMAN_IO", "remote")
         _force_tty(monkeypatch, True)
@@ -1823,7 +1822,7 @@ class TestCliReviewWalkSubcommand:
         def build_action(**kwargs):
             action_builder_state["state"] = kwargs["state"]
             captured["run_logger"] = kwargs.get("run_logger")
-            return action
+            return lambda rec: "built-action-ran"
 
         monkeypatch.setattr(
             "plan_tool.cli.review_cmd._build_review_action_fn", build_action
@@ -1832,6 +1831,8 @@ class TestCliReviewWalkSubcommand:
         def fake_walk(saved, **kwargs):
             captured["saved_path"] = saved.path
             captured.update(kwargs)
+            # The handler (and run log) are built on the first dispatch.
+            captured["action_msg"] = kwargs["action_fn"](saved.recommendations[0])
             return WalkResult(answered=0, quit_early=False)
 
         monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", fake_walk)
@@ -1844,7 +1845,7 @@ class TestCliReviewWalkSubcommand:
             == 0
         )
         assert captured["saved_path"] == saved_path
-        assert captured["action_fn"] is action
+        assert captured["action_msg"] == "built-action-ran"
         assert isinstance(captured["state"], WalkState)
         assert captured["state"] is action_builder_state["state"]
         assert captured["rewalk"] is False
@@ -1852,7 +1853,7 @@ class TestCliReviewWalkSubcommand:
         assert captured["response_policy"] is WalkResponsePolicy.FULL
         assert captured["run_logger"] is not None
 
-    def test_cmd_review_walk_tty_opens_run_log_only_when_action_handler_built(
+    def test_cmd_review_walk_tty_opens_run_log_on_first_dispatch(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
@@ -1871,9 +1872,17 @@ class TestCliReviewWalkSubcommand:
         )
         _force_tty(monkeypatch, True)
         monkeypatch.setattr(
-            "plan_tool.cli.review_cmd.walk_recommendations",
-            lambda *args, **kwargs: WalkResult(answered=0, quit_early=False),
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
         )
+
+        def walk_twice(saved, **kwargs):
+            # Two dispatches must share one log and one built handler.
+            kwargs["action_fn"](saved.recommendations[0])
+            kwargs["action_fn"](saved.recommendations[0])
+            return WalkResult(answered=0, quit_early=False)
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", walk_twice)
         monkeypatch.chdir(tmp_path)
 
         assert (
@@ -1892,6 +1901,93 @@ class TestCliReviewWalkSubcommand:
         assert len(ends) == 1
         assert ends[0]["rc"] == 0
         assert ends[0]["outcome"] == "success"
+
+    def test_cmd_review_walk_tty_without_dispatch_opens_no_run_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # A walk that only skips/annotates must not write a log or replace the
+        # slug's in-flight snapshot (a concurrent audit's liveness signal).
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("tty-no-dispatch")],
+        )
+        _force_tty(monkeypatch, True)
+        built: list[object] = []
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: built.append(kwargs),
+        )
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd.walk_recommendations",
+            lambda *args, **kwargs: WalkResult(answered=0, quit_early=False),
+        )
+        monkeypatch.chdir(tmp_path)
+
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            == 0
+        )
+        assert built == []
+        assert _walk_run_log_paths(tmp_path, "plan") == []
+
+    def test_cmd_review_walk_exception_records_error_reason_in_run_end(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from plan_tool.run_log import read_run_events
+
+        from plan_tool.cli import app as cli_module
+
+        manifest = _setup_walk_repo(tmp_path)
+        save_review(
+            plan_slug="plan",
+            plan_path="plan.md",
+            repo_root=tmp_path,
+            report_md="# final",
+            recommendations=[_rec("crash-log")],
+        )
+        _force_tty(monkeypatch, True)
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
+        )
+
+        def crash_walk(saved, **kwargs):
+            kwargs["action_fn"](saved.recommendations[0])
+            raise OSError("disk gone")
+
+        monkeypatch.setattr("plan_tool.cli.review_cmd.walk_recommendations", crash_walk)
+        monkeypatch.chdir(tmp_path)
+
+        # app.main reports an unexpected error as a non-zero rc.
+        assert (
+            cli_module.main(
+                ["--manifest", str(manifest), "reconcile-plan-walk", "plan"]
+            )
+            != 0
+        )
+        logs = _walk_run_log_paths(tmp_path, "plan")
+        assert len(logs) == 1
+        ends = [
+            event
+            for event in read_run_events(logs[0])
+            if event.get("event") == "run_end"
+        ]
+        assert len(ends) == 1
+        assert ends[0]["outcome"] == "error"
+        assert ends[0]["rc"] == 1
+        assert ends[0]["error"] == "OSError: disk gone"
 
     def test_cmd_review_walk_unresolved_plan_tty_opens_no_run_log(
         self,
@@ -2080,7 +2176,13 @@ class TestCliReviewWalkSubcommand:
         )
         _force_tty(monkeypatch, True)
 
-        def interrupt_walk(*args, **kwargs):
+        monkeypatch.setattr(
+            "plan_tool.cli.review_cmd._build_review_action_fn",
+            lambda **kwargs: (lambda rec: "ok"),
+        )
+
+        def interrupt_walk(saved, **kwargs):
+            kwargs["action_fn"](saved.recommendations[0])
             raise KeyboardInterrupt
 
         monkeypatch.setattr(

@@ -323,14 +323,16 @@ past your terminal's scroll buffer.
   `--no-auto-reconcile-on-drift`, `--allow-drift`, an empty auto-reconcile
   bucket, or a logger missing `repo_root`, `slug`, or `run_id`),
   logged standalone `plan-tool reconcile-plan-walk` / `reconcile-walk` /
-  `review-walk` follow-on `detail-reconcile` when `cmd_review_walk` opens
-  `command` `reconcile-plan-walk` (same `phase` `claude_call`, reason set, and
-  sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`; JSONL under
-  `.plan-tool/runs/<plan-slug>/`; no log or receipt on validation/selection
-  failures, empty recommendations, remote skip-only, non-TTY report-only,
-  unresolved `plan_path`, saved `detail-reconcile` reuse without a fresh
-  `run_step`, usable findings, or an incomplete logger; only apply-driven
-  `detail-reconcile`, not `review_plan_full`),
+  `review-walk` when `cmd_review_walk` opens `command` `reconcile-plan-walk` on
+  the first dispatchable apply or run (JSONL under `.plan-tool/runs/<plan-slug>/`;
+  sidecars under `.plan-tool/parse-failures/_run/<run-log-slug>/`; receipts:
+  follow-on `detail-reconcile` with `phase` `claude_call` and reason `invoke` /
+  `invoker-raised` / `malformed-findings`, plus `detail` dispatch `parse`
+  receipts; no log or receipt on validation/selection failures, empty
+  recommendations, remote skip-only, non-TTY report-only, unresolved `plan_path`,
+  a walk that dispatches nothing, saved `detail-reconcile` reuse without a fresh
+  `run_step`, usable findings, or an incomplete logger; no `review_plan_full`
+  receipt),
   `plan-tool reconcile-plan` and its `reconcile`/`review` aliases (run log under
   `.plan-tool/runs/<plan-slug>/`; semantic review `phase` `reconcile_plan` with
   `reason` one of `invoke`, `empty`, `invoker-raised`; optional `--lessons` call

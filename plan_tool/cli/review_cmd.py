@@ -1102,74 +1102,84 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
     # apply; reconcile walks use it for apply-finding on each
     # finding. The handler resolves dispatchability per-rec, so giving
     # it to both kinds is safe.
-    action_fn = None
     state = WalkState()
+    run_logger: Optional[RunLogWriter] = None
+    action_fn = None
     if plan_path is not None:
-        run_logger = RunLogWriter.start(
-            repo_root=ctx.repo_root,
-            slug=args.name,
-            command="reconcile-plan-walk",
-            argv=list(sys.argv[1:]),
-            plan_path=plan_path,
-            flags={
-                "rewalk": bool(args.rewalk),
-                "include_info": bool(args.include_info),
-                "apply_structural": bool(
-                    getattr(args, "apply_structural", False)
-                ),
-                "merge_remedy": bool(getattr(args, "merge_remedy", False)),
-                "reground_remedy": bool(getattr(args, "reground_remedy", False)),
-                "reground_rebaseline": bool(
-                    getattr(args, "reground_rebaseline", False)
-                ),
-            },
+        built_action = None
+
+        def action_fn(rec):
+            # Run log and handler open on the first dispatchable apply/run, so
+            # a walk that only skips or annotates writes no log and leaves the
+            # slug's in-flight snapshot alone (same lazy rule as the audit verbs).
+            nonlocal run_logger, built_action
+            if built_action is None:
+                run_logger = RunLogWriter.start(
+                    repo_root=ctx.repo_root,
+                    slug=args.name,
+                    command="reconcile-plan-walk",
+                    argv=list(sys.argv[1:]),
+                    plan_path=plan_path,
+                    flags={
+                        "rewalk": bool(args.rewalk),
+                        "include_info": bool(args.include_info),
+                        "apply_structural": bool(
+                            getattr(args, "apply_structural", False)
+                        ),
+                        "merge_remedy": bool(getattr(args, "merge_remedy", False)),
+                        "reground_remedy": bool(
+                            getattr(args, "reground_remedy", False)
+                        ),
+                        "reground_rebaseline": bool(
+                            getattr(args, "reground_rebaseline", False)
+                        ),
+                    },
+                )
+                built_action = _build_review_action_fn(
+                    ctx=ctx,
+                    plan_path=plan_path,
+                    plan_name=args.name,
+                    allow_structural_remedy=getattr(
+                        args, "apply_structural", False
+                    ),
+                    allow_merge_remedy=getattr(args, "merge_remedy", False),
+                    allow_reground_remedy=getattr(args, "reground_remedy", False),
+                    reground_rebaseline=getattr(args, "reground_rebaseline", False),
+                    saved_plan_fingerprint=saved.plan_fingerprint,
+                    allow_structural_verdict=True,
+                    state=state,
+                    run_logger=run_logger,
+                )
+            return built_action(rec)
+
+    rc = 1
+    err_msg: Optional[str] = None
+    try:
+        walk_recommendations(
+            saved,
+            rewalk=args.rewalk,
+            action_fn=action_fn,
+            state=state,
+            skip_info=not args.include_info,
+            response_policy=WalkResponsePolicy.FULL,
         )
-        rc = 1
-        err_msg: Optional[str] = None
-        try:
-            action_fn = _build_review_action_fn(
-                ctx=ctx,
-                plan_path=plan_path,
-                plan_name=args.name,
-                allow_structural_remedy=getattr(args, "apply_structural", False),
-                allow_merge_remedy=getattr(args, "merge_remedy", False),
-                allow_reground_remedy=getattr(args, "reground_remedy", False),
-                reground_rebaseline=getattr(args, "reground_rebaseline", False),
-                saved_plan_fingerprint=saved.plan_fingerprint,
-                allow_structural_verdict=True,
-                state=state,
-                run_logger=run_logger,
-            )
-            walk_recommendations(
-                saved,
-                rewalk=args.rewalk,
-                action_fn=action_fn,
-                state=state,
-                skip_info=not args.include_info,
-                response_policy=WalkResponsePolicy.FULL,
-            )
-            rc = 0
-            return rc
-        except KeyboardInterrupt:
-            # Preserve POSIX 130; app's dispatcher catches only ``Exception``.
-            rc = 130
-            err_msg = "interrupted"
-            raise SystemExit(130)
-        finally:
+        rc = 0
+        return rc
+    except KeyboardInterrupt:
+        # Preserve POSIX 130; app's dispatcher catches only ``Exception``.
+        rc = 130
+        err_msg = "interrupted"
+        raise SystemExit(130)
+    except Exception as exc:
+        err_msg = f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        if run_logger is not None:
             run_logger.run_end(
                 outcome=("success" if rc == 0 else "error"),
                 rc=rc,
                 error=err_msg,
             )
-    walk_recommendations(
-        saved,
-        rewalk=args.rewalk,
-        action_fn=action_fn,
-        state=state,
-        skip_info=not args.include_info,
-        response_policy=WalkResponsePolicy.FULL,
-    )
-    return 0
 
 
 def cmd_review_all(args: argparse.Namespace) -> int:
