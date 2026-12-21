@@ -1113,6 +1113,17 @@ classified reason uses `reason: "unclassified_rejection"`. The sidecar lives und
 `.plan-tool/parse-failures/<plan-slug>/<phase>-iter<N>-attempt<K>-<timestamp>.txt`.
 A receipt is emitted only where a run logger is attached.
 
+**A failed receipt or `run_end` write never changes a command's result.**
+`RunLogWriter.model_failure_receipt` and `RunLogWriter.run_end` catch `OSError`
+on the JSONL append, print one stderr warning, and return, so a full or read-only
+disk cannot replace the failure a receipt records or a finished command's return
+code. `run_end` still removes the in-flight snapshot. Invalid receipt arguments
+still raise `ValueError`. Opening the log is different: `RunLogWriter.start`
+raises on `OSError`, so a command that spends a backend call refuses to start
+without a place to record the cost. The standalone `reconcile-plan-walk` is the
+one command that warns and continues without a log, because each spend there is
+an operator-chosen apply.
+
 **`detail` emits this receipt** from the parse-retry loop with the loop's phase
 (`detail-step-NN`), `reason: "parse"`, and the existing
 `.plan-tool/parse-failures/<plan-slug>/<NN>-attemptK-<ts>.txt` sidecar that the
@@ -1217,10 +1228,8 @@ command). `run_end` records `outcome` `error`, `rc` `1` and
 or file text) when the walk raises, `rc` `130` / `interrupted` on Ctrl-C, and
 the real code with `error` `exit N` for a `SystemExit` (`0`/`None` is
 `success`). A walk whose apply failed or halted still ends `outcome` `success`,
-`rc` `0`: findings live in the walk output, not the exit code. A `run_end` write
-failure prints a warning and leaves the walk's return unchanged. An `OSError`
-while recording a receipt prints a warning and leaves the walk apply outcome
-unchanged.
+`rc` `0`: findings live in the walk output, not the exit code. A `run_end` or
+receipt write failure follows the general rule above.
 
 The walk's log takes the plan slug's single in-flight snapshot slot on its first
 apply or run key, exactly as `run`, `detail` and `completeness-audit` do, so a

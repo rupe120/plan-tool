@@ -1318,6 +1318,72 @@ def test_impact_events_append_without_refreshing_active_snapshot(tmp_path: Path)
     assert read_in_flight(writer.in_flight_path) == before
 
 
+def _fail_appends(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _boom(self, *args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("plan_tool.run_log.RunLogWriter._emit", _boom)
+
+
+def test_run_end_append_failure_warns_and_still_removes_the_in_flight_snapshot(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The log is a diagnostic: a full disk at ``run_end`` must not replace the
+    command's real return code (``run_end`` runs from ``finally``), and the
+    liveness snapshot is still cleaned up so the run does not look hung."""
+    writer = _make_writer(tmp_path)
+    assert writer.in_flight_path.exists()
+    _fail_appends(monkeypatch)
+
+    writer.run_end(outcome="success", rc=0)  # must not raise
+
+    assert "run log not closed (OSError)" in capsys.readouterr().err
+    assert not writer.in_flight_path.exists()
+
+
+def test_model_failure_receipt_append_failure_warns_and_does_not_raise(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A receipt records a failure that already happened; losing it to a disk
+    error must not replace that failure or change the command's result."""
+    writer = _make_writer(tmp_path)
+    _fail_appends(monkeypatch)
+
+    writer.model_failure_receipt(
+        phase="propose_steps",
+        attempt=1,
+        reason="parse",
+        response_bytes=None,
+        response_sha256=None,
+        sidecar_result=ModelResponseSidecarResult(ModelResponseSidecarOutcome.NO_RESPONSE),
+    )
+
+    assert "model-failure receipt not recorded (OSError)" in capsys.readouterr().err
+
+
+def test_model_failure_receipt_still_raises_on_invalid_arguments_when_appends_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The guard covers the filesystem write only: a bad ``response_bytes`` is a
+    caller bug and must stay loud, not be reported as a disk warning."""
+    writer = _make_writer(tmp_path)
+    _fail_appends(monkeypatch)
+
+    with pytest.raises(ValueError, match="response_bytes must be non-negative"):
+        writer.model_failure_receipt(
+            phase="propose_steps",
+            attempt=1,
+            reason="parse",
+            response_bytes=-1,
+            response_sha256=None,
+            sidecar_result=ModelResponseSidecarResult(ModelResponseSidecarOutcome.NO_RESPONSE),
+        )
+
+
 def test_impact_events_preserve_newer_snapshot_during_guarded_run_end_cleanup(
     tmp_path: Path,
 ) -> None:

@@ -2122,12 +2122,16 @@ class TestCliReviewWalkSubcommand:
             lambda **kwargs: (lambda rec: "applied"),
         )
 
-        def failing_run_end(self, **kwargs):
-            raise OSError("No space left on device")
+        from plan_tool.run_log import RunLogWriter
 
-        monkeypatch.setattr(
-            "plan_tool.cli.review_cmd.RunLogWriter.run_end", failing_run_end
-        )
+        original_emit = RunLogWriter._emit
+
+        def failing_run_end_append(self, ev, **extra):
+            if getattr(ev, "event", "") == "run_end":
+                raise OSError("No space left on device")
+            return original_emit(self, ev, **extra)
+
+        monkeypatch.setattr(RunLogWriter, "_emit", failing_run_end_append)
 
         def walk(saved, **kwargs):
             assert kwargs["action_fn"](saved.recommendations[0]) == "applied"

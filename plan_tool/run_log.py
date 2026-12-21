@@ -50,6 +50,7 @@ import json
 import os
 import re
 import secrets
+import sys
 import tempfile
 import threading
 import time
@@ -2221,7 +2222,13 @@ class RunLogWriter:
         response_sha256: Optional[str],
         sidecar_result: ModelResponseSidecarResult,
     ) -> None:
-        """Emit a redacted rejected-response receipt after sidecar storage."""
+        """Emit a redacted rejected-response receipt after sidecar storage.
+
+        Invalid arguments raise ``ValueError`` (a caller bug). An ``OSError`` on
+        the append prints a warning and returns: the receipt is evidence about a
+        failure that already happened, so losing it must not replace that
+        failure or change the command's result.
+        """
         if response_bytes is not None and response_bytes < 0:
             raise ValueError("response_bytes must be non-negative")
         if response_bytes is None:
@@ -2259,7 +2266,14 @@ class RunLogWriter:
             sidecar_disposition=sidecar_disposition,
             sidecar_path=sidecar_path,
         )
-        self._emit(ev)
+        try:
+            self._emit(ev)
+        except OSError as exc:
+            print(
+                f"plan-tool: model-failure receipt not recorded "
+                f"({type(exc).__name__}); the command's result is unchanged.",
+                file=sys.stderr,
+            )
 
     def gate_violations(
         self,
@@ -3170,15 +3184,24 @@ class RunLogWriter:
         code or exception. The other fields fit on their own (``error`` is
         elided at ``_MAX_STRING_LEN_IN_PAYLOAD`` characters), so only the
         command's ``result`` can push the line over; it is dropped and flagged
-        ``result_dropped``.
+        ``result_dropped``. An ``OSError`` on the append (full or read-only disk)
+        prints a warning and returns, for the same reason: the log is a
+        diagnostic and must not change the command's outcome.
         """
         try:
-            self._emit(ev, **extra)
-        except RunLogLineTooLarge:
-            if "result" not in extra:
-                raise
-            without_result = {k: v for k, v in extra.items() if k != "result"}
-            self._emit(ev, **without_result, result_dropped=True)
+            try:
+                self._emit(ev, **extra)
+            except RunLogLineTooLarge:
+                if "result" not in extra:
+                    raise
+                without_result = {k: v for k, v in extra.items() if k != "result"}
+                self._emit(ev, **without_result, result_dropped=True)
+        except OSError as exc:
+            print(
+                f"plan-tool: run log not closed ({type(exc).__name__}); "
+                f"the command's result is unchanged.",
+                file=sys.stderr,
+            )
 
     def _record_usage(self, event: ClaudeCallEnd) -> None:
         with self._usage_lock:
