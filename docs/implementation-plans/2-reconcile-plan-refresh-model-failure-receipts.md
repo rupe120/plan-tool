@@ -81,6 +81,7 @@ steps:
   depends_on_notes:
     2: CLI must open the run log and pass the opener before these cases can observe
       receipts.
+  detail: docs/implementation-plans/plan-details/reconcile-plan-refresh-model-failure-receipts/03-integration-coverage-tests-cli-test.md
   description: Add integration coverage in `tests/cli/test_review_cmds.py` (new class
     beside `TestReconcilePlanCmdRunLogReceipts`, reusing `_reconcile_run_log_paths`,
     `_read_reconcile_cmd_events`, `_receipts`, `_assert_no_rejected_text_in_jsonl`,
