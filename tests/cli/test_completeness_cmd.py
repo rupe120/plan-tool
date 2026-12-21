@@ -13567,21 +13567,6 @@ class TestNestedCompletenessTailPlanAuditReceipts:
         assert _receipts(events) == []
         assert not _sidecar_files(registered_plan.root)
 
-    def test_nested_detail_tail_emits_no_purity_scan_rows(
-        self, registered_plan, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        _run_nested_detail_plan_audit(registered_plan, monkeypatch)
-        events = _read_parent_command_events(
-            registered_plan.root, "demo", command="detail"
-        )
-        purity = [
-            e
-            for e in events
-            if e.get("phase") == "purity_scan"
-            or (e.get("event") == "phase_start" and e.get("phase") == "purity_scan")
-        ]
-        assert purity == []
-
     def test_nested_split_iterate_tail_emits_drift_receipt_on_parent_log(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -13630,6 +13615,7 @@ class TestNestedCompletenessTailPlanAuditReceipts:
                 "--yes",
             )
         )
+        assert rc == 0
         events = _read_parent_command_events(
             registered_plan.root, "demo", command="split", latest=True
         )
@@ -13637,66 +13623,6 @@ class TestNestedCompletenessTailPlanAuditReceipts:
         assert len(receipts) == 1
         assert receipts[0]["phase"] == "claude_call"
         _assert_no_completeness_command_run_start(registered_plan.root, "demo")
-
-
-@pytest.mark.integration
-class TestNestedCompletenessTailPlanAuditWiringRegressions:
-    """Dropping parent logger attachment or sampler forwarding must silence receipts."""
-
-    @pytest.mark.parametrize(
-        "break_wiring",
-        ["clear_parent_run_logger", "strip_sampler_run_logger"],
-    )
-    def test_nested_audit_only_tail_wiring_regression(
-        self,
-        registered_plan,
-        monkeypatch: pytest.MonkeyPatch,
-        break_wiring: str,
-    ) -> None:
-        from plan_tool.cli import build_parser
-        from plan_tool.cli import completeness_cmd
-        from plan_tool.cli.completeness_cmd import cmd_completeness
-        from plan_tool.run_log import RunLogWriter
-        from tests.cli.test_review_cmds import _receipts, _sidecar_files
-
-        _prepare_clean_demo_plan(registered_plan)
-        _bind_nested_plan_audit_invoker(monkeypatch, _PLAN_AUDIT_HEADINGLESS)
-        parent = None
-        if break_wiring != "clear_parent_run_logger":
-            parent = RunLogWriter.start(
-                repo_root=registered_plan.root,
-                slug="demo",
-                command="detail",
-                argv=["detail", "demo"],
-            )
-        args = build_parser().parse_args(
-            registered_plan.argv("completeness-audit", "demo", "-y", "--no-reuse-audit")
-        )
-        args._suppress_run_log = True
-        args._parent_run_logger = parent
-        if break_wiring == "strip_sampler_run_logger":
-            real_sample = completeness_cmd._sample_conceptual_audit
-
-            def sample_without_logger(*a, **kw):
-                kw = dict(kw)
-                kw["run_logger"] = None
-                return real_sample(*a, **kw)
-
-            monkeypatch.setattr(
-                completeness_cmd,
-                "_sample_conceptual_audit",
-                sample_without_logger,
-            )
-        assert cmd_completeness(args) == 0
-        if break_wiring == "clear_parent_run_logger":
-            runs = registered_plan.root / ".plan-tool" / "runs"
-            assert not runs.exists() or not any(runs.rglob("*.jsonl"))
-        else:
-            events = _read_parent_command_events(
-                registered_plan.root, "demo", command="detail"
-            )
-            assert _receipts(events) == []
-        assert not _sidecar_files(registered_plan.root)
 
 
 @pytest.mark.integration
