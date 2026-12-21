@@ -243,7 +243,7 @@ merge PR #279 remains pending its CI result.
 | Review range | `main..docs/readme-update-existing-project` (one commit, `e6796a960`). |
 | Checks | Full suite with backend binaries stripped from PATH: 16655 passed, 65 skipped. |
 | Reviewer | Headless `/code-review` at `high`, findings in `.tmp/readme-update-existing-project-code-review-N.md`. |
-| Disposition | Pass 1 pending. |
+| Disposition | Pass 1: three nits, all pending. |
 
 ### Settled decisions
 
@@ -253,6 +253,10 @@ merge PR #279 remains pending its CI result.
 - Documentation is forward-looking, and developer docs follow `docs/reference/documentation-style.md` (`CLAUDE.md`).
 - The due-dates fixtures and audit transcripts are authored examples, not captured runs (`docs/demos/getting-started/README.md`).
 
-### Review pass 1
+### Review pass 1: `/code-review` high findings (2026-12-21)
 
-_(pending)_
+Scope: `main..HEAD`, two commits (`e6796a960` README, `b69d838ec` this ledger). Method: headless report-only pass; anchors, fixture paths, step count and the due-today audit finding were checked against the repo. One Bash call (a process-substitution anchor diff) was permission-denied; the pass compared the anchor lists another way. Zero blocking or correctness findings.
+
+1. **Ledger review range says one commit** (nit, CONFIRMED). `main..HEAD` has two commits because the ledger commit is in range. Suggested fix: state both commits. Disposition: _(pending)_
+2. **"shows this request end to end" overstates the match** (nit, PLAUSIBLE). The worked prompt adds review checkpoints and stops after detail review; the Update prompt is a bare request. Suggested fix: reword to "shows this change taken through seed, plan and detail review". Disposition: _(pending)_
+3. **Prompt fences have no info string** (nit, PLAUSIBLE). The existing finding block uses `text`; the new prompt blocks are bare. No fence lint exists today. Suggested fix: use `text` for non-code fences. Disposition: _(pending)_
