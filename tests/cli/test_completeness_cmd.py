@@ -12796,6 +12796,7 @@ def _normalize_drift_halt_stderr(text: str) -> str:
         r"\d{8}-\d{6}-detail-reconcile\.json", "<detail-reconcile-report>", text
     )
     text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", "<ts>", text)
+    text = re.sub(r"Elapsed: \d+\.\d+s", "Elapsed: <elapsed>", text)
     return text
 
 
@@ -13157,16 +13158,30 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
         ) == _drift_halt_stderr_without_receipt_io_warnings(baseline_err)
         assert "warning: could not record model failure receipt" in baseline_err
 
+    @pytest.mark.parametrize("reason_reply", [(3, "invoke"), (0, "malformed-findings")])
     def test_iterate_drift_sidecar_oserror_leaves_drift_halt_exit_and_stderr_unchanged(
         self,
         registered_plan,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
+        reason_reply: tuple[int, str],
     ) -> None:
         from plan_tool.model_response_sidecar import durable_write_bytes as real_write
-        from tests.cli.test_review_cmds import _receipts, _tuple_invoker
+        from tests.cli.test_review_cmds import (
+            _MALFORMED_RECONCILE_REPLY,
+            _receipts,
+            _tuple_invoker,
+        )
 
-        def run(*, sidecar_fails: bool) -> tuple[int, str]:
+        exit_code, _reason = reason_reply
+        reply = (
+            _MALFORMED_RECONCILE_REPLY
+            if exit_code == 0
+            else "sidecar-os\n"
+        )
+        invoker = _tuple_invoker(exit_code, reply)
+
+        def run(*, sidecar_fails: bool) -> int:
             if sidecar_fails:
                 monkeypatch.setattr(
                     "plan_tool.model_response_sidecar.durable_write_bytes",
@@ -13177,9 +13192,7 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
                     "plan_tool.model_response_sidecar.durable_write_bytes",
                     real_write,
                 )
-            return _run_drift_iterate_cli(
-                registered_plan, monkeypatch, _tuple_invoker(3, "sidecar-os\n")
-            )
+            return _run_drift_iterate_cli(registered_plan, monkeypatch, invoker)
 
         baseline_rc = run(sidecar_fails=False)
         baseline_err = capsys.readouterr().err
@@ -13187,6 +13200,10 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
         err = capsys.readouterr().err
         assert rc == baseline_rc == 2
         assert "drift detected" in err
+        assert "drift detected" in baseline_err
+        assert _drift_halt_stderr_without_receipt_io_warnings(
+            err
+        ) == _drift_halt_stderr_without_receipt_io_warnings(baseline_err)
         events = _read_completeness_iterate_events(
             registered_plan.root, "demo", latest=True
         )
@@ -13263,6 +13280,9 @@ class TestCompletenessDriftAutoReconcileRunLogReceipts:
         left = "saved to /tmp/20261221-040141-detail-reconcile.json"
         right = "saved to /tmp/20261221-040142-detail-reconcile.json"
         assert _normalize_drift_halt_stderr(left) == _normalize_drift_halt_stderr(right)
+        assert _normalize_drift_halt_stderr("Elapsed: 0.0s") == (
+            _normalize_drift_halt_stderr("Elapsed: 0.1s")
+        )
 
 
 @pytest.mark.integration
