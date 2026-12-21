@@ -23,6 +23,7 @@ steps:
   - plan_tool/cli/review_cmd.py
   complexity: medium
   change_type: feature
+  detail: docs/implementation-plans/plan-details/reconcile-plan-walk-detail-reconcile-model-failure-receipts/01-cmd-review-walk-open-runlogwriter-when.md
   status: current
   description: 'In `cmd_review_walk`, open a `RunLogWriter` when a TTY standalone
     walk builds `_build_review_action_fn` (`plan_path` resolved, after validation/empty-save/remote/non-TTY
@@ -30,16 +31,16 @@ steps:
     `argv`, and walk flags (`rewalk`, `include_info`, structural-remedy flags). Pass
     that logger into `_build_review_action_fn` so follow-on `detail-reconcile` `run_step`
     calls reuse the shipped `_record_reconcile_failure_receipt` in `launcher.py` unchanged.
-    Track `rc` for every return path. Wrap the logged walk in `try`/`finally`.
-    On `KeyboardInterrupt`, set `rc=130` and `error="interrupted"`, then raise
-    `SystemExit(130)`, matching `_run_logged_audit` in the same file. `finally`
-    calls `run_end` with `outcome="success"` only when `rc == 0`, otherwise
-    `outcome="error"`, and passes the tracked `rc` and error. Leave validation exits,
-    empty saves, remote skip-only walks, non-TTY report-only walks, `plan_path is
-    None` (no action handler), and `cmd_review`/`reconcile.py` already-logged walks
-    untouched — no second log. This path only appends run-log JSONL and may trigger
-    existing sidecar writes via `run_step`; it does not delete, truncate, or overwrite
-    walk findings, saved reviews, or operator stdout/stderr.'
+    Track `rc` for every return path. Wrap the logged walk in `try`/`finally`. On
+    `KeyboardInterrupt`, set `rc=130` and `error="interrupted"`, then raise `SystemExit(130)`,
+    matching `_run_logged_audit` in the same file. `finally` calls `run_end` with
+    `outcome="success"` only when `rc == 0`, otherwise `outcome="error"`, and passes
+    the tracked `rc` and error. Leave validation exits, empty saves, remote skip-only
+    walks, non-TTY report-only walks, `plan_path is None` (no action handler), and
+    `cmd_review`/`reconcile.py` already-logged walks untouched — no second log. This
+    path only appends run-log JSONL and may trigger existing sidecar writes via `run_step`;
+    it does not delete, truncate, or overwrite walk findings, saved reviews, or operator
+    stdout/stderr.'
 - id: 2
   intent: Prove the outcome and no-spend fences with deterministic tests before docs
     claim the slice shipped.
@@ -56,19 +57,18 @@ steps:
   description: 'Pin standalone `reconcile-plan-walk` logging and step-scoped `detail-reconcile`
     receipts with stubbed invokers (reuse helpers/fixtures from `tests/cli/test_review_cmds.py`
     refresh receipt tests where they fit): on a logged TTY walk, each closed rejection
-    (`invoke`, `invoker-raised`, `malformed-findings`)
-    emits one `model_failure_receipt` with phase `claude_call` and the shipped sidecar
-    rules; a length-zero retained reply keeps `reason` in that trio and records
-    `sidecar_disposition` `no-response` with no sidecar file; usable findings, saved `detail-reconcile` reuse, and diagnostic-write failure
-    leave printed walk outcome and exit code unchanged; JSONL holds no raw reply text.
-    Assert `RunLogWriter.start`/`run_end` fire only when an action handler is built
-    (`test_review_walk.py` TTY setup case gains `run_logger` on the builder call).
-    Pin logged-walk interrupt: `run_end` records `rc=130` / `interrupted` and the
-    command exits 130.
-    Add no-spend silence cases (validation rc 2, empty recommendations, non-TTY, remote
-    skip-only, unresolved plan). Assert `reconcile-plan` inline walks still use the
-    existing command logger and create no `reconcile-plan-walk` JSONL. Drive receipt
-    matrix through `main([...,''reconcile-plan-walk'',...])` in `test_review_cmds.py`;
+    (`invoke`, `invoker-raised`, `malformed-findings`) emits one `model_failure_receipt`
+    with phase `claude_call` and the shipped sidecar rules; a length-zero retained
+    reply keeps `reason` in that trio and records `sidecar_disposition` `no-response`
+    with no sidecar file; usable findings, saved `detail-reconcile` reuse, and diagnostic-write
+    failure leave printed walk outcome and exit code unchanged; JSONL holds no raw
+    reply text. Assert `RunLogWriter.start`/`run_end` fire only when an action handler
+    is built (`test_review_walk.py` TTY setup case gains `run_logger` on the builder
+    call). Pin logged-walk interrupt: `run_end` records `rc=130` / `interrupted` and
+    the command exits 130. Add no-spend silence cases (validation rc 2, empty recommendations,
+    non-TTY, remote skip-only, unresolved plan). Assert `reconcile-plan` inline walks
+    still use the existing command logger and create no `reconcile-plan-walk` JSONL.
+    Drive receipt matrix through `main([...,''reconcile-plan-walk'',...])` in `test_review_cmds.py`;
     dispatch/detail-reconcile seams in `test_review_actions.py` as needed. No new
     runtime dependencies.'
 - id: 3
