@@ -32,9 +32,11 @@ steps:
     so the structural wrapper keeps its signature. cmd_completeness reads _parent_run_logger
     with getattr. Keep _suppress_run_log so completeness never calls RunLogWriter.start(command="completeness"),
     and leave _iter_run_logger None on a nested tail. The copied completeness args
-    also leave purity false, so the parent JSONL gains no purity_scan rows. Forward
-    the parent writer only as the existing run_logger argument of _run_iterate_convergence_loop
-    and finalize_completeness_run. Because _iter_run_logger stays None, finally does
+    also leave purity false, so the parent JSONL gains no purity_scan rows. Pass the
+    completeness-owned _iter_run_logger when it is set, otherwise the borrowed parent
+    writer, as the existing run_logger argument of _run_iterate_convergence_loop and
+    finalize_completeness_run. Never assign the parent writer to _iter_run_logger.
+    Because _iter_run_logger stays None on a nested tail, finally does
     not call run_end and KeyboardInterrupt still re-raises to the parent. The parent
     command writes the single run_end after the tail. Destructive operations: none
     new.'
@@ -179,9 +181,11 @@ real rejected response. The receipt is delivered, not verified.
   purity off so the parent log gains no `purity_scan` rows. Completeness
   forwards the parent writer only as the existing `run_logger` argument.
   `finally` therefore does not call `run_end`, and a nested interrupt
-  still re-raises. The parent writes the one `run_end` after the tail.
-  Deliberately not a nested completeness log, because the parent already
-  owns the "exactly one JSONL per run" contract named in
+  still re-raises. The call sites pass `_iter_run_logger` when
+  completeness owns the log, and the borrowed parent writer only when
+  that owned logger is unset. The parent writes the one `run_end` after
+  the tail. Deliberately not a nested completeness log, because the
+  parent already owns the "exactly one JSONL per run" contract named in
   `_run_completeness_tail`.
 - **Emit in the shipped producer.** `check_plan_audit` already writes
   the receipt when a complete logger is attached. This slice attaches

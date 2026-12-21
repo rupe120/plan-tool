@@ -36,7 +36,7 @@ At HEAD, `plan_tool/cli/authoring.py:_run_completeness_tail` sets `completeness_
 
 - **Existing files (edits only):**
   - `plan_tool/cli/authoring.py` — In `cmd_detail`, `cmd_split`, and `cmd_merge`, set `args._parent_run_logger` to the open `RunLogWriter` before any completeness tail runs. For `cmd_split` and `cmd_merge`, set it before every call to `plan_tool/cli/authoring.py:_structural_authoring_tail` (both the `published=False` stop path and the normal `published=True` path). Do not change `_structural_authoring_tail`’s signature; `vars(args)` in `_run_completeness_tail` already copies the field onto `completeness_args`.
-  - `plan_tool/cli/completeness_cmd.py` — In `cmd_completeness`, after the existing `_suppress_run_log` / `_iter_run_logger` gate, resolve a **borrowed** logger with `getattr(args, "_parent_run_logger", None)` and pass it only as the `run_logger=` argument to `completeness_phases._run_iterate_convergence_loop` and `finalize_completeness_run`, without assigning it to `_iter_run_logger`.
+  - `plan_tool/cli/completeness_cmd.py` — In `cmd_completeness`, after the existing `_suppress_run_log` / `_iter_run_logger` gate, resolve a **borrowed** logger with `getattr(args, "_parent_run_logger", None)`. Pass `_iter_run_logger` when it is set, otherwise the borrowed writer, as `run_logger=` to `completeness_phases._run_iterate_convergence_loop` and `finalize_completeness_run`. Never assign the borrowed writer to `_iter_run_logger`.
 
 ## Implementation
 
@@ -87,7 +87,7 @@ No new test file is in this step’s `files:` list; do not block step 1 on step 
 - `cmd_detail`, `cmd_split`, and `cmd_merge` set `args._parent_run_logger` to their open `RunLogWriter` before invoking `_run_completeness_tail` or `_structural_authoring_tail`.
 - `_run_completeness_tail` still uses `argparse.Namespace(**vars(args))` and `_suppress_run_log = True` without signature changes to `_structural_authoring_tail`.
 - Nested tail with `_suppress_run_log` does not call `RunLogWriter.start(command="completeness")` (`rg` or runtime: no new completeness JSONL under `.plan-tool/runs/` for `args._suppress_run_log = True` cases that match today’s tests).
-- `cmd_completeness` reads `_parent_run_logger` with `getattr(args, "_parent_run_logger", None)` and passes the borrowed writer only as `run_logger=` to `_run_iterate_convergence_loop` and `finalize_completeness_run`.
+- `cmd_completeness` reads `_parent_run_logger` with `getattr(args, "_parent_run_logger", None)` and passes `_iter_run_logger` when set, otherwise that borrowed writer, as `run_logger=` to `_run_iterate_convergence_loop` and `finalize_completeness_run`. The borrowed writer is never assigned to `_iter_run_logger`.
 - On nested suppressed tails, `_iter_run_logger` remains `None`, `finally` does not call `run_end`, and `KeyboardInterrupt` still re-raises when `_iter_run_logger is None`.
 - Parent handlers still emit exactly one `run_end` on their `run_logger` after the tail returns (unchanged `finally` blocks in the three commands).
 - Default nested tail copies do not enable purity (`getattr(completeness_args, "purity", False)` is false for default detail/split/merge); parent JSONL gains no `purity_scan` rows from nested finalize on those paths.
