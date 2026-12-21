@@ -2122,16 +2122,16 @@ class TestCliReviewWalkSubcommand:
             lambda **kwargs: (lambda rec: "applied"),
         )
 
-        from plan_tool.run_log import RunLogWriter
+        import plan_tool.run_log as run_log_module
 
-        original_emit = RunLogWriter._emit
+        original_append = run_log_module._append_jsonl_line
 
-        def failing_run_end_append(self, ev, **extra):
-            if getattr(ev, "event", "") == "run_end":
+        def failing_run_end_append(path, payload):
+            if payload.get("event") == "run_end":
                 raise OSError("No space left on device")
-            return original_emit(self, ev, **extra)
+            return original_append(path, payload)
 
-        monkeypatch.setattr(RunLogWriter, "_emit", failing_run_end_append)
+        monkeypatch.setattr(run_log_module, "_append_jsonl_line", failing_run_end_append)
 
         def walk(saved, **kwargs):
             assert kwargs["action_fn"](saved.recommendations[0]) == "applied"
@@ -2146,7 +2146,7 @@ class TestCliReviewWalkSubcommand:
             )
             == 0
         )
-        assert "run log not closed (OSError)" in capsys.readouterr().err
+        assert "run log write failed (OSError)" in capsys.readouterr().err
 
     def test_cmd_review_walk_system_exit_records_real_exit_code(
         self,

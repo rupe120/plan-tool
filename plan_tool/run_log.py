@@ -1890,6 +1890,11 @@ class RunLogWriter:
         # Separate from the module-level ``_APPEND_LOCK``, which guards
         # only the JSONL append.
         "_in_flight_lock",
+        # Whether the first failed JSONL append has been reported. Guarded by
+        # ``_append_failure_lock`` so the heartbeat thread and the main thread
+        # cannot both print the once-per-run warning.
+        "_append_failure_lock",
+        "_append_failure_reported",
     )
 
     def __init__(
@@ -1918,6 +1923,8 @@ class RunLogWriter:
         self._context = dict(context) if context is not None else None
         self._snapshot_context_keys: set[str] = set()
         self._in_flight_lock = threading.Lock()
+        self._append_failure_lock = threading.Lock()
+        self._append_failure_reported = False
 
     @classmethod
     def start(
@@ -2094,7 +2101,31 @@ class RunLogWriter:
             # event_identity`, which pins this for both the reserved
             # `command` field and an ordinary context field.
             payload.update((key, value) for key, value in extra.items() if key not in context)
-        _append_jsonl_line(self.log_path, payload)
+        try:
+            _append_jsonl_line(self.log_path, payload)
+        except OSError as exc:
+            self._report_append_failure(exc)
+
+    def _report_append_failure(self, exc: OSError) -> None:
+        """Warn once per run that the log stopped recording, then carry on.
+
+        Every event method appends through :meth:`_emit`, and the log is a
+        diagnostic: a full or read-only disk must not replace the command's
+        own result or abort a run that is otherwise working. Only the first
+        failure prints, so a disk that stays full does not flood stderr.
+        :class:`RunLogLineTooLarge` and bad arguments are caller bugs and still
+        raise; opening the log (:meth:`start`) is deliberately not guarded.
+        """
+        with self._append_failure_lock:
+            if self._append_failure_reported:
+                return
+            self._append_failure_reported = True
+        print(
+            f"plan-tool: run log write failed ({type(exc).__name__}); later "
+            f"events may be missing from the log, and the command's result is "
+            f"unchanged.",
+            file=sys.stderr,
+        )
 
     def _persist_in_flight_locked(self) -> None:
         """Stamp and best-effort write the held snapshot. Caller holds the lock.
@@ -2225,7 +2256,7 @@ class RunLogWriter:
         """Emit a redacted rejected-response receipt after sidecar storage.
 
         Invalid arguments raise ``ValueError`` (a caller bug). An ``OSError`` on
-        the append prints a warning and returns: the receipt is evidence about a
+        the append is handled by :meth:`_emit`: the receipt is evidence about a
         failure that already happened, so losing it must not replace that
         failure or change the command's result.
         """
@@ -2266,14 +2297,7 @@ class RunLogWriter:
             sidecar_disposition=sidecar_disposition,
             sidecar_path=sidecar_path,
         )
-        try:
-            self._emit(ev)
-        except OSError as exc:
-            print(
-                f"plan-tool: model-failure receipt not recorded "
-                f"({type(exc).__name__}); the command's result is unchanged.",
-                file=sys.stderr,
-            )
+        self._emit(ev)
 
     def gate_violations(
         self,
@@ -3184,24 +3208,16 @@ class RunLogWriter:
         code or exception. The other fields fit on their own (``error`` is
         elided at ``_MAX_STRING_LEN_IN_PAYLOAD`` characters), so only the
         command's ``result`` can push the line over; it is dropped and flagged
-        ``result_dropped``. An ``OSError`` on the append (full or read-only disk)
-        prints a warning and returns, for the same reason: the log is a
-        diagnostic and must not change the command's outcome.
+        ``result_dropped``. An ``OSError`` on the append is handled by
+        :meth:`_emit` like any other event.
         """
         try:
-            try:
-                self._emit(ev, **extra)
-            except RunLogLineTooLarge:
-                if "result" not in extra:
-                    raise
-                without_result = {k: v for k, v in extra.items() if k != "result"}
-                self._emit(ev, **without_result, result_dropped=True)
-        except OSError as exc:
-            print(
-                f"plan-tool: run log not closed ({type(exc).__name__}); "
-                f"the command's result is unchanged.",
-                file=sys.stderr,
-            )
+            self._emit(ev, **extra)
+        except RunLogLineTooLarge:
+            if "result" not in extra:
+                raise
+            without_result = {k: v for k, v in extra.items() if k != "result"}
+            self._emit(ev, **without_result, result_dropped=True)
 
     def _record_usage(self, event: ClaudeCallEnd) -> None:
         with self._usage_lock:
