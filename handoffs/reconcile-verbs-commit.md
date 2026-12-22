@@ -18,9 +18,9 @@ Review feedback for the session that built the change. Retire this file when the
 | Branch | `reconcile-verbs-commit-flag` (PR #473) |
 | Review range | `origin/HEAD...832610bf0` |
 | Reviewer | `/code-review high`, forked report-only |
-| Head | `5605c4689` |
-| Checks | Reviewer: none, findings come from reading the code. Implementing session: nine new tests failed before the fixes and pass after; full suite 16,859 passed, 65 skipped. No review pass over `5605c4689` yet |
-| Disposition | Pass 1: 1–4 and 6 fixed, 5 and 7–9 tracked. Pass 2: four new findings `pending` |
+| Head | `a068e4a6c` |
+| Checks | Reviewer: none, findings come from reading the code. Implementing session: each fix had a new test that failed first; full suite 16,864 passed, 65 skipped. No review pass over `213aa2af7` or `a068e4a6c` yet |
+| Disposition | Every row recorded. Pass 1: 1–4, 6, 8 and 9 fixed, 5 and 7 tracked. Pass 2: P2-1, P2-3 and P2-4 fixed, P2-2 declined by the owner. Next: review pass 3 |
 
 ### For the implementing session
 
@@ -39,9 +39,9 @@ Review feedback for the session that built the change. Retire this file when the
 | 4 | important | `plan_tool/cli/reconcile.py:1529` | fixed `5605c4689`: through the same helper, unreadable state before or after the step commits nothing and exits 1. `test_reconcile_code_unreadable_git_state_commits_nothing` |
 | 5 | pre-existing | `plan_tool/refresh.py:306` | tracked `BUG_BACKLOG.md`, "`plan-tool reconcile-plan --refresh` re-stamps grounding after a failed or unusable drift reconcile …" (existing entry, confirmed there by reproduction; `decision-needed`) |
 | 6 | nit | `plan_tool/cli/review_cmd.py:730` | fixed `5605c4689`: one predicate, `_reconcile_plan_commit_active`, decides the gate and both commit sites. `test_commit_with_no_save_ignores_a_dirty_tree` |
-| 7 | nit | `plan_tool/cli/reconcile.py:1532` | tracked `BUG_BACKLOG.md`, "The `reconcile-code` commit subject and three `--commit` surface lists lag the reconcile verbs" (confirmed by reading the cited lines) |
-| 8 | nit | `integrations/shared/DIRECTIVES.md:1218` | tracked `BUG_BACKLOG.md`, "The `reconcile-code` commit subject and three `--commit` surface lists lag the reconcile verbs" (confirmed by reading the cited lines) |
-| 9 | nit | `BUG_BACKLOG.md:681` | tracked `BUG_BACKLOG.md`, "The `reconcile-code` commit subject and three `--commit` surface lists lag the reconcile verbs" (confirmed by reading the cited lines) |
+| 7 | nit | `plan_tool/cli/reconcile.py:1532` | tracked `BUG_BACKLOG.md`, "The `reconcile-code --commit` subject keeps the plan's priority prefix" |
+| 8 | nit | `integrations/shared/DIRECTIVES.md:1218` | fixed `213aa2af7`: `DIRECTIVES.md`, `run.md`, the `gitcommit.py` docstring and the three `SKILL.md` files list both reconcile verbs |
+| 9 | nit | `BUG_BACKLOG.md:681` | fixed `213aa2af7`, `a068e4a6c`: the entry lists both reconcile verbs, drops the #89 ordering sentence and records the accepted gap |
 
 #### 1. A reused saved review is never committed
 
@@ -108,12 +108,12 @@ The concurrent-writes entry says it must land before `--commit` widens to more v
 
 | # | Severity | Location | Disposition |
 | --- | --- | --- | --- |
-| P2-1 | important | `plan_tool/cli/review_cmd.py:1054` | pending |
-| P2-2 | important | `plan_tool/cli/reconcile.py:1534` | pending: gap accepted (owner, 2026-12-22); correct the help text and backlog entry |
-| P2-3 | nit | `changelog.d/reconcile-verbs-commit-flag.md:3` | pending |
-| P2-4 | nit | `plan_tool/cli/review_cmd.py:1034` | pending |
+| P2-1 | important | `plan_tool/cli/review_cmd.py:1054` | fixed `213aa2af7`: the walk records the seed it writes (`WalkState.written_paths`) and both the fresh and reused paths commit it. `test_commit_includes_the_reground_seed_the_walk_wrote` |
+| P2-2 | important | `plan_tool/cli/reconcile.py:1534` | declined (owner, 2026-12-22: gap accepted for `reconcile-code`). Help text and the backlog entry corrected in `a068e4a6c` |
+| P2-3 | nit | `changelog.d/reconcile-verbs-commit-flag.md:3` | fixed `213aa2af7`: the changelog fragment has a `Changed` entry for `run --reconcile --commit` |
+| P2-4 | nit | `plan_tool/cli/review_cmd.py:1034` | fixed `213aa2af7`: both verbs warn "--commit is ignored with --no-save" and still make no commit. Neither suggested option was taken: the plan and `test_refresh_commit_skipped_when_no_save` require no commit under `--refresh --no-save`. `test_no_save_says_that_commit_is_ignored`, `test_reconcile_code_no_save_says_that_commit_is_ignored` |
 
-Repeats of pass 1 rows, dispositions unchanged: the `--refresh` re-stamp (row 5), the commit subject prefix (row 7), and the stale `--commit` surface lists and backlog entry (rows 8 and 9). The reviewer asks for rows 8 and 9 to be fixed in this PR instead of tracked.
+Repeats of pass 1 rows: the `--refresh` re-stamp (row 5) and the commit subject prefix (row 7) are unchanged; the stale `--commit` surface lists and backlog entry (rows 8 and 9) are now fixed, as the reviewer asked.
 
 #### P2-1. A re-ground seed is left out of the commit
 
