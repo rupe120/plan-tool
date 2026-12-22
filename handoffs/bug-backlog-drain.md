@@ -105,8 +105,8 @@ they resolve.
   outside `plan-details/<slug>/`; none of 1,033 declared pointers is out of
   tree).
 - 2026-12-20 — A failed `run` gate's `status_note` drops the end of the gate
-  output (`BUG_BACKLOG.md`, after ROADMAP): `fixed 1069dd721`. Review
-  converged on passes 2–3 against `cad8e0499..f67fa7dc5`. Ledger:
+  output (`BUG_BACKLOG.md`, after ROADMAP): `fixed 1827b6b97`. Review
+  converged on passes 2–3 against `4634e3731..aae359dda`. Ledger:
   `handoffs/run-and-completeness.md` § "Gate `status_note` keeps the tail
   end".
 

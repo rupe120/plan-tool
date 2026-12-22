@@ -240,7 +240,7 @@ merge PR #279 remains pending its CI result.
 | Field | Value |
 | --- | --- |
 | Scope | README only: the first-plan example-run wording and link, a new "Update an existing project" section between "Your first plan" and "Install the skill", a back-link from "Follow a worked plan", and fenced code blocks for prompt examples. |
-| Review range | `main..docs/readme-update-existing-project`: the README commit `e6796a960` plus this ledger's own commits. |
+| Review range | `main..docs/readme-update-existing-project`: the README commit `f3db9a943` plus this ledger's own commits. |
 | Checks | Full suite with backend binaries stripped from PATH: 16655 passed, 65 skipped. |
 | Reviewer | Headless `/code-review` at `high`, findings in `.tmp/readme-update-existing-project-code-review-N.md`. |
 | Disposition | Converged after two passes: pass 1 three nits (two fixed, one declined), pass 2 clean. |
@@ -255,7 +255,7 @@ merge PR #279 remains pending its CI result.
 
 ### Review pass 1: `/code-review` high findings (2026-12-21)
 
-Scope: `main..HEAD`, two commits (`e6796a960` README, `b69d838ec` this ledger). Method: headless report-only pass; anchors, fixture paths, step count and the due-today audit finding were checked against the repo. One Bash call (a process-substitution anchor diff) was permission-denied; the pass compared the anchor lists another way. Zero blocking or correctness findings.
+Scope: `main..HEAD`, two commits (`f3db9a943` README, `a5536a671` this ledger). Method: headless report-only pass; anchors, fixture paths, step count and the due-today audit finding were checked against the repo. One Bash call (a process-substitution anchor diff) was permission-denied; the pass compared the anchor lists another way. Zero blocking or correctness findings.
 
 1. **Ledger review range says one commit** (nit, CONFIRMED). `main..HEAD` has two commits because the ledger commit is in range. Suggested fix: state both commits. Disposition: fixed in the next commit; the Review range row now names the README commit plus the ledger's own commits, so it stays true as ledger commits are added.
 2. **"shows this request end to end" overstates the match** (nit, PLAUSIBLE). The worked prompt adds review checkpoints and stops after detail review; the Update prompt is a bare request. Suggested fix: reword to "shows this change taken through seed, plan and detail review". Disposition: fixed in the next commit; the README sentence now says the worked plan takes this change through seed, plan and detail review.
