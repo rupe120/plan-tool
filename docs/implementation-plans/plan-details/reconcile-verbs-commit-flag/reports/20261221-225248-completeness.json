@@ -1,0 +1,163 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-verbs-commit-flag",
+  "plan_path": "docs/implementation-plans/2-reconcile-verbs-commit-flag.md",
+  "created_at": "2026-12-21T22:52:48Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "ff31348443ac94092c7b0c894afe0a0a158ebc66d1daf2678d8d8224bc076c6e",
+  "code_fingerprint": {
+    "CLAUDE.md": "198c6de0db7a679ddc3c3cfb4bbe9adbb2c546cdbee30f2248ba2f4d95b554fd",
+    "docs/cli/reconcile-code.md": "8f5bffd1a0bab21b230a893d05c89c821ecd8060d3367bd12b1d5dea4a834db8",
+    "docs/cli/reconcile-plan.md": "05acd93716e18c22fa19786a7aca660d6ed983edfb6b95c2007aa4e92791705f",
+    "plan_tool/cli/commit_footprint.py": "c53d601f991b8c465fd1e7891f28b5d83899f760869b2b7fa3ab391edfee93ed",
+    "plan_tool/cli/reconcile.py": "ccc8432317a807ca037f4938f06e5fd73f5b50d0af8bf35a182eeb85304ee472",
+    "plan_tool/cli/review_cmd.py": "fe2856f00424afc2c435f694a890f69b3690a435229f0eb288890bd3580a26c3",
+    "plan_tool/cli/run_cmd.py": "756fd9ead7940d0f44f4b2b4d80328118b0235e031ee2c3c2281f581c7b39756",
+    "tests/cli/package_surface_help.golden.txt": "521917edd7c8322157a85be1c4a8937945e021df650828b7de24b47ca3003629",
+    "tests/cli/test_reconcile_engine.py": "2a48cc69839b481bcdeb99e517c064a19167558b6f0ed5ea3371f7d1dce43cc7",
+    "tests/cli/test_review_cmds.py": "cb5edf10266fdedf9e3cf6e129c142323cd3dcc702e33e538d144a5f5c1f85a9"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md": "732921e99f1ca369a98afb6283d614643aabb86e31c6dfd441960ddaf035e30e",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md": "d3a4c6ad8c6ea74d575b3e62d22fb1602d5d45dc9f0ef2a91adc51443bb2a378",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md": "9f0c7115f3eb07df71b675cfc3e46cab37ff6e8bb6588e5f444e88e1d0caf9e1",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md": "5a859048c3ff18ae302a4a3d683cb73c427d2878522525829a873810bb0b2359"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Verbs Commit Flag\n\n`reconcile-verbs-commit-flag` \u00b7 generated 2026-12-21T22:52:47Z \u00b7 mode: iterate \u00b7 round 4 \u00b7 loop stopped: converged after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `no-qualified-current-evidence`\n- **Coverage:** `unconfirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `9c4ebe115829084efa57756818b454d50b45003e7ef0ccb1e85e4aebb9508125`\n- **Detail bundle digest:** `871e9491345ebe6af3135b3f809b777d76e682590783c79167160045b4046463`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 1\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 4 (+0 vs. first audit)\n- **Detail-bundle size:** 42717 bytes (+42717 vs. first audit)\n- **Keystone fan-out:** 0.67\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[no-save-commit-contract]` [confidence: limited]: Step 2's implementation spec and step 3's test spec carry conflicting expectations for `reconcile-code --no-save --commit`. Step 3's implementation section (case g) says the commit is skipped entirely when `--no-save` is set, reasoning that \"no saved report means the 'edits and report together' invariant cannot be satisfied.\" But step 2 defines no such behavior, and the plan body acceptance criterion says \"A reconcile run with `--commit` ends on a clean tree, with the edits and the saved report in one commit\" \u2014 a criterion satisfied only when the commit fires even if `--no-save` skips the report. Under case (g), Claude's inline code edits remain uncommitted, the working tree is dirty, and the acceptance criterion is violated. A developer implementing step 2 without reading step 3 would naturally commit edits regardless of `--no-save` (satisfying the acceptance criterion) but fail step 3's test; a developer satisfying step 3 test (g) would contradict the acceptance criterion. Neither verb's `--no-save --commit` behavior is stated in the plan body.\n  - Fix: Add one sentence to the plan body acceptance criteria and step 2's acceptance criteria stating the settled `--no-save --commit` policy \u2014 either \"when `--no-save` is set, `--commit` commits only the code edits (no report path), satisfying the clean-tree guarantee\" or \"`--no-save` and `--commit` are mutually exclusive: `--commit` requires a save path and exits with an error if `--no-save` is also set\" \u2014 then align step 3's case (g) and step 2's acceptance criteria to match whichever choice is made.\n- MEDIUM `[reconcile-plan-no-save-commit-test]` [confidence: limited]: Step 1's acceptance criteria explicitly defines `reconcile-plan --commit --no-save` behavior \u2014 \"With `--commit --no-save`, no commit is created (the report was not saved)\" (step 1, `## Acceptance criteria`) \u2014 and even names the test `test_commit_does_not_fire_when_no_save`. Step 3 (`03-tests-both-verbs-commit-behavior.md`, `## Tests`, `TestReconcilePlanCommitFlag`) does not include this case; only `reconcile-code` gets case `(g)` (\"reconcile-code has three more\"). The carried `[no-save-commit-contract]` fix made step 2 and step 3 agree for `reconcile-code`, but the same gap between step 1 and step 3 for `reconcile-plan` remains: `reconcile-plan` has `--no-save` registered (line 1523 of `review_cmd.py`), so the case is reachable, yet no test pins it.\n  - Fix: Add `test_reconcile_plan_no_save_commit_skips_commit` to step 3's `TestReconcilePlanCommitFlag` test list, covering both the main walk and `--refresh` paths, mirroring step 3's existing case (g) for `reconcile-code`; and update step 3's preamble to drop the implicit claim that only `reconcile-code` gets the `--no-save` case.\n\n## Conceptual completeness \u2014 reported, not auto-applied\n\nCoverage gaps in the plan's own ideas (orphaned concepts, uncovered risks, dangling criteria, missing edge cases). Each is a scoping judgment call, so the audit's iterate loop does **not** touch them \u2014 chasing every newly-surfaced gap would never converge. Read each finding below and close it through a session-directed edit, then commit and re-audit the changed snapshot. Each finding carries its `[anchor-slug]` so you can refer to one precisely.\n\n- MEDIUM `[reconcile-plan-no-save-commit-test]` [confidence: limited]: Step 3's `TestReconcilePlanCommitFlag` list (8 tests) has no case for `reconcile-plan --no-save --commit`, even though step 3's `## Deferred` says it absorbs all tests step 1 and step 2 listed, step 1's `## Tests` explicitly named `test_commit_does_not_fire_when_no_save` for this case, and step 1's `## Acceptance criteria` states \"With `--commit --no-save`, no commit is created (the report was not saved).\" The parallel `TestReconcileCodeCommitFlag` class does include `test_reconcile_code_no_save_commit_skips_commit` (case g), so the asymmetry is visible: reconcile-code's behavior is pinned but reconcile-plan's equivalent is unowned.\n  - Fix: Add `test_reconcile_plan_no_save_commit_skips_commit` (or `test_commit_does_not_fire_when_no_save`) to step 3's `TestReconcilePlanCommitFlag` test list, covering the case where `reconcile-plan --no-save --commit` on a clean tree returns rc=0 and the git commit count is unchanged.\n\n## Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files first (design gaps; not auto-applied under #85), then 1 conceptual-completeness gap(s).\n- `plan-tool completeness-audit reconcile-verbs-commit-flag --iterate` \u2014 3 blocking gap(s) open \u2014 re-auditing unchanged text reproduces this result \u2014 triage the saved report's findings, correct them in a session-directed edit, commit, then re-audit the changed snapshot; no stage transition is offered while the blocking verdict is open or unavailable.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Verbs Commit Flag\n\n### Audit result\n\n- **Result:** `no-qualified-current-evidence`\n- **Coverage:** `unconfirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `detail`\n- **Plan digest:** `9c4ebe115829084efa57756818b454d50b45003e7ef0ccb1e85e4aebb9508125`\n- **Detail bundle digest:** `871e9491345ebe6af3135b3f809b777d76e682590783c79167160045b4046463`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n> **Coverage unconfirmed:** this audit was budget-limited at 3 pass(es) (still discovering at the pass cap) \u2014 a clean/`converging` verdict here is not fully validated.\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Conceptual completeness\n\n_Coverage gaps in the plan's own ideas that the detail bundle and code at HEAD don't already resolve: orphaned concepts, uncovered risks, dangling acceptance criteria, missing edge cases._\n\n- MEDIUM `[reconcile-plan-no-save-commit-test]` [confidence: limited]: Step 3's `TestReconcilePlanCommitFlag` list (8 tests) has no case for `reconcile-plan --no-save --commit`, even though step 3's `## Deferred` says it absorbs all tests step 1 and step 2 listed, step 1's `## Tests` explicitly named `test_commit_does_not_fire_when_no_save` for this case, and step 1's `## Acceptance criteria` states \"With `--commit --no-save`, no commit is created (the report was not saved).\" The parallel `TestReconcileCodeCommitFlag` class does include `test_reconcile_code_no_save_commit_skips_commit` (case g), so the asymmetry is visible: reconcile-code's behavior is pinned but reconcile-plan's equivalent is unowned.\n\n### Suggested next steps\n\n- Close 2 conceptual-correctness gap(s) through a session-directed edit by the human or orchestrating session to the plan or detail files first (design gaps; not auto-applied under #85), then 1 conceptual-completeness gap(s).\n- `plan-tool completeness-audit reconcile-verbs-commit-flag --iterate` \u2014 3 blocking gap(s) open \u2014 re-auditing unchanged text reproduces this result \u2014 triage the saved report's findings, correct them in a session-directed edit, commit, then re-audit the changed snapshot; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-2832e0ad",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2's implementation spec and step 3's test spec carry conflicting expectations for `reconcile-code --no-save --commi",
+      "body": "Step 2's implementation spec and step 3's test spec carry conflicting expectations for `reconcile-code --no-save --commit`. Step 3's implementation section (case g) says the commit is skipped entirely when `--no-save` is set, reasoning that \"no saved report means the 'edits and report together' invariant cannot be satisfied.\" But step 2 defines no such behavior, and the plan body acceptance criterion says \"A reconcile run with `--commit` ends on a clean tree, with the edits and the saved report in one commit\" \u2014 a criterion satisfied only when the commit fires even if `--no-save` skips the report. Under case (g), Claude's inline code edits remain uncommitted, the working tree is dirty, and the acceptance criterion is violated. A developer implementing step 2 without reading step 3 would naturally commit edits regardless of `--no-save` (satisfying the acceptance criterion) but fail step 3's test; a developer satisfying step 3 test (g) would contradict the acceptance criterion. Neither verb's `--no-save --commit` behavior is stated in the plan body.",
+      "suggested_action": "Add one sentence to the plan body acceptance criteria and step 2's acceptance criteria stating the settled `--no-save --commit` policy \u2014 either \"when `--no-save` is set, `--commit` commits only the code edits (no report path), satisfying the clean-tree guarantee\" or \"`--no-save` and `--commit` are mutually exclusive: `--commit` requires a save path and exits with an error if `--no-save` is also set\" \u2014 then align step 3's case (g) and step 2's acceptance criteria to match whichever choice is made.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "no-save-commit-contract",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-12c68733",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 1's acceptance criteria explicitly defines `reconcile-plan --commit --no-save` behavior \u2014 \"With `--commit --no-save",
+      "body": "Step 1's acceptance criteria explicitly defines `reconcile-plan --commit --no-save` behavior \u2014 \"With `--commit --no-save`, no commit is created (the report was not saved)\" (step 1, `## Acceptance criteria`) \u2014 and even names the test `test_commit_does_not_fire_when_no_save`. Step 3 (`03-tests-both-verbs-commit-behavior.md`, `## Tests`, `TestReconcilePlanCommitFlag`) does not include this case; only `reconcile-code` gets case `(g)` (\"reconcile-code has three more\"). The carried `[no-save-commit-contract]` fix made step 2 and step 3 agree for `reconcile-code`, but the same gap between step 1 and step 3 for `reconcile-plan` remains: `reconcile-plan` has `--no-save` registered (line 1523 of `review_cmd.py`), so the case is reachable, yet no test pins it.",
+      "suggested_action": "Add `test_reconcile_plan_no_save_commit_skips_commit` to step 3's `TestReconcilePlanCommitFlag` test list, covering both the main walk and `--refresh` paths, mirroring step 3's existing case (g) for `reconcile-code`; and update step 3's preamble to drop the implicit claim that only `reconcile-code` gets the `--no-save` case.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "reconcile-plan-no-save-commit-test",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-completeness-12c68733",
+      "source": "plan-completeness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 3's `TestReconcilePlanCommitFlag` list (8 tests) has no case for `reconcile-plan --no-save --commit`, even though s",
+      "body": "Step 3's `TestReconcilePlanCommitFlag` list (8 tests) has no case for `reconcile-plan --no-save --commit`, even though step 3's `## Deferred` says it absorbs all tests step 1 and step 2 listed, step 1's `## Tests` explicitly named `test_commit_does_not_fire_when_no_save` for this case, and step 1's `## Acceptance criteria` states \"With `--commit --no-save`, no commit is created (the report was not saved).\" The parallel `TestReconcileCodeCommitFlag` class does include `test_reconcile_code_no_save_commit_skips_commit` (case g), so the asymmetry is visible: reconcile-code's behavior is pinned but reconcile-plan's equivalent is unowned.",
+      "suggested_action": "Add `test_reconcile_plan_no_save_commit_skips_commit` (or `test_commit_does_not_fire_when_no_save`) to step 3's `TestReconcilePlanCommitFlag` test list, covering the case where `reconcile-plan --no-save --commit` on a clean tree returns rc=0 and the git commit count is unchanged.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "reconcile-plan-no-save-commit-test",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": true,
+    "passes_used": 3,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": null,
+    "conforming_pass_count": 3,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "no-qualified-current-evidence",
+    "stage": "detail",
+    "coverage": "unconfirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "9c4ebe115829084efa57756818b454d50b45003e7ef0ccb1e85e4aebb9508125",
+      "detail_bundle_digest": "871e9491345ebe6af3135b3f809b777d76e682590783c79167160045b4046463",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md",
+          "state": "present",
+          "digest": "732921e99f1ca369a98afb6283d614643aabb86e31c6dfd441960ddaf035e30e"
+        },
+        {
+          "step_id": 2,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md",
+          "state": "present",
+          "digest": "d3a4c6ad8c6ea74d575b3e62d22fb1602d5d45dc9f0ef2a91adc51443bb2a378"
+        },
+        {
+          "step_id": 3,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md",
+          "state": "present",
+          "digest": "9f0c7115f3eb07df71b675cfc3e46cab37ff6e8bb6588e5f444e88e1d0caf9e1"
+        },
+        {
+          "step_id": 4,
+          "resolution": "pointer",
+          "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md",
+          "state": "present",
+          "digest": "5a859048c3ff18ae302a4a3d683cb73c427d2878522525829a873810bb0b2359"
+        }
+      ],
+      "source_seed_digest": "e415d72812b8512ac769fd461056ede85cffb3f94b87c76c2b32765c5b60490e",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 4,
+    "detail_bundle_bytes": 42717,
+    "keystone_fan_out": 0.6666666666666666,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "detail"
+}

@@ -1,0 +1,127 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-verbs-commit-flag",
+  "plan_path": "docs/implementation-plans/2-reconcile-verbs-commit-flag.md",
+  "created_at": "2026-12-21T22:32:41Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "3b3ab5a2ce716a395e587b7a636b8006105c44a39ae4b767d9867d9ccf210875",
+  "code_fingerprint": {
+    "CLAUDE.md": "198c6de0db7a679ddc3c3cfb4bbe9adbb2c546cdbee30f2248ba2f4d95b554fd",
+    "docs/cli/reconcile-code.md": "8f5bffd1a0bab21b230a893d05c89c821ecd8060d3367bd12b1d5dea4a834db8",
+    "docs/cli/reconcile-plan.md": "05acd93716e18c22fa19786a7aca660d6ed983edfb6b95c2007aa4e92791705f",
+    "plan_tool/cli/commit_footprint.py": "c53d601f991b8c465fd1e7891f28b5d83899f760869b2b7fa3ab391edfee93ed",
+    "plan_tool/cli/reconcile.py": "ccc8432317a807ca037f4938f06e5fd73f5b50d0af8bf35a182eeb85304ee472",
+    "plan_tool/cli/review_cmd.py": "fe2856f00424afc2c435f694a890f69b3690a435229f0eb288890bd3580a26c3",
+    "plan_tool/cli/run_cmd.py": "756fd9ead7940d0f44f4b2b4d80328118b0235e031ee2c3c2281f581c7b39756",
+    "tests/cli/package_surface_help.golden.txt": "521917edd7c8322157a85be1c4a8937945e021df650828b7de24b47ca3003629",
+    "tests/cli/test_reconcile_engine.py": "2a48cc69839b481bcdeb99e517c064a19167558b6f0ed5ea3371f7d1dce43cc7",
+    "tests/cli/test_review_cmds.py": "cb5edf10266fdedf9e3cf6e129c142323cd3dcc702e33e538d144a5f5c1f85a9"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md": "cbc4563de0c7f62ac758d7126075dc1b5c2160db28be9008708ba0e98c2a875c",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md": "b54da0a33b0cb3711b4552af010aebd11e6c1f0e775ccc341d896eab9c59691c",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md": "b315fc8a1bca987ea645d77aa8885ee9a7536b6bc6aaa57398d35427b6360b98",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md": "fc37a0d02959a15f06e44afa9e9b5d4d93d560ba652d591d6e7fbe2f625fffd8"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Verbs Commit Flag\n\n`reconcile-verbs-commit-flag` \u00b7 generated 2026-12-21T22:32:40Z \u00b7 mode: iterate \u00b7 round 2 \u00b7 loop stopped: converged after 0 iteration(s)\n\n## Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `3b3ab5a2ce716a395e587b7a636b8006105c44a39ae4b767d9867d9ccf210875`\n- **Detail bundle digest:** `89b9494bc0811c4f6360d05bb5f3cbd694e6c014f50fb39f7803daa976f5c274`\n- **Detail grade:** `run`\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 1\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Plan mass\n\nFindings falling while the plan grows reads as healthy convergence to the finding-count stopping rule; this block reports the artifact's own growth so both curves are visible together. Reporting only \u2014 nothing here gates or warns (BACKLOG #238).\n\n- **Committed step count:** 4 (+0 vs. first audit)\n- **Detail-bundle size:** 0 bytes (+0 vs. first audit)\n- **Keystone fan-out:** 0.67\n- **Satellite ratio:** 0.00\n- **Inert-step ratio:** 0.00\n- **Audit-induced growth:** 0.00\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body. Review plan-level completeness gaps now; leave detail-only remedies for detail authoring.\n\n    plan-tool reconcile-plan-walk reconcile-verbs-commit-flag  # optional interactive review of the saved findings\n\n- NIT `[commit-no-save-interaction]` [confidence: limited]: Both `reconcile-plan` and `reconcile-code` expose `--no-save`, which suppresses saving the audit report. The plan's acceptance criterion states \"ends on a clean tree, with the edits and the saved report in one commit\", but passing `--no-save --commit` together means no report is saved, so the commit would contain only edits. Neither verb's step description (steps 1, 2, and 3) addresses this combination: it is unspecified whether the verbs should warn, reject, or silently commit without a report. Step 3's test matrix (`clean/dirty/absent/dry-run`) doesn't include the `--no-save + --commit` case either.\n  - Fix: Add a `--no-save` + `--commit` policy to the acceptance criteria and step 3's test matrix: either warn and commit the edits only, or reject the combination with a clear message. State the same policy in steps 1 and 2.\n\n## Suggested next steps\n\n- 1 conceptual gap(s) are listed in the report as advisory (outside the blocking set).\n- The gaps above are advisory and hold back no stage \u2014 `plan-tool detail reconcile-verbs-commit-flag` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Verbs Commit Flag\n\n### Audit result\n\n- **Result:** `advisory-only`\n- **Coverage:** `confirmed`\n- **Audit revision:** `current`\n- **Audit stage:** `bare`\n- **Plan digest:** `3b3ab5a2ce716a395e587b7a636b8006105c44a39ae4b767d9867d9ccf210875`\n- **Detail bundle digest:** `89b9494bc0811c4f6360d05bb5f3cbd694e6c014f50fb39f7803daa976f5c274`\n- **Detail grade:** `run`\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous. **Bare-plan audit \u2014 0 of 4 step(s) detailed (bare):** bare steps are judged at the plan/concept level only (no detail bundle to ground against); detail/code-grounded findings require a detail bundle._\n\n> **Converged (low-yield):** this audit stopped at 2 pass(es) once only advisory (nit/info) findings remained \u2014 no material (medium+) finding resurfaced. Some listed advisory findings may be residual precision noise the sampler never fully explored.\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- The finding(s) above are advisory and hold back no stage \u2014 `plan-tool detail reconcile-verbs-commit-flag` \u2014 no plan-level gaps remain \u2014 author the detail bundle before execution.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-11d2a106",
+      "source": "plan-correctness",
+      "severity": "nit",
+      "step_id": null,
+      "title": "Both `reconcile-plan` and `reconcile-code` expose `--no-save`, which suppresses saving the audit report. The plan's acce",
+      "body": "Both `reconcile-plan` and `reconcile-code` expose `--no-save`, which suppresses saving the audit report. The plan's acceptance criterion states \"ends on a clean tree, with the edits and the saved report in one commit\", but passing `--no-save --commit` together means no report is saved, so the commit would contain only edits. Neither verb's step description (steps 1, 2, and 3) addresses this combination: it is unspecified whether the verbs should warn, reject, or silently commit without a report. Step 3's test matrix (`clean/dirty/absent/dry-run`) doesn't include the `--no-save + --commit` case either.",
+      "suggested_action": "Add a `--no-save` + `--commit` policy to the acceptance criteria and step 3's test matrix: either warn and commit the edits only, or reject the combination with a clear message. State the same policy in steps 1 and 2.",
+      "impact": "low",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "commit-no-save-interaction",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 2,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-low-yield",
+    "conforming_pass_count": 2,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "qualified_result": {
+    "headline": "advisory-only",
+    "stage": "bare",
+    "coverage": "confirmed",
+    "revision_status": "current",
+    "audit_revision": {
+      "version": 4,
+      "detail_grade": "run",
+      "plan_digest": "3b3ab5a2ce716a395e587b7a636b8006105c44a39ae4b767d9867d9ccf210875",
+      "detail_bundle_digest": "89b9494bc0811c4f6360d05bb5f3cbd694e6c014f50fb39f7803daa976f5c274",
+      "details": [
+        {
+          "step_id": 1,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 2,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 3,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md",
+          "state": "missing",
+          "digest": null
+        },
+        {
+          "step_id": 4,
+          "resolution": "canonical",
+          "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md",
+          "state": "missing",
+          "digest": null
+        }
+      ],
+      "source_seed_digest": "e415d72812b8512ac769fd461056ede85cffb3f94b87c76c2b32765c5b60490e",
+      "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+      "sibling_paths_digest": null
+    }
+  },
+  "is_pre_apply_checkpoint": false,
+  "plan_mass": {
+    "step_count": 4,
+    "detail_bundle_bytes": 0,
+    "keystone_fan_out": 0.6666666666666666,
+    "satellite_ratio": 0.0,
+    "inert_step_ratio": 0.0,
+    "audit_induced_growth": 0.0,
+    "soft_edges": []
+  },
+  "audit_stage": "bare"
+}

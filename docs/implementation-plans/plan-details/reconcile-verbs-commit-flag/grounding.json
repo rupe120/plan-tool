@@ -1,0 +1,24 @@
+{
+  "plan_slug": "reconcile-verbs-commit-flag",
+  "grounded_at": "2026-12-21T22:39:55Z",
+  "plan_fingerprint": "5f22a6b3ed83b5942b03802914564aadf37e4407bda81519bfe948a331917d8e",
+  "code_fingerprint": {
+    "CLAUDE.md": "198c6de0db7a679ddc3c3cfb4bbe9adbb2c546cdbee30f2248ba2f4d95b554fd",
+    "docs/cli/reconcile-code.md": "8f5bffd1a0bab21b230a893d05c89c821ecd8060d3367bd12b1d5dea4a834db8",
+    "docs/cli/reconcile-plan.md": "05acd93716e18c22fa19786a7aca660d6ed983edfb6b95c2007aa4e92791705f",
+    "plan_tool/cli/commit_footprint.py": "c53d601f991b8c465fd1e7891f28b5d83899f760869b2b7fa3ab391edfee93ed",
+    "plan_tool/cli/reconcile.py": "ccc8432317a807ca037f4938f06e5fd73f5b50d0af8bf35a182eeb85304ee472",
+    "plan_tool/cli/review_cmd.py": "fe2856f00424afc2c435f694a890f69b3690a435229f0eb288890bd3580a26c3",
+    "plan_tool/cli/run_cmd.py": "756fd9ead7940d0f44f4b2b4d80328118b0235e031ee2c3c2281f581c7b39756",
+    "tests/cli/package_surface_help.golden.txt": "521917edd7c8322157a85be1c4a8937945e021df650828b7de24b47ca3003629",
+    "tests/cli/test_reconcile_engine.py": "2a48cc69839b481bcdeb99e517c064a19167558b6f0ed5ea3371f7d1dce43cc7",
+    "tests/cli/test_review_cmds.py": "cb5edf10266fdedf9e3cf6e129c142323cd3dcc702e33e538d144a5f5c1f85a9"
+  },
+  "step_authoring_fingerprints": {
+    "1": "3d7acf668afdc786617685668b22804a06a3de0e60685a16152bdffd5848599d",
+    "2": "65dc3c68da5b008e30aa36fbb2022651f6342470e9b4e1d7684715dac5b109c9",
+    "3": "32d18741c7b0bc5a17c514a38d0f80bb5d86ac80bf9de49ec0f0eb5545d7957c",
+    "4": "876f50ab28c8bc01f7390b7d9a41d0a2a505ff82e0f0e8d4eab85e98b4b1bea4"
+  },
+  "schema_version": 1
+}
