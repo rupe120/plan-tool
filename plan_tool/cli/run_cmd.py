@@ -2098,8 +2098,9 @@ def register(subparsers) -> dict[str, Handler]:
             "subject "
             "'plan(<slug>): step N green — <title>'. Applies to execution "
             "(--mode run) at either scope (single-step or --all); requires a "
-            "clean working tree up front; off by default. No-ops (with a "
-            "warning) under --dry-run or review modes (--mode other than run). "
+            "clean working tree up front; off by default. Has no effect "
+            "under review modes (--mode other than run), with a warning, or "
+            "under --dry-run, silently. "
             "With --reconcile, commits the reconcile results instead of a "
             "green step — see 'reconcile-code --commit' for the commit contract."
         ),

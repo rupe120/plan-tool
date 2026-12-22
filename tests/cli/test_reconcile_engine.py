@@ -1684,6 +1684,37 @@ class TestReconcileCodeCommitFlag:
 
         assert "--commit is ignored with --no-save" in capsys.readouterr().err
 
+    @pytest.mark.parametrize("scope", [("--step", "1"), ("--all",)])
+    @pytest.mark.parametrize("interrupted", [False, True])
+    def test_reconcile_code_unfinished_run_says_nothing_was_committed(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys, scope, interrupted
+    ) -> None:
+        # Catches edits left uncommitted with only the audit failure reported.
+        self._setup_git_plan(tmp_repo, steps=2)
+        written = tmp_repo.root / "src" / "step1.py"
+
+        def stub(_prompt: str) -> tuple[int, str]:
+            written.write_text("edit\n", encoding="utf-8")
+            if interrupted:
+                raise KeyboardInterrupt
+            return (1, "")
+
+        monkeypatch.setattr(
+            "plan_tool.cli.reconcile.run_step",
+            functools.partial(launcher.run_step, invoker=stub),
+        )
+        before = self._head_count(tmp_repo)
+        argv = tmp_repo.argv("reconcile-code", "demo", *scope, "--commit")
+
+        if interrupted:
+            with pytest.raises(SystemExit):
+                main(argv)
+        else:
+            assert main(argv) == 1
+
+        assert self._head_count(tmp_repo) == before
+        assert "--commit: nothing was committed" in capsys.readouterr().err
+
     def test_reconcile_code_all_produces_one_commit_not_per_step(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
     ) -> None:

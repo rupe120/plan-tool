@@ -1510,18 +1510,28 @@ def _cmd_run_reconcile(
             )
             return 2
 
-    if getattr(args, "all", False):
-        return _cmd_run_reconcile_all(args, ctx=ctx, plan_path=plan_path)
-
     baseline = changed_paths_or_none(ctx.repo_root) if commit_active else None
-    result = _run_run_reconcile_step(
-        args,
-        ctx=ctx,
-        plan_path=plan_path,
-    )
-    if commit_active and result.rc == 0:
-        return _commit_reconcile_code_changes(ctx, plan_path, baseline)
-    return result.rc
+    try:
+        if getattr(args, "all", False):
+            rc = _cmd_run_reconcile_all(args, ctx=ctx, plan_path=plan_path)
+        else:
+            rc = _run_run_reconcile_step(args, ctx=ctx, plan_path=plan_path).rc
+    except BaseException:  # Ctrl-C leaves through SystemExit
+        if commit_active:
+            warn(_NOTHING_COMMITTED)
+        raise
+    if not commit_active:
+        return rc
+    if rc != 0:
+        warn(_NOTHING_COMMITTED)
+        return rc
+    return _commit_reconcile_code_changes(ctx, plan_path, baseline)
+
+
+_NOTHING_COMMITTED = (
+    "--commit: nothing was committed; any edits this run made are still in "
+    "the working tree."
+)
 
 
 def _commit_reconcile_code_changes(
@@ -1789,11 +1799,6 @@ def _cmd_run_reconcile_all(
     plan_path: Path,
 ) -> int:
     """Sweep the plan-canonical reconcile across every code step."""
-    commit_active = (
-        getattr(args, "commit", False)
-        and not getattr(args, "dry_run", False)
-        and not getattr(args, "no_save", False)
-    )
     # Defend direct callers that bypass argparse's mutual-exclusion check.
     if args.step is not None:
         error(
@@ -1822,7 +1827,6 @@ def _cmd_run_reconcile_all(
         print(f"no code steps in '{args.name}' to reconcile.")
         return 0
 
-    baseline = changed_paths_or_none(ctx.repo_root) if commit_active else None
     print(
         f"reconcile-code sweep: {len(target_ids)} step(s) to audit"
         + (f" ({skipped} non-code step(s) skipped)" if skipped else "")
@@ -1891,8 +1895,6 @@ def _cmd_run_reconcile_all(
     if progress.skipped:
         outcomes.append(f"{progress.skipped} step(s) skipped during sweep")
     print(f"reconcile-code sweep complete: {', '.join(outcomes)}.")
-    if commit_active:
-        return _commit_reconcile_code_changes(ctx, plan_path, baseline)
     return 0
 
 

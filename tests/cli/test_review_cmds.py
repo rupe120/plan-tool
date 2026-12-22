@@ -1417,6 +1417,59 @@ class TestReconcilePlanCommitFlag:
         assert "demo-reground-" in committed
         assert self._git(tmp_repo, "status", "--porcelain") == ""
 
+    def test_commit_includes_detail_moves_outside_the_plan_directory(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Catches a footprint read only after the walk: the old pointer and
+        # the archive copy beside it stay uncommitted after a split or merge.
+        from plan_tool.detail import _archive_orphan_file
+
+        plan_path = self._setup_git_plan(tmp_repo)
+        notes = tmp_repo.root / "notes"
+        notes.mkdir()
+        (notes / "01-old.md").write_text("old\n", encoding="utf-8")
+        (notes / "02-folded.md").write_text("folded\n", encoding="utf-8")
+        text = plan_path.read_text(encoding="utf-8")
+        plan_path.write_text(
+            text.replace(
+                "    title: Only step\n",
+                "    title: Only step\n    detail: notes/01-old.md\n"
+                "  - id: 2\n    title: Second\n    detail: notes/02-folded.md\n",
+            ),
+            encoding="utf-8",
+        )
+        self._git(tmp_repo, "add", "-A")
+        self._git(tmp_repo, "commit", "-q", "-m", "external details")
+        self._stub_review(monkeypatch, result=self._review_result(recommendations=[]))
+
+        def _renumber(*_a, **_k):
+            (notes / "01-old.md").rename(notes / "01-new.md")
+            _archive_orphan_file(notes / "02-folded.md")
+            plan_path.write_text(
+                text.replace(
+                    "    title: Only step\n",
+                    "    title: Only step\n    detail: notes/01-new.md\n",
+                ),
+                encoding="utf-8",
+            )
+
+        from types import SimpleNamespace
+
+        rec = SimpleNamespace(recommendations=[object()], plan_fingerprint="")
+        monkeypatch.setattr(
+            review_cmd, "_prompt_reuse_saved_review",
+            lambda *a, **k: tmp_repo.root / "saved.json",
+        )
+        monkeypatch.setattr(review_cmd, "load_review", lambda _p: rec)
+        monkeypatch.setattr(review_cmd, "_review_walk_environment_allows", lambda _a: True)
+        monkeypatch.setattr(review_cmd, "_remote_non_tty_review_walk_allowed", lambda _a: False)
+        monkeypatch.setattr(review_cmd, "_build_review_action_fn", lambda **_k: None)
+        monkeypatch.setattr(review_cmd, "walk_recommendations", _renumber)
+
+        assert main(tmp_repo.argv("reconcile-plan", "demo", "--commit")) == 0
+
+        assert self._git(tmp_repo, "status", "--porcelain") == ""
+
     @pytest.mark.parametrize("extra", [("--no-walk",), ("--refresh",)])
     def test_no_save_says_that_commit_is_ignored(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys, extra

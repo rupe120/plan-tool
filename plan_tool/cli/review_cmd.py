@@ -836,6 +836,8 @@ def _cmd_review_body(
 ) -> int:
     """``cmd_review``'s work, under the caller's open run log."""
     state = WalkState()
+    if _reconcile_plan_commit_active(args):
+        state.written_paths.extend(_detail_paths_before_walk(ctx, path))
     if reuse_path is not None:
         rc = _walk_reused_review(
             args, ctx, path, run_logger, reuse_path=reuse_path, state=state
@@ -1049,6 +1051,24 @@ def _reconcile_plan_commit_active(args: argparse.Namespace) -> bool:
         and not getattr(args, "dry_run", False)
         and not getattr(args, "no_save", False)
     )
+
+
+def _detail_paths_before_walk(ctx: PlanToolContext, path: Path) -> list[Path]:
+    """The footprint as the walk finds it, plus each detail file's ``archive/``.
+
+    A split or merge moves detail files and repoints the plan, so the footprint
+    read at commit time no longer names the old paths.
+    """
+    paths = plan_commit_footprint(ctx.repo_root, path)
+    try:
+        steps = parse_plan(path).steps
+    except Exception:  # noqa: BLE001 — the footprint already warned
+        return paths
+    return paths + [
+        (ctx.repo_root / step.detail).parent / "archive"
+        for step in steps
+        if step.detail
+    ]
 
 
 def _commit_reconcile_plan(
