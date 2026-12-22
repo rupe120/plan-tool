@@ -18,8 +18,9 @@ Review feedback for the session that built the change. Retire this file when the
 | Branch | `reconcile-verbs-commit-flag` (PR #473) |
 | Review range | `origin/HEAD...832610bf0` |
 | Reviewer | `/code-review high`, forked report-only |
-| Checks | none by the reviewer: findings come from reading the code, with no tests or reproductions run |
-| Disposition | Open: nine findings `pending` |
+| Head | `5605c4689` |
+| Checks | Reviewer: none, findings come from reading the code. Implementing session: nine new tests failed before the fixes and pass after; full suite 16,859 passed, 65 skipped. No review pass over `5605c4689` yet |
+| Disposition | Every row recorded: 1–4 and 6 fixed, 5 and 7–9 tracked. Next: review pass 2 |
 
 ### For the implementing session
 
@@ -32,15 +33,15 @@ Review feedback for the session that built the change. Retire this file when the
 
 | # | Severity | Location | Disposition |
 | --- | --- | --- | --- |
-| 1 | important | `plan_tool/cli/review_cmd.py:836` | pending |
-| 2 | important | `plan_tool/cli/review_cmd.py:1030` | pending |
-| 3 | important | `plan_tool/cli/reconcile.py:1531` | pending |
-| 4 | important | `plan_tool/cli/reconcile.py:1529` | pending |
-| 5 | pre-existing | `plan_tool/refresh.py:306` | pending |
-| 6 | nit | `plan_tool/cli/review_cmd.py:730` | pending |
-| 7 | nit | `plan_tool/cli/reconcile.py:1532` | pending |
-| 8 | nit | `integrations/shared/DIRECTIVES.md:1218` | pending |
-| 9 | nit | `BUG_BACKLOG.md:681` | pending |
+| 1 | important | `plan_tool/cli/review_cmd.py:836` | fixed `5605c4689`: a reused review is committed after every successful exit of its report or walk. `test_commit_lands_after_walking_a_reused_review` |
+| 2 | important | `plan_tool/cli/review_cmd.py:1030` | fixed `5605c4689`: both verbs, `--refresh`, `--all` and so `run --reconcile` print `CommitOutcome.describe` and exit 1; a commit with nothing to do says so. `test_rejected_commit_is_reported_and_fails`, `test_reconcile_code_rejected_commit_is_reported_and_fails` |
+| 3 | important | `plan_tool/cli/reconcile.py:1531` | fixed `5605c4689`: `reconcile-code` takes its paths from `run_cmd._step_footprint`, which joins them to the git top level. `test_reconcile_code_commit_from_a_project_below_the_git_top_level` |
+| 4 | important | `plan_tool/cli/reconcile.py:1529` | fixed `5605c4689`: through the same helper, unreadable state before or after the step commits nothing and exits 1. `test_reconcile_code_unreadable_git_state_commits_nothing` |
+| 5 | pre-existing | `plan_tool/refresh.py:306` | tracked `BUG_BACKLOG.md`, "`plan-tool reconcile-plan --refresh` re-stamps grounding after a failed or unusable drift reconcile …" (existing entry, confirmed there by reproduction; `decision-needed`) |
+| 6 | nit | `plan_tool/cli/review_cmd.py:730` | fixed `5605c4689`: one predicate, `_reconcile_plan_commit_active`, decides the gate and both commit sites. `test_commit_with_no_save_ignores_a_dirty_tree` |
+| 7 | nit | `plan_tool/cli/reconcile.py:1532` | tracked `BUG_BACKLOG.md`, "The `reconcile-code` commit subject and three `--commit` surface lists lag the reconcile verbs" (confirmed by reading the cited lines) |
+| 8 | nit | `integrations/shared/DIRECTIVES.md:1218` | tracked `BUG_BACKLOG.md`, "The `reconcile-code` commit subject and three `--commit` surface lists lag the reconcile verbs" (confirmed by reading the cited lines) |
+| 9 | nit | `BUG_BACKLOG.md:681` | tracked `BUG_BACKLOG.md`, "The `reconcile-code` commit subject and three `--commit` surface lists lag the reconcile verbs" (confirmed by reading the cited lines) |
 
 #### 1. A reused saved review is never committed
 
