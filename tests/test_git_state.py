@@ -249,6 +249,16 @@ class TestMakePartialMutationRetryGuard:
         )
         assert guard is None
 
+    def test_repository_git_cannot_open_still_blocks_retry(
+        self, tmp_path: Path
+    ) -> None:
+        """A repo every git call rejects (dubious ownership, a broken ``.git``)
+        is not a non-git tree: retrying there could double-apply edits."""
+        (tmp_path / ".git").mkdir()
+        guard = make_partial_mutation_retry_guard(tmp_path)
+        assert guard is not None
+        assert guard(object()).policy is RetryPolicy.STOP
+
     def test_recovers_baseline_before_backend_attempt(self, tmp_path: Path) -> None:
         _init_git_repo(tmp_path)
         reads = iter([None, {"existing.txt"}, {"existing.txt", "new.txt"}])

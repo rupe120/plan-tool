@@ -3574,6 +3574,10 @@ git status          # what the aborted turn left
 git diff            # the actual partial edits
 ```
 
+If the hint says git state **could not be read**, the guard has no list of the
+turn's edits. Uncommitted changes may be your own earlier work, so inspect them
+before reverting anything; `git status` also shows why the read failed.
+
 - **Revert and re-run (the default).** An aborted turn's edits are
   usually *incomplete*, so discard them and let the step run cleanly:
 

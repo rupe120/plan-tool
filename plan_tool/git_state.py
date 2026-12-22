@@ -240,7 +240,10 @@ def make_partial_mutation_retry_guard(
         return None
     baseline = read_changed(spawn_cwd)
     if baseline is None:
-        if toplevel_or_none(spawn_cwd) is None:
+        # A ``.git`` entry, not another git call: whatever broke ``status``
+        # (dubious ownership, spawn failure) can break a probe the same way.
+        root = spawn_cwd.resolve()
+        if not any((d / ".git").exists() for d in (root, *root.parents)):
             return None
         time.sleep(0.05)
         baseline = read_changed(spawn_cwd)
@@ -256,12 +259,11 @@ def make_partial_mutation_retry_guard(
                 RetryPolicy.STOP,
                 "could not read git state before the backend attempt; refusing "
                 "retry because its edits cannot be distinguished from prior edits. "
-                "Resolve any git lock and inspect the working tree before re-running.",
+                "Run git status to see why, and inspect the working tree before re-running.",
             )
         current = read_changed(spawn_cwd)
         if current is None:
-            # The repo was readable at baseline but not now (e.g. an index.lock
-            # during a --commit run) — we can't verify the tree, so fail
+            # The repo was readable at baseline but not now — we can't verify the tree, so fail
             # CLOSED: refuse the retry rather than risk re-driving over an
             # unseen partial mutation. (Reading the empty set here would let
             # the delta collapse to empty and retry, defeating the guard.) A
@@ -270,8 +272,8 @@ def make_partial_mutation_retry_guard(
                 RetryPolicy.STOP,
                 "could not read git state to verify the working tree; refusing "
                 "retry to avoid double-applying a possible partial mutation. "
-                "Resolve any git lock, inspect with git status, then re-run "
-                "the step.",
+                "Run git status to see why, inspect the working tree, then "
+                "re-run the step.",
             )
         delta = current - baseline
         if not delta:

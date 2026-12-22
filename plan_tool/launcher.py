@@ -643,9 +643,8 @@ def shell_invoker(
 
     # Partial-mutation retry guard (BUG_BACKLOG RISK), shared with ``shell``'s
     # batch path — see :mod:`plan_tool.git_state` for the contract and why both
-    # callers need it. ``None`` (no spawn cwd, non-git tree, or a repo
-    # unreadable at entry) leaves the loop on its always-retry default, so
-    # out-of-tree callers retry exactly as before. The reader is routed through
+    # callers need it. ``None`` (no spawn cwd or a non-git tree)
+    # leaves the loop on its always-retry default. The reader is routed through
     # this module's ``_git_changed_paths_or_none`` so existing monkeypatches of
     # that name stay live.
     # A participating command's request file is operator input, not an edit.
