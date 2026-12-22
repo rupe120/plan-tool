@@ -2,7 +2,7 @@
 
 ``commit_all`` stages and commits only the footprint it is given; every
 ``--commit`` verb (``detail``, ``completeness-audit``, ``manifest sweep``,
-``run``) goes through it, and a footprint path left dirty after the commit is a
+``run``, ``reconcile-plan``, ``reconcile-code``) goes through it, and a footprint path left dirty after the commit is a
 failure. Imports nothing from the cli package (its only first-party import is
 the ``git_state`` leaf, which owns the working-tree read), so any command
 module can import it without a cycle.

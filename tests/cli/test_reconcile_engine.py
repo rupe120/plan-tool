@@ -1671,6 +1671,19 @@ class TestReconcileCodeCommitFlag:
         assert self._head_count(tmp_repo) == before
         assert "unreadable" in capsys.readouterr().err
 
+    def test_reconcile_code_no_save_says_that_commit_is_ignored(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys
+    ) -> None:
+        # Catches --commit dropped silently while code edits stay uncommitted.
+        self._setup_git_plan(tmp_repo)
+        self._bind_invoker(monkeypatch, tmp_repo, ["src/step1.py"])
+
+        assert main(tmp_repo.argv(
+            "reconcile-code", "demo", "--step", "1", "--commit", "--no-save"
+        )) == 0
+
+        assert "--commit is ignored with --no-save" in capsys.readouterr().err
+
     def test_reconcile_code_all_produces_one_commit_not_per_step(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
     ) -> None:

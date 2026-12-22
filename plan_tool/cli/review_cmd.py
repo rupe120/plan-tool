@@ -37,6 +37,7 @@ import contextlib
 import os
 import sys
 from pathlib import Path, PureWindowsPath
+from collections.abc import Sequence
 from typing import Optional
 
 from plan_tool.launcher import (
@@ -727,6 +728,12 @@ def cmd_review(args: argparse.Namespace) -> int:
     # ``--commit`` requires a clean tree up front: the commit stages the
     # plan's reconcile footprint, so a pre-existing edit inside it would fold
     # in. Skipped under --dry-run, matching the other --commit verbs.
+    if (
+        getattr(args, "commit", False)
+        and getattr(args, "no_save", False)
+        and not getattr(args, "dry_run", False)
+    ):
+        warn("--commit is ignored with --no-save: nothing is committed.")
     if _reconcile_plan_commit_active(args):
         commit_state_ignore(ctx.repo_root)
         if _working_tree_dirty(ctx.repo_root):
@@ -828,12 +835,15 @@ def _cmd_review_body(
     reuse_path: Path | None,
 ) -> int:
     """``cmd_review``'s work, under the caller's open run log."""
+    state = WalkState()
     if reuse_path is not None:
-        rc = _walk_reused_review(args, ctx, path, run_logger, reuse_path=reuse_path)
+        rc = _walk_reused_review(
+            args, ctx, path, run_logger, reuse_path=reuse_path, state=state
+        )
         if rc == 0 and _reconcile_plan_commit_active(args):
-            return _commit_reconcile_plan(ctx, path)
+            return _commit_reconcile_plan(ctx, path, extra=state.written_paths)
         return rc
-    return _audit_and_walk_review(args, ctx, path, run_logger)
+    return _audit_and_walk_review(args, ctx, path, run_logger, state=state)
 
 
 def _walk_reused_review(
@@ -843,6 +853,7 @@ def _walk_reused_review(
     run_logger: Optional[RunLogWriter],
     *,
     reuse_path: Path,
+    state: WalkState,
 ) -> int:
     """Report or walk the saved review the operator chose to reuse."""
     try:
@@ -885,7 +896,6 @@ def _walk_reused_review(
                 f"[{confidence_label(rec.confidence)}]"
             )
         return 0
-    state = WalkState()
     action_fn = _build_review_action_fn(
         ctx=ctx,
         plan_path=path,
@@ -913,6 +923,8 @@ def _audit_and_walk_review(
     ctx,
     path: Path,
     run_logger: Optional[RunLogWriter],
+    *,
+    state: WalkState,
 ) -> int:
     """Run a fresh audit, save it, and walk its findings."""
     try:
@@ -952,7 +964,7 @@ def _audit_and_walk_review(
 
     def _commit_saved_review() -> int:
         if _reconcile_plan_commit_active(args) and saved_path is not None:
-            return _commit_reconcile_plan(ctx, path)
+            return _commit_reconcile_plan(ctx, path, extra=state.written_paths)
         return 0
 
     if not result.dry_run and not args.no_save:
@@ -1007,7 +1019,6 @@ def _audit_and_walk_review(
                 )
             return _commit_saved_review()
         # The remaining path is a full TTY walk with its existing actions.
-        state = WalkState()
         action_fn = _build_review_action_fn(
             ctx=ctx,
             plan_path=path,
@@ -1041,7 +1052,11 @@ def _reconcile_plan_commit_active(args: argparse.Namespace) -> bool:
 
 
 def _commit_reconcile_plan(
-    ctx: PlanToolContext, path: Path, *, refresh: bool = False
+    ctx: PlanToolContext,
+    path: Path,
+    *,
+    refresh: bool = False,
+    extra: Sequence[Path] = (),
 ) -> int:
     """Commit the reconcile verb's plan-owned footprint under one subject."""
     from plan_tool.detail import _plan_slug
@@ -1051,7 +1066,7 @@ def _commit_reconcile_plan(
     outcome = commit_all(
         ctx.repo_root,
         f"plan({slug}): {verb} — reconcile edits and saved report",
-        plan_commit_footprint(ctx.repo_root, path),
+        [*plan_commit_footprint(ctx.repo_root, path), *extra],
     )
     if outcome.rc != 0:
         error(outcome.describe(f"{verb} edits and saved report"))

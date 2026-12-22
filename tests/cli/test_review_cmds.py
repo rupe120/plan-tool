@@ -1368,6 +1368,73 @@ class TestReconcilePlanCommitFlag:
         assert self._head_count(tmp_repo) == before + 1
         assert self._git(tmp_repo, "status", "--porcelain") == ""
 
+    @pytest.mark.parametrize("reused", [False, True])
+    def test_commit_includes_the_reground_seed_the_walk_wrote(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, reused
+    ) -> None:
+        # Catches a walk-written seed left outside the plan footprint.
+        from types import SimpleNamespace
+
+        from plan_tool.review import (
+            MERGE_ACTION_REGROUND, Recommendation, render_merge_action,
+        )
+
+        self._setup_git_plan(tmp_repo)
+        rec = Recommendation(
+            id="granularity-merge-reground-abc",
+            source="granularity-merge",
+            severity="info",
+            step_id=None,
+            title="already built",
+            body="",
+            suggested_action="mark done. "
+            + render_merge_action(MERGE_ACTION_REGROUND, [1]),
+        )
+        self._stub_review(monkeypatch, result=self._review_result(recommendations=[rec]))
+        if reused:
+            monkeypatch.setattr(
+                review_cmd, "_prompt_reuse_saved_review",
+                lambda *a, **k: tmp_repo.root / "saved.json",
+            )
+            monkeypatch.setattr(
+                review_cmd, "load_review",
+                lambda _p: SimpleNamespace(recommendations=[rec], plan_fingerprint=""),
+            )
+        monkeypatch.setattr(review_cmd, "_review_walk_environment_allows", lambda _a: True)
+        monkeypatch.setattr(review_cmd, "_remote_non_tty_review_walk_allowed", lambda _a: False)
+        monkeypatch.setattr(
+            review_cmd, "walk_recommendations",
+            lambda _loaded, action_fn, **_k: action_fn(rec),
+        )
+        monkeypatch.setattr("plan_tool.reground._confirm_reground", lambda *a, **k: True)
+
+        assert main(tmp_repo.argv(
+            "reconcile-plan", "demo", "--commit", "--apply-structural",
+            "--reground-rebaseline", "--include-info",
+        )) == 0
+
+        committed = self._git(tmp_repo, "show", "--name-only", "--pretty=format:", "HEAD")
+        assert "demo-reground-" in committed
+        assert self._git(tmp_repo, "status", "--porcelain") == ""
+
+    @pytest.mark.parametrize("extra", [("--no-walk",), ("--refresh",)])
+    def test_no_save_says_that_commit_is_ignored(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys, extra
+    ) -> None:
+        # Catches --commit dropped silently; --refresh still writes files.
+        self._setup_git_plan(tmp_repo)
+        self._bind_review_invoker(monkeypatch)
+        monkeypatch.setattr(
+            review_cmd, "refresh_plan",
+            lambda *a, **k: RefreshOutcome(plan_slug="demo"),
+        )
+
+        assert main(tmp_repo.argv(
+            "reconcile-plan", "demo", "--commit", "--no-save", *extra
+        )) == 0
+
+        assert "--commit is ignored with --no-save" in capsys.readouterr().err
+
     @pytest.mark.parametrize("extra", [("--no-walk",), ("--refresh",)])
     def test_rejected_commit_is_reported_and_fails(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys, extra

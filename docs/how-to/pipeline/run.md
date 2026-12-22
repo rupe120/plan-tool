@@ -332,7 +332,8 @@ config), or set `PLAN_TOOL_REQUIRE_MERGED_PLAN=0`. Implementation:
 
 ## Commit footprint
 
-Every `--commit` verb (`run`, `detail`, `completeness-audit`, `manifest sweep`)
+Every `--commit` verb (`run`, `detail`, `completeness-audit`, `manifest sweep`,
+`reconcile-plan`, `reconcile-code`)
 commits through `gitcommit.commit_all`, which stages and commits only the paths
 it is given.
 
@@ -341,6 +342,10 @@ it is given.
   plan's `lessons:` log, and `.plan-tool/`), any `--archive` outputs and manifest,
   and the git delta since the step's baseline, both sides of a rename. A path
   already dirty at the baseline is left out of the delta and named in a warning.
+- **Reconcile footprints:** `reconcile-code` commits the plan's own paths and the
+  git delta since it started (under `--all`, the whole sweep). `reconcile-plan`
+  commits the plan's own paths and any re-ground seed its walk wrote. Both are
+  ignored under `--no-save`.
 - **Entry rules:**
 
   | Entry | Behavior |

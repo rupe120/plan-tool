@@ -76,7 +76,7 @@ from plan_tool.review_walk import (
 from plan_tool.run_log import RunLogWriter
 from plan_tool.schema import ChangeType, Plan, Step, StepStatus
 from plan_tool.pathutil import literal_path, normalize_declared_path
-from plan_tool.style import error, info, tool
+from plan_tool.style import error, info, tool, warn
 from plan_tool.telemetry_analysis import build_low_impact_demotion_lookup
 from plan_tool.cli.console import _format_relative_age
 from plan_tool.cli.commit_footprint import commit_state_ignore, plan_commit_footprint
@@ -1495,6 +1495,12 @@ def _cmd_run_reconcile(
         and not getattr(args, "dry_run", False)
         and not getattr(args, "no_save", False)
     )
+    if (
+        getattr(args, "commit", False)
+        and getattr(args, "no_save", False)
+        and not getattr(args, "dry_run", False)
+    ):
+        warn("--commit is ignored with --no-save: nothing is committed.")
     if commit_active:
         commit_state_ignore(ctx.repo_root)
         if _working_tree_dirty(ctx.repo_root):

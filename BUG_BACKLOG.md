@@ -677,8 +677,9 @@ Durable re-open conditions for retired items are recorded in
   not in the step's commit.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** deferred from `commit-scoped-to-verb-footprint`, 2026-11-14 (from
-  BACKLOG #209). Lands before any widening of `--commit` to more verbs
-  (BACKLOG #89).
+  BACKLOG #209). `reconcile-code --commit` has the same gap over every path that becomes dirty
+  during the call (under `--all`, the whole sweep). It lands before any further
+  widening of `--commit`.
 
 ### Create replacement and source archives cross the publication lock boundary
 
@@ -1307,23 +1308,15 @@ Durable re-open conditions for retired items are recorded in
   name both halves of a split step; say "would become" in previews.
 - **Approach:** direct.
 
-### The `reconcile-code` commit subject and three `--commit` surface lists lag the reconcile verbs
+### The `reconcile-code --commit` subject keeps the plan's priority prefix
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
 - **Files:** `plan_tool/cli/reconcile.py:_commit_reconcile_code_changes`,
-  `tests/cli/test_reconcile_engine.py`, `integrations/shared/DIRECTIVES.md`,
-  `docs/how-to/pipeline/run.md` (§ Commit footprint), the
-  `plan_tool/cli/gitcommit.py` module docstring, and this file's entry on
-  concurrent writes reaching a step commit.
+  `tests/cli/test_reconcile_engine.py`.
 - **Symptom:** `reconcile-code --commit` writes `plan(1-demo): …` where
   `reconcile-plan`, `run` and `detail` write `plan(demo): …`, and a test pins the
-  prefixed form. `DIRECTIVES.md`, `run.md` and the docstring list four
-  `--commit` surfaces. The concurrent-writes entry says it lands before any
-  widening of `--commit` "(BACKLOG #89)", an entry that is closed, and its list of
-  committing surfaces omits `reconcile-code`.
-- **Fix:** Use `slug_from_filename(plan_path)` in the subject and update its test;
-  add both reconcile verbs to the three lists and to the concurrent-writes entry,
-  and drop the #89 ordering sentence.
+  prefixed form.
+- **Fix:** Use `slug_from_filename(plan_path)` in the subject and update its test.
 - **Approach:** direct.
 
 ## ROADMAP

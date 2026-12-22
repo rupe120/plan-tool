@@ -1223,6 +1223,7 @@ def _build_review_action_fn(
             elif result.new_current_id is not None:
                 msg += f"; step {result.new_current_id} is now current"
             if result.seed_path is not None:
+                state.written_paths.append(result.seed_path)
                 # Re-baseline disposition: the seed carries the flagged steps as
                 # done-context PLUS every remaining committed step as scope to
                 # re-plan, so it supersedes this plan's remaining scope. Point
