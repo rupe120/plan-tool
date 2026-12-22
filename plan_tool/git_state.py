@@ -217,6 +217,16 @@ def committed_changed_paths(repo_root: Path, baseline: Optional[str]) -> set[str
     return set(filter(None, proc.stdout.split("\0"))) if proc.returncode == 0 else set()
 
 
+def _has_git_entry(path: Path) -> bool:
+    """Whether ``path`` or an ancestor holds a ``.git`` file, or a ``.git``
+    directory with a ``HEAD``. Git skips a directory without one."""
+    root = path.resolve()
+    return any(
+        (d / ".git").is_file() or (d / ".git" / "HEAD").is_file()
+        for d in (root, *root.parents)
+    )
+
+
 def make_partial_mutation_retry_guard(
     spawn_cwd: Optional[Path],
     *,
@@ -242,8 +252,7 @@ def make_partial_mutation_retry_guard(
     if baseline is None:
         # A ``.git`` entry, not another git call: whatever broke ``status``
         # (dubious ownership, spawn failure) can break a probe the same way.
-        root = spawn_cwd.resolve()
-        if not any((d / ".git").exists() for d in (root, *root.parents)):
+        if not _has_git_entry(spawn_cwd):
             return None
         time.sleep(0.05)
         baseline = read_changed(spawn_cwd)

@@ -3549,7 +3549,7 @@ plan-tool run my-feature --step <same-id>
 The step is still `current` from the failed attempt; explicit `--step`
 isn't required, but it's clearer.
 
-### Step failed with uncommitted edits left in the tree
+### Step failed with uncommitted edits left in the tree, or unreadable git state
 
 Symptom: on the streaming `run` path a step aborts and the launcher
 surfaces a terminal failure that names uncommitted edits — either the
@@ -3574,7 +3574,8 @@ git status          # what the aborted turn left
 git diff            # the actual partial edits
 ```
 
-If the hint says git state **could not be read**, the guard has no list of the
+If the hint says git state **could not be read** (on `run`, or on a batch call
+such as `detail`), the guard has no list of the
 turn's edits. Uncommitted changes may be your own earlier work, so inspect them
 before reverting anything; `git status` also shows why the read failed.
 

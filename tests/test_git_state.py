@@ -12,6 +12,9 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import pytest
+
+from plan_tool import git_state
 from plan_tool.git_state import (
     changed_paths,
     changed_paths_or_none,
@@ -243,7 +246,11 @@ class TestMakePartialMutationRetryGuard:
     def test_returns_none_when_spawn_cwd_is_none(self) -> None:
         assert make_partial_mutation_retry_guard(None) is None
 
-    def test_returns_none_outside_a_git_worktree(self, tmp_path: Path) -> None:
+    def test_returns_none_outside_a_git_worktree(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # The temp directory may itself sit inside a checkout.
+        monkeypatch.setattr(git_state, "_has_git_entry", lambda _path: False)
         guard = make_partial_mutation_retry_guard(
             tmp_path, read_changed=lambda _root: None
         )
@@ -255,6 +262,7 @@ class TestMakePartialMutationRetryGuard:
         """A repo every git call rejects (dubious ownership, a broken ``.git``)
         is not a non-git tree: retrying there could double-apply edits."""
         (tmp_path / ".git").mkdir()
+        (tmp_path / ".git" / "HEAD").touch()
         guard = make_partial_mutation_retry_guard(tmp_path)
         assert guard is not None
         assert guard(object()).policy is RetryPolicy.STOP
@@ -373,7 +381,7 @@ class TestMakePartialMutationRetryGuard:
 
 
 def test_request_aware_retry_guard_excludes_only_stop_from_new_changes(
-    tmp_path: Path,
+    monkeypatch, tmp_path: Path,
 ) -> None:
     from plan_tool.git_state import changed_paths_excluding_stop_or_none
 
@@ -406,6 +414,7 @@ def test_request_aware_retry_guard_excludes_only_stop_from_new_changes(
     decision = guard(object())
     assert decision.policy is RetryPolicy.STOP
     assert "could not read git state" in decision.hint
+    monkeypatch.setattr(git_state, "_has_git_entry", lambda _path: False)
     assert make_partial_mutation_retry_guard(
         project, read_changed=changed_paths_excluding_stop_or_none
     ) is None
