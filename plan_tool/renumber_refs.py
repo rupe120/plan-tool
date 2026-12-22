@@ -22,16 +22,16 @@ from plan_tool.style import warn
 
 # Hard wrapping can put the first number on the next line. Lists and ranges stay
 # on that number's line, so a following list item is not joined to them.
-_STEP_REF_RE = re.compile(r"(?i)\bstep(s?)(?:[ \t]+|[ \t]*\n[ \t>]*)(\d+)\b")
+_STEP_REF_RE = re.compile(r"(?i)\bstep(s?)(?:[^\S\n]+|[^\S\n]*\n(?:[^\S\n]|>)*)(\d+)\b")
 # A spaced dash after a number usually starts a title or a clause
 # (``step 1 — 429 retry``). It joins a range only after the plural, and never
 # for an em dash.
 _DASH_RANGE_RE = re.compile(r"[-–—](\d+)\b")
-_SPACED_DASH_RANGE_RE = re.compile(r"[ \t]*[-–][ \t]*(\d+)\b")
+_SPACED_DASH_RANGE_RE = re.compile(r"[^\S\n]*[-–][^\S\n]*(\d+)\b")
 # Word ranges and lists follow only the plural: ``steps 3, 5 and 7``.
-_WORD_RANGE_RE = re.compile(r"(?i)[ \t]+(?:to|through)[ \t]+(\d+)\b")
+_WORD_RANGE_RE = re.compile(r"(?i)[^\S\n]+(?:to|through)[^\S\n]+(\d+)\b")
 _LIST_ITEM_RE = re.compile(
-    r"(?i)(?:[ \t]*,[ \t]*(?:(?:and|or)[ \t]+)?|[ \t]+(?:and|or)[ \t]+|[ \t]*&[ \t]*)(\d+)\b"
+    r"(?i)(?:[^\S\n]*,[^\S\n]*(?:(?:and|or)[^\S\n]+)?|[^\S\n]+(?:and|or)[^\S\n]+|[^\S\n]*&[^\S\n]*)(\d+)\b"
 )
 _DETAIL_H1_RE = re.compile(r"^# Step (\d+)\b")
 _DETAIL_H1_BYTES_RE = re.compile(rb"# Step (\d+)\b")

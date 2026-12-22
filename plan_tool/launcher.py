@@ -76,7 +76,6 @@ from plan_tool.parser import (
     write_plan,
 )
 from plan_tool.progress import ProgressReporter, StderrReporter
-from plan_tool.renumber_refs import moved_or_carved, warn_ref_hits
 from plan_tool.locator import slug_from_filename
 from plan_tool.model_response_sidecar import store_model_response_sidecar
 from plan_tool.renderer import DetailGradeError, render_prompt
@@ -3138,8 +3137,6 @@ def escalate_to_split(
     from plan_tool.detail import (
         _confirm_split,
         _migrate_and_write_split,
-        _scan_surviving_step_refs,
-        _split_renumber_map,
     )
     from plan_tool.split_safety import split_is_safe
 
@@ -3239,17 +3236,6 @@ def escalate_to_split(
         repo_root=repo_root,
         target_id=step_id,
         shift=shift,
-    )
-    warn_ref_hits(
-        _scan_surviving_step_refs(
-            plan_path,
-            new_steps,
-            repo_root=repo_root,
-            old_to_new=moved_or_carved(
-                _split_renumber_map(plan.steps, step_id, len(replacements))
-            ),
-            replaced_ids=range(step_id, step_id + len(replacements)),
-        )
     )
     # Best-effort step-provenance telemetry (#238 plan-mass "audit-induced
     # growth") — same signal `detail.split_step` records, for this bridge's

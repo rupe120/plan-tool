@@ -1217,9 +1217,8 @@ Durable re-open conditions for retired items are recorded in
 - **Files:** `plan_tool/launcher.py` (`escalate_to_split`),
   `plan_tool/detail.py:split_step`.
 - **Symptom:** `split_step` refuses a plan whose ids are not contiguous `1..N`;
-  `escalate_to_split` does not. On ids 1, 3, 5 it renumbers by position, and its
-  stale-reference report computes new ids as if the plan were contiguous, naming
-  a step that does not exist. Only a hand-edited plan has gaps.
+  `escalate_to_split` does not, and renumbers ids 1, 3, 5 by position. Only a
+  hand-edited plan has gaps.
 - **Fix:** Apply `split_step`'s canonical-id refusal in the bridge.
 - **Approach:** direct.
 
@@ -1249,6 +1248,29 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** Skip a wrapped number that has the shape of a list marker without
   losing a wrapped reference that ends a sentence; skip the replaced or carved
   steps' frontmatter entries in previews.
+- **Approach:** direct.
+
+### An escalated split lists no stale step references
+
+- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
+- **Files:** `plan_tool/launcher.py` (`escalate_to_split`),
+  `plan_tool/detail.py` (`_handle_phase_b_splits`).
+- **Symptom:** A split applied by `detail --split` or the review walk renames and
+  renumbers detail files without listing the `step N` references that moved.
+- **Fix:** Report once per command from one composed old-to-new map. A report per
+  split is wrong when a command splits twice: the second reads prose that still
+  carries the first split's old numbers.
+- **Approach:** direct.
+
+### A moved step whose detail file keeps its name keeps a stale heading
+
+- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
+- **Files:** `plan_tool/renumber_refs.py` (`_scan_text`), `plan_tool/detail.py`
+  (`_migrate_downstream_details_after_split`).
+- **Symptom:** When a hand-edited file-name prefix already equals the step's new
+  id, nothing is renamed, so the heading keeps the old number, and the scan skips
+  it because the file name is numbered.
+- **Fix:** Rewrite the heading whenever the step id changes.
 - **Approach:** direct.
 
 ### The stale-step-reference report mislabels a merge survivor, and a rollback keeps rewritten headings

@@ -959,7 +959,7 @@ Logic review converged on two consecutive clean passes. The later backlog and le
 | Last logic change | `f1cad6cb1` |
 | Checks | Full suite at `f1cad6cb1`: 16,807 passed, 65 skipped, without backend binaries |
 | Reviewers | Pass 0: `/code-review 469` at `bddaa6f2f`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
-| Disposition | Paused after pass 6 for an owner decision; the loop is finding faults in its own fixes |
+| Disposition | In review |
 
 Settled: prose references are reported and never rewritten. Bodies of replaced steps
 (previewed for archive, or newly authored) are not scanned. Detail files that no
@@ -1021,8 +1021,9 @@ Pass 5 (`f1cad6cb1`), low-yield:
 Pass 6 (`c472b2591`), not low-yield:
 
 1. Two escalated splits in one `detail --split` run each report from their own id map, so the
-   second names wrong new ids: `pending`, owner decision. The bridge report was added for pass 0
-   item 5.
-2. A moved step whose file needs no rename keeps a stale heading that is not listed: `pending`.
+   second names wrong new ids: `fixed` in the pass 6 fix commit by removing the bridge report added for pass 0
+   item 5 (owner decision); `tracked` in `BUG_BACKLOG.md`.
+2. A moved step whose file needs no rename keeps a stale heading that is not listed: `tracked` in
+   `BUG_BACKLOG.md`.
 3. A non-breaking space after `step` hides a reference, since the patterns accept only space and
-   tab: `pending`.
+   tab: `fixed` in the pass 6 fix commit.

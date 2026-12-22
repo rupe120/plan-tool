@@ -12086,30 +12086,6 @@ class TestEscalateToSplit:
         (tmp_path / "foo.py").write_text("Y = 1\n", encoding="utf-8")
         return plan_path
 
-    def test_applied_split_prints_stale_step_references(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-        plan_path = self._write_plan(tmp_path)
-        with plan_path.open("a", encoding="utf-8") as handle:
-            handle.write("\nThen step 2 follows.\n")
-
-        result = escalate_to_split(
-            plan_path,
-            step_id=1,
-            repo_root=tmp_path,
-            invoker=_split_invoker,
-            allow_split=True,
-            prompt_fn=lambda _prompt: "y",
-        )
-
-        assert result.outcome == "applied"
-        err = capsys.readouterr().err
-        assert "step 2 (now step 3 after renumber)" in err
-
     def test_step_missing_returns_noop(self, tmp_path: Path) -> None:
         plan_path = self._write_plan(tmp_path)
         before = plan_path.read_text(encoding="utf-8")

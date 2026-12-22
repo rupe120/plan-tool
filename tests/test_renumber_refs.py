@@ -235,6 +235,18 @@ class TestScanStepRefs:
 
         assert scan_step_refs([path], old_to_new={5: 4}) == []
 
+    @pytest.mark.parametrize(
+        "text", ["step\u00a05", "steps 2,\u00a05", "steps 2\u00a0and\u00a05"]
+    )
+    def test_any_horizontal_space_separates_a_reference(
+        self, tmp_path: Path, text: str
+    ) -> None:
+        # A pasted non-breaking space looks like a space and must not hide an id.
+        path = tmp_path / "body.md"
+        path.write_text(f"{text}\n", encoding="utf-8")
+
+        assert [h.old_id for h in scan_step_refs([path], old_to_new={5: 4})] == [5]
+
     @pytest.mark.parametrize("text", ["step 5 - 3 retries", "steps 5-3"])
     def test_a_dash_counting_down_still_reports_the_first_id(
         self, tmp_path: Path, text: str
