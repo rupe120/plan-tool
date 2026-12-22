@@ -1,0 +1,102 @@
+# Reconcile verbs `--commit` (PR #473)
+
+Review feedback for the session that built the change. Retire this file when the PR merges.
+
+| Section | Opened |
+| --- | --- |
+| [Review feedback and ledger](#review-feedback-and-ledger) | 2026-12-22 |
+
+## Review feedback and ledger
+
+*Opened 2026-12-22.*
+
+| Field | Value |
+| --- | --- |
+| Opened | 2026-12-22 |
+| Change | `reconcile-plan` and `reconcile-code` accept `--commit`; `run --reconcile --commit` honors it (`BACKLOG.md` #89) |
+| Plan | `docs/implementation-plans/2-reconcile-verbs-commit-flag.md` |
+| Branch | `reconcile-verbs-commit-flag` (PR #473) |
+| Review range | `origin/HEAD...832610bf0` |
+| Reviewer | `/code-review high`, forked report-only |
+| Checks | none by the reviewer: findings come from reading the code, with no tests or reproductions run |
+| Disposition | Open: nine findings `pending` |
+
+### For the implementing session
+
+- Confirm each finding against the code and its existing tests before changing anything; a passing test that pins the disputed behavior outranks the reading here.
+- Findings 1-4 leave work uncommitted while the command appears to succeed. Fix them before merge.
+- Fix each as a class: check both verbs, and `run --reconcile --commit`, for the same gap.
+- Record a disposition for every row (`fixed <commit>`, `refuted <evidence>`, `declined <reason>`, `tracked <backlog id>`) so the next review pass can start.
+
+### Findings
+
+| # | Severity | Location | Disposition |
+| --- | --- | --- | --- |
+| 1 | important | `plan_tool/cli/review_cmd.py:836` | pending |
+| 2 | important | `plan_tool/cli/review_cmd.py:1030` | pending |
+| 3 | important | `plan_tool/cli/reconcile.py:1531` | pending |
+| 4 | important | `plan_tool/cli/reconcile.py:1529` | pending |
+| 5 | pre-existing | `plan_tool/refresh.py:306` | pending |
+| 6 | nit | `plan_tool/cli/review_cmd.py:730` | pending |
+| 7 | nit | `plan_tool/cli/reconcile.py:1532` | pending |
+| 8 | nit | `integrations/shared/DIRECTIVES.md:1218` | pending |
+| 9 | nit | `BUG_BACKLOG.md:681` | pending |
+
+#### 1. A reused saved review is never committed
+
+`reconcile-plan --commit` commits nothing when it reuses a saved review. Every `return 0` in the `reuse_path is not None` branch of `_cmd_review_body` comes before `_commit_saved_review` is defined or called.
+
+- **Scenario:** run `reconcile-plan demo --commit --no-walk`, then `reconcile-plan demo --commit` and accept the reuse (automatic under `--yes`). Apply a finding in the walk. The plan is edited, no commit is made, and the next `--commit` run refuses the dirty tree.
+- **Suggested fix:** commit after the saved-review walk and its other successful exits; add a reuse test.
+
+#### 2. A failed commit is silent
+
+`_commit_reconcile_plan` discards the `CommitOutcome` from `commit_all`, which never raises. Both callers of `_commit_reconcile_code_changes` (`reconcile.py:1518` and `:1872`) discard it too. Both verbs exit 0.
+
+- **Scenario:** a pre-commit hook rejects the commit, or git has no user identity or a stale `index.lock`. Edits and report stay uncommitted, nothing is printed, and a script sees success.
+- **Suggested fix:** handle it as `completeness-audit` and `sweep` do: on `rc != 0` print `outcome.describe(...)` and return 1; say when nothing was committed.
+
+#### 3. A project below the git top level loses code edits
+
+`changed_paths_or_none` returns paths relative to the git top level, but they are joined to `ctx.repo_root`.
+
+- **Scenario:** the project is at `repo/proj` and Claude edits `proj/src/a.py`. The path built is `repo/proj/proj/src/a.py`, which `commit_all` skips as nonexistent. The report is committed, the code edit stays dirty, and the exit code is 0.
+- **Suggested fix:** join to `toplevel_or_none(ctx.repo_root)`, as `run_cmd._step_footprint` does; add a nested-root test.
+
+#### 4. An unreadable git status commits without the code edits
+
+`(after or set())` turns an unreadable tree into an empty delta. `_step_footprint` refuses to commit in that case.
+
+- **Scenario:** `git status` fails once after the backend call. Only the plan footprint is committed, the post-commit check covers only that footprint, and the source edits are left behind.
+- **Suggested fix:** when `after` or `baseline` is `None`, do not commit; print an error and return non-zero.
+
+#### 5. `--refresh` records failed reconciles as grounded
+
+Older than this change, but `--commit` now commits the record. `run_auto_reconcile_on_drift` skips a failed step and returns only a findings count, so zero findings re-stamps the grounding sidecar.
+
+- **Scenario:** code has drifted and the backend exits non-zero for every step. The grounding file is re-stamped and committed, the command exits 0, and the next `--refresh` says nothing drifted.
+- **Suggested fix:** return the failed steps too; neither stamp nor commit when any step failed.
+
+#### 6. `--commit --no-save` still refuses a dirty tree
+
+The help says `--commit` is ignored under `--no-save`, but the `reconcile-plan` gate excludes only `--dry-run`, so it exits 2 and may commit `.plan-tool/.gitignore`. `reconcile-code` excludes `--no-save` as well.
+
+- **Suggested fix:** compute one `commit_active` value and use it for the gate and both commit sites.
+
+#### 7. `reconcile-code` commit subjects keep the priority prefix
+
+`_commit_reconcile_code_changes` uses `plan_path.stem`, giving `plan(1-demo):` where `reconcile-plan`, `run` and `detail` write `plan(demo):`. The step detail file asked for this on the mistaken premise that other callers do.
+
+- **Suggested fix:** use `slug_from_filename(plan_path)` and update the test that pins `plan(1-demo)`.
+
+#### 8. Three places still list four `--commit` surfaces
+
+`integrations/shared/DIRECTIVES.md:1218` ("Only four surfaces accept `--commit`"), `docs/how-to/pipeline/run.md:335` and the `plan_tool/cli/gitcommit.py` module docstring.
+
+- **Suggested fix:** add `reconcile-plan` and `reconcile-code` to all three.
+
+#### 9. A bug-backlog entry is stale
+
+The concurrent-writes entry says it must land before `--commit` widens to more verbs "(BACKLOG #89)", which this change deletes, and its list of committing surfaces omits `reconcile-code`.
+
+- **Suggested fix:** add `reconcile-code` and remove or reword the #89 ordering sentence.
