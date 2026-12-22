@@ -796,7 +796,7 @@ revisions 1 and 2.
 | --- | --- |
 | Change | Direct MINOR: Ctrl-C during `annotate` or `lessons consolidate` records `run_end` as interrupted and exits 130 |
 | Branch | `fix/annotate-lessons-interrupt-run-end` (PR #440) |
-| Review range | logic `40ddca814..d0a5cd834`; later accuracy range `d0a5cd834..a3e0d6004` |
+| Review range | logic `b13439597..f79e775f5`; later accuracy range `f79e775f5..81a929b4c` |
 | Checks | focused interrupt tests; mutation of both handlers; full suite 16606 passed, 65 skipped |
 | Reviewer | `/code-review high`, Claude Code CLI, report-only |
 | Disposition | Converged: two consecutive clean passes on the logic range |
@@ -811,7 +811,7 @@ revisions 1 and 2.
 
 Required outcome: Ctrl-C on those two commands records the interrupt and exits 130. Simpler alternative: set `rc` in `finally` and re-raise `KeyboardInterrupt`. That still leaves a traceback and exit 1, because `app.py` catches only `Exception`. Matching `run`'s `SystemExit(130)` is the existing contract.
 
-### Findings (pass 1, `40ddca814..d0a5cd834`)
+### Findings (pass 1, `b13439597..f79e775f5`)
 
 | # | Finding | Disposition |
 | --- | --- | --- |
@@ -823,13 +823,13 @@ Pass 2 on the same logic range was clean.
 
 ### Accuracy review of later commits
 
-- `89944c114` removed the fulfilled annotate/lessons entry. Accurate.
-- `0f0e89dda` moved the sibling filings into the MINOR section and added `Approach:` lines. Accurate.
-- `29dedee34` said `cmd_annotate` returns 130 on Ctrl-C. The handler raises `SystemExit(130)` and does not return 130. **fixed `a3e0d6004`:** the docstring now says the handler records `run_end` and exits via `SystemExit`. The completeness sibling entry now records the 2026-12-20 wrapper check.
+- `4355075ca` removed the fulfilled annotate/lessons entry. Accurate.
+- `5cf0a45d9` moved the sibling filings into the MINOR section and added `Approach:` lines. Accurate.
+- `62a9adc8b` said `cmd_annotate` returns 130 on Ctrl-C. The handler raises `SystemExit(130)` and does not return 130. **fixed `81a929b4c`:** the docstring now says the handler records `run_end` and exits via `SystemExit`. The completeness sibling entry now records the 2026-12-20 wrapper check.
 
 ### Closure
 
-Logic review converged on two consecutive clean passes. The later docstring claim was corrected in `a3e0d6004` after the accuracy check. No pull-request comments on #440.
+Logic review converged on two consecutive clean passes. The later docstring claim was corrected in `81a929b4c` after the accuracy check. No pull-request comments on #440.
 
 ## Suggest-gates and completeness-audit Ctrl-C `run_end` — review ledger
 
@@ -839,7 +839,7 @@ Logic review converged on two consecutive clean passes. The later docstring clai
 | --- | --- |
 | Change | Direct MINOR: Ctrl-C during `suggest-gates` or standalone `completeness-audit --iterate` records `run_end` as interrupted and exits 130 |
 | Branch | `fix/suggest-gates-completeness-interrupt-run-end` |
-| Review range | logic `71dec53be..656bbfb21` |
+| Review range | logic `4335bd59b..f61090dff` |
 | Checks | focused interrupt tests; mutation of both handlers and the nested re-raise; full suite 16609 passed, 65 skipped |
 | Reviewer | `/code-review high`, Claude Code CLI, report-only |
 | Disposition | Converged: two consecutive clean passes on the logic range |
@@ -857,12 +857,12 @@ Required outcome: Ctrl-C on those two logged commands records the interrupt and 
 
 ### Findings
 
-Pass 1 on `71dec53be..656bbfb21` was clean. Pass 2 on the same range was clean.
+Pass 1 on `4335bd59b..f61090dff` was clean. Pass 2 on the same range was clean.
 
 ### Accuracy review of later commits
 
-- `9749ac987` removed both fulfilled MINOR entries and recorded the drain line. Accurate.
-- `77ff7d052` recorded this ledger. Accurate.
+- `d4e00ba18` removed both fulfilled MINOR entries and recorded the drain line. Accurate.
+- `4a4191c5d` recorded this ledger. Accurate.
 
 ### Closure
 
@@ -876,7 +876,7 @@ Logic review converged on two consecutive clean passes. The later backlog and le
 | --- | --- |
 | Change | Direct CI fix: `_assert_gate_child_is_dead` treats an unreaped zombie as dead |
 | Branch | `fix/gate-child-zombie-liveness` |
-| Review range | logic `62c72bf8c..e2539358d` |
+| Review range | logic `ec94ba2aa..9f392f425` |
 | Checks | focused helper and kill tests; mutation of `_pid_is_running` back to `kill(pid, 0)`; Darwin full suite 16611 passed, 65 skipped; Linux CI command 16610 passed, 66 skipped |
 | Reviewer | `/code-review high`, Claude Code CLI, report-only |
 | Disposition | Converged: two consecutive clean passes on the logic range |
@@ -895,11 +895,11 @@ Required outcome: the three gate-child kill tests pass on Linux CI when the chil
 
 ### Findings
 
-Pass 1 on `62c72bf8c..e2539358d` was clean. Pass 2 on the same range was clean.
+Pass 1 on `ec94ba2aa..9f392f425` was clean. Pass 2 on the same range was clean.
 
 ### Accuracy review of later commits
 
-- `69fdc5b65` recorded this ledger. The range, suite counts, clean-pass verdicts, and tests-only changelog decision match the commits and review files.
+- `8ecfad111` recorded this ledger. The range, suite counts, clean-pass verdicts, and tests-only changelog decision match the commits and review files.
 
 ### Closure
 
@@ -913,7 +913,7 @@ Logic review converged on two consecutive clean passes. The later ledger commit 
 | --- | --- |
 | Change | Direct MINOR: a failed `run` gate `status_note` keeps the end of the gate output |
 | Branch | `fix/gate-status-note-keeps-tail-end` |
-| Review range | logic `cad8e0499..f67fa7dc5` |
+| Review range | logic `4634e3731..aae359dda` |
 | Checks | focused tail-end and timeout pins; mutation of both `[-400:]` sites back to `[:400]`; full suite 16614 passed, 65 skipped |
 | Reviewer | `/code-review high`, Claude Code CLI, report-only |
 | Disposition | Converged: two consecutive clean passes on the logic range |
@@ -929,19 +929,19 @@ Logic review converged on two consecutive clean passes. The later ledger commit 
 
 Required outcome: a failed test-command gate and a failed step gate keep the last line of the gate output in `status_note`. Simpler alternative: cap the helper at 400 characters so callers need no slice. That would shrink `--accept`'s printed tail. The two caller slices are the smallest change that closes the invariant.
 
-### Findings (pass 1, `cad8e0499..1069dd721`)
+### Findings (pass 1, `4634e3731..1827b6b97`)
 
 | # | Finding | Disposition |
 | --- | --- | --- |
 | 1 | Timeout prefix is cut from `status_note` | **accepted.** `rc=124` names the timeout; the note keeps the hang output's end. |
-| 2 | No test pins the timeout-prefix carve-out | **fixed `f67fa7dc5`.** The timeout pin asserts `rc=124`, the end marker, and that the note tail does not start with `timeout after`. |
+| 2 | No test pins the timeout-prefix carve-out | **fixed `aae359dda`.** The timeout pin asserts `rc=124`, the end marker, and that the note tail does not start with `timeout after`. |
 
-Pass 2 and pass 3 on `cad8e0499..f67fa7dc5` were clean.
+Pass 2 and pass 3 on `4634e3731..aae359dda` were clean.
 
 ### Accuracy review of later commits
 
-- `b9a5bbd3c` removed the fulfilled MINOR entry and recorded the drain line. Accurate.
-- `10a71e556` recorded this ledger. Accurate.
+- `a0338a7be` removed the fulfilled MINOR entry and recorded the drain line. Accurate.
+- `2cc664ab3` recorded this ledger. Accurate.
 
 ### Closure
 
@@ -956,54 +956,54 @@ Logic review converged on two consecutive clean passes. The later backlog and le
 | Change | PR #469: `split`, `merge` and `scope-out` rewrite detail headings and report stale step references |
 | Branch | `structural-renumber-detail-h1s` |
 | Review range | `origin/main...HEAD` |
-| Last logic change | `07a71bff7` |
-| Checks | Full suite at `07a71bff7`: 16,809 passed, 65 skipped, without backend binaries |
-| Reviewers | Pass 0: `/code-review 469` at `bddaa6f2f`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
+| Last logic change | `d10a579a0` |
+| Checks | Full suite at `d10a579a0`: 16,809 passed, 65 skipped, without backend binaries |
+| Reviewers | Pass 0: `/code-review 469` at `6196f45e2`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
 | Disposition | Converged |
 
 Settled: prose references are reported and never rewritten. Bodies of replaced steps
 (previewed for archive, or newly authored) are not scanned. Detail files that no
 `steps[].detail` names are not scanned.
 
-Pass 0 (`bddaa6f2f`):
+Pass 0 (`6196f45e2`):
 
-1. Correct text reported as stale (rewritten headings, newly authored bodies): `fixed fee921d84`.
-2. Only the first number of a list checked: `fixed fee921d84`.
-3. An unreadable detail file failed a published command: `fixed fee921d84`.
-4. An interrupted heading write could destroy a detail file: `fixed fee921d84` (atomic replace).
-5. No report from the review walk or an escalated split: `fixed fee921d84`.
-6. Em dash read as a range: `fixed fee921d84`.
-7. Two line numberings for the plan file in `scope-out`: `fixed fee921d84`.
-8. Dry runs listed files the real run archives: `fixed fee921d84`.
-9. Deferred prose rewriter dropped from the backlog: `fixed fee921d84` (`BACKLOG.md` #180).
-10. Unused parameters and a historical docstring: `fixed fee921d84`.
+1. Correct text reported as stale (rewritten headings, newly authored bodies): `fixed aeef9d5c7`.
+2. Only the first number of a list checked: `fixed aeef9d5c7`.
+3. An unreadable detail file failed a published command: `fixed aeef9d5c7`.
+4. An interrupted heading write could destroy a detail file: `fixed aeef9d5c7` (atomic replace).
+5. No report from the review walk or an escalated split: `fixed aeef9d5c7`.
+6. Em dash read as a range: `fixed aeef9d5c7`.
+7. Two line numberings for the plan file in `scope-out`: `fixed aeef9d5c7`.
+8. Dry runs listed files the real run archives: `fixed aeef9d5c7`.
+9. Deferred prose rewriter dropped from the backlog: `fixed aeef9d5c7` (`BACKLOG.md` #180).
+10. Unused parameters and a historical docstring: `fixed aeef9d5c7`.
 
-Pass 1 (`fee921d84`):
+Pass 1 (`aeef9d5c7`):
 
-1. Report lost when re-authoring raises: `fixed 4cf9cc6cb`.
-2. Spaced hyphen or en dash read as a range: `fixed 4cf9cc6cb`.
+1. Report lost when re-authoring raises: `fixed bf41bc2af`.
+2. Spaced hyphen or en dash read as a range: `fixed bf41bc2af`.
 3. A split step reported as moved to its last half: `tracked` in `BUG_BACKLOG.md`.
 4. Previews word the renumber as done: `tracked` in `BUG_BACKLOG.md`.
-5. A stale heading in an unnumbered detail file was skipped: `fixed 4cf9cc6cb`.
+5. A stale heading in an unnumbered detail file was skipped: `fixed bf41bc2af`.
 6. Unpointed detail files not scanned: `declined`, `steps[].detail` selects a step's detail file.
-7. Id map and hit label each had two owners: `fixed 4cf9cc6cb`.
+7. Id map and hit label each had two owners: `fixed bf41bc2af`.
 
-Pass 2 (`4cf9cc6cb`), low-yield:
+Pass 2 (`bf41bc2af`), low-yield:
 
 1. A failed `scope-out` keeps rewritten headings: `tracked` in `BUG_BACKLOG.md`.
 2. Changelog named a nonexistent `run --allow-split`: `fixed` with this section (now `detail --split`).
 3. Wrapped lines, `steps 3/4` and `step 2 to step 5` are partly missed: `declined`, the report
    covers the written forms the changelog names, and matching free prose further would add false hits.
 
-Pass 3 (`1dcd860af`):
+Pass 3 (`4624e19f5`):
 
-1. A heading already stale before a rename was neither rewritten nor reported: `fixed 522edb853`. This was the third fix around the heading skip, so the rule moved to the
+1. A heading already stale before a rename was neither rewritten nor reported: `fixed 81bbdef61`. This was the third fix around the heading skip, so the rule moved to the
    rewrite: a renamed file's heading takes its new id whatever number it held.
 2. The escalated split reports wrong ids on a plan with gapped ids: `tracked` in `BUG_BACKLOG.md`
    (the missing refusal predates this change).
-3. A `scope-out` preview missed details behind a directory symlink: `fixed 522edb853`.
+3. A `scope-out` preview missed details behind a directory symlink: `fixed 81bbdef61`.
 
-Pass 4 (`522edb853`):
+Pass 4 (`81bbdef61`):
 
 1. A reference wrapped between `step` and its number is not reported: `fixed` in the pass 4 fix commit (owner chose to match across the
    break between `step` and its first number; lists and ranges stay on one line).
@@ -1012,13 +1012,13 @@ Pass 4 (`522edb853`):
 2. `heading_rewrites` has no production reader: `fixed` in the pass 4 fix commit (removed).
 3. `docs/ARCHITECTURE.md` has no entry for `renumber_refs.py`: `fixed` in the pass 4 fix commit.
 
-Pass 5 (`f1cad6cb1`), low-yield:
+Pass 5 (`d7d8b9a82`), low-yield:
 
 1. A numbered list item after a line ending in `step` reads as a reference: `tracked` in
    `BUG_BACKLOG.md`.
 2. The report scans frontmatter entries the operation replaces: `tracked` in `BUG_BACKLOG.md`.
 
-Pass 6 (`c472b2591`), not low-yield:
+Pass 6 (`5ac658e54`), not low-yield:
 
 1. Two escalated splits in one `detail --split` run each report from their own id map, so the
    second names wrong new ids: `fixed` in the pass 6 fix commit by removing the bridge report added for pass 0
@@ -1028,16 +1028,16 @@ Pass 6 (`c472b2591`), not low-yield:
 3. A non-breaking space after `step` hides a reference, since the patterns accept only space and
    tab: `fixed` in the pass 6 fix commit.
 
-Pass 7 (`07a71bff7`), low-yield:
+Pass 7 (`d10a579a0`), low-yield:
 
 1. A "no hits" test asserted a substring no hit line contains: `fixed` in the pass 7 commit (test only).
 2. `step-5` is not listed: `declined`, the report covers the forms the changelog names.
 3. A heading below a leading blank line is not rewritten: `declined`, the report lists it, so the
    miss is visible.
 
-Pass 8 (`6d9c9d6dc`), low-yield:
+Pass 8 (`eab329a05`), low-yield:
 
 1. A step folded by a `merge` is reported as carved out: `tracked` in `BUG_BACKLOG.md`.
 
 Closed 2026-12-21: **converged**. Passes 7 and 8 were consecutive low-yield passes on the last
-logic change, `07a71bff7`.
+logic change, `d10a579a0`.
