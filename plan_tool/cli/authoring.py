@@ -209,6 +209,7 @@ from plan_tool.review_persistence import (
     normalize_qualified_result,
 )
 from plan_tool.run_log import RunLogWriter, _bounded_violations
+from plan_tool.renumber_refs import warn_ref_hits
 from plan_tool.style import detail, error, info, success, warn
 
 
@@ -2814,6 +2815,7 @@ def cmd_split(args: argparse.Namespace) -> int:
                 dep_txt = f"  (depends_on {deps})" if deps else ""
                 info(f"    {sid:>2}. {title}{dep_txt}")
             _print_archive_preview(result.archived_bodies, ctx.repo_root)
+            warn_ref_hits(result.ref_scan_hits)
             rc = 0
             return rc
 
@@ -2825,6 +2827,7 @@ def cmd_split(args: argparse.Namespace) -> int:
         info(f"  was: {result.original_title}")
         for sid, title in zip(result.new_ids, result.new_titles):
             info(f"  {sid:>2}. {title}")
+        warn_ref_hits(result.ref_scan_hits)
 
         # Authoring outcome for the new halves, grouped like a detail run.
         rc = 0
@@ -3036,12 +3039,14 @@ def cmd_merge(args: argparse.Namespace) -> int:
                 dep_txt = f"  (depends_on {deps})" if deps else ""
                 info(f"    {sid:>2}. {title_}{dep_txt}")
             _print_archive_preview(result.archived_bodies, ctx.repo_root)
+            warn_ref_hits(result.ref_scan_hits)
             rc = 0
             return rc
 
         folded_txt = ", ".join(str(i) for i in result.folded_ids)
         success(f"merged step(s) {folded_txt} into step {result.merged_id}")
         info(f"  now: {result.merged_title}")
+        warn_ref_hits(result.ref_scan_hits)
 
         # Authoring outcome for the merged step, grouped like a detail run.
         rc = 0

@@ -4674,6 +4674,72 @@ class TestSplitStepOnDemand:
         assert (tmp_path / downstream.detail).is_file()
         assert not (ddir / "02-downstream.md").exists()
 
+    def test_split_heading_rewritten_to_new_id(self, tmp_path: Path) -> None:
+        from plan_tool.detail import split_step
+
+        plan_path = self._pending_plan(tmp_path)
+        plan = parse_plan(plan_path)
+        plan.steps.append(
+            Step(id=3, title="Third", files=["foo.py"], depends_on=[2])
+        )
+        write_plan(plan_path, plan)
+        ddir = tmp_path / "plan-details" / "split"
+        ddir.mkdir(parents=True)
+        originals = {
+            "02-downstream.md": "# Step 2 — Downstream\n\nKeep this byte-identical.\n",
+            "03-third.md": "# Step 3 — Third\n\nKeep this too.\n",
+        }
+        for step_id, (filename, body) in enumerate(originals.items(), start=2):
+            (ddir / filename).write_text(body, encoding="utf-8")
+            update_step_detail_field(
+                plan_path, step_id, f"plan-details/split/{filename}"
+            )
+
+        result = split_step(
+            plan_path,
+            target_id=1,
+            new_titles=["First half", "Second half"],
+            repo_root=tmp_path,
+            author_details=False,
+        )
+
+        for old_name, old_id, new_id in (
+            ("02-downstream.md", 2, 3),
+            ("03-third.md", 3, 4),
+        ):
+            old_body = originals[old_name].encode("utf-8")
+            new_name = f"{new_id:02d}-" + old_name.split("-", 1)[1]
+            assert (ddir / new_name).read_bytes() == (
+                f"# Step {new_id}".encode() + old_body[len(f"# Step {old_id}") :]
+            )
+
+    def test_split_heading_no_rewrite_when_heading_absent(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.detail import split_step
+
+        plan_path = self._pending_plan(tmp_path)
+        ddir = tmp_path / "plan-details" / "split"
+        ddir.mkdir(parents=True)
+        old_path = ddir / "02-downstream.md"
+        old_body = b"# Downstream\n\nNo step-id heading to rewrite.\n"
+        old_path.write_bytes(old_body)
+        update_step_detail_field(
+            plan_path, 2, "plan-details/split/02-downstream.md"
+        )
+
+        result = split_step(
+            plan_path,
+            target_id=1,
+            new_titles=["First half", "Second half"],
+            repo_root=tmp_path,
+            author_details=False,
+        )
+
+        new_path = ddir / "03-downstream.md"
+        assert new_path.read_bytes() == old_body
+        assert result.ref_scan_hits == []
+
     def test_split_halves_do_not_inherit_the_target_intent(
         self, tmp_path: Path
     ) -> None:
@@ -11190,6 +11256,27 @@ class TestMigrateDownstreamDetailsAfterSplit:
         assert new_steps[3].detail == "plan-details/p/04-three.md"
         assert new_steps[4].detail == "plan-details/p/05-four.md"
 
+    def test_split_heading_no_rewrite_when_id_unchanged(
+        self, tmp_path: Path
+    ) -> None:
+        path = self._touch(tmp_path, "plan-details/p/03-three.md")
+        original = b"# Step 3 \xe2\x80\x94 Three\n\nBody stays byte-identical.\n"
+        path.write_bytes(original)
+        new_steps = [
+            Step(id=1, title="one"),
+            Step(id=2, title="two"),
+            Step(id=3, title="three", detail="plan-details/p/03-three.md"),
+        ]
+
+        _migrate_downstream_details_after_split(
+            new_steps,
+            repo_root=tmp_path,
+            target_id=2,
+            shift=0,
+        )
+
+        assert path.read_bytes() == original
+
     def test_rollback_restores_files_and_pointers(self, tmp_path: Path) -> None:
         # The journal the migration returns must put every rename back and
         # restore the pointer it repointed — the all-or-nothing guarantee
@@ -15528,6 +15615,26 @@ class TestMigrateDownstreamDetailsAfterMerge:
         assert not (tmp_path / "plan-details/p/04-four.md").exists()
         assert new_steps[2].detail == "plan-details/p/03-four.md"
 
+    def test_merge_heading_no_rewrite_when_id_unchanged(
+        self, tmp_path: Path
+    ) -> None:
+        path = self._touch(tmp_path, "plan-details/p/03-three.md")
+        original = b"# Step 3 \xe2\x80\x94 Three\n\nBody stays byte-identical.\n"
+        path.write_bytes(original)
+        new_steps = [
+            Step(id=1, title="one"),
+            Step(id=2, title="merged"),
+            Step(id=3, title="three", detail="plan-details/p/03-three.md"),
+        ]
+
+        _migrate_downstream_details_after_merge(
+            new_steps,
+            repo_root=tmp_path,
+            merged_new_id=2,
+        )
+
+        assert path.read_bytes() == original
+
     def test_processes_low_to_high_without_clobber(self, tmp_path: Path) -> None:
         # source 04 -> target 03, source 05 -> target 04. Ascending renames
         # 04->03 first so 05->04 lands on a freed slot; high->low would clobber.
@@ -15887,6 +15994,46 @@ class TestMergeSteps:
         assert res.merged_title == "Build core"
         assert res.detail_results == []
         assert res.dry_run is False
+
+    def test_merge_heading_rewritten_to_new_id(self, tmp_path: Path) -> None:
+        plan_path = _build_merge_plan(tmp_path)
+        ddir = tmp_path / "plan-details" / "merge"
+        ddir.mkdir(parents=True)
+        old_path = ddir / "04-wire-cli.md"
+        old_body = "# Step 4 — Wire CLI\n\n## Summary\n\nKeep this byte-identical.\n"
+        old_path.write_text(old_body, encoding="utf-8")
+        update_step_detail_field(
+            plan_path, 4, "plan-details/merge/04-wire-cli.md"
+        )
+
+        result = merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False
+        )
+
+        new_path = ddir / "03-wire-cli.md"
+        assert new_path.read_bytes() == (
+            b"# Step 3" + old_body.encode("utf-8")[len(b"# Step 4") :]
+        )
+
+    def test_merge_heading_no_rewrite_when_heading_absent(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _build_merge_plan(tmp_path)
+        ddir = tmp_path / "plan-details" / "merge"
+        ddir.mkdir(parents=True)
+        old_path = ddir / "04-wire-cli.md"
+        old_body = b"# Wire CLI\n\nNo step-id heading to rewrite.\n"
+        old_path.write_bytes(old_body)
+        update_step_detail_field(
+            plan_path, 4, "plan-details/merge/04-wire-cli.md"
+        )
+
+        result = merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False
+        )
+
+        new_path = ddir / "03-wire-cli.md"
+        assert new_path.read_bytes() == old_body
 
     def _detail_member_files(self, tmp_path: Path, plan_path: Path) -> Path:
         ddir = tmp_path / "plan-details" / "merge"
@@ -17309,7 +17456,10 @@ def test_split_stop_after_publication_keeps_renumbering_without_starting_a_body(
     saved = parse_plan(path)
     assert [step.id for step in saved.steps] == [1, 2, 3, 4, 5]
     assert saved.step_by_id(4).detail == "04-add-feature.md"
-    assert (tmp_path / "04-add-feature.md").read_text() == _GOOD_BODY
+    # Only the heading follows the rename, whatever number it held before.
+    assert (tmp_path / "04-add-feature.md").read_text() == _GOOD_BODY.replace(
+        "# Step 1 ", "# Step 4 ", 1
+    )
     assert not body.exists()
 
 
@@ -17798,6 +17948,179 @@ def test_a_merge_dry_run_omits_a_member_body_a_remaining_step_also_names(
     assert result.archived_bodies == [folder / "02-build-core.md"]
 
 
+def test_split_step_ref_scan_hits_populated_on_real_run(tmp_path: Path) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path = _build_merge_plan(tmp_path)
+    detail_path = tmp_path / "plan-details" / "merge" / "04-wire-cli.md"
+    detail_path.parent.mkdir(parents=True)
+    detail_path.write_text(
+        "# Step 4 — Wire CLI\n\nSee step 4 for the moved work.\n",
+        encoding="utf-8",
+    )
+    update_step_detail_field(
+        plan_path, 4, "plan-details/merge/04-wire-cli.md"
+    )
+
+    result = split_step(
+        plan_path,
+        target_id=2,
+        new_titles=["Core", "Integration"],
+        repo_root=tmp_path,
+        author_details=False,
+    )
+
+    saved = parse_plan(plan_path)
+    migrated = tmp_path / saved.step_by_id(5).detail
+    hit = next(
+        hit
+        for hit in result.ref_scan_hits
+        if hit.old_id == 4 and hit.line == "See step 4 for the moved work."
+    )
+    assert hit.kind == "shifted-id"
+    assert hit.new_id == 5
+    assert hit.path == migrated
+
+
+def test_split_step_ref_scan_hits_populated_on_dry_run(tmp_path: Path) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path = _build_merge_plan(tmp_path)
+    detail_path = tmp_path / "plan-details" / "merge" / "04-wire-cli.md"
+    detail_path.parent.mkdir(parents=True)
+    detail_path.write_text(
+        "# Step 4 — Wire CLI\n\nSee step 4 for the moved work.\n",
+        encoding="utf-8",
+    )
+    update_step_detail_field(
+        plan_path, 4, "plan-details/merge/04-wire-cli.md"
+    )
+    plan_before = plan_path.read_bytes()
+    detail_before = detail_path.read_bytes()
+
+    result = split_step(
+        plan_path,
+        target_id=2,
+        new_titles=["Core", "Integration"],
+        repo_root=tmp_path,
+        author_details=False,
+        dry_run=True,
+    )
+
+    hit = next(
+        hit
+        for hit in result.ref_scan_hits
+        if hit.old_id == 4 and hit.line == "See step 4 for the moved work."
+    )
+    assert hit.kind == "shifted-id"
+    assert hit.new_id == 5
+    assert hit.path == detail_path
+    assert plan_path.read_bytes() == plan_before
+    assert detail_path.read_bytes() == detail_before
+
+
+def test_split_step_ref_scan_hits_empty_when_no_stale_references(
+    tmp_path: Path,
+) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path = _build_merge_plan(tmp_path)
+
+    result = split_step(
+        plan_path,
+        target_id=2,
+        new_titles=["Core", "Integration"],
+        repo_root=tmp_path,
+        author_details=False,
+    )
+
+    assert result.ref_scan_hits == []
+
+
+def test_merge_steps_ref_scan_hits_populated_on_real_run(tmp_path: Path) -> None:
+    plan_path = _build_merge_plan(tmp_path)
+    detail_path = tmp_path / "plan-details" / "merge" / "04-wire-cli.md"
+    detail_path.parent.mkdir(parents=True)
+    detail_path.write_text(
+        "# Step 4 — Wire CLI\n\nSee step 2 and step 4 for the merged work.\n",
+        encoding="utf-8",
+    )
+    update_step_detail_field(
+        plan_path, 4, "plan-details/merge/04-wire-cli.md"
+    )
+
+    result = merge_steps(
+        plan_path,
+        merge_ids=[2, 3],
+        repo_root=tmp_path,
+        author_details=False,
+    )
+
+    saved = parse_plan(plan_path)
+    migrated = tmp_path / saved.step_by_id(3).detail
+    prose_hits = [
+        hit
+        for hit in result.ref_scan_hits
+        if hit.line == "See step 2 and step 4 for the merged work."
+    ]
+    assert {(hit.kind, hit.old_id, hit.new_id) for hit in prose_hits} == {
+        ("carved-id", 2, None),
+        ("shifted-id", 4, 3),
+    }
+    assert {hit.path for hit in prose_hits} == {migrated}
+
+
+def test_merge_steps_ref_scan_hits_populated_on_dry_run(tmp_path: Path) -> None:
+    plan_path = _build_merge_plan(tmp_path)
+    detail_path = tmp_path / "plan-details" / "merge" / "04-wire-cli.md"
+    detail_path.parent.mkdir(parents=True)
+    detail_path.write_text(
+        "# Step 4 — Wire CLI\n\nSee step 2 and step 4 for the merged work.\n",
+        encoding="utf-8",
+    )
+    update_step_detail_field(
+        plan_path, 4, "plan-details/merge/04-wire-cli.md"
+    )
+    plan_before = plan_path.read_bytes()
+    detail_before = detail_path.read_bytes()
+
+    result = merge_steps(
+        plan_path,
+        merge_ids=[2, 3],
+        repo_root=tmp_path,
+        author_details=False,
+        dry_run=True,
+    )
+
+    prose_hits = [
+        hit
+        for hit in result.ref_scan_hits
+        if hit.line == "See step 2 and step 4 for the merged work."
+    ]
+    assert {(hit.kind, hit.old_id, hit.new_id) for hit in prose_hits} == {
+        ("carved-id", 2, None),
+        ("shifted-id", 4, 3),
+    }
+    assert {hit.path for hit in prose_hits} == {detail_path}
+    assert plan_path.read_bytes() == plan_before
+    assert detail_path.read_bytes() == detail_before
+
+
+def test_merge_steps_ref_scan_hits_empty_when_no_stale_references(
+    tmp_path: Path,
+) -> None:
+    plan_path = _build_merge_plan(tmp_path)
+
+    result = merge_steps(
+        plan_path,
+        merge_ids=[2, 3],
+        repo_root=tmp_path,
+        author_details=False,
+    )
+
+    assert result.ref_scan_hits == []
+
+
 def test_a_split_dry_run_names_a_stray_file_a_downstream_rename_would_archive(
     tmp_path: Path,
 ) -> None:
@@ -18254,3 +18577,284 @@ def test_a_restore_that_also_fails_keeps_the_write_error_and_names_the_body(
         merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
 
     assert f"it is at {folder / 'archive' / '02-build-core.md'}" in capsys.readouterr().err
+
+
+@pytest.mark.integration
+class TestSplitHeadingAndRefScan:
+    """End-to-end heading rewrite + stale-reference report after a split."""
+
+    _TARGET_BODY = "# Step 2 — Build\n\nSee step 3 for the wire work.\n"
+    _DOWNSTREAM_BODY = "# Step 3 — Wire\n\nMinimal body.\n"
+
+    def _build_fixture(self, tmp_path: Path) -> tuple[Path, Path, bytes, bytes]:
+        plan = Plan(
+            title="Split Test",
+            status=PlanStatus.IN_PROGRESS,
+            priority=Priority.MEDIUM,
+            steps=[
+                Step(id=1, title="First", files=["a.py"]),
+                Step(id=2, title="Build", files=["b.py"], depends_on=[1]),
+                Step(id=3, title="Wire", files=["c.py"], depends_on=[2]),
+            ],
+        )
+        plan_path = tmp_path / "2-split.md"
+        _seed_and_write_plan(plan_path, plan)
+        detail_dir = tmp_path / "plan-details" / "split"
+        detail_dir.mkdir(parents=True)
+        target = detail_dir / "02-build.md"
+        target.write_text(self._TARGET_BODY, encoding="utf-8")
+        downstream = detail_dir / "03-wire.md"
+        downstream.write_text(self._DOWNSTREAM_BODY, encoding="utf-8")
+        update_step_detail_field(
+            plan_path, 2, "plan-details/split/02-build.md"
+        )
+        # The split target's unshared body is archived, which would remove its
+        # cross-reference from the surviving-file scan. Sharing it with the
+        # upstream step keeps the fixture's reference in the scan's input.
+        update_step_detail_field(
+            plan_path, 1, "plan-details/split/02-build.md"
+        )
+        update_step_detail_field(
+            plan_path, 3, "plan-details/split/03-wire.md"
+        )
+        return plan_path, target, target.read_bytes(), downstream.read_bytes()
+
+    @staticmethod
+    def _split(plan_path: Path, tmp_path: Path):
+        from plan_tool.detail import split_step
+
+        return split_step(
+            plan_path,
+            target_id=2,
+            new_titles=["Build A", "Build B"],
+            repo_root=tmp_path,
+            author_details=False,
+        )
+
+    def test_downstream_detail_heading_is_renumbered_after_split(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, _target, _target_before, _downstream_before = (
+            self._build_fixture(tmp_path)
+        )
+
+        self._split(plan_path, tmp_path)
+
+        renamed = tmp_path / "plan-details" / "split" / "04-wire.md"
+        assert renamed.read_text(encoding="utf-8").splitlines()[0] == (
+            "# Step 4 — Wire"
+        )
+
+    def test_ref_to_downstream_step_in_target_detail_body_appears_in_ref_scan_hits(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, target, _target_before, _downstream_before = (
+            self._build_fixture(tmp_path)
+        )
+
+        result = self._split(plan_path, tmp_path)
+
+        hit = next(
+            hit
+            for hit in result.ref_scan_hits
+            if hit.path == target and hit.old_id == 3
+        )
+        assert (hit.kind, hit.new_id, hit.line_no) == ("shifted-id", 4, 3)
+
+    def test_prose_after_heading_is_byte_unchanged_in_downstream_file(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, target, target_before, downstream_before = self._build_fixture(
+            tmp_path
+        )
+
+        self._split(plan_path, tmp_path)
+
+        renamed = tmp_path / "plan-details" / "split" / "04-wire.md"
+        assert renamed.read_bytes().partition(b"\n")[2] == (
+            downstream_before.partition(b"\n")[2]
+        )
+        # The shared target file is not renamed and must be untouched.
+        assert target.read_bytes() == target_before
+
+
+@pytest.mark.integration
+class TestMergeHeadingAndRefScan:
+    """End-to-end heading rewrite + stale-reference report after a merge."""
+
+    _POST_BODY = "# Step 4 — Post\n\nSee step 2 for context.\n"
+    _PLAN_BODY_SUFFIX = (
+        "\n## Notes\n\n"
+        "- step 3 folds into the merged step.\n"
+        "- step 4 shifts down after the merge.\n"
+    )
+
+    def _build_fixture(self, tmp_path: Path) -> tuple[Path, bytes, Path, bytes]:
+        plan_path = _build_merge_plan(tmp_path)
+        detail_dir = tmp_path / "plan-details" / "merge"
+        detail_dir.mkdir(parents=True)
+        post = detail_dir / "04-post.md"
+        post.write_text(self._POST_BODY, encoding="utf-8")
+        update_step_detail_field(plan_path, 4, "plan-details/merge/04-post.md")
+        setup = detail_dir / "01-setup.md"
+        setup.write_text(
+            "# Step 1 — Setup\n\nUnrelated prose.\n", encoding="utf-8"
+        )
+        update_step_detail_field(plan_path, 1, "plan-details/merge/01-setup.md")
+        plan_path.write_text(
+            plan_path.read_text(encoding="utf-8") + self._PLAN_BODY_SUFFIX,
+            encoding="utf-8",
+        )
+        return plan_path, post.read_bytes(), setup, setup.read_bytes()
+
+    @staticmethod
+    def _merge(plan_path: Path, tmp_path: Path):
+        from plan_tool.detail import merge_steps
+
+        return merge_steps(
+            plan_path,
+            merge_ids=[2, 3],
+            repo_root=tmp_path,
+            author_details=False,
+        )
+
+    def test_downstream_detail_heading_is_renumbered_after_merge(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, _post_before, _setup, _setup_before = self._build_fixture(
+            tmp_path
+        )
+
+        self._merge(plan_path, tmp_path)
+
+        renamed = tmp_path / "plan-details" / "merge" / "03-post.md"
+        assert renamed.read_text(encoding="utf-8").splitlines()[0] == (
+            "# Step 3 — Post"
+        )
+
+    def test_folded_step_ref_in_plan_body_appears_as_carved_id_hit(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, _post_before, _setup, _setup_before = self._build_fixture(
+            tmp_path
+        )
+
+        result = self._merge(plan_path, tmp_path)
+
+        expected_line_no = next(
+            line_no
+            for line_no, line in enumerate(
+                plan_path.read_text(encoding="utf-8").splitlines(), start=1
+            )
+            if line == "- step 3 folds into the merged step."
+        )
+        hit = next(
+            hit
+            for hit in result.ref_scan_hits
+            if hit.path == plan_path
+            and hit.kind == "carved-id"
+            and hit.old_id == 3
+        )
+        assert hit.new_id is None
+        assert hit.line_no == expected_line_no
+
+    def test_shifted_step_ref_in_plan_body_appears_as_shifted_id_hit(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, _post_before, _setup, _setup_before = self._build_fixture(
+            tmp_path
+        )
+
+        result = self._merge(plan_path, tmp_path)
+
+        expected_line_no = next(
+            line_no
+            for line_no, line in enumerate(
+                plan_path.read_text(encoding="utf-8").splitlines(), start=1
+            )
+            if line == "- step 4 shifts down after the merge."
+        )
+        hit = next(
+            hit
+            for hit in result.ref_scan_hits
+            if hit.path == plan_path
+            and hit.kind == "shifted-id"
+            and hit.old_id == 4
+        )
+        assert hit.new_id == 3
+        assert hit.line_no == expected_line_no
+
+    def test_prose_after_heading_is_byte_unchanged_in_downstream_file(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path, post_before, setup, setup_before = self._build_fixture(tmp_path)
+
+        self._merge(plan_path, tmp_path)
+
+        renamed = tmp_path / "plan-details" / "merge" / "03-post.md"
+        assert renamed.read_bytes().partition(b"\n")[2] == post_before.partition(
+            b"\n"
+        )[2]
+        # The upstream detail file was not renamed and must be untouched.
+        assert setup.read_bytes() == setup_before
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+@pytest.mark.parametrize("verb", ["split", "merge"])
+def test_ref_scan_leaves_out_bodies_of_replaced_steps(
+    tmp_path: Path, verb: str, dry_run: bool
+) -> None:
+    """A replaced step's body is archived or newly authored, so it is not listed."""
+    from plan_tool.detail import split_step
+
+    plan_path = _build_merge_plan(tmp_path)
+    detail_path = tmp_path / "plan-details" / "merge" / "02-build-core.md"
+    detail_path.parent.mkdir(parents=True)
+    detail_path.write_text("# Step 2\n\nSee step 3 and step 4.\n", encoding="utf-8")
+    update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    # A newly authored body already uses the new numbers.
+    body = _GOOD_BODY + "\nSee step 3 and step 4.\n"
+    kwargs = dict(repo_root=tmp_path, dry_run=dry_run, invoker=lambda _p: body)
+
+    if verb == "split":
+        result = split_step(
+            plan_path, target_id=2, new_titles=["Core", "Integration"], **kwargs
+        )
+    else:
+        result = merge_steps(plan_path, merge_ids=[2, 3], **kwargs)
+
+    if not dry_run:
+        authored = [s.detail for s in parse_plan(plan_path).steps if s.detail]
+        assert any("See step 3" in (tmp_path / d).read_text() for d in authored)
+    assert result.ref_scan_hits == []
+
+
+@pytest.mark.parametrize("verb", ["split", "merge"])
+def test_ref_report_survives_a_failed_re_authoring(
+    tmp_path: Path, verb: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The renumber is published before authoring, and a re-run cannot redo the report."""
+    from plan_tool.detail import split_step
+
+    plan_path = _build_merge_plan(tmp_path)
+    plan_path.write_text(
+        plan_path.read_text(encoding="utf-8") + "\nThen step 4 runs.\n",
+        encoding="utf-8",
+    )
+
+    def interrupt(_prompt: str) -> str:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        if verb == "split":
+            split_step(
+                plan_path, target_id=2, new_titles=["Core", "Integration"],
+                repo_root=tmp_path, invoker=interrupt,
+            )
+        else:
+            merge_steps(
+                plan_path, merge_ids=[2, 3], repo_root=tmp_path, invoker=interrupt
+            )
+
+    new_id = 5 if verb == "split" else 3
+    assert f"step 4 (now step {new_id} after renumber)" in capsys.readouterr().err

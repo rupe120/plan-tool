@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "plan_slug": "structural-renumber-detail-h1s",
+  "plan_path": "docs/implementation-plans/2-structural-renumber-detail-h1s.md",
+  "created_at": "2026-12-21T18:49:12Z",
+  "kind": "run-reconcile",
+  "step_id": 2,
+  "plan_fingerprint": "1c1953083ec8a3b80d0c17f22cadc65f1c1bd340f6a58463c1c7a0eeac1f1c8e",
+  "code_fingerprint": {
+    "BACKLOG.md": "97b9ac9bca04af5b724e3ab2f6d198672b2cabe2aea012444a56f8074a042b37",
+    "CLAUDE.md": "771488ce254fe3bd37003386a8bd5da2dea4b2c3a36274649c632fc780a32232",
+    "plan_tool/cli/authoring.py": "d1d756d713e29c2a6611a919856d240d6bab6cb59dafb89a6ac1ff5799e8af95",
+    "plan_tool/detail.py": "5b34cb8296f10363605822c86b6fe2711e9193283b8badbe20bf4405948afc05",
+    "plan_tool/renumber_refs.py": "7e550f85f8e4e650bb789c6415535c7b9270ff5acb54009dda3f227cc2cab331",
+    "plan_tool/scope_out.py": "05d1e987dd47ffdef37371cf7513b3e778a7af93d2e821f89f14a843943b0b70",
+    "tests/test_renumber_refs.py": "ca97fe49c0d9d6f7c252608b4dc7bb583010a0ab2a033409d5b0ebb0b42bf9b8",
+    "tests/test_scope_out.py": "0480cfe4ea55b80dfdcd1651c2911f02030733d2caa2dcaddb5e653ebced42ed"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 2 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 4 of 4 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}

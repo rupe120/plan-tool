@@ -30,7 +30,7 @@ import re
 import stat
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional
@@ -56,6 +56,12 @@ from plan_tool.parser import (
     refresh_plan_provenance,
     reject_unmatched_plan_fence,
     write_plan,
+)
+from plan_tool.renumber_refs import (
+    RefSweepHit,
+    moved_or_carved,
+    rewrite_detail_h1,
+    scan_step_refs,
 )
 from pydantic import ValidationError as PydanticValidationError
 
@@ -446,7 +452,8 @@ class NarrowResult:
     """What :func:`apply_narrow` actually committed — lets step 3 and tests
     assert the applied outcome without re-reading disk. ``carved_ids`` lists the
     dropped ids and ``archived`` the archived carved-detail files, one per id
-    that had a detail (empty when none did)."""
+    that had a detail (empty when none did). ``ref_scan_hits`` reports surviving
+    ``step N`` prose references to moved or carved ids."""
 
     carved_ids: list[int]
     renumber: list[tuple[int, int]]
@@ -454,13 +461,12 @@ class NarrowResult:
     new_plan_status: PlanStatus
     archived: list[Path]
     migrated: list[Path]
+    ref_scan_hits: list[RefSweepHit] = field(default_factory=list)
 
 
 # Body prose still names carved / renumbered work after a successful narrow —
-# silence is the bug (CLAUDE.md structural-change sweep). Auto-rewrite is out
-# of scope; :func:`find_scope_out_body_hits` only reports what to sweep.
-_STEP_REF_RE = re.compile(r"(?i)\bsteps?\s+(\d+)\b")
-
+# silence is the bug. The shared scanner owns id references; this module adds
+# the scope-out-only carved-title scan. Auto-rewrite is out of scope.
 
 @dataclass(frozen=True)
 class BodySweepHit:
@@ -470,27 +476,25 @@ class BodySweepHit:
     detail: str
     line_no: int
     line: str
+    path: Path | None = None  # None: ``line_no`` counts within the scanned body
 
 
 def find_scope_out_body_hits(
     body: str,
     *,
-    carved_ids: Sequence[int],
     carved_titles: Sequence[str],
-    renumber: Sequence[tuple[int, int]],
 ) -> list[BodySweepHit]:
-    """Scan plan-body prose for references the narrow did not rewrite.
+    """Scan plan-body prose for carved step titles.
 
-    Flags ``step N`` / ``steps N`` mentions of carved ids and of old ids that
-    shifted (``old→new``), plus case-insensitive word-boundary occurrences of
-    carved step titles (length ≥ 4, to skip trivial labels). Substring stems
-    ("Measure" vs "Measurement") do not match. Decision/frontmatter-only plans
-    with an empty body yield ``[]``.
+    Id references are owned by :func:`plan_tool.renumber_refs.scan_step_refs`,
+    which covers the plan body and surviving detail files. This scope-out-only
+    extension flags case-insensitive word-boundary occurrences of carved step
+    titles (length ≥ 4, to skip trivial labels). Substring stems ("Measure" vs
+    "Measurement") do not match. Decision/frontmatter-only plans with an empty
+    body yield ``[]``.
     """
     if not body or not body.strip():
         return []
-    carved = set(carved_ids)
-    shifted_old = {old for old, _new in renumber}
     title_res = [
         (t.strip(), re.compile(rf"(?i)\b{re.escape(t.strip())}\b"))
         for t in carved_titles
@@ -499,27 +503,6 @@ def find_scope_out_body_hits(
     hits: list[BodySweepHit] = []
     seen: set[tuple[str, str, int]] = set()
     for line_no, line in enumerate(body.splitlines(), start=1):
-        for m in _STEP_REF_RE.finditer(line):
-            sid = int(m.group(1))
-            if sid in carved:
-                kind, detail = "carved-id", f"step {sid} (carved out)"
-            elif sid in shifted_old:
-                new = next(n for o, n in renumber if o == sid)
-                kind, detail = (
-                    "shifted-id",
-                    f"step {sid} (now step {new} after renumber)",
-                )
-            else:
-                continue
-            key = (kind, detail, line_no)
-            if key in seen:
-                continue
-            seen.add(key)
-            hits.append(
-                BodySweepHit(
-                    kind=kind, detail=detail, line_no=line_no, line=line.strip(),
-                )
-            )
         for title, title_re in title_res:
             if not title_re.search(line):
                 continue
@@ -534,6 +517,82 @@ def find_scope_out_body_hits(
                 )
             )
     return hits
+
+
+def _body_sweep_hit_from_ref(hit: RefSweepHit) -> BodySweepHit:
+    """Convert a shared scanner hit into scope-out's body-sweep shape."""
+    return BodySweepHit(
+        kind=hit.kind,
+        detail=hit.description,
+        line_no=hit.line_no,
+        line=hit.line,
+        path=hit.path,
+    )
+
+
+def _narrow_surviving_detail_paths(
+    preview: NarrowPreview,
+    repo_root: Path,
+    *,
+    before_apply: bool,
+) -> list[Path]:
+    """Resolve the detail files that survive a narrow.
+
+    Before the apply, downstream files still sit at their rename sources;
+    afterward the destination pointers in ``preview.new_steps`` are live.
+    """
+    # Resolved keys: a narrowed pointer is spelled through any directory symlink.
+    rename_sources = {dst.resolve(): src for src, dst in preview.detail_renames}
+    paths: list[Path] = []
+    for step in preview.new_steps:
+        if not step.detail:
+            continue
+        path = repo_root / step.detail
+        if before_apply:
+            path = rename_sources.get(path.resolve(), path)
+        paths.append(path)
+    return list(dict.fromkeys(paths))
+
+
+def _narrow_ref_scan_hits(
+    plan_path: Path,
+    preview: NarrowPreview,
+    repo_root: Path,
+    *,
+    before_apply: bool,
+) -> list[RefSweepHit]:
+    """Scan the plan body and every surviving detail after a narrow."""
+    return scan_step_refs(
+        [
+            plan_path,
+            *_narrow_surviving_detail_paths(
+                preview, repo_root, before_apply=before_apply
+            ),
+        ],
+        old_to_new=moved_or_carved(preview.renumber, carved_ids=preview.carved_ids),
+    )
+
+
+def _scope_out_body_sweep_hits(
+    ref_hits: Sequence[RefSweepHit],
+    plan_path: Path,
+    *,
+    carved_titles: Sequence[str],
+) -> list[BodySweepHit]:
+    """Combine shared id hits with scope-out's carved-title extension.
+
+    Both report line numbers counted from the top of the plan file.
+    """
+    text = plan_path.read_text(encoding="utf-8")
+    body = _split_frontmatter(text).body
+    offset = len(text.splitlines()) - len(body.splitlines())
+    return [
+        *(_body_sweep_hit_from_ref(hit) for hit in ref_hits),
+        *(
+            replace(hit, path=plan_path, line_no=hit.line_no + offset)
+            for hit in find_scope_out_body_hits(body, carved_titles=carved_titles)
+        ),
+    ]
 
 
 @dataclass(frozen=True)
@@ -1085,6 +1144,14 @@ def apply_narrow(
             src.rename(dst)
             journal.append(("rename", src, dst))
             migrated.append(dst)
+            src_id_match = _DETAIL_ID_PREFIX_RE.match(src.name)
+            dst_id_match = _DETAIL_ID_PREFIX_RE.match(dst.name)
+            if src_id_match is not None and dst_id_match is not None:
+                old_id = int(src_id_match.group(1))
+                new_id = int(dst_id_match.group(1))
+                if old_id != new_id:
+                    # Rollback restores paths only; a structural re-run reconciles the heading.
+                    rewrite_detail_h1(dst, new_id=new_id)
 
         for path in archive_after:
             dest = _archive_file_strict(path)
@@ -1128,6 +1195,9 @@ def apply_narrow(
             ) from exc
         raise
 
+    ref_scan_hits = _narrow_ref_scan_hits(
+        plan_path, preview, repo_root, before_apply=False
+    )
     return NarrowResult(
         carved_ids=list(preview.carved_ids),
         renumber=list(preview.renumber),
@@ -1135,6 +1205,7 @@ def apply_narrow(
         new_plan_status=preview.new_plan_status,
         archived=archived,
         migrated=migrated,
+        ref_scan_hits=ref_scan_hits,
     )
 
 
@@ -1302,14 +1373,25 @@ def scope_out_step(
 
     carved_steps = [plan.step_by_id(c) for c in carved]
 
-    # Opt-in gate.
-    if not allow_scope_out:
+    def recommend() -> ScopeOutResult:
+        ref_hits = _narrow_ref_scan_hits(
+            plan_path, preview, repo_root, before_apply=True
+        )
         return ScopeOutResult(
             outcome="recommended",
             carved_id=carved[0],
             carved_ids=carved,
             preview=preview,
+            body_sweep_hits=_scope_out_body_sweep_hits(
+                ref_hits,
+                plan_path,
+                carved_titles=[s.title for s in carved_steps],
+            ),
         )
+
+    # Opt-in gate.
+    if not allow_scope_out:
+        return recommend()
 
     # Confirm gate. ``schema.Plan`` has no ``slug`` field, so derive it from
     # the filename (mirrors completeness_report / convergence_diagnosis).
@@ -1317,12 +1399,7 @@ def scope_out_step(
     if not _confirm_scope_out(
         prompt_fn, plan_slug=plan_slug, carved_ids=carved, yes=yes
     ):
-        return ScopeOutResult(
-            outcome="recommended",
-            carved_id=carved[0],
-            carved_ids=carved,
-            preview=preview,
-        )
+        return recommend()
 
     reject_unmatched_plan_fence(
         plan_path, error=NarrowError, action="scoping out a step"
@@ -1406,14 +1483,10 @@ def scope_out_step(
     )
     # Frontmatter narrow leaves the prose body untouched — surface leftover
     # carved/shifted references so silence isn't the operator's only signal.
-    body = _split_frontmatter(
-        plan_path.read_text(encoding="utf-8")
-    ).body
-    body_hits = find_scope_out_body_hits(
-        body,
-        carved_ids=carved,
+    body_hits = _scope_out_body_sweep_hits(
+        narrow.ref_scan_hits,
+        plan_path,
         carved_titles=[s.title for s in carved_steps],
-        renumber=narrow.renumber,
     )
     return ScopeOutResult(
         outcome="applied",

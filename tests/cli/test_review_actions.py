@@ -2183,6 +2183,7 @@ def _merge_bridge_result(
             folded_ids=list(folded_ids),
             merged_id=merged_id,
             merged_title=merged_title,
+            ref_scan_hits=[],
         )
     return SimpleNamespace(
         outcome=outcome,
@@ -2297,6 +2298,25 @@ class TestMergeRemedyDispatch:
         assert state.halt_requested is True
         assert state.halt_apply_landed is True
         assert rec.id in state.applied_structural_finding_ids
+
+    def test_applied_merge_prints_stale_step_references(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        from plan_tool.renumber_refs import RefSweepHit
+
+        result = _merge_bridge_result("applied")
+        result.merge_result.ref_scan_hits = [
+            RefSweepHit("shifted-id", 5, 4, tmp_path / "demo.md", 9, "see step 5")
+        ]
+        _stub_merge_bridge(monkeypatch, result)
+        action = self._build(tmp_path, allow_structural_remedy=True)
+
+        action(_merge_rec())
+
+        assert "demo.md:L9" in capsys.readouterr().err
 
     def test_merge_applied_r_then_a_is_noop_not_stale_misfire(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

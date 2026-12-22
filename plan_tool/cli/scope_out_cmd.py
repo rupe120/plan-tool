@@ -88,6 +88,19 @@ def cmd_scope_out(args: argparse.Namespace) -> int:
     return 0
 
 
+def _render_body_sweep_hits(hits) -> None:
+    if not hits:
+        return
+    warn(
+        f"plan body or detail files still reference carved or renumbered work "
+        f"({len(hits)} hit(s)) — sweep the prose (identifiers, then vocabulary); "
+        f"auto-rewrite is out of scope:"
+    )
+    for hit in hits:
+        where = hit.path.name if hit.path else "plan body"
+        warn(f"  {where}:L{hit.line_no} [{hit.kind}] {hit.detail}: {hit.line}")
+
+
 def render_scope_out_result(
     result: ScopeOutResult,
     *,
@@ -119,19 +132,13 @@ def render_scope_out_result(
             result.inherited_guardrails, result.unfilled_guardrails
         ):
             info(f"  {line}")
-        if result.body_sweep_hits:
-            warn(
-                f"plan body still references carved or renumbered work "
-                f"({len(result.body_sweep_hits)} hit(s)) — sweep the prose "
-                f"(identifiers, then vocabulary); auto-rewrite is out of scope:"
-            )
-            for hit in result.body_sweep_hits:
-                warn(f"  L{hit.line_no} [{hit.kind}] {hit.detail}: {hit.line}")
+        _render_body_sweep_hits(result.body_sweep_hits)
     elif result.outcome == "recommended":
         info(
             f"{label} of {plan_slug} is safe to carve, but "
             f"nothing was written (recommend-only). {recommend_hint}"
         )
+        _render_body_sweep_hits(result.body_sweep_hits)
     elif result.outcome == "unsafe":
         warn(
             f"refusing to carve {label} out of {plan_slug} — "

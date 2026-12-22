@@ -129,6 +129,13 @@ from plan_tool.launcher import (
     revert_apply_if_parse_broken,
 )
 from plan_tool.response_contract import FINDINGS_RESPONSE_CONTRACT
+from plan_tool.renumber_refs import (
+    RefSweepHit,
+    moved_or_carved,
+    rewrite_detail_h1,
+    scan_step_refs,
+    warn_ref_hits,
+)
 from plan_tool import lessons
 from plan_tool.lessons import (
     AppendLessonsResult,
@@ -5987,6 +5994,12 @@ def _migrate_downstream_details_after_split(
             if new_path.exists():
                 _archive_existing_detail(new_path)
             old_path.rename(new_path)
+            old_id_match = _DETAIL_ID_PREFIX_RE.match(Path(previous_detail).name)
+            if old_id_match is not None:
+                old_id = int(old_id_match.group(1))
+                if old_id != step.id:
+                    # Rollback restores paths only; a structural re-run reconciles the heading.
+                    rewrite_detail_h1(new_path, new_id=step.id)
         step.detail = new_pointer
     return journal
 
@@ -6152,6 +6165,31 @@ def _confirm_split(
     return raw in {"y", "yes"}
 
 
+def _scan_surviving_step_refs(
+    plan_path: Path,
+    steps: Sequence[Step],
+    *,
+    repo_root: Path,
+    old_to_new: dict[int, int | None],
+    replaced_ids: Iterable[int],
+) -> list[RefSweepHit]:
+    """Scan the plan file and each surviving step's detail file.
+
+    ``replaced_ids`` are the steps the operation replaces: in a preview their
+    bodies are about to be archived, and afterwards their bodies are newly
+    authored with the new numbers. A file another step also names is scanned.
+    """
+    skipped = set(replaced_ids)
+    detail_paths = list(
+        dict.fromkeys(
+            repo_root / step.detail
+            for step in steps
+            if step.detail and step.id not in skipped
+        )
+    )
+    return scan_step_refs([plan_path, *detail_paths], old_to_new=old_to_new)
+
+
 @dataclass(frozen=True)
 class SplitResult:
     """Outcome of an on-demand :func:`split_step` run.
@@ -6165,6 +6203,7 @@ class SplitResult:
     ``new_plan`` the post-split ``(id, title, depends_on)`` rows — both
     populated for a preview (``dry_run=True``) so a caller can show what the
     split *would* do without any disk mutation; left empty on a real run.
+    ``ref_scan_hits`` carries the read-only stale-reference report for both.
     """
 
     target_id: int
@@ -6178,6 +6217,8 @@ class SplitResult:
     stopped_before_publication: bool = False
     # Preview only: the detail bodies a real run would move to ``archive/``.
     archived_bodies: list[Path] = field(default_factory=list)
+    # Surviving prose references to moved or carved step ids.
+    ref_scan_hits: list[RefSweepHit] = field(default_factory=list)
 
 
 def split_step(
@@ -6302,6 +6343,7 @@ def split_step(
     # ``pos+1 .. pos+1+shift`` after the renumber.
     shift = len(replacements) - 1
     new_ids = list(range(pos + 1, pos + 1 + len(replacements)))
+    renumber = _split_renumber_map(plan.steps, target_id, len(replacements))
     _refuse_renames_onto_named_files(
         new_steps, repo_root, downstream_above=target_id + shift, verb="split",
         high_first=True,
@@ -6310,6 +6352,13 @@ def split_step(
     if dry_run:
         # Preview only: the old→new id map and the post-split rows. No write,
         # no rename, no authoring.
+        ref_scan_hits = _scan_surviving_step_refs(
+            plan_path,
+            plan.steps,
+            repo_root=repo_root,
+            old_to_new=moved_or_carved(renumber),
+            replaced_ids=[target_id],
+        )
         return SplitResult(
             target_id=target_id,
             original_title=target.title,
@@ -6317,12 +6366,13 @@ def split_step(
             new_titles=titles,
             detail_results=[],
             dry_run=True,
-            renumber=_split_renumber_map(plan.steps, target_id, len(replacements)),
+            renumber=renumber,
             new_plan=[(s.id, s.title, list(s.depends_on)) for s in new_steps],
             archived_bodies=_preview_archived_bodies(
                 plan_path, plan, new_steps, target, repo_root,
                 downstream_above=target_id + shift,
             ),
+            ref_scan_hits=ref_scan_hits,
         )
 
     if author_details and batch_stop is not None and batch_stop.observe():
@@ -6358,35 +6408,57 @@ def split_step(
         pass
 
     detail_results: list[DetailResult] = []
-    if author_details:
-        if batch_stop is not None:
-            batch_stop.published_split = True
-            batch_stop.pending.update(dict.fromkeys(new_ids, False))
-        for hid in new_ids:
-            if batch_stop is not None and batch_stop.observe():
-                break
-            detail_results.extend(
-                generate_detail(
-                    plan_path,
-                    repo_root=repo_root,
-                    step_id=hid,
-                    force=False,
-                    invoker=invoker,
-                    reporter=reporter,
-                    resume=False,
-                    prompt_fn=prompt_fn,
-                    run_logger=run_logger,
-                    budget=budget,
-                    allow_split=False,
-                    **({"batch_stop": batch_stop} if batch_stop is not None else {}),
+    try:
+        if author_details:
+            if batch_stop is not None:
+                batch_stop.published_split = True
+                batch_stop.pending.update(dict.fromkeys(new_ids, False))
+            for hid in new_ids:
+                if batch_stop is not None and batch_stop.observe():
+                    break
+                detail_results.extend(
+                    generate_detail(
+                        plan_path,
+                        repo_root=repo_root,
+                        step_id=hid,
+                        force=False,
+                        invoker=invoker,
+                        reporter=reporter,
+                        resume=False,
+                        prompt_fn=prompt_fn,
+                        run_logger=run_logger,
+                        budget=budget,
+                        allow_split=False,
+                        **({"batch_stop": batch_stop} if batch_stop is not None else {}),
+                    )
                 )
+    except BaseException:
+        # The renumber is published and a re-run cannot rebuild its id map.
+        warn_ref_hits(
+            _scan_surviving_step_refs(
+                plan_path,
+                new_steps,
+                repo_root=repo_root,
+                old_to_new=moved_or_carved(renumber),
+                replaced_ids=new_ids,
             )
+        )
+        raise
+    saved = parse_plan(plan_path)
+    ref_scan_hits = _scan_surviving_step_refs(
+        plan_path,
+        saved.steps,
+        repo_root=repo_root,
+        old_to_new=moved_or_carved(renumber),
+        replaced_ids=new_ids,
+    )
     return SplitResult(
         target_id=target_id,
         original_title=target.title,
         new_ids=new_ids,
         new_titles=titles,
         detail_results=detail_results,
+        ref_scan_hits=ref_scan_hits,
     )
 
 
@@ -6400,8 +6472,8 @@ def _split_renumber_map(
     on a *canonical* plan (id == position): steps before the target keep
     their id; the target folds into the terminal replacement id
     (``target_id + n_replacements - 1``); steps after shift by
-    ``n_replacements - 1``. Preview-only — the real renumber is done by
-    ``_apply_step_split``.
+    ``n_replacements - 1``. The structural renumber itself is done by
+    ``_apply_step_split``; this map also feeds the read-only reference scan.
     """
     shift = n_replacements - 1
     out: list[tuple[int, int]] = []
@@ -6547,6 +6619,12 @@ def _migrate_downstream_details_after_merge(
             )
         if will_rename:
             old_path.rename(new_path)
+            old_id_match = _DETAIL_ID_PREFIX_RE.match(Path(previous_detail).name)
+            if old_id_match is not None:
+                old_id = int(old_id_match.group(1))
+                if old_id != step.id:
+                    # Rollback restores paths only; a structural re-run reconciles the heading.
+                    rewrite_detail_h1(new_path, new_id=step.id)
         step.detail = new_pointer
     return journal
 
@@ -6591,6 +6669,7 @@ class MergeResult:
     (post-merge ``(id, title, depends_on)`` rows) are populated **only** on a
     preview (``dry_run=True``) so a caller can show what the merge *would* do
     without any disk mutation; both are empty on a real run.
+    ``ref_scan_hits`` carries the read-only stale-reference report for both.
     """
 
     merged_id: int
@@ -6604,6 +6683,8 @@ class MergeResult:
     stopped_before_publication: bool = False
     # Preview only: the existing folded-member bodies a real run would archive.
     archived_bodies: list[Path] = field(default_factory=list)
+    # Surviving prose references to moved or carved step ids.
+    ref_scan_hits: list[RefSweepHit] = field(default_factory=list)
 
 
 # Dominant-type / -complexity precedence for the folded set (higher wins).
@@ -6804,6 +6885,19 @@ def merge_steps(
     folded_ids = sorted(members)
     folded_titles = [s.title for s in member_steps]
 
+    def _old_to_new(old_id: int) -> int:
+        if old_id < lo:
+            return old_id
+        if old_id in members:
+            return merged_new_id
+        return old_id - eliminated
+
+    renumber = [(s.id, _old_to_new(s.id)) for s in plan.steps]
+    ref_scan_old_to_new = moved_or_carved(
+        ((old, new) for old, new in renumber if old not in members),
+        carved_ids=members,
+    )
+
     # Refuse before any preview or write: another step naming the survivor's
     # canonical path would read the merged body (or adopt it under ``--no-detail``).
     survivor_step = next(step for step in new_steps if step.id == merged_new_id)
@@ -6831,14 +6925,13 @@ def merge_steps(
     if dry_run:
         # Preview only: restate ``_apply_step_merge``'s renumber arithmetic on
         # a canonical plan. No write, no rename, no authoring.
-        def _old_to_new(old_id: int) -> int:
-            if old_id < lo:
-                return old_id
-            if old_id in members:
-                return merged_new_id
-            return old_id - eliminated
-
-        renumber = [(s.id, _old_to_new(s.id)) for s in plan.steps]
+        ref_scan_hits = _scan_surviving_step_refs(
+            plan_path,
+            plan.steps,
+            repo_root=repo_root,
+            old_to_new=ref_scan_old_to_new,
+            replaced_ids=members,
+        )
         return MergeResult(
             merged_id=merged_new_id,
             merged_title=merged_title,
@@ -6853,6 +6946,7 @@ def merge_steps(
                 downstream_above=merged_new_id,
                 member_bodies=[repo_root / s.detail for s in member_steps if s.detail],
             ),
+            ref_scan_hits=ref_scan_hits,
         )
 
     # Real run. No confirmation here — step 3's ``cmd_merge`` owns the TTY
@@ -6929,25 +7023,38 @@ def merge_steps(
     #    prevents re-splitting the just-merged step; ``prior_body`` carries the
     #    full member bodies untruncated via ``${prior_body_block}``.
     detail_results: list[DetailResult] = []
-    if author_details:
-        if batch_stop is not None:
-            batch_stop.pending[merged_new_id] = False
-        detail_results = generate_detail(
-            plan_path,
-            repo_root=repo_root,
-            step_id=merged_new_id,
-            force=True,
-            invoker=invoker,
-            reporter=reporter,
-            resume=False,
-            prompt_fn=prompt_fn,
-            run_logger=run_logger,
-            budget=budget,
-            allow_split=False,
-            extract_lessons=False,
-            prior_body=prior_body,
-            **({"batch_stop": batch_stop, "finish_first_body": True} if batch_stop is not None else {}),
+    try:
+        if author_details:
+            if batch_stop is not None:
+                batch_stop.pending[merged_new_id] = False
+            detail_results = generate_detail(
+                plan_path,
+                repo_root=repo_root,
+                step_id=merged_new_id,
+                force=True,
+                invoker=invoker,
+                reporter=reporter,
+                resume=False,
+                prompt_fn=prompt_fn,
+                run_logger=run_logger,
+                budget=budget,
+                allow_split=False,
+                extract_lessons=False,
+                prior_body=prior_body,
+                **({"batch_stop": batch_stop, "finish_first_body": True} if batch_stop is not None else {}),
+            )
+    except BaseException:
+        # The renumber is published and a re-run cannot rebuild its id map.
+        warn_ref_hits(
+            _scan_surviving_step_refs(
+                plan_path,
+                new_steps,
+                repo_root=repo_root,
+                old_to_new=ref_scan_old_to_new,
+                replaced_ids=[merged_new_id],
+            )
         )
+        raise
 
     # A downstream detail may now occupy an original member's path.
     saved = parse_plan(plan_path)
@@ -6958,12 +7065,20 @@ def merge_steps(
             _archive_existing_detail(path)
 
     merged_title_final = merged_after.title if merged_after is not None else merged_title
+    ref_scan_hits = _scan_surviving_step_refs(
+        plan_path,
+        saved.steps,
+        repo_root=repo_root,
+        old_to_new=ref_scan_old_to_new,
+        replaced_ids=[merged_new_id],
+    )
     return MergeResult(
         merged_id=merged_new_id,
         merged_title=merged_title_final,
         folded_ids=folded_ids,
         folded_titles=folded_titles,
         detail_results=detail_results,
+        ref_scan_hits=ref_scan_hits,
     )
 
 

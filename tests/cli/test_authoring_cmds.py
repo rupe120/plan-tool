@@ -2272,6 +2272,123 @@ class TestSplitCmd:
         # Driven through main(): pins that cmd_split's dry-run branch prints it.
         assert "detail bodies archived: none" in combined
 
+    def test_cmd_split_renders_ref_scan_hits_to_stderr(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+        from plan_tool.detail import SplitResult
+        from plan_tool.renumber_refs import RefSweepHit
+
+        def fake_split_step(plan_path, *, target_id, new_titles, repo_root, **kw):
+            return SplitResult(
+                target_id=target_id,
+                original_title="Only step",
+                new_ids=[1, 2],
+                new_titles=list(new_titles),
+                detail_results=[],
+                ref_scan_hits=[
+                    RefSweepHit(
+                        kind="shifted-id",
+                        old_id=4,
+                        new_id=5,
+                        path=repo_root / "plan-details/demo/04-next.md",
+                        line_no=7,
+                        line="See step 4 for the moved work.",
+                    )
+                ],
+            )
+
+        monkeypatch.setattr(authoring, "split_step", fake_split_step)
+
+        rc = main(
+            registered_plan.argv(
+                "split", "demo", "--step", "1", "--no-detail",
+                "--into", "A", "--into", "B",
+            )
+        )
+
+        assert rc == 0
+        err = capsys.readouterr().err
+        assert (
+            "04-next.md:L7 [shifted-id] step 4 (now step 5 after renumber): "
+            "See step 4 for the moved work." in err
+        )
+
+    def test_cmd_split_no_ref_scan_output_when_hits_empty(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+        from plan_tool.detail import SplitResult
+
+        def fake_split_step(plan_path, *, target_id, new_titles, repo_root, **kw):
+            return SplitResult(
+                target_id=target_id,
+                original_title="Only step",
+                new_ids=[1, 2],
+                new_titles=list(new_titles),
+                detail_results=[],
+            )
+
+        monkeypatch.setattr(authoring, "split_step", fake_split_step)
+
+        rc = main(
+            registered_plan.argv(
+                "split", "demo", "--step", "1", "--no-detail",
+                "--into", "A", "--into", "B",
+            )
+        )
+
+        assert rc == 0
+        assert "-id]" not in capsys.readouterr().err  # no [shifted-id] or [carved-id] line
+
+    def test_cmd_split_dry_run_renders_ref_scan_hits(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+        from plan_tool.detail import SplitResult
+        from plan_tool.renumber_refs import RefSweepHit
+
+        def fake_split_step(plan_path, *, target_id, new_titles, repo_root, **kw):
+            assert kw.get("dry_run") is True
+            return SplitResult(
+                target_id=target_id,
+                original_title="Only step",
+                new_ids=[1, 2],
+                new_titles=list(new_titles),
+                detail_results=[],
+                dry_run=True,
+                renumber=[(2, 3)],
+                new_plan=[(1, "A", []), (2, "B", [])],
+                ref_scan_hits=[
+                    RefSweepHit(
+                        kind="carved-id",
+                        old_id=2,
+                        new_id=None,
+                        path=repo_root / "plan-details/demo/02-next.md",
+                        line_no=3,
+                        line="Old step 2 reference.",
+                    )
+                ],
+            )
+
+        monkeypatch.setattr(authoring, "split_step", fake_split_step)
+
+        rc = main(
+            registered_plan.argv(
+                "split", "demo", "--step", "1", "--dry-run", "--no-detail",
+                "--into", "A", "--into", "B",
+            )
+        )
+
+        assert rc == 0
+        assert (
+            "L3 [carved-id] step 2 (carved out): Old step 2 reference."
+            in capsys.readouterr().err
+        )
+
     def test_detail_error_returns_2(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
@@ -2729,6 +2846,93 @@ class TestMergeCmd:
         # Driven through main(): pins that cmd_merge's dry-run branch prints it.
         assert "detail bodies archived:" in combined
         assert "03-a.md" in combined
+
+    def test_cmd_merge_renders_ref_scan_hits_to_stderr(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+        from plan_tool.detail import MergeResult
+        from plan_tool.renumber_refs import RefSweepHit
+
+        def fake_merge_steps(plan_path, *, merge_ids, title, repo_root, **kw):
+            return MergeResult(
+                merged_id=3,
+                merged_title="Merged",
+                folded_ids=list(merge_ids),
+                folded_titles=["A", "B"],
+                detail_results=[],
+                ref_scan_hits=[
+                    RefSweepHit(
+                        kind="carved-id",
+                        old_id=3,
+                        new_id=None,
+                        path=repo_root / "plan-details/demo/03-a.md",
+                        line_no=9,
+                        line="See step 3 for the folded work.",
+                    )
+                ],
+            )
+
+        monkeypatch.setattr(authoring, "merge_steps", fake_merge_steps)
+
+        rc = main(
+            registered_plan.argv(
+                "merge", "demo", "--steps", "3", "--steps", "4", "--no-detail"
+            )
+        )
+
+        assert rc == 0
+        assert (
+            "L9 [carved-id] step 3 (carved out): "
+            "See step 3 for the folded work." in capsys.readouterr().err
+        )
+
+    def test_cmd_merge_dry_run_renders_ref_scan_hits(
+        self, registered_plan, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+        from plan_tool.detail import MergeResult
+        from plan_tool.renumber_refs import RefSweepHit
+
+        def fake_merge_steps(plan_path, *, merge_ids, title, repo_root, **kw):
+            assert kw.get("dry_run") is True
+            return MergeResult(
+                merged_id=3,
+                merged_title="Merged",
+                folded_ids=list(merge_ids),
+                folded_titles=["A", "B"],
+                detail_results=[],
+                dry_run=True,
+                renumber=[(3, 3), (4, 3)],
+                new_plan=[(3, "Merged", [])],
+                ref_scan_hits=[
+                    RefSweepHit(
+                        kind="shifted-id",
+                        old_id=4,
+                        new_id=3,
+                        path=repo_root / "plan-details/demo/04-a.md",
+                        line_no=5,
+                        line="See step 4 for the moved work.",
+                    )
+                ],
+            )
+
+        monkeypatch.setattr(authoring, "merge_steps", fake_merge_steps)
+
+        rc = main(
+            registered_plan.argv(
+                "merge", "demo", "--steps", "3", "--steps", "4", "--dry-run",
+                "--no-detail",
+            )
+        )
+
+        assert rc == 0
+        assert (
+            "04-a.md:L5 [shifted-id] step 4 (now step 3 after renumber): "
+            "See step 4 for the moved work." in capsys.readouterr().err
+        )
 
     def test_detail_error_returns_2(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch,

@@ -410,9 +410,7 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
   **#540** (`decision-needed` — the completeness audit honoring the plan's
   `risk_profile`; resolve its conflict with the `risk-profile-3` seed's
   audit fence first). **#488** is P1 and `ready` but routed by
-  `backlog-arc-roadmap.md`. **#71** is parked. **#180** is also `plan`, `ready`
-  (`split` / `merge` / `scope-out` repair detail H1s and report surviving step
-  references). **#190** is `direct`, `ready` (P3: `reconcile-plan` refuses
+  `backlog-arc-roadmap.md`. **#71** is parked. **#190** is `direct`, `ready` (P3: `reconcile-plan` refuses
   steps an execution already implemented, so the pre-execution direction is
   mechanical rather than prose).
 - **T3 — deterministic verifiability & grounding (P2), larger:** **#66**
@@ -5446,92 +5444,18 @@ working straight down the tiers.
   initial read wrongly called it a mechanical sink wrap; the ordering
   constraint is what makes it a decision.
 
-**#180 — Structural renumbering: fix detail-file H1s and report surviving step references after split/merge/scope-out**
+**#180 — Rewrite prose step references after a renumber**
 
-- **Labels:** Route `plan` · Readiness `ready` · Tier `experienced` · Principle `converge-on-correct-plan`
-- **What:** `plan-tool split` (and the same renumber path used by `merge` and
-  `scope-out`) renames detail files and repairs `depends_on`, but leaves every
-  human-readable step reference stale. After a split it does not update: the
-  `# Step N — …` H1 **inside** each renamed detail file; prose cross-references
-  in sibling detail files and the plan body (`step 7 owns …`, `steps 3–7
-  shipped …`, `owned by step 9`); execution-order strings such as
-  `1 → 2 → 3 → 5 → 6 → 7 → 4`; and Deferred/Input bullets that assign ownership
-  by step number. This entry ships the first slice only: rewrite the
-  detail-file H1 and report surviving step references (see the scope contract).
-- **Evidence:** two consecutive splits of `jira-grade-01-detail-instrument`
-  (2026-07-28/29) each required a hand sweep afterwards — roughly 90
-  references across eleven detail files plus the plan body, and both times a
-  renamed file kept an H1 naming its old number (`10-run-one-off-…md` titled
-  `# Step 8`). A `scope-out` carve on the same plan (2026-07-29) confirmed the
-  gap covers all three verbs: the docs step's file was renamed `11-…` → `10-…`
-  while its H1 still read `# Step 11`. The plan's own completeness audit then
-  filed the leftovers as findings (`step7-split-attribution`, and a recurring
-  `validator-before-producer` whose latest form was a stale execution-order
-  string), so the tool's incomplete rename becomes audit churn the operator
-  pays for twice.
-- **A carve is worse than a renumber, and needs its own handling.** After a
-  split, a stale reference is off by one — wrong but visibly odd. After a
-  `scope-out`, the referent is *gone* and its id is inherited by a different
-  step, so every surviving "step 10 owns X" points at a real but **wrong**
-  step. That misleads silently. For carved ids, the rewrite cannot renumber;
-  it must flag each surviving reference to the removed step ("referred to the
-  carved step; now in <seed>") and let the operator resolve the sentence —
-  reporting, not guessing.
-- **Why it matters:** the renumber is *already* the tool's job — it repairs
-  `depends_on` precisely because dangling ids are a correctness problem. Prose
-  references are the same class of dangling pointer, just unenforced: nothing
-  validates them, so they rot silently and mislead the implementer that a later
-  step reads. It also undercuts the structural remedies the tool recommends: an
-  operator told to `split` pays an invisible hand-fix tax, which is a reason not
-  to take the advice.
-- **First slice (this entry):** the renumber already computes an old→new id
-  map. (a) Rewrite the `# Step N — …` H1 of each detail file it renames; the
-  mapping is unambiguous. (b) After a renumber or carve, scan the surviving
-  detail files and plan body for `[Ss]tep N` / `[Ss]teps A–B` references to
-  moved or carved ids and print them ("7 references to carved step 10 survive
-  — review these"), rewriting nothing. The report needs no ambiguity policy
-  and turns the manual sweep into a checklist.
-- **Deferred until the report shows it is still needed:** a prose rewriter for
-  `[Ss]tep N` references and its ambiguity policy (a reference may mean either
-  half of a split step). Revisit once the report shows how often operators
-  still hand-rewrite the listed references.
-- **Scope contract:**
-  - **Outcome:** after a `split`/`merge`/`scope-out`, no renamed detail file's
-    H1 names a stale step number, and every surviving `[Ss]tep N` prose
-    reference to a moved or carved id is listed in the command's output.
-  - **In scope:** the shared renumber path (`plan_tool/scope_out.py`'s
-    `apply_narrow` / the split executor's migrate-and-renumber), the detail-file
-    H1 rewrite, and a read-only report scanning detail files and the plan body.
-  - **Out of scope / Non-goals:** deliberately not rewriting prose references
-    (`[Ss]tep N`, execution-order strings, Deferred/Input ownership bullets) in
-    this slice, because the ambiguity policy is undecided and the report may
-    show rewriting is unnecessary; rewriting prose that names a step by
-    *title* rather than number; touching archived plans; renaming test
-    functions or code symbols that embed a step number; any change to
-    `depends_on` repair, which already works.
-  - **Allowed behavior changes:** the H1 of each renamed detail file changes,
-    and the command's summary gains a list of surviving references; no sibling
-    file or plan-body prose is edited.
-  - **Allowed reorganization:** extracting the reference scan into a small
-    helper shared by the three verbs.
-  - **Verification:** a test that splits a fixture plan whose detail files carry
-    H1s and cross-references, asserting every H1 matches its step id and every
-    surviving reference to a moved id is reported while the files' prose is
-    byte-unchanged; plus a carve case asserting references to the carved id
-    are reported.
-  - **Stop / defer:** if a reference cannot be classified without a Claude
-    call, stop — this entry is deterministic text scanning, not a judgment
-    surface.
-- **Dependencies:** none.
-- **Effort:** small-to-medium — the map exists; the work is the H1 rewrite and
-  the scan.
-- **Approach:** `plan-tool` — touches three verbs' shared renumber path and
-  changes what a mutation writes, so it goes through a plan. Narrowed
-  2026-11-14 to the H1 rewrite plus the read-only report.
-- **Quality:** `audit-coverage` — stale cross-references are a recurring source
-  of completeness findings that the tool itself creates.
-- **Origin:** 2026-07-29, after two splits of `jira-grade-01-detail-instrument`
-  each needed a manual reference sweep and the audit filed the leftovers.
+- **Labels:** Route `plan` · Readiness `evidence-gated` · Tier `experienced` · Principle `converge-on-correct-plan`
+- **What:** `split`, `merge` and `scope-out` report surviving `step N` references
+  to moved or carved steps and leave the prose unchanged. This entry is the
+  rewriter for those references, with its ambiguity policy: a reference to a
+  split step may mean either half, and a carved step's id passes to a different
+  step.
+- **Evidence needed:** operators still rewriting the listed references by hand
+  often enough to justify the policy.
+- **Out of scope:** references by step title, archived plans, and code symbols
+  that embed a step number.
 
 **#183 — `scope-out`'s blocked-path advice should name the small fix, not jump to re-decomposition**
 
@@ -5677,8 +5601,7 @@ working straight down the tiers.
     listing retained step titles, list the titles and stop — summarizing is a
     judgment surface this entry deliberately avoids.
 - **Dependencies:** none; composes with #185 (the fence section rides the
-  append) and #180 (the fence names the parent, which the reference report can
-  point at).
+  append).
 - **Effort:** small — template rendering from data in hand.
 - **Approach:** direct — deterministic renderer change with tests.
 - **Quality:** `anti-creep` — the carve exists to enforce a boundary its own
