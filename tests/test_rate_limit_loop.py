@@ -540,6 +540,17 @@ def test_transient_guard_stop_refuses_retry():
     assert any("partial edits left in tree" in m for m in _messages(rec))
 
 
+def test_guard_stop_names_the_provider_failure_before_its_own_advice():
+    # Catches a rate limit shown only as "uncommitted edits", which reads as a
+    # failed step.
+    _result, rec = drive(
+        [rate_limit(hint="codex rate limit reached")],
+        retry_guard=_GuardSpy(_stop(hint="partial edits left in tree")),
+    )
+    assert _messages(rec) == ["codex rate limit reached", "partial edits left in tree"]
+    assert rec.wait_targets == []
+
+
 def test_on_nonsuccess_reports_terminal_when_guard_stops_retry():
     calls: list[tuple[bool, bool]] = []
     result, _rec = drive(

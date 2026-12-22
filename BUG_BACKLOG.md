@@ -864,27 +864,6 @@ Durable re-open conditions for retired items are recorded in
   Sequenced after the entry above, which shares its files and its comparison method.
 - **Origin:** 2026-12-17, same run.
 
-### `run` halts the sweep when the Codex backend gets a provider `429 Too Many Requests`, instead of using rate-limit recovery, and leaves the aborted turn's edits uncommitted
-
-- **Files:** `plan_tool/claude_errors.py` (the classification that returns `RATE_LIMIT`), the streaming path that hands a
-  backend's output to it (`plan_tool/backend_runner.py` and the launcher's `run` caller), `plan_tool/rate_limit_loop.py`,
-  and focused tests with a stub Codex stream.
-- **Symptom:** observed 2026-12-21 on `plan-tool --backend codex --model us.amazon.ergo-1.0 run <slug> --all --commit -y`
-  against Amazon Bedrock. Step 1's Codex turn ended with a `turn.failed` event reading "exceeded retry limit, last
-  status: 429 Too Many Requests". The run log records `backend_termination` with reason `backend_nonzero`, not a
-  rate-limit reason. After 172 s the command printed "step 1 exited with code 1; sweep halted, plan not advanced" and
-  "aborted turn left uncommitted edits", with no wait, switch or ask prompt. The classifier matches "too many
-  requests" against stdout and stderr combined, so either the text of a streamed Codex `turn.failed` does not reach it,
-  or recovery is off under `-y`. The cause is not established. A different Codex run on 2026-12-18 did take the wait
-  path and waited 3600 s, after which its one-hour Bedrock credential had expired.
-- **Fix:** read what text reaches the classifier for a streamed Codex run, by feeding a stub stream that ends in that
-  `turn.failed` event, and make a Codex `429` classify as `RATE_LIMIT` so the existing recovery applies. Leave the
-  aborted turn's edits as plan-tool advises, but state in the halt message that the failure was a provider refusal and
-  not a step failure. Add no new retry layer.
-- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
-  Evidence gate: the stub-stream reproduction, which shows where the text is lost or whether recovery is disabled.
-- **Origin:** 2026-12-21, a model benchmark running `run` with Codex on Bedrock.
-
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
