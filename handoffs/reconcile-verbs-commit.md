@@ -109,7 +109,7 @@ The concurrent-writes entry says it must land before `--commit` widens to more v
 | # | Severity | Location | Disposition |
 | --- | --- | --- | --- |
 | P2-1 | important | `plan_tool/cli/review_cmd.py:1054` | pending |
-| P2-2 | important | `plan_tool/cli/reconcile.py:1534` | pending (owner decision) |
+| P2-2 | important | `plan_tool/cli/reconcile.py:1534` | pending: gap accepted (owner, 2026-12-22); correct the help text and backlog entry |
 | P2-3 | nit | `changelog.d/reconcile-verbs-commit-flag.md:3` | pending |
 | P2-4 | nit | `plan_tool/cli/review_cmd.py:1034` | pending |
 
@@ -127,7 +127,8 @@ With `--reground-rebaseline`, applying a re-ground finding in the walk writes a 
 It takes every path that became dirty since the start (under `--all`, the whole sweep), while the help says it commits files Claude changed. `BUG_BACKLOG.md:680` says this gap is to be fixed before `--commit` widens to more verbs.
 
 - **Scenario:** during a long `reconcile-code demo --all --commit`, an unrelated edit is saved to a clean file. It lands in the `reconcile edits and saved report` commit.
-- **Suggested fix:** either record a decision to accept it for this verb and correct the help text, or land the record of backend writes first.
+- **Owner decision (2026-12-22):** accept the gap for `reconcile-code`. Do not build a record of backend writes in this PR.
+- **To do:** make the `--commit` help text say it commits every file that became changed during the run, not only Claude's; add `reconcile-code` to the `BUG_BACKLOG.md` concurrent-writes entry and remove its stale #89 ordering sentence.
 
 #### P2-3. The release note omits a behavior change
 
