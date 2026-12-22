@@ -20,7 +20,7 @@ Review feedback for the session that built the change. Retire this file when the
 | Reviewer | `/code-review high`, forked report-only |
 | Head | `a068e4a6c` |
 | Checks | Reviewer: none, findings come from reading the code. Implementing session: each fix had a new test that failed first; full suite 16,864 passed, 65 skipped. No review pass over `213aa2af7` or `a068e4a6c` yet |
-| Disposition | Passes 1 and 2: every row recorded. Pass 3: four findings `pending` |
+| Disposition | Passes 1 and 2: every row recorded. Pass 3: four findings `pending`, all to be fixed (owner, 2026-12-22) |
 
 ### For the implementing session
 
@@ -166,7 +166,7 @@ Range: `213aa2af7` and `a068e4a6c`, plus `5605c4689`, which pass 2 read but noth
 
 | # | Severity | Location | Disposition |
 | --- | --- | --- | --- |
-| P3-1 | important (rare) | `plan_tool/cli/review_cmd.py:1069` | pending (owner decision on approach) |
+| P3-1 | important (rare) | `plan_tool/cli/review_cmd.py:1069` | pending: small patch chosen (owner, 2026-12-22) |
 | P3-2 | nit | `plan_tool/cli/reconcile.py:1884` | pending |
 | P3-3 | nit | `plan_tool/cli/reconcile.py:1792` | pending |
 | P3-4 | nit | `plan_tool/cli/run_cmd.py:2101` | pending |
@@ -180,6 +180,8 @@ The `reconcile-plan` footprint is built from the plan's pointers after the walk.
 - **Scenario:** a step's `detail:` points outside `plan-details/demo/`; a split or merge confirmed in the walk renumbers it. The old path stays as an unstaged deletion, nothing is reported, and the next `--commit` run exits 2.
 - **Suggested fix:** also pass the footprint read before the walk, as `_step_footprint` allows with `plan_footprint`, or file a backlog entry.
 - **Note:** this is the third miss in what `--commit` includes (after P1-1 and P2-1).
+- **Owner decision (2026-12-22):** make the small patch (include the footprint read before the walk). Do not switch `reconcile-plan` to committing every changed file.
+- **To do:** fix all four pass 3 findings and record a disposition for each. Stop reviewing after that round unless it turns up an important finding.
 
 #### P3-2. A halted `--all --commit` sweep does not say edits are left uncommitted
 
