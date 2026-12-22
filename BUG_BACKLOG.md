@@ -1307,6 +1307,25 @@ Durable re-open conditions for retired items are recorded in
   name both halves of a split step; say "would become" in previews.
 - **Approach:** direct.
 
+### The `reconcile-code` commit subject and three `--commit` surface lists lag the reconcile verbs
+
+- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
+- **Files:** `plan_tool/cli/reconcile.py:_commit_reconcile_code_changes`,
+  `tests/cli/test_reconcile_engine.py`, `integrations/shared/DIRECTIVES.md`,
+  `docs/how-to/pipeline/run.md` (§ Commit footprint), the
+  `plan_tool/cli/gitcommit.py` module docstring, and this file's entry on
+  concurrent writes reaching a step commit.
+- **Symptom:** `reconcile-code --commit` writes `plan(1-demo): …` where
+  `reconcile-plan`, `run` and `detail` write `plan(demo): …`, and a test pins the
+  prefixed form. `DIRECTIVES.md`, `run.md` and the docstring list four
+  `--commit` surfaces. The concurrent-writes entry says it lands before any
+  widening of `--commit` "(BACKLOG #89)", an entry that is closed, and its list of
+  committing surfaces omits `reconcile-code`.
+- **Fix:** Use `slug_from_filename(plan_path)` in the subject and update its test;
+  add both reconcile verbs to the three lists and to the concurrent-writes entry,
+  and drop the #89 ordering sentence.
+- **Approach:** direct.
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the

@@ -1337,6 +1337,76 @@ class TestReconcilePlanCommitFlag:
 
         assert self._git(tmp_repo, "rev-parse", "HEAD") == before
 
+    def test_commit_lands_after_walking_a_reused_review(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Catches the reuse branch returning before the commit.
+        from types import SimpleNamespace
+
+        plan_path = self._setup_git_plan(tmp_repo)
+        monkeypatch.setattr(
+            review_cmd, "_prompt_reuse_saved_review",
+            lambda *a, **k: tmp_repo.root / "saved.json",
+        )
+        monkeypatch.setattr(
+            review_cmd, "load_review",
+            lambda _p: SimpleNamespace(recommendations=[object()], plan_fingerprint=""),
+        )
+        monkeypatch.setattr(review_cmd, "_review_walk_environment_allows", lambda _a: True)
+        monkeypatch.setattr(review_cmd, "_remote_non_tty_review_walk_allowed", lambda _a: False)
+        monkeypatch.setattr(review_cmd, "_build_review_action_fn", lambda **_k: None)
+        monkeypatch.setattr(
+            review_cmd, "walk_recommendations",
+            lambda *a, **k: plan_path.write_text(
+                plan_path.read_text(encoding="utf-8") + "applied\n", encoding="utf-8"
+            ),
+        )
+        before = self._head_count(tmp_repo)
+
+        assert main(tmp_repo.argv("reconcile-plan", "demo", "--commit")) == 0
+
+        assert self._head_count(tmp_repo) == before + 1
+        assert self._git(tmp_repo, "status", "--porcelain") == ""
+
+    @pytest.mark.parametrize("extra", [("--no-walk",), ("--refresh",)])
+    def test_rejected_commit_is_reported_and_fails(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys, extra
+    ) -> None:
+        # Catches a discarded CommitOutcome: exit 0 with nothing committed.
+        plan_path = self._setup_git_plan(tmp_repo)
+        self._bind_review_invoker(monkeypatch)
+
+        def _fake_refresh(path, _repo_root, **_kwargs):
+            reports = plan_reports_dir(path)
+            reports.mkdir(parents=True, exist_ok=True)
+            (reports / "refresh.md").write_text("refresh\n", encoding="utf-8")
+            return RefreshOutcome(
+                plan_slug="demo", drifted=True, drifted_files=[plan_path],
+                findings=1, reconciled=True,
+            )
+
+        monkeypatch.setattr(review_cmd, "refresh_plan", _fake_refresh)
+        hook = tmp_repo.root / ".git" / "hooks" / "pre-commit"
+        hook.write_text("#!/bin/sh\necho rejected-by-hook >&2\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+
+        assert main(tmp_repo.argv("reconcile-plan", "demo", "--commit", *extra)) == 1
+
+        err = capsys.readouterr().err
+        assert "not committed" in err and "rejected-by-hook" in err
+
+    def test_commit_with_no_save_ignores_a_dirty_tree(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Catches the clean-tree gate running when --commit is documented as ignored.
+        self._setup_git_plan(tmp_repo)
+        self._bind_review_invoker(monkeypatch)
+        (tmp_repo.root / "stray.txt").write_text("dirty\n", encoding="utf-8")
+
+        assert main(
+            tmp_repo.argv("reconcile-plan", "demo", "--commit", "--no-save", "--no-walk")
+        ) == 0
+
     def test_commit_is_noop_when_nothing_changed(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
     ) -> None:

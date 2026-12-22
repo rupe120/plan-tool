@@ -81,7 +81,6 @@ from plan_tool.telemetry_analysis import build_low_impact_demotion_lookup
 from plan_tool.cli.console import _format_relative_age
 from plan_tool.cli.commit_footprint import commit_state_ignore, plan_commit_footprint
 from plan_tool.cli.gitcommit import (
-    CommitOutcome,
     commit_all,
     working_tree_dirty as _working_tree_dirty,
 )
@@ -1515,7 +1514,7 @@ def _cmd_run_reconcile(
         plan_path=plan_path,
     )
     if commit_active and result.rc == 0:
-        _commit_reconcile_code_changes(ctx, plan_path, baseline)
+        return _commit_reconcile_code_changes(ctx, plan_path, baseline)
     return result.rc
 
 
@@ -1523,18 +1522,36 @@ def _commit_reconcile_code_changes(
     ctx: PlanToolContext,
     plan_path: Path,
     baseline: Optional[set[str]],
-) -> CommitOutcome:
-    """Commit the plan footprint plus files changed since ``baseline``."""
-    after = changed_paths_or_none(ctx.repo_root)
-    delta = (after or set()) - (baseline or set())
-    paths = plan_commit_footprint(ctx.repo_root, plan_path)
-    paths.extend(ctx.repo_root / rel for rel in sorted(delta))
-    slug = plan_path.stem
-    return commit_all(
+) -> int:
+    """Commit the plan footprint plus files changed since ``baseline``.
+
+    Commits nothing when git state is unreadable, as ``run --commit`` does.
+    """
+    # Imported here: ``run_cmd`` imports this module.
+    from plan_tool.cli.run_cmd import _step_footprint
+
+    what = "reconcile-code edits and saved report"
+    paths, reason = _step_footprint(
+        ctx,
+        plan_path=plan_path,
+        baseline=baseline,
+        archive_outcome=None,
+        manifest_path=None,
+    )
+    if paths is None:
+        error(f"{what} not committed: {reason}")
+        return 1
+    outcome = commit_all(
         ctx.repo_root,
-        f"plan({slug}): reconcile-code — reconcile edits and saved report",
+        f"plan({plan_path.stem}): reconcile-code — reconcile edits and saved report",
         paths,
     )
+    if outcome.rc != 0:
+        error(outcome.describe(what))
+        return 1
+    if not outcome.committed:
+        print(outcome.tail)
+    return 0
 
 
 def _reuse_saved_run_reconcile_result(
@@ -1869,7 +1886,7 @@ def _cmd_run_reconcile_all(
         outcomes.append(f"{progress.skipped} step(s) skipped during sweep")
     print(f"reconcile-code sweep complete: {', '.join(outcomes)}.")
     if commit_active:
-        _commit_reconcile_code_changes(ctx, plan_path, baseline)
+        return _commit_reconcile_code_changes(ctx, plan_path, baseline)
     return 0
 
 

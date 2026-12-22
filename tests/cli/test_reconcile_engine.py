@@ -1606,6 +1606,71 @@ class TestReconcileCodeCommitFlag:
         assert len(calls) == 1
         assert self._head_count(tmp_repo) == before
 
+    @pytest.mark.parametrize("scope", [("--step", "1"), ("--all",)])
+    def test_reconcile_code_rejected_commit_is_reported_and_fails(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys, scope
+    ) -> None:
+        # Catches a discarded CommitOutcome: exit 0 with nothing committed.
+        self._setup_git_plan(tmp_repo)
+        self._bind_invoker(monkeypatch, tmp_repo, ["src/step1.py"])
+        hook = tmp_repo.root / ".git" / "hooks" / "pre-commit"
+        hook.write_text("#!/bin/sh\necho rejected-by-hook >&2\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+
+        assert main(tmp_repo.argv("reconcile-code", "demo", *scope, "--commit")) == 1
+
+        err = capsys.readouterr().err
+        assert "not committed" in err and "rejected-by-hook" in err
+
+    def test_reconcile_code_commit_from_a_project_below_the_git_top_level(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Catches status paths joined to the project root, which drops code edits.
+        from tests.cli.conftest import CliRepo
+
+        monkeypatch.delenv("PLAN_TOOL_PLANS_DIR", raising=False)
+        monkeypatch.delenv("PLAN_TOOL_REPO_ROOT", raising=False)
+        root = tmp_path / "proj"
+        (root / ".git").mkdir(parents=True)
+        (root / "plans").mkdir()
+        repo = CliRepo(
+            root=root, plans_dir=root / "plans",
+            manifest_path=root / "structured_plans.json",
+        )
+        self._setup_git_plan(repo)
+        shutil.rmtree(root / ".git")
+        _init_git_repo(tmp_path)
+        _git_commit_all(tmp_path, "init")
+        self._bind_invoker(monkeypatch, repo, ["src/step1.py"])
+
+        assert main(repo.argv("reconcile-code", "demo", "--step", "1", "--commit")) == 0
+
+        assert "proj/src/step1.py" in self._committed_files(repo)
+        assert self._git(repo, "status", "--porcelain") == ""
+
+    @pytest.mark.parametrize(
+        "unreadable",
+        [
+            "plan_tool.cli.reconcile.changed_paths_or_none",  # before the step
+            "plan_tool.cli.run_cmd.status_records_or_none",  # after the step
+        ],
+    )
+    def test_reconcile_code_unreadable_git_state_commits_nothing(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys, unreadable
+    ) -> None:
+        # Catches an unreadable tree read as "no edits": a commit without the code.
+        self._setup_git_plan(tmp_repo)
+        self._bind_invoker(monkeypatch, tmp_repo, ["src/step1.py"])
+        monkeypatch.setattr(unreadable, lambda *_a, **_k: None)
+        before = self._head_count(tmp_repo)
+
+        assert main(
+            tmp_repo.argv("reconcile-code", "demo", "--step", "1", "--commit")
+        ) == 1
+
+        assert self._head_count(tmp_repo) == before
+        assert "unreadable" in capsys.readouterr().err
+
     def test_reconcile_code_all_produces_one_commit_not_per_step(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
     ) -> None:

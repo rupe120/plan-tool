@@ -727,7 +727,7 @@ def cmd_review(args: argparse.Namespace) -> int:
     # ``--commit`` requires a clean tree up front: the commit stages the
     # plan's reconcile footprint, so a pre-existing edit inside it would fold
     # in. Skipped under --dry-run, matching the other --commit verbs.
-    if getattr(args, "commit", False) and not getattr(args, "dry_run", False):
+    if _reconcile_plan_commit_active(args):
         commit_state_ignore(ctx.repo_root)
         if _working_tree_dirty(ctx.repo_root):
             error(
@@ -770,13 +770,8 @@ def cmd_review(args: argparse.Namespace) -> int:
                 dry_run=bool(getattr(args, "dry_run", False)),
             )
             rc = _render_refresh(outcome, args.name)
-            if (
-                getattr(args, "commit", False)
-                and not getattr(args, "dry_run", False)
-                and not getattr(args, "no_save", False)
-                and rc == 0
-            ):
-                _commit_reconcile_plan(ctx, path, refresh=True)
+            if _reconcile_plan_commit_active(args) and rc == 0:
+                rc = _commit_reconcile_plan(ctx, path, refresh=True)
             return rc
         except KeyboardInterrupt:
             rc = 130
@@ -834,68 +829,92 @@ def _cmd_review_body(
 ) -> int:
     """``cmd_review``'s work, under the caller's open run log."""
     if reuse_path is not None:
-        try:
-            saved = load_review(reuse_path)
-        except ReviewLoadError as exc:
-            print(f"error loading saved review: {exc}", file=sys.stderr)
-            return 1
-        # Reuse reaches this path under --reuse / --yes / non-TTY stdin too.
-        # Ordinary non-TTY runs report and return; explicit remote mode may
-        # enter only its restricted skip-or-quit walk below.
-        walk_allowed = _review_walk_environment_allows(args)
-        remote_non_tty_walk = _remote_non_tty_review_walk_allowed(args)
-        verb = "Walking" if walk_allowed else "Reusing"
-        print(f"\n{verb} saved review {reuse_path}")
-        if not saved.recommendations:
-            print("(saved review has no recommendations to walk)")
-            return 0
-        if remote_non_tty_walk:
-            _render_saved_review_findings(saved)
-            if _review_has_promptable_recommendation(
-                saved, include_info=args.include_info
-            ):
-                walk_recommendations(
-                    saved,
-                    skip_info=not args.include_info,
-                    response_policy=WalkResponsePolicy.SKIP_OR_QUIT,
-                    render_recommendation=False,
-                )
-            return 0
-        if not walk_allowed:
-            warn(
-                f"non-interactive stdin: skipping the walk "
-                f"({len(saved.recommendations)} finding(s)). Re-run "
-                f"`plan-tool reconcile-plan-walk {args.name} --id "
-                f"{reuse_path.stem}` on a terminal to walk them."
-            )
-            for rec in saved.recommendations:
-                print(
-                    f"  {rec.source}/{rec.severity}: {rec.title.strip()} "
-                    f"[{confidence_label(rec.confidence)}]"
-                )
-            return 0
-        state = WalkState()
-        action_fn = _build_review_action_fn(
-            ctx=ctx,
-            plan_path=path,
-            plan_name=args.name,
-            allow_structural_remedy=getattr(args, "apply_structural", False),
-            allow_merge_remedy=getattr(args, "merge_remedy", False),
-            allow_reground_remedy=getattr(args, "reground_remedy", False),
-            reground_rebaseline=getattr(args, "reground_rebaseline", False),
-            saved_plan_fingerprint=saved.plan_fingerprint,
-            allow_structural_verdict=True,
-            state=state,
-            run_logger=run_logger,
-        )
-        walk_recommendations(
-            saved,
-            action_fn=action_fn,
-            state=state,
-            skip_info=not args.include_info,
-        )
-        return 0
+        rc = _walk_reused_review(args, ctx, path, run_logger, reuse_path=reuse_path)
+        if rc == 0 and _reconcile_plan_commit_active(args):
+            return _commit_reconcile_plan(ctx, path)
+        return rc
+    return _audit_and_walk_review(args, ctx, path, run_logger)
 
+
+def _walk_reused_review(
+    args: argparse.Namespace,
+    ctx,
+    path: Path,
+    run_logger: Optional[RunLogWriter],
+    *,
+    reuse_path: Path,
+) -> int:
+    """Report or walk the saved review the operator chose to reuse."""
+    try:
+        saved = load_review(reuse_path)
+    except ReviewLoadError as exc:
+        print(f"error loading saved review: {exc}", file=sys.stderr)
+        return 1
+    # Reuse reaches this path under --reuse / --yes / non-TTY stdin too.
+    # Ordinary non-TTY runs report and return; explicit remote mode may
+    # enter only its restricted skip-or-quit walk below.
+    walk_allowed = _review_walk_environment_allows(args)
+    remote_non_tty_walk = _remote_non_tty_review_walk_allowed(args)
+    verb = "Walking" if walk_allowed else "Reusing"
+    print(f"\n{verb} saved review {reuse_path}")
+    if not saved.recommendations:
+        print("(saved review has no recommendations to walk)")
+        return 0
+    if remote_non_tty_walk:
+        _render_saved_review_findings(saved)
+        if _review_has_promptable_recommendation(
+            saved, include_info=args.include_info
+        ):
+            walk_recommendations(
+                saved,
+                skip_info=not args.include_info,
+                response_policy=WalkResponsePolicy.SKIP_OR_QUIT,
+                render_recommendation=False,
+            )
+        return 0
+    if not walk_allowed:
+        warn(
+            f"non-interactive stdin: skipping the walk "
+            f"({len(saved.recommendations)} finding(s)). Re-run "
+            f"`plan-tool reconcile-plan-walk {args.name} --id "
+            f"{reuse_path.stem}` on a terminal to walk them."
+        )
+        for rec in saved.recommendations:
+            print(
+                f"  {rec.source}/{rec.severity}: {rec.title.strip()} "
+                f"[{confidence_label(rec.confidence)}]"
+            )
+        return 0
+    state = WalkState()
+    action_fn = _build_review_action_fn(
+        ctx=ctx,
+        plan_path=path,
+        plan_name=args.name,
+        allow_structural_remedy=getattr(args, "apply_structural", False),
+        allow_merge_remedy=getattr(args, "merge_remedy", False),
+        allow_reground_remedy=getattr(args, "reground_remedy", False),
+        reground_rebaseline=getattr(args, "reground_rebaseline", False),
+        saved_plan_fingerprint=saved.plan_fingerprint,
+        allow_structural_verdict=True,
+        state=state,
+        run_logger=run_logger,
+    )
+    walk_recommendations(
+        saved,
+        action_fn=action_fn,
+        state=state,
+        skip_info=not args.include_info,
+    )
+    return 0
+
+
+def _audit_and_walk_review(
+    args: argparse.Namespace,
+    ctx,
+    path: Path,
+    run_logger: Optional[RunLogWriter],
+) -> int:
+    """Run a fresh audit, save it, and walk its findings."""
     try:
         # The sink is what lands the audit's claude call in the log; the open
         # writer alone records nothing. Covers the lessons-extraction call in
@@ -931,14 +950,10 @@ def _cmd_review_body(
     # recommendations later without re-invoking claude.
     saved_path: Optional[Path] = None
 
-    def _commit_saved_review() -> None:
-        if (
-            getattr(args, "commit", False)
-            and not getattr(args, "dry_run", False)
-            and not result.dry_run
-            and saved_path is not None
-        ):
-            _commit_reconcile_plan(ctx, path)
+    def _commit_saved_review() -> int:
+        if _reconcile_plan_commit_active(args) and saved_path is not None:
+            return _commit_reconcile_plan(ctx, path)
+        return 0
 
     if not result.dry_run and not args.no_save:
         # Persist a canonical repo-relative POSIX value, not a lexical warning path.
@@ -978,8 +993,7 @@ def _cmd_review_body(
         and saved_path is not None
     ):
         if not result.recommendations:
-            _commit_saved_review()
-            return 0
+            return _commit_saved_review()
         loaded = load_review(saved_path)
         if _remote_non_tty_review_walk_allowed(args):
             if _review_has_promptable_recommendation(
@@ -991,8 +1005,7 @@ def _cmd_review_body(
                     response_policy=WalkResponsePolicy.SKIP_OR_QUIT,
                     render_recommendation=False,
                 )
-            _commit_saved_review()
-            return 0
+            return _commit_saved_review()
         # The remaining path is a full TTY walk with its existing actions.
         state = WalkState()
         action_fn = _build_review_action_fn(
@@ -1015,23 +1028,37 @@ def _cmd_review_body(
             skip_info=not args.include_info,
         )
 
-    _commit_saved_review()
-    return 0
+    return _commit_saved_review()
+
+
+def _reconcile_plan_commit_active(args: argparse.Namespace) -> bool:
+    """``--commit`` applies: ignored under ``--dry-run`` and ``--no-save``."""
+    return bool(
+        getattr(args, "commit", False)
+        and not getattr(args, "dry_run", False)
+        and not getattr(args, "no_save", False)
+    )
 
 
 def _commit_reconcile_plan(
     ctx: PlanToolContext, path: Path, *, refresh: bool = False
-) -> None:
+) -> int:
     """Commit the reconcile verb's plan-owned footprint under one subject."""
     from plan_tool.detail import _plan_slug
 
     verb = "reconcile-plan --refresh" if refresh else "reconcile-plan"
     slug = _plan_slug(path)
-    commit_all(
+    outcome = commit_all(
         ctx.repo_root,
         f"plan({slug}): {verb} — reconcile edits and saved report",
         plan_commit_footprint(ctx.repo_root, path),
     )
+    if outcome.rc != 0:
+        error(outcome.describe(f"{verb} edits and saved report"))
+        return 1
+    if not outcome.committed:
+        print(outcome.tail)
+    return 0
 
 
 def cmd_review_walk(args: argparse.Namespace) -> int:
