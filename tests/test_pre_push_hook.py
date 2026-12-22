@@ -128,3 +128,19 @@ def test_the_commit_hook_blocks_a_staged_account_id(sandbox) -> None:
     result = subprocess.run([str(HOOK.with_name("pre-commit"))], cwd=sandbox["repo"], env=sandbox["env"], capture_output=True, text=True)
 
     assert result.returncode == 1 and "AWS account ID" in result.stderr
+
+
+@pytest.mark.parametrize("leak_is_published, blocked", [(True, False), (False, True)])
+def test_a_push_by_url_scans_only_what_the_matching_remote_lacks(sandbox, leak_is_published, blocked) -> None:
+    """release.py publishes a tag by URL; history GitHub already has must not block it."""
+    repo, env = sandbox["repo"], sandbox["env"]
+    leak = _commit(sandbox, "old.json", ACCOUNT_ARN + "\n")
+    fetched = leak if leak_is_published else sandbox["head"]
+    sandbox["head"] = _commit(sandbox, "new.txt", "clean\n")
+    subprocess.run(["git", "remote", "add", "github", GITHUB], cwd=repo, env=env, check=True)
+    subprocess.run(["git", "update-ref", "refs/remotes/github/main", fetched], cwd=repo, env=env, check=True)
+
+    stdin = f"refs/tags/v1 {sandbox['head']} refs/tags/v1 {'0' * 40}\n"
+    result = subprocess.run([str(HOOK), GITHUB, GITHUB], cwd=repo, env=env, input=stdin, capture_output=True, text=True)
+
+    assert (result.returncode == 1) is blocked
