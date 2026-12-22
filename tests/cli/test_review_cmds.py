@@ -951,6 +951,413 @@ import plan_tool.cli.review_cmd as review_cmd
 from plan_tool.refresh import RefreshOutcome
 
 
+class TestReconcilePlanCommitFlag:
+    """``reconcile-plan --commit`` lands one scoped post-verb commit."""
+
+    @staticmethod
+    def _git(repo, *args: str) -> str:
+        import subprocess
+
+        return subprocess.run(
+            ["git", *args],
+            cwd=repo.root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    @staticmethod
+    def _head_count(repo) -> int:
+        return int(
+            TestReconcilePlanCommitFlag._git(
+                repo, "rev-list", "--count", "HEAD"
+            )
+        )
+
+    def _setup_git_plan(self, repo) -> Path:
+        import shutil
+        import subprocess
+
+        from plan_tool.cli.commit_footprint import ensure_state_ignore
+
+        shutil.rmtree(repo.root / ".git")
+        for command in (
+            ["git", "init", "-q"],
+            ["git", "config", "user.email", "t@example.com"],
+            ["git", "config", "user.name", "Test"],
+        ):
+            subprocess.run(command, cwd=repo.root, check=True, capture_output=True)
+        plan_path = repo.add_plan("1-demo", title="Demo Plan")
+        repo.write_manifest()
+        ensure_state_ignore(repo.root)
+        self._git(repo, "add", "-A")
+        self._git(repo, "commit", "-q", "-m", "init")
+        return plan_path
+
+    @staticmethod
+    def _review_result(*, dry_run: bool = False, recommendations=None):
+        from plan_tool.review import ReviewResult
+
+        return ReviewResult(
+            report="# reconcile report",
+            recommendations=recommendations or [],
+            dry_run=dry_run,
+        )
+
+    def _stub_review(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        *,
+        result=None,
+        on_call=None,
+    ) -> None:
+        monkeypatch.setattr(
+            review_cmd, "_prompt_reuse_saved_review", lambda *a, **k: None
+        )
+
+        def _fake_review(path, **kwargs):
+            if on_call is not None:
+                on_call(path, **kwargs)
+            return result if result is not None else self._review_result()
+
+        monkeypatch.setattr(review_cmd, "review_plan_full", _fake_review)
+
+    def _bind_review_invoker(
+        self, monkeypatch: pytest.MonkeyPatch, *, on_call=None
+    ) -> list[str]:
+        prompts: list[str] = []
+
+        def invoker(prompt: str) -> tuple[int, str]:
+            if on_call is not None:
+                on_call()
+            prompts.append(prompt)
+            return (0, _SEMANTIC_FINDING_STDOUT)
+
+        _bind_shell_review_invoker_stub(monkeypatch, invoker)
+        monkeypatch.setattr(
+            review_cmd, "_prompt_reuse_saved_review", lambda *a, **k: None
+        )
+        return prompts
+
+    def test_reconcile_plan_commit_flag_absent_defaults_false(self) -> None:
+        from argparse import Namespace
+
+        args = build_parser().parse_args(["reconcile-plan", "demo"])
+        assert args.commit is False
+        assert getattr(Namespace(name="x"), "commit", False) is False
+
+    def test_reconcile_plan_commit_flag_parses_to_true(self) -> None:
+        args = build_parser().parse_args(
+            ["reconcile-plan", "demo", "--commit"]
+        )
+        assert args.commit is True
+
+    def test_reconcile_plan_commit_dirty_tree_refuses_rc2(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        (tmp_repo.root / "stray.txt").write_text("dirty\n", encoding="utf-8")
+        before = self._head_count(tmp_repo)
+        prompts = self._bind_review_invoker(monkeypatch)
+        rc = main(
+            tmp_repo.argv(
+                "reconcile-plan", "demo", "--commit", "--no-walk"
+            )
+        )
+
+        assert rc == 2
+        assert prompts == []
+        assert "clean working tree" in capsys.readouterr().err
+        assert self._head_count(tmp_repo) == before
+
+    def test_refresh_dirty_tree_refused_before_refresh(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        (tmp_repo.root / "stray.txt").write_text("dirty\n", encoding="utf-8")
+
+        def _boom(*_args, **_kwargs):  # pragma: no cover - must not be called
+            raise AssertionError("refresh must not start on a dirty --commit tree")
+
+        monkeypatch.setattr(review_cmd, "refresh_plan", _boom)
+        assert main(
+            tmp_repo.argv("reconcile-plan", "demo", "--refresh", "--commit")
+        ) == 2
+
+    def test_reconcile_plan_commit_dry_run_skips_gate_and_commit(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        (tmp_repo.root / "stray.txt").write_text("dirty\n", encoding="utf-8")
+        self._bind_review_invoker(monkeypatch)
+        before = self._head_count(tmp_repo)
+
+        assert main(
+            tmp_repo.argv(
+                "reconcile-plan", "demo", "--commit", "--dry-run", "--no-walk"
+            )
+        ) == 0
+        assert self._head_count(tmp_repo) == before
+
+    def test_reconcile_plan_commit_clean_tree_commits_footprint(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        self._bind_review_invoker(monkeypatch)
+        before = self._head_count(tmp_repo)
+
+        assert main(
+            tmp_repo.argv(
+                "reconcile-plan", "demo", "--commit", "--no-walk"
+            )
+        ) == 0
+
+        assert self._head_count(tmp_repo) == before + 1
+        subject = self._git(tmp_repo, "log", "-1", "--pretty=%s")
+        assert subject == "plan(demo): reconcile-plan — reconcile edits and saved report"
+        assert self._git(tmp_repo, "status", "--porcelain") == ""
+
+    def test_commit_lands_after_walk_on_clean_tree(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        recommendation = _direct_walk_recommendation("rec-1")
+        self._stub_review(
+            monkeypatch,
+            result=self._review_result(recommendations=[recommendation]),
+        )
+        walked: list[bool] = []
+        monkeypatch.setattr(
+            review_cmd, "_review_walk_environment_allows", lambda _args: True
+        )
+        monkeypatch.setattr(
+            review_cmd, "_build_review_action_fn", lambda **_kwargs: object()
+        )
+        monkeypatch.setattr(
+            review_cmd,
+            "walk_recommendations",
+            lambda *a, **k: walked.append(True),
+        )
+        before = self._git(tmp_repo, "rev-parse", "HEAD")
+
+        assert main(tmp_repo.argv("reconcile-plan", "demo", "--commit")) == 0
+
+        assert walked == [True]
+        assert self._git(tmp_repo, "rev-parse", "HEAD") != before
+        subject = self._git(tmp_repo, "log", "-1", "--pretty=%s")
+        assert subject == "plan(demo): reconcile-plan — reconcile edits and saved report"
+        assert self._git(tmp_repo, "status", "--porcelain") == ""
+
+    def test_reconcile_plan_no_commit_flag_does_not_commit(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        self._bind_review_invoker(monkeypatch)
+
+        def _boom(*_args, **_kwargs):  # pragma: no cover - must not be called
+            raise AssertionError("no --commit flag must not invoke commit_all")
+
+        monkeypatch.setattr(review_cmd, "commit_all", _boom)
+        before = self._head_count(tmp_repo)
+
+        assert main(
+            tmp_repo.argv("reconcile-plan", "demo", "--no-walk")
+        ) == 0
+
+        assert self._head_count(tmp_repo) == before
+
+    def test_reconcile_plan_commit_subject_does_not_contain_reconcile_code(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        self._bind_review_invoker(monkeypatch)
+
+        assert main(
+            tmp_repo.argv(
+                "reconcile-plan", "demo", "--commit", "--no-walk"
+            )
+        ) == 0
+
+        subject = self._git(tmp_repo, "log", "-1", "--pretty=%s")
+        assert "reconcile-plan" in subject
+        assert "reconcile-code" not in subject
+
+    def test_reconcile_plan_no_save_commit_skips_commit(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        self._bind_review_invoker(monkeypatch)
+
+        def _boom(*_args, **_kwargs):  # pragma: no cover - must not be called
+            raise AssertionError("--no-save must not invoke commit_all")
+
+        monkeypatch.setattr(review_cmd, "commit_all", _boom)
+        before = self._git(tmp_repo, "rev-parse", "HEAD")
+
+        assert main(
+            tmp_repo.argv(
+                "reconcile-plan", "demo", "--commit", "--no-save", "--no-walk"
+            )
+        ) == 0
+
+        assert self._git(tmp_repo, "rev-parse", "HEAD") == before
+
+    def test_commit_does_not_fire_under_dry_run(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        self._bind_review_invoker(monkeypatch)
+
+        def _boom(*_args, **_kwargs):  # pragma: no cover - must not be called
+            raise AssertionError("--dry-run must not invoke commit_all")
+
+        monkeypatch.setattr(review_cmd, "commit_all", _boom)
+        before = self._git(tmp_repo, "rev-parse", "HEAD")
+
+        assert main(
+            tmp_repo.argv(
+                "reconcile-plan", "demo", "--commit", "--dry-run", "--no-walk"
+            )
+        ) == 0
+
+        assert self._git(tmp_repo, "rev-parse", "HEAD") == before
+
+    def test_reconcile_plan_refresh_commit_commits_footprint(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        plan_path = self._setup_git_plan(tmp_repo)
+
+        def _fake_refresh(path, _repo_root, **_kwargs):
+            reports = plan_reports_dir(path)
+            reports.mkdir(parents=True, exist_ok=True)
+            (reports / "refresh.md").write_text("refresh\n", encoding="utf-8")
+            return RefreshOutcome(
+                plan_slug="demo",
+                drifted=True,
+                drifted_files=[plan_path],
+                findings=1,
+                reconciled=True,
+            )
+
+        monkeypatch.setattr(review_cmd, "refresh_plan", _fake_refresh)
+        before = self._head_count(tmp_repo)
+
+        assert main(
+            tmp_repo.argv("reconcile-plan", "demo", "--refresh", "--commit")
+        ) == 0
+
+        assert self._head_count(tmp_repo) == before + 1
+        subject = self._git(tmp_repo, "log", "-1", "--pretty=%s")
+        assert subject == (
+            "plan(demo): reconcile-plan --refresh — "
+            "reconcile edits and saved report"
+        )
+        assert self._git(tmp_repo, "status", "--porcelain") == ""
+
+    def test_refresh_commit_skipped_on_nonzero_rc(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        monkeypatch.setattr(
+            review_cmd,
+            "refresh_plan",
+            lambda *a, **k: RefreshOutcome(plan_slug="demo"),
+        )
+        monkeypatch.setattr(review_cmd, "_render_refresh", lambda *a: 1)
+
+        def _boom(*_args, **_kwargs):  # pragma: no cover - must not be called
+            raise AssertionError("a failed refresh must not invoke commit_all")
+
+        monkeypatch.setattr(review_cmd, "commit_all", _boom)
+        before = self._git(tmp_repo, "rev-parse", "HEAD")
+
+        assert main(
+            tmp_repo.argv("reconcile-plan", "demo", "--refresh", "--commit")
+        ) == 1
+
+        assert self._git(tmp_repo, "rev-parse", "HEAD") == before
+
+    def test_refresh_commit_skipped_under_dry_run(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        monkeypatch.setattr(
+            review_cmd,
+            "refresh_plan",
+            lambda *a, **k: RefreshOutcome(plan_slug="demo"),
+        )
+
+        def _boom(*_args, **_kwargs):  # pragma: no cover - must not be called
+            raise AssertionError("--dry-run must not invoke commit_all")
+
+        monkeypatch.setattr(review_cmd, "commit_all", _boom)
+        before = self._git(tmp_repo, "rev-parse", "HEAD")
+
+        assert main(
+            tmp_repo.argv(
+                "reconcile-plan",
+                "demo",
+                "--refresh",
+                "--commit",
+                "--dry-run",
+            )
+        ) == 0
+
+        assert self._git(tmp_repo, "rev-parse", "HEAD") == before
+
+    def test_refresh_commit_skipped_when_no_save(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        plan_path = self._setup_git_plan(tmp_repo)
+
+        def _fake_refresh(path, _repo_root, **_kwargs):
+            reports = plan_reports_dir(path)
+            reports.mkdir(parents=True, exist_ok=True)
+            (reports / "refresh.md").write_text("refresh\n", encoding="utf-8")
+            return RefreshOutcome(
+                plan_slug="demo",
+                drifted=True,
+                drifted_files=[plan_path],
+                findings=1,
+                reconciled=True,
+            )
+
+        monkeypatch.setattr(review_cmd, "refresh_plan", _fake_refresh)
+        before = self._git(tmp_repo, "rev-parse", "HEAD")
+
+        assert main(
+            tmp_repo.argv(
+                "reconcile-plan",
+                "demo",
+                "--refresh",
+                "--commit",
+                "--no-save",
+            )
+        ) == 0
+
+        assert self._git(tmp_repo, "rev-parse", "HEAD") == before
+
+    def test_commit_is_noop_when_nothing_changed(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        self._stub_review(monkeypatch)
+        monkeypatch.setattr(
+            review_cmd,
+            "save_review",
+            lambda **_kwargs: tmp_repo.root / "unwritten-report.json",
+        )
+        before = self._git(tmp_repo, "rev-parse", "HEAD")
+
+        assert main(
+            tmp_repo.argv(
+                "reconcile-plan", "demo", "--commit", "--no-walk"
+            )
+        ) == 0
+
+        assert self._git(tmp_repo, "rev-parse", "HEAD") == before
+
+
 class TestReconcilePlanRefreshFlag:
     def test_reconcile_plan_refresh_default_is_false(self) -> None:
         args = build_parser().parse_args(["reconcile-plan", "demo"])

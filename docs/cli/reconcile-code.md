@@ -3,7 +3,7 @@
 ## Usage
 
 ```
-plan-tool reconcile-code [-h] [-y] [--step STEP | --all] [--dry-run] [--allow-missing-parent] [--no-save] [--no-walk] [--reuse | --no-reuse] [--reuse-id STEM] name
+plan-tool reconcile-code [-h] [-y] [--step STEP | --all] [--dry-run] [--allow-missing-parent] [--no-save] [--no-walk] [--reuse | --no-reuse] [--reuse-id STEM] [--commit] name
 ```
 
 ## Arguments
@@ -25,3 +25,4 @@ plan-tool reconcile-code [-h] [-y] [--step STEP | --all] [--dry-run] [--allow-mi
 | `--no-walk` | off | skip the interactive walk over the audit findings. The findings are still saved unless --no-save is also set. |
 | `--reuse`, `--no-reuse` | — | reuse a saved run-reconcile's findings instead of running a fresh claude audit, when the save is fresh (plan AND code fingerprints still match). Default (unset): prompt interactively, auto-accepting under --yes / non-TTY stdin. --reuse always reuses a fresh save; --no-reuse always re-audits. A stale save is never reused — it declines to a fresh audit with a staleness note. |
 | `--reuse-id` `STEM` | — | pin reuse to a specific saved run-reconcile by filename stem (the bare `<ts>` or full `<ts>-run-reconcile` form); default: newest matching save for this step. An unresolved id prints a note and falls back to a fresh audit. Not compatible with --all (a pinned save can't mean anything sensible across every step). |
+| `--commit` | off | after the reconcile finishes, commit the plan file, the plan's plan-details/<slug>/ directory, the detail files and lessons log the plan declares, the files under .plan-tool/ that .gitignore does not exclude, and any files Claude changed during the reconcile run, with subject `plan(<slug>): reconcile-code — reconcile edits and saved report`. For --all, one commit lands after all steps finish rather than one per step — contrast with 'run --commit', which commits after each green step. Requires a clean working tree up front; off by default; ignored under --dry-run or --no-save. |

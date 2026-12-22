@@ -1143,16 +1143,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             _save_run_prefs(ctx.repo_root, last_plan=run_slug, scope=run_scope)
         return rc
 
-    # ``--commit`` only commits a green *execution* step. Warn (don't fail)
-    # when it can't fire — a review mode or ``--reconcile`` — so it's never a
+    # ``--commit`` only commits a green *execution* step (or, with
+    # ``--reconcile``, the reconcile results — handled by ``_cmd_run_reconcile``).
+    # Warn (don't fail) when it can't fire — a review mode — so it's never a
     # silent no-op (``--dry-run`` is documented as ignoring it, so stays quiet).
     commit_active = getattr(args, "commit", False) and not args.dry_run
-    if commit_active and (args.mode != "run" or getattr(args, "reconcile", False)):
-        ignored_by = (
-            "--reconcile" if getattr(args, "reconcile", False)
-            else f"--mode {args.mode}"
-        )
-        warn(f"--commit has no effect with {ignored_by} (no step is committed).")
+    if commit_active and args.mode != "run" and not getattr(args, "reconcile", False):
+        warn(f"--commit has no effect with --mode {args.mode} (no step is committed).")
 
     # ``--commit`` requires a clean tree at single-step scope too (parity with
     # the ``--all`` sweep). Checked before the prefs write — which can dirty
@@ -2102,8 +2099,9 @@ def register(subparsers) -> dict[str, Handler]:
             "'plan(<slug>): step N green — <title>'. Applies to execution "
             "(--mode run) at either scope (single-step or --all); requires a "
             "clean working tree up front; off by default. No-ops (with a "
-            "warning) under --dry-run or review/--reconcile modes — nothing "
-            "to commit."
+            "warning) under --dry-run or review modes (--mode other than run). "
+            "With --reconcile, commits the reconcile results instead of a "
+            "green step — see 'reconcile-code --commit' for the commit contract."
         ),
     )
     p_run.add_argument(
@@ -2307,6 +2305,23 @@ def register(subparsers) -> dict[str, Handler]:
             "note and falls back to a fresh audit. Not compatible with "
             "--all (a pinned save can't mean anything sensible across "
             "every step)."
+        ),
+    )
+    p_reconcile_code.add_argument(
+        "--commit",
+        action="store_true",
+        dest="commit",
+        help=(
+            "after the reconcile finishes, commit the plan file, the plan's "
+            "plan-details/<slug>/ directory, the detail files and lessons log "
+            "the plan declares, the files under .plan-tool/ that .gitignore "
+            "does not exclude, and any files Claude changed during the "
+            "reconcile run, with subject `plan(<slug>): reconcile-code — "
+            "reconcile edits and saved report`. For --all, one commit lands "
+            "after all steps finish rather than one per step — contrast with "
+            "'run --commit', which commits after each green step. Requires a "
+            "clean working tree up front; off by default; ignored under "
+            "--dry-run or --no-save."
         ),
     )
 

@@ -79,6 +79,13 @@ from plan_tool.pathutil import literal_path, normalize_declared_path
 from plan_tool.style import error, info, tool
 from plan_tool.telemetry_analysis import build_low_impact_demotion_lookup
 from plan_tool.cli.console import _format_relative_age
+from plan_tool.cli.commit_footprint import commit_state_ignore, plan_commit_footprint
+from plan_tool.cli.gitcommit import (
+    CommitOutcome,
+    commit_all,
+    working_tree_dirty as _working_tree_dirty,
+)
+from plan_tool.git_state import changed_paths_or_none
 from plan_tool.cli.review_actions import _build_review_action_fn
 
 
@@ -1484,14 +1491,50 @@ def _cmd_run_reconcile(
     step 8. The save artifact is ``<ts>-run-reconcile.json`` under
     ``plan-details/<slug>/reports/`` with top-level ``kind="run-reconcile"``.
     """
+    commit_active = (
+        getattr(args, "commit", False)
+        and not getattr(args, "dry_run", False)
+        and not getattr(args, "no_save", False)
+    )
+    if commit_active:
+        commit_state_ignore(ctx.repo_root)
+        if _working_tree_dirty(ctx.repo_root):
+            error(
+                "--commit requires a clean working tree (commit or stash "
+                "your changes first)."
+            )
+            return 2
+
     if getattr(args, "all", False):
         return _cmd_run_reconcile_all(args, ctx=ctx, plan_path=plan_path)
 
-    return _run_run_reconcile_step(
+    baseline = changed_paths_or_none(ctx.repo_root) if commit_active else None
+    result = _run_run_reconcile_step(
         args,
         ctx=ctx,
         plan_path=plan_path,
-    ).rc
+    )
+    if commit_active and result.rc == 0:
+        _commit_reconcile_code_changes(ctx, plan_path, baseline)
+    return result.rc
+
+
+def _commit_reconcile_code_changes(
+    ctx: PlanToolContext,
+    plan_path: Path,
+    baseline: Optional[set[str]],
+) -> CommitOutcome:
+    """Commit the plan footprint plus files changed since ``baseline``."""
+    after = changed_paths_or_none(ctx.repo_root)
+    delta = (after or set()) - (baseline or set())
+    paths = plan_commit_footprint(ctx.repo_root, plan_path)
+    paths.extend(ctx.repo_root / rel for rel in sorted(delta))
+    slug = plan_path.stem
+    return commit_all(
+        ctx.repo_root,
+        f"plan({slug}): reconcile-code — reconcile edits and saved report",
+        paths,
+    )
 
 
 def _reuse_saved_run_reconcile_result(
@@ -1723,6 +1766,11 @@ def _cmd_run_reconcile_all(
     plan_path: Path,
 ) -> int:
     """Sweep the plan-canonical reconcile across every code step."""
+    commit_active = (
+        getattr(args, "commit", False)
+        and not getattr(args, "dry_run", False)
+        and not getattr(args, "no_save", False)
+    )
     # Defend direct callers that bypass argparse's mutual-exclusion check.
     if args.step is not None:
         error(
@@ -1751,6 +1799,7 @@ def _cmd_run_reconcile_all(
         print(f"no code steps in '{args.name}' to reconcile.")
         return 0
 
+    baseline = changed_paths_or_none(ctx.repo_root) if commit_active else None
     print(
         f"reconcile-code sweep: {len(target_ids)} step(s) to audit"
         + (f" ({skipped} non-code step(s) skipped)" if skipped else "")
@@ -1819,6 +1868,8 @@ def _cmd_run_reconcile_all(
     if progress.skipped:
         outcomes.append(f"{progress.skipped} step(s) skipped during sweep")
     print(f"reconcile-code sweep complete: {', '.join(outcomes)}.")
+    if commit_active:
+        _commit_reconcile_code_changes(ctx, plan_path, baseline)
     return 0
 
 

@@ -94,7 +94,12 @@ from plan_tool.style import (
 )
 
 from plan_tool.cli.console import _format_relative_age, _print_next_steps
+from plan_tool.cli.commit_footprint import commit_state_ignore, plan_commit_footprint
 from plan_tool.cli.context import _load_context
+from plan_tool.cli.gitcommit import (
+    commit_all,
+    working_tree_dirty as _working_tree_dirty,
+)
 from plan_tool.cli.parser import Handler, make_yes_parent
 from plan_tool.cli.reconcile import (
     _note_reuse_code_drift,
@@ -719,6 +724,18 @@ def cmd_review(args: argparse.Namespace) -> int:
     ctx = _load_context(args)
     path = resolve_plan_for_context(ctx, args.name)
 
+    # ``--commit`` requires a clean tree up front: the commit stages the
+    # plan's reconcile footprint, so a pre-existing edit inside it would fold
+    # in. Skipped under --dry-run, matching the other --commit verbs.
+    if getattr(args, "commit", False) and not getattr(args, "dry_run", False):
+        commit_state_ignore(ctx.repo_root)
+        if _working_tree_dirty(ctx.repo_root):
+            error(
+                "--commit requires a clean working tree (commit or stash "
+                "your changes first)."
+            )
+            return 2
+
     # --refresh short-circuits the audit: drift-gate the plan's grounding
     # against the code (no claude call) and reconcile only the changed files.
     # Branch before the reuse prompt / review_plan_full so neither runs.
@@ -753,6 +770,13 @@ def cmd_review(args: argparse.Namespace) -> int:
                 dry_run=bool(getattr(args, "dry_run", False)),
             )
             rc = _render_refresh(outcome, args.name)
+            if (
+                getattr(args, "commit", False)
+                and not getattr(args, "dry_run", False)
+                and not getattr(args, "no_save", False)
+                and rc == 0
+            ):
+                _commit_reconcile_plan(ctx, path, refresh=True)
             return rc
         except KeyboardInterrupt:
             rc = 130
@@ -906,6 +930,16 @@ def _cmd_review_body(
     # The save artifact lets `plan-tool reconcile-plan-walk` step through the
     # recommendations later without re-invoking claude.
     saved_path: Optional[Path] = None
+
+    def _commit_saved_review() -> None:
+        if (
+            getattr(args, "commit", False)
+            and not getattr(args, "dry_run", False)
+            and not result.dry_run
+            and saved_path is not None
+        ):
+            _commit_reconcile_plan(ctx, path)
+
     if not result.dry_run and not args.no_save:
         # Persist a canonical repo-relative POSIX value, not a lexical warning path.
         try:
@@ -944,6 +978,7 @@ def _cmd_review_body(
         and saved_path is not None
     ):
         if not result.recommendations:
+            _commit_saved_review()
             return 0
         loaded = load_review(saved_path)
         if _remote_non_tty_review_walk_allowed(args):
@@ -956,6 +991,7 @@ def _cmd_review_body(
                     response_policy=WalkResponsePolicy.SKIP_OR_QUIT,
                     render_recommendation=False,
                 )
+            _commit_saved_review()
             return 0
         # The remaining path is a full TTY walk with its existing actions.
         state = WalkState()
@@ -979,7 +1015,23 @@ def _cmd_review_body(
             skip_info=not args.include_info,
         )
 
+    _commit_saved_review()
     return 0
+
+
+def _commit_reconcile_plan(
+    ctx: PlanToolContext, path: Path, *, refresh: bool = False
+) -> None:
+    """Commit the reconcile verb's plan-owned footprint under one subject."""
+    from plan_tool.detail import _plan_slug
+
+    verb = "reconcile-plan --refresh" if refresh else "reconcile-plan"
+    slug = _plan_slug(path)
+    commit_all(
+        ctx.repo_root,
+        f"plan({slug}): {verb} — reconcile edits and saved report",
+        plan_commit_footprint(ctx.repo_root, path),
+    )
 
 
 def cmd_review_walk(args: argparse.Namespace) -> int:
@@ -1791,6 +1843,21 @@ def register(subparsers) -> dict[str, Handler]:
             "and an ineligible payload (a checkpoint, an unknown role, or "
             "another kind) each print their own note and fall back to a "
             "fresh review — never to an older save."
+        ),
+    )
+    p_review.add_argument(
+        "--commit",
+        action="store_true",
+        dest="commit",
+        help=(
+            "after the reconcile finishes, make one commit for this verb's "
+            "reconcile edits and saved report: only the plan file, the plan's "
+            "plan-details/<slug>/ directory, the detail files and lessons log "
+            "the plan declares, and the files under .plan-tool/ that .gitignore "
+            "does not exclude. Unlike 'run --commit', which commits each green "
+            "step, this is one commit for the whole reconcile-plan invocation. "
+            "Requires a clean working tree up front; off by default; ignored "
+            "under --dry-run or --no-save."
         ),
     )
 

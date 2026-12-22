@@ -426,9 +426,7 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
 - **T5 — export leg / UX / hygiene / cosmetic, and P4:** the P4 `direct`
   entry **#120** (the partial-mutation retry guard's baseline fail-open; one
   probe and a bounded retry) and the P4 `plan`
-  entries **#230** (`--time-budget` at durable batch boundaries) and **#89**
-  (`--commit` for `reconcile-code`/`reconcile-plan` — observed orphaning gap,
-  see its entry's "Evidence it recurs"); the P5 `plan` entry **#149** (compact
+  entry **#230** (`--time-budget` at durable batch boundaries); the P5 `plan` entry **#149** (compact
   detail schema; its plan is on the board's Blocked lane despite the `ready` label);
   **#56**; and the Bucket D consolidation pair
   **#79**–**#80** — where **#79 carries a warning**: four of its five original
@@ -4994,60 +4992,6 @@ working straight down the tiers.
 - **Status:** parked 2026-11-14; no observed drift between the two functions.
 - **Origin:** 2026-08-14, `/code-review` pass on the local-revision-observability
   merge's follow-up direct fixes.
-
-**#89 — Extend `--commit` to `reconcile-code` / `reconcile-plan` (orphaned saved reports)**
-
-- **Labels:** Route `plan`
-  · Readiness `ready` (sequence after the BUG_BACKLOG.md entry on `--commit` staging the whole tree; see Dependencies)
-  · Tier `experienced`
-  · Principle `survive-interruption` (a mutating verb leaves its saved report uncommitted)
-- **What:** `--commit` is accepted by four surfaces — `run` (per-step green
-  commits), `detail`, `completeness-audit`, and `manifest sweep`/archive.
-  `reconcile-plan` and `reconcile-code` mutate the repo (plan-side or
-  code-side edits) and also write a saved audit report, but leave the working
-  tree dirty. Extend `--commit` to those two verbs, each committing **its
-  own** edits **and** the saved report: `save_review`
-  (`review_persistence.py`) writes `<ts>-run-reconcile.json` /
-  `<ts>-detail-reconcile.json` to `plan-details/<slug>/reports/`
-  unconditionally (unless `--no-save`) with no git operation of its own, so
-  the report is exactly as orphan-prone as the edits the audit makes.
-- **Evidence it recurs:** two `reconcile-code` `run-reconcile.json` reports
-  (`audit-pass-persistence`, step 3, 2026-08-31 23:12/23:18 UTC) sat orphaned
-  — untracked, uncommitted — for a day. The operating habit at the time was to
-  sweep saved reports into their own dedicated commit (`644be98a` "save
-  reconcile-code reports", `881f8ba3`), but that habit lapsed once six
-  subsequent code-fix commits (`08af949d` through `306c9bd9`) landed
-  back-to-back with no report files staged at all — nothing in the tool
-  forced or reminded either commit to happen.
-- **Scope contract:**
-  - **Outcome:** `reconcile-plan` and `reconcile-code` accept `--commit` and
-    end on a clean tree, with the reconcile edits and the saved report in the
-    commit.
-  - **In scope:** `--commit` on those two verbs (the `detail`-style meaning:
-    one authoring-edit commit, not `run`'s per-step green commits), the
-    help text distinguishing the two meanings, and tests.
-  - **Out of scope / Non-goals:** deliberately not `create`, `split`, `merge`,
-    `scope-out`, or `annotate` (cut 2026-11-14): no gap has been observed on
-    them, and each would need its own commit-unit decision; re-open one only
-    when someone observes it orphaning files. No change to `run`'s per-step
-    commits or to the clean-tree precondition.
-  - **Allowed behavior changes:** the two verbs gain an opt-in flag; no
-    default changes.
-  - **Verification:** a reconcile run with `--commit` leaves no untracked
-    report and no dirty edit; without the flag behavior is unchanged.
-  - **Stop / defer:** if a verb cannot enumerate its footprint without new
-    bookkeeping, ship the other and file the rest.
-- **Design notes:** respect "commit only when the user asks": `--commit` is the
-  explicit opt-in. Bounded-commits rule still applies — one concern per commit.
-- **Effort:** small per verb (a `git add <its outputs> + commit` behind the
-  flag), medium overall.
-- **Approach:** `plan-tool` (a flag + commit-unit decision per verb) or `direct`
-  one verb at a time.
-- **Dependencies:** none outstanding: `commit_all` commits only the footprint
-  each verb passes it (`commit-scoped-to-verb-footprint`, 2026-11-15), so a new
-  `--commit` verb names its own footprint. Complements the `run --commit` mandate and [#87](#c-investigations--decision-making).
-- **Origin:** 2026-07-05 — user, after `create` had to be hand-committed while
-  building the auto-bridge-structural-remedies plan; narrowed 2026-11-14.
 
 **#83 — End-to-end bare-plan action-surface regression harness**
 

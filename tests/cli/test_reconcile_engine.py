@@ -46,6 +46,8 @@ from __future__ import annotations
 
 import argparse
 import functools
+import shutil
+import subprocess
 from datetime import datetime
 from pathlib import Path
 
@@ -53,6 +55,7 @@ import pytest
 
 from plan_tool import launcher
 from plan_tool.cli import (
+    build_parser,
     main,
     ReusableReconcile,
     _ask_reuse_saved_detail_reconcile,
@@ -1333,3 +1336,315 @@ def test_detail_reconcile_unusable_reply_leaves_one_receipt_and_keeps_report_and
     assert load_review(report).outcome_evidence_valid is False
     assert plan_path.read_bytes() == plan_before
     assert "SECRET-MARKER" not in log_path.read_text(encoding="utf-8")
+
+
+def _init_git_repo(root: Path) -> None:
+    for command in (
+        ["git", "init", "-q"],
+        ["git", "config", "user.email", "t@example.com"],
+        ["git", "config", "user.name", "Test"],
+    ):
+        subprocess.run(command, cwd=root, check=True, capture_output=True)
+
+
+def _git_commit_all(root: Path, message: str) -> None:
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "commit", "-q", "-m", message],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+
+
+class TestReconcileCodeCommitFlag:
+    """``reconcile-code --commit`` lands one scoped post-verb commit.
+
+    Claude is stubbed at the ``launcher.run_step`` invoker seam, so the real
+    command path (save, delta capture, commit) runs without a backend.
+    """
+
+    @staticmethod
+    def _git(repo, *args: str) -> str:
+        return subprocess.run(
+            ["git", *args],
+            cwd=repo.root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    @classmethod
+    def _head_count(cls, repo) -> int:
+        return int(cls._git(repo, "rev-list", "--count", "HEAD"))
+
+    @classmethod
+    def _committed_files(cls, repo) -> set[str]:
+        return {
+            line
+            for line in cls._git(
+                repo, "show", "--name-only", "--pretty=format:", "HEAD"
+            ).splitlines()
+            if line
+        }
+
+    @staticmethod
+    def _plan_text(step_count: int) -> str:
+        lines = [
+            "---",
+            "title: Demo Plan",
+            "status: in-progress",
+            "priority: low",
+            "steps:",
+        ]
+        for step_id in range(1, step_count + 1):
+            status = "done" if step_id == 1 else "pending"
+            lines.extend(
+                [
+                    f"  - id: {step_id}",
+                    f"    title: Step {step_id}",
+                    f"    files: [src/step{step_id}.py]",
+                    f"    detail: plans/plan-details/demo/"
+                    f"{step_id:02d}-step-{step_id}.md",
+                    f"    status: {status}",
+                ]
+            )
+        lines.extend(["---", "# Body", ""])
+        return "\n".join(lines)
+
+    def _setup_git_plan(self, repo, *, steps: int = 1) -> Path:
+        from plan_tool.cli.commit_footprint import ensure_state_ignore
+        from plan_tool.detail_artifacts import (
+            render_detail_format_version_marker,
+        )
+
+        shutil.rmtree(repo.root / ".git")
+        _init_git_repo(repo.root)
+        plan_path = repo.add_plan("1-demo", title="Demo Plan")
+        plan_path.write_text(self._plan_text(steps), encoding="utf-8")
+        for step_id in range(1, steps + 1):
+            detail_path = (
+                repo.root
+                / "plans"
+                / "plan-details"
+                / "demo"
+                / f"{step_id:02d}-step-{step_id}.md"
+            )
+            detail_path.parent.mkdir(parents=True, exist_ok=True)
+            detail_path.write_text(
+                f"# Step {step_id}\n"
+                f"{render_detail_format_version_marker()}\n\n"
+                "Detail body.\n",
+                encoding="utf-8",
+            )
+        repo.write_manifest()
+        src = repo.root / "src"
+        src.mkdir()
+        (src / ".gitkeep").write_text("", encoding="utf-8")
+        ensure_state_ignore(repo.root)
+        _git_commit_all(repo.root, "init")
+        return plan_path
+
+    @staticmethod
+    def _bind_invoker(
+        monkeypatch: pytest.MonkeyPatch,
+        repo,
+        written_paths: list[str],
+    ) -> list[int]:
+        calls: list[int] = []
+
+        def stub(_prompt: str) -> tuple[int, str]:
+            calls.append(len(calls) + 1)
+            index = len(calls) - 1
+            relative = written_paths[min(index, len(written_paths) - 1)]
+            target = repo.root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(f"edit {index + 1}\n", encoding="utf-8")
+            return (0, "## Findings\n\n_(none)_\n")
+
+        # ``run_step`` binds its invoker default at definition time.
+        monkeypatch.setattr(
+            "plan_tool.cli.reconcile.run_step",
+            functools.partial(launcher.run_step, invoker=stub),
+        )
+        return calls
+
+    def test_reconcile_code_commit_flag_parses_to_true(self) -> None:
+        args = build_parser().parse_args(
+            ["reconcile-code", "demo", "--commit"]
+        )
+        assert args.commit is True
+
+    def test_reconcile_code_commit_flag_absent_defaults_false(self) -> None:
+        args = build_parser().parse_args(["reconcile-code", "demo"])
+        assert args.commit is False
+        assert getattr(argparse.Namespace(), "commit", False) is False
+
+    def test_reconcile_code_commit_clean_tree_commits_footprint_and_code_edits(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        calls = self._bind_invoker(monkeypatch, tmp_repo, ["src/step1.py"])
+        before = self._head_count(tmp_repo)
+
+        rc = main(
+            tmp_repo.argv(
+                "reconcile-code", "demo", "--step", "1", "--commit"
+            )
+        )
+
+        assert rc == 0
+        assert len(calls) == 1
+        assert self._head_count(tmp_repo) == before + 1
+        subject = self._git(tmp_repo, "log", "-1", "--pretty=%s")
+        assert subject == (
+            "plan(1-demo): reconcile-code — reconcile edits and saved report"
+        )
+        committed = self._committed_files(tmp_repo)
+        assert "src/step1.py" in committed
+        assert any(
+            path.startswith("plans/plan-details/demo/reports/")
+            for path in committed
+        )
+        assert self._git(tmp_repo, "status", "--porcelain") == ""
+
+    def test_reconcile_code_commit_dirty_tree_refuses_rc2(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        (tmp_repo.root / "stray.txt").write_text("dirty\n", encoding="utf-8")
+        calls: list[int] = []
+        monkeypatch.setattr(
+            "plan_tool.cli.reconcile.run_step",
+            lambda *a, **k: calls.append(1),
+        )
+        before = self._head_count(tmp_repo)
+
+        rc = main(
+            tmp_repo.argv(
+                "reconcile-code", "demo", "--step", "1", "--commit"
+            )
+        )
+
+        assert rc == 2
+        assert calls == []
+        assert "clean working tree" in capsys.readouterr().err
+        assert self._head_count(tmp_repo) == before
+
+    def test_reconcile_code_no_commit_flag_does_not_commit(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        calls = self._bind_invoker(monkeypatch, tmp_repo, ["src/step1.py"])
+
+        def _boom(*_args, **_kwargs):  # pragma: no cover - must not be called
+            raise AssertionError("no --commit flag must not invoke commit_all")
+
+        monkeypatch.setattr("plan_tool.cli.reconcile.commit_all", _boom)
+        before = self._head_count(tmp_repo)
+
+        rc = main(
+            tmp_repo.argv("reconcile-code", "demo", "--step", "1")
+        )
+
+        assert rc == 0
+        assert len(calls) == 1
+        assert self._head_count(tmp_repo) == before
+
+    def test_reconcile_code_commit_dry_run_skips_gate_and_commit(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        (tmp_repo.root / "stray.txt").write_text("dirty\n", encoding="utf-8")
+        calls = self._bind_invoker(monkeypatch, tmp_repo, ["src/step1.py"])
+
+        def _boom(*_args, **_kwargs):  # pragma: no cover - must not be called
+            raise AssertionError("--dry-run must not invoke commit_all")
+
+        monkeypatch.setattr("plan_tool.cli.reconcile.commit_all", _boom)
+        before = self._head_count(tmp_repo)
+
+        rc = main(
+            tmp_repo.argv(
+                "reconcile-code",
+                "demo",
+                "--step",
+                "1",
+                "--commit",
+                "--dry-run",
+            )
+        )
+
+        assert rc == 0
+        assert calls == []
+        assert self._head_count(tmp_repo) == before
+
+    def test_reconcile_code_no_save_commit_skips_commit(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        calls = self._bind_invoker(monkeypatch, tmp_repo, ["src/step1.py"])
+
+        def _boom(*_args, **_kwargs):  # pragma: no cover - must not be called
+            raise AssertionError("--no-save must not invoke commit_all")
+
+        monkeypatch.setattr("plan_tool.cli.reconcile.commit_all", _boom)
+        before = self._head_count(tmp_repo)
+
+        rc = main(
+            tmp_repo.argv(
+                "reconcile-code",
+                "demo",
+                "--step",
+                "1",
+                "--no-save",
+                "--commit",
+            )
+        )
+
+        assert rc == 0
+        assert len(calls) == 1
+        assert self._head_count(tmp_repo) == before
+
+    def test_reconcile_code_all_produces_one_commit_not_per_step(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo, steps=2)
+        calls = self._bind_invoker(
+            monkeypatch, tmp_repo, ["src/step1.py", "src/step2.py"]
+        )
+        before = self._head_count(tmp_repo)
+
+        rc = main(
+            tmp_repo.argv("reconcile-code", "demo", "--all", "--commit")
+        )
+
+        assert rc == 0
+        assert len(calls) == 2
+        assert self._head_count(tmp_repo) == before + 1
+        subject = self._git(tmp_repo, "log", "-1", "--pretty=%s")
+        assert "reconcile-code" in subject
+        assert "reconcile-plan" not in subject
+        committed = self._committed_files(tmp_repo)
+        assert {"src/step1.py", "src/step2.py"} <= committed
+        assert any(
+            path.startswith("plans/plan-details/demo/reports/")
+            for path in committed
+        )
+        assert self._git(tmp_repo, "status", "--porcelain") == ""
+
+    def test_reconcile_code_commit_subject_does_not_contain_reconcile_plan(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._setup_git_plan(tmp_repo)
+        self._bind_invoker(monkeypatch, tmp_repo, ["src/step1.py"])
+
+        assert main(
+            tmp_repo.argv(
+                "reconcile-code", "demo", "--step", "1", "--commit"
+            )
+        ) == 0
+
+        subject = self._git(tmp_repo, "log", "-1", "--pretty=%s")
+        assert "reconcile-code" in subject
+        assert "reconcile-plan" not in subject

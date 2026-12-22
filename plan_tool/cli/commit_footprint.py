@@ -1,9 +1,10 @@
 """Which paths a plan owns for ``--commit``, and plan-tool's default ignore
 file for its runtime state.
 
-One footprint rule shared by ``detail``, ``completeness-audit`` and ``run``,
-so their footprints cannot drift. First-party imports: ``parser``,
-``review_persistence``, and ``cli.gitcommit`` (lazily, for the commit).
+One footprint rule shared by ``detail``, ``completeness-audit``, ``run``,
+``reconcile-plan``, and ``reconcile-code``, so their footprints cannot drift.
+First-party imports: ``parser``, ``review_persistence``, and ``cli.gitcommit``
+(lazily, for the commit).
 """
 
 from __future__ import annotations
