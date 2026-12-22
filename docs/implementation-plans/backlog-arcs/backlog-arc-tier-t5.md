@@ -45,18 +45,13 @@ restate the work.
 
 1. **#120** — `direct`, `ready`. Close the partial-mutation retry guard's
    baseline-instant fail-open.
-2. **#230** — `plan`, `ready`. Extend the shipped `--time-budget` stop to
+2. **#230** — `plan`, `evidence-gated`. Extend the shipped `--time-budget` stop to
    durable batch boundaries.
-3. **#89** — `plan`, `ready`. Extend `--commit` to `reconcile-code` /
-   `reconcile-plan`. The entry's Dependencies line records none outstanding
-   after `commit-scoped-to-verb-footprint`. The remaining `BUG_BACKLOG.md`
-   entry on `run --commit` committing a concurrent write still says it lands
-   before any widening of `--commit` to more verbs.
-4. **#149** — `plan`. Compact `detail` schema. The plan
+3. **#149** — `plan`. Compact `detail` schema. The plan
    `detail-verbosity-compact-summary` is on the board's Blocked lane pending
    a run-grade re-baseline; the entry's Readiness label still reads `ready`.
-5. **#56** — add a linter (ruff) and pre-commit gate.
-6. **#79**–**#80** — the Bucket D consolidation pair. See the decision gate
+4. **#56** — add a linter (ruff) and pre-commit gate.
+5. **#79**–**#80** — the Bucket D consolidation pair. See the decision gate
    above before touching #79's claims.
 
 **#107** and **#81** are parked. **#102** is promoted (IPPT-11). **#308**

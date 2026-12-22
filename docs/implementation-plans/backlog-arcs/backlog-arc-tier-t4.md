@@ -25,7 +25,7 @@ push automatically; push only when the user explicitly requests it.
 
 ## Ordered route
 
-1. **#198** — plan provenance trailers on green and archive commits, and
+1. **#198** — `decision-needed`. Plan provenance trailers on green and archive commits, and
    `list --archived` read from the git log. Read its full `BACKLOG.md` entry
    before acting; this file does not restate the work.
 
