@@ -20,7 +20,7 @@ Review feedback for the session that built the change. Retire this file when the
 | Reviewer | `/code-review high`, forked report-only |
 | Head | `a068e4a6c` |
 | Checks | Reviewer: none, findings come from reading the code. Implementing session: each fix had a new test that failed first; full suite 16,864 passed, 65 skipped. No review pass over `213aa2af7` or `a068e4a6c` yet |
-| Disposition | Every row recorded. Pass 1: 1–4, 6, 8 and 9 fixed, 5 and 7 tracked. Pass 2: P2-1, P2-3 and P2-4 fixed, P2-2 declined by the owner. Next: review pass 3 |
+| Disposition | Passes 1 and 2: every row recorded. Pass 3: four findings `pending` |
 
 ### For the implementing session
 
@@ -160,3 +160,41 @@ Range: `213aa2af7` and `a068e4a6c`, plus `5605c4689`, which pass 2 read but noth
 - Under `--all --commit`, a sweep that halts on a failed step commits nothing, leaving earlier steps' edits uncommitted with a non-zero exit. Read from the code; not raised by either pass.
 - No test covers `reconcile-code --all --commit` on a dirty tree. The refusal sits on the path `--step` and `--all` share.
 
+### Pass 3 (2026-12-22, `48a30a47c`)
+
+`/code-review high`, forked report-only, given the settled decisions above. Read from the code and existing tests; no tests run.
+
+| # | Severity | Location | Disposition |
+| --- | --- | --- | --- |
+| P3-1 | important (rare) | `plan_tool/cli/review_cmd.py:1069` | pending (owner decision on approach) |
+| P3-2 | nit | `plan_tool/cli/reconcile.py:1884` | pending |
+| P3-3 | nit | `plan_tool/cli/reconcile.py:1792` | pending |
+| P3-4 | nit | `plan_tool/cli/run_cmd.py:2101` | pending |
+
+Checked with no problem found: `WalkState` passed to both walks, and the lazy `_step_footprint` import. The `--all --commit` dirty-tree refusal (`reconcile.py:1504`) runs before the `--all` dispatch, so it applies; it still has no test.
+
+#### P3-1. A split or merge can leave detail-file moves uncommitted
+
+The `reconcile-plan` footprint is built from the plan's pointers after the walk. With detail files outside `plan-details/<slug>/`, the deleted old path (and a merge's `archive/` copy) is not in it.
+
+- **Scenario:** a step's `detail:` points outside `plan-details/demo/`; a split or merge confirmed in the walk renumbers it. The old path stays as an unstaged deletion, nothing is reported, and the next `--commit` run exits 2.
+- **Suggested fix:** also pass the footprint read before the walk, as `_step_footprint` allows with `plan_footprint`, or file a backlog entry.
+- **Note:** this is the third miss in what `--commit` includes (after P1-1 and P2-1).
+
+#### P3-2. A halted `--all --commit` sweep does not say edits are left uncommitted
+
+The same holds for a mid-sweep plan read failure (`reconcile.py:1851`), Ctrl-C, and a failed single-step audit, which prints only "plan unchanged". No test covers a halting sweep with `--commit`.
+
+- **Suggested fix:** under `commit_active`, print that nothing was committed and edits remain in the working tree; keep not committing.
+
+#### P3-3. The `reconcile-code` commit condition is written twice
+
+`reconcile.py:1493-1497` and `:1792-1796`. `reconcile-plan` has one predicate (`_reconcile_plan_commit_active`).
+
+- **Suggested fix:** use one predicate in `_cmd_run_reconcile` and `_cmd_run_reconcile_all`.
+
+#### P3-4. `run --commit` help is wrong about `--dry-run`
+
+The help says it warns under `--dry-run`; the code (`run_cmd.py:1150-1152`) deliberately stays silent.
+
+- **Suggested fix:** say `--dry-run` ignores it silently and only review modes warn; regenerate `docs/cli/run.md`.
