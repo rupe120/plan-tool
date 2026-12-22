@@ -959,7 +959,7 @@ Logic review converged on two consecutive clean passes. The later backlog and le
 | Last logic change | `07a71bff7` |
 | Checks | Full suite at `07a71bff7`: 16,809 passed, 65 skipped, without backend binaries |
 | Reviewers | Pass 0: `/code-review 469` at `bddaa6f2f`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
-| Disposition | In review |
+| Disposition | Converged |
 
 Settled: prose references are reported and never rewritten. Bodies of replaced steps
 (previewed for archive, or newly authored) are not scanned. Detail files that no
@@ -1034,3 +1034,10 @@ Pass 7 (`07a71bff7`), low-yield:
 2. `step-5` is not listed: `declined`, the report covers the forms the changelog names.
 3. A heading below a leading blank line is not rewritten: `declined`, the report lists it, so the
    miss is visible.
+
+Pass 8 (`6d9c9d6dc`), low-yield:
+
+1. A step folded by a `merge` is reported as carved out: `tracked` in `BUG_BACKLOG.md`.
+
+Closed 2026-12-21: **converged**. Passes 7 and 8 were consecutive low-yield passes on the last
+logic change, `07a71bff7`.

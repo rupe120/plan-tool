@@ -1280,13 +1280,15 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/scope_out.py` (`apply_narrow`'s rollback),
   `plan_tool/renumber_refs.py:warn_ref_hits`.
 - **Symptom:** After a `merge`, a reference to the surviving step reads
-  "step N (carved out)" although step N exists. When `write_plan` fails after a
+  "step N (carved out)" although step N exists, and a reference to a folded step
+  reads the same way without naming the step its work moved into. When `write_plan` fails after a
   `split`, `merge` or `scope-out` has rewritten detail headings, the rollback restores the file
   paths and leaves the new step number on line 1 until the command is re-run.
   `warn_ref_hits` prints no introductory line. A reference to a split step reads
   "now step <last half>", and a dry run or recommend-only `scope-out` words the
   renumber as done.
-- **Fix:** Label the survivor by what happened to it rather than as carved;
+- **Fix:** Label the survivor and the folded members by what happened to them rather
+  than as carved;
   restore the original heading line on rollback; give the report the header
   `_render_body_sweep_hits` prints;
   name both halves of a split step; say "would become" in previews.
