@@ -94,8 +94,16 @@ def call_tool(root: Path, name: str, a: dict) -> str:
     raise ValueError(f"unknown tool {name}")
 
 
+def masked_json(obj) -> str:
+    """AWS error text names the account and organization; result files are committed."""
+    text = json.dumps(obj)
+    text = re.sub(r"(arn:aws[\w-]*:[\w-]*:[\w-]*:)\d{12}(?=:)", r"\g<1>000000000000", text)
+    text = re.sub(r"\bo-(?=[a-z0-9]*\d)[a-z0-9]{10,32}\b", "o-redacted", text)
+    return re.sub(r"\bp-(?=[a-z0-9]*\d)[a-z0-9]{8}\b", "p-redacted", text)
+
+
 def emit(obj):
-    print(json.dumps(obj), flush=True)
+    print(masked_json(obj), flush=True)
 
 
 def spent() -> float:
@@ -108,7 +116,7 @@ def record(entry):
     LEDGER.parent.mkdir(exist_ok=True)
     with LEDGER.open("a") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
-        fh.write(json.dumps(entry) + "\n")
+        fh.write(masked_json(entry) + "\n")
 
 
 def main():
