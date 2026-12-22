@@ -18,9 +18,9 @@ Review feedback for the session that built the change. Retire this file when the
 | Branch | `reconcile-verbs-commit-flag` (PR #473) |
 | Review range | `origin/HEAD...832610bf0` |
 | Reviewer | `/code-review high`, forked report-only |
-| Head | `a068e4a6c` |
-| Checks | Reviewer: none, findings come from reading the code. Implementing session: each fix had a new test that failed first; full suite 16,864 passed, 65 skipped. No review pass over `213aa2af7` or `a068e4a6c` yet |
-| Disposition | Passes 1 and 2: every row recorded. Pass 3: four findings `pending`, all to be fixed (owner, 2026-12-22) |
+| Head | `d80f0026d` |
+| Checks | Reviewers: none, findings come from reading the code. Implementing session: each behavior fix had a new test that failed first; full suite 16,869 passed, 65 skipped. No review pass over `d80f0026d` |
+| Disposition | Every row recorded. Passes 1–3 closed: all fixed except 5 and 7 (tracked) and P2-2 (declined by the owner). Review stops here by the owner's decision |
 
 ### For the implementing session
 
@@ -166,10 +166,10 @@ Range: `213aa2af7` and `a068e4a6c`, plus `5605c4689`, which pass 2 read but noth
 
 | # | Severity | Location | Disposition |
 | --- | --- | --- | --- |
-| P3-1 | important (rare) | `plan_tool/cli/review_cmd.py:1069` | pending: small patch chosen (owner, 2026-12-22) |
-| P3-2 | nit | `plan_tool/cli/reconcile.py:1884` | pending |
-| P3-3 | nit | `plan_tool/cli/reconcile.py:1792` | pending |
-| P3-4 | nit | `plan_tool/cli/run_cmd.py:2101` | pending |
+| P3-1 | important (rare) | `plan_tool/cli/review_cmd.py:1069` | fixed `d80f0026d`: `reconcile-plan` also commits the footprint read before the walk and the `archive/` beside each pre-walk detail file (a merge's copy is new, so the old footprint alone misses it). `test_commit_includes_detail_moves_outside_the_plan_directory`, which moves files the way a renumber and a fold do rather than running `split` or `merge` |
+| P3-2 | nit | `plan_tool/cli/reconcile.py:1884` | fixed `d80f0026d`: a failed, halted or interrupted `reconcile-code --commit` warns that nothing was committed, for one step and `--all`, and still commits nothing. `test_reconcile_code_unfinished_run_says_nothing_was_committed` |
+| P3-3 | nit | `plan_tool/cli/reconcile.py:1792` | fixed `d80f0026d`: `_cmd_run_reconcile` decides `--commit` once and commits for both scopes; the sweep no longer commits |
+| P3-4 | nit | `plan_tool/cli/run_cmd.py:2101` | fixed `d80f0026d`: the help says `--dry-run` ignores `--commit` silently and review modes warn; `docs/cli/run.md` regenerated |
 
 Checked with no problem found: `WalkState` passed to both walks, and the lazy `_step_footprint` import. The `--all --commit` dirty-tree refusal (`reconcile.py:1504`) runs before the `--all` dispatch, so it applies; it still has no test.
 
