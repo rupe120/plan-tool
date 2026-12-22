@@ -337,6 +337,9 @@ Release notes for plan-tool. Unreleased changes wait as fragments in
   instead of as a deliberate decline, so the audit trend keeps the finding open.
   Reports saved earlier are unchanged.
 
+- When a backend call fails after editing files and plan-tool refuses to retry it, the output now names the failure,
+  such as a provider rate limit, before the advice about the uncommitted edits.
+
 <a id='changelog-1.10.0'></a>
 ## 1.10.0 — 2026-12-01
 
