@@ -956,8 +956,8 @@ Logic review converged on two consecutive clean passes. The later backlog and le
 | Change | PR #469: `split`, `merge` and `scope-out` rewrite detail headings and report stale step references |
 | Branch | `structural-renumber-detail-h1s` |
 | Review range | `origin/main...HEAD` |
-| Last logic change | `f1cad6cb1` |
-| Checks | Full suite at `f1cad6cb1`: 16,807 passed, 65 skipped, without backend binaries |
+| Last logic change | `07a71bff7` |
+| Checks | Full suite at `07a71bff7`: 16,809 passed, 65 skipped, without backend binaries |
 | Reviewers | Pass 0: `/code-review 469` at `bddaa6f2f`. Passes 1 onward: independent headless `claude -p` sessions at high effort |
 | Disposition | In review |
 
@@ -1027,3 +1027,10 @@ Pass 6 (`c472b2591`), not low-yield:
    `BUG_BACKLOG.md`.
 3. A non-breaking space after `step` hides a reference, since the patterns accept only space and
    tab: `fixed` in the pass 6 fix commit.
+
+Pass 7 (`07a71bff7`), low-yield:
+
+1. A "no hits" test asserted a substring no hit line contains: `fixed` in the pass 7 commit (test only).
+2. `step-5` is not listed: `declined`, the report covers the forms the changelog names.
+3. A heading below a leading blank line is not rewritten: `declined`, the report lists it, so the
+   miss is visible.

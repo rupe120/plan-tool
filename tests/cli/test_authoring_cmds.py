@@ -2341,7 +2341,7 @@ class TestSplitCmd:
         )
 
         assert rc == 0
-        assert "L[" not in capsys.readouterr().err
+        assert "-id]" not in capsys.readouterr().err  # no [shifted-id] or [carved-id] line
 
     def test_cmd_split_dry_run_renders_ref_scan_hits(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch,
