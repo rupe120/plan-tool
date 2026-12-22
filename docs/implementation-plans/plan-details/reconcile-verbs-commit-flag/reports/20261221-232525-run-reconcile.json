@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "plan_slug": "reconcile-verbs-commit-flag",
+  "plan_path": "docs/implementation-plans/2-reconcile-verbs-commit-flag.md",
+  "created_at": "2026-12-21T23:25:25Z",
+  "kind": "run-reconcile",
+  "step_id": 1,
+  "plan_fingerprint": "858193784fda8e638f83a11e3d4abb476cbf7a7e72f5abcbd3e73df3dfbd4044",
+  "code_fingerprint": {
+    "CLAUDE.md": "f41dd4313bc87f2aacb3d7b18cbda5969164dd107adc57bdc6b1967e51e89497",
+    "docs/cli/reconcile-code.md": "4414df570b2a38f0fae71751f6d125707569a10791620807262ccb8a3a264fee",
+    "docs/cli/reconcile-plan.md": "a8a981f457447c5efcdc3b8717f237c1306b2fe045de58d222e7fb1583dc778a",
+    "plan_tool/cli/commit_footprint.py": "77cc80dc8899af9337b8a48e3870cbe5c9d59a55e0cee900b26a27ce1850eb3a",
+    "plan_tool/cli/reconcile.py": "8ab985bd94da2c00781e05a9881561aa69fb6c8b9d92533b148e56e85559a8fb",
+    "plan_tool/cli/review_cmd.py": "61981674b262a559a2132cf544111e5ea872d92666a6af7c3ca18793c35c2c53",
+    "plan_tool/cli/run_cmd.py": "78ea220bc643d5e1c6cef45cf37f523f77c5146d91507f35a696c6e58dc5ad34",
+    "tests/cli/package_surface_help.golden.txt": "521917edd7c8322157a85be1c4a8937945e021df650828b7de24b47ca3003629",
+    "tests/cli/test_reconcile_engine.py": "51a1c9462eef2fffe74ae213001fd5dd3ea3a7266ef3d5e009736bb502973f33",
+    "tests/cli/test_review_cmds.py": "10a6ec4238f5d04cb9080c907f356f544ed0cd4e3c999d7fc754f75e3f41bd59"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {},
+  "detail_bundle_fingerprint_present": false,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "Step 1 \u2014 0 critical / 0 high / 0 medium / 0 nits\n\nCompleted-sibling context informed this classification: 3 of 3 completed sibling step(s) supplied non-shared declared paths.\n\nSelected-step outcome: clean \u2014 no selected-step drift was reported.",
+  "recommendations": [],
+  "annotations": {}
+}

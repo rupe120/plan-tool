@@ -1254,6 +1254,40 @@ class TestRunReuseFlags:
         assert pinned.reuse_id == "20260612-120000"
 
 
+class TestReconcileCodeCommitFlagRegistration:
+    def test_reconcile_code_commit_flag_registered(self) -> None:
+        from plan_tool.cli import build_parser
+
+        parser = build_parser()
+        passed = parser.parse_args(["reconcile-code", "demo", "--commit"])
+        omitted = parser.parse_args(["reconcile-code", "demo"])
+
+        assert passed.commit is True
+        assert getattr(passed, "commit", False) is True
+        assert omitted.commit is False
+        assert getattr(omitted, "commit", False) is False
+
+    def test_reconcile_code_commit_flag_absent_defaults_false(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import plan_tool.cli.reconcile as reconcile_cmd
+
+        args = argparse.Namespace(name="demo", all=False)
+        monkeypatch.setattr(
+            reconcile_cmd,
+            "_run_run_reconcile_step",
+            lambda *a, **k: argparse.Namespace(rc=0),
+        )
+
+        assert getattr(args, "commit", False) is False
+        assert (
+            reconcile_cmd._cmd_run_reconcile(
+                args, ctx=_ctx(tmp_path), plan_path=tmp_path / "1-demo.md"
+            )
+            == 0
+        )
+
+
 # --------------------------------------------------------------------------
 # Branch-awareness preflight guard (``_preflight_branch_guard``)
 # --------------------------------------------------------------------------

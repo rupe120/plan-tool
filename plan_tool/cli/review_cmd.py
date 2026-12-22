@@ -37,6 +37,7 @@ import contextlib
 import os
 import sys
 from pathlib import Path, PureWindowsPath
+from collections.abc import Sequence
 from typing import Optional
 
 from plan_tool.launcher import (
@@ -94,7 +95,12 @@ from plan_tool.style import (
 )
 
 from plan_tool.cli.console import _format_relative_age, _print_next_steps
+from plan_tool.cli.commit_footprint import commit_state_ignore, plan_commit_footprint
 from plan_tool.cli.context import _load_context
+from plan_tool.cli.gitcommit import (
+    commit_all,
+    working_tree_dirty as _working_tree_dirty,
+)
 from plan_tool.cli.parser import Handler, make_yes_parent
 from plan_tool.cli.reconcile import (
     _note_reuse_code_drift,
@@ -719,6 +725,24 @@ def cmd_review(args: argparse.Namespace) -> int:
     ctx = _load_context(args)
     path = resolve_plan_for_context(ctx, args.name)
 
+    # ``--commit`` requires a clean tree up front: the commit stages the
+    # plan's reconcile footprint, so a pre-existing edit inside it would fold
+    # in. Skipped under --dry-run, matching the other --commit verbs.
+    if (
+        getattr(args, "commit", False)
+        and getattr(args, "no_save", False)
+        and not getattr(args, "dry_run", False)
+    ):
+        warn("--commit is ignored with --no-save: nothing is committed.")
+    if _reconcile_plan_commit_active(args):
+        commit_state_ignore(ctx.repo_root)
+        if _working_tree_dirty(ctx.repo_root):
+            error(
+                "--commit requires a clean working tree (commit or stash "
+                "your changes first)."
+            )
+            return 2
+
     # --refresh short-circuits the audit: drift-gate the plan's grounding
     # against the code (no claude call) and reconcile only the changed files.
     # Branch before the reuse prompt / review_plan_full so neither runs.
@@ -753,6 +777,8 @@ def cmd_review(args: argparse.Namespace) -> int:
                 dry_run=bool(getattr(args, "dry_run", False)),
             )
             rc = _render_refresh(outcome, args.name)
+            if _reconcile_plan_commit_active(args) and rc == 0:
+                rc = _commit_reconcile_plan(ctx, path, refresh=True)
             return rc
         except KeyboardInterrupt:
             rc = 130
@@ -809,69 +835,100 @@ def _cmd_review_body(
     reuse_path: Path | None,
 ) -> int:
     """``cmd_review``'s work, under the caller's open run log."""
+    state = WalkState()
+    if _reconcile_plan_commit_active(args):
+        state.written_paths.extend(_detail_paths_before_walk(ctx, path))
     if reuse_path is not None:
-        try:
-            saved = load_review(reuse_path)
-        except ReviewLoadError as exc:
-            print(f"error loading saved review: {exc}", file=sys.stderr)
-            return 1
-        # Reuse reaches this path under --reuse / --yes / non-TTY stdin too.
-        # Ordinary non-TTY runs report and return; explicit remote mode may
-        # enter only its restricted skip-or-quit walk below.
-        walk_allowed = _review_walk_environment_allows(args)
-        remote_non_tty_walk = _remote_non_tty_review_walk_allowed(args)
-        verb = "Walking" if walk_allowed else "Reusing"
-        print(f"\n{verb} saved review {reuse_path}")
-        if not saved.recommendations:
-            print("(saved review has no recommendations to walk)")
-            return 0
-        if remote_non_tty_walk:
-            _render_saved_review_findings(saved)
-            if _review_has_promptable_recommendation(
-                saved, include_info=args.include_info
-            ):
-                walk_recommendations(
-                    saved,
-                    skip_info=not args.include_info,
-                    response_policy=WalkResponsePolicy.SKIP_OR_QUIT,
-                    render_recommendation=False,
-                )
-            return 0
-        if not walk_allowed:
-            warn(
-                f"non-interactive stdin: skipping the walk "
-                f"({len(saved.recommendations)} finding(s)). Re-run "
-                f"`plan-tool reconcile-plan-walk {args.name} --id "
-                f"{reuse_path.stem}` on a terminal to walk them."
-            )
-            for rec in saved.recommendations:
-                print(
-                    f"  {rec.source}/{rec.severity}: {rec.title.strip()} "
-                    f"[{confidence_label(rec.confidence)}]"
-                )
-            return 0
-        state = WalkState()
-        action_fn = _build_review_action_fn(
-            ctx=ctx,
-            plan_path=path,
-            plan_name=args.name,
-            allow_structural_remedy=getattr(args, "apply_structural", False),
-            allow_merge_remedy=getattr(args, "merge_remedy", False),
-            allow_reground_remedy=getattr(args, "reground_remedy", False),
-            reground_rebaseline=getattr(args, "reground_rebaseline", False),
-            saved_plan_fingerprint=saved.plan_fingerprint,
-            allow_structural_verdict=True,
-            state=state,
-            run_logger=run_logger,
+        rc = _walk_reused_review(
+            args, ctx, path, run_logger, reuse_path=reuse_path, state=state
         )
-        walk_recommendations(
-            saved,
-            action_fn=action_fn,
-            state=state,
-            skip_info=not args.include_info,
-        )
-        return 0
+        if rc == 0 and _reconcile_plan_commit_active(args):
+            return _commit_reconcile_plan(ctx, path, extra=state.written_paths)
+        return rc
+    return _audit_and_walk_review(args, ctx, path, run_logger, state=state)
 
+
+def _walk_reused_review(
+    args: argparse.Namespace,
+    ctx,
+    path: Path,
+    run_logger: Optional[RunLogWriter],
+    *,
+    reuse_path: Path,
+    state: WalkState,
+) -> int:
+    """Report or walk the saved review the operator chose to reuse."""
+    try:
+        saved = load_review(reuse_path)
+    except ReviewLoadError as exc:
+        print(f"error loading saved review: {exc}", file=sys.stderr)
+        return 1
+    # Reuse reaches this path under --reuse / --yes / non-TTY stdin too.
+    # Ordinary non-TTY runs report and return; explicit remote mode may
+    # enter only its restricted skip-or-quit walk below.
+    walk_allowed = _review_walk_environment_allows(args)
+    remote_non_tty_walk = _remote_non_tty_review_walk_allowed(args)
+    verb = "Walking" if walk_allowed else "Reusing"
+    print(f"\n{verb} saved review {reuse_path}")
+    if not saved.recommendations:
+        print("(saved review has no recommendations to walk)")
+        return 0
+    if remote_non_tty_walk:
+        _render_saved_review_findings(saved)
+        if _review_has_promptable_recommendation(
+            saved, include_info=args.include_info
+        ):
+            walk_recommendations(
+                saved,
+                skip_info=not args.include_info,
+                response_policy=WalkResponsePolicy.SKIP_OR_QUIT,
+                render_recommendation=False,
+            )
+        return 0
+    if not walk_allowed:
+        warn(
+            f"non-interactive stdin: skipping the walk "
+            f"({len(saved.recommendations)} finding(s)). Re-run "
+            f"`plan-tool reconcile-plan-walk {args.name} --id "
+            f"{reuse_path.stem}` on a terminal to walk them."
+        )
+        for rec in saved.recommendations:
+            print(
+                f"  {rec.source}/{rec.severity}: {rec.title.strip()} "
+                f"[{confidence_label(rec.confidence)}]"
+            )
+        return 0
+    action_fn = _build_review_action_fn(
+        ctx=ctx,
+        plan_path=path,
+        plan_name=args.name,
+        allow_structural_remedy=getattr(args, "apply_structural", False),
+        allow_merge_remedy=getattr(args, "merge_remedy", False),
+        allow_reground_remedy=getattr(args, "reground_remedy", False),
+        reground_rebaseline=getattr(args, "reground_rebaseline", False),
+        saved_plan_fingerprint=saved.plan_fingerprint,
+        allow_structural_verdict=True,
+        state=state,
+        run_logger=run_logger,
+    )
+    walk_recommendations(
+        saved,
+        action_fn=action_fn,
+        state=state,
+        skip_info=not args.include_info,
+    )
+    return 0
+
+
+def _audit_and_walk_review(
+    args: argparse.Namespace,
+    ctx,
+    path: Path,
+    run_logger: Optional[RunLogWriter],
+    *,
+    state: WalkState,
+) -> int:
+    """Run a fresh audit, save it, and walk its findings."""
     try:
         # The sink is what lands the audit's claude call in the log; the open
         # writer alone records nothing. Covers the lessons-extraction call in
@@ -906,6 +963,12 @@ def _cmd_review_body(
     # The save artifact lets `plan-tool reconcile-plan-walk` step through the
     # recommendations later without re-invoking claude.
     saved_path: Optional[Path] = None
+
+    def _commit_saved_review() -> int:
+        if _reconcile_plan_commit_active(args) and saved_path is not None:
+            return _commit_reconcile_plan(ctx, path, extra=state.written_paths)
+        return 0
+
     if not result.dry_run and not args.no_save:
         # Persist a canonical repo-relative POSIX value, not a lexical warning path.
         try:
@@ -944,7 +1007,7 @@ def _cmd_review_body(
         and saved_path is not None
     ):
         if not result.recommendations:
-            return 0
+            return _commit_saved_review()
         loaded = load_review(saved_path)
         if _remote_non_tty_review_walk_allowed(args):
             if _review_has_promptable_recommendation(
@@ -956,9 +1019,8 @@ def _cmd_review_body(
                     response_policy=WalkResponsePolicy.SKIP_OR_QUIT,
                     render_recommendation=False,
                 )
-            return 0
+            return _commit_saved_review()
         # The remaining path is a full TTY walk with its existing actions.
-        state = WalkState()
         action_fn = _build_review_action_fn(
             ctx=ctx,
             plan_path=path,
@@ -979,6 +1041,58 @@ def _cmd_review_body(
             skip_info=not args.include_info,
         )
 
+    return _commit_saved_review()
+
+
+def _reconcile_plan_commit_active(args: argparse.Namespace) -> bool:
+    """``--commit`` applies: ignored under ``--dry-run`` and ``--no-save``."""
+    return bool(
+        getattr(args, "commit", False)
+        and not getattr(args, "dry_run", False)
+        and not getattr(args, "no_save", False)
+    )
+
+
+def _detail_paths_before_walk(ctx: PlanToolContext, path: Path) -> list[Path]:
+    """The footprint as the walk finds it, plus each detail file's ``archive/``.
+
+    A split or merge moves detail files and repoints the plan, so the footprint
+    read at commit time no longer names the old paths.
+    """
+    paths = plan_commit_footprint(ctx.repo_root, path)
+    try:
+        steps = parse_plan(path).steps
+    except Exception:  # noqa: BLE001 — the footprint already warned
+        return paths
+    return paths + [
+        (ctx.repo_root / step.detail).parent / "archive"
+        for step in steps
+        if step.detail
+    ]
+
+
+def _commit_reconcile_plan(
+    ctx: PlanToolContext,
+    path: Path,
+    *,
+    refresh: bool = False,
+    extra: Sequence[Path] = (),
+) -> int:
+    """Commit the reconcile verb's plan-owned footprint under one subject."""
+    from plan_tool.detail import _plan_slug
+
+    verb = "reconcile-plan --refresh" if refresh else "reconcile-plan"
+    slug = _plan_slug(path)
+    outcome = commit_all(
+        ctx.repo_root,
+        f"plan({slug}): {verb} — reconcile edits and saved report",
+        [*plan_commit_footprint(ctx.repo_root, path), *extra],
+    )
+    if outcome.rc != 0:
+        error(outcome.describe(f"{verb} edits and saved report"))
+        return 1
+    if not outcome.committed:
+        print(outcome.tail)
     return 0
 
 
@@ -1791,6 +1905,21 @@ def register(subparsers) -> dict[str, Handler]:
             "and an ineligible payload (a checkpoint, an unknown role, or "
             "another kind) each print their own note and fall back to a "
             "fresh review — never to an older save."
+        ),
+    )
+    p_review.add_argument(
+        "--commit",
+        action="store_true",
+        dest="commit",
+        help=(
+            "after the reconcile finishes, make one commit for this verb's "
+            "reconcile edits and saved report: only the plan file, the plan's "
+            "plan-details/<slug>/ directory, the detail files and lessons log "
+            "the plan declares, and the files under .plan-tool/ that .gitignore "
+            "does not exclude. Unlike 'run --commit', which commits each green "
+            "step, this is one commit for the whole reconcile-plan invocation. "
+            "Requires a clean working tree up front; off by default; ignored "
+            "under --dry-run or --no-save."
         ),
     )
 

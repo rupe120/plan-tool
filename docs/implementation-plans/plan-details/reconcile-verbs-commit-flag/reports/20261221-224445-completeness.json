@@ -1,0 +1,131 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-verbs-commit-flag",
+  "plan_path": "docs/implementation-plans/2-reconcile-verbs-commit-flag.md",
+  "created_at": "2026-12-21T22:44:45Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "5f22a6b3ed83b5942b03802914564aadf37e4407bda81519bfe948a331917d8e",
+  "code_fingerprint": {
+    "CLAUDE.md": "198c6de0db7a679ddc3c3cfb4bbe9adbb2c546cdbee30f2248ba2f4d95b554fd",
+    "docs/cli/reconcile-code.md": "8f5bffd1a0bab21b230a893d05c89c821ecd8060d3367bd12b1d5dea4a834db8",
+    "docs/cli/reconcile-plan.md": "05acd93716e18c22fa19786a7aca660d6ed983edfb6b95c2007aa4e92791705f",
+    "plan_tool/cli/commit_footprint.py": "c53d601f991b8c465fd1e7891f28b5d83899f760869b2b7fa3ab391edfee93ed",
+    "plan_tool/cli/reconcile.py": "ccc8432317a807ca037f4938f06e5fd73f5b50d0af8bf35a182eeb85304ee472",
+    "plan_tool/cli/review_cmd.py": "fe2856f00424afc2c435f694a890f69b3690a435229f0eb288890bd3580a26c3",
+    "plan_tool/cli/run_cmd.py": "756fd9ead7940d0f44f4b2b4d80328118b0235e031ee2c3c2281f581c7b39756",
+    "tests/cli/package_surface_help.golden.txt": "521917edd7c8322157a85be1c4a8937945e021df650828b7de24b47ca3003629",
+    "tests/cli/test_reconcile_engine.py": "2a48cc69839b481bcdeb99e517c064a19167558b6f0ed5ea3371f7d1dce43cc7",
+    "tests/cli/test_review_cmds.py": "cb5edf10266fdedf9e3cf6e129c142323cd3dcc702e33e538d144a5f5c1f85a9"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md": "732921e99f1ca369a98afb6283d614643aabb86e31c6dfd441960ddaf035e30e",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md": "e55220b748c7479542093b9f7fe8928aaa4f090bab7fdf53d63c16ef8913e456",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md": "cfbbf5614357a868fd30ff9de2d4a4c9a7a1e1ff2f4528239290e5a2a8963c67",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md": "5a859048c3ff18ae302a4a3d683cb73c427d2878522525829a873810bb0b2359"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Verbs Commit Flag\n\n`reconcile-verbs-commit-flag` \u00b7 generated 2026-12-21T22:44:45Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[commit-no-save-interaction]` [confidence: limited]: `reconcile-code` accepts both `--no-save` and `--commit`. When `--no-save` is set, `_save_and_walk_run_reconcile` skips saving the report entirely, so the commit would capture only Claude's code edits without the saved audit report. The plan's acceptance criterion states \"the edits and the saved report in one commit\", but that invariant cannot hold when `--no-save` skips the report. Step 2 specifies how to wire the commit using the baseline/delta approach, and step 3 tests the commit behavior, but neither addresses whether `--commit --no-save` should fire (committing code edits only) or be suppressed (since the report half of the declared footprint is absent). An implementer of step 2 and a test author in step 3 have no plan-stated policy to follow.\n  - Fix: Add a sentence in step 2's Implementation or the plan's Acceptance criteria stating the policy: either `--no-save --commit` skips the commit entirely (maintaining \"edits and report together\"), or it commits only the code edits and omits the report from the footprint.\n- MEDIUM `[reconcile-code-test-placement]` [confidence: limited]: Step 2's `## Tests` section says `reconcile-code` commit tests go in `tests/test_cli.py` by extending `TestRunReconcileDispatch` and `TestReconcileCodeAllSweep` (and unit tests in `tests/cli/test_run_cmd.py`), while step 3's `## Files` and `## Tests` sections say the same tests go in `tests/cli/test_reconcile_engine.py` in a new `TestReconcileCodeCommitFlag` class. Step 3 claims \"this step owns all commit behavior tests\" for the parser tests, but the overlap extends to the integration-level cases: step 2 specifies `test_reconcile_code_commit_dirty_tree_refuses_before_work` in `tests/test_cli.py`, while step 3 specifies `test_reconcile_code_commit_dirty_tree_refuses_rc2` in `tests/cli/test_reconcile_engine.py` \u2014 same behavior, different files and classes. An implementer following both steps in order would either write duplicate tests in two files (which the CLAUDE.md testing convention \u2014 `plan_tool/X.py` mirrors to `tests/test_X.py` \u2014 doesn't resolve, since `reconcile.py` maps to `tests/cli/test_reconcile_engine.py`, not `tests/test_cli.py`) or silently skip step 2's test specs when encountering step 3. The plan doesn't state which step's placement wins. Sites: step 2 `## Tests`, step 3 `## Files` and `## Tests`.\n  - Fix: Align the two steps on a single test file. Per the `plan_tool/X.py \u2192 tests/test_X.py` mirroring convention (commit logic lands in `reconcile.py`), step 3's placement in `tests/cli/test_reconcile_engine.py` is authoritative. Update step 2's `## Tests` to say commit-behavior tests are deferred to step 3; keep only the two argparse-registration unit tests that don't overlap with step 3 (`test_reconcile_code_commit_flag_registered`, `test_reconcile_code_commit_flag_absent_defaults_false` in `tests/cli/test_run_cmd.py`), and remove the integration-level test specs that duplicate what step 3 owns.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit reconcile-verbs-commit-flag --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Verbs Commit Flag\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit reconcile-verbs-commit-flag --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-11d2a106",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "`reconcile-code` accepts both `--no-save` and `--commit`. When `--no-save` is set, `_save_and_walk_run_reconcile` skips ",
+      "body": "`reconcile-code` accepts both `--no-save` and `--commit`. When `--no-save` is set, `_save_and_walk_run_reconcile` skips saving the report entirely, so the commit would capture only Claude's code edits without the saved audit report. The plan's acceptance criterion states \"the edits and the saved report in one commit\", but that invariant cannot hold when `--no-save` skips the report. Step 2 specifies how to wire the commit using the baseline/delta approach, and step 3 tests the commit behavior, but neither addresses whether `--commit --no-save` should fire (committing code edits only) or be suppressed (since the report half of the declared footprint is absent). An implementer of step 2 and a test author in step 3 have no plan-stated policy to follow.",
+      "suggested_action": "Add a sentence in step 2's Implementation or the plan's Acceptance criteria stating the policy: either `--no-save --commit` skips the commit entirely (maintaining \"edits and report together\"), or it commits only the code edits and omits the report from the footprint.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "commit-no-save-interaction",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-71fa3f18",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "Step 2's `## Tests` section says `reconcile-code` commit tests go in `tests/test_cli.py` by extending `TestRunReconcileD",
+      "body": "Step 2's `## Tests` section says `reconcile-code` commit tests go in `tests/test_cli.py` by extending `TestRunReconcileDispatch` and `TestReconcileCodeAllSweep` (and unit tests in `tests/cli/test_run_cmd.py`), while step 3's `## Files` and `## Tests` sections say the same tests go in `tests/cli/test_reconcile_engine.py` in a new `TestReconcileCodeCommitFlag` class. Step 3 claims \"this step owns all commit behavior tests\" for the parser tests, but the overlap extends to the integration-level cases: step 2 specifies `test_reconcile_code_commit_dirty_tree_refuses_before_work` in `tests/test_cli.py`, while step 3 specifies `test_reconcile_code_commit_dirty_tree_refuses_rc2` in `tests/cli/test_reconcile_engine.py` \u2014 same behavior, different files and classes. An implementer following both steps in order would either write duplicate tests in two files (which the CLAUDE.md testing convention \u2014 `plan_tool/X.py` mirrors to `tests/test_X.py` \u2014 doesn't resolve, since `reconcile.py` maps to `tests/cli/test_reconcile_engine.py`, not `tests/test_cli.py`) or silently skip step 2's test specs when encountering step 3. The plan doesn't state which step's placement wins. Sites: step 2 `## Tests`, step 3 `## Files` and `## Tests`.",
+      "suggested_action": "Align the two steps on a single test file. Per the `plan_tool/X.py \u2192 tests/test_X.py` mirroring convention (commit logic lands in `reconcile.py`), step 3's placement in `tests/cli/test_reconcile_engine.py` is authoritative. Update step 2's `## Tests` to say commit-behavior tests are deferred to step 3; keep only the two argparse-registration unit tests that don't overlap with step 3 (`test_reconcile_code_commit_flag_registered`, `test_reconcile_code_commit_flag_absent_defaults_false` in `tests/cli/test_run_cmd.py`), and remove the integration-level test specs that duplicate what step 3 owns.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "reconcile-code-test-placement",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 3,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 3,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "9c4ebe115829084efa57756818b454d50b45003e7ef0ccb1e85e4aebb9508125",
+    "detail_bundle_digest": "4c3ab9503597470664e5e4989f0180591a20a1931670be0a6e54d1a47f4f72e9",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md",
+        "state": "present",
+        "digest": "732921e99f1ca369a98afb6283d614643aabb86e31c6dfd441960ddaf035e30e"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md",
+        "state": "present",
+        "digest": "e55220b748c7479542093b9f7fe8928aaa4f090bab7fdf53d63c16ef8913e456"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md",
+        "state": "present",
+        "digest": "cfbbf5614357a868fd30ff9de2d4a4c9a7a1e1ff2f4528239290e5a2a8963c67"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md",
+        "state": "present",
+        "digest": "5a859048c3ff18ae302a4a3d683cb73c427d2878522525829a873810bb0b2359"
+      }
+    ],
+    "source_seed_digest": "e415d72812b8512ac769fd461056ede85cffb3f94b87c76c2b32765c5b60490e",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}

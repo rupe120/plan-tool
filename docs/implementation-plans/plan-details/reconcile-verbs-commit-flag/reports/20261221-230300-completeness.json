@@ -1,0 +1,94 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-verbs-commit-flag",
+  "plan_path": "docs/implementation-plans/2-reconcile-verbs-commit-flag.md",
+  "created_at": "2026-12-21T23:03:00Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "2030699a223718f97eb39f7525fc315bcd96b65e80a9fb6c4984e7e61f36efba",
+  "code_fingerprint": {
+    "CLAUDE.md": "198c6de0db7a679ddc3c3cfb4bbe9adbb2c546cdbee30f2248ba2f4d95b554fd",
+    "docs/cli/reconcile-code.md": "8f5bffd1a0bab21b230a893d05c89c821ecd8060d3367bd12b1d5dea4a834db8",
+    "docs/cli/reconcile-plan.md": "05acd93716e18c22fa19786a7aca660d6ed983edfb6b95c2007aa4e92791705f",
+    "plan_tool/cli/commit_footprint.py": "c53d601f991b8c465fd1e7891f28b5d83899f760869b2b7fa3ab391edfee93ed",
+    "plan_tool/cli/reconcile.py": "ccc8432317a807ca037f4938f06e5fd73f5b50d0af8bf35a182eeb85304ee472",
+    "plan_tool/cli/review_cmd.py": "fe2856f00424afc2c435f694a890f69b3690a435229f0eb288890bd3580a26c3",
+    "plan_tool/cli/run_cmd.py": "756fd9ead7940d0f44f4b2b4d80328118b0235e031ee2c3c2281f581c7b39756",
+    "tests/cli/package_surface_help.golden.txt": "521917edd7c8322157a85be1c4a8937945e021df650828b7de24b47ca3003629",
+    "tests/cli/test_reconcile_engine.py": "2a48cc69839b481bcdeb99e517c064a19167558b6f0ed5ea3371f7d1dce43cc7",
+    "tests/cli/test_review_cmds.py": "cb5edf10266fdedf9e3cf6e129c142323cd3dcc702e33e538d144a5f5c1f85a9"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md": "90c9d2a9084949e5343927d5a6a6f9b1af6ff561e9bb06abd5007c31cb038067",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md": "bbd94b625fc69bbc2f2b1840e43e086746568ca00eaf2fbf1cbf75865e22c445",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md": "2e8cb8f2a1e2c9925b580f5312e6a2f8ce345b975f5017d98c8088757468aa9a",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md": "d87c50a101f2b21986602b31e7b2cfae2cc994485377dd06a4c4b018b0b10c8e"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Verbs Commit Flag\n\n`reconcile-verbs-commit-flag` \u00b7 generated 2026-12-21T23:03:00Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 0\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Suggested next steps\n\n- `plan-tool completeness-audit reconcile-verbs-commit-flag --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Verbs Commit Flag\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\n- _(none \u2014 paths resolve, deps coherent, concepts sound)_\n\n_(no completeness issues detected)_\n\n### Suggested next steps\n\n- `plan-tool completeness-audit reconcile-verbs-commit-flag --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 1,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 1,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "4cad951cdcc5795dd3da8c17c61342a3541385a8cd6775bf74b766d6a4cda5dd",
+    "detail_bundle_digest": "11c22f9751d7ec838d6982abd113c56d8a6e2ce79926662c222eb6616f31433c",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md",
+        "state": "present",
+        "digest": "90c9d2a9084949e5343927d5a6a6f9b1af6ff561e9bb06abd5007c31cb038067"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md",
+        "state": "present",
+        "digest": "bbd94b625fc69bbc2f2b1840e43e086746568ca00eaf2fbf1cbf75865e22c445"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md",
+        "state": "present",
+        "digest": "2e8cb8f2a1e2c9925b580f5312e6a2f8ce345b975f5017d98c8088757468aa9a"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md",
+        "state": "present",
+        "digest": "d87c50a101f2b21986602b31e7b2cfae2cc994485377dd06a4c4b018b0b10c8e"
+      }
+    ],
+    "source_seed_digest": "e415d72812b8512ac769fd461056ede85cffb3f94b87c76c2b32765c5b60490e",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}

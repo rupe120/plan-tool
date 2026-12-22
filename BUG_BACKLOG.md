@@ -667,7 +667,8 @@ Durable re-open conditions for retired items are recorded in
   the baseline is not part of this residual: it is excluded from the commit and
   `run` names it in a warning at run time.
 - **Other unconverted surfaces:** none. `detail`, `completeness-audit`,
-  `manifest sweep` and `run` all commit a footprint. A concurrent edit to a file
+  `manifest sweep`, `run`, `reconcile-plan` and `reconcile-code` all commit a
+  footprint. A concurrent edit to a file
   the verb itself wrote is out of scope and is committed with the verb's change.
 - **Fix:** a record of the paths the backend itself wrote would close it.
   Deliberately not specified here; it needs new footprint bookkeeping, which the
@@ -677,8 +678,9 @@ Durable re-open conditions for retired items are recorded in
   not in the step's commit.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** deferred from `commit-scoped-to-verb-footprint`, 2026-11-14 (from
-  BACKLOG #209). Lands before any widening of `--commit` to more verbs
-  (BACKLOG #89).
+  BACKLOG #209). `reconcile-code --commit` has the same gap over every path that becomes changed
+  during the call (under `--all`, the whole sweep); the owner accepted it for that
+  verb on 2026-12-22, and its help text says so.
 
 ### Create replacement and source archives cross the publication lock boundary
 
@@ -1305,6 +1307,17 @@ Durable re-open conditions for retired items are recorded in
   restore the original heading line on rollback; give the report the header
   `_render_body_sweep_hits` prints;
   name both halves of a split step; say "would become" in previews.
+- **Approach:** direct.
+
+### The `reconcile-code --commit` subject keeps the plan's priority prefix
+
+- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
+- **Files:** `plan_tool/cli/reconcile.py:_commit_reconcile_code_changes`,
+  `tests/cli/test_reconcile_engine.py`.
+- **Symptom:** `reconcile-code --commit` writes `plan(1-demo): …` where
+  `reconcile-plan`, `run` and `detail` write `plan(demo): …`, and a test pins the
+  prefixed form.
+- **Fix:** Use `slug_from_filename(plan_path)` in the subject and update its test.
 - **Approach:** direct.
 
 ## ROADMAP

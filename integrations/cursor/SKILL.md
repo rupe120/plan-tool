@@ -136,7 +136,7 @@ interactive step-by-step fallback.
 tree clean before the next one starts — without it, an earlier step's dirty
 files can mask a later step's test-authoring gate and wrongly block
 advancement. Only `run`, `detail`, `completeness-audit`,
-and `manifest sweep`/archive accept it — don't tack it onto a command that doesn't
+`manifest sweep`/archive, `reconcile-plan` and `reconcile-code` accept it — don't tack it onto a command that doesn't
 (see [DIRECTIVES.md](DIRECTIVES.md) for the full mechanics). `--commit` refuses a
 dirty tree, so a step that fails its own tests is recovered by hand, not re-run —
 see DIRECTIVES.md's "When a `run` step's own tests fail".

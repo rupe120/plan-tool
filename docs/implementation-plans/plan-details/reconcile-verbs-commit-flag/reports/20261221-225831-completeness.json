@@ -1,0 +1,131 @@
+{
+  "version": 4,
+  "plan_slug": "reconcile-verbs-commit-flag",
+  "plan_path": "docs/implementation-plans/2-reconcile-verbs-commit-flag.md",
+  "created_at": "2026-12-21T22:58:31Z",
+  "kind": "completeness",
+  "step_id": null,
+  "plan_fingerprint": "8276ec8424d9713561d7848cf62c2157707e3c3cc8b84c455cc074244e65e7b3",
+  "code_fingerprint": {
+    "CLAUDE.md": "198c6de0db7a679ddc3c3cfb4bbe9adbb2c546cdbee30f2248ba2f4d95b554fd",
+    "docs/cli/reconcile-code.md": "8f5bffd1a0bab21b230a893d05c89c821ecd8060d3367bd12b1d5dea4a834db8",
+    "docs/cli/reconcile-plan.md": "05acd93716e18c22fa19786a7aca660d6ed983edfb6b95c2007aa4e92791705f",
+    "plan_tool/cli/commit_footprint.py": "c53d601f991b8c465fd1e7891f28b5d83899f760869b2b7fa3ab391edfee93ed",
+    "plan_tool/cli/reconcile.py": "ccc8432317a807ca037f4938f06e5fd73f5b50d0af8bf35a182eeb85304ee472",
+    "plan_tool/cli/review_cmd.py": "fe2856f00424afc2c435f694a890f69b3690a435229f0eb288890bd3580a26c3",
+    "plan_tool/cli/run_cmd.py": "756fd9ead7940d0f44f4b2b4d80328118b0235e031ee2c3c2281f581c7b39756",
+    "tests/cli/package_surface_help.golden.txt": "521917edd7c8322157a85be1c4a8937945e021df650828b7de24b47ca3003629",
+    "tests/cli/test_reconcile_engine.py": "2a48cc69839b481bcdeb99e517c064a19167558b6f0ed5ea3371f7d1dce43cc7",
+    "tests/cli/test_review_cmds.py": "cb5edf10266fdedf9e3cf6e129c142323cd3dcc702e33e538d144a5f5c1f85a9"
+  },
+  "code_fingerprint_present": true,
+  "detail_bundle_fingerprint": {
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md": "732921e99f1ca369a98afb6283d614643aabb86e31c6dfd441960ddaf035e30e",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md": "bbd94b625fc69bbc2f2b1840e43e086746568ca00eaf2fbf1cbf75865e22c445",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md": "2e8cb8f2a1e2c9925b580f5312e6a2f8ce345b975f5017d98c8088757468aa9a",
+    "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md": "5a859048c3ff18ae302a4a3d683cb73c427d2878522525829a873810bb0b2359"
+  },
+  "detail_bundle_fingerprint_present": true,
+  "step_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "step_ids_present": true,
+  "outcome_evidence_valid": null,
+  "report_md": "# Completeness report: Reconcile Verbs Commit Flag\n\n`reconcile-verbs-commit-flag` \u00b7 generated 2026-12-21T22:58:31Z \u00b7 mode: iterate \u00b7 loop stopped: pre-apply checkpoint after 0 iteration(s)\n\n## Recovery evidence\n\nThis pre-apply checkpoint preserves findings for recovery; it is not a final qualified audit result.\n\n## Disposition summary\n\n- **Applied:** 0 dispatched (0 APPLIED, 0 other verdict)\n- **Conceptual correctness:** 2\n- **Conceptual completeness (advisory, not auto-applied):** 0\n- **Deferred:** 0 (0 missing-concept-link, 0 structural-diagnostic, 0 info, 0 low-payoff, 0 advisory-conceptual, 0 open)\n- **Pending concept decisions (advisory, not blocking):** 0\n\n## Conceptual correctness \u2014 fix these first\n\nUnsound or contradictory concepts in the plan's design \u2014 the highest-priority gaps, addressed before the completeness gaps below. The audit reports these but does not apply them (read-only-audit split, #85): close each one through a session-directed edit to the plan body, then commit and re-audit the changed snapshot.\n\n- MEDIUM `[review-alias-commit-exclusion]` [confidence: limited]: CLAUDE.md's `--commit`-not-accepted exclusion list (`create`, `review`, `jira`, `verify`, `annotate`, \u2026) includes `review`, which is a registered alias for `reconcile-plan` on `p_review` (`review_cmd.py:1450`). After step 1 adds `--commit` to `p_review`, the flag will work on `review` just as it does on `reconcile-plan`. Step 4 adds the two reconcile verbs to CLAUDE.md's \"surfaces that accept `--commit`\" list but does not remove `review` from the exclusion list; future sessions following CLAUDE.md would skip `--commit` on `review` even though the flag is accepted. Step 4's CLAUDE.md update needs to also remove `review` from the exclusion list (or note the alias).\n  - Fix: In step 4, expand the CLAUDE.md edit to also remove `review` from the \"don't tack it onto a command that doesn't accept it\" exclusion list (the parenthetical beginning \"`create`, `review`, \u2026\"), since `review` is an alias for `reconcile-plan` and will accept `--commit` after step 1.\n- MEDIUM `[no-save-commit-refresh-path]` [confidence: limited]: The acceptance criterion says `--commit` is a no-op when `--no-save` is also set, but step 1 places the commit in `cmd_review`'s `--refresh` branch by inserting it immediately before `return rc` after `_render_refresh` completes \u2014 with no corresponding `--no-save` guard. The `--no-save` guard that suppresses persistence lives in `_cmd_review_body`, which the `--refresh` path never reaches (it returns early at line 715). The step 1 visible detail doesn't mention checking `--no-save` before the commit in the `--refresh` branch, leaving `reconcile-plan --refresh --no-save --commit` able to fire a commit even when the acceptance criterion says it must not.\n  - Fix: In step 1, add a `--no-save` check in the `--refresh` branch's commit path (mirror the pattern used for the main path) so the commit is skipped when `getattr(args, \"no_save\", False)` is true, satisfying the acceptance criterion for all `reconcile-plan` execution paths.\n\n## Suggested next steps\n\n- `plan-tool completeness-audit reconcile-verbs-commit-flag --iterate` \u2014 run a fresh audit before reusing or applying saved findings.\n\n---\n\n## Full grouped report\n\n## Plan completeness: Reconcile Verbs Commit Flag\n\n_Two layers: deterministic checks confirm the plan document is well-formed (sections, files, deps); the conceptual audit asks claude whether the plan's own ideas are correct, complete, and unambiguous, grounded in the per-step detail bundle and the code at HEAD._\n\n### Correctness (run these first)\n\n_Verified: file paths resolve, dependencies are coherent, and the plan's stated concepts are internally sound._\n\nConceptual correctness: see the dedicated section above.\n\n### Suggested next steps\n\n- `plan-tool completeness-audit reconcile-verbs-commit-flag --iterate` \u2014 blocking verdict unavailable \u2014 re-audit to establish it; no stage transition is offered while the blocking verdict is open or unavailable.\n",
+  "recommendations": [
+    {
+      "id": "plan-plan-correctness-16070755",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "CLAUDE.md's `--commit`-not-accepted exclusion list (`create`, `review`, `jira`, `verify`, `annotate`, \u2026) includes `revie",
+      "body": "CLAUDE.md's `--commit`-not-accepted exclusion list (`create`, `review`, `jira`, `verify`, `annotate`, \u2026) includes `review`, which is a registered alias for `reconcile-plan` on `p_review` (`review_cmd.py:1450`). After step 1 adds `--commit` to `p_review`, the flag will work on `review` just as it does on `reconcile-plan`. Step 4 adds the two reconcile verbs to CLAUDE.md's \"surfaces that accept `--commit`\" list but does not remove `review` from the exclusion list; future sessions following CLAUDE.md would skip `--commit` on `review` even though the flag is accepted. Step 4's CLAUDE.md update needs to also remove `review` from the exclusion list (or note the alias).",
+      "suggested_action": "In step 4, expand the CLAUDE.md edit to also remove `review` from the \"don't tack it onto a command that doesn't accept it\" exclusion list (the parenthetical beginning \"`create`, `review`, \u2026\"), since `review` is an alias for `reconcile-plan` and will accept `--commit` after step 1.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "review-alias-commit-exclusion",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    },
+    {
+      "id": "plan-plan-correctness-2dda1ab6",
+      "source": "plan-correctness",
+      "severity": "medium",
+      "step_id": null,
+      "title": "The acceptance criterion says `--commit` is a no-op when `--no-save` is also set, but step 1 places the commit in `cmd_r",
+      "body": "The acceptance criterion says `--commit` is a no-op when `--no-save` is also set, but step 1 places the commit in `cmd_review`'s `--refresh` branch by inserting it immediately before `return rc` after `_render_refresh` completes \u2014 with no corresponding `--no-save` guard. The `--no-save` guard that suppresses persistence lives in `_cmd_review_body`, which the `--refresh` path never reaches (it returns early at line 715). The step 1 visible detail doesn't mention checking `--no-save` before the commit in the `--refresh` branch, leaving `reconcile-plan --refresh --no-save --commit` able to fire a commit even when the acceptance criterion says it must not.",
+      "suggested_action": "In step 1, add a `--no-save` check in the `--refresh` branch's commit path (mirror the pattern used for the main path) so the commit is skipped when `getattr(args, \"no_save\", False)` is true, satisfying the acceptance criterion for all `reconcile-plan` execution paths.",
+      "impact": "medium",
+      "complexity": "low",
+      "redirect": null,
+      "purity_verdict_provenance": null,
+      "file_path": null,
+      "anchor": "no-save-commit-refresh-path",
+      "target_signature": null,
+      "confidence": "limited",
+      "restated_property": null
+    }
+  ],
+  "annotations": {},
+  "audit_coverage": {
+    "budget_limited": false,
+    "passes_used": 2,
+    "cap": 3,
+    "recommendation_kind": null,
+    "recommended_passes": null,
+    "recommendation_advice": null,
+    "confirmation_kind": "confirmed-dry",
+    "conforming_pass_count": 2,
+    "failed_or_malformed_pass_count": 0,
+    "early_stop_reason": null
+  },
+  "checkpoint_audit_revision": {
+    "version": 4,
+    "detail_grade": "run",
+    "plan_digest": "4cad951cdcc5795dd3da8c17c61342a3541385a8cd6775bf74b766d6a4cda5dd",
+    "detail_bundle_digest": "b3ed6583c6fe35db83df725d30e689c533a65ad24df8cae98c8450d81be1c213",
+    "details": [
+      {
+        "step_id": 1,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/01-commit-flag-reconcile-plan-argparse.md",
+        "state": "present",
+        "digest": "732921e99f1ca369a98afb6283d614643aabb86e31c6dfd441960ddaf035e30e"
+      },
+      {
+        "step_id": 2,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/02-commit-flag-reconcile-code-argparse.md",
+        "state": "present",
+        "digest": "bbd94b625fc69bbc2f2b1840e43e086746568ca00eaf2fbf1cbf75865e22c445"
+      },
+      {
+        "step_id": 3,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/03-tests-both-verbs-commit-behavior.md",
+        "state": "present",
+        "digest": "2e8cb8f2a1e2c9925b580f5312e6a2f8ce345b975f5017d98c8088757468aa9a"
+      },
+      {
+        "step_id": 4,
+        "resolution": "pointer",
+        "path": "docs/implementation-plans/plan-details/reconcile-verbs-commit-flag/04-update-plan-tool-cli-commit-footprint.md",
+        "state": "present",
+        "digest": "5a859048c3ff18ae302a4a3d683cb73c427d2878522525829a873810bb0b2359"
+      }
+    ],
+    "source_seed_digest": "e415d72812b8512ac769fd461056ede85cffb3f94b87c76c2b32765c5b60490e",
+    "project_context_digest": "674f88f45d859fc4d180f76a878916557540038f95b8d0a416d0a74b2e7a392e",
+    "sibling_paths_digest": null
+  },
+  "qualified_result": null,
+  "is_pre_apply_checkpoint": true,
+  "audit_stage": "detail"
+}

@@ -158,6 +158,9 @@ class WalkState:
     # cannot. One set for both: a rec is either a merge or a re-ground directive
     # (never both) and ``rec.id`` is unique, so their ids never collide.
     applied_structural_finding_ids: set = field(default_factory=set)
+    # Paths a ``--commit`` caller includes beyond the plan's own as read after
+    # the walk: a re-ground seed an action wrote, and pre-walk detail paths.
+    written_paths: list = field(default_factory=list)
 
     def reset_halt(self) -> None:
         """Clear the halt-signal fields. Called by the iteration body

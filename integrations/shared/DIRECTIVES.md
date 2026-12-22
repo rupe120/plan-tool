@@ -1215,9 +1215,10 @@ checkpoint. Session-directed audit fixes use the same rhythm: apply batch → co
 `--commit` flag on every surface that supports it rather than relying only on
 separate mid-command commits.
 
-Only four surfaces accept `--commit` — `run`, `detail`, `completeness-audit`,
-`manifest sweep`/archive; don't tack it onto one that doesn't.
-Pass it by default on those four when you drive the pipeline.
+Only six surfaces accept `--commit` — `run`, `detail`, `completeness-audit`,
+`manifest sweep`/archive, `reconcile-plan` and `reconcile-code`; don't tack it
+onto one that doesn't. Pass it by default on those six when you drive the
+pipeline.
 
 On `run` specifically, `--commit` commits each **green step**. This is
 load-bearing for the **test-authoring gate**, which isolates a step's coverage

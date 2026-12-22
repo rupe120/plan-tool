@@ -103,5 +103,6 @@ compressing or retiring a handoff.
 | [bug-backlog-drain.md](bug-backlog-drain.md) | Standing procedure, queue order, stop conditions and session log for draining `BUG_BACKLOG.md`. Kept as its own file because sessions append to its log; not a merge candidate. |
 | [backlog-drain.md](backlog-drain.md) | Standing procedure, queue order, stop conditions and session log for taking `BACKLOG.md` entries; defers ranking to the Now board and `docs/TRACKING.md`. Kept as its own file for the same reason as the bug drain. |
 | [cli-backends.md](cli-backends.md) | Additional execution backends beyond `claude`, `codex`, and `cursor`. First route: Antigravity CLI (`agy`). |
+| [reconcile-verbs-commit.md](reconcile-verbs-commit.md) | Review feedback for PR #473 (`--commit` on the reconcile verbs); retire when it merges. |
 
 Each file opens with a table of its sections, with the date each was opened. Parked backlog routes carry their pickup and fence in `BACKLOG.md` and its arc documents, not here.

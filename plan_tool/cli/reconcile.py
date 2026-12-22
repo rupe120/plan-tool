@@ -76,9 +76,15 @@ from plan_tool.review_walk import (
 from plan_tool.run_log import RunLogWriter
 from plan_tool.schema import ChangeType, Plan, Step, StepStatus
 from plan_tool.pathutil import literal_path, normalize_declared_path
-from plan_tool.style import error, info, tool
+from plan_tool.style import error, info, tool, warn
 from plan_tool.telemetry_analysis import build_low_impact_demotion_lookup
 from plan_tool.cli.console import _format_relative_age
+from plan_tool.cli.commit_footprint import commit_state_ignore, plan_commit_footprint
+from plan_tool.cli.gitcommit import (
+    commit_all,
+    working_tree_dirty as _working_tree_dirty,
+)
+from plan_tool.git_state import changed_paths_or_none
 from plan_tool.cli.review_actions import _build_review_action_fn
 
 
@@ -1484,14 +1490,84 @@ def _cmd_run_reconcile(
     step 8. The save artifact is ``<ts>-run-reconcile.json`` under
     ``plan-details/<slug>/reports/`` with top-level ``kind="run-reconcile"``.
     """
-    if getattr(args, "all", False):
-        return _cmd_run_reconcile_all(args, ctx=ctx, plan_path=plan_path)
+    commit_active = (
+        getattr(args, "commit", False)
+        and not getattr(args, "dry_run", False)
+        and not getattr(args, "no_save", False)
+    )
+    if (
+        getattr(args, "commit", False)
+        and getattr(args, "no_save", False)
+        and not getattr(args, "dry_run", False)
+    ):
+        warn("--commit is ignored with --no-save: nothing is committed.")
+    if commit_active:
+        commit_state_ignore(ctx.repo_root)
+        if _working_tree_dirty(ctx.repo_root):
+            error(
+                "--commit requires a clean working tree (commit or stash "
+                "your changes first)."
+            )
+            return 2
 
-    return _run_run_reconcile_step(
-        args,
-        ctx=ctx,
+    baseline = changed_paths_or_none(ctx.repo_root) if commit_active else None
+    try:
+        if getattr(args, "all", False):
+            rc = _cmd_run_reconcile_all(args, ctx=ctx, plan_path=plan_path)
+        else:
+            rc = _run_run_reconcile_step(args, ctx=ctx, plan_path=plan_path).rc
+    except BaseException:  # Ctrl-C leaves through SystemExit
+        if commit_active:
+            warn(_NOTHING_COMMITTED)
+        raise
+    if not commit_active:
+        return rc
+    if rc != 0:
+        warn(_NOTHING_COMMITTED)
+        return rc
+    return _commit_reconcile_code_changes(ctx, plan_path, baseline)
+
+
+_NOTHING_COMMITTED = (
+    "--commit: nothing was committed; any edits this run made are still in "
+    "the working tree."
+)
+
+
+def _commit_reconcile_code_changes(
+    ctx: PlanToolContext,
+    plan_path: Path,
+    baseline: Optional[set[str]],
+) -> int:
+    """Commit the plan footprint plus files changed since ``baseline``.
+
+    Commits nothing when git state is unreadable, as ``run --commit`` does.
+    """
+    # Imported here: ``run_cmd`` imports this module.
+    from plan_tool.cli.run_cmd import _step_footprint
+
+    what = "reconcile-code edits and saved report"
+    paths, reason = _step_footprint(
+        ctx,
         plan_path=plan_path,
-    ).rc
+        baseline=baseline,
+        archive_outcome=None,
+        manifest_path=None,
+    )
+    if paths is None:
+        error(f"{what} not committed: {reason}")
+        return 1
+    outcome = commit_all(
+        ctx.repo_root,
+        f"plan({plan_path.stem}): reconcile-code — reconcile edits and saved report",
+        paths,
+    )
+    if outcome.rc != 0:
+        error(outcome.describe(what))
+        return 1
+    if not outcome.committed:
+        print(outcome.tail)
+    return 0
 
 
 def _reuse_saved_run_reconcile_result(
