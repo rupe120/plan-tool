@@ -6,6 +6,337 @@ Release notes for plan-tool. Unreleased changes wait as fragments in
 
 <!-- scriv-insert-here -->
 
+<a id='changelog-1.11.0'></a>
+## 1.11.0 — 2026-12-22
+
+### Added
+
+- plan-tool registers the Antigravity CLI as the `agy` backend. Install
+  `agy`, run `agy login`, and select it with `--backend agy` or
+  `PLAN_TOOL_BACKEND=agy`.
+
+- `plan-tool annotate` records a redacted `model_failure_receipt` in the command
+  run log when a model reply is rejected or the backend fails, and keeps the reply
+  locally when retention applies.
+
+- Logged `plan-tool completeness-audit --iterate` records a redacted
+  `model_failure_receipt` in the command run log when drift auto-reconcile's
+  `detail-reconcile` call fails, raises, or returns exit 0 without usable
+  findings, with local sidecar retention under `.plan-tool/parse-failures/_run/`
+  when applicable. No receipt when auto-reconcile is off, `--allow-drift` skips
+  the spend, the iterate run log is suppressed (nested completeness tail), or the
+  logger is incomplete.
+
+- `plan-tool completeness-audit --iterate` records a redacted
+  `model_failure_receipt` in the run log for each failed or rejected
+  conceptual-audit call, and keeps the reply locally when there is one.
+
+- `plan-tool completeness-audit` shows new, recurring, and resolved finding
+  counts in text and JSON, with a recurring outlook when the same blocking
+  finding stays open across three counted revisions.
+
+- `plan-tool completeness-audit` shows a final revision trend in text and JSON,
+  with open findings by severity, history availability, and an audit outlook.
+
+- Graceful stop for supported authoring and audit commands lets headless callers
+  request a stop with `.plan-tool/stop` and keep completed work.
+
+- Repair loops in `create`, `detail --iterate` and `completeness-audit
+  --iterate`, including those reached through `split` and `merge`, report each
+  round in one shared form, labelled `Repair round`: open findings by severity, resolved, new and carried
+  over, elapsed time, stall progress and how to request a graceful stop. A loop
+  that applies nothing says so.
+- `completeness-audit` ends with a closing summary of the result, the audited
+  stage, the number of plan versions audited in total and at that stage, changes since the previous audit
+  and any advisories. It prints on stderr under `--json`.
+- The shared directives tell a driving session to relay these summaries, to
+  request a graceful stop when asked, and to pause for review every N audit runs
+  when asked.
+
+- Nested `plan-tool detail`, `split`, and `merge` completeness tails record a
+  redacted `model_failure_receipt` with `phase` `plan_audit` on the parent
+  command run log when conceptual audit fails or rejects a reply, with local
+  sidecars under `.plan-tool/parse-failures/<plan-slug>/` when applicable. The
+  tail does not open a second `command` `completeness` log. Standalone
+  `plan-tool completeness-audit` without `--iterate` still opens no run log and
+  emits no `plan_audit` receipt. Nested iterate tails with a forwarded parent
+  logger also record drift `detail-reconcile` `model_failure_receipt` rows on
+  that parent JSONL when auto-reconcile runs.
+
+- A failed or unusable step-scoped reconcile call (`detail --reconcile`,
+  `reconcile-code`) records a redacted `model_failure_receipt` in the run log,
+  and keeps the reply locally when there is one.
+
+- `plan-tool reconcile-plan` (and its `reconcile`/`review` aliases) records a
+  redacted `model_failure_receipt` in the command run log when the semantic
+  review call fails or returns an unusable reply, and when `--lessons` fails on
+  its separate call, keeping the reply locally when retention applies.
+
+- `plan-tool reconcile-plan --refresh` (and its `reconcile`/`review` aliases)
+  records a redacted `model_failure_receipt` in the command run log when a drift
+  `detail-reconcile` call fails, raises, or returns exit 0 without usable
+  findings, with local sidecar retention when applicable. No run log on no-drift
+  or other no-spend paths.
+
+- Logged `plan-tool reconcile-plan-walk` (and `reconcile-walk` / `review-walk`
+  aliases) records a redacted `model_failure_receipt` in the walk run log when a
+  follow-on `detail-reconcile` call fails, raises, or returns exit 0 without
+  usable findings, with local sidecar retention under
+  `.plan-tool/parse-failures/_run/` when applicable. No run log or receipt on
+  validation exits, empty saves, remote skip-only or non-TTY report-only walks,
+  unresolved plan path, or other no-spend paths.
+- The same walk run log also carries `detail` dispatch `parse` receipts, and it
+  opens lazily on the first apply or run key, so a walk that only skips or
+  annotates writes no log.
+
+- `--commit` for `plan-tool reconcile-plan` and `reconcile-code`: the reconcile edits and the saved report are
+  committed together, on a working tree that must start clean.
+
+- The release script accepts `--patch` to select a patch release for compatible changes whose fragments would otherwise select a minor bump. It refuses Breaking fragments and cannot be combined with `--minor` or `--publish`.
+
+- `plan-tool roadmap --materialize` and `--refresh-seeds` record a redacted
+  `model_failure_receipt` in the run log for each rejected draft-seed model
+  reply, and keep the reply locally when retention applies.
+
+- `plan-tool verify-all --rollup --deep` (and aliases) records a redacted
+  `model_failure_receipt` in the command run log when an acceptance-bullet
+  model call fails, raises, or returns a reply with no parseable `## Verdict`,
+  with the reply kept locally when retention applies.
+
+- `plan-tool verify-all` (`--mode` sweep and `--rollup`, including aliases)
+  records a redacted `model_failure_receipt` in the command run log when a
+  per-step model call fails or returns an unusable reply, and keeps the reply
+  locally when retention applies.
+
+### Changed
+
+- A `gemini-*` model now selects `agy`. Pass `--backend gemini` to keep
+  the provisional `gemini` CLI.
+
+- Help text, the `--help` catalog and runtime messages say "backend call" where
+  they said "claude call", "claude tokens" or "spends claude", since `codex`,
+  `cursor` and `agy` are supported backends too. This covers the spend wording
+  in flag help, the drift halt message, the progress lines of
+  `completeness-audit`, the `reconcile-plan --refresh` message and the run-log
+  sink warnings. Event, phase and field names such as `claude_call_start` are
+  unchanged.
+
+- `plan-tool convergence` now reports `enough-history`, not `converging`, for a
+  plan with three or more saved audits and nothing showing they converged.
+  `converging` is reported only when the latest audits ran on an unchanged plan
+  with no recurring structural finding and no open critical or high finding.
+
+- Enabled repair loops in `create`, `detail`, `completeness-audit`, `split`,
+  and `merge` have no default round cap. By default, two consecutive
+  completed rounds without a new lowest tracked finding count stop the loop.
+  Scripts can set a positive per-loop cap with `--max-iterations N` or a
+  cooperative elapsed-time limit with `--time-budget SECONDS`.
+  Passing `--max-stall-rounds 0` disables the stall safeguard. Per-complexity
+  scaling of the detail round limit is gone, so an explicit cap applies as given
+  (`detail --iterate --max-iterations 3` now allows three rounds on any step).
+
+- `plan-tool completeness-audit --json` now saves the same timestamped report
+  and findings sidecar as the run without `--json`. The JSON payload and exit
+  codes are unchanged.
+- A later run may reuse the audit a `--json` run saved, without a new model
+  call. Pass `--no-reuse-audit` to force a fresh audit.
+- `--commit` still commits nothing under `--json`, so the new report files can
+  fail a later clean-tree gate.
+
+- The installed skill now tells a driving session to pass `--backend` or
+  `--model` only when you or the project's instructions name one. Otherwise
+  plan-tool's own defaults apply: `.plan-tool/backends.json` where the repo has
+  one, else `PLAN_TOOL_BACKEND` or `claude` on that backend's default model. In
+  a repo without `backends.json`, sessions no longer pass the recommended models
+  as flags, so creation runs on the backend's default model unless you set the
+  stronger one in `backends.json` or name it.
+
+- `reconcile-plan-walk --help` and the `plan-tool --help` catalog now say "no
+  fresh audit (applying a finding may spend claude)" in place of "no claude
+  call".
+
+- `plan-tool run --reconcile --commit` now commits the code edits and the saved report, and refuses a dirty working
+  tree. It used to warn that `--commit` had no effect and commit nothing.
+
+- `plan-tool roadmap` now reads the current repository in all four stages, so it works for a large change to an existing project as well as for a new one. Stage 4 plans only the work still to be done, and a new project's first plan sets up the skeleton and test harness.
+- A roadmap counts only implemented code and its own plans as existing. Unimplemented plans from elsewhere in the repository are not treated as built or as prerequisites.
+- Roadmap backend calls now start in the roadmap's repository root, not the directory the command was run from.
+
+- The shared directives now have the assistant ask whether a request holds more than one effort: when drafting a seed, after `create`, and as asks are added.
+
+- `plan-tool split`, `merge` and `scope-out` rewrite the `# Step N` heading of each detail file they rename, and list
+  references to moved or carved steps (`step N`, `steps A–B`, `steps 3, 5 and 7`), with the file and line, for you to
+  review. A merge applied from the review walk lists them too; a split applied by `detail --split` or the review walk
+  does not. Bodies the command writes itself are not listed.
+
+### Fixed
+
+- Ctrl-C during `plan-tool annotate` or `plan-tool lessons consolidate` now
+  records `run_end` as interrupted with exit 130, instead of a successful
+  run.
+
+- `plan-tool --help` now lists the project `default_backend` in the `--backend` precedence (flag, `--model` family, `PLAN_TOOL_BACKEND`, project `default_backend`, then `claude`), matching how selection works.
+
+- `run --switch-branch`, the `create` branch-collision gate and `attach-branch`
+  re-home now decide a branch switch by where HEAD ended up, not by Git's exit
+  code. A failing `post-checkout` hook no longer reports "not switched" or "not
+  created" after HEAD moved; the hook's complaint is shown as a warning and the
+  new branch is bound.
+- `run --switch-branch` finds a branch held by another worktree from the worktree
+  list, so its guidance appears on Git 2.42 and later, which reworded the refusal.
+- A failed `attach-branch` re-home from a detached HEAD names the commit it
+  started on.
+
+- `completeness-audit --iterate --commit` titles its commit "applied audit findings"
+  only when the run changed the plan or its detail files. A run that only
+  saved its reports now commits as "record audit report" and prints
+  `committed audit report`.
+
+- The deferred counts in `completeness-audit` (the iteration line, the closing
+  summary and the saved report) now name every deferral kind, so the parts add up
+  to the total. Advisory-conceptual and open findings were left out before.
+
+- `completeness-audit --iterate` no longer stops with a `KeyError` when a
+  deferred missing-concept-link finding reaches the deferral summary. The summary
+  line now counts those findings and the run finishes normally.
+
+- Fresh `plan-tool create` shares the receiving Git worktree's lock with existing-plan writers across discovery roots, and refuses to publish while that lock is held.
+
+- Branch switches made by `plan-tool` (create's switch to the default branch
+  and its recovery, `run --switch-branch` and the branch re-home) no longer
+  overwrite ignored files: Git refuses the
+  switch instead, and a failed restore is now reported as failed rather than
+  as restored.
+
+- A top-level verbosity flag (`--debug`, `-v`, `--verbose`) typed after the subcommand now says it belongs before the subcommand, for example `plan-tool --debug run <plan>`, instead of only reporting an unrecognized argument.
+
+- A full or read-only disk no longer turns a finished command into a traceback.
+  If the run log cannot be closed, or a model-failure receipt cannot be
+  appended, plan-tool prints one warning and the command keeps its real result
+  and exit code. The in-flight snapshot is still cleaned up, so the run does not
+  look hung. A run log that cannot be opened still stops a command that spends a
+  backend call, except `reconcile-plan-walk`, which warns and continues without
+  a log.
+
+- `create --from-existing` retries the direct source-split assessment once when
+  the reply is not the requested JSON, instead of stopping on the first bad reply.
+
+- `create --from-existing` accepts a split-assessment reply that is wrapped whole
+  in one code fence, instead of refusing the plan.
+
+- The installed assistant guidance now lists `root` with `list`, `status` and `validate` as commands that need neither `--backend` nor `--model`, so an assistant no longer passes a backend flag to `plan-tool root`.
+
+- `--allow-drift` help no longer says a drift halt spends no backend calls. The
+  halt skips the next apply, but by default the auto-reconcile pass still runs
+  one `detail-reconcile` call per drifted step.
+- `--no-auto-reconcile-on-drift` help names the real calls (`detail-reconcile`,
+  one per drifted step) and points to `plan-tool detail <name> --reconcile
+  --step N`. It pointed to `plan-tool run --mode reconcile`, which does not
+  exist.
+
+- A failed `plan-tool run` test gate or step gate now keeps the end of
+  the gate output in the step `status_note`, so the last line of the
+  failure stays visible.
+
+- An interrupted or failed `merge` no longer lets the next `detail` run give the
+  merged step one member's detail body, and a split or merge now discards the
+  affected steps' authoring checkpoints so an older body cannot be written back.
+
+- A `merge` whose plan write fails now puts the renamed downstream detail files
+  back, so the unchanged plan no longer points at a file that moved. `split` now
+  also keeps its downstream renames journaled when one of them raises partway.
+- `merge` refuses, before changing anything (including `--dry-run`), when another
+  step already names the merged step's detail path, instead of leaving that step
+  to read the merged body.
+
+- A step that declares a `.pdf` file and cites it in backticks in its detail body no longer gets a "declared path not mentioned" nit.
+
+- Eligible saved completeness audits stay current across repository copies
+  when the audited inputs match, including compatible legacy absolute detail
+  paths. On upgrade, interrupted sampling tied to an old absolute-path
+  fingerprint restarts once, and audit-shape advisories tied to that
+  fingerprint stop displaying. Plans whose selected details are all outside
+  the repository keep the same fingerprint and avoid both upgrade effects.
+
+- `plan-tool reconcile-plan --refresh --dry-run` now does what its help says. It
+  reports the files that drifted and the steps a refresh would reconcile, and it
+  stops there: no backend call, no saved findings, no re-stamped baseline, no run
+  log. Before this, a drifted plan was reconciled and written even under
+  `--dry-run`. Without `--dry-run`, `--refresh` behaves as before.
+
+- Resume commands printed when a loop ends or is stopped now carry the backend,
+  model, `--repo-root` / `--manifest` / `--plans-dir`, and the loop flags you
+  passed (including `--max-iterations` and `--yes`). `create`'s loop hints now
+  resume with `completeness-audit --iterate`, which repairs the published plan,
+  instead of re-running `create`; the saved report's retry advice also lifts the
+  stall limit.
+
+- `create` and `detail` retry prompts quote a rejected reply in a fence longer
+  than any backtick run it contains, so a fenced reply stays inside the quoted
+  block.
+
+- The review walk records what a `detail` or `detail-reconcile` action did. A
+  failed call is marked `failed` and re-prompted on the next walk, and a call that
+  wrote nothing, or saved findings it did not walk (non-TTY), is marked `skip`
+  instead of `applied`. A nested detail-reconcile walk no longer lends its last
+  finding's mark to the finding that started it, and a structural split that
+  landed is recorded `applied` instead of `skip`.
+
+- When a failed backend call is not retried because files changed, the message now says those files may include your own edits, so check them before discarding.
+
+- A roadmap revision can no longer drop a settled decision or change its status, chosen option, or anchor. A new candidate and its promotion are both refused. A settled decision the feedback does not reach cannot be edited at all.
+
+- A plan's run logs now live in one folder, `.plan-tool/runs/<plan-slug>/`,
+  whichever spelling you type. `run`, `run --reconcile`, `reconcile-plan`,
+  `reconcile-plan --refresh`, `verify-all` and `reconcile-plan-walk` used the name
+  as typed, so `demo`, `1-demo` and `1-demo.md` produced three folders for one
+  plan and `plan-tool runs`, the in-flight view and the in-flight slot treated it
+  as three. They now use the plan's canonical slug, as `detail`, `split`, `merge`
+  and `completeness-audit` already did. Logs written earlier stay where they are.
+
+- A full or read-only disk part-way through a command no longer aborts it. Every
+  run-log event (phase and backend-call events, parse failures, checkpoints, and
+  the roadmap events), not only the closing event and the model-failure receipt,
+  now prints one warning for the run and lets the command carry on with its real
+  result. Events after the first failed write may be missing from the log. A run
+  log that cannot be opened still stops a command that spends a backend call.
+
+- A failure to write a `run` step's model-failure receipt now prints a warning and
+  the step reports its real failure and way forward, instead of ending with the
+  log write error.
+
+- `detail`, `split`, `merge`, and `completeness-audit` now share a lock when they target the same plan through different discovery roots. Automatic completeness audits stay on the plan their parent command selected.
+
+- `split --dry-run` and `merge --dry-run` now list the detail bodies a real run
+  would move to `archive/`, or say `detail bodies archived: none`.
+
+- `split` and `merge` (including `--dry-run`) refuse, before changing anything,
+  when moving a downstream detail file would land on a file another step names,
+  instead of archiving that body and leaving the step pointing at it.
+- Pressing Ctrl-C between a `split` or `merge`'s detail renames and its plan write
+  now rolls the renames back, like any other failure.
+
+- Splitting a step now moves its detail body to `archive/` as part of the split,
+  so a replacement that keeps the original title is authored fresh instead of
+  adopting the body written for the whole step.
+
+- Ctrl-C during `plan-tool suggest-gates` or a standalone
+  `plan-tool completeness-audit --iterate` now records `run_end` as
+  interrupted with exit 130, instead of `rc=1` with no error.
+
+- A `run` test gate or step `gate` that times out after printing output now
+  returns exit 124 with the captured tail, instead of crashing with
+  `TypeError: can't concat str to bytes`.
+
+- A timed-out, interrupted, or hung-up `run` test gate or step `gate` now
+  kills the commands it started, so a retry does not race a leftover test
+  process.
+
+- A review walk or `data-contract apply` step that did not land (blocked, empty diff, reverted,
+  escalated, or a wrong path) is now recorded with the reason `not-applied`
+  instead of as a deliberate decline, so the audit trend keeps the finding open.
+  Reports saved earlier are unchanged.
+
 <a id='changelog-1.10.0'></a>
 ## 1.10.0 — 2026-12-01
 
