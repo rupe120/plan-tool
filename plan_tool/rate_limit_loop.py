@@ -184,7 +184,11 @@ def run_with_rate_limit_recovery(
             )
             if decision.policy is RetryPolicy.STOP:
                 _notify_nonsuccess(False)
-                notify(decision.hint or result.hint, kind="info")
+                # The guard's advice says what to do with the tree; the
+                # failure hint says why the call ended. Say both, cause first.
+                for message in (result.hint, decision.hint):
+                    if message:
+                        notify(message, kind="info")
                 return result.rc, result.payload
 
         if result.category is AttemptCategory.RATE_LIMIT and recover_rate_limit:
