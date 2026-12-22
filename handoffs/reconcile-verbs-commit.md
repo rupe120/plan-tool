@@ -20,7 +20,7 @@ Review feedback for the session that built the change. Retire this file when the
 | Reviewer | `/code-review high`, forked report-only |
 | Head | `5605c4689` |
 | Checks | Reviewer: none, findings come from reading the code. Implementing session: nine new tests failed before the fixes and pass after; full suite 16,859 passed, 65 skipped. No review pass over `5605c4689` yet |
-| Disposition | Every row recorded: 1–4 and 6 fixed, 5 and 7–9 tracked. Next: review pass 2 |
+| Disposition | Pass 1: 1–4 and 6 fixed, 5 and 7–9 tracked. Pass 2: four new findings `pending` |
 
 ### For the implementing session
 
@@ -101,3 +101,42 @@ The help says `--commit` is ignored under `--no-save`, but the `reconcile-plan` 
 The concurrent-writes entry says it must land before `--commit` widens to more verbs "(BACKLOG #89)", which this change deletes, and its list of committing surfaces omits `reconcile-code`.
 
 - **Suggested fix:** add `reconcile-code` and remove or reword the #89 ordering sentence.
+
+### Pass 2 (2026-12-22, `1b984dd34`)
+
+`/code-review high`, forked report-only, against `origin/main`. Read from the code; no tests run.
+
+| # | Severity | Location | Disposition |
+| --- | --- | --- | --- |
+| P2-1 | important | `plan_tool/cli/review_cmd.py:1054` | pending |
+| P2-2 | important | `plan_tool/cli/reconcile.py:1534` | pending (owner decision) |
+| P2-3 | nit | `changelog.d/reconcile-verbs-commit-flag.md:3` | pending |
+| P2-4 | nit | `plan_tool/cli/review_cmd.py:1034` | pending |
+
+Repeats of pass 1 rows, dispositions unchanged: the `--refresh` re-stamp (row 5), the commit subject prefix (row 7), and the stale `--commit` surface lists and backlog entry (rows 8 and 9). The reviewer asks for rows 8 and 9 to be fixed in this PR instead of tracked.
+
+#### P2-1. A re-ground seed is left out of the commit
+
+With `--reground-rebaseline`, applying a re-ground finding in the walk writes a seed under `docs/implementation-plans/plan-seeds/` (`plan_tool/reground.py:272`), outside `plan_commit_footprint`.
+
+- **Scenario:** on a terminal, run `reconcile-plan demo --commit --apply-structural --reground-rebaseline --include-info` and accept the re-ground. The mark-done edits are committed, `demo-reground-*.md` is not, nothing says so, and the next `--commit` run exits 2.
+- **Suggested fix:** add the written seed path to the commit on the fresh and reused walk paths; add a test.
+
+#### P2-2. `reconcile-code --commit` can commit someone else's edits
+
+It takes every path that became dirty since the start (under `--all`, the whole sweep), while the help says it commits files Claude changed. `BUG_BACKLOG.md:680` says this gap is to be fixed before `--commit` widens to more verbs.
+
+- **Scenario:** during a long `reconcile-code demo --all --commit`, an unrelated edit is saved to a clean file. It lands in the `reconcile edits and saved report` commit.
+- **Suggested fix:** either record a decision to accept it for this verb and correct the help text, or land the record of backend writes first.
+
+#### P2-3. The release note omits a behavior change
+
+`run --reconcile --commit` used to warn and commit nothing; it now commits the code edits and refuses a dirty tree.
+
+- **Suggested fix:** state it in the changelog fragment as changed behavior.
+
+#### P2-4. `--refresh --commit --no-save` makes no commit and says nothing
+
+`--refresh` ignores `--no-save` and still writes reports and the grounding file, but the shared predicate turns `--commit` off, along with the dirty-tree check.
+
+- **Suggested fix:** ignore `--no-save` in the predicate when `--refresh` is set, or reject the combination.
