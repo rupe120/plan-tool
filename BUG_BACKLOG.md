@@ -864,6 +864,38 @@ Durable re-open conditions for retired items are recorded in
   Sequenced after the entry above, which shares its files and its comparison method.
 - **Origin:** 2026-12-17, same run.
 
+### `create` refuses a plan whose body repeats the guardrail headings, and a rerun replays the same refusal
+
+- **Files:** `plan_tool/create.py` (body assembly and
+  `_reject_repeated_concept_headings`), `plan_tool/prompts/distill-seed.md`.
+- **Symptom:** observed 2026-12-22 on a `--from-existing` seed with unique
+  headings. The distilled reply put `Risks`, `Acceptance criteria` and `Deferred`
+  in `sections`, and `create` refused the assembled body because each appeared
+  twice. Running the command again resumed the checkpoint, made no model call
+  and printed the same error; a run from a clean tree succeeded.
+- **Fix:** find which assembly step adds the second copy, and keep one owner for
+  those sections. A refusal that a rerun cannot change should not leave a
+  checkpoint that replays it.
+- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
+  Evidence gate: a stub reply that reproduces the refusal offline.
+
+### `create --from-existing` refuses a seed when the model returns the guardrail sections beside `sections`
+
+- **Files:** `plan_tool/prompts/distill-seed.md`, `plan_tool/create.py` (the
+  check that returns "single-plan outcome must contain only `outcome`,
+  `sections`, and `evidence_spans`").
+- **Symptom:** observed once, 2026-12-21: for a seed with the three guardrail
+  sections, Opus 4.6 returned their keys beside `sections`, again on the repair
+  (which sees the first reply), and no plan was written. Sonnet 4.6 returned them
+  correctly. The prompt says `sections` uses exactly eight keys and does not say
+  where the optional keys go, and the repair request does not name them.
+- **Fix:** state in the prompt that the guardrail keys go inside `sections`, and
+  name the offending keys in the check's message. Do not accept them at the top
+  level.
+- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
+  Evidence gate: a few runs per supported Claude model on one seed, recording
+  where each puts the keys.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
@@ -1223,7 +1255,8 @@ Durable re-open conditions for retired items are recorded in
   (`test_run_test_gate_interrupt_kills_a_child_that_outlives_the_shell`).
 - **Symptom:** Under `pytest -n auto` the test's `KeyboardInterrupt` sometimes
   reaches the xdist worker, which stops the run partway with exit 2. Seen twice
-  on 2026-12-21, in about ten full runs on macOS; it passed five times on its own.
+  on 2026-12-21, in about ten full runs on macOS, and again on 2026-12-22; it
+  passed each time on its own.
 - **Fix:** Keep the interrupt inside the test, or raise a stand-in that the gate
   treats the same way.
 - **Approach:** direct.
@@ -1298,6 +1331,34 @@ Durable re-open conditions for retired items are recorded in
   prefixed form.
 - **Fix:** Use `slug_from_filename(plan_path)` in the subject and update its test.
 - **Approach:** direct.
+
+### A run-log event over 4096 bytes raises and can abort `create`
+
+- **Files:** `plan_tool/run_log.py` (`_append_event_line`),
+  `plan_tool/create.py` (the `propose_distilled_seed` `phase_end`).
+- **Symptom:** `dropped_references` is an unbounded list on one event. A
+  `RunLogWriter` given 95 distinct `Section N` references raises
+  `RunLogLineTooLarge` (4177 bytes); 90 are written. The call sits in a `finally`
+  with no guard, so `create` would fail there. Reproduced at the writer on
+  2026-12-22; no real seed with that many references is known.
+- **Fix:** bound the list and record its full count, as other capped lists in the
+  run log do.
+- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `beginner`.
+  Evidence gate: a real seed that reaches the cap, or the next change to this
+  event.
+
+### A rate-limit wait can outlast a short-lived backend credential
+
+- **Files:** `plan_tool/shell.py`, `plan_tool/claude_errors.py`
+  (`DEFAULT_RATE_LIMIT_FALLBACK_SECONDS`).
+- **Symptom:** a refusal with no reset time waits 3600 seconds. Observed once,
+  2026-12-18: a Codex run on Bedrock waited the hour, and its one-hour key had
+  expired when it retried.
+- **Fix:** decide whether a refusal with no reset time should wait that long, or
+  whether an authentication failure after a wait should say the credential may
+  have expired during it.
+- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
+  Evidence gate: a second occurrence.
 
 ## ROADMAP
 

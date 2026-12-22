@@ -343,11 +343,11 @@ backlog entries below **and the authored plans** in
 mission-aligned one is the cheapest path to shipped value, but *authored ≠
 priority*; the mission decides.
 
-**Current queue facts (checked 2026-12-18):**
+**Current queue facts (checked 2026-12-22):**
 
-1. **`BUG_BACKLOG.md` has no `direct` + `ready` entry outside the
-   owner-tracked `ROADMAP` section.** Drain takes `direct` + `ready` work;
-   TRACKING promotion still leads with an unblocked
+1. **`BUG_BACKLOG.md` has seven `direct` + `ready` entries outside the
+   owner-tracked `ROADMAP` section, all in `MINOR`.** Drain takes `direct` +
+   `ready` work; TRACKING promotion still leads with an unblocked
    `BUG`. Five `plan` + `ready` `BUG` entries sit ahead of feature work: four
    about `create` publication locking form one arc under one decision (refuse
    and report, 2026-12-09) and want one plan; the shared model-failure receipt
@@ -370,7 +370,7 @@ competes for the next session?"
 
 | Lane | Item | Why |
 |---|---|---|
-| **Now — drain candidates (unpicked)** | *(none)* | No remaining `direct` + `ready` entry in `BUG`, `RISK` or `MINOR`. Not on this lane, deliberately: the four `create` publication-lock entries and the remaining model-failure receipt slices (`plan` route), the JSON-stdout collision prompt (`decision-needed`; iteration part 04 shipped 2026-12-07 and left `handle_drift_collision` in place), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
+| **Now — drain candidates (unpicked)** | Seven `direct` + `ready` entries in `BUG_BACKLOG.md` `MINOR` | Test run: the test-gate interrupt test that can abort a parallel run. Step references: lines listed that need no edit, a split that lists none, a kept filename with a stale heading, the merge survivor mislabel. Also the `reconcile-code --commit` subject and the escalated split over gapped step ids. Not on this lane, deliberately: the four `create` publication-lock entries and the remaining model-failure receipt slices (`plan` route), the JSON-stdout collision prompt (`decision-needed`), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
 | **Roadmap — Integration** *(owner-tracked; not re-checked 2026-11-16)* | Replay the prose-only follow-up on candidate c886d0f | The 384 KiB candidate context ceiling shipped (PR #58): the follow-up's 211,712-byte context should now be admitted once this build is installed. The model-aware budget warning shipped (PR #60 and its review follow-up); #472 (a Claude window before the first call) is the next item; #468 (targeted retry) stays parked. Existing ROADMAP bug entries remain tracked. |
 | **Next (idle plans)** | *(none)* | The authored plans below each have a recorded disposition. |
 | **Ready seeds** *(listed seeds judged 2026-09-16; twelve on-disk seeds are not judged ready or blocked: `connectivity-pause-and-poll`, `convergence-handoff-guide`, `convergence-policy-channel-ownership`, `create-detail-phase-decomposition`, `disable-jira-grade-detail-authoring`, `immutable-lifecycle-journal-recovery`, `reconcile-plan-unattended-apply`, `reconcile-recommended-scoring`, `reseed-advisor`, `risk-profile-3-advisory-effectiveness`, `seed-extraction-alias-prefill`, `verify-plan-doc-links`)* | `premise-ledger` · `audit-shape-saturation-and-provenance` · `audit-shape-advisory-generic-walk` · `walk-advisory-chat-mode` · `completeness-output-quality` · `audit-finding-staleness-classification` · `feature-health-2-attribution-and-ledger` · `lessons-store-restructure` | Keep; `create` only when that lane is the pick. Two more seeds sit on disk but are **blocked**, not ready — `jira-sweep-verify-code-truth` and `deferred-findings-digest`, each on the plan it cites |
@@ -417,16 +417,15 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
   (contract-trace audit mode) · **#539** (`decision-needed` — exit checks
   reported as unverified; setting `test_command` is the interim workaround) ·
   **#202** (each acceptance criterion names its test, checked to exist) ·
-  **#312** (`detail` grounds on the reference text `create` already fetched)
-  · **#332** (a run-log sink for `create`'s developer-doc research call).
+  **#312** (`detail` grounds on the reference text `create` already fetched).
   **#385** is P2 and `evidence-gated` (it waits on a connector consumer that needs it) and routed by `backlog-arc-roadmap.md`.
-- **T4 — grounding/workflow refinements (P3) + blocked:** **#198** (plan
-  provenance trailers on green and archive commits). Its former members #69,
+- **T4 — grounding/workflow refinements (P3) + blocked:** **#198** (`decision-needed`;
+  plan provenance trailers on green and archive commits). Its former members #69,
   #38 and #30 are promoted (IPPT-13, IPPT-14, IPPT-15).
 - **T5 — export leg / UX / hygiene / cosmetic, and P4:** the P4 `direct`
   entry **#120** (the partial-mutation retry guard's baseline fail-open; one
   probe and a bounded retry) and the P4 `plan`
-  entry **#230** (`--time-budget` at durable batch boundaries); the P5 `plan` entry **#149** (compact
+  entry **#230** (`evidence-gated`; `--time-budget` at durable batch boundaries); the P5 `plan` entry **#149** (compact
   detail schema; its plan is on the board's Blocked lane despite the `ready` label);
   **#56**; and the Bucket D consolidation pair
   **#79**–**#80** — where **#79 carries a warning**: four of its five original
@@ -1244,7 +1243,7 @@ working straight down the tiers.
 
 **#332 — Install the run-log sink for developer-doc research in `create`**
 
-- **Labels:** Route `plan` · Readiness `ready` · Tier `experienced` · Principle `deterministic-non-determinism`
+- **Labels:** Route `plan` · Readiness `parked` · Tier `experienced` · Principle `deterministic-non-determinism`
 - **What:** the developer-doc research call (`propose_references`) installs its
   run-log sink only where a run logger exists (`create.py:propose_references_from_claude`,
   both send paths, pinned in `LOGGED_SITES`; a CLI `create` run opens one). With
@@ -1293,6 +1292,19 @@ working straight down the tiers.
   failure: the only diagnostic was the progress-line summary, and the call
   warned that no run-log sink saved its raw response, usage, cost, or lower-
   level failure evidence. Diagnostic-artifact half cut 2026-11-14.
+- **Unpark when:** a caller that reaches `create_plan` without a run logger
+  needs the reference call's events. Command-line `create` already opens one, so
+  the change alters nothing for it.
+- **What a plan for this entry settles** (from two trial builds, 2026-12-22,
+  neither merged):
+  - `validate_slug` runs before the fallback writer opens; the writer uses the
+    slug as a path.
+  - `run_end` carries the `create` result record, and `outcome`/`rc` follow
+    `cmd_create` for a refused route, an unconverged iteration and a busy lock.
+  - A log write that fails after the run starts warns and does not fail the
+    create, including an oversized event (`BUG_BACKLOG.md`).
+  - A test asserts the `parse_failure` record itself, and the no-warning test
+    reads stderr: `shell`'s warning does not go through `warnings.warn`.
 - **Status:** not started.
 
 **#268 — Per-step contract asks in the step proposal (failure modes and criterion mapping)**
@@ -1834,7 +1846,7 @@ working straight down the tiers.
 
 **#230 — Extend the shipped `--time-budget` stop to durable batch boundaries**
 
-- **Labels:** Route `plan` · Readiness `ready` · Tier `experienced` · Principle `survive-interruption`
+- **Labels:** Route `plan` · Readiness `evidence-gated` · Tier `experienced` · Principle `survive-interruption`
 - **What:** `--time-budget` already stops the convergence loops cleanly. Extend
   the same cooperative deadline posture to the two long-lived surfaces that do
   not route through `convergence.should_continue`: the non-reconcile `run`
@@ -1860,6 +1872,14 @@ working straight down the tiers.
   retains its more-specific reason; and rerunning resumes without repeating
   completed work.
 - **Origin:** retired cooperative-time-budget follow-up, 2026-08-04.
+- **Evidence needed:** a `run` or `detail` batch cut off by an external ceiling.
+  A boundary stop saves no tokens, and a unit started just before the deadline
+  still overruns it.
+- **A plan for this entry settles:** `run --time-budget` help states that the
+  flag does not limit execution, so that text changes; the #123 record also
+  names the `completeness-apply` walk, which this scope leaves out; `detail`
+  already stops between steps on a stop request, the path to reuse; and whether
+  the budget applies under `detail --no-iterate`.
 - **Status:** not started.
 
 **#135 — Concurrent `reconcile-code` invocations should fail with a clear message**
@@ -2358,7 +2378,7 @@ working straight down the tiers.
 
 **#198 — Plan provenance in git: structured trailers on green and archive commits, and `list --archived` read from the git log**
 
-- **Labels:** Route `plan` · Readiness `ready` · Tier `architect` · Principle `keep-the-plan-true-to-code` (records which plans landed in the tree; also serves `write-for-the-human`)
+- **Labels:** Route `plan` · Readiness `decision-needed` · Tier `architect` · Principle `keep-the-plan-true-to-code` (records which plans landed in the tree; also serves `write-for-the-human`)
 - **What:** make "which plans were actually implemented, and where did that land
   in git?" answerable by machine, using git as the only store. Two parts:
   **(a)** structured `Plan-Slug: <slug>` and `Plan-Step: <n>` trailers on
@@ -2421,6 +2441,11 @@ working straight down the tiers.
 - **Origin:** 2026-07-30, from the archive-redundancy finding: git already holds
   what the filesystem archive duplicates, but nothing makes git *queryable* for
   which plans shipped. Cut to trailers plus `list --archived` 2026-11-14.
+- **Open question:** which archives carry a reason? Only `run --archive` and
+  `manifest sweep` commit an archive, and both archive completed plans, so they
+  can record only `implemented`. `manifest withdraw` and plan replacement commit
+  nothing. Either narrow the entry to `implemented`, or have those two routes
+  commit (checked 2026-12-22).
 - **Status:** not started.
 
 **#202 — Acceptance-criterion test references: each criterion names its test, and the check verifies the test exists**

@@ -34,7 +34,7 @@ restate the work.
    the build.
 2. **#202** — each acceptance criterion names its test, checked to exist.
 3. **#312** — `detail` grounds on the reference text `create` already fetched.
-4. **#332** — a run-log sink for `create`'s developer-doc research call.
+4. **#332** — `parked`. A run-log sink for `create`'s developer-doc research call.
 5. **#539** — `decision-needed`. Exit checks reported as unverified; setting
    `test_command` is the interim workaround.
 

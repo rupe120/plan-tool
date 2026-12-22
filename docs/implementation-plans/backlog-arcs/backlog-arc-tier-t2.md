@@ -27,8 +27,8 @@ push automatically; push only when the user explicitly requests it.
 Read each item's full `BACKLOG.md` entry before acting; this file does not
 restate the work.
 
-1. **#180** — `plan`, `ready`. After `split` / `merge` / `scope-out`, repair
-   detail-file H1s and report surviving step references.
+1. **#180** — `plan`, `evidence-gated`. Rewrite the prose step references that
+   `split` / `merge` / `scope-out` report.
 2. **#190** — `direct`, `ready`. `reconcile-plan` refuses steps an execution
    already implemented.
 3. **#490** — `plan`, `evidence-gated`. Record a decision on an audit finding
@@ -45,8 +45,8 @@ restate the work.
 ## Exit and handoff
 
 This tier is clear — proceed to
-[tier T3](backlog-arc-tier-t3.md) once #180 and #190 are resolved or
-explicitly deferred with a stated reason in `BACKLOG.md`. #490 and #540 stay
+[tier T3](backlog-arc-tier-t3.md) once #190 is resolved or
+explicitly deferred with a stated reason in `BACKLOG.md`. #180, #490 and #540 stay
 until their gates clear; #71 stays until its `Unpark when:` line fires. A
 gated or parked item does not by itself hold the tier open.
 
