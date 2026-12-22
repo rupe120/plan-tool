@@ -667,7 +667,8 @@ Durable re-open conditions for retired items are recorded in
   the baseline is not part of this residual: it is excluded from the commit and
   `run` names it in a warning at run time.
 - **Other unconverted surfaces:** none. `detail`, `completeness-audit`,
-  `manifest sweep` and `run` all commit a footprint. A concurrent edit to a file
+  `manifest sweep`, `run`, `reconcile-plan` and `reconcile-code` all commit a
+  footprint. A concurrent edit to a file
   the verb itself wrote is out of scope and is committed with the verb's change.
 - **Fix:** a record of the paths the backend itself wrote would close it.
   Deliberately not specified here; it needs new footprint bookkeeping, which the
@@ -677,9 +678,9 @@ Durable re-open conditions for retired items are recorded in
   not in the step's commit.
 - **Route:** plan · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** deferred from `commit-scoped-to-verb-footprint`, 2026-11-14 (from
-  BACKLOG #209). `reconcile-code --commit` has the same gap over every path that becomes dirty
-  during the call (under `--all`, the whole sweep). It lands before any further
-  widening of `--commit`.
+  BACKLOG #209). `reconcile-code --commit` has the same gap over every path that becomes changed
+  during the call (under `--all`, the whole sweep); the owner accepted it for that
+  verb on 2026-12-22, and its help text says so.
 
 ### Create replacement and source archives cross the publication lock boundary
 
