@@ -141,3 +141,22 @@ It takes every path that became dirty since the start (under `--all`, the whole 
 `--refresh` ignores `--no-save` and still writes reports and the grounding file, but the shared predicate turns `--commit` off, along with the dirty-tree check.
 
 - **Suggested fix:** ignore `--no-save` in the predicate when `--refresh` is set, or reject the combination.
+
+### For review pass 3
+
+Range: `213aa2af7` and `a068e4a6c`, plus `5605c4689`, which pass 2 read but nothing has run a review against since these two landed on top of it.
+
+**Settled, do not re-raise:**
+
+- `reconcile-code --commit` commits every file that became changed during the run, including edits it did not make (P2-2, owner, 2026-12-22). No record of backend writes is built in this PR.
+- `--commit` with `--no-save` makes no commit, under `--refresh` too, and warns (P2-4). The plan requires no commit there.
+- The `--refresh` re-stamp after a failed reconcile (row 5) and the `plan(1-demo)` subject prefix (row 7) are tracked in `BUG_BACKLOG.md`, not fixed here.
+
+**Worth checking:**
+
+- `WalkState.written_paths` covers the re-ground seed, the one write outside the plan's own paths found among the walk actions (split, merge, detail, apply-finding, file-check create). That came from reading `review_actions.py`, not from a test per action.
+- `_cmd_review_body` now creates the `WalkState` and passes it to both the fresh and reused walks.
+- `reconcile-code` imports `run_cmd._step_footprint` inside the function, to avoid an import cycle.
+- Under `--all --commit`, a sweep that halts on a failed step commits nothing, leaving earlier steps' edits uncommitted with a non-zero exit. Read from the code; not raised by either pass.
+- No test covers `reconcile-code --all --commit` on a dirty tree. The refusal sits on the path `--step` and `--all` share.
+
