@@ -90,6 +90,10 @@ from the argparse parser. Regenerate it with
 `python -m plan_tool.cli_reference --write`, commit `docs/cli/`, and push
 again. The hook prints that hint when this is the failing test.
 
+Before the suite, a push to a github.com URL also scans every commit it would
+publish with the `pre-commit` hook's provider token and AWS ID patterns, and
+blocks on a match even when a later commit removes the text.
+
 Bypass once with `git push --no-verify`; uninstall with
 `git config --unset core.hooksPath`.
 
@@ -97,7 +101,8 @@ The `pre-commit` hook (`scripts/hooks/pre-commit`, pure-stdlib Python — no
 extra dependency) scans only the lines a commit newly stages — not whole
 files, so it never re-flags something already sitting in the repo — for
 provider token formats (AWS, GitHub, GitLab, Slack, Google, Anthropic,
-OpenAI, Stripe, private-key blocks) plus a generic
+OpenAI, Stripe, private-key blocks), AWS account IDs inside ARNs and AWS
+organization IDs (`123456789012` and repeated digits pass), plus a generic
 `key/secret/token/password = "..."` literal heuristic, and separately
 refuses to stage credential-shaped filenames (`.env`, `id_rsa`, `*.pem`,
 `credentials.json`, …). It only verifies; it never edits or removes
