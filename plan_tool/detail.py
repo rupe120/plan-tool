@@ -34,16 +34,17 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from string import Template
-from typing import Callable, Iterable, NamedTuple, Optional, Sequence, TextIO
+from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, Optional, Sequence, TextIO
 
-from plan_tool.review import is_usable_intent
 from plan_tool.intent_proposal import (
     IntentInvoker,
     apply_intent_drafts,
     propose_intents,
     review_intent_drafts,
 )
-from plan_tool.review import Recommendation
+
+if TYPE_CHECKING:
+    from plan_tool.review import Recommendation
 
 from plan_tool.review_persistence import plan_text_state
 from plan_tool.checkpoint import (
@@ -215,6 +216,7 @@ from plan_tool.review import (
     heuristic_already_done,
     confidence_label,
     format_recommendation_for_apply,
+    is_usable_intent,
 )
 from plan_tool.run_log import RunLogWriter, hash_prompt
 from plan_tool.schema import (
@@ -6333,6 +6335,10 @@ def _offer_new_step_intents(
         run_logger=run_logger,
     ) or []
     if drafts and not yes and sys.stdin.isatty():
+        # The new plan is not on disk yet, so name what each id refers to.
+        for step in new_steps:
+            if step.id in wanted:
+                print(f"  new step {step.id}: {step.title}")
         drafts = review_intent_drafts(drafts, input_fn=prompt_fn or input)
     elif drafts:
         for draft in drafts:
@@ -6506,15 +6512,15 @@ def split_step(
             ref_scan_hits=ref_scan_hits,
         )
 
-    if author_details and batch_stop is not None and batch_stop.observe():
-        return SplitResult(
-            target_id, target.title, new_ids, titles, [], stopped_before_publication=True,
-        )
-
     if intent_invoker is not None:
         new_steps = _offer_new_step_intents(
             plan, new_steps, new_ids, [target], repo_root=repo_root,
             invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
+        )
+
+    if author_details and batch_stop is not None and batch_stop.observe():
+        return SplitResult(
+            target_id, target.title, new_ids, titles, [], stopped_before_publication=True,
         )
 
     _migrate_and_write_split(
@@ -6784,7 +6790,7 @@ def _confirm_merge(
     shouldn't happen without explicit assent; non-TTY callers auto-decline
     (the merge never runs unattended). Defined here beside ``_confirm_split``
     but invoked by step 3's ``cmd_merge`` (the CLI owns the TTY gate);
-    ``merge_steps`` itself never prompts.
+    ``merge_steps`` itself prompts only to review drafted intents.
     """
     if not sys.stdin.isatty():
         return False
@@ -7120,16 +7126,16 @@ def merge_steps(
                 prior_bodies.append(strip_detail_format_version_marker(body))
     prior_body = "\n\n".join(prior_bodies)
 
-    if author_details and batch_stop is not None and batch_stop.observe():
-        return MergeResult(
-            merged_new_id, merged_title, folded_ids, folded_titles, [],
-            stopped_before_publication=True,
-        )
-
     if intent_invoker is not None:
         new_steps = _offer_new_step_intents(
             plan, new_steps, [merged_new_id], member_steps, repo_root=repo_root,
             invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
+        )
+
+    if author_details and batch_stop is not None and batch_stop.observe():
+        return MergeResult(
+            merged_new_id, merged_title, folded_ids, folded_titles, [],
+            stopped_before_publication=True,
         )
 
     # 2. Retire the one body the merged step could adopt (at its own canonical

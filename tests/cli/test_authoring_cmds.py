@@ -7268,6 +7268,9 @@ def structural_body_stub(monkeypatch):
 
         def author(path, *, structural=structural, **kwargs):
             calls.append(kwargs.get("batch_stop"))
+            # Both commands offer intents and pass their ``-y`` through.
+            assert kwargs["intent_invoker"] is authoring.shell_claude_invoker
+            assert isinstance(kwargs["yes"], bool)
             kwargs["intent_invoker"] = lambda prompt: "[]"
             return structural(path, invoker=lambda prompt: _GOOD_BODY, **kwargs)
 

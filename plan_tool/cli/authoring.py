@@ -2988,7 +2988,8 @@ def cmd_merge(args: argparse.Namespace) -> int:
         # over the members' existing bodies, so the CLI owns the gate.
         # ``--yes`` / non-TTY bypass it (an assented merge runs headlessly,
         # mirroring split's no-gate posture); ``--dry-run`` mutates nothing so
-        # there is nothing to confirm. ``merge_steps`` itself never prompts.
+        # there is nothing to confirm. ``merge_steps`` itself prompts only to review
+        # drafted intents.
         if not dry_run and not (
             getattr(args, "yes", False) or not sys.stdin.isatty()
         ):

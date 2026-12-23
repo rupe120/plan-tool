@@ -1,16 +1,16 @@
 """Intent proposal: draft a one-line ``intent`` for a plan and for the steps
 that lack one, then take accept / edit / decline on each draft.
 
-The create-time remedy for ``review.py``'s ``intent-presence`` finding: an
-absent intent is offered a draft while the plan is still being authored, so the
-blocking finding is not the operator's first encounter with the gap. On a plan
-already on disk the remedy is a one-line frontmatter edit.
+The authoring-time remedy for ``review.py``'s ``intent-presence`` finding:
+``create`` offers a draft for an absent intent, and ``split`` / ``merge`` for
+each new step, so the blocking finding is not the operator's first encounter
+with the gap. Elsewhere the remedy is a one-line frontmatter edit.
 
 Entirely **in-memory** — :func:`render_intent_prompt`,
 :func:`parse_intent_drafts`, :func:`propose_intents`,
-:func:`review_intent_drafts`, and :func:`apply_intent_drafts`. The one caller
-(``create``) holds a ``Plan`` with no file on disk yet, so nothing here reads
-or writes a plan file; persisting is the caller's job.
+:func:`review_intent_drafts`, and :func:`apply_intent_drafts`. Callers
+(``create``, ``split``, ``merge``) hold an unpublished ``Plan``, so nothing here
+reads or writes a plan file; persisting is the caller's job.
 
 Pure domain logic like :mod:`plan_tool.gates` — no CLI imports, and ``invoker``
 is a required keyword with **no** real-backend default, so a caller that forgets

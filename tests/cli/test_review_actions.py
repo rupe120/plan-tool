@@ -2266,6 +2266,8 @@ class TestMergeRemedyDispatch:
     def test_merge_opt_in_passed_when_apply_structural_enabled(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        from plan_tool import create as create_module
+
         calls = _stub_merge_bridge(
             monkeypatch, _merge_bridge_result("recommended")
         )
@@ -2276,6 +2278,7 @@ class TestMergeRemedyDispatch:
         action(_merge_rec())
         assert calls[0]["allow_merge"] is True
         assert calls[0]["yes"] is False
+        assert calls[0]["intent_invoker"] is create_module.shell_claude_invoker
 
     def test_merge_applied_outcome_records_applied(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

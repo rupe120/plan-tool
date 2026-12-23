@@ -15784,6 +15784,28 @@ class TestSplitAndMergeOfferIntents:
         assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
         assert "no intent for step(s) 1, 2" in capsys.readouterr().err
 
+    def test_a_stop_requested_while_drafting_leaves_the_plan_unchanged(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = self._split_plan(tmp_path)
+        before = plan_path.read_bytes()
+        asked: list[str] = []
+
+        class Stop:
+            def observe(self) -> bool:
+                return bool(asked)
+
+        def invoker(prompt: str) -> str:
+            asked.append(prompt)
+            return self._drafts(1, 2)
+
+        result = self._split(
+            plan_path, intent_invoker=invoker, author_details=True, batch_stop=Stop(),
+        )
+
+        assert result.stopped_before_publication
+        assert plan_path.read_bytes() == before
+
     def test_a_dry_run_asks_for_nothing(self, tmp_path: Path) -> None:
         def refuse(_prompt: str) -> str:
             raise AssertionError("dry-run must not call the backend")
