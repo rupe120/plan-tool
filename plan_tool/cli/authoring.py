@@ -3807,7 +3807,8 @@ def register(subparsers) -> dict[str, Handler]:
         dest="author_details",
         default=True,
         help=(
-            "split only: renumber the plan and rename downstream detail "
+            "split only: offer the new steps an intent (one backend call), "
+            "renumber the plan and rename downstream detail "
             "files, but don't author the new halves' detail bodies or run "
             "the completeness tail (author them later with "
             "`plan-tool detail <name>`)."
@@ -3894,7 +3895,8 @@ def register(subparsers) -> dict[str, Handler]:
         dest="author_details",
         default=True,
         help=(
-            "merge only: renumber + combine-and-archive detail files, but "
+            "merge only: offer an intent unless the members share one (one "
+            "backend call), renumber + combine-and-archive detail files, but "
             "don't re-author the merged step's body or run the completeness "
             "tail (author it later with `plan-tool detail <name>`)."
         ),

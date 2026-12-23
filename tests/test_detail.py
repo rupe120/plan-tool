@@ -15806,6 +15806,37 @@ class TestSplitAndMergeOfferIntents:
         assert result.stopped_before_publication
         assert plan_path.read_bytes() == before
 
+    def test_a_stop_already_requested_asks_for_nothing(self, tmp_path: Path) -> None:
+        class Stop:
+            def observe(self) -> bool:
+                return True
+
+        def refuse(_prompt: str) -> str:
+            raise AssertionError("a requested stop must not spend a call")
+
+        plan_path = self._split_plan(tmp_path)
+        result = self._split(
+            plan_path, intent_invoker=refuse, author_details=True, batch_stop=Stop(),
+        )
+
+        assert result.stopped_before_publication
+
+    def test_the_draft_prompt_carries_the_project_profile(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool import detail
+
+        monkeypatch.setattr(
+            detail, "project_profile_context", lambda _root: "Non-goal: no sync."
+        )
+        prompts: list[str] = []
+        self._split(
+            self._split_plan(tmp_path),
+            intent_invoker=lambda p: prompts.append(p) or "",
+        )
+
+        assert "Non-goal: no sync." in prompts[0]
+
     def test_a_dry_run_asks_for_nothing(self, tmp_path: Path) -> None:
         def refuse(_prompt: str) -> str:
             raise AssertionError("dry-run must not call the backend")

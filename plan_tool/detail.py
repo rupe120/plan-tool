@@ -6332,6 +6332,7 @@ def _offer_new_step_intents(
         plan_needs_intent=False,
         step_ids=wanted,
         source_text="\n".join(source),
+        project_context=project_profile_context(repo_root),
         run_logger=run_logger,
     ) or []
     if drafts and not yes and sys.stdin.isatty():
@@ -6512,7 +6513,7 @@ def split_step(
             ref_scan_hits=ref_scan_hits,
         )
 
-    if intent_invoker is not None:
+    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
         new_steps = _offer_new_step_intents(
             plan, new_steps, new_ids, [target], repo_root=repo_root,
             invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
@@ -7126,7 +7127,7 @@ def merge_steps(
                 prior_bodies.append(strip_detail_format_version_marker(body))
     prior_body = "\n\n".join(prior_bodies)
 
-    if intent_invoker is not None:
+    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
         new_steps = _offer_new_step_intents(
             plan, new_steps, [merged_new_id], member_steps, repo_root=repo_root,
             invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
