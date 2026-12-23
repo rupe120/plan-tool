@@ -17,8 +17,8 @@ home first.
 
 ## Queue order
 
-1. **`BUG_BACKLOG.md` first.** While it holds an unpromoted, unblocked `BUG`
-   outside `ROADMAP`, drain it through
+1. **`BUG_BACKLOG.md` first.** While it holds an unpromoted `BUG` outside
+   `ROADMAP` with Route `direct` and Readiness `ready`, drain it through
    [`bug-backlog-drain.md`](bug-backlog-drain.md) instead (`BACKLOG.md` §
    "Priority": `BUG_BACKLOG.md` leads the execution order).
 2. **An active arc or a Now-board pick outranks everything below.** Read the
@@ -68,8 +68,8 @@ home first.
 7. **Run focused tests, then the full suite**
    (`uv run pytest tests/ -q -n auto`, in the background with a named log under
    `.tmp/`, prefixed `set -o pipefail &&` when piped).
-8. **Commit, then run `/code-review` at `high`,** and stop under `CLAUDE.md` §
-   "Severity-aware conceptual-audit stopping rule" or one of its three exits.
+8. **Commit, then run `/code-review`** at the depth in
+   [`bug-backlog-drain.md` § Review depth](bug-backlog-drain.md#review-depth).
    Record each finding with a disposition from the closed set in
    `README.md` § "Review ledgers".
 9. **Remove the shipped entry** and any reference that cites it as open, and
@@ -79,6 +79,9 @@ home first.
 
 ## Stop conditions
 
+- One area keeps producing defects: before the third fix in the same mechanism,
+  including open entries about it, ask the user whether to keep, simplify, or
+  remove the mechanism.
 - The same finding resurfaces across review rounds, or a fix needs structural
   rework that cannot land inline: stop and surface it to the user, or file it.
 - The entry's scope contract cannot hold the change: stop and surface it; do

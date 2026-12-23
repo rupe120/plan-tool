@@ -46,10 +46,8 @@ home first.
    during a class-wide fix is expected; read each one to decide carve-out or
    missed site.
 6. **Review the complete diff** for sibling call sites, docs, and error
-   outcomes the fix implies. Run `/code-review` at `high` after committing, and
-   stop under `CLAUDE.md` § "Severity-aware conceptual-audit stopping rule":
-   two consecutive low-yield passes (`handoffs/README.md` § Retention defines
-   converged), or one of its three exits.
+   outcomes the fix implies. Run `/code-review` after committing, at the depth
+   in [Review depth](#review-depth).
 7. **Remove only the fulfilled entry** (or its promotion stub) and any obsolete
    references. Do not describe a retired risk as fixed; a retirement is
    recorded in
@@ -59,8 +57,23 @@ home first.
    the backlog removal in another when they are independent. Pushing or opening
    a PR needs a separate go-ahead.
 
+## Review depth
+
+| Change | Review |
+| --- | --- |
+| One site, Tier `beginner` or `junior`, and a test that fails without the fix | One `medium` pass. Run another only after a pass that finds an important bug, once it is fixed. |
+| Anything else, and any change to rollback, commit, or retry behavior | `high` passes until two in a row are low-yield (`handoffs/README.md` § Retention defines converged). |
+
+A single clean or low-yield `medium` pass is the low-yield exit of `CLAUDE.md` §
+"Severity-aware conceptual-audit stopping rule" for the first row. That rule's
+other two exits apply to both rows. Related entries that share files may share
+one review; each still gets its own commit and its own removal.
+
 ## Stop conditions
 
+- One area keeps producing defects: before the third fix in the same mechanism,
+  including open entries about it, ask the user whether to keep, simplify, or
+  remove the mechanism.
 - The same finding resurfaces across review rounds, or a fix needs structural
   rework that cannot land inline: stop and surface it to the user, or file it
   in `BUG_BACKLOG.md` / `BACKLOG.md`.
