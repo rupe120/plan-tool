@@ -18434,10 +18434,12 @@ def test_a_ctrl_c_as_an_archive_move_returns_is_still_undone(
     bodies = {p.name: p.read_bytes() for p in folder.glob("*.md")}
     rename = Path.rename
     fired = []
+    # The collision is the second archive move; the first retires step 2's body.
+    victim = "03-downstream.md" if command == "merge-collision" else "02-build-core.md"
 
     def rename_then_interrupt(self: Path, target):
         result = rename(self, target)
-        if not fired and Path(target).parent.name == "archive":
+        if not fired and self.name == victim and Path(target).parent.name == "archive":
             fired.append(target)
             raise KeyboardInterrupt
         return result

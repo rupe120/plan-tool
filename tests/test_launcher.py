@@ -4184,8 +4184,10 @@ class TestHelpers:
         marker = tmp_path / "child.pid"
         real_popen = _launcher.subprocess.Popen
 
+        reported = []
+
         def interrupt_after_child_starts(proc, *args, **kwargs):
-            _wait_for_child_pid(marker, 2)
+            reported.append(_wait_for_child_pid(marker, 2))
             raise KeyboardInterrupt
 
         def spawning_popen(*args, **kwargs):
@@ -4213,6 +4215,7 @@ class TestHelpers:
                     timeout_s=5,
                 )
         assert _launcher.subprocess.Popen is real_popen
+        assert reported == [True], "the gate child never wrote its pid"
         _assert_gate_child_is_dead(marker)
 
     def test_run_test_gate_timeout_returns_124_when_a_descendant_leaves_the_group(

@@ -907,6 +907,18 @@ Durable re-open conditions for retired items are recorded in
 
 ## RISK
 
+### A failed `split` can leave the split step's own detail body in `archive/` when a downstream file takes its name
+
+- **Severity:** RISK
+- **Files:** `plan_tool/detail.py:_migrate_downstream_details_after_split`.
+- **Symptom:** read in code, not reproduced. The downstream collision archive is
+  not journaled because the file is assumed to be an orphan. A hand-edited plan
+  whose split target points at a downstream step's destination name breaks that,
+  and a later interrupt or failed write does not restore it.
+- **Fix:** journal that archive too, as the merge path does, or show the target
+  can never own the destination.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+
 ### A repository Git refuses to open gets no retry guard, so a failed backend call can be re-run over its own edits
 
 - **Severity:** RISK
