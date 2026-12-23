@@ -354,7 +354,12 @@ Normalize the parsed value.
 
     for name in ("generate_detail", "split_step", "merge_steps"):
         handler = getattr(authoring, name)
-        monkeypatch.setattr(authoring, name, partial(handler, invoker=detail_invoker))
+        stubs = {"invoker": detail_invoker}
+        if name != "generate_detail":
+            # The command passes its own intent invoker, so override the call.
+            def handler(*args, _real=handler, **kwargs):
+                return _real(*args, **{**kwargs, "intent_invoker": lambda _p: "[]"})
+        monkeypatch.setattr(authoring, name, partial(handler, **stubs))
     monkeypatch.setattr(review, "audit_plan_until_stable", lambda *a, **kw: [])
 
 

@@ -15837,6 +15837,17 @@ class TestSplitAndMergeOfferIntents:
 
         assert "Non-goal: no sync." in prompts[0]
 
+    def test_the_draft_call_runs_in_the_plans_repository(self, tmp_path: Path) -> None:
+        from plan_tool.backend import get_active_spawn_cwd
+
+        seen: list[Optional[Path]] = []
+        self._split(
+            self._split_plan(tmp_path),
+            intent_invoker=lambda _p: seen.append(get_active_spawn_cwd()) or "",
+        )
+
+        assert seen == [tmp_path]
+
     def test_a_dry_run_asks_for_nothing(self, tmp_path: Path) -> None:
         def refuse(_prompt: str) -> str:
             raise AssertionError("dry-run must not call the backend")

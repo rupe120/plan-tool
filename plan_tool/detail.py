@@ -6294,6 +6294,7 @@ class SplitResult:
     ref_scan_hits: list[RefSweepHit] = field(default_factory=list)
 
 
+@spawn_cwd_from_repo_root
 def _offer_new_step_intents(
     plan: Plan,
     new_steps: list[Step],
@@ -6324,7 +6325,11 @@ def _offer_new_step_intents(
             source.append(f"Its intent: {step.intent}")
         body = repo_root / step.detail if step.detail else None
         if body is not None and body.is_file():
-            source.append(body.read_text(encoding="utf-8", errors="replace"))
+            # Grounding only; an unreadable body must not stop the split.
+            try:
+                source.append(body.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                pass
     candidate = plan.model_copy(update={"steps": new_steps})
     drafts = propose_intents(
         candidate,
