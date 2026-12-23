@@ -7616,6 +7616,29 @@ def test_a_refused_branch_restore_is_reported_and_the_binding_is_still_cleared(
     assert notes.read_text() == "only copy\n"
 
 
+@pytest.mark.parametrize("bound", ["elsewhere", None])
+def test_recovery_leaves_a_binding_this_run_did_not_set(
+    tmp_path, capsys, monkeypatch, bound,
+):
+    # Another run may have rebound the slug; recovery must not remove its link.
+    import subprocess
+    from types import SimpleNamespace
+
+    from plan_tool.branch_binding import get_binding, set_binding
+    from plan_tool.cli import authoring
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    if bound is not None:
+        set_binding(tmp_path, "demo", bound)
+    monkeypatch.setattr(authoring, "restore_branch", lambda _root, _branch: "restored")
+    args = SimpleNamespace(_branch_collision_rollback=("main", "demo", "plan/demo-2"))
+
+    authoring._rollback_branch_collision(args, tmp_path)
+
+    assert get_binding(tmp_path, "demo") == bound
+    assert "cleared binding" not in capsys.readouterr().err
+
+
 def test_a_stopped_detail_run_prints_commands_with_the_flags_it_was_started_with(
     detail_stop_repo, monkeypatch, capsys,
 ):

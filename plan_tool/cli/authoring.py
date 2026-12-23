@@ -229,7 +229,7 @@ from plan_tool.cli.gitcommit import working_tree_dirty as _working_tree_dirty
 # compose step 1's config readers, step 2's git branch reads/mutators, step 3's
 # ad-hoc binding store, and step 4's ownership lookup — all cycle-free leaves
 # below this module.
-from plan_tool.branch_binding import clear_binding, set_binding
+from plan_tool.branch_binding import clear_binding, get_binding, set_binding
 from plan_tool.branch_ownership import branch_owner
 from plan_tool.cli.gitcommit import (
     branch_exists,
@@ -670,20 +670,28 @@ def _create_branch_collision_gate(
 def _rollback_branch_collision(args: argparse.Namespace, repo_root: Path) -> None:
     """Undo a disambiguation gate's switch+bind when create leaves no plan.
 
-    Best-effort and idempotent: clears the ad-hoc binding (so the orphaned
-    candidate branch is no longer Tier-1 owned), restores the invocation branch
-    (so the developer is not stranded on the candidate), and names the leftover
-    ``candidate`` branch — the tool never deletes branches, so it is left in
-    place but reported. A no-op unless the gate recorded a rollback context.
+    Best-effort and idempotent: clears the ad-hoc binding if it still names this
+    run's candidate (so the orphaned branch is no longer Tier-1 owned), restores
+    the invocation branch (so the developer is not stranded on the candidate),
+    and names the leftover ``candidate`` branch — the tool never deletes
+    branches, so it is left in place but reported. A no-op unless the gate
+    recorded a rollback context.
     """
     ctx = getattr(args, "_branch_collision_rollback", None)
     if ctx is None:
         return
     invocation, slug, candidate = ctx
-    clear_binding(repo_root, slug)
+    bound = get_binding(repo_root, slug)
+    if bound == candidate:
+        clear_binding(repo_root, slug)
+        binding = f"cleared binding {slug}"
+    elif bound is None:
+        binding = f"binding {slug} already unset"
+    else:
+        binding = f"left binding {slug} -> {bound}, which this run did not set"
     restored = restore_branch(repo_root, invocation)
     warn(
-        f"no plan was created; cleared binding {slug}; left empty branch "
+        f"no plan was created; {binding}; left empty branch "
         f"{candidate} — remove it manually if unwanted; {restored}"
     )
     # Consume the context so a retry / later path doesn't double-roll-back.
