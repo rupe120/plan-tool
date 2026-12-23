@@ -1254,7 +1254,7 @@ is the route that lands it. Recover in this order:
 1. **Inspect.** Read `git diff` and the failing test. Confirm the implementation
    delivers the step's stated outcome; a failure that shows missing or wrong
    behavior is not covered here (revert and re-run, per `RUNBOOK.md` § "Step failed
-   with uncommitted edits left in the tree").
+   with uncommitted edits left in the tree, or unreadable git state").
 2. **Fix the smallest defect by hand** in the step's own files, then sweep the
    step's other new tests for the same defect before re-running anything.
 3. **Run the full suite to green** (`uv run pytest tests/ -q -n auto`). A hand-fixed

@@ -43,15 +43,13 @@ push automatically; push only when the user explicitly requests it.
 Read each item's full `BACKLOG.md` entry before acting; this file does not
 restate the work.
 
-1. **#120** — `direct`, `ready`. Close the partial-mutation retry guard's
-   baseline-instant fail-open.
-2. **#230** — `plan`, `evidence-gated`. Extend the shipped `--time-budget` stop to
+1. **#230** — `plan`, `evidence-gated`. Extend the shipped `--time-budget` stop to
    durable batch boundaries.
-3. **#149** — `plan`. Compact `detail` schema. The plan
+2. **#149** — `plan`. Compact `detail` schema. The plan
    `detail-verbosity-compact-summary` is on the board's Blocked lane pending
    a run-grade re-baseline; the entry's Readiness label still reads `ready`.
-4. **#56** — add a linter (ruff) and pre-commit gate.
-5. **#79**–**#80** — the Bucket D consolidation pair. See the decision gate
+3. **#56** — add a linter (ruff) and pre-commit gate.
+4. **#79**–**#80** — the Bucket D consolidation pair. See the decision gate
    above before touching #79's claims.
 
 **#107** and **#81** are parked. **#102** is promoted (IPPT-11). **#308**

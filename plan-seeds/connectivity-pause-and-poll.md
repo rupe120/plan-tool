@@ -267,10 +267,8 @@ needs to change.
 
 ## Out of scope
 
-- BACKLOG #119 (snapshot-restore-then-retry) and #120 (retry-guard hardening).
-  Those change *what happens when a retry is allowed*; this changes *how long
-  the loop waits before giving up*. Independent, composing only through the
-  shared `retry_guard` consult.
+- BACKLOG #119 (snapshot-restore-then-retry) and changes to the shared
+  `retry_guard`. The connectivity loop composes with the existing guard.
 - Any CLI-surfaced configuration for the new poll's interval, cap, or probe
   targets — these stay code-level constants, matching how
   `max_transient_retries` and `_KILL_AFTER_SILENCE_S` are handled today.
@@ -294,7 +292,7 @@ needs to change.
 
 ## Audit guardrails
 
-- BACKLOG #119 and #120 are independent and out of scope.
+- BACKLOG #119 and changes to the shared retry guard are outside this scope.
 - Anything the iteration loop surfaces outside this fence goes to `BACKLOG.md` /
   `BUG_BACKLOG.md`, never to plan expansion.
 
