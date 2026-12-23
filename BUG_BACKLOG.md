@@ -970,6 +970,27 @@ Durable re-open conditions for retired items are recorded in
 
 ## MINOR
 
+### `split` and `merge` can leave an archived detail body behind when interrupted during the archive move
+
+- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
+- **Files:** `plan_tool/detail.py` (the split and merge `_archive_orphan_file` calls).
+- **Symptom:** read in code, not reproduced. Each move is journaled after it
+  happens, so an interrupt raised as the rename returns leaves the body in
+  `archive/` while the unchanged plan still points at its old path.
+- **Fix:** journal the destination before the move and skip undos for moves that
+  never ran, as `scope_out._rollback` does.
+- **Approach:** direct.
+
+### The test-gate child tests can act before the child's process id is written
+
+- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
+- **Files:** `tests/test_launcher.py` (the gate timeout, interrupt and hangup tests).
+- **Symptom:** read in code, not observed. `echo $! > marker` creates the file
+  before it writes, and the interrupt test waits only for the file to exist, so a
+  loaded machine can kill the group first and fail on an empty or missing marker.
+- **Fix:** wait for the marker to end with a newline before interrupting or signalling.
+- **Approach:** direct.
+
 ### Candidate consolidation: the lenient text-guard group and the inner "outside fenced spans" idiom (strict plan-body boundary shipped 2026-11-30)
 
 - **Files:** `plan_tool/launcher.py`, `detail.py`, `review.py`, `renderer.py`,

@@ -240,8 +240,10 @@ On failure, recovery restores a file only while its bytes
 still match that attempt's payload; an unchanged preimage needs no write.
 Changed or missing files are preserved. Detail undo refuses occupied destinations.
 Every undo is attempted, and an incomplete recovery raises `NarrowError` with the
-original failure as its cause and the affected paths. The operator inspects those
-paths before retrying; the forward-seed remains available.
+original failure as its cause and the affected paths. An interrupt runs the same
+recovery and then propagates as itself, with an incomplete recovery printed as a
+warning; a second interrupt during the recovery can cut it short. The operator
+inspects those paths before retrying; the forward-seed remains available.
 
 These comparisons guard observed state; they do not lock external writers between
 a check and a filesystem replacement. Scope-out adds no cross-process transaction

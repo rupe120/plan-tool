@@ -1129,9 +1129,7 @@ def apply_narrow(
 
     try:
         for path in archive_first:
-            dest = _archive_file_strict(path)
-            journal.append(("restore", dest, path))
-            archived.append(dest)
+            archived.append(_archive_file_strict(path, journal))
 
         # Ascending old-id order (the preview is already ascending) so each
         # source frees its destination before the next move needs it.
@@ -1142,8 +1140,8 @@ def apply_narrow(
                     f"{dst.name} already exists; will not overwrite it"
                 )
             dst.parent.mkdir(parents=True, exist_ok=True)
-            src.rename(dst)
             journal.append(("rename", src, dst))
+            src.rename(dst)
             migrated.append(dst)
             src_id_match = _DETAIL_ID_PREFIX_RE.match(src.name)
             dst_id_match = _DETAIL_ID_PREFIX_RE.match(dst.name)
@@ -1155,9 +1153,7 @@ def apply_narrow(
                     rewrite_detail_h1(dst, new_id=new_id)
 
         for path in archive_after:
-            dest = _archive_file_strict(path)
-            journal.append(("restore", dest, path))
-            archived.append(dest)
+            archived.append(_archive_file_strict(path, journal))
 
         # Keep parser validation/provenance, with an atomic publisher receipt.
         write_plan(plan_path, preview.narrowed_plan, publish=publish)
@@ -1216,13 +1212,16 @@ def apply_narrow(
 def _rollback(journal: list[tuple]) -> list[str]:
     """Replay the apply journal LIFO, restoring the pre-narrow file layout.
 
-    Best-effort per inverse op — a single failed undo must not abort the rest
+    Each move is journaled before it runs, so an interrupt cannot hide one;
+    an entry whose move never happened is skipped. Best-effort per inverse op — a single failed undo must not abort the rest
     of the rollback. Return failures for the caller to report."""
     errors: list[str] = []
     for entry in reversed(journal):
         tag, a, b = entry
         try:
             source, destination = (b, a) if tag == "rename" else (a, b)
+            if not source.exists() and destination.exists():
+                continue  # the journaled move never ran
             if destination.exists() or destination.is_symlink():
                 raise NarrowError(f"undo destination {destination} is occupied; preserved")
             source.rename(destination)
@@ -1231,7 +1230,7 @@ def _rollback(journal: list[tuple]) -> list[str]:
     return errors
 
 
-def _archive_file_strict(path: Path) -> Path:
+def _archive_file_strict(path: Path, journal: list[tuple]) -> Path:
     """Move ``path`` into a sibling ``archive/`` with a UTC-timestamp suffix,
     verifying the move succeeded. Strict (unlike detail's best-effort archive):
     any failure raises so the apply journal rolls back."""
@@ -1242,6 +1241,7 @@ def _archive_file_strict(path: Path) -> Path:
     if dest.exists():
         ts_us = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         dest = archive_dir / f"{path.stem}.{ts_us}.md"
+    journal.append(("restore", dest, path))  # before the move: see ``_rollback``
     path.rename(dest)
     if not dest.is_file() or path.exists():
         raise NarrowError(f"failed to archive carved detail {path.name}")

@@ -1602,7 +1602,7 @@ def test_apply_raises_and_rolls_back_when_carved_archive_fails(tmp_path, monkeyp
         _touch_detail(tmp_path, _detail(rel))
     before = path.read_text(encoding="utf-8")
 
-    def _boom(_path):
+    def _boom(_path, _journal):
         raise NarrowError("archive failed")
 
     monkeypatch.setattr(scope_out, "_archive_file_strict", _boom)
@@ -3225,6 +3225,54 @@ def test_interrupted_apply_rolls_back_and_re_raises_the_interrupt(
     assert all(detail.read_bytes() == text for detail, text in details.items())
 
 
+@pytest.mark.parametrize("moved_into", ["02-third.md", "archive"])
+def test_interrupt_as_a_move_returns_is_still_undone(
+    tmp_path, monkeypatch, rollback_case, moved_into,
+):
+    """Python raises a pending Ctrl-C as the rename returns, so a move
+    recorded afterwards would be invisible to the rollback."""
+    path, _, preview, details = rollback_case
+    before = path.read_bytes()
+    real_rename = Path.rename
+    fired = []
+
+    def rename_then_interrupt(self, target):
+        result = real_rename(self, target)
+        target = Path(target)
+        if not fired and moved_into in (target.name, target.parent.name):
+            fired.append(target)
+            raise KeyboardInterrupt
+        return result
+
+    monkeypatch.setattr(Path, "rename", rename_then_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    assert fired
+    assert path.read_bytes() == before
+    assert all(detail.read_bytes() == text for detail, text in details.items())
+
+
+def test_interrupt_with_an_incomplete_rollback_reports_and_stays_an_interrupt(
+    tmp_path, monkeypatch, rollback_case, capsys,
+):
+    path, _, preview, _ = rollback_case
+    real_write = scope_out.write_plan
+
+    def publish_edit_interrupt(*args, **kwargs):
+        real_write(*args, **kwargs)
+        path.write_bytes(path.read_bytes() + b"Later edit.\n")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(scope_out, "write_plan", publish_edit_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    report = capsys.readouterr().err
+    assert "rollback incomplete" in report
+    assert path.name in report
+
+
 def test_failed_write_restores_frontmatter_but_keeps_body_edit_it_observed(
     tmp_path, monkeypatch, rollback_case,
 ):
@@ -3403,7 +3451,7 @@ def test_failure_before_plan_publication_never_rewrites_plan(tmp_path, monkeypat
             writes.append(payload)
         return real_write_bytes(target, payload)
 
-    def fail_archive(_path):
+    def fail_archive(_path, _journal):
         raise OSError("archive failed")
 
     monkeypatch.setattr(Path, "write_bytes", observe)
