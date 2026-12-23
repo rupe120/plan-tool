@@ -918,6 +918,9 @@ Durable re-open conditions for retired items are recorded in
 - **Not the fix:** searching for `.git` entries in Python. It was tried and
   dropped: it disagrees with Git's discovery rules and can raise
   `PermissionError` on an unsearchable `.git`.
+- **Fix:** none chosen. It needs a way to ask Git "is there a repository here"
+  that does not fail for the same reason the status read did.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
 

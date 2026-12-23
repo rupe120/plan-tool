@@ -3577,7 +3577,9 @@ git diff            # the actual partial edits
 If the hint says git state **could not be read** (on `run`, or on a batch call
 such as `detail`), the guard has no list of the
 turn's edits. Uncommitted changes may be your own earlier work, so inspect them
-before reverting anything; `git status` also shows why the read failed.
+before reverting anything; `git status` also shows why the read failed. If any
+are yours, commit them separately or `git stash push -u -- <your paths>` before
+following either branch below.
 
 - **Revert and re-run (the default).** An aborted turn's edits are
   usually *incomplete*, so discard them and let the step run cleanly:
