@@ -122,7 +122,7 @@ they resolve.
   converged on passes 2–3 against `4634e3731..aae359dda`. Ledger:
   `handoffs/run-and-completeness.md` § "Gate `status_note` keeps the tail
   end".
-- 2026-12-22 — drain on branch `fix/gate-interrupt-test`, not yet pushed; each
+- 2026-12-22 — drain on branch `fix/gate-interrupt-test`; each
   removed by its fixing commit: gate interrupt test `fixed 71eba4699`; scope-out
   interrupt rollback `fixed 7ecc8e16a..b378e5eb9`; escalated split over gapped
   ids `fixed 1ea14db64`; `reconcile-code` subject `fixed 11894d177`; double
