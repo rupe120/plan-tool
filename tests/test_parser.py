@@ -2450,6 +2450,7 @@ def _repo_with_a_non_utf8_plan(tmp_path: Path) -> tuple[Path, list[str]]:
     return plan, ["--repo-root", str(tmp_path), "--manifest", str(manifest)]
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize(
     "command",
     [
@@ -2460,6 +2461,7 @@ def _repo_with_a_non_utf8_plan(tmp_path: Path) -> tuple[Path, list[str]]:
         ["scope-out", "foo", "--step", "1"],
         ["scope-review", "foo", "--concept", "x", "--decision", "x=defer"],
         ["reconcile-plan", "foo", "--dry-run"],
+        ["data-contract-apply", "foo"],
     ],
 )
 def test_a_command_on_a_plan_that_is_not_utf8_names_it_and_stops(
@@ -2474,6 +2476,7 @@ def test_a_command_on_a_plan_that_is_not_utf8_names_it_and_stops(
     assert f"{plan} is not UTF-8" in capsys.readouterr().err
 
 
+@pytest.mark.integration
 def test_validate_reports_a_plan_that_is_not_utf8_as_its_verdict(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -2485,6 +2488,7 @@ def test_validate_reports_a_plan_that_is_not_utf8_as_its_verdict(
     assert f"INVALID: {plan}" in capsys.readouterr().out
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("starts_with_frontmatter", [True, False])
 def test_sweep_reports_an_unregistered_non_utf8_plan_but_not_notes(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], starts_with_frontmatter: bool
@@ -2507,3 +2511,11 @@ def test_sweep_reports_an_unregistered_non_utf8_plan_but_not_notes(
 
     assert rc == 0
     assert ("stray.md" in capsys.readouterr().out) is starts_with_frontmatter
+
+
+def test_a_caller_that_falls_back_on_value_error_still_does() -> None:
+    # The decode error this replaces was a ValueError.
+    from plan_tool.parser import PlanNotUtf8Error
+
+    assert issubclass(PlanNotUtf8Error, ValueError)
+    assert issubclass(PlanNotUtf8Error, ParseError)

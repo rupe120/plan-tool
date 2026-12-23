@@ -54,7 +54,7 @@ from plan_tool.locator import (
     slug_from_filename,
 )
 from plan_tool.fingerprint import compute_code_fingerprint
-from plan_tool.parser import ParseError, ValidationError, parse_plan
+from plan_tool.parser import PlanNotUtf8Error, ParseError, ValidationError, parse_plan
 from plan_tool.refresh import refresh_plan
 from plan_tool.review import (
     RESTATED_PROPERTY_LABEL,
@@ -1126,6 +1126,8 @@ def cmd_review_walk(args: argparse.Namespace) -> int:
     # pinned checkpoint.
     try:
         plan_path = resolve_plan_for_context(ctx, args.name)
+    except PlanNotUtf8Error:
+        raise
     except Exception:
         plan_path = None
 

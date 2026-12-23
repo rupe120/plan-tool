@@ -945,6 +945,16 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a long prompt on either backend, or the CLI's documented stdin form.
 
+### `create --from-existing` crashes on a source that is not UTF-8
+
+- **Files:** `plan_tool/create.py:read_existing_description`,
+  `plan_tool/reprocess.py`, `plan_tool/cli/authoring.py` (provenance seed).
+- **Symptom:** found in review, not reproduced here. A source, archived
+  predecessor or seed that is not UTF-8 ends in a traceback.
+- **Fix:** report a decode error that names the file.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: such a file met in use.
+
 ## RISK
 
 ### `create`, `reprocess` and the apply revert write plan files in place

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from plan_tool.parser import PlanNotUtf8Error
 from plan_tool.cli.context import _load_context
 from plan_tool.cli.parser import Handler
 from plan_tool.locator import resolve_plan_for_context
@@ -337,6 +338,8 @@ def cmd_data_contract_apply(args: argparse.Namespace) -> int:
     ctx = _load_context(args)
     try:
         plan_path = resolve_plan_for_context(ctx, args.name)
+    except PlanNotUtf8Error:
+        raise
     except Exception:
         plan_path = None
 

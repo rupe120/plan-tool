@@ -40,8 +40,12 @@ class ParseError(Exception):
     """Raised when a plan file does not contain a well-formed frontmatter block."""
 
 
-class PlanNotUtf8Error(ParseError):
-    """A plan file that does not decode, as distinct from one with no frontmatter."""
+class PlanNotUtf8Error(ParseError, ValueError):
+    """A plan file that does not decode, as distinct from one with no frontmatter.
+
+    Also a ``ValueError``, as the decode error it replaces is, so a caller that
+    falls back on one still does.
+    """
 
 
 def decode_plan_bytes(data: bytes, path: Path) -> str:
