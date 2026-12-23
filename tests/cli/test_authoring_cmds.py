@@ -26,6 +26,7 @@ no ``plan_tool.cli`` global is ``monkeypatch.setattr``\\ed.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -602,6 +603,92 @@ class TestCmdCreateRouteArtifacts:
         assert (archive / "seed.replaced.md").is_file()
         assert not (archive / "seed.distilled.replaced.md").exists()
         assert not (tmp_repo.root / "seed.distilled.md").exists()
+
+    def test_cmd_create_never_archives_the_new_plan_as_its_provenance_seed(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+        from plan_tool.canonical import CanonicalProvenance
+
+        source = tmp_repo.root / "seed.md"
+        source.write_text(
+            "## References\n\n- [API](https://example.test/api)\n" + NONE_GUARDRAILS,
+            encoding="utf-8",
+        )
+        plan_path = tmp_repo.add_plan("1-demo")
+        monkeypatch.setattr(
+            authoring,
+            "create_plan",
+            lambda _slug, **_kwargs: CreateResult(
+                plan_path=plan_path,
+                manifest_path=tmp_repo.manifest_path,
+                manifest_updated=False,
+                provenance=CanonicalProvenance(
+                    source=os.path.relpath(plan_path, source.parent)
+                ),
+                file_backed_route=FileBackedSourceRoute.DIRECT,
+            ),
+        )
+
+        rc = main(
+            tmp_repo.argv(
+                "create", "demo", "--from-existing", str(source), "--no-iterate", "--yes"
+            )
+        )
+
+        assert rc == 0
+        assert plan_path.is_file()
+        assert not source.exists()
+
+    @pytest.mark.parametrize("source_name", ["same", "other-case-or-link", "other-priority"])
+    def test_cmd_create_handles_a_source_that_replacement_already_archived(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch, capsys, source_name: str
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+        from plan_tool.canonical import CanonicalProvenance
+
+        plan_path = tmp_repo.add_plan("1-demo")
+        # create is stubbed, so the seed text can stand in for the new plan.
+        seed_text = "## References\n\n- [API](https://example.test/api)\n" + NONE_GUARDRAILS
+        plan_path.write_text(seed_text, encoding="utf-8")
+        source = plan_path
+        if source_name != "same":
+            source = plan_path.with_name("3-demo.md")
+        if source_name == "other-case-or-link":
+            # A second name for the plan's own file, as a case-insensitive
+            # volume gives a differently-cased path.
+            os.link(plan_path, source)
+        source.write_text(seed_text, encoding="utf-8")
+        original_seed = plan_path.parent / "seed.md"
+        original_seed.write_text("original seed\n", encoding="utf-8")
+        replaced_name = plan_path if source_name != "other-priority" else source
+
+        def publish(_slug, **_kwargs):
+            if source_name == "other-priority":
+                source.unlink()
+            return CreateResult(
+                plan_path=plan_path,
+                manifest_path=tmp_repo.manifest_path,
+                manifest_updated=False,
+                replaced_archives=[(replaced_name, tmp_repo.root / "old.replaced.md")],
+                provenance=CanonicalProvenance(source="seed.md"),
+                file_backed_route=FileBackedSourceRoute.DIRECT,
+            )
+
+        monkeypatch.setattr(authoring, "create_plan", publish)
+
+        rc = main(
+            tmp_repo.argv(
+                "create", "demo", "--from-existing", str(source), "--no-iterate", "--yes"
+            )
+        )
+
+        assert rc == 0
+        assert plan_path.is_file()
+        # A name for the new plan's own file must not be moved.
+        assert source.exists() == (source_name != "other-priority")
+        assert not original_seed.exists()
+        assert "no longer exists" not in capsys.readouterr().err
 
     def test_cmd_create_normalized_archives_source_and_normalized_artifact(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch

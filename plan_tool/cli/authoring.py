@@ -1202,7 +1202,18 @@ def cmd_create(args: argparse.Namespace) -> int:
             )
 
         source_archived = False
-        if archive_source_chain and source_path is not None:
+        # Replacement may already have archived the source, and the new plan can
+        # sit at that same file (also under another letter case), so compare the
+        # file itself before archiving anything after publication.
+        def is_new_plan(path: Path) -> bool:
+            return path.exists() and path.samefile(result.plan_path)
+
+        replaced = {original.resolve() for original, _ in result.replaced_archives}
+        if archive_source_chain and source_path is not None and (
+            source_path.resolve() in replaced or is_new_plan(source_path)
+        ):
+            source_archived = True
+        elif archive_source_chain and source_path is not None:
             archive = archive_existing_source(
                 source_path,
                 result.plan_path,
@@ -1228,7 +1239,7 @@ def cmd_create(args: argparse.Namespace) -> int:
             and result.provenance is not None
         ):
             seed_path = (source_path.parent / result.provenance.source).resolve()
-            if seed_path != source_path and seed_path.is_file():
+            if seed_path != source_path and seed_path.is_file() and not is_new_plan(seed_path):
                 seed_archive = archive_existing_source(
                     seed_path,
                     result.plan_path,
