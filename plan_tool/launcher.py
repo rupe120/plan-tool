@@ -3063,7 +3063,7 @@ class EscalateResult:
     blocking: list[int] = field(default_factory=list)
 
 
-def _structural_split_rec(step: Step) -> Recommendation:
+def _structural_split_rec(step: Step, *, before: str = "") -> Recommendation:
     """Build the advisory ``structural-split`` recommendation for ``step``.
 
     Non-apply-eligible by source (see ``review.STRUCTURAL_SOURCES`` /
@@ -3081,7 +3081,7 @@ def _structural_split_rec(step: Step) -> Recommendation:
         "steps — the refactor first, then the feature — which an apply edit "
         "cannot do."
     )
-    suggested = (
+    suggested = before + (
         f"plan-tool split <plan> --step {step.id} "
         '--into "<refactor half>" --into "<feature half>"'
     )
@@ -3203,7 +3203,9 @@ def escalate_to_split(
             EscalateResult(
                 outcome="recommended",
                 target_id=step_id,
-                recommendation=_structural_split_rec(step),
+                recommendation=_structural_split_rec(
+                    step, before="Number the steps 1..N in order, then: "
+                ),
             )
         )
 

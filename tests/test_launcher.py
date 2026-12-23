@@ -12121,6 +12121,9 @@ class TestEscalateToSplit:
             allow_split=True,
         )
         assert result.outcome == "recommended"
+        assert result.recommendation is not None
+        # ``split`` refuses this plan too, so the advice must name the fix first.
+        assert result.recommendation.suggested_action.startswith("Number the steps")
         assert plan_path.read_text(encoding="utf-8") == before
 
     def test_unsafe_skips_proposal(self, tmp_path: Path) -> None:
