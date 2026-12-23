@@ -3502,7 +3502,7 @@ working straight down the tiers.
 
 - **Labels:** Route `plan`
   · Readiness `ready`
-  · Tier `architect`
+  · Tier `experienced`
   · Principle `write-for-the-human`
 - **What:** `create` writes `<priority>-<slug>.md`. The priority digit is not
   used to choose work, and it groups nothing: 222 of the 226 archived plan files
