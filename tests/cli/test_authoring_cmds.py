@@ -520,7 +520,6 @@ class TestCmdCreateRouteArtifacts:
                 manifest_path=tmp_repo.manifest_path,
                 manifest_updated=False,
                 replaced_archives=[(original, target)],
-                replaced_skipped=["replacement skipped"],
             ),
         )
         reported = []
@@ -539,7 +538,6 @@ class TestCmdCreateRouteArtifacts:
         assert rc == 0
         assert len(reported) == 1
         assert reported[0].archived == [(original, target)]
-        assert reported[0].skipped == ["replacement skipped"]
 
     def test_cmd_create_direct_archives_raw_source_only_after_clean_completion(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch

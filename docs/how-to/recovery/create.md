@@ -63,6 +63,10 @@ registered plan remains the canonical recovery target and is repaired in
 place. This rule applies independently of the file-backed source archive,
 which `cmd_create` performs only for the clean routes named above.
 
+A replacement that cannot archive an old plan stops before writing the new one.
+The error names that plan, the reason, and any plan already archived; the old
+plan that failed keeps its file and manifest entry. Fix the cause and rerun.
+
 ## Why a normalized incomplete result is not re-created
 
 An iteration-incomplete normalized result has already published a registered

@@ -898,7 +898,6 @@ class CreateResult:
     replaced_archives: list[tuple[Path, Path]] = field(default_factory=list)
     # Skip reasons from collision replacement (e.g. archive collision in
     # the archive dir itself). Empty on the happy path.
-    replaced_skipped: list[str] = field(default_factory=list)
     # Manifest paths cleared when the existing plan(s) were replaced.
     replaced_manifest_entries: list[str] = field(default_factory=list)
     # Set when the distill first-pass determined the seed describes multiple
@@ -994,7 +993,6 @@ class _PublishedCreatePlan:
     plan_details_renamed_to: Optional[Path]
     plan_details_skip_reason: Optional[str]
     replaced_archives: list[tuple[Path, Path]]
-    replaced_skipped: list[str]
     replaced_manifest_entries: list[str]
 
 
@@ -10891,7 +10889,6 @@ def _publish_create_plan(
     manifest_path = prepared.manifest_path
 
     replaced_archives: list[tuple[Path, Path]] = []
-    replaced_skipped: list[str] = []
     replaced_manifest_entries: list[str] = []
     if prepared.should_replace:
         # Predict where the new plan will land so archive notices name it.
@@ -10899,8 +10896,14 @@ def _publish_create_plan(
         for collision in prepared.collisions:
             collision_path = collision.path
             archive_result = archive_existing_source(collision_path, predicted, repo_root=repo_root)
+            # Never publish over a plan that was not archived.
+            if not any(old == collision_path for old, _ in archive_result.archived):
+                done = "".join(f"\nalready archived: {old} -> {new}" for old, new in replaced_archives)
+                raise CreateError(
+                    f"could not replace {collision_path}; no new plan was written: "
+                    f"{'; '.join(archive_result.skipped)}{done}"
+                )
             replaced_archives.extend(archive_result.archived)
-            replaced_skipped.extend(archive_result.skipped)
             try:
                 rel = collision_path.resolve().relative_to(repo_root.resolve())
             except ValueError:
@@ -11011,7 +11014,6 @@ def _publish_create_plan(
             plan_details_renamed_to=plan_details_renamed_to,
             plan_details_skip_reason=plan_details_skip_reason,
             replaced_archives=replaced_archives,
-            replaced_skipped=replaced_skipped,
             replaced_manifest_entries=replaced_manifest_entries,
         )
     except KeyboardInterrupt:
@@ -12030,7 +12032,6 @@ def _finalize_create_plan(
         plan_details_renamed_to=published.plan_details_renamed_to,
         plan_details_skip_reason=published.plan_details_skip_reason,
         replaced_archives=published.replaced_archives,
-        replaced_skipped=published.replaced_skipped,
         replaced_manifest_entries=published.replaced_manifest_entries,
         distilled_seed=prepared.continuation.distilled_seed,
         dropped_references=prepared.continuation.dropped_references,

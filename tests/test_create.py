@@ -5909,10 +5909,57 @@ class TestCreatePlanFinalization:
             plan_details_renamed_to=None,
             plan_details_skip_reason=None,
             replaced_archives=[],
-            replaced_skipped=[],
             replaced_manifest_entries=[],
         )
         return prepared, published
+
+    def test_replacement_that_cannot_archive_keeps_the_old_plan_and_its_entry(
+        self, tmp_path,
+    ):
+        prepared, _ = self._handoffs(tmp_path)
+        old = prepared.predicted_plan_path
+        entries = json.dumps({"plans": ["plans/2-demo.md"]})
+        prepared.manifest_path.write_text(entries, encoding="utf-8")
+        prepared = dataclasses.replace(
+            prepared,
+            should_replace=True,
+            collisions=[create_module.Collision(old, registered=True)],
+        )
+        (prepared.output_dir / "archive").write_text("not a directory")
+
+        with pytest.raises(CreateError, match="no new plan was written"):
+            create_module._publish_create_plan("demo", prepared=prepared, repo_root=tmp_path)
+
+        assert old.read_text(encoding="utf-8") == "published plan\n"
+        assert prepared.manifest_path.read_text(encoding="utf-8") == entries
+
+    def test_replacement_refusal_names_the_plans_already_archived(
+        self, tmp_path, monkeypatch,
+    ):
+        prepared, _ = self._handoffs(tmp_path)
+        old = prepared.predicted_plan_path
+        earlier = prepared.output_dir / "1-demo.md"
+        earlier.write_text("earlier plan\n", encoding="utf-8")
+        prepared = dataclasses.replace(
+            prepared,
+            should_replace=True,
+            collisions=[
+                create_module.Collision(path, registered=True) for path in (earlier, old)
+            ],
+        )
+        archive = create_module.archive_existing_source
+
+        def second_fails(path, *args, **kwargs):
+            if path == old:
+                return create_module.ArchiveResult(skipped=["disk full"])
+            return archive(path, *args, **kwargs)
+
+        monkeypatch.setattr(create_module, "archive_existing_source", second_fails)
+
+        with pytest.raises(CreateError, match="(?s)disk full.*already archived.*1-demo"):
+            create_module._publish_create_plan("demo", prepared=prepared, repo_root=tmp_path)
+
+        assert old.read_text(encoding="utf-8") == "published plan\n"
 
     @pytest.mark.parametrize("change", ["directory", "checkout", "outside", "outside-checkout"])
     def test_fresh_publication_refuses_a_changed_parent_or_checkout(
@@ -13584,7 +13631,6 @@ class TestResumePromptAndFlag:
             plan_details_renamed_to = None
             plan_details_skip_reason = None
             replaced_archives: list = []
-            replaced_skipped: list = []
             replaced_manifest_entries: list = []
             split_proposal = None
             distilled_seed = None
@@ -13625,7 +13671,6 @@ class TestResumePromptAndFlag:
             plan_details_renamed_to = None
             plan_details_skip_reason = None
             replaced_archives: list = []
-            replaced_skipped: list = []
             replaced_manifest_entries: list = []
             split_proposal = None
             distilled_seed = None
@@ -13659,7 +13704,6 @@ class TestResumePromptAndFlag:
             plan_details_renamed_to = None
             plan_details_skip_reason = None
             replaced_archives: list = []
-            replaced_skipped: list = []
             replaced_manifest_entries: list = []
             distilled_seed = None
             iteration_stage_failure = None
@@ -13701,7 +13745,6 @@ class TestResumePromptAndFlag:
             plan_details_renamed_to = None
             plan_details_skip_reason = None
             replaced_archives: list = []
-            replaced_skipped: list = []
             replaced_manifest_entries: list = []
             split_proposal = None
             distilled_seed = None

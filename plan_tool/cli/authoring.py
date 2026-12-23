@@ -1139,10 +1139,7 @@ def cmd_create(args: argparse.Namespace) -> int:
         # first. Warnings keep a yellow prefix on stderr. Plain mode (no
         # TTY / NO_COLOR) drops the color but keeps the same words.
         _report_archive_result(
-            ArchiveResult(
-                archived=result.replaced_archives,
-                skipped=result.replaced_skipped,
-            ),
+            ArchiveResult(archived=result.replaced_archives),
             repo_root=repo_root,
         )
         for stale in result.replaced_manifest_entries:
