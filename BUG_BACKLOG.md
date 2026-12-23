@@ -1370,17 +1370,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a second occurrence.
 
-### `split` and `merge` write `run_end` twice for an invalid iteration budget
-
-- **Files:** `plan_tool/cli/authoring.py:cmd_split`, `cmd_merge`.
-- **Symptom:** with `--iteration-budget 0`, the run log gets a `run_end` with
-  `rc=2` and then a second one with `rc=1`, so the log's last record disagrees
-  with the exit code. Reproduced for `split`; `merge` has the same code.
-- **Fix:** write one `run_end`, with `rc=2`.
-- **Approach:** set `rc` and let the `finally` block write the record; cover both
-  commands with one parametrized test.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the

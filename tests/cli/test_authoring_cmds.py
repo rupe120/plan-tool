@@ -2058,6 +2058,26 @@ class TestSplitCmd:
         assert rc == 2
         assert "at least two" in capsys.readouterr().err
 
+    @pytest.mark.parametrize("command", [
+        ("split", "demo", "--step", "1", "--into", "A", "--into", "B"),
+        ("merge", "demo", "--steps", "1", "--steps", "2"),
+    ])
+    def test_invalid_iteration_budget_writes_exactly_one_run_end(
+        self, registered_plan, command,
+    ) -> None:
+        """The log's last record must agree with the exit code."""
+        import json
+
+        assert main(registered_plan.argv(*command, "--iteration-budget", "0")) == 2
+
+        log_path = next(
+            (registered_plan.root / ".plan-tool" / "runs" / "demo").glob("*.jsonl")
+        )
+        events = [
+            json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()
+        ]
+        assert [e["rc"] for e in events if e["event"] == "run_end"] == [2]
+
     def test_keyboard_interrupt_exits_130_after_recording_run_end(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:

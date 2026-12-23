@@ -2757,8 +2757,8 @@ def cmd_split(args: argparse.Namespace) -> int:
         except CreateError as exc:
             err_msg = str(exc)
             error(str(exc))
-            run_logger.run_end(outcome="error", rc=2, error=err_msg)
-            return 2
+            rc = 2
+            return rc  # ``finally`` writes the one ``run_end``
 
         batch_stop = (
             _start_detail_stop(args, ctx, checkout)
@@ -2957,8 +2957,8 @@ def cmd_merge(args: argparse.Namespace) -> int:
         except CreateError as exc:
             err_msg = str(exc)
             error(str(exc))
-            run_logger.run_end(outcome="error", rc=2, error=err_msg)
-            return 2
+            rc = 2
+            return rc  # ``finally`` writes the one ``run_end``
 
         batch_stop = (
             _start_detail_stop(args, ctx, checkout)
