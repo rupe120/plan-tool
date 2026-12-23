@@ -539,6 +539,33 @@ class TestCmdCreateRouteArtifacts:
         assert len(reported) == 1
         assert reported[0].archived == [(original, target)]
 
+    def test_a_refused_replacement_logs_what_it_had_already_moved(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+
+        from plan_tool.create import CreateError
+
+        moved = tmp_repo.root / "archive" / "1-demo.replaced.md"
+
+        def refuse(_slug, **_kwargs):
+            raise CreateError(
+                "could not replace",
+                replaced_archives=[(tmp_repo.root / "1-demo.md", moved)],
+                replaced_manifest_entries=["1-demo.md"],
+            )
+
+        ended = []
+        monkeypatch.setattr(authoring, "create_plan", refuse)
+        monkeypatch.setattr(
+            authoring.RunLogWriter, "run_end",
+            lambda _self, **kwargs: ended.append(kwargs["result"]),
+        )
+
+        assert main(tmp_repo.argv("create", "demo", "--from", "idea", "--yes")) == 1
+        assert ended[-1]["archived_paths"] == ["archive/1-demo.replaced.md"]
+        assert ended[-1]["manifest_updated"] is True
+
     def test_cmd_create_direct_archives_raw_source_only_after_clean_completion(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -5955,9 +5955,16 @@ class TestCreatePlanFinalization:
             return archive(path, *args, **kwargs)
 
         monkeypatch.setattr(create_module, "archive_existing_source", second_fails)
+        prepared.manifest_path.write_text(
+            json.dumps({"plans": ["plans/1-demo.md", "plans/2-demo.md"]}), encoding="utf-8"
+        )
 
-        with pytest.raises(CreateError, match="(?s)disk full.*already archived.*1-demo"):
+        expected = "(?s)disk full.*already archived.*1-demo.*removed manifest entry: plans/1-demo"
+        with pytest.raises(CreateError, match=expected) as failure:
             create_module._publish_create_plan("demo", prepared=prepared, repo_root=tmp_path)
+
+        assert [old for old, _ in failure.value.replaced_archives] == [earlier]
+        assert failure.value.replaced_manifest_entries == ["plans/1-demo.md"]
 
         assert old.read_text(encoding="utf-8") == "published plan\n"
 

@@ -553,9 +553,14 @@ class CreateError(Exception):
         message: str,
         *,
         artifact: Optional["_CreatedArtifact"] = None,
+        replaced_archives: Sequence[tuple[Path, Path]] = (),
+        replaced_manifest_entries: Sequence[str] = (),
     ) -> None:
         super().__init__(message)
         self.artifact = artifact
+        # What a replacement had already moved when a later one failed.
+        self.replaced_archives = list(replaced_archives)
+        self.replaced_manifest_entries = list(replaced_manifest_entries)
 
 
 class FileBackedSourceRoute(str, Enum):
@@ -896,8 +901,6 @@ class CreateResult:
     # ``(original, archived)`` pairs from collision replacement — empty
     # when the create didn't replace anything.
     replaced_archives: list[tuple[Path, Path]] = field(default_factory=list)
-    # Skip reasons from collision replacement (e.g. archive collision in
-    # the archive dir itself). Empty on the happy path.
     # Manifest paths cleared when the existing plan(s) were replaced.
     replaced_manifest_entries: list[str] = field(default_factory=list)
     # Set when the distill first-pass determined the seed describes multiple
@@ -1266,10 +1269,9 @@ class ArchiveResult:
 
     `archived` lists `(original, archived)` pairs that were successfully moved.
     `skipped` lists human-readable reasons for files that could not be moved
-    (e.g. a filesystem error while writing the archive). Skips are
-    surfaced as warnings rather than errors because the new plan is already on
-    disk by the time archival runs — failing the whole command would leave the
-    user worse off than letting them clean up manually.
+    (e.g. a filesystem error while writing the archive). The caller decides what
+    a skip means: after publication it is a warning, while a collision
+    replacement refuses before writing.
     """
 
     archived: list[tuple[Path, Path]] = field(default_factory=list)
@@ -10899,9 +10901,12 @@ def _publish_create_plan(
             # Never publish over a plan that was not archived.
             if not any(old == collision_path for old, _ in archive_result.archived):
                 done = "".join(f"\nalready archived: {old} -> {new}" for old, new in replaced_archives)
+                done += "".join(f"\nremoved manifest entry: {e}" for e in replaced_manifest_entries)
                 raise CreateError(
                     f"could not replace {collision_path}; no new plan was written: "
-                    f"{'; '.join(archive_result.skipped)}{done}"
+                    f"{'; '.join(archive_result.skipped)}{done}",
+                    replaced_archives=replaced_archives,
+                    replaced_manifest_entries=replaced_manifest_entries,
                 )
             replaced_archives.extend(archive_result.archived)
             try:

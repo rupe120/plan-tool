@@ -1072,6 +1072,11 @@ def cmd_create(args: argparse.Namespace) -> int:
         except CreateError as exc:
             error(str(exc))
             _record_retained_artifact(exc)
+            end_result["archived_paths"].extend(
+                _archive_targets(exc.replaced_archives, repo_root)
+            )
+            if exc.replaced_manifest_entries:
+                end_result["manifest_updated"] = True
             artifact = getattr(exc, "artifact", None)
             if artifact is None:
                 _rollback_branch_collision(args, repo_root)
