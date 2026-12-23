@@ -122,14 +122,6 @@ they resolve.
   converged on passes 2–3 against `4634e3731..aae359dda`. Ledger:
   `handoffs/run-and-completeness.md` § "Gate `status_note` keeps the tail
   end".
-
-## Deliberately not in this handoff
-
-- A snapshot of the current queue: it goes stale on the next drain, so read
-  `BUG_BACKLOG.md` at the start of each session.
-- Roadmap-owned entries and Jira promotion: the lead owns both.
-- New concurrency or parallel fan-out to speed the drain: the tool is serial by
-  design.
 - 2026-12-22 — drain on branch `fix/gate-interrupt-test`, not yet pushed; each
   removed by its fixing commit: gate interrupt test `fixed 71eba4699`; scope-out
   interrupt rollback `fixed 7ecc8e16a..b378e5eb9`; escalated split over gapped
@@ -139,3 +131,11 @@ they resolve.
   `split`/`merge` archive journal `fixed f5f9a7316`.
 - 2026-12-22 — `split`/`merge` overwrite on a failed collision archive: `pending`,
   and the four step-reference entries: `pending` on the report decision.
+
+## Deliberately not in this handoff
+
+- A snapshot of the current queue: it goes stale on the next drain, so read
+  `BUG_BACKLOG.md` at the start of each session.
+- Roadmap-owned entries and Jira promotion: the lead owns both.
+- New concurrency or parallel fan-out to speed the drain: the tool is serial by
+  design.
