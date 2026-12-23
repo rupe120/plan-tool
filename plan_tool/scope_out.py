@@ -26,7 +26,6 @@ Two halves of scope-out live here:
 from __future__ import annotations
 
 import copy
-import os
 import re
 import stat
 import sys
@@ -1230,7 +1229,7 @@ def _rollback(journal: list[tuple]) -> list[str]:
         tag, a, b = entry
         try:
             source, destination = (b, a) if tag == "rename" else (a, b)
-            if not os.path.lexists(source) and destination.exists():
+            if not source.exists() and destination.exists():
                 continue  # the journaled move never ran
             if destination.exists() or destination.is_symlink():
                 raise NarrowError(f"undo destination {destination} is occupied; preserved")
