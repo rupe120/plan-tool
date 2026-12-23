@@ -18414,6 +18414,49 @@ def test_a_ctrl_c_before_the_plan_write_rolls_a_merge_back(
     assert plan_path.read_bytes() == before
 
 
+@pytest.mark.parametrize("command", ["split", "merge", "merge-collision"])
+def test_a_ctrl_c_as_an_archive_move_returns_is_still_undone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str,
+) -> None:
+    """Python raises a pending Ctrl-C as the rename returns, so an archive
+    recorded afterwards would be invisible to the rollback."""
+    from plan_tool.detail import split_step
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    if command == "merge-collision":
+        # Step 4's file renames onto the folded member's body, archiving it.
+        for step_id, name in ((3, "03-downstream.md"), (4, "04-downstream.md")):
+            (folder / name).write_text(f"body {step_id}\n", encoding="utf-8")
+            update_step_detail_field(plan_path, step_id, f"plan-details/merge/{name}")
+    else:
+        update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    before = plan_path.read_bytes()
+    bodies = {p.name: p.read_bytes() for p in folder.glob("*.md")}
+    rename = Path.rename
+    fired = []
+
+    def rename_then_interrupt(self: Path, target):
+        result = rename(self, target)
+        if not fired and Path(target).parent.name == "archive":
+            fired.append(target)
+            raise KeyboardInterrupt
+        return result
+
+    monkeypatch.setattr(Path, "rename", rename_then_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        if command == "split":
+            split_step(
+                plan_path, target_id=2, new_titles=["Core", "Integration"],
+                repo_root=tmp_path, author_details=False,
+            )
+        else:
+            merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert fired
+    assert plan_path.read_bytes() == before
+    assert {p.name: p.read_bytes() for p in folder.glob("*.md")} == bodies
+
+
 def test_a_ctrl_c_before_the_plan_write_rolls_a_split_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

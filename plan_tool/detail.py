@@ -6124,13 +6124,17 @@ def _migrate_and_write_split(
             journal=journal,
         )
         for stale in _split_target_bodies(plan_path, plan, new_steps, target, repo_root):
-            archived = _archive_orphan_file(stale)
+            archived = _archive_orphan_file(
+                stale,
+                before_move=lambda dest, stale=stale: journal.append(
+                    _DetailMigration(target, target.detail, stale, dest)
+                ),
+            )
             if archived is None:
                 raise DetailError(
                     f"could not archive the split step's detail body {stale}; the plan is "
                     f"unchanged — check that {stale.parent / 'archive'} is a writable folder"
                 )
-            journal.append(_DetailMigration(target, target.detail, stale, archived))
             moved.append(archived)
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
     except BaseException:  # Ctrl-C between the renames and the write must roll back too
@@ -6597,15 +6601,16 @@ def _migrate_downstream_details_after_merge(
             # ``rename`` silently overwrites; archive any stray file already at
             # the destination first (mirroring split's overwrite-time guard).
             if new_path.exists():
-                archived = _archive_existing_detail(new_path)
-                if archived is not None:
-                    # A folded member's body can sit here and its pointer is still
-                    # in the unchanged plan if the write fails, so it must come back.
-                    # Journaled before the rename's own entry: rollback is LIFO, so
-                    # the moved file leaves the slot before the body returns to it.
-                    journal.append(
-                        _DetailMigration(step, previous_detail, new_path, archived)
-                    )
+                # A folded member's body can sit here and its pointer is still
+                # in the unchanged plan if the write fails, so it must come back.
+                # Journaled before the rename's own entry: rollback is LIFO, so
+                # the moved file leaves the slot before the body returns to it.
+                _archive_existing_detail(
+                    new_path,
+                    before_move=lambda dest: journal.append(
+                        _DetailMigration(step, previous_detail, new_path, dest)
+                    ),
+                )
         # Journaled before the move, so an interrupt between the two still rolls
         # back (a rollback entry whose move never ran restores nothing).
         if new_pointer != previous_detail:
@@ -6988,14 +6993,16 @@ def merge_steps(
     migrations: "list[_DetailMigration]" = []
     try:
         for body in _split_target_bodies(plan_path, plan, new_steps, survivor, repo_root):
-            archived = _archive_orphan_file(body)
+            archived = _archive_orphan_file(
+                body,
+                before_move=lambda dest, body=body: retired.append((body, dest)),
+            )
             if archived is None:
                 raise DetailError(
                     f"could not archive the detail body the merged step would adopt, "
                     f"{body}; the plan is unchanged — check that "
                     f"{body.parent / 'archive'} is a writable folder"
                 )
-            retired.append((body, archived))
 
         # 3. Rename downstream detail files down to their new ids, then persist.
         # The archive above and the renames share one rollback; an interrupt
@@ -7370,7 +7377,9 @@ def _log_parse_failure(
     )
 
 
-def _archive_existing_detail(output_path: Path) -> Optional[Path]:
+def _archive_existing_detail(
+    output_path: Path, *, before_move: Optional[Callable[[Path], None]] = None,
+) -> Optional[Path]:
     """Move the canonical detail file at ``output_path`` into ``archive/``.
 
     Used right before overwriting an existing detail file so the prior
@@ -7399,16 +7408,22 @@ def _archive_existing_detail(output_path: Path) -> Optional[Path]:
         if dest.exists():
             ts_us = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
             dest = archive_dir / f"{output_path.stem}.{ts_us}.md"
+        if before_move is not None:
+            before_move(dest)
         output_path.rename(dest)
     except OSError:
         return None
     return dest
 
 
-def _archive_orphan_file(path: Path) -> Optional[Path]:
+def _archive_orphan_file(
+    path: Path, *, before_move: Optional[Callable[[Path], None]] = None,
+) -> Optional[Path]:
     """Move a stranded detail body to ``archive/<name>``; ``None`` if it stays put.
 
     A name already archived gets a UTC timestamp suffix instead of being clobbered.
+    ``before_move`` gets the destination first, so a caller can journal the move
+    where an interrupt cannot hide it.
     """
     if not path.is_file():
         return None
@@ -7419,6 +7434,8 @@ def _archive_orphan_file(path: Path) -> Optional[Path]:
         if dest.exists():
             ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
             dest = archive_dir / f"{path.stem}.{ts}.md"
+        if before_move is not None:
+            before_move(dest)
         path.rename(dest)
     except OSError:
         return None
