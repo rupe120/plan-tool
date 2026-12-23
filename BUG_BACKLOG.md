@@ -907,6 +907,18 @@ Durable re-open conditions for retired items are recorded in
 
 ## RISK
 
+### A repository Git refuses to open gets no retry guard, so a failed backend call can be re-run over its own edits
+
+- **Severity:** RISK
+- **Files:** `plan_tool/git_state.py:make_partial_mutation_retry_guard`.
+- **Symptom:** when the baseline read fails and `git rev-parse --show-toplevel`
+  fails too (dubious ownership, or a spawn error that hits both calls), the
+  directory is treated as a non-git tree and the backend retry runs unguarded.
+  Found by code review; no failure has been observed.
+- **Not the fix:** searching for `.git` entries in Python. It was tried and
+  dropped: it disagrees with Git's discovery rules and can raise
+  `PermissionError` on an unsearchable `.git`.
+
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
 
 - **Severity:** RISK

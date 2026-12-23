@@ -217,16 +217,6 @@ def committed_changed_paths(repo_root: Path, baseline: Optional[str]) -> set[str
     return set(filter(None, proc.stdout.split("\0"))) if proc.returncode == 0 else set()
 
 
-def _has_git_entry(path: Path) -> bool:
-    """Whether ``path`` or an ancestor holds a ``.git`` file, or a ``.git``
-    directory with a ``HEAD``. Git skips a directory without one."""
-    root = path.resolve()
-    return any(
-        (d / ".git").is_file() or (d / ".git" / "HEAD").is_file()
-        for d in (root, *root.parents)
-    )
-
-
 def make_partial_mutation_retry_guard(
     spawn_cwd: Optional[Path],
     *,
@@ -250,9 +240,7 @@ def make_partial_mutation_retry_guard(
         return None
     baseline = read_changed(spawn_cwd)
     if baseline is None:
-        # A ``.git`` entry, not another git call: whatever broke ``status``
-        # (dubious ownership, spawn failure) can break a probe the same way.
-        if not _has_git_entry(spawn_cwd):
+        if toplevel_or_none(spawn_cwd) is None:
             return None
         time.sleep(0.05)
         baseline = read_changed(spawn_cwd)
@@ -272,7 +260,8 @@ def make_partial_mutation_retry_guard(
             )
         current = read_changed(spawn_cwd)
         if current is None:
-            # The repo was readable at baseline but not now — we can't verify the tree, so fail
+            # The repo was readable at baseline but not now, so the tree
+            # can't be verified: fail
             # CLOSED: refuse the retry rather than risk re-driving over an
             # unseen partial mutation. (Reading the empty set here would let
             # the delta collapse to empty and retry, defeating the guard.) A
