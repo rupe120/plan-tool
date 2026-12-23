@@ -907,17 +907,15 @@ Durable re-open conditions for retired items are recorded in
 
 ## RISK
 
-### An interrupt around a plan write can leave the plan truncated or naming moved files
+### `create` and `reprocess` write plan files in place
 
 - **Severity:** RISK
-- **Files:** `plan_tool/parser.py:write_plan`, `plan_tool/detail.py:split_step`
-  and `merge_steps`.
-- **Symptom:** read in code, not reproduced. `write_plan` writes with
-  `write_bytes`, so an interrupt during it can truncate the plan. One raised after
-  the bytes land still rolls the detail files back, leaving the saved plan naming
-  files that no longer exist.
-- **Fix:** publish through a temporary file and `os.replace`, as `scope-out`
-  does, and do not roll back once the new plan is on disk.
+- **Files:** `plan_tool/create.py` (the `write_text` calls on the plan file),
+  `plan_tool/reprocess.py`.
+- **Symptom:** read in code, not reproduced. These writes bypass `write_plan`, so
+  an interrupt during one can leave the plan truncated.
+- **Fix:** publish them through `parser.publish_plan_bytes`, or record why a
+  first write does not need it.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
 
 ### A failed `split` can leave the split step's own detail body in `archive/` when a downstream file takes its name

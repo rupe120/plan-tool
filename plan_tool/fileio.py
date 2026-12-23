@@ -49,8 +49,12 @@ def atomic_write_bytes(path: Path, data: bytes) -> None:
             pass
 
 
-def durable_write_bytes(path: Path, data: bytes) -> None:
-    """Atomically replace a byte sidecar after syncing its file and directory."""
+def durable_write_bytes(path: Path, data: bytes, *, mode: int | None = None) -> None:
+    """Atomically replace a byte sidecar after syncing its file and directory.
+
+    ``mode`` is set before the rename, so the target never carries the temp
+    file's private permissions.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = tempfile.NamedTemporaryFile(
         mode="wb",
@@ -67,6 +71,8 @@ def durable_write_bytes(path: Path, data: bytes) -> None:
             os.fsync(tmp.fileno())
         finally:
             tmp.close()
+        if mode is not None:
+            tmp_path.chmod(mode)
         os.replace(tmp_path, path)
         sync_directory(path.parent)
     except BaseException:

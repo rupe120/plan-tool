@@ -19015,3 +19015,31 @@ def test_a_body_that_cannot_be_archived_is_not_overwritten(tmp_path: Path) -> No
     assert not result[0].written
     assert "could not archive" in result[0].skipped_reason
     assert body.read_bytes() == kept
+
+
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_an_interrupt_after_the_plan_is_saved_keeps_the_moved_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, command: str,
+) -> None:
+    """The saved plan names the new files, so undoing the moves would break it."""
+    from plan_tool import detail as detail_module
+
+    plan_path, folder, body, old_id, new_id = _numbered_downstream(
+        tmp_path, command, named_for_new_id=False,
+    )
+    publish = detail_module.publish_plan_bytes
+
+    def publish_then_interrupt(path, data):
+        publish(path, data)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(detail_module, "publish_plan_bytes", publish_then_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        _restructure(plan_path, tmp_path, command)
+
+    moved = folder / f"{new_id:02d}-downstream.md"
+    assert moved.read_text(encoding="utf-8") == f"# Step {new_id} — Downstream\n"
+    assert not body.exists()
+    pointer = parse_plan(plan_path).step_by_id(new_id).detail
+    assert pointer == f"plan-details/merge/{moved.name}"
+    assert "is applied" in capsys.readouterr().err
