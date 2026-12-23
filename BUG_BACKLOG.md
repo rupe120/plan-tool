@@ -700,8 +700,10 @@ Durable re-open conditions for retired items are recorded in
 - **Files:** `plan_tool/sweep.py:_stage_plan_details`,
   `plan_tool/create.py:_copy_details_bundle_for_archive`.
 - **Symptom:** found in review, not reproduced here. `rglob` passes over an
-  unreadable subfolder, so the copy is published without it and only the
-  source removal fails. Nothing is deleted that was not copied.
+  unreadable folder, so staging does not fail. An unreadable subfolder is left
+  out of the published copy; an unreadable or empty `plan-details/<slug>/`
+  stages nothing, and `sweep` reports a missing `.tmp` path after moving the
+  plan. Nothing is deleted that was not copied.
 - **Fix:** walk with an error callback that raises.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: an unreadable detail folder met in use.

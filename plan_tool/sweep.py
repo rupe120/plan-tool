@@ -556,7 +556,6 @@ def _stage_plan_details(
 
     moves: list[tuple[Path, Path]] = []
     try:
-        staging.mkdir()
         for child in sorted(details_src.rglob("*")):
             rel = child.relative_to(details_src)
             staged_target = staging / rel

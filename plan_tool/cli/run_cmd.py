@@ -662,7 +662,8 @@ def _archive_on_completion(
     it with :func:`classify_plan` — the strict ``status: completed`` ∧
     every-step-``done`` rule. Only a genuinely complete plan is archived.
 
-    Returns the :class:`ArchiveOutcome` on a successful archive. Returns
+    Returns the :class:`ArchiveOutcome` of an attempted archive, whose
+    ``archived_to`` is ``None`` when the plan was left in place. Returns
     ``None`` (no-op) when the plan is not complete — printing a one-line
     ``not complete (<done>/<total> done)`` note — or when the file vanished
     or went unparseable between the mark-done write and this call.
