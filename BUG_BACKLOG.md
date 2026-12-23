@@ -682,15 +682,6 @@ Durable re-open conditions for retired items are recorded in
   during the call (under `--all`, the whole sweep); the owner accepted it for that
   verb on 2026-12-22, and its help text says so.
 
-### `create --from-existing` can archive the plan it just wrote
-
-- **Files:** `plan_tool/cli/authoring.py:cmd_create` (source archival).
-- **Symptom:** read in code, not reproduced. When the source file has the new
-  plan's own path, publication replaces it and source archival then moves the
-  new plan to `archive/`, leaving the manifest pointing at a missing file.
-- **Fix:** skip source archival for a path already replaced.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ### Failures after a replacement archive do not all report what moved
 
 - **Files:** `plan_tool/create.py:_publish_create_plan`,

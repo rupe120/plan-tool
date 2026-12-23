@@ -26,6 +26,7 @@ no ``plan_tool.cli`` global is ``monkeypatch.setattr``\\ed.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -602,6 +603,42 @@ class TestCmdCreateRouteArtifacts:
         assert (archive / "seed.replaced.md").is_file()
         assert not (archive / "seed.distilled.replaced.md").exists()
         assert not (tmp_repo.root / "seed.distilled.md").exists()
+
+    def test_cmd_create_never_archives_the_new_plan_as_its_provenance_seed(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+        from plan_tool.canonical import CanonicalProvenance
+
+        source = tmp_repo.root / "seed.md"
+        source.write_text(
+            "## References\n\n- [API](https://example.test/api)\n" + NONE_GUARDRAILS,
+            encoding="utf-8",
+        )
+        plan_path = tmp_repo.add_plan("1-demo")
+        monkeypatch.setattr(
+            authoring,
+            "create_plan",
+            lambda _slug, **_kwargs: CreateResult(
+                plan_path=plan_path,
+                manifest_path=tmp_repo.manifest_path,
+                manifest_updated=False,
+                provenance=CanonicalProvenance(
+                    source=os.path.relpath(plan_path, source.parent)
+                ),
+                file_backed_route=FileBackedSourceRoute.DIRECT,
+            ),
+        )
+
+        rc = main(
+            tmp_repo.argv(
+                "create", "demo", "--from-existing", str(source), "--no-iterate", "--yes"
+            )
+        )
+
+        assert rc == 0
+        assert plan_path.is_file()
+        assert not source.exists()
 
     def test_cmd_create_normalized_archives_source_and_normalized_artifact(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch

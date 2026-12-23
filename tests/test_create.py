@@ -8204,6 +8204,61 @@ class TestSourceSeedProvenance:
         assert "Ship the demo feature end to end." in block
 
 
+# --- A source at the new plan's own path -----------------------------------
+
+
+def test_create_from_the_new_plans_own_path_keeps_the_new_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Replacement archives the source; archiving that path again would move
+    # the plan just written and leave the manifest pointing at nothing.
+    from plan_tool.cli import app as cli_module
+
+    (tmp_path / ".git").mkdir()
+    out_dir = tmp_path / "plans"
+    out_dir.mkdir()
+    manifest = tmp_path / "m.json"
+    source = out_dir / "2-demo.md"
+    source.write_text(
+        "# Plan seed: demo\n\n## Outcome\n\nShip the demo feature.\n\n"
+        "## References\n\n- [API](https://example.test/api)\n" + NONE_GUARDRAILS,
+        encoding="utf-8",
+    )
+
+    def fake_invoker(prompt: str) -> str:
+        if "Distill a free-form seed" in prompt:
+            return _valid_preparation_response(prompt)
+        return json.dumps(
+            [{"title": "a step", "complexity": None, "files": [], "depends_on": []}]
+        )
+
+    original_create_plan = cli_module.create_plan
+    answers = _basic_metadata_answers()
+
+    def patched(*args, **kwargs):
+        kwargs.setdefault("input_fn", _queue_input(answers))
+        kwargs["claude_invoker"] = fake_invoker
+        return original_create_plan(*args, **kwargs)
+
+    monkeypatch.setattr("plan_tool.cli.authoring.create_plan", patched)
+    monkeypatch.chdir(tmp_path)
+
+    rc = cli_module.main(
+        [
+            "--manifest", str(manifest), "create", "demo",
+            "--from-existing", str(source), "--output-dir", str(out_dir),
+            "--no-distill", "--no-iterate",
+        ]
+    )
+
+    assert rc == 0
+    assert parse_plan(source).steps
+    assert "Plan seed: demo" in (out_dir / "archive" / "2-demo.replaced.md").read_text(
+        encoding="utf-8"
+    )
+    assert not (out_dir / "archive" / "2-demo.replaced.1.md").exists()
+
+
 # --- Provenance plumbing: plan-details rename + original-seed archival ----
 
 

@@ -1202,7 +1202,12 @@ def cmd_create(args: argparse.Namespace) -> int:
             )
 
         source_archived = False
-        if archive_source_chain and source_path is not None:
+        new_plan = result.plan_path.resolve()
+        if archive_source_chain and source_path is not None and source_path.resolve() == new_plan:
+            # The new plan took the source's path; replacement already archived
+            # the source, so archiving this path again would move the new plan.
+            source_archived = True
+        elif archive_source_chain and source_path is not None:
             archive = archive_existing_source(
                 source_path,
                 result.plan_path,
@@ -1228,7 +1233,7 @@ def cmd_create(args: argparse.Namespace) -> int:
             and result.provenance is not None
         ):
             seed_path = (source_path.parent / result.provenance.source).resolve()
-            if seed_path != source_path and seed_path.is_file():
+            if seed_path not in (source_path, new_plan) and seed_path.is_file():
                 seed_archive = archive_existing_source(
                     seed_path,
                     result.plan_path,
