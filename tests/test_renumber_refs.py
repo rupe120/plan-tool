@@ -107,7 +107,7 @@ def test_report_asks_for_a_check_and_claims_nothing_about_the_step(
 
     lines = capsys.readouterr().err.splitlines()
     assert len(lines) == 3
-    assert "as before this change" in lines[0]
+    assert "before this change" in lines[0]
     assert lines[1].endswith("demo.md:L4 mentions step 3: see step 3")
 
 

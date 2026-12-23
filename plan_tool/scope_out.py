@@ -1149,8 +1149,7 @@ def apply_narrow(
             if src_id_match is not None and dst_id_match is not None:
                 old_id = int(src_id_match.group(1))
                 new_id = int(dst_id_match.group(1))
-                if old_id != new_id:
-                    _renumber_heading(dst, new_id, journal)
+                _renumber_heading(dst, new_id, journal)  # no-op when it matches
 
         # A file whose name already carries the step's new number is not renamed.
         renamed = {dst for _src, dst in preview.detail_renames}
@@ -1160,7 +1159,10 @@ def apply_narrow(
                 continue
             path = Path(repo_root) / step.detail
             prefix = _DETAIL_ID_PREFIX_RE.match(path.name)
-            if path not in renamed and prefix and int(prefix.group(1)) == step.id:
+            if (
+                path not in renamed and path.is_file()
+                and prefix and int(prefix.group(1)) == step.id
+            ):
                 _renumber_heading(path, step.id, journal)
 
         for path in archive_after:

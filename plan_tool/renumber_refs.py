@@ -216,8 +216,8 @@ def warn_ref_hits(hits: Sequence[RefSweepHit]) -> None:
     if not hits:
         return
     warn(
-        "these lines mention a step number that moves or is removed; numbers are "
-        "as before this change. Check each:"
+        "these lines mention a step number that moves, is merged or is removed; "
+        "older text uses the numbers from before this change. Check each:"
     )
     for hit in hits:
         warn(f"  {hit.path.name}:L{hit.line_no} {hit.description}: {hit.line}")
