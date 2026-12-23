@@ -3999,6 +3999,16 @@ def _pid_is_running(pid: int) -> bool:
     return not state.startswith("Z")
 
 
+def _wait_for_child_pid(marker: Path, timeout_s: float) -> bool:
+    """True once ``echo $! > marker`` has written, not merely created, the file."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if marker.exists() and marker.read_text(encoding="utf-8").endswith("\n"):
+            return True
+        time.sleep(0.01)
+    return False
+
+
 def _assert_gate_child_is_dead(marker: Path) -> None:
     pid = int(marker.read_text(encoding="utf-8").strip())
     deadline = time.monotonic() + 2
@@ -4175,9 +4185,7 @@ class TestHelpers:
         real_popen = _launcher.subprocess.Popen
 
         def interrupt_after_child_starts(proc, *args, **kwargs):
-            deadline = time.monotonic() + 2
-            while time.monotonic() < deadline and not marker.exists():
-                time.sleep(0.01)
+            _wait_for_child_pid(marker, 2)
             raise KeyboardInterrupt
 
         def spawning_popen(*args, **kwargs):
@@ -4254,10 +4262,7 @@ class TestHelpers:
             ]
         )
         try:
-            deadline = time.monotonic() + 3
-            while time.monotonic() < deadline and not marker.exists():
-                time.sleep(0.05)
-            assert marker.exists()
+            assert _wait_for_child_pid(marker, 3)
             os.kill(helper.pid, signal.SIGHUP)
             helper.wait(timeout=5)
             _assert_gate_child_is_dead(marker)
