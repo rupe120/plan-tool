@@ -277,7 +277,7 @@ hardlinks and extended metadata are not preserved.
 
 ## Plan sweep
 
-**Plan sweep (`sweep.py`).** Backs `plan-tool sweep`: pure deterministic logic (no claude call, no network) that archives completed plans and reports on the rest. `classify_plan` auto-archives only when *both* the plan's top-level `status` is `completed` *and* every committed step's `status` is `done` (parked `deferred`/`wont_do` steps don't block archival) — a deliberately strict AND, chosen to minimize false-positive archival over a looser either-or. `archive_completed_plan` / `withdraw_plan` perform the move (with a `_dedupe_archive_path` collision-numbering scheme) and `_archive_plan_details` carries the plan's detail files along with it; `discover_orphan_plans` separately surfaces plans present on disk but missing from the manifest.
+**Plan sweep (`sweep.py`).** Backs `plan-tool sweep`: pure deterministic logic (no claude call, no network) that archives completed plans and reports on the rest. `classify_plan` auto-archives only when *both* the plan's top-level `status` is `completed` *and* every committed step's `status` is `done` (parked `deferred`/`wont_do` steps don't block archival) — a deliberately strict AND, chosen to minimize false-positive archival over a looser either-or. `archive_completed_plan` / `withdraw_plan` perform the move (with a `_dedupe_archive_path` collision-numbering scheme) and `_move_plan_and_details` carries the plan's detail files along with it, staging them before the plan moves; `discover_orphan_plans` separately surfaces plans present on disk but missing from the manifest.
 
 ## Installed skill
 

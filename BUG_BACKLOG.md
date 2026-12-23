@@ -695,17 +695,29 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
   Evidence gate: either one met in use.
 
-### `sweep` or `withdraw` moves the plan before its detail files are safe
+### Archiving silently skips a detail subfolder it cannot read
 
-- **Files:** `plan_tool/sweep.py:_archive_plan_details`.
-- **Symptom:** the plan is archived first. If a detail file cannot be read, the
-  plan is still deregistered, its whole `plan-details/<slug>/` folder stays
-  behind and a rerun cannot finish the move (reproduced 2026-12-23 with a file that is not
-  UTF-8). If removing the source folder fails, the error is not caught and the
-  manifest entry stays (read in code).
-- **Fix:** stage the detail bundle before moving the plan, as
-  `create.py:archive_existing_source` does.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Files:** `plan_tool/sweep.py:_stage_plan_details`,
+  `plan_tool/create.py:_copy_details_bundle_for_archive`.
+- **Symptom:** found in review, not reproduced here. `rglob` passes over an
+  unreadable folder, so staging does not fail. An unreadable subfolder is left
+  out of the published copy; an unreadable or empty `plan-details/<slug>/`
+  stages nothing, and `sweep` reports a missing `.tmp` path after moving the
+  plan. Nothing is deleted that was not copied. A failed publish of the staged
+  copy also leaves the plan archived with its detail folder behind.
+- **Fix:** walk with an error callback that raises.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: an unreadable detail folder met in use.
+
+### A failed `sweep` or `withdraw` plan move can leave a copy in `archive/`
+
+- **Files:** `plan_tool/sweep.py:_move_plan_and_details`.
+- **Symptom:** read in code, not reproduced. If writing the archived plan or
+  removing the source fails, the partial or full copy stays and a rerun
+  archives beside it.
+- **Fix:** remove the copy while the source still exists.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: a stray archived copy met in use.
 
 ### A plan file that is not UTF-8 crashes commands while they load it
 

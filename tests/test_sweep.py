@@ -13,6 +13,7 @@ from plan_tool.create import archive_existing_source
 from plan_tool.locator import collect_plan_entries
 from plan_tool.parser import parse_plan
 from plan_tool.detail_artifacts import locate_detail_format_carrier
+from plan_tool import sweep as sweep_module
 from plan_tool.sweep import (
     archive_completed_plan,
     classify_plan,
@@ -310,7 +311,7 @@ def test_archived_detail_snapshot_has_no_run_grade_carrier(
     """The archive breadcrumb prepended ahead of the H1 puts the archived
     snapshot outside the live run-grade format-version carrier — this is a
     deliberate exemption (the writer never re-touches an archived file), not
-    a change to ``_archive_plan_details`` itself."""
+    a change to ``_move_plan_and_details`` itself."""
     repo, plans_dir, manifest = _seed_repo(
         tmp_path,
         plans={"1-done.md": _plan_text(
@@ -339,14 +340,14 @@ def test_archived_detail_snapshot_has_no_run_grade_carrier(
     assert locate_detail_format_carrier(archived_text) is None
 
 
-def test_archive_plan_details_decollides_to_paired_suffix(
+def test_plan_details_decollides_to_paired_suffix(
     tmp_path: Path,
 ) -> None:
     """A same-slug re-creation ("take 2") archives its details to the
     suffixed ``<slug>.N/`` paired with the plan file, never stranding
     the live directory.
 
-    Regression: ``_archive_plan_details`` used to *skip* on a collision
+    Regression: detail archiving used to *skip* on a collision
     while the plan-file path de-collided with a numeric suffix, leaving
     the live ``plan-details/<slug>/`` orphaned in the working tree.
     """
@@ -397,7 +398,7 @@ def test_archive_plan_details_decollides_to_paired_suffix(
     assert outcome.plan_details_moved
 
 
-def test_archive_plan_details_decollides_when_only_details_collide(
+def test_plan_details_decollides_when_only_details_collide(
     tmp_path: Path,
 ) -> None:
     """Details de-collide independently when the plan *file* name does
@@ -436,7 +437,7 @@ def test_archive_plan_details_decollides_when_only_details_collide(
 
 
 class TestArchivePlanDetailsAtomicity:
-    """``_archive_plan_details`` is all-or-nothing under mid-loop failure.
+    """``_move_plan_and_details`` is all-or-nothing under mid-loop failure.
 
     Pins the stage-then-rename contract: per-file writes happen under
     a sibling ``<details_dst.name>.tmp`` directory and the visible
@@ -482,7 +483,7 @@ class TestArchivePlanDetailsAtomicity:
             self: Path, data: str, *args: object, **kwargs: object
         ) -> int:
             # Only count writes that target the staging dir — the plan
-            # file itself (archived just before _archive_plan_details
+            # file itself (written after the bundle is staged
             # runs) is also a write_text call, and we don't want to
             # raise on it.
             try:
@@ -1669,3 +1670,88 @@ def test_a_file_that_is_not_utf8_is_skipped_by_name_and_left_in_place(
     if mover == "replace":
         assert plan.exists()
     assert not list((plans_dir / "archive").rglob("*.tmp"))
+
+
+# ---------- detail files are safe before the plan moves ----------
+
+
+def _completed_plan_with_detail(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
+    repo, plans_dir, manifest = _seed_repo(
+        tmp_path,
+        plans={"1-foo.md": _plan_text(status="completed", step_statuses=["done"])},
+    )
+    detail = plans_dir / "plan-details" / "foo" / "step-1.md"
+    detail.parent.mkdir(parents=True)
+    detail.write_text("# Step 1\n", encoding="utf-8")
+    return repo, plans_dir, manifest, detail
+
+
+def _archive(mover: str, repo: Path, plan: Path, manifest: Path):
+    if mover == "sweep":
+        classification = classify_plan(collect_plan_entries([plan])[0])
+        return archive_completed_plan(
+            classification, manifest_path=manifest, repo_root=repo
+        )
+    return withdraw_plan(
+        plan, slug="foo", reason="r", manifest_path=manifest, repo_root=repo
+    )
+
+
+@pytest.mark.parametrize("mover", ["sweep", "withdraw"])
+def test_a_detail_bundle_that_cannot_be_copied_leaves_the_plan_to_rerun(
+    tmp_path: Path, mover: str
+) -> None:
+    repo, plans_dir, manifest, detail = _completed_plan_with_detail(tmp_path)
+    plan = plans_dir / "1-foo.md"
+    entries = manifest.read_text(encoding="utf-8")
+    detail.write_bytes(b"caf\xe9\n")
+
+    outcome = _archive(mover, repo, plan, manifest)
+
+    assert outcome.archived_to is None
+    assert outcome.deregistered is False
+    assert plan.is_file() and detail.is_file()
+    assert manifest.read_text(encoding="utf-8") == entries
+    assert not [p for p in (plans_dir / "archive").rglob("*") if p.is_file()]
+
+    detail.write_text("# Step 1\n", encoding="utf-8")
+    again = _archive(mover, repo, plan, manifest)
+
+    assert again.deregistered is True
+    assert not plan.exists() and not detail.exists()
+
+
+@pytest.mark.parametrize("mover", ["sweep", "withdraw"])
+def test_a_source_bundle_that_cannot_be_removed_still_deregisters_the_plan(
+    tmp_path: Path, mover: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, plans_dir, manifest, detail = _completed_plan_with_detail(tmp_path)
+    remove = sweep_module.shutil.rmtree
+
+    def busy(path, *args, **kwargs):
+        if Path(path) == detail.parent:
+            raise OSError("busy")
+        return remove(path, *args, **kwargs)
+
+    monkeypatch.setattr(sweep_module.shutil, "rmtree", busy)
+
+    outcome = _archive(mover, repo, plans_dir / "1-foo.md", manifest)
+
+    assert outcome.deregistered is True
+    copy = plans_dir / "archive" / "plan-details" / "foo"
+    assert any(str(copy) in reason for reason in outcome.skipped)
+    assert (copy / "step-1.md").read_text(encoding="utf-8").endswith("# Step 1\n")
+
+
+def test_sweep_headline_does_not_count_a_skipped_plan_as_archived(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, plans_dir, manifest, detail = _completed_plan_with_detail(tmp_path)
+    (repo / ".git").mkdir(exist_ok=True)
+    detail.write_bytes(b"caf\xe9\n")
+
+    assert main(["--repo-root", str(repo), "--manifest", str(manifest), "sweep", "-y"]) == 0
+
+    out = capsys.readouterr().out
+    assert "sweep: 0 archived" in out
+    assert "not archived" in out

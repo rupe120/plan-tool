@@ -28,7 +28,7 @@ registered plans for valid plan files the manifest doesn't list. It
 :func:`withdraw_plan` backs ``plan-tool withdraw`` — the abandon-path
 counterpart to this module's completion path. It shares the archive-move /
 plan-details-move / deregister machinery with :func:`archive_completed_plan`
-(via :func:`_dedupe_archive_path` and :func:`_archive_plan_details`) but
+(via :func:`_dedupe_archive_path` and :func:`_move_plan_and_details`) but
 requires an operator-supplied reason and marks the archived file
 ``.withdrawn`` rather than claiming completion.
 
@@ -337,25 +337,15 @@ def archive_completed_plan(
             f"archived to {archived_path.name} instead"
         )
 
-    try:
-        body = read_text_to_archive(plan_path)
-        archived_path.write_text(
-            _archive_notice(today) + body, encoding="utf-8"
-        )
-        plan_path.unlink()
-        outcome.archived_to = archived_path
-    except OSError as exc:
-        outcome.skipped.append(f"could not archive {plan_path}: {exc}")
-        return outcome
-
-    _archive_plan_details(
+    if not _move_plan_and_details(
         plan_path,
-        archive_dir,
+        archived_path,
         classification.entry.slug,
         _archive_notice(today),
         outcome,
         preferred_suffix=collision_suffix,
-    )
+    ):
+        return outcome
 
     try:
         from plan_tool.create import remove_from_manifest
@@ -432,23 +422,15 @@ def withdraw_plan(
         )
 
     notice = _withdrawal_notice(reason, today)
-    try:
-        body = read_text_to_archive(plan_path)
-        archived_path.write_text(notice + body, encoding="utf-8")
-        plan_path.unlink()
-        outcome.archived_to = archived_path
-    except OSError as exc:
-        outcome.skipped.append(f"could not archive {plan_path}: {exc}")
-        return outcome
-
-    _archive_plan_details(
+    if not _move_plan_and_details(
         plan_path,
-        archive_dir,
+        archived_path,
         slug,
         notice,
         outcome,
         preferred_suffix=collision_suffix,
-    )
+    ):
+        return outcome
 
     try:
         from plan_tool.create import remove_from_manifest
@@ -462,7 +444,55 @@ def withdraw_plan(
     return outcome
 
 
-def _archive_plan_details(
+def _move_plan_and_details(
+    plan_path: Path,
+    archived_path: Path,
+    slug: str,
+    notice: str,
+    outcome: ArchiveOutcome,
+    *,
+    preferred_suffix: Optional[int],
+) -> bool:
+    """Archive the plan and its ``plan-details/<slug>/``; ``False`` if not moved.
+
+    Both are read before either moves, so a file that cannot be read leaves
+    the plan in place and registered for a rerun.
+    """
+    staged: Optional[_StagedDetails] = None
+    try:
+        body = read_text_to_archive(plan_path)
+        staged = _stage_plan_details(
+            plan_path,
+            archived_path.parent,
+            slug,
+            notice,
+            outcome,
+            preferred_suffix=preferred_suffix,
+        )
+        archived_path.write_text(notice + body, encoding="utf-8")
+        plan_path.unlink()
+    except OSError as exc:
+        if staged is not None:
+            shutil.rmtree(staged.staging, ignore_errors=True)
+        outcome.skipped.append(f"could not archive {plan_path}: {exc}")
+        return False
+    outcome.archived_to = archived_path
+    if staged is not None:
+        _publish_plan_details(staged, outcome)
+    return True
+
+
+@dataclass(frozen=True)
+class _StagedDetails:
+    """A detail bundle copied to ``staging`` and not yet published."""
+
+    source: Path
+    staging: Path
+    destination: Path
+    moves: list[tuple[Path, Path]]
+
+
+def _stage_plan_details(
     plan_path: Path,
     archive_dir: Path,
     slug: str,
@@ -470,8 +500,8 @@ def _archive_plan_details(
     outcome: ArchiveOutcome,
     *,
     preferred_suffix: Optional[int] = None,
-) -> None:
-    """Move ``plan-details/<slug>/`` alongside the archived plan.
+) -> Optional[_StagedDetails]:
+    """Copy ``plan-details/<slug>/`` to a staging folder under the archive.
 
     Mirrors the plan-details archival in
     :func:`plan_tool.create.archive_existing_source`. Markdown files get
@@ -492,17 +522,11 @@ def _archive_plan_details(
     de-collided to (``None`` when it didn't collide); trying it first
     keeps the archived plan and its details paired by name.
 
-    Atomicity: per-file copies are staged into a sibling
-    ``<details_dst.name>.tmp`` directory and published with a single
-    ``os.replace``. A mid-loop ``OSError`` removes the staging
-    directory, leaves ``details_src`` intact, and records the failure
-    on ``outcome.skipped``; the archive directory contains either the
-    complete pre-state or the complete post-state, never a
-    half-archived mix.
+    A failed copy removes the staging folder and raises ``OSError``.
     """
     details_src = plan_path.parent / "plan-details" / slug
     if not details_src.is_dir():
-        return
+        return None
 
     details_base = archive_dir / "plan-details"
     bare_dst = details_base / slug
@@ -548,17 +572,36 @@ def _archive_plan_details(
             else:
                 staged_target.write_bytes(child.read_bytes())
             moves.append((child, final_target))
-        os.replace(staging, details_dst)
     except OSError as exc:
         shutil.rmtree(staging, ignore_errors=True)
-        outcome.skipped.append(
+        raise OSError(
             f"could not archive plan-details for slug {slug!r}: {exc}"
+        ) from exc
+    return _StagedDetails(details_src, staging, details_dst, moves)
+
+
+def _publish_plan_details(staged: _StagedDetails, outcome: ArchiveOutcome) -> None:
+    """Publish the staged bundle and remove its source, recording a failure.
+
+    The plan has moved by now, so a failure here is reported, not raised.
+    """
+    try:
+        os.replace(staged.staging, staged.destination)
+    except OSError as exc:
+        shutil.rmtree(staged.staging, ignore_errors=True)
+        outcome.skipped.append(
+            f"could not archive plan-details; they stay in {staged.source}: {exc}"
         )
         return
-
-    outcome.plan_details_moved.extend(moves)
-    outcome.plan_details_dirs = (details_src, details_dst)
-    shutil.rmtree(details_src)
+    outcome.plan_details_moved.extend(staged.moves)
+    outcome.plan_details_dirs = (staged.source, staged.destination)
+    try:
+        shutil.rmtree(staged.source)
+    except OSError as exc:
+        outcome.skipped.append(
+            f"could not remove {staged.source}; its copy is in "
+            f"{staged.destination}: {exc}"
+        )
 
 
 def sweep_plans(

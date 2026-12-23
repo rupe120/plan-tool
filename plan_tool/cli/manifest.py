@@ -930,6 +930,7 @@ def _print_sweep_report(
     else:
         prefix = "sweep: "
         archive_verb = "archived"
+        completed_n = sum(o.archived_to is not None for o in report.archived)
 
     parts = [f"{completed_n} {archive_verb}"]
     parts.append(f"{partial_n} partial")
@@ -954,7 +955,7 @@ def _print_sweep_report(
                 and _is_within(outcome.archived_to, ctx.repo_root)
                 else outcome.archived_to
             )
-            print(f"  - {outcome.slug} → {target}")
+            print(f"  - {outcome.slug} → {target or 'not archived'}")
             for skipped in outcome.skipped:
                 print(f"      ! {skipped}", file=sys.stderr)
 
