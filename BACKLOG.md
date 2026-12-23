@@ -3501,7 +3501,7 @@ working straight down the tiers.
 **#572 — Group plan file names by a functional prefix instead of the priority digit**
 
 - **Labels:** Route `plan`
-  · Readiness `decision-needed`
+  · Readiness `ready`
   · Tier `architect`
   · Principle `write-for-the-human`
 - **What:** `create` writes `<priority>-<slug>.md`. The priority digit is not
@@ -3514,9 +3514,17 @@ working straight down the tiers.
   `iteration-01` to `-05`, `roadmap-01` to `-04` and `jira-grade-01`. The same
   area also appears under several leading words (`audit-`, `bare-`,
   `completeness-`; `split-`, `merge-`, `scope-out-`, `structural-`).
-- **Candidate shape:** `<area>[-<arc>-<NN>]-<topic>.md`. The area is required
-  and comes from a short closed list; the arc and number are optional and used
-  only for a planned sequence.
+- **Decisions (owner, 2026-12-23):**
+  - **Name:** `<area>[-<arc>-<NN>]-<topic>.md`. The area is required where the
+    project has one. The second tier, arc and number, is optional and used only
+    for a planned sequence.
+  - **File name only.** The area is fixed when the plan is created and no
+    existing plan is renamed. Different work is a new plan with its own name.
+  - **Area list:** per project, in the plan-tool config folder
+    (`.plan-tool/`; `project.json` already holds project configuration).
+  - **Suggestion:** `create` proposes the name. When the project has no list,
+    or the work falls in an area the list does not cover, the proposal includes
+    a new area designation, which is saved to the list once accepted.
 - **Candidate areas for this repository**, following the areas in
   [`docs/history/README.md`](docs/history/README.md) where they fit. The counts
   are a rough keyword match over the archived names; 27 matched none.
@@ -3534,15 +3542,10 @@ working straight down the tiers.
   | `run` | executor, reconcile, refresh | 6 | `run-reconcile-later-step-context` |
   | `ops` | telemetry, Jira export, docs, release | 10 | `ops-telemetry-linkage-schema` |
 
-- **Questions to settle:**
-  - One tier or two, and whether the arc number belongs in the name or only in
-    the arc document.
-  - Whether the prefix lives in the file name, a frontmatter field that `list`
-    groups by, or both. A field can change without renaming anything.
-  - Where the area list lives. Consuming repositories have other areas, so it
-    needs to be per project, with no prefix when a project declares none.
-  - How `create` chooses the area: a flag, the seed, or a model proposal the
-    operator confirms.
+- **For the plan to settle:** what `create` does with a new area under `--yes`
+  or without a terminal. The starting proposal is to add none, name the plan
+  without a prefix and say so, as `--yes` already accepts no risk proposal from
+  the model.
 - **Effort:** medium.
 - **Risks / fallout:** the slug is the plan's identity. `plan-details/<slug>/`,
   the manifest, saved reports, run logs, commit subjects and name lookup use it,
@@ -3550,17 +3553,20 @@ working straight down the tiers.
   single-hyphen prefix cannot be told apart from the topic without the list.
 - **Dependencies:** none.
 - **Scope contract:**
-  - **Outcome:** new plans in a project that declares areas are named with one,
-    and no new plan gets a priority digit.
-  - **In scope:** the naming rule, its per-project configuration, `create`'s file
-    naming, `PLAN_FORMAT.md`, and name lookup for both old and new names.
-  - **Out of scope / Non-goals:** renaming archived plans; removing the
+  - **Outcome:** a new plan's file name starts with an area from the project's
+    saved list, `create` suggests a new area when none fits, and no new plan
+    gets a priority digit.
+  - **In scope:** the naming rule, the saved area list, `create`'s name and area
+    suggestion, `PLAN_FORMAT.md`, and name lookup for both old and new names.
+  - **Out of scope / Non-goals:** renaming existing plans, archived or live; removing the
     `priority` frontmatter field; grouping seeds or detail files differently
     from their plan.
-  - **Allowed behavior changes:** the file name `create` writes.
+  - **Allowed behavior changes:** the file name `create` writes, the area proposal it asks
+    about, and the saved area list.
   - **Allowed reorganization:** none.
-  - **Verification:** `create` writes a prefixed name; an existing `2-` plan
-    still resolves, lists, runs and archives.
+  - **Verification:** `create` writes a prefixed name from a saved list; with no
+    list or no fitting area it proposes one and saves it only when accepted; an
+    existing `2-` plan still resolves, lists, runs and archives.
   - **Stop / defer:** stop if the change needs existing plans renamed.
 - **Origin:** owner request, 2026-12-23.
 
