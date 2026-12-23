@@ -2384,3 +2384,57 @@ class TestPlanFenceGuardAgreesWithStrictReparse:
         """Callers decide what an unreadable plan means; the helper does not swallow it."""
         with pytest.raises(OSError):
             reject_unmatched_plan_fence(tmp_path / "missing.md", error=ValueError, action="x")
+
+
+_ATOMIC_PLAN = "---\ntitle: Atomic\nstatus: planning\npriority: medium\nsteps:\n  - id: 1\n    title: One\n---\nBody.\n"
+
+
+def _atomic_plan(tmp_path):
+    path = tmp_path / "plan.md"
+    path.write_text(_ATOMIC_PLAN, encoding="utf-8")
+    return path
+
+
+def test_an_interrupted_plan_write_leaves_the_old_plan_whole(tmp_path, monkeypatch):
+    path = _atomic_plan(tmp_path)
+    plan = parse_plan(path)
+    plan.title = "Changed"
+    before = path.read_bytes()
+
+    def interrupt(_fd):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("os.fsync", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        write_plan(path, plan)
+
+    assert path.read_bytes() == before
+    assert [p.name for p in tmp_path.iterdir()] == ["plan.md"]
+
+
+def test_a_plan_write_keeps_the_symlink_and_the_mode(tmp_path):
+    target = _atomic_plan(tmp_path)
+    target.chmod(0o640)
+    link = tmp_path / "link.md"
+    link.symlink_to(target.name)
+    plan = parse_plan(link)
+    plan.title = "Changed"
+
+    write_plan(link, plan)
+
+    assert link.is_symlink()
+    assert target.stat().st_mode & 0o777 == 0o640
+    assert parse_plan(target).title == "Changed"
+
+
+def test_a_read_only_plan_is_refused_not_replaced(tmp_path, monkeypatch):
+    path = _atomic_plan(tmp_path)
+    plan = parse_plan(path)
+    before = path.read_bytes()
+    # Stubbed, so the refusal is also tested where the suite runs as root.
+    monkeypatch.setattr("os.access", lambda *_a, **_k: False)
+
+    with pytest.raises(PermissionError):
+        write_plan(path, plan)
+
+    assert path.read_bytes() == before

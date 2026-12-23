@@ -3,6 +3,7 @@ emitter and the deterministic plan-narrow (drop-renumber + apply/rollback)."""
 
 from __future__ import annotations
 
+import os
 import argparse
 import dataclasses
 import inspect
@@ -3401,16 +3402,16 @@ def test_atomic_publication_failure_leaves_or_restores_exact_plan(
     real_atomic = scope_out.durable_write_bytes
     calls = []
 
-    def fail_publication(target, payload):
+    def fail_publication(target, payload, **options):
         calls.append(payload)
         if len(calls) == 1:
             if phase == "after":
-                real_atomic(target, payload)
+                real_atomic(target, payload, **options)
             else:
                 # A partial staging write never touches the canonical plan.
                 target.with_suffix(".partial").write_bytes(payload[:9])
             raise OSError("publication interrupted")
-        real_atomic(target, payload)
+        real_atomic(target, payload, **options)
 
     monkeypatch.setattr(scope_out, "durable_write_bytes", fail_publication)
     with pytest.raises(OSError, match="publication interrupted"):
@@ -3429,11 +3430,11 @@ def test_plan_restoration_failure_is_reported_with_original_cause(
     real_write = scope_out.write_plan
     published = None
 
-    def fail_restore(target, payload):
+    def fail_restore(target, payload, **options):
         nonlocal published
         if published is not None:
             raise OSError("restore unavailable")
-        real_atomic(target, payload)
+        real_atomic(target, payload, **options)
         published = payload
 
     def publish_then_fail(*args, **kwargs):
@@ -3478,17 +3479,17 @@ def test_publisher_rechecks_changes_after_serialization_without_overwriting(
 def test_failure_before_plan_publication_never_rewrites_plan(tmp_path, monkeypatch, rollback_case):
     path, _, preview, _ = rollback_case
     writes = []
-    real_write_bytes = Path.write_bytes
+    real_replace = os.replace
 
-    def observe(target, payload):
-        if target == path:
-            writes.append(payload)
-        return real_write_bytes(target, payload)
+    def observe(source, target):
+        if Path(target) == path.resolve():
+            writes.append(target)
+        return real_replace(source, target)
 
     def fail_archive(_path, _journal):
         raise OSError("archive failed")
 
-    monkeypatch.setattr(Path, "write_bytes", observe)
+    monkeypatch.setattr(os, "replace", observe)
     monkeypatch.setattr(scope_out, "_archive_file_strict", fail_archive)
     with pytest.raises(OSError, match="archive failed"):
         apply_narrow(path, preview, repo_root=tmp_path)

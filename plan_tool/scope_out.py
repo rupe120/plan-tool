@@ -1103,8 +1103,7 @@ def apply_narrow(
     plan_destination: Path | None = None
 
     def write(target: Path, payload: bytes, mode: int) -> None:
-        durable_write_bytes(target, payload)
-        target.chmod(mode)
+        durable_write_bytes(target, payload, mode=mode)
 
     def publish(target: Path, payload: bytes) -> None:
         nonlocal plan_destination

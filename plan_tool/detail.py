@@ -163,6 +163,7 @@ from plan_tool.parser import (
     parse_plan,
     reject_unmatched_plan_fence,
     split_plan_document,
+    publish_plan_bytes,
     write_plan,
 )
 from plan_tool.foundational_logic import (
@@ -6025,6 +6026,27 @@ def _collision_archive_error(path: Path) -> "DetailError":
     )
 
 
+def _is_published(plan_path: Path, payloads: "list[bytes]") -> bool:
+    """True when the plan on disk is the one this command tried to write.
+
+    A failure or interrupt after that point must keep the moved detail files:
+    the saved plan already names them.
+    """
+    try:
+        return bool(payloads) and plan_path.read_bytes() == payloads[0]
+    except OSError:
+        return False
+
+
+def _warn_saved_but_stopped(plan_path: Path, verb: str) -> None:
+    """Say only what is true for every shape of interrupted split or merge."""
+    warn(
+        f"{plan_path.name} was saved before the command stopped, so the {verb} is "
+        "applied. Run `detail` for the changed steps; replaced detail files are in "
+        "archive/ or still in the detail folder. Check the plan before moving any."
+    )
+
+
 def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
     """Undo an applied split migration (downstream renames, target archive) LIFO.
 
@@ -6115,11 +6137,13 @@ def _migrate_and_write_split(
     repo_root: Path,
     target_id: int,
     shift: int,
+    on_published: Optional[Callable[[], None]] = None,
 ) -> None:
     """Migrate details, then persist the split plan — all-or-nothing.
 
     Downstream bodies move to their new ids and the split step's own body is
-    archived; both are undone if the plan write (or the archive) fails.
+    archived; both are undone if the archive or the plan write fails before the
+    new plan is on disk.
 
     The renames must land *first* (the write persists the repointed ``detail:``
     values the migration produces), so a failed write has to undo them or every
@@ -6141,6 +6165,12 @@ def _migrate_and_write_split(
     # place, a replacement keeping its title would adopt it as its own.
     target = next((step for step in plan.steps if step.id == target_id), None)
     moved: list[Path] = []
+    written: list[bytes] = []
+
+    def publish(target_path: Path, payload: bytes) -> None:
+        written.append(payload)
+        publish_plan_bytes(target_path, payload)
+
     try:
         _migrate_downstream_details_after_split(
             new_steps, repo_root=repo_root, target_id=target_id, shift=shift,
@@ -6159,9 +6189,17 @@ def _migrate_and_write_split(
                     f"unchanged — check that {stale.parent / 'archive'} is a writable folder"
                 )
             moved.append(archived)
-        write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
+        write_plan(
+            plan_path, plan.model_copy(update={"steps": new_steps}), publish=publish
+        )
     except BaseException:  # Ctrl-C between the renames and the write must roll back too
-        _rollback_detail_migration(journal)
+        if _is_published(plan_path, written):
+            _warn_saved_but_stopped(plan_path, "split")
+            _discard_detail_checkpoints(plan_path, repo_root, [target_id])
+            if on_published is not None:
+                on_published()
+        else:
+            _rollback_detail_migration(journal)
         raise
     _discard_detail_checkpoints(plan_path, repo_root, [target_id])
     for archived in moved:  # only once the split is published
@@ -6416,6 +6454,7 @@ def split_step(
         repo_root=repo_root,
         target_id=target_id,
         shift=shift,
+        on_published=lambda: report_renumber(renumber),
     )
 
     # Best-effort step-provenance telemetry (#238 plan-mass "audit-induced
@@ -7021,6 +7060,12 @@ def merge_steps(
     survivor = next(step for step in new_steps if step.id == merged_new_id)
     retired: list[tuple[Path, Path]] = []
     migrations: "list[_DetailMigration]" = []
+    written: list[bytes] = []
+
+    def publish(target_path: Path, payload: bytes) -> None:
+        written.append(payload)
+        publish_plan_bytes(target_path, payload)
+
     try:
         for body in _split_target_bodies(plan_path, plan, new_steps, survivor, repo_root):
             archived = _archive_orphan_file(
@@ -7035,21 +7080,30 @@ def merge_steps(
                 )
 
         # 3. Rename downstream detail files down to their new ids, then persist.
-        # The archive above and the renames share one rollback; an interrupt
-        # inside ``write_plan`` itself, after its atomic replace, is not undone.
+        # The archive above and the renames share one rollback, skipped once
+        # the new plan is on disk.
         _migrate_downstream_details_after_merge(
             new_steps, repo_root=repo_root, merged_new_id=merged_new_id,
             journal=migrations,
         )
-        write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
+        write_plan(
+            plan_path, plan.model_copy(update={"steps": new_steps}), publish=publish
+        )
     except BaseException:  # Ctrl-C between the renames and the write must roll back too
-        _rollback_detail_migration(migrations)
-        for body, archived in retired:
-            try:
-                if not body.exists():
-                    archived.rename(body)
-            except OSError as exc:  # keep the original failure; say where the body is
-                warn(f"could not restore {body} ({exc}); it is at {archived}")
+        if _is_published(plan_path, written):
+            _warn_saved_but_stopped(plan_path, "merge")
+            _discard_detail_checkpoints(
+                plan_path, repo_root, [step.id for step in member_steps]
+            )
+            report_renumber(renumber)
+        else:
+            _rollback_detail_migration(migrations)
+            for body, archived in retired:
+                try:
+                    if not body.exists():
+                        archived.rename(body)
+                except OSError as exc:  # keep the original failure; say where the body is
+                    warn(f"could not restore {body} ({exc}); it is at {archived}")
         raise
     _discard_detail_checkpoints(plan_path, repo_root, [step.id for step in member_steps])
     for _body, archived in retired:

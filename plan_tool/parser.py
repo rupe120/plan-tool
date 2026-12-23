@@ -14,7 +14,9 @@ format you want and let round-trips overwrite it predictably.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import stat
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -30,6 +32,7 @@ from plan_tool.schema import (
     Step,
     SUPPORTED_PLAN_FORMAT_VERSIONS,
 )
+from plan_tool.fileio import durable_write_bytes
 from plan_tool.scope_fence import _excise_fenced_code, _fenced_code_spans, _strip_frontmatter
 
 
@@ -537,6 +540,19 @@ def parse_plan(path: str | Path) -> Plan:
     return plan
 
 
+def publish_plan_bytes(path: Path, data: bytes) -> None:
+    """Replace a plan file so an interrupt leaves the old or the new one whole.
+
+    A symlink stays a link, the mode is unchanged and a read-only plan is
+    refused. The plan's folder must be writable. The new file belongs to the writer, and ACLs, extended attributes
+    and hard links are not carried over.
+    """
+    target = path.resolve(strict=True)
+    if not os.access(target, os.W_OK):
+        raise PermissionError(f"plan file is read-only: {target}")
+    durable_write_bytes(target, data, mode=stat.S_IMODE(target.stat().st_mode))
+
+
 def write_plan(
     path: str | Path, plan: Plan, *, expect_unchanged: bool = True,
     publish: Callable[[Path, bytes], None] | None = None,
@@ -597,10 +613,7 @@ def write_plan(
         allow_unicode=True,
     )
     new_text = f"{_FENCE}\n{new_fm}{_FENCE}\n{split.body}"
-    if publish is None:
-        p.write_bytes(new_text.encode("utf-8"))
-    else:
-        publish(p, new_text.encode("utf-8"))
+    (publish or publish_plan_bytes)(p, new_text.encode("utf-8"))
     # Refresh provenance to what we just wrote so a subsequent in-process
     # write from the same parse doesn't false-trip on our own change.
     # Hash via _split_frontmatter (not raw new_fm) so it matches exactly
