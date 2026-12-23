@@ -105,8 +105,8 @@ same brief content. See
 | `plan-tool create <slug> --from-existing <path>` | Start from notes / an old doc |
 | `plan-tool detail <name>` | Author per-step detail files |
 | `plan-tool detail <name> --all --commit` | Author every step's detail file in one pass, committing each |
-| `plan-tool split <name> --step N --into "…" --into "…"` | Break step N into named sub-steps, author them, then re-audit (resolves a completeness BLOCKED "needs a new step") |
-| `plan-tool merge <name> --steps ID --steps ID` | Fold a contiguous, dependency-connected set of steps into one (the structural inverse of `split`); re-author the combined detail file, renumber survivors to `1..N`, then re-audit |
+| `plan-tool split <name> --step N --into "…" --into "…"` | Break step N into named sub-steps, offer each an `intent`, author them, then re-audit (resolves a completeness BLOCKED "needs a new step") |
+| `plan-tool merge <name> --steps ID --steps ID` | Fold a contiguous, dependency-connected set of steps into one (the structural inverse of `split`); offer an `intent` unless the members share one, re-author the combined detail file, renumber survivors to `1..N`, then re-audit |
 
 **Annotate (forward seed)**
 

@@ -2790,6 +2790,8 @@ def cmd_split(args: argparse.Namespace) -> int:
                 path,
                 target_id=args.step,
                 new_titles=titles,
+                intent_invoker=shell_claude_invoker,
+                yes=args.yes,
                 repo_root=ctx.repo_root,
                 author_details=author_details,
                 dry_run=dry_run,
@@ -3009,6 +3011,8 @@ def cmd_merge(args: argparse.Namespace) -> int:
             result = merge_steps(
                 path,
                 merge_ids=ids,
+                intent_invoker=shell_claude_invoker,
+                yes=args.yes,
                 title=title,
                 repo_root=ctx.repo_root,
                 author_details=author_details,

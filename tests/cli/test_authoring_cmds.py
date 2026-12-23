@@ -7268,6 +7268,7 @@ def structural_body_stub(monkeypatch):
 
         def author(path, *, structural=structural, **kwargs):
             calls.append(kwargs.get("batch_stop"))
+            kwargs["intent_invoker"] = lambda prompt: "[]"
             return structural(path, invoker=lambda prompt: _GOOD_BODY, **kwargs)
 
         monkeypatch.setattr(authoring, name, author)
