@@ -18919,3 +18919,60 @@ def test_ref_report_survives_a_failed_re_authoring(
             )
 
     assert "mentions step 4" in capsys.readouterr().err
+
+
+def _numbered_downstream(tmp_path: Path, command: str, *, named_for_new_id: bool):
+    """A plan whose downstream body is headed with its current number."""
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    (folder / "02-build-core.md").unlink()
+    old_id, new_id = (3, 4) if command == "split" else (4, 3)
+    body = folder / f"{new_id if named_for_new_id else old_id:02d}-downstream.md"
+    body.write_text(f"# Step {old_id} — Downstream\n", encoding="utf-8")
+    update_step_detail_field(plan_path, old_id, f"plan-details/merge/{body.name}")
+    return plan_path, folder, body, old_id, new_id
+
+
+def _restructure(plan_path: Path, tmp_path: Path, command: str) -> None:
+    from plan_tool.detail import split_step
+
+    if command == "split":
+        split_step(
+            plan_path, target_id=2, new_titles=["Core", "Integration"],
+            repo_root=tmp_path, author_details=False,
+        )
+    else:
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_a_body_already_named_for_its_new_number_still_gets_its_heading(
+    tmp_path: Path, command: str,
+) -> None:
+    plan_path, _folder, body, _old, new_id = _numbered_downstream(
+        tmp_path, command, named_for_new_id=True,
+    )
+
+    _restructure(plan_path, tmp_path, command)
+
+    assert body.read_text(encoding="utf-8") == f"# Step {new_id} — Downstream\n"
+
+
+@pytest.mark.parametrize("named_for_new_id", [False, True])
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_a_failed_plan_write_restores_the_heading_number(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, named_for_new_id: bool,
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path, _folder, body, old_id, _new = _numbered_downstream(
+        tmp_path, command, named_for_new_id=named_for_new_id,
+    )
+
+    def fail(*_a, **_k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(detail_module, "write_plan", fail)
+    with pytest.raises(KeyboardInterrupt):
+        _restructure(plan_path, tmp_path, command)
+
+    assert body.read_text(encoding="utf-8") == f"# Step {old_id} — Downstream\n"

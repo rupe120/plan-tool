@@ -61,6 +61,7 @@ from plan_tool.parser import (
 from plan_tool.renumber_refs import (
     RefSweepHit,
     moved_or_carved,
+    read_detail_h1,
     rewrite_detail_h1,
     scan_step_refs,
 )
@@ -1149,8 +1150,18 @@ def apply_narrow(
                 old_id = int(src_id_match.group(1))
                 new_id = int(dst_id_match.group(1))
                 if old_id != new_id:
-                    # Rollback restores paths only; a structural re-run reconciles the heading.
-                    rewrite_detail_h1(dst, new_id=new_id)
+                    _renumber_heading(dst, new_id, journal)
+
+        # A file whose name already carries the step's new number is not renamed.
+        renamed = {dst for _src, dst in preview.detail_renames}
+        moved_to = {new for old, new in preview.renumber if old != new}
+        for step in preview.narrowed_plan.steps:
+            if step.id not in moved_to or not step.detail:
+                continue
+            path = Path(repo_root) / step.detail
+            prefix = _DETAIL_ID_PREFIX_RE.match(path.name)
+            if path not in renamed and prefix and int(prefix.group(1)) == step.id:
+                _renumber_heading(path, step.id, journal)
 
         for path in archive_after:
             archived.append(_archive_file_strict(path, journal))
@@ -1218,6 +1229,14 @@ def _journaled_rename(source: Path, destination: Path, journal: list[tuple]) -> 
         raise
 
 
+def _renumber_heading(path: Path, new_id: int, journal: list[tuple]) -> None:
+    """Rewrite a heading number, journaling the old one first."""
+    was = read_detail_h1(path)
+    if was not in (None, new_id):
+        journal.append(("heading", path, was))
+        rewrite_detail_h1(path, new_id=new_id)
+
+
 def _rollback(journal: list[tuple]) -> list[str]:
     """Replay the apply journal LIFO, restoring the pre-narrow file layout.
 
@@ -1227,6 +1246,9 @@ def _rollback(journal: list[tuple]) -> list[str]:
     errors: list[str] = []
     for entry in reversed(journal):
         tag, a, b = entry
+        if tag == "heading":
+            rewrite_detail_h1(a, new_id=b)  # warns on failure
+            continue
         try:
             source, destination = (b, a) if tag == "rename" else (a, b)
             if not source.exists() and destination.exists():

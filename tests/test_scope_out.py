@@ -3867,3 +3867,37 @@ def test_scope_out_preview_scans_details_behind_a_directory_symlink(tmp_path):
     assert [(h.path.name, h.line_no) for h in result.body_sweep_hits] == [
         ("03-third.md", 3)
     ]
+
+
+@pytest.mark.parametrize("fail", [False, True])
+@pytest.mark.parametrize("name", ["03-third.md", "02-third.md"])
+def test_scope_out_heading_follows_the_step_and_returns_on_failure(
+    tmp_path, monkeypatch, name, fail,
+):
+    """``02-third.md`` already carries the new number, so nothing is renamed."""
+    path = _write_plan_file(tmp_path, _mk_plan([
+        _mk_step(1, "First", detail=_detail("01-first.md")),
+        _mk_step(2, "Second"),
+        _mk_step(3, "Third", detail=_detail(name)),
+    ], status=PlanStatus.PLANNING))
+    plan = parse_plan(path)
+    _touch_detail(tmp_path, _detail("01-first.md"))
+    _touch_detail(tmp_path, _detail(name), text="# Step 3 — Third\n")
+    preview = compute_narrow(
+        plan, carved_id=2, plan_path=path, repo_root=tmp_path,
+        source_frontmatter_hash=compute_frontmatter_hash(path),
+    )
+    body = tmp_path / _detail(name)
+
+    if fail:
+        def interrupt(*_a, **_k):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(scope_out, "write_plan", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            apply_narrow(path, preview, repo_root=tmp_path)
+        assert body.read_text(encoding="utf-8") == "# Step 3 — Third\n"
+    else:
+        apply_narrow(path, preview, repo_root=tmp_path)
+        moved = tmp_path / _detail("02-third.md")
+        assert moved.read_text(encoding="utf-8") == "# Step 2 — Third\n"

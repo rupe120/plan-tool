@@ -46,6 +46,16 @@ Durable re-open conditions for retired items are recorded in
 
 ## BUG
 
+### `detail --force` overwrites a body without a word when it cannot be archived
+
+- **Files:** `plan_tool/detail.py` (the main write path around
+  `_archive_existing_detail`).
+- **Symptom:** read in code, not reproduced. With `archive/` unwritable the
+  helper returns `None` and the write goes ahead, so a hand-edited body is lost.
+  The helper's docstring calls this best-effort on purpose.
+- **Fix:** decide between refusing and warning.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+
 ### `completeness-audit` reports a file as missing when a detail file cites it by bare name, or cites it to say it does not exist
 
 - **Files:** `plan_tool/data_contract.py:_code_anchor_resolves`,
@@ -1312,28 +1322,6 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** Report once per command from one composed old-to-new map. A report per
   split is wrong when a command splits twice: the second reads prose that still
   carries the first split's old numbers.
-- **Approach:** direct.
-
-### A moved step whose detail file keeps its name keeps a stale heading
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
-- **Files:** `plan_tool/renumber_refs.py` (`_scan_text`), `plan_tool/detail.py`
-  (`_migrate_downstream_details_after_split`).
-- **Symptom:** When a hand-edited file-name prefix already equals the step's new
-  id, nothing is renamed, so the heading keeps the old number, and the scan skips
-  it because the file name is numbered.
-- **Fix:** Rewrite the heading whenever the step id changes.
-- **Approach:** direct.
-
-### A rollback keeps rewritten detail headings
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
-- **Files:** `plan_tool/detail.py` (`_rollback_detail_migration`),
-  `plan_tool/scope_out.py` (`apply_narrow`'s rollback).
-- **Symptom:** when `write_plan` fails or is interrupted after a `split`, `merge`
-  or `scope-out` has rewritten detail headings, the rollback restores the file
-  paths and leaves the new step number on line 1 until the command is re-run.
-- **Fix:** restore the original heading line on rollback.
 - **Approach:** direct.
 
 ### A run-log event over 4096 bytes raises and can abort `create`

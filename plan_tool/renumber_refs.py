@@ -66,6 +66,15 @@ def moved_or_carved(
     return {old for old, new in renumber if old != new} | set(carved_ids)
 
 
+def read_detail_h1(path: Path) -> int | None:
+    """The number in a file's ``# Step N`` first line, for a rollback to restore."""
+    try:
+        match = _DETAIL_H1_BYTES_RE.match(path.read_bytes())
+    except OSError:
+        return None
+    return int(match.group(1)) if match else None
+
+
 def rewrite_detail_h1(path: Path, *, new_id: int) -> bool:
     """Set the number of a renamed file's ``# Step N`` heading to ``new_id``.
 
