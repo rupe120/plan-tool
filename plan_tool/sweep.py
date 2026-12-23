@@ -52,6 +52,7 @@ from datetime import date
 from pathlib import Path
 from typing import Optional, Sequence
 
+from plan_tool.fileio import read_text_to_archive
 from plan_tool.create import ARCHIVE_DIRNAME, CreateError
 from plan_tool.locator import PlanEntry
 from plan_tool.parser import (
@@ -337,7 +338,7 @@ def archive_completed_plan(
         )
 
     try:
-        body = plan_path.read_text(encoding="utf-8")
+        body = read_text_to_archive(plan_path)
         archived_path.write_text(
             _archive_notice(today) + body, encoding="utf-8"
         )
@@ -432,7 +433,7 @@ def withdraw_plan(
 
     notice = _withdrawal_notice(reason, today)
     try:
-        body = plan_path.read_text(encoding="utf-8")
+        body = read_text_to_archive(plan_path)
         archived_path.write_text(notice + body, encoding="utf-8")
         plan_path.unlink()
         outcome.archived_to = archived_path
@@ -540,7 +541,7 @@ def _archive_plan_details(
                 continue
             staged_target.parent.mkdir(parents=True, exist_ok=True)
             if child.suffix.lower() == ".md":
-                body = child.read_text(encoding="utf-8")
+                body = read_text_to_archive(child)
                 staged_target.write_text(
                     notice + body, encoding="utf-8"
                 )

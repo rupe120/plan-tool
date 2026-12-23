@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from plan_tool.cli import main
+from plan_tool.create import archive_existing_source
 from plan_tool.locator import collect_plan_entries
 from plan_tool.parser import parse_plan
 from plan_tool.detail_artifacts import locate_detail_format_carrier
@@ -1630,3 +1631,41 @@ class TestArchiveOutcomeTouchedPaths:
         assert outcome.touched_paths() == [
             tmp_path / "1-x.md", tmp_path / "archive" / "1-x.md", src, dst,
         ]
+
+
+# ---------- a file that is not UTF-8 ----------
+
+
+@pytest.mark.parametrize("bad", ["plan", "detail"])
+@pytest.mark.parametrize("mover", ["sweep", "withdraw", "replace"])
+def test_a_file_that_is_not_utf8_is_skipped_by_name_and_left_in_place(
+    tmp_path: Path, mover: str, bad: str
+) -> None:
+    repo, plans_dir, manifest = _seed_repo(
+        tmp_path,
+        plans={"1-foo.md": _plan_text(status="completed", step_statuses=["done"])},
+    )
+    plan = plans_dir / "1-foo.md"
+    detail = plans_dir / "plan-details" / "foo" / "step-1.md"
+    detail.parent.mkdir(parents=True)
+    detail.write_text("# Step 1\n", encoding="utf-8")
+    classification = classify_plan(collect_plan_entries([plan])[0])
+    broken = plan if bad == "plan" else detail
+    broken.write_bytes(b"caf\xe9\n")
+
+    if mover == "sweep":
+        skipped = archive_completed_plan(
+            classification, manifest_path=manifest, repo_root=repo
+        ).skipped
+    elif mover == "withdraw":
+        skipped = withdraw_plan(
+            plan, slug="foo", reason="r", manifest_path=manifest, repo_root=repo
+        ).skipped
+    else:
+        skipped = archive_existing_source(plan, plans_dir / "2-new.md").skipped
+
+    assert any(f"{broken} is not UTF-8" in reason for reason in skipped)
+    assert broken.read_bytes() == b"caf\xe9\n"
+    if mover == "replace":
+        assert plan.exists()
+    assert not list((plans_dir / "archive").rglob("*.tmp"))

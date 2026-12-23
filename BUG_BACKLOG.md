@@ -695,25 +695,27 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
   Evidence gate: either one met in use.
 
-### `sweep` or `withdraw` can fail after the plan has moved
+### `sweep` or `withdraw` moves the plan before its detail files are safe
 
 - **Files:** `plan_tool/sweep.py:_archive_plan_details`.
-- **Symptom:** read in code, not reproduced. A failed removal of the source
-  detail folder is not caught, so the plan is archived but its manifest entry
-  stays.
-- **Fix:** record the failure as skipped and continue to deregistration.
-- **Route:** direct · **Readiness:** evidence-gated · **Tier:** junior.
+- **Symptom:** the plan is archived first. If a detail file cannot be read, the
+  plan is still deregistered, its whole `plan-details/<slug>/` folder stays
+  behind and a rerun cannot finish the move (reproduced 2026-12-23 with a file that is not
+  UTF-8). If removing the source folder fails, the error is not caught and the
+  manifest entry stays (read in code).
+- **Fix:** stage the detail bundle before moving the plan, as
+  `create.py:archive_existing_source` does.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
-### A file that is not UTF-8 crashes archiving
+### A plan file that is not UTF-8 crashes commands while they load it
 
-- **Files:** `plan_tool/create.py:archive_existing_source`,
-  `_copy_details_bundle_for_archive`; `plan_tool/sweep.py:archive_completed_plan`,
-  `withdraw_plan`, `_archive_plan_details`.
-- **Symptom:** read in code, not reproduced. `UnicodeDecodeError` escapes the
-  `OSError` handlers, giving a traceback instead of a reason, and can leave the
-  staging folder in `archive/`.
-- **Fix:** treat a decode failure as a skipped archive at both reads.
-- **Route:** direct · **Readiness:** ready · **Tier:** junior.
+- **Files:** `plan_tool/parser.py:parse_plan`.
+- **Symptom:** `UnicodeDecodeError` escapes, so `sweep` and `withdraw` exit with a
+  traceback before archiving (reproduced 2026-12-23). An unregistered `.md`
+  beside the plans would crash `sweep` after it has archived (read in code).
+- **Fix:** report it as a parse error that names the file. Check the callers'
+  handlers first; `parse_plan` has many.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
 ### Create replacement and source archives cross the publication lock boundary
 
