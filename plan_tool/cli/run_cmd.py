@@ -1858,6 +1858,8 @@ def _cmd_run_sweep(
                     f"sweep complete: {steps_run} step(s) advanced. "
                     f"Plan complete."
                 )
+                if archive_outcome is not None and archive_outcome.archived_to is None:
+                    print("not archived; fix the file named above, then run `plan-tool sweep`")
                 rc = 0
                 return rc
 

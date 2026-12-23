@@ -703,7 +703,7 @@ Durable re-open conditions for retired items are recorded in
   unreadable subfolder, so the copy is published without it and only the
   source removal fails. Nothing is deleted that was not copied.
 - **Fix:** walk with an error callback that raises.
-- **Route:** direct · **Readiness:** evidence-gated · **Tier:** junior.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: an unreadable detail folder met in use.
 
 ### A failed `sweep` or `withdraw` plan move can leave a copy in `archive/`
@@ -713,7 +713,8 @@ Durable re-open conditions for retired items are recorded in
   removing the source fails, the partial or full copy stays and a rerun
   archives beside it.
 - **Fix:** remove the copy while the source still exists.
-- **Route:** direct · **Readiness:** evidence-gated · **Tier:** junior.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: a stray archived copy met in use.
 
 ### A plan file that is not UTF-8 crashes commands while they load it
 
