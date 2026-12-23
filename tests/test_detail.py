@@ -18459,6 +18459,37 @@ def test_a_ctrl_c_as_an_archive_move_returns_is_still_undone(
     assert {p.name: p.read_bytes() for p in folder.glob("*.md")} == bodies
 
 
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_a_rename_never_overwrites_a_body_it_could_not_archive(
+    tmp_path: Path, command: str,
+) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    (folder / "02-build-core.md").unlink()  # its own refusal would fire first
+    old_id, new_id = (3, 4) if command == "split" else (4, 3)
+    moving = folder / f"{old_id:02d}-downstream.md"
+    in_the_way = folder / f"{new_id:02d}-downstream.md"
+    moving.write_text("moving\n", encoding="utf-8")
+    in_the_way.write_text("in the way\n", encoding="utf-8")
+    update_step_detail_field(plan_path, old_id, f"plan-details/merge/{moving.name}")
+    (folder / "archive").write_text("a file where the archive folder goes\n")
+    before = plan_path.read_bytes()
+
+    with pytest.raises(DetailError, match="could not archive"):
+        if command == "split":
+            split_step(
+                plan_path, target_id=2, new_titles=["Core", "Integration"],
+                repo_root=tmp_path, author_details=False,
+            )
+        else:
+            merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert plan_path.read_bytes() == before
+    assert moving.read_text(encoding="utf-8") == "moving\n"
+    assert in_the_way.read_text(encoding="utf-8") == "in the way\n"
+
+
 def test_a_ctrl_c_before_the_plan_write_rolls_a_split_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

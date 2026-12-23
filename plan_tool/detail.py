@@ -5991,10 +5991,9 @@ def _migrate_downstream_details_after_split(
             new_path.parent.mkdir(parents=True, exist_ok=True)
             # ``rename`` silently overwrites its destination, so a stray file
             # already sitting at the target prefix (e.g. an orphan from a
-            # prior run) would be clobbered. Archive it first — best-effort,
-            # mirroring the overwrite-time archival in the main write path.
-            if new_path.exists():
-                _archive_existing_detail(new_path)
+            # prior run) would be clobbered. Archive it first.
+            if new_path.exists() and _archive_existing_detail(new_path) is None:
+                raise _collision_archive_error(new_path)
             old_path.rename(new_path)
             old_id_match = _DETAIL_ID_PREFIX_RE.match(Path(previous_detail).name)
             if old_id_match is not None:
@@ -6004,6 +6003,15 @@ def _migrate_downstream_details_after_split(
                     rewrite_detail_h1(new_path, new_id=step.id)
         step.detail = new_pointer
     return journal
+
+
+def _collision_archive_error(path: Path) -> "DetailError":
+    """The refusal for a body a rename would overwrite but cannot archive."""
+    return DetailError(
+        f"could not archive {path}, which a renumbered detail file would "
+        f"overwrite; the plan is unchanged — check that {path.parent / 'archive'} "
+        "is a writable folder"
+    )
 
 
 def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
@@ -6607,12 +6615,13 @@ def _migrate_downstream_details_after_merge(
                 # in the unchanged plan if the write fails, so it must come back.
                 # Journaled before the rename's own entry: rollback is LIFO, so
                 # the moved file leaves the slot before the body returns to it.
-                _archive_existing_detail(
+                if _archive_existing_detail(
                     new_path,
                     before_move=lambda dest: journal.append(
                         _DetailMigration(step, previous_detail, new_path, dest)
                     ),
-                )
+                ) is None:
+                    raise _collision_archive_error(new_path)
         # Journaled before the move, so an interrupt between the two still rolls
         # back (a rollback entry whose move never ran restores nothing).
         if new_pointer != previous_detail:
