@@ -56,6 +56,7 @@ from plan_tool.fileio import read_text_to_archive
 from plan_tool.create import ARCHIVE_DIRNAME, CreateError
 from plan_tool.locator import PlanEntry
 from plan_tool.parser import (
+    PlanNotUtf8Error,
     ParseError,
     ValidationError,
     format_validation_errors,
@@ -713,6 +714,11 @@ def discover_orphan_plans(
                 continue
             try:
                 plan = parse_plan(resolved)
+            except PlanNotUtf8Error as exc:
+                # Frontmatter marks it as a plan; other such files are notes.
+                if resolved.read_bytes().startswith(b"---"):
+                    out.append(OrphanPlan(path=resolved, plan=None, error=str(exc)))
+                continue
             except ParseError:
                 # No frontmatter fence — notes/readme, not a plan.
                 continue

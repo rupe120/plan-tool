@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Callable, Mapping, Optional, Sequence
 
 from plan_tool.parser import (
+    decode_plan_bytes,
     ParseError,
     ValidationError,
     format_validation_errors,
@@ -724,10 +725,22 @@ def _collect_duplicate_plan_paths(
     return out
 
 
-def resolve_plan_for_context(ctx: PlanToolContext, name: str) -> Path:
-    if ctx.plans_dir is not None:
-        return resolve_plan(ctx.plans_dir, name)
-    return resolve_registered_plan(ctx.entries, name)
+def resolve_plan_for_context(
+    ctx: PlanToolContext, name: str, *, require_utf8: bool = True
+) -> Path:
+    """The plan file ``name`` refers to, refused if it does not decode.
+
+    Many commands read the plan's text before parsing it, so the check belongs
+    here. ``require_utf8=False`` is for ``validate``, which reports it instead.
+    """
+    path = (
+        resolve_plan(ctx.plans_dir, name)
+        if ctx.plans_dir is not None
+        else resolve_registered_plan(ctx.entries, name)
+    )
+    if require_utf8 and path.is_file():
+        decode_plan_bytes(path.read_bytes(), path)
+    return path
 
 
 def slug_from_filename(

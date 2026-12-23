@@ -192,7 +192,6 @@ from plan_tool.roadmap_seed_state import (
     locate_tracked_seed,
 )
 from plan_tool.parser import (
-    plan_must_be_utf8,
     ParseError,
     UnsupportedPlanFormatVersionError,
     parse_plan,
@@ -1905,8 +1904,7 @@ def cmd_detail(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        with plan_must_be_utf8(path):
-            plan_text = path.read_text(encoding="utf-8")
+        plan_text = path.read_text(encoding="utf-8")
     except OSError as exc:
         error(f"{path}: could not read plan file: {exc}")
         return 2

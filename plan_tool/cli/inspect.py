@@ -595,7 +595,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
     ``OK:`` is printed.
     """
     ctx = _load_context(args)
-    path = resolve_plan_for_context(ctx, args.name)
+    path = resolve_plan_for_context(ctx, args.name, require_utf8=False)
     try:
         plan = parse_plan(path)
     except (ParseError, ValidationError) as exc:

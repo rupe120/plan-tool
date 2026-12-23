@@ -575,7 +575,6 @@ class AuditInputSnapshot:
             _split_frontmatter,
             parse_plan_text,
             plan_has_unmatched_opening_fence,
-            plan_must_be_utf8,
         )
         from plan_tool.project_profile import project_profile_context
         from plan_tool.review import _captured_sibling_paths
@@ -583,8 +582,7 @@ class AuditInputSnapshot:
         repo_root = repo_root.resolve()
         plan_path = repo_root / plan_path
         plan_bytes = plan_path.read_bytes()
-        with plan_must_be_utf8(plan_path):
-            plan_text = plan_bytes.decode("utf-8")
+        plan_text = plan_bytes.decode("utf-8")
         plan = parse_plan_text(plan_text)
         plan_body = _split_frontmatter(plan_text).body
         if plan_has_unmatched_opening_fence(plan_text):

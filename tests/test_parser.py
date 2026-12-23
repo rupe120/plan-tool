@@ -2441,42 +2441,69 @@ def test_a_read_only_plan_is_refused_not_replaced(tmp_path, monkeypatch):
     assert path.read_bytes() == before
 
 
-@pytest.mark.parametrize("reader", ["parse", "fence-check", "audit-snapshot"])
-def test_a_plan_that_is_not_utf8_is_a_parse_error_naming_it(
-    tmp_path: Path, reader: str
-) -> None:
-    # Every shared read of a plan must fail this way: the CLI reports a
-    # ParseError cleanly, and a decode error escapes as a traceback.
-    from plan_tool.parser import reject_unmatched_plan_fence
-    from plan_tool.review_persistence import AuditInputSnapshot
-
+def _repo_with_a_non_utf8_plan(tmp_path: Path) -> tuple[Path, list[str]]:
+    (tmp_path / ".git").mkdir()
     plan = tmp_path / "2-foo.md"
-    plan.write_bytes(b"caf\xe9\n")
-    read = {
-        "parse": lambda: parse_plan(plan),
-        "fence-check": lambda: reject_unmatched_plan_fence(
-            plan, error=ValueError, action="x"
-        ),
-        "audit-snapshot": lambda: AuditInputSnapshot.capture(plan, tmp_path),
-    }[reader]
-
-    with pytest.raises(ParseError, match=re.escape(f"{plan} is not UTF-8")):
-        read()
+    plan.write_bytes(b"---\ncaf\xe9\n")
+    manifest = tmp_path / "m.json"
+    manifest.write_text('{"plans": ["2-foo.md"]}', encoding="utf-8")
+    return plan, ["--repo-root", str(tmp_path), "--manifest", str(manifest)]
 
 
-@pytest.mark.parametrize("command", [["run", "foo"], ["detail", "foo"]])
-def test_commands_that_read_the_plan_themselves_report_non_utf8_cleanly(
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["run", "foo"],
+        ["detail", "foo"],
+        ["jira", "foo"],
+        ["status", "foo"],
+        ["scope-out", "foo", "--step", "1"],
+        ["scope-review", "foo", "--concept", "x", "--decision", "x=defer"],
+        ["reconcile-plan", "foo", "--dry-run"],
+    ],
+)
+def test_a_command_on_a_plan_that_is_not_utf8_names_it_and_stops(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], command: list[str]
+) -> None:
+    # Commands read a plan's text before parsing it; the name lookup refuses first.
+    from plan_tool.cli import main
+
+    plan, repo_args = _repo_with_a_non_utf8_plan(tmp_path)
+
+    assert main([*repo_args, *command]) == 1
+    assert f"{plan} is not UTF-8" in capsys.readouterr().err
+
+
+def test_validate_reports_a_plan_that_is_not_utf8_as_its_verdict(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from plan_tool.cli import main
+
+    plan, repo_args = _repo_with_a_non_utf8_plan(tmp_path)
+
+    assert main([*repo_args, "validate", "foo"]) == 0
+    assert f"INVALID: {plan}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("starts_with_frontmatter", [True, False])
+def test_sweep_reports_an_unregistered_non_utf8_plan_but_not_notes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], starts_with_frontmatter: bool
 ) -> None:
     from plan_tool.cli import main
 
     (tmp_path / ".git").mkdir()
-    plan = tmp_path / "2-foo.md"
-    plan.write_bytes(b"caf\xe9\n")
+    (tmp_path / "2-ok.md").write_text(
+        "---\ntitle: Ok\nstatus: planning\npriority: medium\n"
+        "steps:\n  - id: 1\n    title: One\n---\n",
+        encoding="utf-8",
+    )
+    head = b"---\n" if starts_with_frontmatter else b""
+    (tmp_path / "stray.md").write_bytes(head + b"caf\xe9\n")
     manifest = tmp_path / "m.json"
-    manifest.write_text('{"plans": ["2-foo.md"]}', encoding="utf-8")
+    manifest.write_text('{"plans": ["2-ok.md"]}', encoding="utf-8")
 
-    rc = main(["--repo-root", str(tmp_path), "--manifest", str(manifest), *command])
+    rc = main(["--repo-root", str(tmp_path), "--manifest", str(manifest),
+               "sweep", "--dry-run"])
 
-    assert rc == 1
-    assert "is not UTF-8" in capsys.readouterr().err
+    assert rc == 0
+    assert ("stray.md" in capsys.readouterr().out) is starts_with_frontmatter

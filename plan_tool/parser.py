@@ -19,9 +19,8 @@ import re
 import stat
 from dataclasses import dataclass
 from enum import Enum
-from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, Callable
 
 import yaml
 from pydantic import ValidationError as PydanticValidationError
@@ -41,16 +40,16 @@ class ParseError(Exception):
     """Raised when a plan file does not contain a well-formed frontmatter block."""
 
 
-@contextmanager
-def plan_must_be_utf8(path: Path) -> Iterator[None]:
-    """Report a plan that will not decode as a :class:`ParseError` naming it.
+class PlanNotUtf8Error(ParseError):
+    """A plan file that does not decode, as distinct from one with no frontmatter."""
 
-    Wrap every read of a plan that can run before :func:`parse_plan`.
-    """
+
+def decode_plan_bytes(data: bytes, path: Path) -> str:
+    """``data`` as the plan's text, or :class:`PlanNotUtf8Error` naming ``path``."""
     try:
-        yield
+        return data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise ParseError(f"{path} is not UTF-8: {exc}") from exc
+        raise PlanNotUtf8Error(f"{path} is not UTF-8: {exc}") from exc
 
 
 class ConcurrentModificationError(RuntimeError):
@@ -229,9 +228,7 @@ def reject_unmatched_plan_fence(
     plan_path: Path, *, error: type[Exception], action: str
 ) -> None:
     """Raise ``error`` when ``plan_path`` has an unclosed code fence in its body."""
-    with plan_must_be_utf8(plan_path):
-        text = plan_path.read_text(encoding="utf-8")
-    if plan_has_unmatched_opening_fence(text):
+    if plan_has_unmatched_opening_fence(plan_path.read_text(encoding="utf-8")):
         raise error(
             f"{plan_path}: unmatched opening code fence; add a matching closing "
             f"fence before {action}."
@@ -544,8 +541,7 @@ def parse_plan(path: str | Path) -> Plan:
     :class:`ConcurrentModificationError`).
     """
     p = Path(path)
-    with plan_must_be_utf8(p):
-        text = p.read_bytes().decode("utf-8")
+    text = decode_plan_bytes(p.read_bytes(), p)
     plan = parse_plan_text(text)
     try:
         _FRONTMATTER_PROVENANCE[str(p.resolve())] = _frontmatter_hash(
