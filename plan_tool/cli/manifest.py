@@ -954,7 +954,7 @@ def _print_sweep_report(
                 and _is_within(outcome.archived_to, ctx.repo_root)
                 else outcome.archived_to
             )
-            print(f"  - {outcome.slug} → {target}")
+            print(f"  - {outcome.slug} → {target or 'not archived'}")
             for skipped in outcome.skipped:
                 print(f"      ! {skipped}", file=sys.stderr)
 

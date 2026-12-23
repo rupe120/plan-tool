@@ -1,0 +1,6 @@
+### Fixed
+
+- `sweep`, `withdraw` and `run --archive` leave a plan in place and registered when its detail files cannot be
+  copied, so you can fix the file and rerun. They archived the plan and left the whole `plan-details/` folder behind.
+- A detail folder that cannot be removed after it was copied is reported, and the plan is still deregistered. The
+  command crashed.

@@ -695,18 +695,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
   Evidence gate: either one met in use.
 
-### `sweep` or `withdraw` moves the plan before its detail files are safe
-
-- **Files:** `plan_tool/sweep.py:_archive_plan_details`.
-- **Symptom:** the plan is archived first. If a detail file cannot be read, the
-  plan is still deregistered, its whole `plan-details/<slug>/` folder stays
-  behind and a rerun cannot finish the move (reproduced 2026-12-23 with a file that is not
-  UTF-8). If removing the source folder fails, the error is not caught and the
-  manifest entry stays (read in code).
-- **Fix:** stage the detail bundle before moving the plan, as
-  `create.py:archive_existing_source` does.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ### A plan file that is not UTF-8 crashes commands while they load it
 
 - **Files:** `plan_tool/parser.py:parse_plan`.
