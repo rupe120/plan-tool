@@ -130,8 +130,11 @@ they resolve.
   timeout test keeps its 1s window: it cannot wait before its own kill);
   `split`/`merge` archive journal `fixed f5f9a7316`, which also removed the pid
   race entry.
-- 2026-12-22 — `split`/`merge` overwrite on a failed collision archive: `pending`,
-  and the four step-reference entries: `pending` on the report decision.
+- 2026-12-23 — `split`/`merge` overwrite on a failed collision archive
+  `fixed 69d988bd9`; the step-reference report was simplified (owner decision) in
+  `26e4c18a9`; stale heading on a kept file name and after a rollback `fixed
+  9846ffbfa`. Review converged after two low-yield passes each.
+- 2026-12-23 — the two other step-reference entries: `pending` on a decision.
 
 ## Deliberately not in this handoff
 

@@ -1147,7 +1147,6 @@ def apply_narrow(
             src_id_match = _DETAIL_ID_PREFIX_RE.match(src.name)
             dst_id_match = _DETAIL_ID_PREFIX_RE.match(dst.name)
             if src_id_match is not None and dst_id_match is not None:
-                old_id = int(src_id_match.group(1))
                 new_id = int(dst_id_match.group(1))
                 _renumber_heading(dst, new_id, journal)  # no-op when it matches
 
