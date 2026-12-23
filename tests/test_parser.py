@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from copy import deepcopy
-import re
 from pathlib import Path
 from typing import Any
 
