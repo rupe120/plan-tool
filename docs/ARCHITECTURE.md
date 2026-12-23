@@ -247,9 +247,8 @@ inspects those paths before retrying; the forward-seed remains available.
 
 These comparisons guard observed state; they do not lock external writers between
 a check and a filesystem replacement. Scope-out adds no cross-process transaction
-or lock protocol. During replacement, a file can briefly have the temporary
-file's restrictive `0600` mode before its existing mode is reapplied; inode
-identity, hardlinks and extended metadata are not preserved.
+or lock protocol. A replacement keeps the file's mode; inode identity,
+hardlinks and extended metadata are not preserved.
 
 ## Split-criteria catalog
 

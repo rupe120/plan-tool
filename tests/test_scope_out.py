@@ -3,6 +3,7 @@ emitter and the deterministic plan-narrow (drop-renumber + apply/rollback)."""
 
 from __future__ import annotations
 
+import os
 import argparse
 import dataclasses
 import inspect
@@ -3478,17 +3479,17 @@ def test_publisher_rechecks_changes_after_serialization_without_overwriting(
 def test_failure_before_plan_publication_never_rewrites_plan(tmp_path, monkeypatch, rollback_case):
     path, _, preview, _ = rollback_case
     writes = []
-    real_write_bytes = Path.write_bytes
+    real_replace = os.replace
 
-    def observe(target, payload):
-        if target == path:
-            writes.append(payload)
-        return real_write_bytes(target, payload)
+    def observe(source, target):
+        if Path(target) == path.resolve():
+            writes.append(target)
+        return real_replace(source, target)
 
     def fail_archive(_path, _journal):
         raise OSError("archive failed")
 
-    monkeypatch.setattr(Path, "write_bytes", observe)
+    monkeypatch.setattr(os, "replace", observe)
     monkeypatch.setattr(scope_out, "_archive_file_strict", fail_archive)
     with pytest.raises(OSError, match="archive failed"):
         apply_narrow(path, preview, repo_root=tmp_path)
