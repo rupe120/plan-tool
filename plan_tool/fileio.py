@@ -16,6 +16,17 @@ import tempfile
 from pathlib import Path
 
 
+def read_text_to_archive(path: Path) -> str:
+    """Read UTF-8 text, failing as an ``OSError`` that names the file.
+
+    The archive movers report an ``OSError`` as a skipped file.
+    """
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise OSError(f"{path} is not UTF-8: {exc}") from exc
+
+
 def atomic_write_text(path: Path, text: str, *, encoding: str = "utf-8") -> None:
     """Write ``text`` via a sibling tempfile and atomic rename.
 

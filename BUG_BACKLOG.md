@@ -704,17 +704,6 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** record the failure as skipped and continue to deregistration.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** junior.
 
-### A file that is not UTF-8 crashes archiving
-
-- **Files:** `plan_tool/create.py:archive_existing_source`,
-  `_copy_details_bundle_for_archive`; `plan_tool/sweep.py:archive_completed_plan`,
-  `withdraw_plan`, `_archive_plan_details`.
-- **Symptom:** read in code, not reproduced. `UnicodeDecodeError` escapes the
-  `OSError` handlers, giving a traceback instead of a reason, and can leave the
-  staging folder in `archive/`.
-- **Fix:** treat a decode failure as a skipped archive at both reads.
-- **Route:** direct · **Readiness:** ready · **Tier:** junior.
-
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans

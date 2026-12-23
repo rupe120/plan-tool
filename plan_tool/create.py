@@ -114,7 +114,7 @@ from plan_tool.checkpoint import (
     load_if_valid,
     save_checkpoint,
 )
-from plan_tool.fileio import durable_write_text
+from plan_tool.fileio import durable_write_text, read_text_to_archive
 from plan_tool.model_response_sidecar import (
     ModelResponseSidecarOutcome,
     store_model_response_sidecar,
@@ -1319,7 +1319,7 @@ def archive_existing_source(
 
     content: str
     try:
-        content = source.read_text(encoding="utf-8")
+        content = read_text_to_archive(source)
     except OSError as exc:
         result.skipped.append(f"could not archive {source}: {exc}")
         return result
@@ -1419,7 +1419,7 @@ def _copy_details_bundle_for_archive(
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         if child.suffix.lower() == ".md":
-            body = child.read_text(encoding="utf-8")
+            body = read_text_to_archive(child)
             target.write_text(replacement_notice + body, encoding="utf-8")
         else:
             target.write_bytes(child.read_bytes())
