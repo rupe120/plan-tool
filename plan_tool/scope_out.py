@@ -26,6 +26,7 @@ Two halves of scope-out live here:
 from __future__ import annotations
 
 import copy
+import os
 import re
 import stat
 import sys
@@ -1140,8 +1141,8 @@ def apply_narrow(
                     f"{dst.name} already exists; will not overwrite it"
                 )
             dst.parent.mkdir(parents=True, exist_ok=True)
-            journal.append(("rename", src, dst))
-            src.rename(dst)
+            journal.append(("rename", src, dst))  # before the move: see ``_rollback``
+            _journaled_rename(src, dst, journal)
             migrated.append(dst)
             src_id_match = _DETAIL_ID_PREFIX_RE.match(src.name)
             dst_id_match = _DETAIL_ID_PREFIX_RE.match(dst.name)
@@ -1209,6 +1210,15 @@ def apply_narrow(
     )
 
 
+def _journaled_rename(source: Path, destination: Path, journal: list[tuple]) -> None:
+    """Rename after its journal entry, dropping the entry if the rename fails."""
+    try:
+        source.rename(destination)
+    except OSError:
+        journal.pop()  # nothing moved; an interrupt keeps the entry
+        raise
+
+
 def _rollback(journal: list[tuple]) -> list[str]:
     """Replay the apply journal LIFO, restoring the pre-narrow file layout.
 
@@ -1220,7 +1230,7 @@ def _rollback(journal: list[tuple]) -> list[str]:
         tag, a, b = entry
         try:
             source, destination = (b, a) if tag == "rename" else (a, b)
-            if not source.exists() and destination.exists():
+            if not os.path.lexists(source) and destination.exists():
                 continue  # the journaled move never ran
             if destination.exists() or destination.is_symlink():
                 raise NarrowError(f"undo destination {destination} is occupied; preserved")
@@ -1242,7 +1252,7 @@ def _archive_file_strict(path: Path, journal: list[tuple]) -> Path:
         ts_us = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         dest = archive_dir / f"{path.stem}.{ts_us}.md"
     journal.append(("restore", dest, path))  # before the move: see ``_rollback``
-    path.rename(dest)
+    _journaled_rename(path, dest, journal)
     if not dest.is_file() or path.exists():
         raise NarrowError(f"failed to archive carved detail {path.name}")
     return dest

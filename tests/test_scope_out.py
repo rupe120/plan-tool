@@ -3253,6 +3253,45 @@ def test_interrupt_as_a_move_returns_is_still_undone(
     assert all(detail.read_bytes() == text for detail, text in details.items())
 
 
+@pytest.mark.parametrize("moving_into", ["02-third.md", "archive"])
+def test_interrupt_before_a_move_runs_reports_nothing_incomplete(
+    tmp_path, monkeypatch, rollback_case, capsys, moving_into,
+):
+    path, _, preview, details = rollback_case
+    real_rename = Path.rename
+    fired = []
+
+    def interrupt_instead_of_rename(self, target):
+        target = Path(target)
+        if not fired and moving_into in (target.name, target.parent.name):
+            fired.append(target)
+            raise KeyboardInterrupt
+        return real_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", interrupt_instead_of_rename)
+    with pytest.raises(KeyboardInterrupt):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    assert fired
+    assert "rollback incomplete" not in capsys.readouterr().err
+    assert all(detail.read_bytes() == text for detail, text in details.items())
+
+
+@pytest.mark.parametrize("missing", ["02-second.md", "03-third.md"])
+def test_move_that_fails_on_a_vanished_file_is_not_reported_as_incomplete_undo(
+    tmp_path, rollback_case, missing,
+):
+    """A rename that raised moved nothing, so there is nothing to undo."""
+    path, _, preview, _ = rollback_case
+    before = path.read_bytes()
+    (tmp_path / _detail(missing)).unlink()
+
+    with pytest.raises(FileNotFoundError):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    assert path.read_bytes() == before
+
+
 def test_interrupt_with_an_incomplete_rollback_reports_and_stays_an_interrupt(
     tmp_path, monkeypatch, rollback_case, capsys,
 ):
