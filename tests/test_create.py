@@ -8207,6 +8207,7 @@ class TestSourceSeedProvenance:
 # --- A source at the new plan's own path -----------------------------------
 
 
+@pytest.mark.integration
 def test_create_from_the_new_plans_own_path_keeps_the_new_plan(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
