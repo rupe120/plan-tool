@@ -215,6 +215,12 @@ class _StreamLineParse:
     request_id_hint: Optional[str] = None
 
 
+# Linux caps one argv element at 128 KiB (``MAX_ARG_STRLEN``) and the spawn fails
+# with E2BIG, so a longer prompt travels on stdin where the CLI accepts it there.
+# Shorter prompts stay the last argv element.
+MAX_ARGV_PROMPT_BYTES = 100_000
+
+
 @dataclass(frozen=True)
 class PromptTransport:
     """Concrete command + optional stdin payload for one backend prompt.
@@ -592,6 +598,9 @@ class CliBackend:
     default_model: Optional[str] = None
     resolved_model: Optional[str] = field(default=None, compare=False)
     batch_output: str = "stdout"
+    # What replaces the prompt argument when a long prompt goes on stdin;
+    # ``None`` when the CLI cannot read it there.
+    long_prompt_argv: Optional[tuple[str, ...]] = None
     batch_prompt_transport: Optional[Callable[[str], PromptTransport]] = field(
         compare=False, default=None
     )
@@ -603,13 +612,24 @@ class CliBackend:
         """Return argv/stdin transport details for one batch prompt."""
         if self.batch_prompt_transport is not None:
             return self.batch_prompt_transport(prompt)
-        return PromptTransport(self.batch_argv(prompt))
+        return self._argv_transport(self.batch_argv(prompt), prompt)
 
     def streaming_transport(self, prompt: str) -> PromptTransport:
         """Return argv/stdin transport details for one streaming prompt."""
         if self.streaming_prompt_transport is not None:
             return self.streaming_prompt_transport(prompt)
-        return PromptTransport(self.streaming_argv(prompt))
+        return self._argv_transport(self.streaming_argv(prompt), prompt)
+
+    def _argv_transport(self, argv: list[str], prompt: str) -> PromptTransport:
+        """``argv`` as built, or, for a long prompt, stdin in place of its last element."""
+        if (
+            self.long_prompt_argv is None
+            or len(prompt.encode("utf-8", "surrogatepass")) <= MAX_ARGV_PROMPT_BYTES
+        ):
+            return PromptTransport(argv)
+        return PromptTransport(
+            [*argv[:-1], *self.long_prompt_argv], stdin_text=prompt
+        )
 
 
 def _claude_batch_argv(prompt: str) -> list[str]:
@@ -645,6 +665,7 @@ CLAUDE_BACKEND = CliBackend(
     binary="claude",
     batch_argv=_claude_batch_argv,
     streaming_argv=_claude_streaming_argv,
+    long_prompt_argv=(),
     parse_stream_line=_claude_parse_stream_line,
     rate_limit_pattern=_CLAUDE_RATE_LIMIT_PATTERN,
     provider_limit_pattern=_CLAUDE_PROVIDER_LIMIT_PATTERN,
@@ -913,6 +934,7 @@ CODEX_BACKEND = CliBackend(
     binary="codex",
     batch_argv=_codex_batch_argv,
     streaming_argv=_codex_streaming_argv,
+    long_prompt_argv=("-",),  # ``codex exec -`` reads the prompt from stdin
     parse_stream_line=_codex_parse_stream_line,
     rate_limit_pattern=_CLAUDE_RATE_LIMIT_PATTERN,
     provider_limit_pattern=_CLAUDE_PROVIDER_LIMIT_PATTERN,
@@ -2092,6 +2114,16 @@ def load_backend_from_dir(path: Path) -> CliBackend:
     def _compile(value: str) -> "re.Pattern[str]":
         return re.compile(value, re.IGNORECASE)
 
+    long_prompt_raw = data.get("long_prompt_argv")
+    if long_prompt_raw is not None and (
+        not isinstance(long_prompt_raw, list)
+        or not all(isinstance(arg, str) for arg in long_prompt_raw)
+    ):
+        raise BackendManifestError(
+            f"'long_prompt_argv' in {manifest_file} must be a list of strings, "
+            f"got {long_prompt_raw!r}"
+        )
+
     auth_raw = classification.get("auth")
     auth_pattern = _compile(auth_raw) if isinstance(auth_raw, str) else None
     plan_quota_raw = classification.get("plan_quota")
@@ -2116,6 +2148,7 @@ def load_backend_from_dir(path: Path) -> CliBackend:
         batch_output=data.get("batch_output", "stdout"),
         batch_prompt_transport=batch_transport,
         streaming_prompt_transport=streaming_transport,
+        long_prompt_argv=None if long_prompt_raw is None else tuple(long_prompt_raw),
     )
 
 

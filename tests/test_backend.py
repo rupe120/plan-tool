@@ -2299,3 +2299,28 @@ def test_command_model_precedence_preserves_registry_and_noop_identity(
         assert getattr(selection.effective, argv_method)("P") == original_argv
     else:
         assert getattr(selection.effective, argv_method)("P")[-3:] == ["--model", expected, "P"]
+
+
+@pytest.mark.parametrize("backend, placeholder", [(CLAUDE_BACKEND, []), (CODEX_BACKEND, ["-"])])
+@pytest.mark.parametrize("lane", ["batch_transport", "streaming_transport"])
+def test_a_prompt_too_long_for_one_argument_travels_on_stdin(backend, placeholder, lane) -> None:
+    # Prevents E2BIG on Linux: one argv element is capped at 128 KiB.
+    prompt = "x" * 200_000
+    effective = build_effective_backend(backend, model="m", extra_batch_argv=[], extra_streaming_argv=[])
+
+    transport = getattr(effective, lane)(prompt)
+
+    assert transport.stdin_text == prompt
+    assert all(len(a) < 1000 for a in transport.argv)
+    assert transport.argv[0] == backend.binary
+    assert "m" in transport.argv and all(a in transport.argv for a in placeholder)
+    assert transport.prompt_bytes == 200_000
+    assert getattr(effective, lane)("P").stdin_text is None
+
+
+@pytest.mark.parametrize("name", ["claude", "codex"])
+def test_the_bundled_manifest_backend_also_sends_long_prompts_on_stdin(name) -> None:
+    # Prevents the installed tool losing the rule: manifests override the in-code seed.
+    loaded = load_backend_from_dir(Path(__file__).resolve().parents[1] / "integrations" / name)
+
+    assert loaded.streaming_transport("x" * 200_000).stdin_text is not None

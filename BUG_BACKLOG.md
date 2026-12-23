@@ -896,6 +896,15 @@ Durable re-open conditions for retired items are recorded in
   Evidence gate: a few runs per supported Claude model on one seed, recording
   where each puts the keys.
 
+### A long prompt still travels as one argument to `cursor` and `agy`
+
+- **Files:** `plan_tool/backend.py` (`_cursor_batch_argv`, `_cursor_streaming_argv`, `_agy_transport`).
+- **Symptom:** Linux caps one argument at 128 KiB, so a longer prompt fails to spawn with "Argument list too
+  long". `claude` and `codex` send such a prompt on stdin. Not observed on these two backends.
+- **Fix:** check that each CLI reads a prompt from stdin, then route long prompts through `_argv_or_stdin`.
+- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
+  Evidence gate: a long prompt on either backend, or the CLI's documented stdin form.
+
 ## RISK
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
