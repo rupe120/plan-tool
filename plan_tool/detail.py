@@ -6038,6 +6038,15 @@ def _is_published(plan_path: Path, payloads: "list[bytes]") -> bool:
         return False
 
 
+def _warn_saved_but_stopped(plan_path: Path, verb: str) -> None:
+    """Say only what is true for every shape of interrupted split or merge."""
+    warn(
+        f"{plan_path.name} was saved before the command stopped, so the {verb} is "
+        "applied. Run `detail` for the changed steps; replaced detail files are in "
+        "archive/ or still in the detail folder. Check the plan before moving any."
+    )
+
+
 def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
     """Undo an applied split migration (downstream renames, target archive) LIFO.
 
@@ -6185,13 +6194,8 @@ def _migrate_and_write_split(
         )
     except BaseException:  # Ctrl-C between the renames and the write must roll back too
         if _is_published(plan_path, written):
-            warn(
-                f"{plan_path.name} was saved before the command stopped, so the split "
-                "is applied; its new steps still need `detail`"
-            )
+            _warn_saved_but_stopped(plan_path, "split")
             _discard_detail_checkpoints(plan_path, repo_root, [target_id])
-            for archived in moved:
-                tool(f"archived the split step's detail body to {archived}")
             if on_published is not None:
                 on_published()
         else:
@@ -6443,18 +6447,6 @@ def split_step(
             target_id, target.title, new_ids, titles, [], stopped_before_publication=True,
         )
 
-    def report_applied_split() -> None:
-        report_renumber(renumber)
-        warn_ref_hits(
-            _scan_surviving_step_refs(
-                plan_path,
-                parse_plan(plan_path).steps,
-                repo_root=repo_root,
-                moved_ids=moved_or_carved(renumber),
-                replaced_ids=new_ids,
-            )
-        )
-
     _migrate_and_write_split(
         plan_path,
         plan,
@@ -6462,7 +6454,7 @@ def split_step(
         repo_root=repo_root,
         target_id=target_id,
         shift=shift,
-        on_published=report_applied_split,
+        on_published=lambda: report_renumber(renumber),
     )
 
     # Best-effort step-provenance telemetry (#238 plan-mass "audit-induced
@@ -7099,27 +7091,11 @@ def merge_steps(
         )
     except BaseException:  # Ctrl-C between the renames and the write must roll back too
         if _is_published(plan_path, written):
-            warn(
-                f"{plan_path.name} was saved before the command stopped, so the merge "
-                "is applied; the merged step still needs `detail`"
-            )
+            _warn_saved_but_stopped(plan_path, "merge")
             _discard_detail_checkpoints(
                 plan_path, repo_root, [step.id for step in member_steps]
             )
-            for _body, archived in retired:
-                tool(f"archived a folded step's detail body to {archived}")
-            for left in (path for path in folded_paths if path.is_file()):
-                warn(f"{left} was not combined into the merged step; fold it in by hand")
             report_renumber(renumber)
-            warn_ref_hits(
-                _scan_surviving_step_refs(
-                    plan_path,
-                    parse_plan(plan_path).steps,
-                    repo_root=repo_root,
-                    moved_ids=ref_scan_ids,
-                    replaced_ids=[merged_new_id],
-                )
-            )
         else:
             _rollback_detail_migration(migrations)
             for body, archived in retired:

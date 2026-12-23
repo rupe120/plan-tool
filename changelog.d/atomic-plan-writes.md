@@ -1,3 +1,3 @@
 ### Fixed
 
-- Interrupting a command while it saves a plan's frontmatter changes leaves the old plan or the new one, never part of one. `split` and `merge` keep their renamed detail files when the new plan is already saved.
+- Step, status and structure changes now replace the plan file in one move, so an interrupt during that save leaves the old plan or the new one. `create`, `reprocess` and the apply revert still write in place. `split` and `merge` keep their renamed detail files when the new plan is already saved.
