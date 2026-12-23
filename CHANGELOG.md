@@ -6,6 +6,41 @@ Release notes for plan-tool. Unreleased changes wait as fragments in
 
 <!-- scriv-insert-here -->
 
+<a id='changelog-1.12.0'></a>
+## 1.12.0 — 2026-12-23
+
+### Changed
+
+- The `split` and `merge` commands print the old-to-new step numbers, as `--dry-run` does.
+
+- After `split`, `merge` or `scope-out`, the step-reference report lists the lines that mention a moved or removed step number under one heading, and no longer states what happened to each step.
+
+### Fixed
+
+- Step, status and structure changes now replace the plan file in one move, so an interrupt during that save leaves the old plan or the new one. `create`, `reprocess` and the apply revert still write in place. `split` and `merge` keep their renamed detail files when the new plan is already saved. The plan's folder must now be writable, and a saved plan does not keep its owner, ACLs, extended attributes or hard links.
+
+- `detail` no longer overwrites an existing detail file that it cannot archive first; the step fails and names the folder to check.
+
+- A split escalated from a finding no longer renumbers a plan whose step ids have gaps; it says to number the steps in order first, since `split` refuses such a plan too.
+
+- A prompt longer than 100,000 bytes is sent to `claude` and `codex` on standard input. Passing it as a command
+  argument failed on Linux with "Argument list too long". A CLI that exits before reading such a prompt is
+  reported with its own exit code and error.
+
+- The `reconcile-code --commit` subject names the plan without its priority prefix, matching the other commands.
+
+- Backend calls retry an unreadable Git baseline once before starting. If the baseline remains unavailable, a failed backend attempt stops instead of retrying over possible partial edits.
+
+- Interrupting `plan-tool scope-out` while it applies now restores the plan and detail files, the same as a failed write does.
+
+- `split` and `merge` refuse, leaving the plan unchanged, when a detail file in a rename's way cannot be archived, instead of overwriting it.
+
+- Interrupting `split` or `merge` while the replaced step's detail body, or a body in a merge's way, is being archived now restores it.
+
+- `split` and `merge` record one `run_end`, with exit code 2, for an invalid iteration budget.
+
+- A detail file that already carries its step's new number in its name gets the matching heading, and a failed or interrupted `split`, `merge` or `scope-out` puts heading numbers back.
+
 <a id='changelog-1.11.0'></a>
 ## 1.11.0 — 2026-12-22
 
