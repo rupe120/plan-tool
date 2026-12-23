@@ -7268,15 +7268,40 @@ def structural_body_stub(monkeypatch):
 
         def author(path, *, structural=structural, **kwargs):
             calls.append(kwargs.get("batch_stop"))
-            # Both commands offer intents and pass their ``-y`` through.
-            assert kwargs["intent_invoker"] is authoring.shell_claude_invoker
-            assert isinstance(kwargs["yes"], bool)
             kwargs["intent_invoker"] = lambda prompt: "[]"
             return structural(path, invoker=lambda prompt: _GOOD_BODY, **kwargs)
 
         monkeypatch.setattr(authoring, name, author)
     monkeypatch.setattr(detail, "_cached_purity_findings", lambda *a, **kw: [])
     return calls
+
+
+@pytest.mark.parametrize("command", ["split", "merge"])
+@pytest.mark.parametrize("flag", [[], ["-y"]])
+def test_split_and_merge_offer_intents_and_pass_yes_through(
+    tmp_repo, monkeypatch, command, flag
+):
+    # Without -y and without a terminal nothing may be written unattended.
+    from plan_tool.cli import app, authoring
+    from plan_tool.detail import DetailError
+
+    tmp_repo.add_plan("2-demo")
+    tmp_repo.write_manifest()
+    seen = {}
+
+    def capture(_path, **kwargs):
+        seen.update(kwargs)
+        raise DetailError("captured")
+
+    monkeypatch.setattr(authoring, {"split": "split_step", "merge": "merge_steps"}[command], capture)
+    args = {
+        "split": ["--step", "1", "--into", "First", "--into", "Second"],
+        "merge": ["--steps", "1", "--steps", "2"],
+    }[command]
+
+    assert app.main(tmp_repo.argv(command, "demo", *args, "--no-detail", *flag)) == 2
+    assert seen["yes"] is bool(flag)
+    assert seen["intent_invoker"] is authoring.shell_claude_invoker
 
 
 @pytest.mark.parametrize("structural_command", ["split", "merge"], indirect=True)

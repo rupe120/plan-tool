@@ -15918,6 +15918,22 @@ class TestSplitAndMergeOfferIntents:
 
         assert "EDITED WHILE WAITING" in prompts[0]
 
+    def test_the_review_walks_merge_bridge_passes_the_drafting_through(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.detail import merge_bridge
+
+        plan_path = _build_merge_plan(tmp_path)
+
+        outcome = merge_bridge(
+            plan_path, merge_ids=[2, 3], allow_merge=True, yes=True,
+            repo_root=tmp_path, invoker=lambda _p: _GOOD_BODY,
+            intent_invoker=lambda _p: self._drafts(2),
+        )
+
+        assert outcome.outcome == "applied"
+        assert parse_plan(plan_path).step_by_id(2).intent == "why 2"
+
     def test_merge_offers_one_when_the_members_disagree(self, tmp_path: Path) -> None:
         plan_path = _build_merge_plan(tmp_path)
         prompts: list[str] = []
