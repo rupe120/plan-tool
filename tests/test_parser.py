@@ -2462,6 +2462,7 @@ def _repo_with_a_non_utf8_plan(tmp_path: Path) -> tuple[Path, list[str]]:
         ["scope-review", "foo", "--concept", "x", "--decision", "x=defer"],
         ["reconcile-plan", "foo", "--dry-run"],
         ["data-contract-apply", "foo"],
+        ["reconcile-plan-walk", "foo"],
     ],
 )
 def test_a_command_on_a_plan_that_is_not_utf8_names_it_and_stops(
@@ -2519,3 +2520,20 @@ def test_a_caller_that_falls_back_on_value_error_still_does() -> None:
 
     assert issubclass(PlanNotUtf8Error, ValueError)
     assert issubclass(PlanNotUtf8Error, ParseError)
+
+
+@pytest.mark.integration
+def test_the_jira_wizard_names_a_non_utf8_plan_and_carries_on(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # An escaping error ends the wizard and loses the unsaved epic edits.
+    from plan_tool.cli.jira_cmd import _wizard_resolve_plan_rel
+
+    plan, _ = _repo_with_a_non_utf8_plan(tmp_path)
+    (tmp_path / ".plan-tool").mkdir()
+    (tmp_path / ".plan-tool" / "plans.json").write_text(
+        '{"plans": ["2-foo.md"]}', encoding="utf-8"
+    )
+
+    assert _wizard_resolve_plan_rel("foo", tmp_path) is None
+    assert f"{plan} is not UTF-8" in capsys.readouterr().out

@@ -664,7 +664,8 @@ class OrphanPlan:
 
     ``plan`` is the parsed model when the file validates; ``None`` with
     ``error`` populated when the frontmatter parses as YAML but fails
-    schema validation. Files with no frontmatter fence at all never
+    schema validation, or when a file opening with a fence is not UTF-8.
+    Files with no frontmatter fence at all never
     reach this type — :func:`discover_orphan_plans` skips them the same
     way :func:`plan_tool.locator.collect_plan_entries` does (a fence-
     less ``.md`` beside the plans is notes, not a malformed plan).
