@@ -4361,7 +4361,6 @@ class _CreateFakeResult:
         self.plan_details_renamed_to = None
         self.plan_details_skip_reason = None
         self.replaced_archives: list = []
-        self.replaced_skipped: list = []
         self.replaced_manifest_entries: list = []
         self.split_proposal = None
         self.distilled_seed = None

@@ -682,12 +682,54 @@ Durable re-open conditions for retired items are recorded in
   during the call (under `--all`, the whole sweep); the owner accepted it for that
   verb on 2026-12-22, and its help text says so.
 
+### `create --from-existing` can archive the plan it just wrote
+
+- **Files:** `plan_tool/cli/authoring.py:cmd_create` (source archival).
+- **Symptom:** read in code, not reproduced. When the source file has the new
+  plan's own path, publication replaces it and source archival then moves the
+  new plan to `archive/`, leaving the manifest pointing at a missing file.
+- **Fix:** skip source archival for a path already replaced.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+### Failures after a replacement archive do not all report what moved
+
+- **Files:** `plan_tool/create.py:_publish_create_plan`,
+  `plan_tool/cli/authoring.py:_rollback_branch_collision`.
+- **Symptom:** read in code, not reproduced. Only a skipped archive reports the
+  plans already moved. A manifest, write or reparse error afterwards, or an
+  interrupt, logs no `archived_paths`. Recovery also says it cleared a binding
+  when `git config` could not remove it.
+- **Fix:** carry the moved plans on every later exit, and report "cleared" only
+  when `clear_binding` succeeds.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: either one met in use.
+
+### `sweep` or `withdraw` can fail after the plan has moved
+
+- **Files:** `plan_tool/sweep.py:_archive_plan_details`.
+- **Symptom:** read in code, not reproduced. A failed removal of the source
+  detail folder is not caught, so the plan is archived but its manifest entry
+  stays.
+- **Fix:** record the failure as skipped and continue to deregistration.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** junior.
+
+### A file that is not UTF-8 crashes archiving
+
+- **Files:** `plan_tool/create.py:archive_existing_source`,
+  `_copy_details_bundle_for_archive`; `plan_tool/sweep.py:archive_completed_plan`,
+  `withdraw_plan`, `_archive_plan_details`.
+- **Symptom:** read in code, not reproduced. `UnicodeDecodeError` escapes the
+  `OSError` handlers, giving a traceback instead of a reason, and can leave the
+  staging folder in `archive/`.
+- **Fix:** treat a decode failure as a skipped archive at both reads.
+- **Route:** direct · **Readiness:** ready · **Tier:** junior.
+
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans
-  in checkouts other than the one create holds. Partial detail copying or
-  deletion also needs recovery that preserves the complete copy and reports
-  what remains.
+  in checkouts other than the one create holds. A replacement that cannot
+  archive the old plan refuses before writing. No loss has been observed from
+  these moves.
 - **Scope for follow-up:** determine archive target ownership, replacement
   authorization, manifest cleanup, and operator-visible recovery. Include
   source classification changes and symlinked plan entries.
@@ -698,7 +740,11 @@ Durable re-open conditions for retired items are recorded in
   what it can show it owns inside the checkout it locked; a target in another
   checkout, occupied, or unreadable stops it before writing, naming the path.
   Locking every checkout a command might touch was rejected.
-- **Route:** plan · **Readiness:** ready · **Tier:** architect.
+- **Decisions (2026-12-23, owner):** an approved replacement stays, for a
+  readable plan inside the locked checkout. A source or provenance seed outside
+  that checkout is read and left in place with a warning.
+- **Route:** plan · **Readiness:** evidence-gated · **Tier:** architect.
+  Evidence gate: an archive move in another checkout that loses or damages a file.
 - **Evidence:** create publication lock report
   `20261205-190747-completeness.md` in the plan details.
 
@@ -716,7 +762,8 @@ Durable re-open conditions for retired items are recorded in
   what it can show it owns inside the checkout it locked; a target in another
   checkout, occupied, or unreadable stops it before writing, naming the path.
   Locking every checkout a command might touch was rejected.
-- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
+- **Route:** plan · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: an occupant lost or wrongly displaced. An occupant is archived, not deleted.
 - **Evidence:** the create publication lock
   `20261205-180828-completeness.md` report in its plan details.
 
@@ -743,21 +790,17 @@ Durable re-open conditions for retired items are recorded in
 - **Evidence:** shared writer-lock audit on 2026-12-04, including
   `docs/implementation-plans/plan-details/shared-plan-writer-lock/reports/20261204-210009-completeness.md`.
 
-### Create recovery does not verify what it cleaned up
+### Create recovery can leave an unreported empty plan stub
 
-- **Symptom:** create's no-plan recovery (`_rollback_branch_collision`) clears a branch binding by slug without
-  checking that it still holds this run's value, and an interrupt between the
-  exclusive open and the ownership record leaves an unreported empty stub and
-  rolls back the binding. The binding case reproduced 2026-12-09: a rollback
-  removed a binding naming another branch. The interrupt case is from audit
-  reading and is not reproduced.
-- **Scope for follow-up:** clear a binding only when it still holds this run's
-  value; reproduce the interrupt case before changing it.
+- **Symptom:** an interrupt between the exclusive open and the ownership record
+  leaves an unreported empty stub and rolls back the binding. From audit
+  reading; not reproduced.
 - **Decision (2026-12-09, owner):** refuse and report. `create` changes only
   what it can show it owns inside the checkout it locked; a target in another
   checkout, occupied, or unreadable stops it before writing, naming the path.
   Locking every checkout a command might touch was rejected.
-- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: reproduce the interrupt case.
 
 ### Create's collision scan and artifact classification treat unreadable entries as absent
 
@@ -778,7 +821,9 @@ Durable re-open conditions for retired items are recorded in
   what it can show it owns inside the checkout it locked; a target in another
   checkout, occupied, or unreadable stops it before writing, naming the path.
   Locking every checkout a command might touch was rejected.
-- **Route:** plan · **Readiness:** ready · **Tier:** experienced.
+- **Route:** plan · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: an unreadable entry met in use. The reproduction needs a folder
+  that lists but cannot stat its entries, and a fresh create cannot overwrite.
 - **Evidence:** `run-reconcile` report `20261206-151533` in the create
   publication lock plan details.
 

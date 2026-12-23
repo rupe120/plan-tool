@@ -63,6 +63,17 @@ registered plan remains the canonical recovery target and is repaired in
 place. This rule applies independently of the file-backed source archive,
 which `cmd_create` performs only for the clean routes named above.
 
+A replacement that cannot archive an old plan stops before writing the new one.
+The error names that plan, the reason, and anything already archived or removed
+from the manifest; the plan that failed keeps its plan file and manifest entry. The exception is a
+reason saying manual recovery is required: that plan is then only in `archive/`,
+as `<stem>.replaced*.md`.
+Check its `plan-details/<slug>/` folder before rerunning. Two plans for one slug
+share that folder, so it may have moved to `archive/` with the first. A failure
+while removing it can leave it incomplete; the reason then names the archived
+copy to restore from. Delete the "Replaced" banner lines at the top of any file
+you copy back.
+
 ## Why a normalized incomplete result is not re-created
 
 An iteration-incomplete normalized result has already published a registered

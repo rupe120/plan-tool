@@ -5909,10 +5909,106 @@ class TestCreatePlanFinalization:
             plan_details_renamed_to=None,
             plan_details_skip_reason=None,
             replaced_archives=[],
-            replaced_skipped=[],
             replaced_manifest_entries=[],
         )
         return prepared, published
+
+    def test_replacement_that_cannot_archive_keeps_the_old_plan_and_its_entry(
+        self, tmp_path,
+    ):
+        prepared, _ = self._handoffs(tmp_path)
+        old = prepared.predicted_plan_path
+        entries = json.dumps({"plans": ["plans/2-demo.md"]})
+        prepared.manifest_path.write_text(entries, encoding="utf-8")
+        prepared = dataclasses.replace(
+            prepared,
+            should_replace=True,
+            collisions=[create_module.Collision(old, registered=True)],
+        )
+        (prepared.output_dir / "archive").write_text("not a directory")
+
+        with pytest.raises(CreateError, match="no new plan was written"):
+            create_module._publish_create_plan("demo", prepared=prepared, repo_root=tmp_path)
+
+        assert old.read_text(encoding="utf-8") == "published plan\n"
+        assert prepared.manifest_path.read_text(encoding="utf-8") == entries
+
+    def test_a_part_removed_detail_bundle_keeps_its_archived_copy(
+        self, tmp_path, monkeypatch,
+    ):
+        # The copy is the only place the removed files still exist.
+        source = tmp_path / "2-demo.md"
+        source.write_text("plan\n", encoding="utf-8")
+        bundle = tmp_path / "plan-details" / "demo"
+        bundle.mkdir(parents=True)
+        (bundle / "step-1.md").write_text("one", encoding="utf-8")
+        remove = create_module.shutil.rmtree
+
+        def part_way(path, *args, **kwargs):
+            if Path(path) != bundle:
+                return remove(path, *args, **kwargs)
+            (bundle / "step-1.md").unlink()
+            raise OSError("busy")
+
+        monkeypatch.setattr(create_module.shutil, "rmtree", part_way)
+
+        result = create_module.archive_existing_source(source, tmp_path / "2-new.md")
+
+        copy = tmp_path / "archive" / "plan-details" / "demo"
+        assert (copy / "step-1.md").read_text(encoding="utf-8").endswith("one")
+        assert source.read_text(encoding="utf-8") == "plan\n"
+        assert str(copy) in result.skipped[0]
+        assert not result.archived
+
+    def test_a_symlinked_detail_bundle_leaves_no_extra_archive_copy(self, tmp_path):
+        source = tmp_path / "2-demo.md"
+        source.write_text("plan\n", encoding="utf-8")
+        real = tmp_path / "elsewhere"
+        real.mkdir()
+        (real / "step-1.md").write_text("one", encoding="utf-8")
+        (tmp_path / "plan-details").mkdir()
+        (tmp_path / "plan-details" / "demo").symlink_to(real, target_is_directory=True)
+
+        result = create_module.archive_existing_source(source, tmp_path / "2-new.md")
+
+        assert not (tmp_path / "archive" / "plan-details" / "demo").exists()
+        assert "may be incomplete" not in result.skipped[0]
+        assert (real / "step-1.md").read_text(encoding="utf-8") == "one"
+
+    def test_replacement_refusal_names_the_plans_already_archived(
+        self, tmp_path, monkeypatch,
+    ):
+        prepared, _ = self._handoffs(tmp_path)
+        old = prepared.predicted_plan_path
+        earlier = prepared.output_dir / "1-demo.md"
+        earlier.write_text("earlier plan\n", encoding="utf-8")
+        prepared = dataclasses.replace(
+            prepared,
+            should_replace=True,
+            collisions=[
+                create_module.Collision(path, registered=True) for path in (earlier, old)
+            ],
+        )
+        archive = create_module.archive_existing_source
+
+        def second_fails(path, *args, **kwargs):
+            if path == old:
+                return create_module.ArchiveResult(skipped=["disk full"])
+            return archive(path, *args, **kwargs)
+
+        monkeypatch.setattr(create_module, "archive_existing_source", second_fails)
+        prepared.manifest_path.write_text(
+            json.dumps({"plans": ["plans/1-demo.md", "plans/2-demo.md"]}), encoding="utf-8"
+        )
+
+        expected = "(?s)disk full.*already archived.*1-demo.*removed manifest entry: plans/1-demo"
+        with pytest.raises(CreateError, match=expected) as failure:
+            create_module._publish_create_plan("demo", prepared=prepared, repo_root=tmp_path)
+
+        assert [old for old, _ in failure.value.replaced_archives] == [earlier]
+        assert failure.value.replaced_manifest_entries == ["plans/1-demo.md"]
+
+        assert old.read_text(encoding="utf-8") == "published plan\n"
 
     @pytest.mark.parametrize("change", ["directory", "checkout", "outside", "outside-checkout"])
     def test_fresh_publication_refuses_a_changed_parent_or_checkout(
@@ -13584,7 +13680,6 @@ class TestResumePromptAndFlag:
             plan_details_renamed_to = None
             plan_details_skip_reason = None
             replaced_archives: list = []
-            replaced_skipped: list = []
             replaced_manifest_entries: list = []
             split_proposal = None
             distilled_seed = None
@@ -13625,7 +13720,6 @@ class TestResumePromptAndFlag:
             plan_details_renamed_to = None
             plan_details_skip_reason = None
             replaced_archives: list = []
-            replaced_skipped: list = []
             replaced_manifest_entries: list = []
             split_proposal = None
             distilled_seed = None
@@ -13659,7 +13753,6 @@ class TestResumePromptAndFlag:
             plan_details_renamed_to = None
             plan_details_skip_reason = None
             replaced_archives: list = []
-            replaced_skipped: list = []
             replaced_manifest_entries: list = []
             distilled_seed = None
             iteration_stage_failure = None
@@ -13701,7 +13794,6 @@ class TestResumePromptAndFlag:
             plan_details_renamed_to = None
             plan_details_skip_reason = None
             replaced_archives: list = []
-            replaced_skipped: list = []
             replaced_manifest_entries: list = []
             split_proposal = None
             distilled_seed = None

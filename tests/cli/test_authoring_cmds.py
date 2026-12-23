@@ -520,7 +520,6 @@ class TestCmdCreateRouteArtifacts:
                 manifest_path=tmp_repo.manifest_path,
                 manifest_updated=False,
                 replaced_archives=[(original, target)],
-                replaced_skipped=["replacement skipped"],
             ),
         )
         reported = []
@@ -539,7 +538,33 @@ class TestCmdCreateRouteArtifacts:
         assert rc == 0
         assert len(reported) == 1
         assert reported[0].archived == [(original, target)]
-        assert reported[0].skipped == ["replacement skipped"]
+
+    def test_a_refused_replacement_logs_what_it_had_already_moved(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+
+        from plan_tool.create import CreateError
+
+        moved = tmp_repo.root / "archive" / "1-demo.replaced.md"
+
+        def refuse(_slug, **_kwargs):
+            raise CreateError(
+                "could not replace",
+                replaced_archives=[(tmp_repo.root / "1-demo.md", moved)],
+                replaced_manifest_entries=["1-demo.md"],
+            )
+
+        ended = []
+        monkeypatch.setattr(authoring, "create_plan", refuse)
+        monkeypatch.setattr(
+            authoring.RunLogWriter, "run_end",
+            lambda _self, **kwargs: ended.append(kwargs["result"]),
+        )
+
+        assert main(tmp_repo.argv("create", "demo", "--from", "idea", "--yes")) == 1
+        assert ended[-1]["archived_paths"] == ["archive/1-demo.replaced.md"]
+        assert ended[-1]["manifest_updated"] is True
 
     def test_cmd_create_direct_archives_raw_source_only_after_clean_completion(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
@@ -7616,6 +7641,29 @@ def test_a_refused_branch_restore_is_reported_and_the_binding_is_still_cleared(
     assert "restored branch keep" not in err.replace("could not restore branch keep", "")
     assert get_binding(tmp_path, "demo") is None
     assert notes.read_text() == "only copy\n"
+
+
+@pytest.mark.parametrize("bound", ["elsewhere", None])
+def test_recovery_leaves_a_binding_this_run_did_not_set(
+    tmp_path, capsys, monkeypatch, bound,
+):
+    # Another run may have rebound the slug; recovery must not remove its link.
+    import subprocess
+    from types import SimpleNamespace
+
+    from plan_tool.branch_binding import get_binding, set_binding
+    from plan_tool.cli import authoring
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    if bound is not None:
+        set_binding(tmp_path, "demo", bound)
+    monkeypatch.setattr(authoring, "restore_branch", lambda _root, _branch: "restored")
+    args = SimpleNamespace(_branch_collision_rollback=("main", "demo", "plan/demo-2"))
+
+    authoring._rollback_branch_collision(args, tmp_path)
+
+    assert get_binding(tmp_path, "demo") == bound
+    assert "cleared binding" not in capsys.readouterr().err
 
 
 def test_a_stopped_detail_run_prints_commands_with_the_flags_it_was_started_with(
