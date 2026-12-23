@@ -90,7 +90,8 @@ label.
    the categories it derived the bump from, and commits `pyproject.toml`,
    `uv.lock`, `CHANGELOG.md`, and the deleted fragments as `Release X.Y.Z`. A
    failure before the commit restores those paths to HEAD.
-3. Push the branch and open a pull request. After it merges, update local
+3. Push the branch and open a pull request.
+   [Check the candidate](#check-the-candidate) before it merges. After it merges, update local
    `main` to the merge commit (or squash commit). With the maintainer's go-ahead,
    run `uv run scripts/release.py --publish --dry-run`, then
    `uv run scripts/release.py --publish`. This explicit publication command
@@ -154,6 +155,32 @@ Jira check in step 1 remains manual.
 
 If the script cannot restore the release paths after a failure, it prints the
 `git restore` command to run before retrying.
+
+### Check the candidate
+
+The test suite stubs every model backend, and the release pull request shows
+only the version bump and notes. These checks cover what neither can see. They
+apply to a release cut by the script or by hand.
+
+1. **Review the whole range** from the previous tag to the candidate
+   (`git diff vX.Y.Z..HEAD`), for example with `/code-review high`. Look for
+   problems between changes that were reviewed separately, and for breaks
+   against the previous release. Fix each finding before the release, or file
+   it in the backlog.
+2. **Smoke test with a real backend** in a throwaway repository, running the
+   candidate build (`uv run --project <clone> plan-tool`):
+
+   | Run | Check after it |
+   | --- | --- |
+   | `create`, `detail`, `split`, `merge`, `scope-out --apply` | The plan parses, step ids run 1..N, each `detail:` path exists, and each `# Step N` heading matches its step. |
+   | `validate` on the repository's existing plans | Plans written by the previous release still load. |
+   | Each changelog entry that changes how a backend is called | The new behavior, exercised against the real CLI. |
+
+3. **Record the result** in the release pull request: the commit checked, what
+   ran, what passed and what was not exercised.
+
+If `main` gains commits after the check and before publication, check the new
+commits too, because publication tags the current `main`.
 
 ### Cut a release by hand
 
