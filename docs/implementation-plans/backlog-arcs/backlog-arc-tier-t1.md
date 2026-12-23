@@ -35,7 +35,7 @@ push automatically; push only when the user explicitly requests it.
    As of 2026-12-23 the unblocked `plan` + `ready` BUG entry is the shared
    model-failure receipt entry (its remaining slices); the `create`
    publication-lock entries are `evidence-gated`. Drain's
-   `direct` + `ready` lane is the `MINOR` retry-prompt entry; that lane does
+   `direct` + `ready` lane is the three plan archiving entries; that lane does
    not outrank an unblocked BUG for promotion.
 2. **Historical: the original T1 work is delivered.** The plan-execution and
    post-run-reconciliation trust prerequisites that defined this tier shipped

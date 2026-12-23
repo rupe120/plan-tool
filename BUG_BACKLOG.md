@@ -702,6 +702,19 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** skip source archival for a path already replaced.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
+### Failures after a replacement archive do not all report what moved
+
+- **Files:** `plan_tool/create.py:_publish_create_plan`,
+  `plan_tool/cli/authoring.py:_rollback_branch_collision`.
+- **Symptom:** read in code, not reproduced. Only a skipped archive reports the
+  plans already moved. A manifest, write or reparse error afterwards, or an
+  interrupt, logs no `archived_paths`. Recovery also says it cleared a binding
+  when `git config` could not remove it.
+- **Fix:** carry the moved plans on every later exit, and report "cleared" only
+  when `clear_binding` succeeds.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: either one met in use.
+
 ### A file that is not UTF-8 crashes archiving
 
 - **Files:** `plan_tool/create.py:archive_existing_source`,

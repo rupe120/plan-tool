@@ -66,8 +66,10 @@ which `cmd_create` performs only for the clean routes named above.
 A replacement that cannot archive an old plan stops before writing the new one.
 The error names that plan, the reason, and anything already archived or removed
 from the manifest; the plan that failed keeps its plan file and manifest entry.
-Check its `plan-details/<slug>/` folder against `archive/` before rerunning: a
-failure part way through archiving can leave that folder incomplete.
+Check its `plan-details/<slug>/` folder before rerunning. Two plans for one slug
+share that folder, so it may have moved to `archive/` with the first. A failure
+while removing it can leave it incomplete with no archived copy; restore it from
+git or a backup.
 
 ## Why a normalized incomplete result is not re-created
 
