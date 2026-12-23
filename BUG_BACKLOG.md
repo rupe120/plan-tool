@@ -682,13 +682,42 @@ Durable re-open conditions for retired items are recorded in
   during the call (under `--all`, the whole sweep); the owner accepted it for that
   verb on 2026-12-22, and its help text says so.
 
+### A failed archive can delete detail files
+
+- **Files:** `plan_tool/create.py:archive_existing_source`.
+- **Symptom:** when removing the source `plan-details/<slug>/` folder fails part
+  way, the error path deletes the complete archived copy, so the files already
+  removed exist nowhere. Reproduced 2026-12-23 with a removal that fails after
+  one file.
+- **Fix:** once removal of the source folder has started, keep the archived copy
+  and name it in the reason.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+### `create --from-existing` can archive the plan it just wrote
+
+- **Files:** `plan_tool/cli/authoring.py:cmd_create` (source archival).
+- **Symptom:** read in code, not reproduced. When the source file has the new
+  plan's own path, publication replaces it and source archival then moves the
+  new plan to `archive/`, leaving the manifest pointing at a missing file.
+- **Fix:** skip source archival for a path already replaced.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+### A file that is not UTF-8 crashes archiving
+
+- **Files:** `plan_tool/create.py:archive_existing_source`,
+  `_copy_details_bundle_for_archive`.
+- **Symptom:** read in code, not reproduced. `UnicodeDecodeError` escapes the
+  `OSError` handlers, giving a traceback instead of a reason, and can leave the
+  staging folder in `archive/`.
+- **Fix:** treat a decode failure as a skipped archive at both reads.
+- **Route:** direct · **Readiness:** ready · **Tier:** junior.
+
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans
-  in checkouts other than the one create holds. A failure part way through
-  removing a source detail bundle also needs recovery that preserves the
-  complete copy and reports what remains. A replacement that cannot archive the
-  old plan refuses before writing. No loss has been observed from the rest.
+  in checkouts other than the one create holds. A replacement that cannot
+  archive the old plan refuses before writing. No loss has been observed from
+  these moves.
 - **Scope for follow-up:** determine archive target ownership, replacement
   authorization, manifest cleanup, and operator-visible recovery. Include
   source classification changes and symlinked plan entries.
