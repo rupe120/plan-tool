@@ -6322,7 +6322,8 @@ def _offer_new_step_intents(
         return new_steps
     named = ", ".join(str(i) for i in wanted)
     if not yes and not sys.stdin.isatty():
-        warn(f"no intent drafted for step(s) {named} without a terminal; pass -y or add `intent:` by hand")
+        # The command carries on, so never suggest re-running it.
+        warn(f"no intent drafted for step(s) {named} without a terminal; add `intent:` to the plan by hand")
         return new_steps
     source = [f"Plan intent: {plan.intent}"] if is_usable_intent(plan.intent) else []
     for step in replaced:
@@ -6923,7 +6924,7 @@ def merge_steps(
 
     ``dry_run=True`` validates and computes the renumber / new-plan preview on
     the :class:`MergeResult` but performs no disk mutation. ``merge_steps``
-    never prompts — step 3's ``cmd_merge`` owns the TTY confirmation gate via
+    prompts only to review drafted intents — step 3's ``cmd_merge`` owns the TTY confirmation gate via
     :func:`_confirm_merge` before it calls here.
 
     Raises :class:`DetailError` (before any disk mutation) for fewer than two
@@ -7118,6 +7119,13 @@ def merge_steps(
     # downstream → write plan, with the adoptable body retired first →
     # re-author merged → archive the remaining folded files.
 
+    # Offered first: it can wait on the operator, and the bodies are read after.
+    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
+        new_steps = _offer_new_step_intents(
+            plan, new_steps, [merged_new_id], member_steps, repo_root=repo_root,
+            invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
+        )
+
     # 1. Snapshot the folded members' detail paths and read their FULL bodies
     #    (the combine input). Tolerates undetailed members — a merge needs only
     #    a not-yet-done set, and a PENDING/CURRENT member may carry no detail yet.
@@ -7137,12 +7145,6 @@ def merge_steps(
                 require_supported_detail_format_version(body, path=member_path)
                 prior_bodies.append(strip_detail_format_version_marker(body))
     prior_body = "\n\n".join(prior_bodies)
-
-    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
-        new_steps = _offer_new_step_intents(
-            plan, new_steps, [merged_new_id], member_steps, repo_root=repo_root,
-            invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
-        )
 
     if author_details and batch_stop is not None and batch_stop.observe():
         return MergeResult(

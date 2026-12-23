@@ -15863,7 +15863,10 @@ class TestSplitAndMergeOfferIntents:
 
         plan = parse_plan(plan_path)
         assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
-        assert "no intent drafted for step(s) 1, 2" in capsys.readouterr().err
+        warned = capsys.readouterr().err
+        assert "no intent drafted for step(s) 1, 2" in warned
+        # The split already happened; re-running it would split again.
+        assert "-y" not in warned
 
     def test_a_dry_run_asks_for_nothing(self, tmp_path: Path) -> None:
         def refuse(_prompt: str) -> str:
@@ -15887,6 +15890,33 @@ class TestSplitAndMergeOfferIntents:
         plan = parse_plan(plan_path)
         expected = ["why 1", "why 2"] if yes else [None, "my own why"]
         assert [plan.step_by_id(i).intent for i in (1, 2)] == expected
+
+    def test_merge_reads_the_detail_bodies_after_the_intent_offer(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _build_merge_plan(tmp_path)
+        member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
+        member.parent.mkdir(parents=True)
+        member.write_text(_GOOD_BODY, encoding="utf-8")
+        plan = parse_plan(plan_path)
+        plan.steps[1].detail = "plan-details/merge/02-build-core.md"
+        write_plan(plan_path, plan)
+        prompts: list[str] = []
+
+        def edit_while_drafting(_prompt: str) -> str:
+            member.write_text(
+                member.read_text(encoding="utf-8") + "EDITED WHILE WAITING\n",
+                encoding="utf-8",
+            )
+            return ""
+
+        merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path, yes=True,
+            intent_invoker=edit_while_drafting,
+            invoker=lambda p: prompts.append(p) or _GOOD_BODY,
+        )
+
+        assert "EDITED WHILE WAITING" in prompts[0]
 
     def test_merge_offers_one_when_the_members_disagree(self, tmp_path: Path) -> None:
         plan_path = _build_merge_plan(tmp_path)
