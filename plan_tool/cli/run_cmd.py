@@ -1374,7 +1374,10 @@ def cmd_run(args: argparse.Namespace) -> int:
             archive_outcome = _archive_on_completion(
                 path, ctx=ctx, manifest_path=manifest_path
             )
-            archived = True
+            # A skipped archive keeps the ``plan-tool sweep`` next step.
+            archived = (
+                archive_outcome is not None and archive_outcome.archived_to is not None
+            )
 
         # ``--commit``: one commit for the green step at single-step scope too
         # (mirrors the ``--all`` sweep; was inert without ``--all``). Uses the

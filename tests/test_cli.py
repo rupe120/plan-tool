@@ -4267,6 +4267,69 @@ class TestCmdRunAll:
         # The --archive branch replaces the sweep next-step hint.
         assert "plan-tool sweep" not in out
 
+    def test_archive_that_skips_the_plan_still_suggests_sweep(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """A plan left in place still needs the sweep that will archive it."""
+        from plan_tool.cli import app as cli_module
+        from plan_tool import launcher as launcher_module
+
+        repo = tmp_path
+        (repo / ".git").mkdir()
+        plans_dir = repo / "plans"
+        plans_dir.mkdir()
+        plan_path = plans_dir / "sweep.md"
+        # Steps 1-2 already done, step 3 current — running step 3 takes
+        # the plan to N/N done.
+        plan_path.write_text(
+            "---\n"
+            "title: Almost Done\n"
+            "status: in-progress\n"
+            "priority: medium\n"
+            "steps:\n"
+            "  - id: 1\n"
+            "    title: First step\n"
+            "    status: done\n"
+            "  - id: 2\n"
+            "    title: Second step\n"
+            "    status: done\n"
+            "  - id: 3\n"
+            "    title: Third step\n"
+            "    status: current\n"
+            "---\n",
+            encoding="utf-8",
+        )
+        manifest = repo / "m.json"
+        manifest.write_text(
+            _json.dumps({"plans": ["plans/sweep.md"]}), encoding="utf-8"
+        )
+
+        detail = plans_dir / "plan-details" / "sweep" / "step-1.md"
+        detail.parent.mkdir(parents=True)
+        detail.write_bytes(b"caf\xe9\n")
+
+        original_run_step = launcher_module.run_step
+
+        def patched_run_step(*args, **kwargs):
+            kwargs["invoker"] = lambda prompt: (0, _run_all_ok_stdout())
+            return original_run_step(*args, **kwargs)
+
+        monkeypatch.setattr("plan_tool.cli.run_cmd.run_step", patched_run_step)
+        monkeypatch.chdir(repo)
+
+        rc = cli_module.main(
+            [
+                "--manifest", str(manifest),
+                "run", "sweep", "--step", "3", "--archive",
+            ]
+        )
+        assert rc == 0
+        assert plan_path.is_file()
+        assert "plan-tool sweep" in capsys.readouterr().err
+
     def test_archive_noop_note_on_non_terminal_step(
         self,
         tmp_path: Path,

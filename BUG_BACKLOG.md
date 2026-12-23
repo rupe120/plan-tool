@@ -695,6 +695,26 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
   Evidence gate: either one met in use.
 
+### Archiving silently skips a detail subfolder it cannot read
+
+- **Files:** `plan_tool/sweep.py:_stage_plan_details`,
+  `plan_tool/create.py:_copy_details_bundle_for_archive`.
+- **Symptom:** found in review, not reproduced here. `rglob` passes over an
+  unreadable subfolder, so the copy is published without it and only the
+  source removal fails. Nothing is deleted that was not copied.
+- **Fix:** walk with an error callback that raises.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** junior.
+  Evidence gate: an unreadable detail folder met in use.
+
+### A failed `sweep` or `withdraw` plan move can leave a copy in `archive/`
+
+- **Files:** `plan_tool/sweep.py:_move_plan_and_details`.
+- **Symptom:** read in code, not reproduced. If writing the archived plan or
+  removing the source fails, the partial or full copy stays and a rerun
+  archives beside it.
+- **Fix:** remove the copy while the source still exists.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** junior.
+
 ### A plan file that is not UTF-8 crashes commands while they load it
 
 - **Files:** `plan_tool/parser.py:parse_plan`.

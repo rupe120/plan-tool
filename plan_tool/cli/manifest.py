@@ -930,6 +930,7 @@ def _print_sweep_report(
     else:
         prefix = "sweep: "
         archive_verb = "archived"
+        completed_n = sum(o.archived_to is not None for o in report.archived)
 
     parts = [f"{completed_n} {archive_verb}"]
     parts.append(f"{partial_n} partial")

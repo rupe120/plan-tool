@@ -1741,3 +1741,27 @@ def test_a_source_bundle_that_cannot_be_removed_still_deregisters_the_plan(
     copy = plans_dir / "archive" / "plan-details" / "foo"
     assert any(str(copy) in reason for reason in outcome.skipped)
     assert (copy / "step-1.md").read_text(encoding="utf-8").endswith("# Step 1\n")
+
+
+def test_an_empty_detail_folder_is_archived_with_the_plan(tmp_path: Path) -> None:
+    repo, plans_dir, manifest, detail = _completed_plan_with_detail(tmp_path)
+    detail.unlink()
+
+    outcome = _archive("sweep", repo, plans_dir / "1-foo.md", manifest)
+
+    assert outcome.skipped == []
+    assert not detail.parent.exists()
+
+
+def test_sweep_headline_does_not_count_a_skipped_plan_as_archived(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, plans_dir, manifest, detail = _completed_plan_with_detail(tmp_path)
+    (repo / ".git").mkdir(exist_ok=True)
+    detail.write_bytes(b"caf\xe9\n")
+
+    assert main(["--repo-root", str(repo), "--manifest", str(manifest), "sweep", "-y"]) == 0
+
+    out = capsys.readouterr().out
+    assert "sweep: 0 archived" in out
+    assert "not archived" in out
