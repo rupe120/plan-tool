@@ -6128,6 +6128,7 @@ def _migrate_and_write_split(
     repo_root: Path,
     target_id: int,
     shift: int,
+    on_published: Optional[Callable[[], None]] = None,
 ) -> None:
     """Migrate details, then persist the split plan — all-or-nothing.
 
@@ -6183,7 +6184,13 @@ def _migrate_and_write_split(
         )
     except BaseException:  # Ctrl-C between the renames and the write must roll back too
         if _is_published(plan_path, written):
-            warn(f"interrupted after {plan_path.name} was saved; the split is applied")
+            warn(
+                f"{plan_path.name} was saved before the command stopped, so the split "
+                "is applied; its new steps still need `detail`"
+            )
+            _discard_detail_checkpoints(plan_path, repo_root, [target_id])
+            if on_published is not None:
+                on_published()
         else:
             _rollback_detail_migration(journal)
         raise
@@ -6433,6 +6440,18 @@ def split_step(
             target_id, target.title, new_ids, titles, [], stopped_before_publication=True,
         )
 
+    def report_applied_split() -> None:
+        report_renumber(renumber)
+        warn_ref_hits(
+            _scan_surviving_step_refs(
+                plan_path,
+                parse_plan(plan_path).steps,
+                repo_root=repo_root,
+                moved_ids=moved_or_carved(renumber),
+                replaced_ids=new_ids,
+            )
+        )
+
     _migrate_and_write_split(
         plan_path,
         plan,
@@ -6440,6 +6459,7 @@ def split_step(
         repo_root=repo_root,
         target_id=target_id,
         shift=shift,
+        on_published=report_applied_split,
     )
 
     # Best-effort step-provenance telemetry (#238 plan-mass "audit-induced
@@ -7076,7 +7096,25 @@ def merge_steps(
         )
     except BaseException:  # Ctrl-C between the renames and the write must roll back too
         if _is_published(plan_path, written):
-            warn(f"interrupted after {plan_path.name} was saved; the merge is applied")
+            warn(
+                f"{plan_path.name} was saved before the command stopped, so the merge "
+                "is applied; the merged step still needs `detail`"
+            )
+            _discard_detail_checkpoints(
+                plan_path, repo_root, [step.id for step in member_steps]
+            )
+            for _body, archived in retired:
+                tool(f"archived a folded step's detail body to {archived}")
+            report_renumber(renumber)
+            warn_ref_hits(
+                _scan_surviving_step_refs(
+                    plan_path,
+                    parse_plan(plan_path).steps,
+                    repo_root=repo_root,
+                    moved_ids=ref_scan_ids,
+                    replaced_ids=[merged_new_id],
+                )
+            )
         else:
             _rollback_detail_migration(migrations)
             for body, archived in retired:

@@ -543,8 +543,9 @@ def parse_plan(path: str | Path) -> Plan:
 def publish_plan_bytes(path: Path, data: bytes) -> None:
     """Replace a plan file so an interrupt leaves the old or the new one whole.
 
-    Keeps what an in-place write kept: a symlink stays a link, the mode is
-    unchanged, and a read-only plan is refused.
+    A symlink stays a link, the mode is unchanged and a read-only plan is
+    refused. The new file belongs to the writer, and ACLs, extended attributes
+    and hard links are not carried over.
     """
     target = path.resolve(strict=True)
     if not os.access(target, os.W_OK):

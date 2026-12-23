@@ -907,11 +907,12 @@ Durable re-open conditions for retired items are recorded in
 
 ## RISK
 
-### `create` and `reprocess` write plan files in place
+### `create`, `reprocess` and the apply revert write plan files in place
 
 - **Severity:** RISK
 - **Files:** `plan_tool/create.py` (the `write_text` calls on the plan file),
-  `plan_tool/reprocess.py`.
+  `plan_tool/reprocess.py`, and `plan_tool/launcher.py`'s apply-revert helpers
+  (`_restore_text_files` and its after-exception sibling).
 - **Symptom:** read in code, not reproduced. These writes bypass `write_plan`, so
   an interrupt during one can leave the plan truncated.
 - **Fix:** publish them through `parser.publish_plan_bytes`, or record why a

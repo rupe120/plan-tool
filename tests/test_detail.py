@@ -19034,6 +19034,11 @@ def test_an_interrupt_after_the_plan_is_saved_keeps_the_moved_files(
         raise KeyboardInterrupt
 
     monkeypatch.setattr(detail_module, "publish_plan_bytes", publish_then_interrupt)
+    discarded: list[list[int]] = []
+    monkeypatch.setattr(
+        detail_module, "_discard_detail_checkpoints",
+        lambda _plan, _root, ids: discarded.append(list(ids)),
+    )
     with pytest.raises(KeyboardInterrupt):
         _restructure(plan_path, tmp_path, command)
 
@@ -19042,4 +19047,32 @@ def test_an_interrupt_after_the_plan_is_saved_keeps_the_moved_files(
     assert not body.exists()
     pointer = parse_plan(plan_path).step_by_id(new_id).detail
     assert pointer == f"plan-details/merge/{moved.name}"
-    assert "is applied" in capsys.readouterr().err
+    # The replaced steps' cached bodies must not be replayed, and the numbers
+    # must still be printed: a re-run cannot rebuild them.
+    assert discarded == [[2] if command == "split" else [2, 3]]
+    out = capsys.readouterr()
+    assert "is applied" in out.err
+    assert f"step {old_id} → {new_id}" in out.out + out.err
+
+
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_a_publish_that_fails_before_replacing_still_rolls_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str,
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path, folder, body, old_id, _new = _numbered_downstream(
+        tmp_path, command, named_for_new_id=False,
+    )
+    before = plan_path.read_bytes()
+
+    def refuse(_path, _data):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(detail_module, "publish_plan_bytes", refuse)
+    with pytest.raises(PermissionError):
+        _restructure(plan_path, tmp_path, command)
+
+    assert plan_path.read_bytes() == before
+    assert body.read_text(encoding="utf-8") == f"# Step {old_id} — Downstream\n"
+    assert [p.name for p in folder.glob("*-downstream.md")] == [body.name]

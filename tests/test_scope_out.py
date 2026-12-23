@@ -3401,16 +3401,16 @@ def test_atomic_publication_failure_leaves_or_restores_exact_plan(
     real_atomic = scope_out.durable_write_bytes
     calls = []
 
-    def fail_publication(target, payload):
+    def fail_publication(target, payload, **options):
         calls.append(payload)
         if len(calls) == 1:
             if phase == "after":
-                real_atomic(target, payload)
+                real_atomic(target, payload, **options)
             else:
                 # A partial staging write never touches the canonical plan.
                 target.with_suffix(".partial").write_bytes(payload[:9])
             raise OSError("publication interrupted")
-        real_atomic(target, payload)
+        real_atomic(target, payload, **options)
 
     monkeypatch.setattr(scope_out, "durable_write_bytes", fail_publication)
     with pytest.raises(OSError, match="publication interrupted"):
@@ -3429,11 +3429,11 @@ def test_plan_restoration_failure_is_reported_with_original_cause(
     real_write = scope_out.write_plan
     published = None
 
-    def fail_restore(target, payload):
+    def fail_restore(target, payload, **options):
         nonlocal published
         if published is not None:
             raise OSError("restore unavailable")
-        real_atomic(target, payload)
+        real_atomic(target, payload, **options)
         published = payload
 
     def publish_then_fail(*args, **kwargs):
