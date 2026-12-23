@@ -682,17 +682,6 @@ Durable re-open conditions for retired items are recorded in
   during the call (under `--all`, the whole sweep); the owner accepted it for that
   verb on 2026-12-22, and its help text says so.
 
-### A failed archive can delete detail files
-
-- **Files:** `plan_tool/create.py:archive_existing_source`.
-- **Symptom:** when removing the source `plan-details/<slug>/` folder fails part
-  way, the error path deletes the complete archived copy, so the files already
-  removed exist nowhere. Reproduced 2026-12-23 with a removal that fails after
-  one file.
-- **Fix:** once removal of the source folder has started, keep the archived copy
-  and name it in the reason.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ### `create --from-existing` can archive the plan it just wrote
 
 - **Files:** `plan_tool/cli/authoring.py:cmd_create` (source archival).

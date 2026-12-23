@@ -1351,6 +1351,7 @@ def archive_existing_source(
             )
             return result
 
+    removing_bundle = False
     try:
         durable_write_text(
             archived_source,
@@ -1363,13 +1364,18 @@ def archive_existing_source(
             and details_dst is not None
         ):
             _publish_archive_dir(details_tmp, details_dst)
+            removing_bundle = True
             shutil.rmtree(details_src)
         result.archived.append((source, archived_source))
         result.archived.extend(detail_archived_pairs)
     except OSError as exc:
         if details_tmp is not None and details_tmp.exists():
             shutil.rmtree(details_tmp, ignore_errors=True)
-        if details_dst is not None and details_dst.exists():
+        reason = str(exc)
+        if removing_bundle:
+            # Files may already be gone from the source: keep the only full copy.
+            reason += f"; {details_src} may be incomplete, its copy is in {details_dst}"
+        elif details_dst is not None and details_dst.exists():
             try:
                 shutil.rmtree(details_dst)
             except OSError:
@@ -1385,10 +1391,10 @@ def archive_existing_source(
                 archived_source.unlink()
             except OSError:
                 result.skipped.append(
-                    f"manual recovery required after partial archive of {source}: {exc}"
+                    f"manual recovery required after partial archive of {source}: {reason}"
                 )
                 return result
-        result.skipped.append(f"could not archive {source}: {exc}")
+        result.skipped.append(f"could not archive {source}: {reason}")
         return result
 
     return result

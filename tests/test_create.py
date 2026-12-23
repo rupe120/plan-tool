@@ -5933,6 +5933,33 @@ class TestCreatePlanFinalization:
         assert old.read_text(encoding="utf-8") == "published plan\n"
         assert prepared.manifest_path.read_text(encoding="utf-8") == entries
 
+    def test_a_part_removed_detail_bundle_keeps_its_archived_copy(
+        self, tmp_path, monkeypatch,
+    ):
+        # The copy is the only place the removed files still exist.
+        source = tmp_path / "2-demo.md"
+        source.write_text("plan\n", encoding="utf-8")
+        bundle = tmp_path / "plan-details" / "demo"
+        bundle.mkdir(parents=True)
+        (bundle / "step-1.md").write_text("one", encoding="utf-8")
+        remove = create_module.shutil.rmtree
+
+        def part_way(path, *args, **kwargs):
+            if Path(path) != bundle:
+                return remove(path, *args, **kwargs)
+            (bundle / "step-1.md").unlink()
+            raise OSError("busy")
+
+        monkeypatch.setattr(create_module.shutil, "rmtree", part_way)
+
+        result = create_module.archive_existing_source(source, tmp_path / "2-new.md")
+
+        copy = tmp_path / "archive" / "plan-details" / "demo"
+        assert (copy / "step-1.md").read_text(encoding="utf-8").endswith("one")
+        assert source.read_text(encoding="utf-8") == "plan\n"
+        assert str(copy) in result.skipped[0]
+        assert not result.archived
+
     def test_replacement_refusal_names_the_plans_already_archived(
         self, tmp_path, monkeypatch,
     ):

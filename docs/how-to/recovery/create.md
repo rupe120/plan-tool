@@ -70,8 +70,8 @@ reason saying manual recovery is required: that plan is then only in `archive/`,
 as `<stem>.replaced*.md`.
 Check its `plan-details/<slug>/` folder before rerunning. Two plans for one slug
 share that folder, so it may have moved to `archive/` with the first. A failure
-while removing it can leave it incomplete with no archived copy; restore it from
-git or a backup.
+while removing it can leave it incomplete; the reason then names the archived
+copy to restore from.
 
 ## Why a normalized incomplete result is not re-created
 
