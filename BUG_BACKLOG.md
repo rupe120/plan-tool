@@ -968,18 +968,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** review of the repeated-heading refusal in `create`; carried here when its temporary handoff was retired, 2026-11-13.
 
-### Ctrl-C during `scope-out`'s apply is not rolled back
-
-- **Files:** `plan_tool/scope_out.py:apply_narrow`.
-- **Symptom:** read in code, not reproduced or reported. The rollback runs under
-  `except Exception`, so a `KeyboardInterrupt` between the detail-file moves and
-  the plan write leaves detail files moved or archived while the plan keeps its
-  old step numbers.
-- **Fix:** run the same rollback on an interrupt, then re-raise it.
-- **Approach:** first reproduce it with an injected interrupt after one rename,
-  and keep that as the regression test.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ## MINOR
 
 ### Candidate consolidation: the lenient text-guard group and the inner "outside fenced spans" idiom (strict plan-body boundary shipped 2026-11-30)

@@ -38,6 +38,7 @@ from typing import Callable, Optional
 from plan_tool import locator
 from plan_tool.fileio import durable_write_bytes
 from plan_tool.seed_paths import default_seeds_dir
+from plan_tool.style import warn
 from plan_tool.detail import (
     _DETAIL_ID_PREFIX_RE,
     _repo_relative,
@@ -1167,7 +1168,7 @@ def apply_narrow(
             final_tree = copy.deepcopy(concept_update.updated_tree)
             final_tree.plan_fingerprint = compute_plan_fingerprint(plan_path)
             save_concepts(plan_path, final_tree, publish=publish)
-    except Exception as exc:
+    except BaseException as exc:  # Ctrl-C between the moves and the write too
         detail_errors = _rollback(journal)
         errors = list(detail_errors)
         for target, (before, payload, mode) in reversed(receipts.items()):
@@ -1189,10 +1190,13 @@ def apply_narrow(
                         pass  # the failed read/restore is already reported above
         if errors:
             detail_state = "detail undo incomplete" if detail_errors else "detail moves restored"
-            raise NarrowError(
-                f"narrowing failed ({exc}); rollback incomplete: " + "; ".join(errors)
+            report = (
+                "rollback incomplete: " + "; ".join(errors)
                 + f"; {detail_state}; inspect plan and detail paths before retrying"
-            ) from exc
+            )
+            if isinstance(exc, Exception):
+                raise NarrowError(f"narrowing failed ({exc}); {report}") from exc
+            warn(f"narrowing interrupted; {report}")  # keep the interrupt itself
         raise
 
     ref_scan_hits = _narrow_ref_scan_hits(

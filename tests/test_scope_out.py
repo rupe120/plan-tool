@@ -3198,6 +3198,33 @@ def test_refused_plan_write_preserves_the_concurrent_edit_and_undoes_details(
         real_write(path, plan)
 
 
+@pytest.mark.parametrize("published", [False, True])
+@pytest.mark.parametrize("interrupt", [KeyboardInterrupt, SystemExit])
+def test_interrupted_apply_rolls_back_and_re_raises_the_interrupt(
+    tmp_path, monkeypatch, rollback_case, interrupt, published,
+):
+    """An interrupt after the detail moves must not leave them renumbered
+    under the old plan, and must still propagate as itself."""
+    path, _, preview, details = rollback_case
+    before = path.read_bytes()
+    real_write = scope_out.write_plan
+
+    def interrupted_write(*args, **kwargs):
+        if published:
+            real_write(*args, **kwargs)
+        raise interrupt
+
+    monkeypatch.setattr(scope_out, "write_plan", interrupted_write)
+    with pytest.raises(interrupt):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    assert path.read_bytes() == before
+    assert sorted(p.name for p in (tmp_path / _detail("01-first.md")).parent.glob("*.md")) == [
+        "01-first.md", "02-second.md", "03-third.md",
+    ]
+    assert all(detail.read_bytes() == text for detail, text in details.items())
+
+
 def test_failed_write_restores_frontmatter_but_keeps_body_edit_it_observed(
     tmp_path, monkeypatch, rollback_case,
 ):
