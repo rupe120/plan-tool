@@ -92,7 +92,7 @@ def _render_body_sweep_hits(hits) -> None:
     if not hits:
         return
     warn(
-        f"plan body or detail files still reference carved or renumbered work "
+        f"plan body or detail files mention work this carve removes or renumbers "
         f"({len(hits)} hit(s)) — sweep the prose (identifiers, then vocabulary); "
         f"auto-rewrite is out of scope:"
     )

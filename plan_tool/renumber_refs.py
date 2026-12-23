@@ -215,6 +215,9 @@ def warn_ref_hits(hits: Sequence[RefSweepHit]) -> None:
     """Print the lines to check after a structural edit or its preview."""
     if not hits:
         return
-    warn("these lines mention a step number that moves or is removed; check each:")
+    warn(
+        "these lines mention a step number that moves or is removed; numbers are "
+        "as before this change. Check each:"
+    )
     for hit in hits:
         warn(f"  {hit.path.name}:L{hit.line_no} {hit.description}: {hit.line}")

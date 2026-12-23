@@ -107,7 +107,7 @@ def test_report_asks_for_a_check_and_claims_nothing_about_the_step(
 
     lines = capsys.readouterr().err.splitlines()
     assert len(lines) == 3
-    assert "check each" in lines[0]
+    assert "as before this change" in lines[0]
     assert lines[1].endswith("demo.md:L4 mentions step 3: see step 3")
 
 
@@ -152,7 +152,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text("alpha\nbeta\nstep 4\n", encoding="utf-8")
 
-        hits = scan_step_refs([path], moved_ids={4: 6})
+        hits = scan_step_refs([path], moved_ids={4})
 
         assert [hit.line_no for hit in hits] == [3]
 
@@ -186,7 +186,7 @@ class TestScanStepRefs:
         # Catches a list read as its first number: a moved later id goes unreported.
         path = tmp_path / "body.md"
         path.write_text(f"{text}\n", encoding="utf-8")
-        moved = {i: i + 10 for i in (3, 4, 5, 7)}
+        moved = {i for i in (3, 4, 5, 7)}
 
         hits = scan_step_refs([path], moved_ids=moved)
 
@@ -208,7 +208,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text(f"{text}\n", encoding="utf-8")
 
-        assert scan_step_refs([path], moved_ids={5: 6, 9: 10, 429: 430}) == []
+        assert scan_step_refs([path], moved_ids={5, 9, 429}) == []
 
     @pytest.mark.parametrize(
         ("text", "line"),
@@ -226,7 +226,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_bytes(f"{text}\n".encode())
 
-        hits = scan_step_refs([path], moved_ids={5: 4})
+        hits = scan_step_refs([path], moved_ids={5})
 
         assert [(h.old_id, h.line_no, h.line) for h in hits] == [(5, 1, line)]
 
@@ -244,7 +244,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text(f"{text}\n", encoding="utf-8")
 
-        assert scan_step_refs([path], moved_ids={5: 4}) == []
+        assert scan_step_refs([path], moved_ids={5}) == []
 
     @pytest.mark.parametrize(
         "text", ["step\u00a05", "steps 2,\u00a05", "steps 2\u00a0and\u00a05"]
@@ -256,7 +256,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text(f"{text}\n", encoding="utf-8")
 
-        assert [h.old_id for h in scan_step_refs([path], moved_ids={5: 4})] == [5]
+        assert [h.old_id for h in scan_step_refs([path], moved_ids={5})] == [5]
 
     @pytest.mark.parametrize("text", ["step 5 - 3 retries", "steps 5-3"])
     def test_a_dash_counting_down_still_reports_the_first_id(
@@ -265,14 +265,14 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text(f"{text}\n", encoding="utf-8")
 
-        assert [h.old_id for h in scan_step_refs([path], moved_ids={5: 4})] == [5]
+        assert [h.old_id for h in scan_step_refs([path], moved_ids={5})] == [5]
 
     def test_unnumbered_file_heading_is_checked(self, tmp_path: Path) -> None:
         # A rename leaves such a file's heading alone, so it can go stale.
         path = tmp_path / "custom-notes.md"
         path.write_text("# Step 4 — Notes\n", encoding="utf-8")
 
-        assert [h.old_id for h in scan_step_refs([path], moved_ids={4: 5})] == [4]
+        assert [h.old_id for h in scan_step_refs([path], moved_ids={4})] == [4]
 
     def test_heading_number_is_skipped_but_its_title_is_checked(
         self, tmp_path: Path
@@ -281,7 +281,7 @@ class TestScanStepRefs:
         path = tmp_path / "02-build.md"
         path.write_text("# Step 2 — Wire step 3 output\n", encoding="utf-8")
 
-        hits = scan_step_refs([path], moved_ids={2: None, 3: 2})
+        hits = scan_step_refs([path], moved_ids={2, 3})
 
         assert [hit.old_id for hit in hits] == [3]
 

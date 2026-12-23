@@ -1234,7 +1234,7 @@ def _renumber_heading(path: Path, new_id: int, journal: list[tuple]) -> None:
     was = read_detail_h1(path)
     if was not in (None, new_id):
         journal.append(("heading", path, was))
-        rewrite_detail_h1(path, new_id=new_id)
+    rewrite_detail_h1(path, new_id=new_id)  # warns when the file cannot be read
 
 
 def _rollback(journal: list[tuple]) -> list[str]:
