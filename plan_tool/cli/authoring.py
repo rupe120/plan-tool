@@ -209,7 +209,7 @@ from plan_tool.review_persistence import (
     normalize_qualified_result,
 )
 from plan_tool.run_log import RunLogWriter, _bounded_violations
-from plan_tool.renumber_refs import warn_ref_hits
+from plan_tool.renumber_refs import report_renumber, warn_ref_hits
 from plan_tool.style import detail, error, info, success, warn
 
 
@@ -2803,13 +2803,7 @@ def cmd_split(args: argparse.Namespace) -> int:
                 f"({result.original_title!r}) into {len(result.new_ids)} "
                 f"step(s); no changes written."
             )
-            shifted = [
-                (old, new) for old, new in result.renumber if old != new
-            ]
-            if shifted:
-                info("  renumber:")
-                for old, new in shifted:
-                    info(f"    step {old} → {new}")
+            report_renumber(result.renumber)
             info("  resulting plan:")
             for sid, title, deps in result.new_plan:
                 dep_txt = f"  (depends_on {deps})" if deps else ""
@@ -2827,6 +2821,7 @@ def cmd_split(args: argparse.Namespace) -> int:
         info(f"  was: {result.original_title}")
         for sid, title in zip(result.new_ids, result.new_titles):
             info(f"  {sid:>2}. {title}")
+        report_renumber(result.renumber)
         warn_ref_hits(result.ref_scan_hits)
 
         # Authoring outcome for the new halves, grouped like a detail run.
@@ -3027,13 +3022,7 @@ def cmd_merge(args: argparse.Namespace) -> int:
                 f"[dry-run] would merge step(s) {result.folded_ids} into step "
                 f"{result.merged_id}; no changes written."
             )
-            shifted = [
-                (old, new) for old, new in result.renumber if old != new
-            ]
-            if shifted:
-                info("  renumber:")
-                for old, new in shifted:
-                    info(f"    step {old} → {new}")
+            report_renumber(result.renumber)
             info("  resulting plan:")
             for sid, title_, deps in result.new_plan:
                 dep_txt = f"  (depends_on {deps})" if deps else ""
@@ -3046,6 +3035,7 @@ def cmd_merge(args: argparse.Namespace) -> int:
         folded_txt = ", ".join(str(i) for i in result.folded_ids)
         success(f"merged step(s) {folded_txt} into step {result.merged_id}")
         info(f"  now: {result.merged_title}")
+        report_renumber(result.renumber)
         warn_ref_hits(result.ref_scan_hits)
 
         # Authoring outcome for the merged step, grouped like a detail run.

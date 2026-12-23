@@ -29,6 +29,14 @@ destination defeats exclusion while both writers hold to the same guard
 protocol. Checkout selection and output handoff have their own fixes in
 PRs #301–305.
 
+## The step-reference report may list lines that need no edit
+
+Decided 2026-12-23. The report after `split`, `merge` and `scope-out` asks the
+operator to check each line, so an extra line costs little. A wrapped `step`
+followed by a numbered list item reads the same as a wrapped reference, and a
+preview can list frontmatter entries the operation replaces. Reopen with a case
+where the extra lines hid a real reference.
+
 ## Queue cleanup, 2026-09-16
 
 The following delivered IDs remain citable after queue cleanup. Their plans

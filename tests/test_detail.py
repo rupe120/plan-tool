@@ -18976,3 +18976,42 @@ def test_a_failed_plan_write_restores_the_heading_number(
         _restructure(plan_path, tmp_path, command)
 
     assert body.read_text(encoding="utf-8") == f"# Step {old_id} — Downstream\n"
+
+
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_a_real_run_returns_the_renumber_map(tmp_path: Path, command: str) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path = _build_merge_plan(tmp_path)
+    if command == "split":
+        result = split_step(
+            plan_path, target_id=2, new_titles=["Core", "Integration"],
+            repo_root=tmp_path, author_details=False,
+        )
+        assert (3, 4) in result.renumber
+    else:
+        result = merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False,
+        )
+        assert (4, 3) in result.renumber
+
+
+def test_a_body_that_cannot_be_archived_is_not_overwritten(tmp_path: Path) -> None:
+    """``--force`` asks to replace a body, not to lose it."""
+    plan_path = _write_orchestrator_plan(tmp_path)
+    first = generate_detail(
+        plan_path, step_id=1, repo_root=tmp_path, invoker=lambda _p: _GOOD_BODY,
+    )
+    body = first[0].output_path
+    body.write_text(body.read_text(encoding="utf-8") + "\nhand edit\n", encoding="utf-8")
+    kept = body.read_bytes()
+    (body.parent / "archive").write_text("a file where the folder goes\n")
+
+    result = generate_detail(
+        plan_path, step_id=1, repo_root=tmp_path, invoker=lambda _p: _GOOD_BODY,
+        force=True,
+    )
+
+    assert not result[0].written
+    assert "could not archive" in result[0].skipped_reason
+    assert body.read_bytes() == kept

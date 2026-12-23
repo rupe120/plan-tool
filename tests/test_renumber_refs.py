@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from plan_tool.renumber_refs import RefSweepHit, rewrite_detail_h1, scan_step_refs, warn_ref_hits
+from plan_tool.renumber_refs import (
+    RefSweepHit,
+    report_renumber,
+    rewrite_detail_h1,
+    scan_step_refs,
+    warn_ref_hits,
+)
 
 
 class TestRewriteDetailH1:
@@ -109,6 +115,15 @@ def test_report_asks_for_a_check_and_claims_nothing_about_the_step(
     assert len(lines) == 3
     assert "before this change" in lines[0]
     assert lines[1].endswith("demo.md:L4 mentions step 3: see step 3")
+
+
+def test_renumber_report_lists_only_numbers_that_change(capsys) -> None:
+    report_renumber([(1, 1), (3, 4)])
+    report_renumber([(2, 2)])
+
+    out = capsys.readouterr()
+    lines = (out.out + out.err).splitlines()
+    assert [line.split("info:")[-1].strip() for line in lines] == ["renumber:", "step 3 → 4"]
 
 
 class TestScanStepRefs:

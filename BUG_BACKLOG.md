@@ -46,16 +46,6 @@ Durable re-open conditions for retired items are recorded in
 
 ## BUG
 
-### `detail --force` overwrites a body without a word when it cannot be archived
-
-- **Files:** `plan_tool/detail.py` (the main write path around
-  `_archive_existing_detail`).
-- **Symptom:** read in code, not reproduced. With `archive/` unwritable the
-  helper returns `None` and the write goes ahead, so a hand-edited body is lost.
-  The helper's docstring calls this best-effort on purpose.
-- **Fix:** decide between refusing and warning.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-
 ### `completeness-audit` reports a file as missing when a detail file cites it by bare name, or cites it to say it does not exist
 
 - **Files:** `plan_tool/data_contract.py:_code_anchor_resolves`,
@@ -1296,25 +1286,9 @@ Durable re-open conditions for retired items are recorded in
   already-present detail reads resolved; then pin the choice in both dispatches.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 
-### The stale-step-reference report lists lines that need no edit
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
-- **Files:** `plan_tool/renumber_refs.py` (`_STEP_REF_RE`),
-  `plan_tool/detail.py:_scan_surviving_step_refs`,
-  `plan_tool/scope_out.py:_narrow_ref_scan_hits`.
-- **Symptom:** A line ending in "step" followed by a numbered list item
-  ("Add the migration step", then "2. Add tests") reads as a reference to
-  step 2. The plan file is scanned whole, so a preview lists lines inside the
-  frontmatter entries the operation would remove, and an applied `split` can
-  list a newly written entry that already uses the new numbers.
-- **Fix:** Skip a wrapped number that has the shape of a list marker without
-  losing a wrapped reference that ends a sentence; skip the replaced or carved
-  steps' frontmatter entries in previews.
-- **Approach:** direct.
-
 ### An escalated split lists no stale step references
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
+- **Labels:** Route `direct` · Readiness `evidence-gated` · Tier `experienced`
 - **Files:** `plan_tool/launcher.py` (`escalate_to_split`),
   `plan_tool/detail.py` (`_handle_phase_b_splits`).
 - **Symptom:** A split applied by `detail --split` or the review walk renames and
@@ -1323,6 +1297,8 @@ Durable re-open conditions for retired items are recorded in
   split is wrong when a command splits twice: the second reads prose that still
   carries the first split's old numbers.
 - **Approach:** direct.
+- **Reopen condition:** someone misses a reference after a split applied from a
+  finding.
 
 ### A run-log event over 4096 bytes raises and can abort `create`
 

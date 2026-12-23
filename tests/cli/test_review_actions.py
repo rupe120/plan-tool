@@ -2184,6 +2184,7 @@ def _merge_bridge_result(
             merged_id=merged_id,
             merged_title=merged_title,
             ref_scan_hits=[],
+            renumber=[],
         )
     return SimpleNamespace(
         outcome=outcome,

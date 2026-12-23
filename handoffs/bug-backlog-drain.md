@@ -134,7 +134,10 @@ they resolve.
   `fixed 69d988bd9`; the step-reference report was simplified (owner decision) in
   `26e4c18a9`; stale heading on a kept file name and after a rollback `fixed
   9846ffbfa`. Review converged after two low-yield passes each.
-- 2026-12-23 — the two other step-reference entries: `pending` on a decision.
+- 2026-12-23 — report lists extra lines: `declined` (owner decision;
+  `docs/history/backlog-decisions.md`). Escalated split prints no report:
+  `tracked`, `evidence-gated` in `BUG_BACKLOG.md`. `detail --force` overwrite:
+  fixed on this branch.
 
 ## Deliberately not in this handoff
 

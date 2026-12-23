@@ -133,6 +133,7 @@ from plan_tool.renumber_refs import (
     RefSweepHit,
     moved_or_carved,
     read_detail_h1,
+    report_renumber,
     rewrite_detail_h1,
     scan_step_refs,
     warn_ref_hits,
@@ -3038,6 +3039,11 @@ def _author_step_detail(
         archived_prior = _archive_existing_detail(output_path)
         if archived_prior is not None:
             tool(f"archived previous detail to {archived_prior}")
+        elif output_path.is_file():
+            raise OSError(
+                f"could not archive the existing body; check that "
+                f"{output_path.parent / 'archive'} is a writable folder"
+            )
         output_path.write_text(body + "\n", encoding="utf-8")
     except OSError as exc:
         handle.fail(elapsed, f"write failed: {exc}")
@@ -6457,6 +6463,7 @@ def split_step(
                 )
     except BaseException:
         # The renumber is published and a re-run cannot rebuild its id map.
+        report_renumber(renumber)
         warn_ref_hits(
             _scan_surviving_step_refs(
                 plan_path,
@@ -6481,6 +6488,7 @@ def split_step(
         new_ids=new_ids,
         new_titles=titles,
         detail_results=detail_results,
+        renumber=renumber,
         ref_scan_hits=ref_scan_hits,
     )
 
@@ -7074,6 +7082,7 @@ def merge_steps(
             )
     except BaseException:
         # The renumber is published and a re-run cannot rebuild its id map.
+        report_renumber(renumber)
         warn_ref_hits(
             _scan_surviving_step_refs(
                 plan_path,
@@ -7107,6 +7116,7 @@ def merge_steps(
         folded_ids=folded_ids,
         folded_titles=folded_titles,
         detail_results=detail_results,
+        renumber=renumber,
         ref_scan_hits=ref_scan_hits,
     )
 
@@ -7412,10 +7422,8 @@ def _archive_existing_detail(
     the active detail under its expected slug).
 
     Returns the archive destination on success, ``None`` if there was
-    no file to archive or the move failed (best-effort: a permissions /
-    cross-device error must not derail the write the caller is about
-    to perform, since the user has already explicitly opted into the
-    replacement).
+    no file to archive or the move failed. A caller about to overwrite or
+    rename over a file that still exists must refuse on ``None``.
     """
     if not output_path.is_file():
         return None

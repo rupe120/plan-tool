@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from plan_tool.fileio import atomic_write_bytes
-from plan_tool.style import warn
+from plan_tool.style import info, warn
 
 # Hard wrapping can put the first number on the next line. Lists and ranges stay
 # on that number's line, so a following list item is not joined to them.
@@ -73,6 +73,15 @@ def read_detail_h1(path: Path) -> int | None:
     except OSError:
         return None
     return int(match.group(1)) if match else None
+
+
+def report_renumber(pairs: Iterable[tuple[int, int]]) -> None:
+    """Print the old→new step numbers a split or merge changes."""
+    moved = [(old, new) for old, new in pairs if old != new]
+    if moved:
+        info("  renumber:")
+        for old, new in moved:
+            info(f"    step {old} → {new}")
 
 
 def rewrite_detail_h1(path: Path, *, new_id: int) -> bool:
