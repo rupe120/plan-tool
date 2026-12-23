@@ -918,6 +918,19 @@ Durable re-open conditions for retired items are recorded in
 
 ## RISK
 
+### An interrupt around a plan write can leave the plan truncated or naming moved files
+
+- **Severity:** RISK
+- **Files:** `plan_tool/parser.py:write_plan`, `plan_tool/detail.py:split_step`
+  and `merge_steps`.
+- **Symptom:** read in code, not reproduced. `write_plan` writes with
+  `write_bytes`, so an interrupt during it can truncate the plan. One raised after
+  the bytes land still rolls the detail files back, leaving the saved plan naming
+  files that no longer exist.
+- **Fix:** publish through a temporary file and `os.replace`, as `scope-out`
+  does, and do not roll back once the new plan is on disk.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+
 ### A failed `split` can leave the split step's own detail body in `archive/` when a downstream file takes its name
 
 - **Severity:** RISK
@@ -1286,7 +1299,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### The stale-step-reference report lists lines that need no edit
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
+- **Labels:** Route `direct` · Readiness `decision-needed` · Tier `experienced`
 - **Files:** `plan_tool/renumber_refs.py` (`_STEP_REF_RE`),
   `plan_tool/detail.py:_scan_surviving_step_refs`,
   `plan_tool/scope_out.py:_narrow_ref_scan_hits`.
@@ -1302,7 +1315,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### An escalated split lists no stale step references
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
+- **Labels:** Route `direct` · Readiness `decision-needed` · Tier `experienced`
 - **Files:** `plan_tool/launcher.py` (`escalate_to_split`),
   `plan_tool/detail.py` (`_handle_phase_b_splits`).
 - **Symptom:** A split applied by `detail --split` or the review walk renames and
@@ -1314,7 +1327,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### A moved step whose detail file keeps its name keeps a stale heading
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
+- **Labels:** Route `direct` · Readiness `decision-needed` · Tier `junior`
 - **Files:** `plan_tool/renumber_refs.py` (`_scan_text`), `plan_tool/detail.py`
   (`_migrate_downstream_details_after_split`).
 - **Symptom:** When a hand-edited file-name prefix already equals the step's new
@@ -1325,7 +1338,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### The stale-step-reference report mislabels a merge survivor, and a rollback keeps rewritten headings
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
+- **Labels:** Route `direct` · Readiness `decision-needed` · Tier `junior`
 - **Files:** `plan_tool/detail.py` (`merge_steps`, `_rollback_detail_migration`),
   `plan_tool/scope_out.py` (`apply_narrow`'s rollback),
   `plan_tool/renumber_refs.py:warn_ref_hits`.

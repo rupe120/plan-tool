@@ -5812,7 +5812,9 @@ def _detail_slug_key(detail_path: Path) -> str:
 
 
 class _DetailMigration(NamedTuple):
-    """One applied split move (downstream repoint or target archive) and its undo.
+    """One intended split or merge move (repoint or archive) and its undo.
+
+    Journaled before it runs; rollback skips a move that never happened.
 
     ``src``/``dst`` are ``None`` when only the pointer moved (no file was on
     disk to rename), so the rollback restores the pointer without a move.
@@ -6576,7 +6578,7 @@ def _migrate_downstream_details_after_merge(
     merged step at that id is excluded by ``>`` and pre-region steps never
     renumber, so neither is touched here.
 
-    Returns the applied moves (also appended to ``journal`` when the caller
+    Returns the journaled moves (also appended to ``journal`` when the caller
     passes one) so a failed plan write can undo them via
     :func:`_rollback_detail_migration`, as a split does.
     """
