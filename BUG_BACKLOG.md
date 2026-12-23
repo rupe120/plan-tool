@@ -1288,7 +1288,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### The stale-step-reference report lists lines that need no edit
 
-- **Labels:** Route `direct` · Readiness `decision-needed` · Tier `experienced`
+- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
 - **Files:** `plan_tool/renumber_refs.py` (`_STEP_REF_RE`),
   `plan_tool/detail.py:_scan_surviving_step_refs`,
   `plan_tool/scope_out.py:_narrow_ref_scan_hits`.
@@ -1304,7 +1304,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### An escalated split lists no stale step references
 
-- **Labels:** Route `direct` · Readiness `decision-needed` · Tier `experienced`
+- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
 - **Files:** `plan_tool/launcher.py` (`escalate_to_split`),
   `plan_tool/detail.py` (`_handle_phase_b_splits`).
 - **Symptom:** A split applied by `detail --split` or the review walk renames and
@@ -1316,7 +1316,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### A moved step whose detail file keeps its name keeps a stale heading
 
-- **Labels:** Route `direct` · Readiness `decision-needed` · Tier `junior`
+- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
 - **Files:** `plan_tool/renumber_refs.py` (`_scan_text`), `plan_tool/detail.py`
   (`_migrate_downstream_details_after_split`).
 - **Symptom:** When a hand-edited file-name prefix already equals the step's new
@@ -1325,25 +1325,15 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** Rewrite the heading whenever the step id changes.
 - **Approach:** direct.
 
-### The stale-step-reference report mislabels a merge survivor, and a rollback keeps rewritten headings
+### A rollback keeps rewritten detail headings
 
-- **Labels:** Route `direct` · Readiness `decision-needed` · Tier `junior`
-- **Files:** `plan_tool/detail.py` (`merge_steps`, `_rollback_detail_migration`),
-  `plan_tool/scope_out.py` (`apply_narrow`'s rollback),
-  `plan_tool/renumber_refs.py:warn_ref_hits`.
-- **Symptom:** After a `merge`, a reference to the surviving step reads
-  "step N (carved out)" although step N exists, and a reference to a folded step
-  reads the same way without naming the step its work moved into. When `write_plan` fails after a
-  `split`, `merge` or `scope-out` has rewritten detail headings, the rollback restores the file
+- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
+- **Files:** `plan_tool/detail.py` (`_rollback_detail_migration`),
+  `plan_tool/scope_out.py` (`apply_narrow`'s rollback).
+- **Symptom:** when `write_plan` fails or is interrupted after a `split`, `merge`
+  or `scope-out` has rewritten detail headings, the rollback restores the file
   paths and leaves the new step number on line 1 until the command is re-run.
-  `warn_ref_hits` prints no introductory line. A reference to a split step reads
-  "now step <last half>", and a dry run or recommend-only `scope-out` words the
-  renumber as done.
-- **Fix:** Label the survivor and the folded members by what happened to them rather
-  than as carved;
-  restore the original heading line on rollback; give the report the header
-  `_render_body_sweep_hits` prints;
-  name both halves of a split step; say "would become" in previews.
+- **Fix:** restore the original heading line on rollback.
 - **Approach:** direct.
 
 ### A run-log event over 4096 bytes raises and can abort `create`

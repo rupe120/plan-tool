@@ -6184,7 +6184,7 @@ def _scan_surviving_step_refs(
     steps: Sequence[Step],
     *,
     repo_root: Path,
-    old_to_new: dict[int, int | None],
+    moved_ids: set[int],
     replaced_ids: Iterable[int],
 ) -> list[RefSweepHit]:
     """Scan the plan file and each surviving step's detail file.
@@ -6201,7 +6201,7 @@ def _scan_surviving_step_refs(
             if step.detail and step.id not in skipped
         )
     )
-    return scan_step_refs([plan_path, *detail_paths], old_to_new=old_to_new)
+    return scan_step_refs([plan_path, *detail_paths], moved_ids=moved_ids)
 
 
 @dataclass(frozen=True)
@@ -6370,7 +6370,7 @@ def split_step(
             plan_path,
             plan.steps,
             repo_root=repo_root,
-            old_to_new=moved_or_carved(renumber),
+            moved_ids=moved_or_carved(renumber),
             replaced_ids=[target_id],
         )
         return SplitResult(
@@ -6453,7 +6453,7 @@ def split_step(
                 plan_path,
                 new_steps,
                 repo_root=repo_root,
-                old_to_new=moved_or_carved(renumber),
+                moved_ids=moved_or_carved(renumber),
                 replaced_ids=new_ids,
             )
         )
@@ -6463,7 +6463,7 @@ def split_step(
         plan_path,
         saved.steps,
         repo_root=repo_root,
-        old_to_new=moved_or_carved(renumber),
+        moved_ids=moved_or_carved(renumber),
         replaced_ids=new_ids,
     )
     return SplitResult(
@@ -6909,7 +6909,7 @@ def merge_steps(
         return old_id - eliminated
 
     renumber = [(s.id, _old_to_new(s.id)) for s in plan.steps]
-    ref_scan_old_to_new = moved_or_carved(
+    ref_scan_ids = moved_or_carved(
         ((old, new) for old, new in renumber if old not in members),
         carved_ids=members,
     )
@@ -6945,7 +6945,7 @@ def merge_steps(
             plan_path,
             plan.steps,
             repo_root=repo_root,
-            old_to_new=ref_scan_old_to_new,
+            moved_ids=ref_scan_ids,
             replaced_ids=members,
         )
         return MergeResult(
@@ -7068,7 +7068,7 @@ def merge_steps(
                 plan_path,
                 new_steps,
                 repo_root=repo_root,
-                old_to_new=ref_scan_old_to_new,
+                moved_ids=ref_scan_ids,
                 replaced_ids=[merged_new_id],
             )
         )
@@ -7087,7 +7087,7 @@ def merge_steps(
         plan_path,
         saved.steps,
         repo_root=repo_root,
-        old_to_new=ref_scan_old_to_new,
+        moved_ids=ref_scan_ids,
         replaced_ids=[merged_new_id],
     )
     return MergeResult(

@@ -17977,8 +17977,6 @@ def test_split_step_ref_scan_hits_populated_on_real_run(tmp_path: Path) -> None:
         for hit in result.ref_scan_hits
         if hit.old_id == 4 and hit.line == "See step 4 for the moved work."
     )
-    assert hit.kind == "shifted-id"
-    assert hit.new_id == 5
     assert hit.path == migrated
 
 
@@ -18012,8 +18010,6 @@ def test_split_step_ref_scan_hits_populated_on_dry_run(tmp_path: Path) -> None:
         for hit in result.ref_scan_hits
         if hit.old_id == 4 and hit.line == "See step 4 for the moved work."
     )
-    assert hit.kind == "shifted-id"
-    assert hit.new_id == 5
     assert hit.path == detail_path
     assert plan_path.read_bytes() == plan_before
     assert detail_path.read_bytes() == detail_before
@@ -18063,10 +18059,7 @@ def test_merge_steps_ref_scan_hits_populated_on_real_run(tmp_path: Path) -> None
         for hit in result.ref_scan_hits
         if hit.line == "See step 2 and step 4 for the merged work."
     ]
-    assert {(hit.kind, hit.old_id, hit.new_id) for hit in prose_hits} == {
-        ("carved-id", 2, None),
-        ("shifted-id", 4, 3),
-    }
+    assert {hit.old_id for hit in prose_hits} == {2, 4}
     assert {hit.path for hit in prose_hits} == {migrated}
 
 
@@ -18097,10 +18090,7 @@ def test_merge_steps_ref_scan_hits_populated_on_dry_run(tmp_path: Path) -> None:
         for hit in result.ref_scan_hits
         if hit.line == "See step 2 and step 4 for the merged work."
     ]
-    assert {(hit.kind, hit.old_id, hit.new_id) for hit in prose_hits} == {
-        ("carved-id", 2, None),
-        ("shifted-id", 4, 3),
-    }
+    assert {hit.old_id for hit in prose_hits} == {2, 4}
     assert {hit.path for hit in prose_hits} == {detail_path}
     assert plan_path.read_bytes() == plan_before
     assert detail_path.read_bytes() == detail_before
@@ -18735,7 +18725,7 @@ class TestSplitHeadingAndRefScan:
             for hit in result.ref_scan_hits
             if hit.path == target and hit.old_id == 3
         )
-        assert (hit.kind, hit.new_id, hit.line_no) == ("shifted-id", 4, 3)
+        assert hit.line_no == 3
 
     def test_prose_after_heading_is_byte_unchanged_in_downstream_file(
         self, tmp_path: Path
@@ -18808,7 +18798,7 @@ class TestMergeHeadingAndRefScan:
             "# Step 3 — Post"
         )
 
-    def test_folded_step_ref_in_plan_body_appears_as_carved_id_hit(
+    def test_folded_step_ref_in_plan_body_is_reported(
         self, tmp_path: Path
     ) -> None:
         plan_path, _post_before, _setup, _setup_before = self._build_fixture(
@@ -18828,13 +18818,11 @@ class TestMergeHeadingAndRefScan:
             hit
             for hit in result.ref_scan_hits
             if hit.path == plan_path
-            and hit.kind == "carved-id"
             and hit.old_id == 3
         )
-        assert hit.new_id is None
         assert hit.line_no == expected_line_no
 
-    def test_shifted_step_ref_in_plan_body_appears_as_shifted_id_hit(
+    def test_shifted_step_ref_in_plan_body_is_reported(
         self, tmp_path: Path
     ) -> None:
         plan_path, _post_before, _setup, _setup_before = self._build_fixture(
@@ -18854,10 +18842,8 @@ class TestMergeHeadingAndRefScan:
             hit
             for hit in result.ref_scan_hits
             if hit.path == plan_path
-            and hit.kind == "shifted-id"
             and hit.old_id == 4
         )
-        assert hit.new_id == 3
         assert hit.line_no == expected_line_no
 
     def test_prose_after_heading_is_byte_unchanged_in_downstream_file(
@@ -18932,5 +18918,4 @@ def test_ref_report_survives_a_failed_re_authoring(
                 plan_path, merge_ids=[2, 3], repo_root=tmp_path, invoker=interrupt
             )
 
-    new_id = 5 if verb == "split" else 3
-    assert f"step 4 (now step {new_id} after renumber)" in capsys.readouterr().err
+    assert "mentions step 4" in capsys.readouterr().err

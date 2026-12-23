@@ -473,7 +473,7 @@ class NarrowResult:
 class BodySweepHit:
     """One leftover body reference a human should sweep after a carve."""
 
-    kind: str  # "carved-id" | "shifted-id" | "carved-title"
+    kind: str  # "step-number" | "carved-title"
     detail: str
     line_no: int
     line: str
@@ -523,7 +523,7 @@ def find_scope_out_body_hits(
 def _body_sweep_hit_from_ref(hit: RefSweepHit) -> BodySweepHit:
     """Convert a shared scanner hit into scope-out's body-sweep shape."""
     return BodySweepHit(
-        kind=hit.kind,
+        kind="step-number",
         detail=hit.description,
         line_no=hit.line_no,
         line=hit.line,
@@ -570,7 +570,7 @@ def _narrow_ref_scan_hits(
                 preview, repo_root, before_apply=before_apply
             ),
         ],
-        old_to_new=moved_or_carved(preview.renumber, carved_ids=preview.carved_ids),
+        moved_ids=moved_or_carved(preview.renumber, carved_ids=preview.carved_ids),
     )
 
 

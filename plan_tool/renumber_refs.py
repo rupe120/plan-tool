@@ -2,7 +2,8 @@
 
 Two leaf operations every renumber caller needs once detail files have moved:
 rewrite a detail file's ``# Step N — <title>`` line-1 heading to its new id, and
-report ``step N`` / ``steps A–B`` prose references to moved or carved ids.
+report ``step N`` / ``steps A–B`` prose references to moved or carved ids. The
+report lists lines to check; it does not say what became of each step.
 Both are text/path operations with no plan schema, frontmatter or model calls,
 so split, merge, and scope-out share them without an import cycle. Both run
 beside a structural edit that may already be published, so a detail file they
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 import re
 import stat
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,37 +42,28 @@ _NUMBERED_NAME_RE = re.compile(r"\d+-")
 
 @dataclass(frozen=True)
 class RefSweepHit:
-    """One prose reference to a shifted or carved step id."""
+    """One prose reference to a moved or carved step id."""
 
-    kind: str  # "shifted-id" | "carved-id"
     old_id: int
-    new_id: int | None
     path: Path
     line_no: int
     line: str
 
     @property
     def description(self) -> str:
-        if self.new_id is None:
-            return f"step {self.old_id} (carved out)"
-        return f"step {self.old_id} (now step {self.new_id} after renumber)"
+        return f"mentions step {self.old_id}"
 
 
 def moved_or_carved(
     renumber: Iterable[tuple[int, int]],
     *,
     carved_ids: Iterable[int] = (),
-) -> dict[int, int | None]:
-    """Map only the ids a structural operation moved or carved.
+) -> set[int]:
+    """The old ids a structural operation moved or carved.
 
-    Unchanged ids must stay absent: the scanner treats every key as a moved
-    reference and would otherwise flag clean prose.
+    Unchanged ids must stay absent, or clean prose is flagged.
     """
-    old_to_new: dict[int, int | None] = {
-        old: new for old, new in renumber if old != new
-    }
-    old_to_new.update({old: None for old in carved_ids})
-    return old_to_new
+    return {old for old, new in renumber if old != new} | set(carved_ids)
 
 
 def rewrite_detail_h1(path: Path, *, new_id: int) -> bool:
@@ -144,7 +136,7 @@ def _referenced_spans(
 
 def _scan_text(
     text: str,
-    old_to_new: Mapping[int, int | None],
+    moved_ids: Collection[int],
     *,
     path: Path,
 ) -> list[RefSweepHit]:
@@ -167,16 +159,13 @@ def _scan_text(
         )
         for first, last, wrapped in spans:
             # Walk the mapped ids, not the range, so a large bound costs nothing.
-            for old_id in sorted(i for i in old_to_new if first <= i <= last):
+            for old_id in sorted(i for i in moved_ids if first <= i <= last):
                 if (old_id, line_no) in seen:
                     continue
                 seen.add((old_id, line_no))
-                new_id = old_to_new[old_id]
                 hits.append(
                     RefSweepHit(
-                        kind="carved-id" if new_id is None else "shifted-id",
                         old_id=old_id,
-                        new_id=new_id,
                         path=path,
                         line_no=line_no,
                         line=(
@@ -192,12 +181,11 @@ def _scan_text(
 def scan_step_refs(
     files: Sequence[Path],
     *,
-    old_to_new: Mapping[int, int | None],
+    moved_ids: Collection[int],
 ) -> list[RefSweepHit]:
-    """Report ``step N``, range and list references to ids in ``old_to_new``.
+    """Report ``step N``, range and list references to ids in ``moved_ids``.
 
-    ``old_to_new`` maps each old id of interest to its new id, or ``None`` for
-    a carved id. Hits come back in file-then-line order. Missing files are
+    Hits come back in file-then-line order. Missing files are
     skipped, unreadable ones are warned about, and undecodable bytes are
     replaced. The scanner never rewrites anything.
     """
@@ -210,14 +198,14 @@ def scan_step_refs(
         except OSError as exc:
             warn(f"could not check {path.name} for stale step references: {exc}")
             continue
-        hits.extend(_scan_text(text, old_to_new, path=path))
+        hits.extend(_scan_text(text, moved_ids, path=path))
     return hits
 
 
 def warn_ref_hits(hits: Sequence[RefSweepHit]) -> None:
-    """Print surviving stale step-id references after a structural edit."""
+    """Print the lines to check after a structural edit or its preview."""
+    if not hits:
+        return
+    warn("these lines mention a step number that moves or is removed; check each:")
     for hit in hits:
-        warn(
-            f"  {hit.path.name}:L{hit.line_no} [{hit.kind}] "
-            f"{hit.description}: {hit.line}"
-        )
+        warn(f"  {hit.path.name}:L{hit.line_no} {hit.description}: {hit.line}")

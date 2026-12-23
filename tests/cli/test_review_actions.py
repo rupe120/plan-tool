@@ -2309,7 +2309,7 @@ class TestMergeRemedyDispatch:
 
         result = _merge_bridge_result("applied")
         result.merge_result.ref_scan_hits = [
-            RefSweepHit("shifted-id", 5, 4, tmp_path / "demo.md", 9, "see step 5")
+            RefSweepHit(5, tmp_path / "demo.md", 9, "see step 5")
         ]
         _stub_merge_bridge(monkeypatch, result)
         action = self._build(tmp_path, allow_structural_remedy=True)

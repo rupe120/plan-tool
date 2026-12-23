@@ -1138,8 +1138,7 @@ def test_scope_out_step_reports_body_sweep_hits(tmp_path):
     )
     assert result.outcome == "applied"
     kinds = {h.kind for h in result.body_sweep_hits}
-    assert "carved-id" in kinds
-    assert "shifted-id" in kinds
+    assert "step-number" in kinds
     assert "carved-title" in kinds
     # Body preserved on disk (frontmatter-only narrow).
     on_disk = path.read_text(encoding="utf-8")
@@ -1169,8 +1168,6 @@ def test_narrow_result_ref_scan_hits_includes_detail_file_hits(tmp_path):
     _, result = _apply(tmp_path, path, plan, 2)
 
     hit = next(hit for hit in result.ref_scan_hits if hit.old_id == 3)
-    assert hit.kind == "shifted-id"
-    assert hit.new_id == 2
     assert hit.path == tmp_path / _detail("02-third.md")
     assert hit.line_no == 3
 
@@ -1197,8 +1194,6 @@ def test_narrow_result_ref_scan_hits_carved_id_in_detail_file(tmp_path):
     _, result = _apply(tmp_path, path, plan, 2)
 
     hit = next(hit for hit in result.ref_scan_hits if hit.old_id == 2)
-    assert hit.kind == "carved-id"
-    assert hit.new_id is None
     assert hit.path == tmp_path / _detail("01-first.md")
 
 
@@ -1228,8 +1223,8 @@ def test_scope_out_step_body_sweep_hits_includes_id_hits_from_detail_files(
 
     assert result.outcome == "applied"
     assert any(
-        hit.kind == "shifted-id"
-        and hit.detail == "step 3 (now step 2 after renumber)"
+        hit.kind == "step-number"
+        and hit.detail == "mentions step 3"
         for hit in result.body_sweep_hits
     )
 
@@ -1288,8 +1283,8 @@ def test_scope_out_step_recommend_body_sweep_hits_scans_detail_files(tmp_path):
     assert result.outcome == "recommended"
     assert path.read_bytes() == before
     assert any(
-        hit.kind == "shifted-id"
-        and hit.detail == "step 3 (now step 2 after renumber)"
+        hit.kind == "step-number"
+        and hit.detail == "mentions step 3"
         for hit in result.body_sweep_hits
     )
 
@@ -1315,7 +1310,7 @@ def test_scope_out_title_hits_count_lines_from_the_top_of_the_plan(tmp_path, all
         if line == "step 2 is the Measurement Gate."
     )
     assert {(h.kind, h.path, h.line_no) for h in result.body_sweep_hits} == {
-        ("carved-id", path, line_no),
+        ("step-number", path, line_no),
         ("carved-title", path, line_no),
     }
 
@@ -3818,10 +3813,8 @@ class TestScopeOutHeadingAndRefScan:
             for hit in result.narrow.ref_scan_hits
             if hit.path == renamed and hit.line_no == 3
         )
-        assert (hit.kind, hit.old_id, hit.new_id, hit.line) == (
-            "carved-id",
+        assert (hit.old_id, hit.line) == (
             2,
-            None,
             "See step 2 for the moved work.",
         )
 

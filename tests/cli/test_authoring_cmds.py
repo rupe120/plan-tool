@@ -2309,9 +2309,7 @@ class TestSplitCmd:
                 detail_results=[],
                 ref_scan_hits=[
                     RefSweepHit(
-                        kind="shifted-id",
                         old_id=4,
-                        new_id=5,
                         path=repo_root / "plan-details/demo/04-next.md",
                         line_no=7,
                         line="See step 4 for the moved work.",
@@ -2331,7 +2329,7 @@ class TestSplitCmd:
         assert rc == 0
         err = capsys.readouterr().err
         assert (
-            "04-next.md:L7 [shifted-id] step 4 (now step 5 after renumber): "
+            "04-next.md:L7 mentions step 4: "
             "See step 4 for the moved work." in err
         )
 
@@ -2361,7 +2359,7 @@ class TestSplitCmd:
         )
 
         assert rc == 0
-        assert "-id]" not in capsys.readouterr().err  # no [shifted-id] or [carved-id] line
+        assert "mentions step" not in capsys.readouterr().err
 
     def test_cmd_split_dry_run_renders_ref_scan_hits(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch,
@@ -2384,9 +2382,7 @@ class TestSplitCmd:
                 new_plan=[(1, "A", []), (2, "B", [])],
                 ref_scan_hits=[
                     RefSweepHit(
-                        kind="carved-id",
                         old_id=2,
-                        new_id=None,
                         path=repo_root / "plan-details/demo/02-next.md",
                         line_no=3,
                         line="Old step 2 reference.",
@@ -2405,7 +2401,7 @@ class TestSplitCmd:
 
         assert rc == 0
         assert (
-            "L3 [carved-id] step 2 (carved out): Old step 2 reference."
+            "L3 mentions step 2: Old step 2 reference."
             in capsys.readouterr().err
         )
 
@@ -2884,9 +2880,7 @@ class TestMergeCmd:
                 detail_results=[],
                 ref_scan_hits=[
                     RefSweepHit(
-                        kind="carved-id",
                         old_id=3,
-                        new_id=None,
                         path=repo_root / "plan-details/demo/03-a.md",
                         line_no=9,
                         line="See step 3 for the folded work.",
@@ -2904,7 +2898,7 @@ class TestMergeCmd:
 
         assert rc == 0
         assert (
-            "L9 [carved-id] step 3 (carved out): "
+            "L9 mentions step 3: "
             "See step 3 for the folded work." in capsys.readouterr().err
         )
 
@@ -2929,9 +2923,7 @@ class TestMergeCmd:
                 new_plan=[(3, "Merged", [])],
                 ref_scan_hits=[
                     RefSweepHit(
-                        kind="shifted-id",
                         old_id=4,
-                        new_id=3,
                         path=repo_root / "plan-details/demo/04-a.md",
                         line_no=5,
                         line="See step 4 for the moved work.",
@@ -2950,7 +2942,7 @@ class TestMergeCmd:
 
         assert rc == 0
         assert (
-            "04-a.md:L5 [shifted-id] step 4 (now step 3 after renumber): "
+            "04-a.md:L5 mentions step 4: "
             "See step 4 for the moved work." in capsys.readouterr().err
         )
 

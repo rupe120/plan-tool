@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from plan_tool.renumber_refs import RefSweepHit, rewrite_detail_h1, scan_step_refs
+from plan_tool.renumber_refs import RefSweepHit, rewrite_detail_h1, scan_step_refs, warn_ref_hits
 
 
 class TestRewriteDetailH1:
@@ -96,35 +96,46 @@ class TestRewriteDetailH1:
         assert list(tmp_path.iterdir()) == [path]
 
 
+def test_report_asks_for_a_check_and_claims_nothing_about_the_step(
+    tmp_path: Path, capsys,
+) -> None:
+    """One header, then a line per hit: a preview and an applied edit share it."""
+    hits = [RefSweepHit(3, tmp_path / "demo.md", n, "see step 3") for n in (4, 9)]
+
+    warn_ref_hits(hits)
+    warn_ref_hits([])
+
+    lines = capsys.readouterr().err.splitlines()
+    assert len(lines) == 3
+    assert "check each" in lines[0]
+    assert lines[1].endswith("demo.md:L4 mentions step 3: see step 3")
+
+
 class TestScanStepRefs:
-    def test_shifted_id_hit_has_correct_kind_old_id_new_id_and_line_no(
+    def test_a_hit_names_the_mentioned_step_and_its_line(
         self, tmp_path: Path
     ) -> None:
         path = tmp_path / "body.md"
         path.write_text("intro\nsee step 3\n", encoding="utf-8")
 
-        assert scan_step_refs([path], old_to_new={3: 5}) == [
+        assert scan_step_refs([path], moved_ids={3}) == [
             RefSweepHit(
-                kind="shifted-id",
                 old_id=3,
-                new_id=5,
                 path=path,
                 line_no=2,
                 line="see step 3",
             )
         ]
 
-    def test_carved_id_hit_has_kind_carved_id_and_new_id_none(
+    def test_a_single_line_file_reports_line_one(
         self, tmp_path: Path
     ) -> None:
         path = tmp_path / "body.md"
         path.write_text("step 2\n", encoding="utf-8")
 
-        assert scan_step_refs([path], old_to_new={2: None}) == [
+        assert scan_step_refs([path], moved_ids={2}) == [
             RefSweepHit(
-                kind="carved-id",
                 old_id=2,
-                new_id=None,
                 path=path,
                 line_no=1,
                 line="step 2",
@@ -135,13 +146,13 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text("see step 7\n", encoding="utf-8")
 
-        assert scan_step_refs([path], old_to_new={3: 5}) == []
+        assert scan_step_refs([path], moved_ids={3}) == []
 
     def test_line_no_is_one_indexed(self, tmp_path: Path) -> None:
         path = tmp_path / "body.md"
         path.write_text("alpha\nbeta\nstep 4\n", encoding="utf-8")
 
-        hits = scan_step_refs([path], old_to_new={4: 6})
+        hits = scan_step_refs([path], moved_ids={4: 6})
 
         assert [hit.line_no for hit in hits] == [3]
 
@@ -155,9 +166,9 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text(f"{text} shipped\n", encoding="utf-8")
 
-        hits = scan_step_refs([path], old_to_new={3: None, 5: 4, 6: 5})
+        hits = scan_step_refs([path], moved_ids={3, 5, 6})
 
-        assert [(hit.old_id, hit.new_id) for hit in hits] == [(3, None), (5, 4)]
+        assert [hit.old_id for hit in hits] == [3, 5]
 
     @pytest.mark.parametrize(
         ("text", "expected"),
@@ -177,7 +188,7 @@ class TestScanStepRefs:
         path.write_text(f"{text}\n", encoding="utf-8")
         moved = {i: i + 10 for i in (3, 4, 5, 7)}
 
-        hits = scan_step_refs([path], old_to_new=moved)
+        hits = scan_step_refs([path], moved_ids=moved)
 
         assert [hit.old_id for hit in hits] == expected
 
@@ -197,7 +208,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text(f"{text}\n", encoding="utf-8")
 
-        assert scan_step_refs([path], old_to_new={5: 6, 9: 10, 429: 430}) == []
+        assert scan_step_refs([path], moved_ids={5: 6, 9: 10, 429: 430}) == []
 
     @pytest.mark.parametrize(
         ("text", "line"),
@@ -215,7 +226,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_bytes(f"{text}\n".encode())
 
-        hits = scan_step_refs([path], old_to_new={5: 4})
+        hits = scan_step_refs([path], moved_ids={5: 4})
 
         assert [(h.old_id, h.line_no, h.line) for h in hits] == [(5, 1, line)]
 
@@ -233,7 +244,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text(f"{text}\n", encoding="utf-8")
 
-        assert scan_step_refs([path], old_to_new={5: 4}) == []
+        assert scan_step_refs([path], moved_ids={5: 4}) == []
 
     @pytest.mark.parametrize(
         "text", ["step\u00a05", "steps 2,\u00a05", "steps 2\u00a0and\u00a05"]
@@ -245,7 +256,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text(f"{text}\n", encoding="utf-8")
 
-        assert [h.old_id for h in scan_step_refs([path], old_to_new={5: 4})] == [5]
+        assert [h.old_id for h in scan_step_refs([path], moved_ids={5: 4})] == [5]
 
     @pytest.mark.parametrize("text", ["step 5 - 3 retries", "steps 5-3"])
     def test_a_dash_counting_down_still_reports_the_first_id(
@@ -254,14 +265,14 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text(f"{text}\n", encoding="utf-8")
 
-        assert [h.old_id for h in scan_step_refs([path], old_to_new={5: 4})] == [5]
+        assert [h.old_id for h in scan_step_refs([path], moved_ids={5: 4})] == [5]
 
     def test_unnumbered_file_heading_is_checked(self, tmp_path: Path) -> None:
         # A rename leaves such a file's heading alone, so it can go stale.
         path = tmp_path / "custom-notes.md"
         path.write_text("# Step 4 — Notes\n", encoding="utf-8")
 
-        assert [h.old_id for h in scan_step_refs([path], old_to_new={4: 5})] == [4]
+        assert [h.old_id for h in scan_step_refs([path], moved_ids={4: 5})] == [4]
 
     def test_heading_number_is_skipped_but_its_title_is_checked(
         self, tmp_path: Path
@@ -270,7 +281,7 @@ class TestScanStepRefs:
         path = tmp_path / "02-build.md"
         path.write_text("# Step 2 — Wire step 3 output\n", encoding="utf-8")
 
-        hits = scan_step_refs([path], old_to_new={2: None, 3: 2})
+        hits = scan_step_refs([path], moved_ids={2: None, 3: 2})
 
         assert [hit.old_id for hit in hits] == [3]
 
@@ -279,7 +290,7 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_bytes(b"caf\xe9\nsee step 3\n")
 
-        assert [h.line_no for h in scan_step_refs([path], old_to_new={3: 5})] == [2]
+        assert [h.line_no for h in scan_step_refs([path], moved_ids={3})] == [2]
 
     def test_unreadable_file_is_warned_about_and_the_rest_are_scanned(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -289,7 +300,7 @@ class TestScanStepRefs:
         readable = tmp_path / "b.md"
         readable.write_text("step 3\n", encoding="utf-8")
 
-        hits = scan_step_refs([unreadable, readable], old_to_new={3: 5})
+        hits = scan_step_refs([unreadable, readable], moved_ids={3})
 
         assert [hit.path for hit in hits] == [readable]
         assert "could not check dir.md" in capsys.readouterr().err
@@ -298,11 +309,9 @@ class TestScanStepRefs:
         path = tmp_path / "body.md"
         path.write_text("step 3 then step 3\n", encoding="utf-8")
 
-        assert scan_step_refs([path], old_to_new={3: 5}) == [
+        assert scan_step_refs([path], moved_ids={3}) == [
             RefSweepHit(
-                kind="shifted-id",
                 old_id=3,
-                new_id=5,
                 path=path,
                 line_no=1,
                 line="step 3 then step 3",
@@ -310,7 +319,7 @@ class TestScanStepRefs:
         ]
 
     def test_missing_file_is_skipped(self, tmp_path: Path) -> None:
-        assert scan_step_refs([tmp_path / "absent.md"], old_to_new={3: 5}) == []
+        assert scan_step_refs([tmp_path / "absent.md"], moved_ids={3}) == []
 
     def test_multiple_files_report_in_file_then_line_order(
         self, tmp_path: Path
@@ -320,7 +329,7 @@ class TestScanStepRefs:
         second = tmp_path / "b.md"
         second.write_text("step 3 here\nnothing\n", encoding="utf-8")
 
-        hits = scan_step_refs([first, second], old_to_new={3: 5})
+        hits = scan_step_refs([first, second], moved_ids={3})
 
         assert [(hit.path, hit.line_no) for hit in hits] == [
             (first, 2),
