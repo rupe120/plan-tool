@@ -15747,6 +15747,7 @@ class TestSplitAndMergeOfferIntents:
         from plan_tool.detail import split_step
 
         kwargs.setdefault("author_details", False)
+        kwargs.setdefault("yes", True)
         return split_step(
             plan_path, target_id=1, new_titles=["First half", "Second half"],
             repo_root=plan_path.parent, **kwargs,
@@ -15848,6 +15849,22 @@ class TestSplitAndMergeOfferIntents:
 
         assert seen == [tmp_path]
 
+    def test_without_a_terminal_or_yes_no_intent_is_written_unattended(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        def refuse(_prompt: str) -> str:
+            raise AssertionError("nothing to draft for")
+
+        monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+        plan_path = self._split_plan(tmp_path)
+
+        self._split(plan_path, intent_invoker=refuse, yes=False)
+
+        plan = parse_plan(plan_path)
+        assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
+        assert "no intent drafted for step(s) 1, 2" in capsys.readouterr().err
+
     def test_a_dry_run_asks_for_nothing(self, tmp_path: Path) -> None:
         def refuse(_prompt: str) -> str:
             raise AssertionError("dry-run must not call the backend")
@@ -15881,7 +15898,7 @@ class TestSplitAndMergeOfferIntents:
 
         merge_steps(
             plan_path, merge_ids=[2, 3], repo_root=tmp_path,
-            author_details=False, intent_invoker=invoker,
+            author_details=False, intent_invoker=invoker, yes=True,
         )
 
         assert parse_plan(plan_path).step_by_id(2).intent == "why 2"

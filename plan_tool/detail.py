@@ -6310,13 +6310,19 @@ def _offer_new_step_intents(
     """``new_steps`` with a drafted ``intent`` on each new step that lacks one.
 
     Runs before anything is written. On a terminal the operator takes accept /
-    edit / decline; ``yes`` or a non-terminal accepts the drafts. No draft is
-    never a failure: the step keeps no intent and ``validate`` reports it.
+    edit / decline, and ``yes`` accepts the drafts. A non-terminal without
+    ``yes`` drafts nothing, as ``create`` does, so no intent is written
+    unattended. No draft is never a failure: the step keeps no intent and
+    ``validate`` reports it.
     """
     wanted = [
         s.id for s in new_steps if s.id in new_ids and not is_usable_intent(s.intent)
     ]
     if not wanted:
+        return new_steps
+    named = ", ".join(str(i) for i in wanted)
+    if not yes and not sys.stdin.isatty():
+        warn(f"no intent drafted for step(s) {named} without a terminal; pass -y or add `intent:` by hand")
         return new_steps
     source = [f"Plan intent: {plan.intent}"] if is_usable_intent(plan.intent) else []
     for step in replaced:
@@ -6340,7 +6346,7 @@ def _offer_new_step_intents(
         project_context=project_profile_context(repo_root),
         run_logger=run_logger,
     ) or []
-    if drafts and not yes and sys.stdin.isatty():
+    if drafts and not yes:
         # The new plan is not on disk yet, so name what each id refers to.
         for step in new_steps:
             if step.id in wanted:
