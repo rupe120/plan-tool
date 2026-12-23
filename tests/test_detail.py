@@ -19034,6 +19034,10 @@ def test_an_interrupt_after_the_plan_is_saved_keeps_the_moved_files(
         raise KeyboardInterrupt
 
     monkeypatch.setattr(detail_module, "publish_plan_bytes", publish_then_interrupt)
+    # The replaced step's body (split) or a folded step's body (merge).
+    replaced_id, replaced = (2, "02-old.md") if command == "split" else (3, "03-old.md")
+    (folder / replaced).write_text("old work\n", encoding="utf-8")
+    update_step_detail_field(plan_path, replaced_id, f"plan-details/merge/{replaced}")
     discarded: list[list[int]] = []
     monkeypatch.setattr(
         detail_module, "_discard_detail_checkpoints",
@@ -19052,6 +19056,9 @@ def test_an_interrupt_after_the_plan_is_saved_keeps_the_moved_files(
     assert discarded == [[2] if command == "split" else [2, 3]]
     out = capsys.readouterr()
     assert "is applied" in out.err
+    said = out.out + out.err
+    assert ("archived the split step" if command == "split" else "was not combined") in said
+    assert replaced.removesuffix(".md") in said
     assert f"step {old_id} → {new_id}" in out.out + out.err
 
 

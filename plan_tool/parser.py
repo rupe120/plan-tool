@@ -544,7 +544,7 @@ def publish_plan_bytes(path: Path, data: bytes) -> None:
     """Replace a plan file so an interrupt leaves the old or the new one whole.
 
     A symlink stays a link, the mode is unchanged and a read-only plan is
-    refused. The new file belongs to the writer, and ACLs, extended attributes
+    refused. The plan's folder must be writable. The new file belongs to the writer, and ACLs, extended attributes
     and hard links are not carried over.
     """
     target = path.resolve(strict=True)

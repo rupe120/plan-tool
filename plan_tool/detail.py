@@ -6133,7 +6133,8 @@ def _migrate_and_write_split(
     """Migrate details, then persist the split plan — all-or-nothing.
 
     Downstream bodies move to their new ids and the split step's own body is
-    archived; both are undone if the plan write (or the archive) fails.
+    archived; both are undone if the archive or the plan write fails before the
+    new plan is on disk.
 
     The renames must land *first* (the write persists the repointed ``detail:``
     values the migration produces), so a failed write has to undo them or every
@@ -6189,6 +6190,8 @@ def _migrate_and_write_split(
                 "is applied; its new steps still need `detail`"
             )
             _discard_detail_checkpoints(plan_path, repo_root, [target_id])
+            for archived in moved:
+                tool(f"archived the split step's detail body to {archived}")
             if on_published is not None:
                 on_published()
         else:
@@ -7105,6 +7108,8 @@ def merge_steps(
             )
             for _body, archived in retired:
                 tool(f"archived a folded step's detail body to {archived}")
+            for left in (path for path in folded_paths if path.is_file()):
+                warn(f"{left} was not combined into the merged step; fold it in by hand")
             report_renumber(renumber)
             warn_ref_hits(
                 _scan_surviving_step_refs(
