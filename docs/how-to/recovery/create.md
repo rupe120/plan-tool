@@ -71,7 +71,8 @@ as `<stem>.replaced*.md`.
 Check its `plan-details/<slug>/` folder before rerunning. Two plans for one slug
 share that folder, so it may have moved to `archive/` with the first. A failure
 while removing it can leave it incomplete; the reason then names the archived
-copy to restore from.
+copy to restore from. Delete the "Replaced" banner lines at the top of any file
+you copy back.
 
 ## Why a normalized incomplete result is not re-created
 

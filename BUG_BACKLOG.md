@@ -704,10 +704,20 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
   Evidence gate: either one met in use.
 
+### `sweep` or `withdraw` can fail after the plan has moved
+
+- **Files:** `plan_tool/sweep.py:_archive_plan_details`.
+- **Symptom:** read in code, not reproduced. A failed removal of the source
+  detail folder is not caught, so the plan is archived but its manifest entry
+  stays.
+- **Fix:** record the failure as skipped and continue to deregistration.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** junior.
+
 ### A file that is not UTF-8 crashes archiving
 
 - **Files:** `plan_tool/create.py:archive_existing_source`,
-  `_copy_details_bundle_for_archive`.
+  `_copy_details_bundle_for_archive`; `plan_tool/sweep.py:archive_completed_plan`,
+  `withdraw_plan`, `_archive_plan_details`.
 - **Symptom:** read in code, not reproduced. `UnicodeDecodeError` escapes the
   `OSError` handlers, giving a traceback instead of a reason, and can leave the
   staging folder in `archive/`.

@@ -1364,7 +1364,8 @@ def archive_existing_source(
             and details_dst is not None
         ):
             _publish_archive_dir(details_tmp, details_dst)
-            removing_bundle = True
+            # rmtree refuses a symlink outright, so nothing is lost then.
+            removing_bundle = not details_src.is_symlink()
             shutil.rmtree(details_src)
         result.archived.append((source, archived_source))
         result.archived.extend(detail_archived_pairs)

@@ -5960,6 +5960,21 @@ class TestCreatePlanFinalization:
         assert str(copy) in result.skipped[0]
         assert not result.archived
 
+    def test_a_symlinked_detail_bundle_leaves_no_extra_archive_copy(self, tmp_path):
+        source = tmp_path / "2-demo.md"
+        source.write_text("plan\n", encoding="utf-8")
+        real = tmp_path / "elsewhere"
+        real.mkdir()
+        (real / "step-1.md").write_text("one", encoding="utf-8")
+        (tmp_path / "plan-details").mkdir()
+        (tmp_path / "plan-details" / "demo").symlink_to(real, target_is_directory=True)
+
+        result = create_module.archive_existing_source(source, tmp_path / "2-new.md")
+
+        assert not (tmp_path / "archive" / "plan-details" / "demo").exists()
+        assert "may be incomplete" not in result.skipped[0]
+        assert (real / "step-1.md").read_text(encoding="utf-8") == "one"
+
     def test_replacement_refusal_names_the_plans_already_archived(
         self, tmp_path, monkeypatch,
     ):
