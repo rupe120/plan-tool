@@ -69,7 +69,7 @@ from plan_tool.locator import (
     build_plan_tool_context,
     resolve_plan_for_context,
 )
-from plan_tool.parser import parse_plan
+from plan_tool.parser import PlanNotUtf8Error, parse_plan
 from plan_tool.progress import NullReporter
 from plan_tool.style import error, warn
 
@@ -1108,6 +1108,9 @@ def _wizard_resolve_plan_rel(
     try:
         ctx = build_plan_tool_context(repo_root_override=repo_root)
         path = resolve_plan_for_context(ctx, plan_input)
+    except PlanNotUtf8Error as exc:
+        print(f"  {exc}")
+        return None
     except (FileNotFoundError, ManifestError):
         path = None
     if path is None:

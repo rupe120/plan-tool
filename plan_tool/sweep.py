@@ -56,6 +56,7 @@ from plan_tool.fileio import read_text_to_archive
 from plan_tool.create import ARCHIVE_DIRNAME, CreateError
 from plan_tool.locator import PlanEntry
 from plan_tool.parser import (
+    PlanNotUtf8Error,
     ParseError,
     ValidationError,
     format_validation_errors,
@@ -663,7 +664,8 @@ class OrphanPlan:
 
     ``plan`` is the parsed model when the file validates; ``None`` with
     ``error`` populated when the frontmatter parses as YAML but fails
-    schema validation. Files with no frontmatter fence at all never
+    schema validation, or when a file opening with a fence is not UTF-8.
+    Files with no frontmatter fence at all never
     reach this type — :func:`discover_orphan_plans` skips them the same
     way :func:`plan_tool.locator.collect_plan_entries` does (a fence-
     less ``.md`` beside the plans is notes, not a malformed plan).
@@ -713,6 +715,11 @@ def discover_orphan_plans(
                 continue
             try:
                 plan = parse_plan(resolved)
+            except PlanNotUtf8Error as exc:
+                # Frontmatter marks it as a plan; other such files are notes.
+                if resolved.read_bytes().startswith(b"---"):
+                    out.append(OrphanPlan(path=resolved, plan=None, error=str(exc)))
+                continue
             except ParseError:
                 # No frontmatter fence — notes/readme, not a plan.
                 continue

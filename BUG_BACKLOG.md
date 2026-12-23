@@ -719,16 +719,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: a stray archived copy met in use.
 
-### A plan file that is not UTF-8 crashes commands while they load it
-
-- **Files:** `plan_tool/parser.py:parse_plan`.
-- **Symptom:** `UnicodeDecodeError` escapes, so `sweep` and `withdraw` exit with a
-  traceback before archiving (reproduced 2026-12-23). An unregistered `.md`
-  beside the plans would crash `sweep` after it has archived (read in code).
-- **Fix:** report it as a parse error that names the file. Check the callers'
-  handlers first; `parse_plan` has many.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans
@@ -954,6 +944,16 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** check that each CLI reads a prompt from stdin, then route long prompts through `_argv_or_stdin`.
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a long prompt on either backend, or the CLI's documented stdin form.
+
+### `create --from-existing` crashes on a source that is not UTF-8
+
+- **Files:** `plan_tool/create.py:read_existing_description`,
+  `plan_tool/reprocess.py`, `plan_tool/cli/authoring.py` (provenance seed).
+- **Symptom:** found in review, not reproduced here. A source, archived
+  predecessor or seed that is not UTF-8 ends in a traceback.
+- **Fix:** report a decode error that names the file.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: such a file met in use.
 
 ## RISK
 

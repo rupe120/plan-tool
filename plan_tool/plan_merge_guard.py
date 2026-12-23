@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from plan_tool.parser import ParseError, ValidationError, parse_plan, parse_plan_text
+from plan_tool.parser import decode_plan_bytes, ParseError, ValidationError, parse_plan, parse_plan_text
 from plan_tool.schema import Plan, StepScope
 
 NO_REMOTE = "no origin remote"
@@ -66,7 +66,7 @@ def _without_run_managed(plan: Plan) -> dict:
 def _plan_drifted(root: Path, ref: str, rel: str, current: Plan) -> bool:
     merged = _git(root, "show", f"{ref}:{rel}")
     try:
-        return merged is None or _without_run_managed(parse_plan_text(merged.decode())) != _without_run_managed(current)
+        return merged is None or _without_run_managed(parse_plan_text(decode_plan_bytes(merged, root / rel))) != _without_run_managed(current)
     except (ParseError, ValidationError):
         return True
 

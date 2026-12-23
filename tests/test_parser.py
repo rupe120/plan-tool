@@ -2438,3 +2438,101 @@ def test_a_read_only_plan_is_refused_not_replaced(tmp_path, monkeypatch):
         write_plan(path, plan)
 
     assert path.read_bytes() == before
+
+
+def _repo_with_a_non_utf8_plan(tmp_path: Path) -> tuple[Path, list[str]]:
+    (tmp_path / ".git").mkdir()
+    plan = tmp_path / "2-foo.md"
+    plan.write_bytes(b"---\ncaf\xe9\n")
+    manifest = tmp_path / "m.json"
+    manifest.write_text('{"plans": ["2-foo.md"]}', encoding="utf-8")
+    return plan, ["--repo-root", str(tmp_path), "--manifest", str(manifest)]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["run", "foo"],
+        ["detail", "foo"],
+        ["jira", "foo"],
+        ["status", "foo"],
+        ["scope-out", "foo", "--step", "1"],
+        ["scope-review", "foo", "--concept", "x", "--decision", "x=defer"],
+        ["reconcile-plan", "foo", "--dry-run"],
+        ["data-contract-apply", "foo"],
+        ["reconcile-plan-walk", "foo"],
+    ],
+)
+def test_a_command_on_a_plan_that_is_not_utf8_names_it_and_stops(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], command: list[str]
+) -> None:
+    # Commands read a plan's text before parsing it; the name lookup refuses first.
+    from plan_tool.cli import main
+
+    plan, repo_args = _repo_with_a_non_utf8_plan(tmp_path)
+
+    assert main([*repo_args, *command]) == 1
+    assert f"{plan} is not UTF-8" in capsys.readouterr().err
+
+
+@pytest.mark.integration
+def test_validate_reports_a_plan_that_is_not_utf8_as_its_verdict(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from plan_tool.cli import main
+
+    plan, repo_args = _repo_with_a_non_utf8_plan(tmp_path)
+
+    assert main([*repo_args, "validate", "foo"]) == 0
+    assert f"INVALID: {plan}" in capsys.readouterr().out
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("starts_with_frontmatter", [True, False])
+def test_sweep_reports_an_unregistered_non_utf8_plan_but_not_notes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], starts_with_frontmatter: bool
+) -> None:
+    from plan_tool.cli import main
+
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "2-ok.md").write_text(
+        "---\ntitle: Ok\nstatus: planning\npriority: medium\n"
+        "steps:\n  - id: 1\n    title: One\n---\n",
+        encoding="utf-8",
+    )
+    head = b"---\n" if starts_with_frontmatter else b""
+    (tmp_path / "stray.md").write_bytes(head + b"caf\xe9\n")
+    manifest = tmp_path / "m.json"
+    manifest.write_text('{"plans": ["2-ok.md"]}', encoding="utf-8")
+
+    rc = main(["--repo-root", str(tmp_path), "--manifest", str(manifest),
+               "sweep", "--dry-run"])
+
+    assert rc == 0
+    assert ("stray.md" in capsys.readouterr().out) is starts_with_frontmatter
+
+
+def test_a_caller_that_falls_back_on_value_error_still_does() -> None:
+    # The decode error this replaces was a ValueError.
+    from plan_tool.parser import PlanNotUtf8Error
+
+    assert issubclass(PlanNotUtf8Error, ValueError)
+    assert issubclass(PlanNotUtf8Error, ParseError)
+
+
+@pytest.mark.integration
+def test_the_jira_wizard_names_a_non_utf8_plan_and_carries_on(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # An escaping error ends the wizard and loses the unsaved epic edits.
+    from plan_tool.cli.jira_cmd import _wizard_resolve_plan_rel
+
+    plan, _ = _repo_with_a_non_utf8_plan(tmp_path)
+    (tmp_path / ".plan-tool").mkdir()
+    (tmp_path / ".plan-tool" / "plans.json").write_text(
+        '{"plans": ["2-foo.md"]}', encoding="utf-8"
+    )
+
+    assert _wizard_resolve_plan_rel("foo", tmp_path) is None
+    assert f"{plan} is not UTF-8" in capsys.readouterr().out

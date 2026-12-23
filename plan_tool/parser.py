@@ -40,6 +40,22 @@ class ParseError(Exception):
     """Raised when a plan file does not contain a well-formed frontmatter block."""
 
 
+class PlanNotUtf8Error(ParseError, ValueError):
+    """A plan file that does not decode, as distinct from one with no frontmatter.
+
+    Also a ``ValueError``, as the decode error it replaces is, so a caller that
+    falls back on one still does.
+    """
+
+
+def decode_plan_bytes(data: bytes, path: Path) -> str:
+    """``data`` as the plan's text, or :class:`PlanNotUtf8Error` naming ``path``."""
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise PlanNotUtf8Error(f"{path} is not UTF-8: {exc}") from exc
+
+
 class ConcurrentModificationError(RuntimeError):
     """Raised when a plan's frontmatter changed on disk since it was parsed.
 
@@ -529,7 +545,7 @@ def parse_plan(path: str | Path) -> Plan:
     :class:`ConcurrentModificationError`).
     """
     p = Path(path)
-    text = p.read_bytes().decode("utf-8")
+    text = decode_plan_bytes(p.read_bytes(), p)
     plan = parse_plan_text(text)
     try:
         _FRONTMATTER_PROVENANCE[str(p.resolve())] = _frontmatter_hash(

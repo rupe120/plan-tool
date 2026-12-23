@@ -170,6 +170,14 @@ def test_editing_the_plan_or_a_detail_after_the_merge_is_drift(repo: Repo) -> No
     assert repo.check().drifted == (PLAN, "docs/d/02.md")
 
 
+def test_a_merged_copy_that_is_not_utf8_is_drift_not_a_crash(repo: Repo) -> None:
+    _merge_full_plan(repo)
+    (repo.root / PLAN).write_bytes(b"caf\xe9\n")
+    repo.merge_to_origin("broken copy")
+    repo.write(PLAN, _plan_text())
+    assert PLAN in repo.check().drifted
+
+
 def test_the_default_branch_comes_from_origin_head_else_falls_back_to_master(repo: Repo, tmp_path: Path) -> None:
     _merge_full_plan(repo)
     repo.git("remote", "set-head", "origin", "main")
