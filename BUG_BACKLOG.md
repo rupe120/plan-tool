@@ -1284,19 +1284,6 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** Apply `split_step`'s canonical-id refusal in the bridge.
 - **Approach:** direct.
 
-### A test-gate interrupt test can abort a whole parallel test run
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
-- **Files:** `tests/test_launcher.py`
-  (`test_run_test_gate_interrupt_kills_a_child_that_outlives_the_shell`).
-- **Symptom:** Under `pytest -n auto` the test's `KeyboardInterrupt` sometimes
-  reaches the xdist worker, which stops the run partway with exit 2. Seen twice
-  on 2026-12-21, in about ten full runs on macOS, and again on 2026-12-22; it
-  passed each time on its own.
-- **Fix:** Keep the interrupt inside the test, or raise a stand-in that the gate
-  treats the same way.
-- **Approach:** direct.
-
 ### The stale-step-reference report lists lines that need no edit
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`

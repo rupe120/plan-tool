@@ -4194,13 +4194,17 @@ class TestHelpers:
             proc.communicate = communicate
             return proc
 
-        monkeypatch.setattr(_launcher.subprocess, "Popen", spawning_popen)
-        with pytest.raises(KeyboardInterrupt):
-            _run_test_gate(
-                f"sleep 30 & echo $! > {shlex.quote(str(marker))}; wait",
-                tmp_path,
-                timeout_s=5,
-            )
+        # Scoped: this patches ``subprocess.Popen`` process-wide, and the
+        # liveness check below runs ``ps``, which must not be interrupted too.
+        with monkeypatch.context() as patched:
+            patched.setattr(_launcher.subprocess, "Popen", spawning_popen)
+            with pytest.raises(KeyboardInterrupt):
+                _run_test_gate(
+                    f"sleep 30 & echo $! > {shlex.quote(str(marker))}; wait",
+                    tmp_path,
+                    timeout_s=5,
+                )
+        assert _launcher.subprocess.Popen is real_popen
         _assert_gate_child_is_dead(marker)
 
     def test_run_test_gate_timeout_returns_124_when_a_descendant_leaves_the_group(
