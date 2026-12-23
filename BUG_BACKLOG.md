@@ -994,6 +994,18 @@ Durable re-open conditions for retired items are recorded in
 
 ## MINOR
 
+### `split` and `merge` leave their new steps without an `intent`
+
+- **Files:** `plan_tool/detail.py:split_step`, `merge_steps`, and the replacement
+  builders they call.
+- **Symptom:** every step that `split` or `merge` creates has no `intent:`, so
+  `validate` reports `intent-presence` and the completeness audit cannot
+  converge until someone writes one. Seen with a real backend on 1.12.0 and
+  reproduced for `split --no-detail` on 1.11.0.
+- **Fix:** carry an intent onto each new step: proposed during re-authoring,
+  taken from the operator, or derived from the replaced steps.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+
 ### Candidate consolidation: the lenient text-guard group and the inner "outside fenced spans" idiom (strict plan-body boundary shipped 2026-11-30)
 
 - **Files:** `plan_tool/launcher.py`, `detail.py`, `review.py`, `renderer.py`,
