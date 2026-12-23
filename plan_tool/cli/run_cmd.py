@@ -55,6 +55,7 @@ from plan_tool.locator import (
     slug_from_filename,
 )
 from plan_tool.parser import (
+    plan_must_be_utf8,
     ParseError,
     UnsupportedPlanFormatVersionError,
     ValidationError,
@@ -1058,7 +1059,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             picked = True
 
     try:
-        plan_text = path.read_text(encoding="utf-8")
+        with plan_must_be_utf8(path):
+            plan_text = path.read_text(encoding="utf-8")
     except OSError as exc:
         error(f"{path}: could not read plan file: {exc}")
         return 2

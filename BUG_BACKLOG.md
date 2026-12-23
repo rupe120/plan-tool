@@ -719,16 +719,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: a stray archived copy met in use.
 
-### A plan file that is not UTF-8 crashes commands while they load it
-
-- **Files:** `plan_tool/parser.py:parse_plan`.
-- **Symptom:** `UnicodeDecodeError` escapes, so `sweep` and `withdraw` exit with a
-  traceback before archiving (reproduced 2026-12-23). An unregistered `.md`
-  beside the plans would crash `sweep` after it has archived (read in code).
-- **Fix:** report it as a parse error that names the file. Check the callers'
-  handlers first; `parse_plan` has many.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans

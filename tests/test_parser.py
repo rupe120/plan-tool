@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import re
 from pathlib import Path
 from typing import Any
 
@@ -2438,3 +2439,44 @@ def test_a_read_only_plan_is_refused_not_replaced(tmp_path, monkeypatch):
         write_plan(path, plan)
 
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("reader", ["parse", "fence-check", "audit-snapshot"])
+def test_a_plan_that_is_not_utf8_is_a_parse_error_naming_it(
+    tmp_path: Path, reader: str
+) -> None:
+    # Every shared read of a plan must fail this way: the CLI reports a
+    # ParseError cleanly, and a decode error escapes as a traceback.
+    from plan_tool.parser import reject_unmatched_plan_fence
+    from plan_tool.review_persistence import AuditInputSnapshot
+
+    plan = tmp_path / "2-foo.md"
+    plan.write_bytes(b"caf\xe9\n")
+    read = {
+        "parse": lambda: parse_plan(plan),
+        "fence-check": lambda: reject_unmatched_plan_fence(
+            plan, error=ValueError, action="x"
+        ),
+        "audit-snapshot": lambda: AuditInputSnapshot.capture(plan, tmp_path),
+    }[reader]
+
+    with pytest.raises(ParseError, match=re.escape(f"{plan} is not UTF-8")):
+        read()
+
+
+@pytest.mark.parametrize("command", [["run", "foo"], ["detail", "foo"]])
+def test_commands_that_read_the_plan_themselves_report_non_utf8_cleanly(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], command: list[str]
+) -> None:
+    from plan_tool.cli import main
+
+    (tmp_path / ".git").mkdir()
+    plan = tmp_path / "2-foo.md"
+    plan.write_bytes(b"caf\xe9\n")
+    manifest = tmp_path / "m.json"
+    manifest.write_text('{"plans": ["2-foo.md"]}', encoding="utf-8")
+
+    rc = main(["--repo-root", str(tmp_path), "--manifest", str(manifest), *command])
+
+    assert rc == 1
+    assert "is not UTF-8" in capsys.readouterr().err
