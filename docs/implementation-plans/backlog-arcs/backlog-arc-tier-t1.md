@@ -32,9 +32,9 @@ push automatically; push only when the user explicitly requests it.
    tier and every arc while an unblocked BUG entry exists —
    `BUG_BACKLOG.md`'s own `## Triage` section carries its drain order and
    closure checklist directly; it has no separate arc doc.
-   As of 2026-12-18 the unblocked `plan` + `ready` BUG entries are the four
-   `create` publication-lock entries (one arc, refuse-and-report) and the
-   remaining slices of the shared model-failure receipt entry. Drain's
+   As of 2026-12-23 the unblocked `plan` + `ready` BUG entry is the shared
+   model-failure receipt entry (its remaining slices); the `create`
+   publication-lock entries are `evidence-gated`. Drain's
    `direct` + `ready` lane is the `MINOR` retry-prompt entry; that lane does
    not outrank an unblocked BUG for promotion.
 2. **Historical: the original T1 work is delivered.** The plan-execution and
