@@ -3508,6 +3508,9 @@ working straight down the tiers.
   used to choose work, and it groups nothing: 222 of the 226 archived plan files
   and all 22 planning plans carry `2-`. Replace it with a prefix that sorts
   related plans together, in one or more tiers. Priority stays in frontmatter.
+- **Weight:** quality of life. The area helps a person scan file names and has
+  no other function. New areas are fine, including from headless runs; the
+  owner edits the saved list to steer later names.
 - **Evidence (archive review, 2026-12-23):** authors already group by hand.
   Families include `roadmap-*` (about 50), `concept-remediation-*`,
   `completeness-*`, `structural-remedy-*` and numbered sequences such as
@@ -3558,7 +3561,8 @@ working straight down the tiers.
     suggestion, `PLAN_FORMAT.md`, and name lookup for both old and new names.
   - **Out of scope / Non-goals:** renaming existing plans, archived or live; removing the
     `priority` frontmatter field; grouping seeds or detail files differently
-    from their plan.
+    from their plan; any behavior, gate or
+    check keyed on the area; merging or policing near-duplicate areas.
   - **Allowed behavior changes:** the file name `create` writes, the area proposal it asks
     about, and the saved area list.
   - **Allowed reorganization:** none.
