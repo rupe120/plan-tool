@@ -419,6 +419,22 @@ class TestRunStreamingOnceStreamJson:
         assert stdin_obj.writes == ["PROMPT"]
         assert stdin_obj.closed is True
 
+    def test_a_backend_that_exits_before_reading_stdin_keeps_its_own_error(
+        self,
+    ) -> None:
+        """A real child: the exit code and stderr, not ``BrokenPipeError``."""
+        script = "import sys; sys.stderr.write('not logged in\\n'); sys.exit(3)"
+
+        rc, _stdout, stderr, _stats = backend_runner.run_streaming_once(
+            "x" * 4_000_000,
+            lambda prompt: PromptTransport(
+                [sys.executable, "-c", script], stdin_text=prompt
+            ),
+        )
+
+        assert rc == 3
+        assert "not logged in" in stderr
+
     def test_non_json_lines_fall_through_to_stdout_buffer(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

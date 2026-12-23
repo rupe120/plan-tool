@@ -943,8 +943,12 @@ def run_streaming_once(
         if prompt_transport.stdin_text is not None:
             if proc.stdin is None:
                 raise RuntimeError("subprocess stdin pipe is None")
-            proc.stdin.write(prompt_transport.stdin_text)
-            proc.stdin.close()
+            # A CLI that exits before reading breaks the pipe; as
+            # ``Popen.communicate`` does, let its exit code and stderr say why.
+            with contextlib.suppress(BrokenPipeError):
+                proc.stdin.write(prompt_transport.stdin_text)
+            with contextlib.suppress(BrokenPipeError):
+                proc.stdin.close()
         proc.wait()
     except BaseException as exc:
         # Any exception here — most commonly a KeyboardInterrupt from an
