@@ -1666,4 +1666,6 @@ def test_a_file_that_is_not_utf8_is_skipped_by_name_and_left_in_place(
 
     assert any(f"{broken} is not UTF-8" in reason for reason in skipped)
     assert broken.read_bytes() == b"caf\xe9\n"
+    if mover == "replace":
+        assert plan.exists()
     assert not list((plans_dir / "archive").rglob("*.tmp"))

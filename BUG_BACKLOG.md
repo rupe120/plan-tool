@@ -698,9 +698,9 @@ Durable re-open conditions for retired items are recorded in
 ### `sweep` or `withdraw` moves the plan before its detail files are safe
 
 - **Files:** `plan_tool/sweep.py:_archive_plan_details`.
-- **Symptom:** the plan is archived and deregistered first. If a detail file
-  cannot be read, its whole `plan-details/<slug>/` folder stays behind and a
-  rerun cannot finish the move (reproduced 2026-12-23 with a file that is not
+- **Symptom:** the plan is archived first. If a detail file cannot be read, the
+  plan is still deregistered, its whole `plan-details/<slug>/` folder stays
+  behind and a rerun cannot finish the move (reproduced 2026-12-23 with a file that is not
   UTF-8). If removing the source folder fails, the error is not caught and the
   manifest entry stays (read in code).
 - **Fix:** stage the detail bundle before moving the plan, as
@@ -711,7 +711,8 @@ Durable re-open conditions for retired items are recorded in
 
 - **Files:** `plan_tool/parser.py:parse_plan`.
 - **Symptom:** `UnicodeDecodeError` escapes, so `sweep` and `withdraw` exit with a
-  traceback before archiving (reproduced 2026-12-23).
+  traceback before archiving (reproduced 2026-12-23). An unregistered `.md`
+  beside the plans would crash `sweep` after it has archived (read in code).
 - **Fix:** report it as a parse error that names the file. Check the callers'
   handlers first; `parse_plan` has many.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
