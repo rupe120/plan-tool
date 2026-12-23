@@ -12105,6 +12105,24 @@ class TestEscalateToSplit:
         assert result.recommendation is None
         assert plan_path.read_text(encoding="utf-8") == before
 
+    def test_gapped_step_ids_are_never_renumbered(self, tmp_path: Path) -> None:
+        """A split renumbers by position, so a plan with gaps is left alone
+        and no proposal is requested."""
+        plan_path = self._write_plan(tmp_path)
+        text = plan_path.read_text(encoding="utf-8")
+        assert text.count("- id: 2") == 1
+        plan_path.write_text(text.replace("- id: 2", "- id: 3"), encoding="utf-8")
+        before = plan_path.read_text(encoding="utf-8")
+        result = escalate_to_split(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=_raise_invoker,
+            allow_split=True,
+        )
+        assert result.outcome == "recommended"
+        assert plan_path.read_text(encoding="utf-8") == before
+
     def test_unsafe_skips_proposal(self, tmp_path: Path) -> None:
         plan_path = self._write_plan(tmp_path, downstream_done=True)
         before = plan_path.read_text(encoding="utf-8")
