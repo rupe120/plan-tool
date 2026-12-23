@@ -1498,7 +1498,7 @@ class TestReconcileCodeCommitFlag:
         assert self._head_count(tmp_repo) == before + 1
         subject = self._git(tmp_repo, "log", "-1", "--pretty=%s")
         assert subject == (
-            "plan(1-demo): reconcile-code — reconcile edits and saved report"
+            "plan(demo): reconcile-code — reconcile edits and saved report"
         )
         committed = self._committed_files(tmp_repo)
         assert "src/step1.py" in committed

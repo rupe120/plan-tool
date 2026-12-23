@@ -1559,7 +1559,7 @@ def _commit_reconcile_code_changes(
         return 1
     outcome = commit_all(
         ctx.repo_root,
-        f"plan({plan_path.stem}): reconcile-code — reconcile edits and saved report",
+        f"plan({slug_from_filename(plan_path)}): reconcile-code — reconcile edits and saved report",
         paths,
     )
     if outcome.rc != 0:

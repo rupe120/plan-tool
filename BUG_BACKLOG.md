@@ -1342,17 +1342,6 @@ Durable re-open conditions for retired items are recorded in
   name both halves of a split step; say "would become" in previews.
 - **Approach:** direct.
 
-### The `reconcile-code --commit` subject keeps the plan's priority prefix
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
-- **Files:** `plan_tool/cli/reconcile.py:_commit_reconcile_code_changes`,
-  `tests/cli/test_reconcile_engine.py`.
-- **Symptom:** `reconcile-code --commit` writes `plan(1-demo): …` where
-  `reconcile-plan`, `run` and `detail` write `plan(demo): …`, and a test pins the
-  prefixed form.
-- **Fix:** Use `slug_from_filename(plan_path)` in the subject and update its test.
-- **Approach:** direct.
-
 ### A run-log event over 4096 bytes raises and can abort `create`
 
 - **Files:** `plan_tool/run_log.py` (`_append_event_line`),
