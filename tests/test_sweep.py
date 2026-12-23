@@ -347,7 +347,7 @@ def test_plan_details_decollides_to_paired_suffix(
     suffixed ``<slug>.N/`` paired with the plan file, never stranding
     the live directory.
 
-    Regression: ``_move_plan_and_details`` used to *skip* on a collision
+    Regression: detail archiving used to *skip* on a collision
     while the plan-file path de-collided with a numeric suffix, leaving
     the live ``plan-details/<slug>/`` orphaned in the working tree.
     """
