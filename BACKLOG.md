@@ -3498,6 +3498,72 @@ working straight down the tiers.
 
 **#69 — Close (or explicitly document) the standalone `reconcile-plan` unattended-apply gap** → promoted to IPPT-13 (2026-09-27)
 
+**#572 — Group plan file names by a functional prefix instead of the priority digit**
+
+- **Labels:** Route `plan`
+  · Readiness `decision-needed`
+  · Tier `architect`
+  · Principle `write-for-the-human`
+- **What:** `create` writes `<priority>-<slug>.md`. The priority digit is not
+  used to choose work, and it groups nothing: 222 of the 226 archived plan files
+  and all 22 planning plans carry `2-`. Replace it with a prefix that sorts
+  related plans together, in one or more tiers. Priority stays in frontmatter.
+- **Evidence (archive review, 2026-12-23):** authors already group by hand.
+  Families include `roadmap-*` (about 50), `concept-remediation-*`,
+  `completeness-*`, `structural-remedy-*` and numbered sequences such as
+  `iteration-01` to `-05`, `roadmap-01` to `-04` and `jira-grade-01`. The same
+  area also appears under several leading words (`audit-`, `bare-`,
+  `completeness-`; `split-`, `merge-`, `scope-out-`, `structural-`).
+- **Candidate shape:** `<area>[-<arc>-<NN>]-<topic>.md`. The area is required
+  and comes from a short closed list; the arc and number are optional and used
+  only for a planned sequence.
+- **Candidate areas for this repository**, following the areas in
+  [`docs/history/README.md`](docs/history/README.md) where they fit. The counts
+  are a rough keyword match over the archived names; 27 matched none.
+
+  | Area | Covers | About | Example |
+  | --- | --- | --- | --- |
+  | `roadmap` | stages, feedback, versions, plan derivation | 50 | `roadmap-stack-01-layer` |
+  | `audit` | completeness, convergence, gates | 40 | `audit-iteration-03-graceful-stop` |
+  | `restructure` | split, merge, scope-out, granularity | 22 | `restructure-remedy-02-convenience-arms` |
+  | `author` | create, detail, seeds, parsing | 20 | `author-seed-ingestion-routing` |
+  | `backend` | models, backends, limits, prompt budget | 15 | `backend-codex-contract-refresh` |
+  | `review` | walk, annotate, human input | 13 | `review-headless-walk-annotation-entry` |
+  | `concept` | concepts, capabilities, feature health | 12 | `concept-remediation-3a-accounting-core` |
+  | `state` | locks, commits, checkpoints, artifact formats | 11 | `state-lock-shared-plan-writer` |
+  | `run` | executor, reconcile, refresh | 6 | `run-reconcile-later-step-context` |
+  | `ops` | telemetry, Jira export, docs, release | 10 | `ops-telemetry-linkage-schema` |
+
+- **Questions to settle:**
+  - One tier or two, and whether the arc number belongs in the name or only in
+    the arc document.
+  - Whether the prefix lives in the file name, a frontmatter field that `list`
+    groups by, or both. A field can change without renaming anything.
+  - Where the area list lives. Consuming repositories have other areas, so it
+    needs to be per project, with no prefix when a project declares none.
+  - How `create` chooses the area: a flag, the seed, or a model proposal the
+    operator confirms.
+- **Effort:** medium.
+- **Risks / fallout:** the slug is the plan's identity. `plan-details/<slug>/`,
+  the manifest, saved reports, run logs, commit subjects and name lookup use it,
+  and `locator.slug_from_filename` strips only a leading digit and hyphen. A
+  single-hyphen prefix cannot be told apart from the topic without the list.
+- **Dependencies:** none.
+- **Scope contract:**
+  - **Outcome:** new plans in a project that declares areas are named with one,
+    and no new plan gets a priority digit.
+  - **In scope:** the naming rule, its per-project configuration, `create`'s file
+    naming, `PLAN_FORMAT.md`, and name lookup for both old and new names.
+  - **Out of scope / Non-goals:** renaming archived plans; removing the
+    `priority` frontmatter field; grouping seeds or detail files differently
+    from their plan.
+  - **Allowed behavior changes:** the file name `create` writes.
+  - **Allowed reorganization:** none.
+  - **Verification:** `create` writes a prefixed name; an existing `2-` plan
+    still resolves, lists, runs and archives.
+  - **Stop / defer:** stop if the change needs existing plans renamed.
+- **Origin:** owner request, 2026-12-23.
+
 ### C. Investigations / decision-making
 
 
