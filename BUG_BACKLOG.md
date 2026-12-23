@@ -703,7 +703,8 @@ Durable re-open conditions for retired items are recorded in
   unreadable folder, so staging does not fail. An unreadable subfolder is left
   out of the published copy; an unreadable or empty `plan-details/<slug>/`
   stages nothing, and `sweep` reports a missing `.tmp` path after moving the
-  plan. Nothing is deleted that was not copied.
+  plan. Nothing is deleted that was not copied. A failed publish of the staged
+  copy also leaves the plan archived with its detail folder behind.
 - **Fix:** walk with an error callback that raises.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: an unreadable detail folder met in use.
