@@ -132,6 +132,8 @@ from plan_tool.response_contract import FINDINGS_RESPONSE_CONTRACT
 from plan_tool.renumber_refs import (
     RefSweepHit,
     moved_or_carved,
+    read_detail_h1,
+    report_renumber,
     rewrite_detail_h1,
     scan_step_refs,
     warn_ref_hits,
@@ -3037,6 +3039,11 @@ def _author_step_detail(
         archived_prior = _archive_existing_detail(output_path)
         if archived_prior is not None:
             tool(f"archived previous detail to {archived_prior}")
+        elif output_path.is_file():
+            raise OSError(
+                f"could not archive the existing body; check that "
+                f"{output_path.parent / 'archive'} is a writable folder"
+            )
         output_path.write_text(body + "\n", encoding="utf-8")
     except OSError as exc:
         handle.fail(elapsed, f"write failed: {exc}")
@@ -5812,7 +5819,9 @@ def _detail_slug_key(detail_path: Path) -> str:
 
 
 class _DetailMigration(NamedTuple):
-    """One applied split move (downstream repoint or target archive) and its undo.
+    """One intended split or merge move (repoint or archive) and its undo.
+
+    Journaled before it runs; rollback skips a move that never happened.
 
     ``src``/``dst`` are ``None`` when only the pointer moved (no file was on
     disk to rename), so the rollback restores the pointer without a move.
@@ -5822,6 +5831,9 @@ class _DetailMigration(NamedTuple):
     previous_detail: Optional[str]
     src: Optional[Path]
     dst: Optional[Path]
+    # The heading number to put back on ``heading_path`` once the move is undone.
+    heading_path: Optional[Path] = None
+    heading: Optional[int] = None
 
 
 def _detail_rename(step: "Step", repo_root: Path) -> "Optional[tuple[Path, Path]]":
@@ -5974,34 +5986,43 @@ def _migrate_downstream_details_after_split(
         previous_detail = step.detail
         will_rename = old_path != new_path and old_path.exists()
         new_pointer = _repo_relative(new_path, repo_root)
+        # The step's file after this iteration, moved or not; its heading follows.
+        owns_file = old_path.exists() and (will_rename or old_path == new_path)
+        was = read_detail_h1(old_path) if owns_file else None
+        restore = (old_path, was) if was not in (None, step.id) else (None, None)
         # Journaled before the move, so an interrupt between the two still rolls
         # back (a rollback entry whose move never ran restores nothing).
-        if new_pointer != previous_detail or will_rename:
+        if new_pointer != previous_detail or will_rename or restore[0]:
             journal.append(
                 _DetailMigration(
                     step,
                     previous_detail,
                     old_path if will_rename else None,
                     new_path if will_rename else None,
+                    *restore,
                 )
             )
         if will_rename:
             new_path.parent.mkdir(parents=True, exist_ok=True)
             # ``rename`` silently overwrites its destination, so a stray file
             # already sitting at the target prefix (e.g. an orphan from a
-            # prior run) would be clobbered. Archive it first — best-effort,
-            # mirroring the overwrite-time archival in the main write path.
-            if new_path.exists():
-                _archive_existing_detail(new_path)
+            # prior run) would be clobbered. Archive it first.
+            if new_path.exists() and _archive_existing_detail(new_path) is None:
+                raise _collision_archive_error(new_path)
             old_path.rename(new_path)
-            old_id_match = _DETAIL_ID_PREFIX_RE.match(Path(previous_detail).name)
-            if old_id_match is not None:
-                old_id = int(old_id_match.group(1))
-                if old_id != step.id:
-                    # Rollback restores paths only; a structural re-run reconciles the heading.
-                    rewrite_detail_h1(new_path, new_id=step.id)
+        if owns_file:
+            rewrite_detail_h1(new_path, new_id=step.id)
         step.detail = new_pointer
     return journal
+
+
+def _collision_archive_error(path: Path) -> "DetailError":
+    """The refusal for a body a rename would overwrite but cannot archive."""
+    return DetailError(
+        f"could not archive {path}, which a renumbered detail file would "
+        f"overwrite; the plan is unchanged — check that it is a file and that "
+        f"{path.parent / 'archive'} is a writable folder"
+    )
 
 
 def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
@@ -6010,8 +6031,8 @@ def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
     Best-effort per entry, mirroring ``scope_out._rollback``: one failed undo
     must not abort the rest, since the caller re-raises the original error. A
     pointer is restored only when its file made it back, so the two never
-    disagree. A collision victim the migration archived stays archived — it was
-    an orphan, and the copy survives under ``archive/``.
+    disagree. A merge journals the collision victim it archived, so it comes back;
+    a split does not, and its victim stays under ``archive/``.
     """
     for entry in reversed(journal):
         restored = True
@@ -6027,6 +6048,8 @@ def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
             restored = entry.src.exists()
         if restored:
             entry.step.detail = entry.previous_detail
+            if entry.heading is not None:
+                rewrite_detail_h1(entry.heading_path, new_id=entry.heading)
 
 
 def _discard_detail_checkpoints(
@@ -6124,13 +6147,17 @@ def _migrate_and_write_split(
             journal=journal,
         )
         for stale in _split_target_bodies(plan_path, plan, new_steps, target, repo_root):
-            archived = _archive_orphan_file(stale)
+            archived = _archive_orphan_file(
+                stale,
+                before_move=lambda dest, stale=stale: journal.append(
+                    _DetailMigration(target, target.detail, stale, dest)
+                ),
+            )
             if archived is None:
                 raise DetailError(
                     f"could not archive the split step's detail body {stale}; the plan is "
                     f"unchanged — check that {stale.parent / 'archive'} is a writable folder"
                 )
-            journal.append(_DetailMigration(target, target.detail, stale, archived))
             moved.append(archived)
         write_plan(plan_path, plan.model_copy(update={"steps": new_steps}))
     except BaseException:  # Ctrl-C between the renames and the write must roll back too
@@ -6170,7 +6197,7 @@ def _scan_surviving_step_refs(
     steps: Sequence[Step],
     *,
     repo_root: Path,
-    old_to_new: dict[int, int | None],
+    moved_ids: set[int],
     replaced_ids: Iterable[int],
 ) -> list[RefSweepHit]:
     """Scan the plan file and each surviving step's detail file.
@@ -6187,7 +6214,7 @@ def _scan_surviving_step_refs(
             if step.detail and step.id not in skipped
         )
     )
-    return scan_step_refs([plan_path, *detail_paths], old_to_new=old_to_new)
+    return scan_step_refs([plan_path, *detail_paths], moved_ids=moved_ids)
 
 
 @dataclass(frozen=True)
@@ -6265,6 +6292,8 @@ def split_step(
     canonical numbering the tool itself produces), or the split is unsafe (a
     step at or after the target is ``done`` — renumbering it would orphan its
     id-keyed run state; a ``current``/``pending`` step splits cleanly).
+    A body in a rename's way that cannot be archived raises too, after the
+    earlier moves are rolled back.
     """
     from plan_tool.create import (  # lazy: avoid create↔detail import cycle
         CreateError,
@@ -6356,7 +6385,7 @@ def split_step(
             plan_path,
             plan.steps,
             repo_root=repo_root,
-            old_to_new=moved_or_carved(renumber),
+            moved_ids=moved_or_carved(renumber),
             replaced_ids=[target_id],
         )
         return SplitResult(
@@ -6434,12 +6463,13 @@ def split_step(
                 )
     except BaseException:
         # The renumber is published and a re-run cannot rebuild its id map.
+        report_renumber(renumber)
         warn_ref_hits(
             _scan_surviving_step_refs(
                 plan_path,
                 new_steps,
                 repo_root=repo_root,
-                old_to_new=moved_or_carved(renumber),
+                moved_ids=moved_or_carved(renumber),
                 replaced_ids=new_ids,
             )
         )
@@ -6449,7 +6479,7 @@ def split_step(
         plan_path,
         saved.steps,
         repo_root=repo_root,
-        old_to_new=moved_or_carved(renumber),
+        moved_ids=moved_or_carved(renumber),
         replaced_ids=new_ids,
     )
     return SplitResult(
@@ -6458,6 +6488,7 @@ def split_step(
         new_ids=new_ids,
         new_titles=titles,
         detail_results=detail_results,
+        renumber=renumber,
         ref_scan_hits=ref_scan_hits,
     )
 
@@ -6572,7 +6603,7 @@ def _migrate_downstream_details_after_merge(
     merged step at that id is excluded by ``>`` and pre-region steps never
     renumber, so neither is touched here.
 
-    Returns the applied moves (also appended to ``journal`` when the caller
+    Returns the journaled moves (also appended to ``journal`` when the caller
     passes one) so a failed plan write can undo them via
     :func:`_rollback_detail_migration`, as a split does.
     """
@@ -6592,39 +6623,42 @@ def _migrate_downstream_details_after_merge(
         previous_detail = step.detail
         will_rename = old_path != new_path and old_path.exists()
         new_pointer = _repo_relative(new_path, repo_root)
+        # The step's file after this iteration, moved or not; its heading follows.
+        owns_file = old_path.exists() and (will_rename or old_path == new_path)
+        was = read_detail_h1(old_path) if owns_file else None
+        restore = (old_path, was) if was not in (None, step.id) else (None, None)
         if will_rename:
             new_path.parent.mkdir(parents=True, exist_ok=True)
             # ``rename`` silently overwrites; archive any stray file already at
             # the destination first (mirroring split's overwrite-time guard).
             if new_path.exists():
-                archived = _archive_existing_detail(new_path)
-                if archived is not None:
-                    # A folded member's body can sit here and its pointer is still
-                    # in the unchanged plan if the write fails, so it must come back.
-                    # Journaled before the rename's own entry: rollback is LIFO, so
-                    # the moved file leaves the slot before the body returns to it.
-                    journal.append(
-                        _DetailMigration(step, previous_detail, new_path, archived)
-                    )
+                # A folded member's body can sit here and its pointer is still
+                # in the unchanged plan if the write fails, so it must come back.
+                # Journaled before the rename's own entry: rollback is LIFO, so
+                # the moved file leaves the slot before the body returns to it.
+                if _archive_existing_detail(
+                    new_path,
+                    before_move=lambda dest: journal.append(
+                        _DetailMigration(step, previous_detail, new_path, dest)
+                    ),
+                ) is None:
+                    raise _collision_archive_error(new_path)
         # Journaled before the move, so an interrupt between the two still rolls
         # back (a rollback entry whose move never ran restores nothing).
-        if new_pointer != previous_detail:
+        if new_pointer != previous_detail or restore[0]:
             journal.append(
                 _DetailMigration(
                     step,
                     previous_detail,
                     old_path if will_rename else None,
                     new_path if will_rename else None,
+                    *restore,
                 )
             )
         if will_rename:
             old_path.rename(new_path)
-            old_id_match = _DETAIL_ID_PREFIX_RE.match(Path(previous_detail).name)
-            if old_id_match is not None:
-                old_id = int(old_id_match.group(1))
-                if old_id != step.id:
-                    # Rollback restores paths only; a structural re-run reconciles the heading.
-                    rewrite_detail_h1(new_path, new_id=step.id)
+        if owns_file:
+            rewrite_detail_h1(new_path, new_id=step.id)
         step.detail = new_pointer
     return journal
 
@@ -6768,7 +6802,8 @@ def merge_steps(
     (run-started) set, a mixed-``scope`` set, an invalid graph surfaced by
     ``_apply_step_merge``, another step naming the merged step's canonical detail
     path (also under ``dry_run``), or a body the merged step would adopt that
-    cannot be archived.
+    cannot be archived. A body in a rename's way that cannot be archived also
+    raises, after the earlier moves are rolled back.
     """
     from plan_tool.create import (  # lazy: avoid create↔detail import cycle
         CreateError,
@@ -6893,7 +6928,7 @@ def merge_steps(
         return old_id - eliminated
 
     renumber = [(s.id, _old_to_new(s.id)) for s in plan.steps]
-    ref_scan_old_to_new = moved_or_carved(
+    ref_scan_ids = moved_or_carved(
         ((old, new) for old, new in renumber if old not in members),
         carved_ids=members,
     )
@@ -6929,7 +6964,7 @@ def merge_steps(
             plan_path,
             plan.steps,
             repo_root=repo_root,
-            old_to_new=ref_scan_old_to_new,
+            moved_ids=ref_scan_ids,
             replaced_ids=members,
         )
         return MergeResult(
@@ -6988,14 +7023,16 @@ def merge_steps(
     migrations: "list[_DetailMigration]" = []
     try:
         for body in _split_target_bodies(plan_path, plan, new_steps, survivor, repo_root):
-            archived = _archive_orphan_file(body)
+            archived = _archive_orphan_file(
+                body,
+                before_move=lambda dest, body=body: retired.append((body, dest)),
+            )
             if archived is None:
                 raise DetailError(
                     f"could not archive the detail body the merged step would adopt, "
                     f"{body}; the plan is unchanged — check that "
                     f"{body.parent / 'archive'} is a writable folder"
                 )
-            retired.append((body, archived))
 
         # 3. Rename downstream detail files down to their new ids, then persist.
         # The archive above and the renames share one rollback; an interrupt
@@ -7045,12 +7082,13 @@ def merge_steps(
             )
     except BaseException:
         # The renumber is published and a re-run cannot rebuild its id map.
+        report_renumber(renumber)
         warn_ref_hits(
             _scan_surviving_step_refs(
                 plan_path,
                 new_steps,
                 repo_root=repo_root,
-                old_to_new=ref_scan_old_to_new,
+                moved_ids=ref_scan_ids,
                 replaced_ids=[merged_new_id],
             )
         )
@@ -7069,7 +7107,7 @@ def merge_steps(
         plan_path,
         saved.steps,
         repo_root=repo_root,
-        old_to_new=ref_scan_old_to_new,
+        moved_ids=ref_scan_ids,
         replaced_ids=[merged_new_id],
     )
     return MergeResult(
@@ -7078,6 +7116,7 @@ def merge_steps(
         folded_ids=folded_ids,
         folded_titles=folded_titles,
         detail_results=detail_results,
+        renumber=renumber,
         ref_scan_hits=ref_scan_hits,
     )
 
@@ -7106,8 +7145,8 @@ class MergeBridgeResult:
       - ``"invalid"`` — malformed input :func:`merge_steps` refuses (fewer than
         two distinct ids, unknown id, non-canonical numbering, mixed scope, or
         an invalid merge graph, or another step naming the merged step's detail
-        path), or a merge that refused before writing because an adoptable body
-        could not be archived; the ``DetailError`` is mapped,
+        path), or a merge that left the plan unwritten because a body could not
+        be archived; the ``DetailError`` is mapped,
         not raised, and its text is on ``apply_error``.
 
     Mints **no** ``review.Recommendation``: unlike
@@ -7370,7 +7409,9 @@ def _log_parse_failure(
     )
 
 
-def _archive_existing_detail(output_path: Path) -> Optional[Path]:
+def _archive_existing_detail(
+    output_path: Path, *, before_move: Optional[Callable[[Path], None]] = None,
+) -> Optional[Path]:
     """Move the canonical detail file at ``output_path`` into ``archive/``.
 
     Used right before overwriting an existing detail file so the prior
@@ -7381,10 +7422,8 @@ def _archive_existing_detail(output_path: Path) -> Optional[Path]:
     the active detail under its expected slug).
 
     Returns the archive destination on success, ``None`` if there was
-    no file to archive or the move failed (best-effort: a permissions /
-    cross-device error must not derail the write the caller is about
-    to perform, since the user has already explicitly opted into the
-    replacement).
+    no file to archive or the move failed. A caller about to overwrite or
+    rename over a file that still exists must refuse on ``None``.
     """
     if not output_path.is_file():
         return None
@@ -7399,16 +7438,22 @@ def _archive_existing_detail(output_path: Path) -> Optional[Path]:
         if dest.exists():
             ts_us = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
             dest = archive_dir / f"{output_path.stem}.{ts_us}.md"
+        if before_move is not None:
+            before_move(dest)
         output_path.rename(dest)
     except OSError:
         return None
     return dest
 
 
-def _archive_orphan_file(path: Path) -> Optional[Path]:
+def _archive_orphan_file(
+    path: Path, *, before_move: Optional[Callable[[Path], None]] = None,
+) -> Optional[Path]:
     """Move a stranded detail body to ``archive/<name>``; ``None`` if it stays put.
 
     A name already archived gets a UTC timestamp suffix instead of being clobbered.
+    ``before_move`` gets the destination first, so a caller can journal the move
+    where an interrupt cannot hide it.
     """
     if not path.is_file():
         return None
@@ -7419,6 +7464,8 @@ def _archive_orphan_file(path: Path) -> Optional[Path]:
         if dest.exists():
             ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
             dest = archive_dir / f"{path.stem}.{ts}.md"
+        if before_move is not None:
+            before_move(dest)
         path.rename(dest)
     except OSError:
         return None

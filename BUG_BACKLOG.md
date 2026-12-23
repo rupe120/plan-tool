@@ -907,6 +907,31 @@ Durable re-open conditions for retired items are recorded in
 
 ## RISK
 
+### An interrupt around a plan write can leave the plan truncated or naming moved files
+
+- **Severity:** RISK
+- **Files:** `plan_tool/parser.py:write_plan`, `plan_tool/detail.py:split_step`
+  and `merge_steps`.
+- **Symptom:** read in code, not reproduced. `write_plan` writes with
+  `write_bytes`, so an interrupt during it can truncate the plan. One raised after
+  the bytes land still rolls the detail files back, leaving the saved plan naming
+  files that no longer exist.
+- **Fix:** publish through a temporary file and `os.replace`, as `scope-out`
+  does, and do not roll back once the new plan is on disk.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+
+### A failed `split` can leave the split step's own detail body in `archive/` when a downstream file takes its name
+
+- **Severity:** RISK
+- **Files:** `plan_tool/detail.py:_migrate_downstream_details_after_split`.
+- **Symptom:** read in code, not reproduced. The downstream collision archive is
+  not journaled because the file is assumed to be an orphan. A hand-edited plan
+  whose split target points at a downstream step's destination name breaks that,
+  and a later interrupt or failed write does not restore it.
+- **Fix:** journal that archive too, as the merge path does, or show the target
+  can never own the destination.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+
 ### A repository Git refuses to open gets no retry guard, so a failed backend call can be re-run over its own edits
 
 - **Severity:** RISK
@@ -967,18 +992,6 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** decide first whether `detail` and the legacy route refuse like `create` (share the check, per the existing `empty_concept_headings_message` pattern in `concept_bootstrap.py`) or keep their current behavior with a stated reason in `DETAIL_FORMAT.md` or `docs/ARCHITECTURE.md`; then pin either choice with a test on each route.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 - **Origin:** review of the repeated-heading refusal in `create`; carried here when its temporary handoff was retired, 2026-11-13.
-
-### Ctrl-C during `scope-out`'s apply is not rolled back
-
-- **Files:** `plan_tool/scope_out.py:apply_narrow`.
-- **Symptom:** read in code, not reproduced or reported. The rollback runs under
-  `except Exception`, so a `KeyboardInterrupt` between the detail-file moves and
-  the plan write leaves detail files moved or archived while the plan keeps its
-  old step numbers.
-- **Fix:** run the same rollback on an interrupt, then re-raise it.
-- **Approach:** first reproduce it with an injected interrupt after one rename,
-  and keep that as the regression test.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 
 ## MINOR
 
@@ -1273,49 +1286,9 @@ Durable re-open conditions for retired items are recorded in
   already-present detail reads resolved; then pin the choice in both dispatches.
 - **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
 
-### The escalated split renumbers a plan whose step ids have gaps
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
-- **Files:** `plan_tool/launcher.py` (`escalate_to_split`),
-  `plan_tool/detail.py:split_step`.
-- **Symptom:** `split_step` refuses a plan whose ids are not contiguous `1..N`;
-  `escalate_to_split` does not, and renumbers ids 1, 3, 5 by position. Only a
-  hand-edited plan has gaps.
-- **Fix:** Apply `split_step`'s canonical-id refusal in the bridge.
-- **Approach:** direct.
-
-### A test-gate interrupt test can abort a whole parallel test run
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
-- **Files:** `tests/test_launcher.py`
-  (`test_run_test_gate_interrupt_kills_a_child_that_outlives_the_shell`).
-- **Symptom:** Under `pytest -n auto` the test's `KeyboardInterrupt` sometimes
-  reaches the xdist worker, which stops the run partway with exit 2. Seen twice
-  on 2026-12-21, in about ten full runs on macOS, and again on 2026-12-22; it
-  passed each time on its own.
-- **Fix:** Keep the interrupt inside the test, or raise a stand-in that the gate
-  treats the same way.
-- **Approach:** direct.
-
-### The stale-step-reference report lists lines that need no edit
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
-- **Files:** `plan_tool/renumber_refs.py` (`_STEP_REF_RE`),
-  `plan_tool/detail.py:_scan_surviving_step_refs`,
-  `plan_tool/scope_out.py:_narrow_ref_scan_hits`.
-- **Symptom:** A line ending in "step" followed by a numbered list item
-  ("Add the migration step", then "2. Add tests") reads as a reference to
-  step 2. The plan file is scanned whole, so a preview lists lines inside the
-  frontmatter entries the operation would remove, and an applied `split` can
-  list a newly written entry that already uses the new numbers.
-- **Fix:** Skip a wrapped number that has the shape of a list marker without
-  losing a wrapped reference that ends a sentence; skip the replaced or carved
-  steps' frontmatter entries in previews.
-- **Approach:** direct.
-
 ### An escalated split lists no stale step references
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced`
+- **Labels:** Route `direct` · Readiness `evidence-gated` · Tier `experienced`
 - **Files:** `plan_tool/launcher.py` (`escalate_to_split`),
   `plan_tool/detail.py` (`_handle_phase_b_splits`).
 - **Symptom:** A split applied by `detail --split` or the review walk renames and
@@ -1324,49 +1297,9 @@ Durable re-open conditions for retired items are recorded in
   split is wrong when a command splits twice: the second reads prose that still
   carries the first split's old numbers.
 - **Approach:** direct.
-
-### A moved step whose detail file keeps its name keeps a stale heading
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
-- **Files:** `plan_tool/renumber_refs.py` (`_scan_text`), `plan_tool/detail.py`
-  (`_migrate_downstream_details_after_split`).
-- **Symptom:** When a hand-edited file-name prefix already equals the step's new
-  id, nothing is renamed, so the heading keeps the old number, and the scan skips
-  it because the file name is numbered.
-- **Fix:** Rewrite the heading whenever the step id changes.
-- **Approach:** direct.
-
-### The stale-step-reference report mislabels a merge survivor, and a rollback keeps rewritten headings
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
-- **Files:** `plan_tool/detail.py` (`merge_steps`, `_rollback_detail_migration`),
-  `plan_tool/scope_out.py` (`apply_narrow`'s rollback),
-  `plan_tool/renumber_refs.py:warn_ref_hits`.
-- **Symptom:** After a `merge`, a reference to the surviving step reads
-  "step N (carved out)" although step N exists, and a reference to a folded step
-  reads the same way without naming the step its work moved into. When `write_plan` fails after a
-  `split`, `merge` or `scope-out` has rewritten detail headings, the rollback restores the file
-  paths and leaves the new step number on line 1 until the command is re-run.
-  `warn_ref_hits` prints no introductory line. A reference to a split step reads
-  "now step <last half>", and a dry run or recommend-only `scope-out` words the
-  renumber as done.
-- **Fix:** Label the survivor and the folded members by what happened to them rather
-  than as carved;
-  restore the original heading line on rollback; give the report the header
-  `_render_body_sweep_hits` prints;
-  name both halves of a split step; say "would become" in previews.
-- **Approach:** direct.
-
-### The `reconcile-code --commit` subject keeps the plan's priority prefix
-
-- **Labels:** Route `direct` · Readiness `ready` · Tier `junior`
-- **Files:** `plan_tool/cli/reconcile.py:_commit_reconcile_code_changes`,
-  `tests/cli/test_reconcile_engine.py`.
-- **Symptom:** `reconcile-code --commit` writes `plan(1-demo): …` where
-  `reconcile-plan`, `run` and `detail` write `plan(demo): …`, and a test pins the
-  prefixed form.
-- **Fix:** Use `slug_from_filename(plan_path)` in the subject and update its test.
-- **Approach:** direct.
+- **Also missing:** these paths print no old-to-new step numbers either.
+- **Reopen condition:** someone misses a reference after a split applied from a
+  finding or by `detail --split`.
 
 ### A run-log event over 4096 bytes raises and can abort `create`
 
@@ -1395,17 +1328,6 @@ Durable re-open conditions for retired items are recorded in
   have expired during it.
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a second occurrence.
-
-### `split` and `merge` write `run_end` twice for an invalid iteration budget
-
-- **Files:** `plan_tool/cli/authoring.py:cmd_split`, `cmd_merge`.
-- **Symptom:** with `--iteration-budget 0`, the run log gets a `run_end` with
-  `rc=2` and then a second one with `rc=1`, so the log's last record disagrees
-  with the exit code. Reproduced for `split`; `merge` has the same code.
-- **Fix:** write one `run_end`, with `rc=2`.
-- **Approach:** set `rc` and let the `finally` block write the record; cover both
-  commands with one parametrized test.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 
 ## ROADMAP
 

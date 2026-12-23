@@ -38,6 +38,7 @@ from typing import Callable, Optional
 from plan_tool import locator
 from plan_tool.fileio import durable_write_bytes
 from plan_tool.seed_paths import default_seeds_dir
+from plan_tool.style import warn
 from plan_tool.detail import (
     _DETAIL_ID_PREFIX_RE,
     _repo_relative,
@@ -60,6 +61,7 @@ from plan_tool.parser import (
 from plan_tool.renumber_refs import (
     RefSweepHit,
     moved_or_carved,
+    read_detail_h1,
     rewrite_detail_h1,
     scan_step_refs,
 )
@@ -472,7 +474,7 @@ class NarrowResult:
 class BodySweepHit:
     """One leftover body reference a human should sweep after a carve."""
 
-    kind: str  # "carved-id" | "shifted-id" | "carved-title"
+    kind: str  # "step-number" | "carved-title"
     detail: str
     line_no: int
     line: str
@@ -522,7 +524,7 @@ def find_scope_out_body_hits(
 def _body_sweep_hit_from_ref(hit: RefSweepHit) -> BodySweepHit:
     """Convert a shared scanner hit into scope-out's body-sweep shape."""
     return BodySweepHit(
-        kind=hit.kind,
+        kind="step-number",
         detail=hit.description,
         line_no=hit.line_no,
         line=hit.line,
@@ -569,7 +571,7 @@ def _narrow_ref_scan_hits(
                 preview, repo_root, before_apply=before_apply
             ),
         ],
-        old_to_new=moved_or_carved(preview.renumber, carved_ids=preview.carved_ids),
+        moved_ids=moved_or_carved(preview.renumber, carved_ids=preview.carved_ids),
     )
 
 
@@ -1128,9 +1130,7 @@ def apply_narrow(
 
     try:
         for path in archive_first:
-            dest = _archive_file_strict(path)
-            journal.append(("restore", dest, path))
-            archived.append(dest)
+            archived.append(_archive_file_strict(path, journal))
 
         # Ascending old-id order (the preview is already ascending) so each
         # source frees its destination before the next move needs it.
@@ -1141,22 +1141,31 @@ def apply_narrow(
                     f"{dst.name} already exists; will not overwrite it"
                 )
             dst.parent.mkdir(parents=True, exist_ok=True)
-            src.rename(dst)
-            journal.append(("rename", src, dst))
+            journal.append(("rename", src, dst))  # before the move: see ``_rollback``
+            _journaled_rename(src, dst, journal)
             migrated.append(dst)
             src_id_match = _DETAIL_ID_PREFIX_RE.match(src.name)
             dst_id_match = _DETAIL_ID_PREFIX_RE.match(dst.name)
             if src_id_match is not None and dst_id_match is not None:
-                old_id = int(src_id_match.group(1))
                 new_id = int(dst_id_match.group(1))
-                if old_id != new_id:
-                    # Rollback restores paths only; a structural re-run reconciles the heading.
-                    rewrite_detail_h1(dst, new_id=new_id)
+                _renumber_heading(dst, new_id, journal)  # no-op when it matches
+
+        # A file whose name already carries the step's new number is not renamed.
+        renamed = {dst for _src, dst in preview.detail_renames}
+        moved_to = {new for old, new in preview.renumber if old != new}
+        for step in preview.narrowed_plan.steps:
+            if step.id not in moved_to or not step.detail:
+                continue
+            path = Path(repo_root) / step.detail
+            prefix = _DETAIL_ID_PREFIX_RE.match(path.name)
+            if (
+                path not in renamed and path.is_file()
+                and prefix and int(prefix.group(1)) == step.id
+            ):
+                _renumber_heading(path, step.id, journal)
 
         for path in archive_after:
-            dest = _archive_file_strict(path)
-            journal.append(("restore", dest, path))
-            archived.append(dest)
+            archived.append(_archive_file_strict(path, journal))
 
         # Keep parser validation/provenance, with an atomic publisher receipt.
         write_plan(plan_path, preview.narrowed_plan, publish=publish)
@@ -1167,7 +1176,7 @@ def apply_narrow(
             final_tree = copy.deepcopy(concept_update.updated_tree)
             final_tree.plan_fingerprint = compute_plan_fingerprint(plan_path)
             save_concepts(plan_path, final_tree, publish=publish)
-    except Exception as exc:
+    except BaseException as exc:  # Ctrl-C between the moves and the write too
         detail_errors = _rollback(journal)
         errors = list(detail_errors)
         for target, (before, payload, mode) in reversed(receipts.items()):
@@ -1189,10 +1198,13 @@ def apply_narrow(
                         pass  # the failed read/restore is already reported above
         if errors:
             detail_state = "detail undo incomplete" if detail_errors else "detail moves restored"
-            raise NarrowError(
-                f"narrowing failed ({exc}); rollback incomplete: " + "; ".join(errors)
+            report = (
+                "rollback incomplete: " + "; ".join(errors)
                 + f"; {detail_state}; inspect plan and detail paths before retrying"
-            ) from exc
+            )
+            if isinstance(exc, Exception):
+                raise NarrowError(f"narrowing failed ({exc}); {report}") from exc
+            warn(f"narrowing interrupted; {report}")  # keep the interrupt itself
         raise
 
     ref_scan_hits = _narrow_ref_scan_hits(
@@ -1209,16 +1221,39 @@ def apply_narrow(
     )
 
 
+def _journaled_rename(source: Path, destination: Path, journal: list[tuple]) -> None:
+    """Rename after its journal entry, dropping the entry if the rename fails."""
+    try:
+        source.rename(destination)
+    except OSError:
+        journal.pop()  # nothing moved; an interrupt keeps the entry
+        raise
+
+
+def _renumber_heading(path: Path, new_id: int, journal: list[tuple]) -> None:
+    """Rewrite a heading number, journaling the old one first."""
+    was = read_detail_h1(path)
+    if was not in (None, new_id):
+        journal.append(("heading", path, was))
+    rewrite_detail_h1(path, new_id=new_id)  # warns when the file cannot be read
+
+
 def _rollback(journal: list[tuple]) -> list[str]:
     """Replay the apply journal LIFO, restoring the pre-narrow file layout.
 
-    Best-effort per inverse op — a single failed undo must not abort the rest
+    Each move is journaled before it runs, so an interrupt cannot hide one;
+    an entry whose move never happened is skipped. Best-effort per inverse op — a single failed undo must not abort the rest
     of the rollback. Return failures for the caller to report."""
     errors: list[str] = []
     for entry in reversed(journal):
         tag, a, b = entry
+        if tag == "heading":
+            rewrite_detail_h1(a, new_id=b)  # warns on failure
+            continue
         try:
             source, destination = (b, a) if tag == "rename" else (a, b)
+            if not source.exists() and destination.exists():
+                continue  # the journaled move never ran
             if destination.exists() or destination.is_symlink():
                 raise NarrowError(f"undo destination {destination} is occupied; preserved")
             source.rename(destination)
@@ -1227,7 +1262,7 @@ def _rollback(journal: list[tuple]) -> list[str]:
     return errors
 
 
-def _archive_file_strict(path: Path) -> Path:
+def _archive_file_strict(path: Path, journal: list[tuple]) -> Path:
     """Move ``path`` into a sibling ``archive/`` with a UTC-timestamp suffix,
     verifying the move succeeded. Strict (unlike detail's best-effort archive):
     any failure raises so the apply journal rolls back."""
@@ -1238,7 +1273,8 @@ def _archive_file_strict(path: Path) -> Path:
     if dest.exists():
         ts_us = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         dest = archive_dir / f"{path.stem}.{ts_us}.md"
-    path.rename(dest)
+    journal.append(("restore", dest, path))  # before the move: see ``_rollback``
+    _journaled_rename(path, dest, journal)
     if not dest.is_file() or path.exists():
         raise NarrowError(f"failed to archive carved detail {path.name}")
     return dest

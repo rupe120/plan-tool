@@ -3046,8 +3046,8 @@ class EscalateResult:
       - ``"applied"`` — the split was written to ``plan_path``.
       - ``"recommended"`` — the bridge declined to mutate and emits a
         ``structural-split`` :class:`Recommendation` for the caller to
-        surface (``allow_split=False``, a declined/non-TTY confirm, or a
-        mid-apply graph error).
+        surface (``allow_split=False``, a declined/non-TTY confirm,
+        non-canonical step ids, or a mid-apply graph error).
       - ``"unsafe"`` — a downstream non-``PENDING`` step blocks the split;
         ``blocking`` names the offending ids and no rec is emitted.
       - ``"proposal-unusable"`` — the proposer returned nothing parseable.
@@ -3063,7 +3063,7 @@ class EscalateResult:
     blocking: list[int] = field(default_factory=list)
 
 
-def _structural_split_rec(step: Step) -> Recommendation:
+def _structural_split_rec(step: Step, *, before: str = "") -> Recommendation:
     """Build the advisory ``structural-split`` recommendation for ``step``.
 
     Non-apply-eligible by source (see ``review.STRUCTURAL_SOURCES`` /
@@ -3081,7 +3081,7 @@ def _structural_split_rec(step: Step) -> Recommendation:
         "steps — the refactor first, then the feature — which an apply edit "
         "cannot do."
     )
-    suggested = (
+    suggested = before + (
         f"plan-tool split <plan> --step {step.id} "
         '--into "<refactor half>" --into "<feature half>"'
     )
@@ -3191,6 +3191,22 @@ def escalate_to_split(
     if not safe:
         return _record_and_return(
             EscalateResult(outcome="unsafe", target_id=step_id, blocking=blocking)
+        )
+
+    # As ``split_step``: the renumber and file migration equate id with position.
+    if [s.id for s in plan.steps] != list(range(1, len(plan.steps) + 1)):
+        warn(
+            f"not splitting step {step_id}: step ids are not canonical "
+            "(expected contiguous 1..N in order). Restore canonical numbering first."
+        )
+        return _record_and_return(
+            EscalateResult(
+                outcome="recommended",
+                target_id=step_id,
+                recommendation=_structural_split_rec(
+                    step, before="Number the steps 1..N in order, then: "
+                ),
+            )
         )
 
     if not allow_split:

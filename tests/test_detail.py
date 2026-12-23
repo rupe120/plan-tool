@@ -17977,8 +17977,6 @@ def test_split_step_ref_scan_hits_populated_on_real_run(tmp_path: Path) -> None:
         for hit in result.ref_scan_hits
         if hit.old_id == 4 and hit.line == "See step 4 for the moved work."
     )
-    assert hit.kind == "shifted-id"
-    assert hit.new_id == 5
     assert hit.path == migrated
 
 
@@ -18012,8 +18010,6 @@ def test_split_step_ref_scan_hits_populated_on_dry_run(tmp_path: Path) -> None:
         for hit in result.ref_scan_hits
         if hit.old_id == 4 and hit.line == "See step 4 for the moved work."
     )
-    assert hit.kind == "shifted-id"
-    assert hit.new_id == 5
     assert hit.path == detail_path
     assert plan_path.read_bytes() == plan_before
     assert detail_path.read_bytes() == detail_before
@@ -18063,10 +18059,7 @@ def test_merge_steps_ref_scan_hits_populated_on_real_run(tmp_path: Path) -> None
         for hit in result.ref_scan_hits
         if hit.line == "See step 2 and step 4 for the merged work."
     ]
-    assert {(hit.kind, hit.old_id, hit.new_id) for hit in prose_hits} == {
-        ("carved-id", 2, None),
-        ("shifted-id", 4, 3),
-    }
+    assert {hit.old_id for hit in prose_hits} == {2, 4}
     assert {hit.path for hit in prose_hits} == {migrated}
 
 
@@ -18097,10 +18090,7 @@ def test_merge_steps_ref_scan_hits_populated_on_dry_run(tmp_path: Path) -> None:
         for hit in result.ref_scan_hits
         if hit.line == "See step 2 and step 4 for the merged work."
     ]
-    assert {(hit.kind, hit.old_id, hit.new_id) for hit in prose_hits} == {
-        ("carved-id", 2, None),
-        ("shifted-id", 4, 3),
-    }
+    assert {hit.old_id for hit in prose_hits} == {2, 4}
     assert {hit.path for hit in prose_hits} == {detail_path}
     assert plan_path.read_bytes() == plan_before
     assert detail_path.read_bytes() == detail_before
@@ -18414,6 +18404,82 @@ def test_a_ctrl_c_before_the_plan_write_rolls_a_merge_back(
     assert plan_path.read_bytes() == before
 
 
+@pytest.mark.parametrize("command", ["split", "merge", "merge-collision"])
+def test_a_ctrl_c_as_an_archive_move_returns_is_still_undone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str,
+) -> None:
+    """Python raises a pending Ctrl-C as the rename returns, so an archive
+    recorded afterwards would be invisible to the rollback."""
+    from plan_tool.detail import split_step
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    if command == "merge-collision":
+        # Step 4's file renames onto the folded member's body, archiving it.
+        for step_id, name in ((3, "03-downstream.md"), (4, "04-downstream.md")):
+            (folder / name).write_text(f"body {step_id}\n", encoding="utf-8")
+            update_step_detail_field(plan_path, step_id, f"plan-details/merge/{name}")
+    else:
+        update_step_detail_field(plan_path, 2, "plan-details/merge/02-build-core.md")
+    before = plan_path.read_bytes()
+    bodies = {p.name: p.read_bytes() for p in folder.glob("*.md")}
+    rename = Path.rename
+    fired = []
+    # The collision is the second archive move; the first retires step 2's body.
+    victim = "03-downstream.md" if command == "merge-collision" else "02-build-core.md"
+
+    def rename_then_interrupt(self: Path, target):
+        result = rename(self, target)
+        if not fired and self.name == victim and Path(target).parent.name == "archive":
+            fired.append(target)
+            raise KeyboardInterrupt
+        return result
+
+    monkeypatch.setattr(Path, "rename", rename_then_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        if command == "split":
+            split_step(
+                plan_path, target_id=2, new_titles=["Core", "Integration"],
+                repo_root=tmp_path, author_details=False,
+            )
+        else:
+            merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert fired
+    assert plan_path.read_bytes() == before
+    assert {p.name: p.read_bytes() for p in folder.glob("*.md")} == bodies
+
+
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_a_rename_never_overwrites_a_body_it_could_not_archive(
+    tmp_path: Path, command: str,
+) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    (folder / "02-build-core.md").unlink()  # its own refusal would fire first
+    old_id, new_id = (3, 4) if command == "split" else (4, 3)
+    moving = folder / f"{old_id:02d}-downstream.md"
+    in_the_way = folder / f"{new_id:02d}-downstream.md"
+    moving.write_text("moving\n", encoding="utf-8")
+    in_the_way.write_text("in the way\n", encoding="utf-8")
+    update_step_detail_field(plan_path, old_id, f"plan-details/merge/{moving.name}")
+    (folder / "archive").write_text("a file where the archive folder goes\n")
+    before = plan_path.read_bytes()
+
+    with pytest.raises(DetailError, match="could not archive"):
+        if command == "split":
+            split_step(
+                plan_path, target_id=2, new_titles=["Core", "Integration"],
+                repo_root=tmp_path, author_details=False,
+            )
+        else:
+            merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+    assert plan_path.read_bytes() == before
+    assert moving.read_text(encoding="utf-8") == "moving\n"
+    assert in_the_way.read_text(encoding="utf-8") == "in the way\n"
+
+
 def test_a_ctrl_c_before_the_plan_write_rolls_a_split_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -18659,7 +18725,7 @@ class TestSplitHeadingAndRefScan:
             for hit in result.ref_scan_hits
             if hit.path == target and hit.old_id == 3
         )
-        assert (hit.kind, hit.new_id, hit.line_no) == ("shifted-id", 4, 3)
+        assert hit.line_no == 3
 
     def test_prose_after_heading_is_byte_unchanged_in_downstream_file(
         self, tmp_path: Path
@@ -18732,7 +18798,7 @@ class TestMergeHeadingAndRefScan:
             "# Step 3 — Post"
         )
 
-    def test_folded_step_ref_in_plan_body_appears_as_carved_id_hit(
+    def test_folded_step_ref_in_plan_body_is_reported(
         self, tmp_path: Path
     ) -> None:
         plan_path, _post_before, _setup, _setup_before = self._build_fixture(
@@ -18752,13 +18818,11 @@ class TestMergeHeadingAndRefScan:
             hit
             for hit in result.ref_scan_hits
             if hit.path == plan_path
-            and hit.kind == "carved-id"
             and hit.old_id == 3
         )
-        assert hit.new_id is None
         assert hit.line_no == expected_line_no
 
-    def test_shifted_step_ref_in_plan_body_appears_as_shifted_id_hit(
+    def test_shifted_step_ref_in_plan_body_is_reported(
         self, tmp_path: Path
     ) -> None:
         plan_path, _post_before, _setup, _setup_before = self._build_fixture(
@@ -18778,10 +18842,8 @@ class TestMergeHeadingAndRefScan:
             hit
             for hit in result.ref_scan_hits
             if hit.path == plan_path
-            and hit.kind == "shifted-id"
             and hit.old_id == 4
         )
-        assert hit.new_id == 3
         assert hit.line_no == expected_line_no
 
     def test_prose_after_heading_is_byte_unchanged_in_downstream_file(
@@ -18856,5 +18918,100 @@ def test_ref_report_survives_a_failed_re_authoring(
                 plan_path, merge_ids=[2, 3], repo_root=tmp_path, invoker=interrupt
             )
 
-    new_id = 5 if verb == "split" else 3
-    assert f"step 4 (now step {new_id} after renumber)" in capsys.readouterr().err
+    assert "mentions step 4" in capsys.readouterr().err
+
+
+def _numbered_downstream(tmp_path: Path, command: str, *, named_for_new_id: bool):
+    """A plan whose downstream body is headed with its current number."""
+    plan_path, folder = _merge_plan_with_member_body(tmp_path, _GOOD_BODY)
+    (folder / "02-build-core.md").unlink()
+    old_id, new_id = (3, 4) if command == "split" else (4, 3)
+    body = folder / f"{new_id if named_for_new_id else old_id:02d}-downstream.md"
+    body.write_text(f"# Step {old_id} — Downstream\n", encoding="utf-8")
+    update_step_detail_field(plan_path, old_id, f"plan-details/merge/{body.name}")
+    return plan_path, folder, body, old_id, new_id
+
+
+def _restructure(plan_path: Path, tmp_path: Path, command: str) -> None:
+    from plan_tool.detail import split_step
+
+    if command == "split":
+        split_step(
+            plan_path, target_id=2, new_titles=["Core", "Integration"],
+            repo_root=tmp_path, author_details=False,
+        )
+    else:
+        merge_steps(plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False)
+
+
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_a_body_already_named_for_its_new_number_still_gets_its_heading(
+    tmp_path: Path, command: str,
+) -> None:
+    plan_path, _folder, body, _old, new_id = _numbered_downstream(
+        tmp_path, command, named_for_new_id=True,
+    )
+
+    _restructure(plan_path, tmp_path, command)
+
+    assert body.read_text(encoding="utf-8") == f"# Step {new_id} — Downstream\n"
+
+
+@pytest.mark.parametrize("named_for_new_id", [False, True])
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_a_failed_plan_write_restores_the_heading_number(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, named_for_new_id: bool,
+) -> None:
+    from plan_tool import detail as detail_module
+
+    plan_path, _folder, body, old_id, _new = _numbered_downstream(
+        tmp_path, command, named_for_new_id=named_for_new_id,
+    )
+
+    def fail(*_a, **_k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(detail_module, "write_plan", fail)
+    with pytest.raises(KeyboardInterrupt):
+        _restructure(plan_path, tmp_path, command)
+
+    assert body.read_text(encoding="utf-8") == f"# Step {old_id} — Downstream\n"
+
+
+@pytest.mark.parametrize("command", ["split", "merge"])
+def test_a_real_run_returns_the_renumber_map(tmp_path: Path, command: str) -> None:
+    from plan_tool.detail import split_step
+
+    plan_path = _build_merge_plan(tmp_path)
+    if command == "split":
+        result = split_step(
+            plan_path, target_id=2, new_titles=["Core", "Integration"],
+            repo_root=tmp_path, author_details=False,
+        )
+        assert (3, 4) in result.renumber
+    else:
+        result = merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False,
+        )
+        assert (4, 3) in result.renumber
+
+
+def test_a_body_that_cannot_be_archived_is_not_overwritten(tmp_path: Path) -> None:
+    """``--force`` asks to replace a body, not to lose it."""
+    plan_path = _write_orchestrator_plan(tmp_path)
+    first = generate_detail(
+        plan_path, step_id=1, repo_root=tmp_path, invoker=lambda _p: _GOOD_BODY,
+    )
+    body = first[0].output_path
+    body.write_text(body.read_text(encoding="utf-8") + "\nhand edit\n", encoding="utf-8")
+    kept = body.read_bytes()
+    (body.parent / "archive").write_text("a file where the folder goes\n")
+
+    result = generate_detail(
+        plan_path, step_id=1, repo_root=tmp_path, invoker=lambda _p: _GOOD_BODY,
+        force=True,
+    )
+
+    assert not result[0].written
+    assert "could not archive" in result[0].skipped_reason
+    assert body.read_bytes() == kept

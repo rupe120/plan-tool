@@ -3999,6 +3999,16 @@ def _pid_is_running(pid: int) -> bool:
     return not state.startswith("Z")
 
 
+def _wait_for_child_pid(marker: Path, timeout_s: float) -> bool:
+    """True once ``echo $! > marker`` has written, not merely created, the file."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if marker.exists() and marker.read_text(encoding="utf-8").endswith("\n"):
+            return True
+        time.sleep(0.01)
+    return False
+
+
 def _assert_gate_child_is_dead(marker: Path) -> None:
     pid = int(marker.read_text(encoding="utf-8").strip())
     deadline = time.monotonic() + 2
@@ -4174,10 +4184,10 @@ class TestHelpers:
         marker = tmp_path / "child.pid"
         real_popen = _launcher.subprocess.Popen
 
+        reported = []
+
         def interrupt_after_child_starts(proc, *args, **kwargs):
-            deadline = time.monotonic() + 2
-            while time.monotonic() < deadline and not marker.exists():
-                time.sleep(0.01)
+            reported.append(_wait_for_child_pid(marker, 2))
             raise KeyboardInterrupt
 
         def spawning_popen(*args, **kwargs):
@@ -4194,13 +4204,18 @@ class TestHelpers:
             proc.communicate = communicate
             return proc
 
-        monkeypatch.setattr(_launcher.subprocess, "Popen", spawning_popen)
-        with pytest.raises(KeyboardInterrupt):
-            _run_test_gate(
-                f"sleep 30 & echo $! > {shlex.quote(str(marker))}; wait",
-                tmp_path,
-                timeout_s=5,
-            )
+        # Scoped: this patches ``subprocess.Popen`` process-wide, and the
+        # liveness check below runs ``ps``, which must not be interrupted too.
+        with monkeypatch.context() as patched:
+            patched.setattr(_launcher.subprocess, "Popen", spawning_popen)
+            with pytest.raises(KeyboardInterrupt):
+                _run_test_gate(
+                    f"sleep 30 & echo $! > {shlex.quote(str(marker))}; wait",
+                    tmp_path,
+                    timeout_s=5,
+                )
+        assert _launcher.subprocess.Popen is real_popen
+        assert reported == [True], "the gate child never wrote its pid"
         _assert_gate_child_is_dead(marker)
 
     def test_run_test_gate_timeout_returns_124_when_a_descendant_leaves_the_group(
@@ -4250,10 +4265,7 @@ class TestHelpers:
             ]
         )
         try:
-            deadline = time.monotonic() + 3
-            while time.monotonic() < deadline and not marker.exists():
-                time.sleep(0.05)
-            assert marker.exists()
+            assert _wait_for_child_pid(marker, 3)
             os.kill(helper.pid, signal.SIGHUP)
             helper.wait(timeout=5)
             _assert_gate_child_is_dead(marker)
@@ -12099,6 +12111,27 @@ class TestEscalateToSplit:
         assert result.outcome == "step-missing"
         assert result.target_id == 99
         assert result.recommendation is None
+        assert plan_path.read_text(encoding="utf-8") == before
+
+    def test_gapped_step_ids_are_never_renumbered(self, tmp_path: Path) -> None:
+        """A split renumbers by position, so a plan with gaps is left alone
+        and no proposal is requested."""
+        plan_path = self._write_plan(tmp_path)
+        text = plan_path.read_text(encoding="utf-8")
+        assert text.count("- id: 2") == 1
+        plan_path.write_text(text.replace("- id: 2", "- id: 3"), encoding="utf-8")
+        before = plan_path.read_text(encoding="utf-8")
+        result = escalate_to_split(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=_raise_invoker,
+            allow_split=True,
+        )
+        assert result.outcome == "recommended"
+        assert result.recommendation is not None
+        # ``split`` refuses this plan too, so the advice must name the fix first.
+        assert result.recommendation.suggested_action.startswith("Number the steps")
         assert plan_path.read_text(encoding="utf-8") == before
 
     def test_unsafe_skips_proposal(self, tmp_path: Path) -> None:

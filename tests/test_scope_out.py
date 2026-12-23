@@ -1138,8 +1138,7 @@ def test_scope_out_step_reports_body_sweep_hits(tmp_path):
     )
     assert result.outcome == "applied"
     kinds = {h.kind for h in result.body_sweep_hits}
-    assert "carved-id" in kinds
-    assert "shifted-id" in kinds
+    assert "step-number" in kinds
     assert "carved-title" in kinds
     # Body preserved on disk (frontmatter-only narrow).
     on_disk = path.read_text(encoding="utf-8")
@@ -1169,8 +1168,6 @@ def test_narrow_result_ref_scan_hits_includes_detail_file_hits(tmp_path):
     _, result = _apply(tmp_path, path, plan, 2)
 
     hit = next(hit for hit in result.ref_scan_hits if hit.old_id == 3)
-    assert hit.kind == "shifted-id"
-    assert hit.new_id == 2
     assert hit.path == tmp_path / _detail("02-third.md")
     assert hit.line_no == 3
 
@@ -1197,8 +1194,6 @@ def test_narrow_result_ref_scan_hits_carved_id_in_detail_file(tmp_path):
     _, result = _apply(tmp_path, path, plan, 2)
 
     hit = next(hit for hit in result.ref_scan_hits if hit.old_id == 2)
-    assert hit.kind == "carved-id"
-    assert hit.new_id is None
     assert hit.path == tmp_path / _detail("01-first.md")
 
 
@@ -1228,8 +1223,8 @@ def test_scope_out_step_body_sweep_hits_includes_id_hits_from_detail_files(
 
     assert result.outcome == "applied"
     assert any(
-        hit.kind == "shifted-id"
-        and hit.detail == "step 3 (now step 2 after renumber)"
+        hit.kind == "step-number"
+        and hit.detail == "mentions step 3"
         for hit in result.body_sweep_hits
     )
 
@@ -1288,8 +1283,8 @@ def test_scope_out_step_recommend_body_sweep_hits_scans_detail_files(tmp_path):
     assert result.outcome == "recommended"
     assert path.read_bytes() == before
     assert any(
-        hit.kind == "shifted-id"
-        and hit.detail == "step 3 (now step 2 after renumber)"
+        hit.kind == "step-number"
+        and hit.detail == "mentions step 3"
         for hit in result.body_sweep_hits
     )
 
@@ -1315,7 +1310,7 @@ def test_scope_out_title_hits_count_lines_from_the_top_of_the_plan(tmp_path, all
         if line == "step 2 is the Measurement Gate."
     )
     assert {(h.kind, h.path, h.line_no) for h in result.body_sweep_hits} == {
-        ("carved-id", path, line_no),
+        ("step-number", path, line_no),
         ("carved-title", path, line_no),
     }
 
@@ -1602,7 +1597,7 @@ def test_apply_raises_and_rolls_back_when_carved_archive_fails(tmp_path, monkeyp
         _touch_detail(tmp_path, _detail(rel))
     before = path.read_text(encoding="utf-8")
 
-    def _boom(_path):
+    def _boom(_path, _journal):
         raise NarrowError("archive failed")
 
     monkeypatch.setattr(scope_out, "_archive_file_strict", _boom)
@@ -3198,6 +3193,120 @@ def test_refused_plan_write_preserves_the_concurrent_edit_and_undoes_details(
         real_write(path, plan)
 
 
+@pytest.mark.parametrize("published", [False, True])
+@pytest.mark.parametrize("interrupt", [KeyboardInterrupt, SystemExit])
+def test_interrupted_apply_rolls_back_and_re_raises_the_interrupt(
+    tmp_path, monkeypatch, rollback_case, interrupt, published,
+):
+    """An interrupt after the detail moves must not leave them renumbered
+    under the old plan, and must still propagate as itself."""
+    path, _, preview, details = rollback_case
+    before = path.read_bytes()
+    real_write = scope_out.write_plan
+
+    def interrupted_write(*args, **kwargs):
+        if published:
+            real_write(*args, **kwargs)
+        raise interrupt
+
+    monkeypatch.setattr(scope_out, "write_plan", interrupted_write)
+    with pytest.raises(interrupt):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    assert path.read_bytes() == before
+    assert sorted(p.name for p in (tmp_path / _detail("01-first.md")).parent.glob("*.md")) == [
+        "01-first.md", "02-second.md", "03-third.md",
+    ]
+    assert all(detail.read_bytes() == text for detail, text in details.items())
+
+
+@pytest.mark.parametrize("moved_into", ["02-third.md", "archive"])
+def test_interrupt_as_a_move_returns_is_still_undone(
+    tmp_path, monkeypatch, rollback_case, moved_into,
+):
+    """Python raises a pending Ctrl-C as the rename returns, so a move
+    recorded afterwards would be invisible to the rollback."""
+    path, _, preview, details = rollback_case
+    before = path.read_bytes()
+    real_rename = Path.rename
+    fired = []
+
+    def rename_then_interrupt(self, target):
+        result = real_rename(self, target)
+        target = Path(target)
+        if not fired and moved_into in (target.name, target.parent.name):
+            fired.append(target)
+            raise KeyboardInterrupt
+        return result
+
+    monkeypatch.setattr(Path, "rename", rename_then_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    assert fired
+    assert path.read_bytes() == before
+    assert all(detail.read_bytes() == text for detail, text in details.items())
+
+
+@pytest.mark.parametrize("moving_into", ["02-third.md", "archive"])
+def test_interrupt_before_a_move_runs_reports_nothing_incomplete(
+    tmp_path, monkeypatch, rollback_case, capsys, moving_into,
+):
+    path, _, preview, details = rollback_case
+    real_rename = Path.rename
+    fired = []
+
+    def interrupt_instead_of_rename(self, target):
+        target = Path(target)
+        if not fired and moving_into in (target.name, target.parent.name):
+            fired.append(target)
+            raise KeyboardInterrupt
+        return real_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", interrupt_instead_of_rename)
+    with pytest.raises(KeyboardInterrupt):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    assert fired
+    assert "rollback incomplete" not in capsys.readouterr().err
+    assert all(detail.read_bytes() == text for detail, text in details.items())
+
+
+@pytest.mark.parametrize("missing", ["02-second.md", "03-third.md"])
+def test_move_that_fails_on_a_vanished_file_is_not_reported_as_incomplete_undo(
+    tmp_path, rollback_case, missing,
+):
+    """A rename that raised moved nothing, so there is nothing to undo."""
+    path, _, preview, _ = rollback_case
+    before = path.read_bytes()
+    (tmp_path / _detail(missing)).unlink()
+
+    with pytest.raises(FileNotFoundError):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    assert path.read_bytes() == before
+
+
+def test_interrupt_with_an_incomplete_rollback_reports_and_stays_an_interrupt(
+    tmp_path, monkeypatch, rollback_case, capsys,
+):
+    path, _, preview, _ = rollback_case
+    real_write = scope_out.write_plan
+
+    def publish_edit_interrupt(*args, **kwargs):
+        real_write(*args, **kwargs)
+        path.write_bytes(path.read_bytes() + b"Later edit.\n")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(scope_out, "write_plan", publish_edit_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        apply_narrow(path, preview, repo_root=tmp_path)
+
+    report = capsys.readouterr().err
+    assert "rollback incomplete" in report
+    assert path.name in report
+
+
 def test_failed_write_restores_frontmatter_but_keeps_body_edit_it_observed(
     tmp_path, monkeypatch, rollback_case,
 ):
@@ -3376,7 +3485,7 @@ def test_failure_before_plan_publication_never_rewrites_plan(tmp_path, monkeypat
             writes.append(payload)
         return real_write_bytes(target, payload)
 
-    def fail_archive(_path):
+    def fail_archive(_path, _journal):
         raise OSError("archive failed")
 
     monkeypatch.setattr(Path, "write_bytes", observe)
@@ -3704,10 +3813,8 @@ class TestScopeOutHeadingAndRefScan:
             for hit in result.narrow.ref_scan_hits
             if hit.path == renamed and hit.line_no == 3
         )
-        assert (hit.kind, hit.old_id, hit.new_id, hit.line) == (
-            "carved-id",
+        assert (hit.old_id, hit.line) == (
             2,
-            None,
             "See step 2 for the moved work.",
         )
 
@@ -3760,3 +3867,37 @@ def test_scope_out_preview_scans_details_behind_a_directory_symlink(tmp_path):
     assert [(h.path.name, h.line_no) for h in result.body_sweep_hits] == [
         ("03-third.md", 3)
     ]
+
+
+@pytest.mark.parametrize("fail", [False, True])
+@pytest.mark.parametrize("name", ["03-third.md", "02-third.md"])
+def test_scope_out_heading_follows_the_step_and_returns_on_failure(
+    tmp_path, monkeypatch, name, fail,
+):
+    """``02-third.md`` already carries the new number, so nothing is renamed."""
+    path = _write_plan_file(tmp_path, _mk_plan([
+        _mk_step(1, "First", detail=_detail("01-first.md")),
+        _mk_step(2, "Second"),
+        _mk_step(3, "Third", detail=_detail(name)),
+    ], status=PlanStatus.PLANNING))
+    plan = parse_plan(path)
+    _touch_detail(tmp_path, _detail("01-first.md"))
+    _touch_detail(tmp_path, _detail(name), text="# Step 3 — Third\n")
+    preview = compute_narrow(
+        plan, carved_id=2, plan_path=path, repo_root=tmp_path,
+        source_frontmatter_hash=compute_frontmatter_hash(path),
+    )
+    body = tmp_path / _detail(name)
+
+    if fail:
+        def interrupt(*_a, **_k):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(scope_out, "write_plan", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            apply_narrow(path, preview, repo_root=tmp_path)
+        assert body.read_text(encoding="utf-8") == "# Step 3 — Third\n"
+    else:
+        apply_narrow(path, preview, repo_root=tmp_path)
+        moved = tmp_path / _detail("02-third.md")
+        assert moved.read_text(encoding="utf-8") == "# Step 2 — Third\n"
