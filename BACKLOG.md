@@ -3525,6 +3525,8 @@ working straight down the tiers.
   - **Suggestion:** `create` proposes the name. When the project has no list,
     or the work falls in an area the list does not cover, the proposal includes
     a new area designation, which is saved to the list once accepted.
+  - **Headless:** under `--yes` or without a terminal, the suggested area is
+    accepted and saved the same way the suggested name is accepted.
 - **Candidate areas for this repository**, following the areas in
   [`docs/history/README.md`](docs/history/README.md) where they fit. The counts
   are a rough keyword match over the archived names; 27 matched none.
@@ -3542,10 +3544,6 @@ working straight down the tiers.
   | `run` | executor, reconcile, refresh | 6 | `run-reconcile-later-step-context` |
   | `ops` | telemetry, Jira export, docs, release | 10 | `ops-telemetry-linkage-schema` |
 
-- **For the plan to settle:** what `create` does with a new area under `--yes`
-  or without a terminal. The starting proposal is to add none, name the plan
-  without a prefix and say so, as `--yes` already accepts no risk proposal from
-  the model.
 - **Effort:** medium.
 - **Risks / fallout:** the slug is the plan's identity. `plan-details/<slug>/`,
   the manifest, saved reports, run logs, commit subjects and name lookup use it,
@@ -3565,7 +3563,7 @@ working straight down the tiers.
     about, and the saved area list.
   - **Allowed reorganization:** none.
   - **Verification:** `create` writes a prefixed name from a saved list; with no
-    list or no fitting area it proposes one and saves it only when accepted; an
+    list or no fitting area it proposes one and saves it once accepted, including by default when headless; an
     existing `2-` plan still resolves, lists, runs and archives.
   - **Stop / defer:** stop if the change needs existing plans renamed.
 - **Origin:** owner request, 2026-12-23.
