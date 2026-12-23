@@ -1297,8 +1297,9 @@ Durable re-open conditions for retired items are recorded in
   split is wrong when a command splits twice: the second reads prose that still
   carries the first split's old numbers.
 - **Approach:** direct.
+- **Also missing:** these paths print no old-to-new step numbers either.
 - **Reopen condition:** someone misses a reference after a split applied from a
-  finding.
+  finding or by `detail --split`.
 
 ### A run-log event over 4096 bytes raises and can abort `create`
 

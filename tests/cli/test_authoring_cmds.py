@@ -2307,6 +2307,7 @@ class TestSplitCmd:
                 new_ids=[1, 2],
                 new_titles=list(new_titles),
                 detail_results=[],
+                renumber=[(4, 5)],
                 ref_scan_hits=[
                     RefSweepHit(
                         old_id=4,
@@ -2327,7 +2328,9 @@ class TestSplitCmd:
         )
 
         assert rc == 0
-        err = capsys.readouterr().err
+        out = capsys.readouterr()
+        assert "step 4 → 5" in out.out + out.err
+        err = out.err
         assert (
             "04-next.md:L7 mentions step 4: "
             "See step 4 for the moved work." in err
@@ -2878,6 +2881,7 @@ class TestMergeCmd:
                 folded_ids=list(merge_ids),
                 folded_titles=["A", "B"],
                 detail_results=[],
+                renumber=[(3, 2)],
                 ref_scan_hits=[
                     RefSweepHit(
                         old_id=3,
@@ -2897,9 +2901,11 @@ class TestMergeCmd:
         )
 
         assert rc == 0
+        out = capsys.readouterr()
+        assert "step 3 → 2" in out.out + out.err
         assert (
             "L9 mentions step 3: "
-            "See step 3 for the folded work." in capsys.readouterr().err
+            "See step 3 for the folded work." in out.err
         )
 
     def test_cmd_merge_dry_run_renders_ref_scan_hits(
