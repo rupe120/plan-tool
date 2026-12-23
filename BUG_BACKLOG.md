@@ -46,6 +46,17 @@ Durable re-open conditions for retired items are recorded in
 
 ## BUG
 
+### `split` and `merge` can overwrite a detail body when its collision archive fails
+
+- **Files:** `plan_tool/detail.py:_migrate_downstream_details_after_split` and
+  `_migrate_downstream_details_after_merge`.
+- **Symptom:** read in code, not reproduced. When a file already sits at a rename
+  destination and `archive/` cannot be written, `_archive_existing_detail`
+  returns `None`, both callers ignore it, and `rename` replaces the file. A
+  rollback cannot bring it back.
+- **Fix:** refuse when the collision archive fails, so the journal rolls back.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
 ### `completeness-audit` reports a file as missing when a detail file cites it by bare name, or cites it to say it does not exist
 
 - **Files:** `plan_tool/data_contract.py:_code_anchor_resolves`,

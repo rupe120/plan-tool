@@ -130,3 +130,12 @@ they resolve.
 - Roadmap-owned entries and Jira promotion: the lead owns both.
 - New concurrency or parallel fan-out to speed the drain: the tool is serial by
   design.
+- 2026-12-22 — drain on branch `fix/gate-interrupt-test`, not yet pushed; each
+  removed by its fixing commit: gate interrupt test `fixed 71eba4699`; scope-out
+  interrupt rollback `fixed 7ecc8e16a..b378e5eb9`; escalated split over gapped
+  ids `fixed 1ea14db64`; `reconcile-code` subject `fixed 11894d177`; double
+  `run_end` `fixed c03ebf19f`; gate child pid race `fixed f441196ca` (the
+  timeout test keeps its 1s window: it cannot wait before its own kill);
+  `split`/`merge` archive journal `fixed f5f9a7316`.
+- 2026-12-22 — `split`/`merge` overwrite on a failed collision archive: `pending`,
+  and the four step-reference entries: `pending` on the report decision.

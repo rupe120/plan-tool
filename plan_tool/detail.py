@@ -6010,8 +6010,8 @@ def _rollback_detail_migration(journal: "list[_DetailMigration]") -> None:
     Best-effort per entry, mirroring ``scope_out._rollback``: one failed undo
     must not abort the rest, since the caller re-raises the original error. A
     pointer is restored only when its file made it back, so the two never
-    disagree. A collision victim the migration archived stays archived — it was
-    an orphan, and the copy survives under ``archive/``.
+    disagree. A merge journals the collision victim it archived, so it comes back;
+    a split does not, and its victim stays under ``archive/``.
     """
     for entry in reversed(journal):
         restored = True
