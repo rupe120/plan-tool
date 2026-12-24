@@ -1455,6 +1455,15 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
   Evidence gate: a quit or fully refused nested walk met in use.
 
+### `aa` after `r` can report an applied finding as not applied
+
+- **Files:** `plan_tool/review_walk.py`.
+- **Symptom:** read in code, not reproduced. After `r` lands an edit, `aa` runs the action again;
+  a second run with nothing to change records `skip` and leaves apply-all off.
+- **Fix:** remember that `r` landed the edit and count the finding as applied.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: the sequence met in use.
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the

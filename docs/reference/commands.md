@@ -257,9 +257,9 @@ scripted / unattended / chat-driven runs (see
   apply-finding "keep these changes?" prompt, and `jira config`'s
   epic-removal confirmation.
 - **In walks** (`reconcile-plan`, `reconcile-plan-walk`, `detail --reconcile`):
-  equivalent to typing `aa` (apply-all) at the first prompt — every
-  remaining recommendation auto-applies and every apply-finding diff
-  auto-keeps.
+  every recommendation auto-applies and every apply-finding diff
+  auto-keeps, like typing `aa` (apply-all) at the first prompt and having
+  that apply land.
 - **In `create`:** also default-accepts free-text wizard prompts
   (output dir, title, lessons path) — every prompt with a
   declared default resolves to that default. The interactive
@@ -276,9 +276,9 @@ These apply during an interactive walk — `reconcile-plan`,
 
 - `aa` (or `apply-all` / `all`) at the per-recommendation prompt: apply
   this rec and auto-apply every remaining rec in the walk without
-  re-prompting. It stays off if this rec is refused, fails or is skipped. Also silences the apply-finding "keep these changes?"
-  confirmation for the rest of the session. Equivalent to retroactively
-  enabling `--yes` mid-walk.
+  re-prompting. Also silences the apply-finding "keep these changes?"
+  confirmation for the rest of the session, like enabling `--yes`
+  mid-walk. It stays off if this rec is refused, fails or is skipped.
 - `a` (or `all`) at the apply-finding "Keep these changes? [Y/n/a=all]"
   prompt: keep this diff and auto-keep every subsequent applied diff in
   the walk. Useful when you trust Claude's edits across the remaining

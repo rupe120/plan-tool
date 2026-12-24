@@ -128,6 +128,8 @@ class TestWalkRecommendationsHappyPath:
             ({"apply_failed": True}, 1),
             # A drift skip halts the walk, so only the message differs.
             ({"halt_requested": True}, 1),
+            # The edit landed, so the answer stands across the halt.
+            ({"halt_requested": True, "halt_apply_landed": True}, 1),
             ({}, 2),
         ],
     )
@@ -153,7 +155,7 @@ class TestWalkRecommendationsHappyPath:
         )
 
         assert len(applied) == applied_count
-        assert state.yes_to_all is (not outcome)
+        assert state.yes_to_all is (not outcome or "halt_apply_landed" in outcome)
 
     def test_marks_done(self, tmp_path: Path) -> None:
         saved = _make_saved_review(tmp_path, _rec())
