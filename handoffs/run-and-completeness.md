@@ -19,6 +19,8 @@
 | [Gate `status_note` keeps the tail end — review ledger](#gate-status_note-keeps-the-tail-end--review-ledger) | 2026-12-20 |
 | [Stale step references after a renumber — review ledger](#stale-step-references-after-a-renumber--review-ledger) | 2026-12-21 |
 | [Split and merge intent bugs — review ledger](#split-and-merge-intent-bugs--review-ledger) | 2026-12-24 |
+| [Apply-all on a refused finding — review ledger](#apply-all-on-a-refused-finding--review-ledger) | 2026-12-24 |
+| [`reconcile-plan` refusal of implemented work — review ledger](#reconcile-plan-refusal-of-implemented-work--review-ledger) | 2026-12-24 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -1042,7 +1044,7 @@ logic change, `d10a579a0`.
 | --- | --- |
 | Opened | 2026-12-24 |
 | Change | The three `direct` + `ready` split/merge entries; owner decision to keep the intent offer |
-| Range | `docs/backlog-drain-refresh..67d3dae99` |
+| Range | the split and merge commits of PR #504, reviewed to `67d3dae99` |
 | Checks | full suite green on `67d3dae99` |
 | Reviewer | `/code-review high`, four forked report-only passes |
 | Disposition | converged |
@@ -1064,3 +1066,33 @@ logic change, `d10a579a0`.
 | 4 | Apply-all turned on by a refused finding | fixed `57616fc9f` |
 | 4 | Second interrupt drops the stop warning | declined: needs two interrupts, and `validate` reports the missing intent |
 
+## Apply-all on a refused finding — review ledger
+
+*Opened 2026-12-24. Converged: both `/code-review high` passes were low-yield. The defect itself
+is the pass 4 finding in the split and merge ledger. Shipped in PR #505.*
+
+| Pass | Finding | Disposition |
+| --- | --- | --- |
+| 1 | Drift-skip path still enabled apply-all; no message when it stays off; `aa` docs, tests, stale ledger row | fixed `d0c29568f` |
+| 1 | Quitting a nested reconcile walk counts the outer finding as applied | tracked, `BUG_BACKLOG.md` |
+| 2 | `aa` after `r` reports an applied finding as not applied | tracked, `BUG_BACKLOG.md` |
+| 2 | No test for a halt after the edit landed; docs equate `aa` with `--yes` | fixed `072d6eab8` |
+
+## `reconcile-plan` refusal of implemented work — review ledger
+
+*Opened 2026-12-24. Converged: the last two `/code-review high` passes on the cut-down change were
+low-yield. Shipped in PR #506.*
+
+Settled decisions (owner, 2026-12-24): ship only the refusal; the release note stays under
+`### Changed` (1.14.0). The full `done`-step guard was cut after two review rounds; BACKLOG #190
+lists what it has to cover. Its code is on the unpushed local branch `wip/190-full-guard`
+(`d13bce9ab`), in one clone only.
+
+| Round | Finding | Disposition |
+| --- | --- | --- |
+| Full guard, 2 passes | Undo-after-apply and in-apply protection gaps | declined: the guard was cut; requirements tracked, BACKLOG #190 |
+| Refusal | A parked step, or `--refresh --step`, got a finished plan through | fixed `a53e0103e`, `9906a45de`, `0862bfbe6` |
+| Refusal | `--dry-run` previews were refused | fixed `a53e0103e` |
+| Refusal | `reconcile-plan-walk` applies a saved review to a finished plan | tracked, BACKLOG #190 |
+| Refusal | Drift hints still suggest `reconcile-plan` for a finished plan | declined: the hint is advisory and the refusal explains the next command |
+| Refusal | Suggested commands are not shell-quoted and drop `--plans-dir` / `--manifest` | declined: nothing is lost, the operator re-adds the flag |
