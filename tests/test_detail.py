@@ -15922,6 +15922,26 @@ class TestSplitAndMergeOfferIntents:
 
         assert "EDITED WHILE WAITING" in prompts[0]
 
+    def test_a_merge_refused_for_a_member_body_asks_for_no_intent(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _build_merge_plan(tmp_path)
+        member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
+        member.parent.mkdir(parents=True)
+        member.write_text(
+            "# Step 2\n<!-- plan-tool:detail-format-version: 99 -->\n", encoding="utf-8"
+        )
+        plan = parse_plan(plan_path)
+        plan.steps[1].detail = "plan-details/merge/02-build-core.md"
+        write_plan(plan_path, plan)
+
+        with pytest.raises(DetailFormatError):
+            merge_steps(
+                plan_path, merge_ids=[2, 3], repo_root=tmp_path, yes=True,
+                intent_invoker=lambda _p: pytest.fail("drafted for a refused merge"),
+                invoker=lambda _p: _GOOD_BODY,
+            )
+
     def test_the_review_walks_merge_bridge_passes_the_drafting_through(
         self, tmp_path: Path
     ) -> None:

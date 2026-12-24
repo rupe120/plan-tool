@@ -1634,6 +1634,32 @@ class TestArchiveOutcomeTouchedPaths:
         ]
 
 
+    def test_a_plan_left_in_place_names_no_path_to_commit(self, tmp_path: Path) -> None:
+        """Its uncommitted edits are the operator's, not the sweep's."""
+        from plan_tool.sweep import ArchiveOutcome
+
+        assert ArchiveOutcome(plan_path=tmp_path / "1-x.md").touched_paths() == []
+
+
+@pytest.mark.parametrize("mover", ["sweep", "withdraw"])
+def test_no_collision_note_for_a_plan_that_stayed(tmp_path: Path, mover: str) -> None:
+    """Reporting "archived to X instead" for a move that failed names a file
+    that does not exist."""
+    repo, plans_dir, manifest, detail = _completed_plan_with_detail(tmp_path)
+    archive = plans_dir / "archive"
+    # Both folder names the details would try are taken.
+    for folder in ("foo", "foo.2"):
+        (archive / "plan-details" / folder).mkdir(parents=True)
+    for name in ("1-foo.md", "1-foo.withdrawn.md"):
+        (archive / name).write_text("old\n", encoding="utf-8")
+    detail.write_bytes(b"caf\xe9\n")
+
+    skipped = _archive(mover, repo, plans_dir / "1-foo.md", manifest).skipped
+
+    assert any("could not archive" in reason for reason in skipped)
+    assert not any("archived to" in reason for reason in skipped)
+
+
 # ---------- a file that is not UTF-8 ----------
 
 

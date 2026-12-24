@@ -56,6 +56,7 @@ from plan_tool.project_config import (
 from plan_tool.parser import ParseError, ValidationError, parse_plan
 from plan_tool.style import error, info, success, warn
 from plan_tool.sweep import (
+    _dedupe_archive_path,
     OrphanPlan,
     SweepClassification,
     SweepReport,
@@ -805,13 +806,15 @@ def _archive_duplicate_plans(
     results: list[tuple[Path, Path]] = []
     for src in duplicates:
         dest_dir = src.parent / "archive"
-        dest = dest_dir / src.name
-        if not dry_run:
-            try:
+        try:
+            # ``rename`` replaces an existing file, so never aim at an earlier
+            # archive. The lookup can raise too, on an unsearchable folder.
+            dest, _ = _dedupe_archive_path(dest_dir, src.stem, src.suffix)
+            if not dry_run:
                 dest_dir.mkdir(parents=True, exist_ok=True)
                 src.rename(dest)
-            except OSError:
-                continue
+        except OSError:
+            continue
         results.append((src, dest))
     return results
 
@@ -943,19 +946,29 @@ def _print_sweep_report(
     print(prefix + ", ".join(parts))
     print(f"  manifest: {manifest_path}")
 
-    if report.archived:
+    # A skipped plan has no target; a dry-run preview always has one.
+    moved = [o for o in report.archived if o.archived_to is not None]
+    left = [o for o in report.archived if o.archived_to is None]
+    if left:
+        print()
+        print("not archived:")
+        for outcome in left:
+            print(f"  - {outcome.slug}")
+            for skipped in outcome.skipped:
+                print(f"      ! {skipped}", file=sys.stderr)
+    if moved:
         print()
         print(
             "archived:" if not report.dry_run else "would archive:"
         )
-        for outcome in report.archived:
+        for outcome in moved:
             target = (
                 outcome.archived_to.relative_to(ctx.repo_root)
                 if outcome.archived_to
                 and _is_within(outcome.archived_to, ctx.repo_root)
                 else outcome.archived_to
             )
-            print(f"  - {outcome.slug} → {target or 'not archived'}")
+            print(f"  - {outcome.slug} → {target}")
             for skipped in outcome.skipped:
                 print(f"      ! {skipped}", file=sys.stderr)
 

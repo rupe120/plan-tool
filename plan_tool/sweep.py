@@ -135,10 +135,12 @@ class ArchiveOutcome:
     def touched_paths(self) -> list[Path]:
         """Both sides of every move this archive made, for a ``--commit``
         footprint. The details directories are listed whole, since the source
-        is removed whole, including entries no per-file move recorded."""
-        paths = [self.plan_path]
-        if self.archived_to is not None:
-            paths.append(self.archived_to)
+        is removed whole, including entries no per-file move recorded. A plan
+        left in place names nothing, so its uncommitted edits stay the
+        operator's."""
+        if self.archived_to is None:
+            return []
+        paths = [self.plan_path, self.archived_to]
         if self.plan_details_dirs is not None:
             paths.extend(self.plan_details_dirs)
         else:
@@ -327,17 +329,10 @@ def archive_completed_plan(
     archived_path, collision_suffix = _dedupe_archive_path(
         archive_dir, plan_path.stem, plan_path.suffix
     )
-    if collision_suffix is not None:
-        # A prior archive of a same-named plan already sits there. Don't
-        # skip — skipping would leave the manifest entry behind and turn
-        # dangling the moment the source is later removed. The de-duped
-        # target preserves the older archive as history; forward the
-        # suffix so the plan-details land at the paired ``<slug>.N``.
-        outcome.skipped.append(
-            f"archive target {archive_dir / plan_path.name} already exists; "
-            f"archived to {archived_path.name} instead"
-        )
-
+    # A prior archive of a same-named plan may already sit there. Don't skip —
+    # that would leave the manifest entry to dangle once the source is removed.
+    # The de-duped target preserves the older archive; its suffix is forwarded
+    # so the plan-details land at the paired ``<slug>.N``.
     if not _move_plan_and_details(
         plan_path,
         archived_path,
@@ -347,6 +342,11 @@ def archive_completed_plan(
         preferred_suffix=collision_suffix,
     ):
         return outcome
+    if collision_suffix is not None:
+        outcome.skipped.append(
+            f"archive target {archive_dir / plan_path.name} already exists; "
+            f"archived to {archived_path.name} instead"
+        )
 
     try:
         from plan_tool.create import remove_from_manifest
@@ -415,13 +415,6 @@ def withdraw_plan(
     archived_path, collision_suffix = _dedupe_archive_path(
         archive_dir, withdrawn_stem, plan_path.suffix
     )
-    if collision_suffix is not None:
-        outcome.skipped.append(
-            f"archive target "
-            f"{archive_dir / f'{withdrawn_stem}{plan_path.suffix}'} already "
-            f"exists; archived to {archived_path.name} instead"
-        )
-
     notice = _withdrawal_notice(reason, today)
     if not _move_plan_and_details(
         plan_path,
@@ -432,6 +425,12 @@ def withdraw_plan(
         preferred_suffix=collision_suffix,
     ):
         return outcome
+    if collision_suffix is not None:
+        outcome.skipped.append(
+            f"archive target "
+            f"{archive_dir / f'{withdrawn_stem}{plan_path.suffix}'} already "
+            f"exists; archived to {archived_path.name} instead"
+        )
 
     try:
         from plan_tool.create import remove_from_manifest
@@ -491,6 +490,8 @@ class _StagedDetails:
     staging: Path
     destination: Path
     moves: list[tuple[Path, Path]]
+    # Reported only once published.
+    collision: Optional[str] = None
 
 
 def _stage_plan_details(
@@ -537,6 +538,7 @@ def _stage_plan_details(
         details_dst = details_base / f"{slug}.{preferred_suffix}"
     else:
         details_dst = bare_dst
+    collision = None
     if details_dst.exists():
         # Even the preferred/bare target is taken — pick the next free
         # numeric suffix so the details always land somewhere rather
@@ -545,7 +547,7 @@ def _stage_plan_details(
         while details_dst.exists():
             details_dst = details_base / f"{slug}.{n}"
             n += 1
-        outcome.skipped.append(
+        collision = (
             f"plan-details archive target {details_base / slug} already "
             f"exists; archived to {details_dst.name} instead"
         )
@@ -578,7 +580,7 @@ def _stage_plan_details(
         raise OSError(
             f"could not archive plan-details for slug {slug!r}: {exc}"
         ) from exc
-    return _StagedDetails(details_src, staging, details_dst, moves)
+    return _StagedDetails(details_src, staging, details_dst, moves, collision)
 
 
 def _publish_plan_details(staged: _StagedDetails, outcome: ArchiveOutcome) -> None:
@@ -594,6 +596,8 @@ def _publish_plan_details(staged: _StagedDetails, outcome: ArchiveOutcome) -> No
             f"could not archive plan-details; they stay in {staged.source}: {exc}"
         )
         return
+    if staged.collision:
+        outcome.skipped.append(staged.collision)
     outcome.plan_details_moved.extend(staged.moves)
     outcome.plan_details_dirs = (staged.source, staged.destination)
     try:

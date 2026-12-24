@@ -136,6 +136,35 @@ class TestArchiveDuplicatePlans:
         assert not src.exists()
         assert dest.read_text(encoding="utf-8") == "body"
 
+    def test_an_earlier_archive_of_the_same_name_is_kept(self, tmp_path) -> None:
+        src = tmp_path / "1-dup.md"
+        src.write_text("new", encoding="utf-8")
+        earlier = tmp_path / "archive" / src.name
+        earlier.parent.mkdir()
+        earlier.write_text("old", encoding="utf-8")
+
+        results = _archive_duplicate_plans([src], dry_run=False)
+
+        assert results == [(src, earlier.parent / "1-dup.2.md")]
+        assert earlier.read_text(encoding="utf-8") == "old"
+        assert results[0][1].read_text(encoding="utf-8") == "new"
+
+    def test_an_unsearchable_archive_skips_the_duplicate(
+        self, tmp_path, monkeypatch
+    ) -> None:
+        """``Path.exists`` raises on this on 3.13, though not on 3.14."""
+        from plan_tool.cli import manifest as manifest_mod
+
+        def refuse(*_args):
+            raise PermissionError("no search bit")
+
+        monkeypatch.setattr(manifest_mod, "_dedupe_archive_path", refuse)
+        src = tmp_path / "1-dup.md"
+        src.write_text("body", encoding="utf-8")
+
+        assert _archive_duplicate_plans([src], dry_run=False) == []
+        assert src.is_file()
+
     def test_unmovable_source_is_skipped(self, tmp_path) -> None:
         missing = tmp_path / "1-gone.md"  # never created → rename raises OSError
         assert _archive_duplicate_plans([missing], dry_run=False) == []
@@ -1140,6 +1169,28 @@ class TestSweepCommit:
         assert "D\tplans/plan-details/done/step-1.md" in lines, status
         assert "A\tplans/archive/plan-details/done/step-1.md" in lines, status
         assert not details.exists()
+
+    def test_commit_leaves_the_edits_of_a_plan_it_could_not_archive(
+        self, tmp_repo, monkeypatch, capsys
+    ) -> None:
+        from plan_tool.cli import main
+
+        _real_git_repo(tmp_repo)
+        plan = _add_completed_plan(tmp_repo)
+        tmp_repo.write_manifest()
+        detail = tmp_repo.plans_dir / "plan-details" / "done" / "01-step.md"
+        detail.parent.mkdir(parents=True)
+        detail.write_bytes(b"caf\xe9\n")
+        _git_commit_all(tmp_repo.root, "init")
+        self._dirty_during_sweep(monkeypatch, plan)
+
+        assert main(tmp_repo.argv("sweep", "--commit", "-y")) == 0
+
+        assert not any(s.startswith("sweep") for s in _git_log_subjects(tmp_repo.root))
+        assert plan.name in self._git(tmp_repo.root, "status", "--porcelain")
+        out = capsys.readouterr().out
+        assert "not archived:" in out
+        assert "\narchived:" not in out
 
     def test_commit_leaves_unrelated_dirty_file_uncommitted(
         self, tmp_repo, monkeypatch
