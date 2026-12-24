@@ -1412,8 +1412,20 @@ Durable re-open conditions for retired items are recorded in
 - **Files:** `plan_tool/detail.py:split_step`, `merge_steps`; `plan_tool/cli/authoring.py:cmd_merge`.
 - **Symptom:** read in code, not reproduced. The archive folder check runs only on the real run, so
   `merge` and the review walk ask for confirmation first, and both `--dry-run` previews succeed.
-- **Fix:** run the check before the dry-run return, and in `cmd_merge` before it confirms.
+  The check also covers only bodies to be archived, so a read-only detail folder whose only moves
+  are downstream renames is still refused after the intent offer.
+- **Fix:** run the check before the dry-run return, and in `cmd_merge` before it confirms; include
+  the folders of rename sources.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: an unusable `archive/` met in use.
+
+### `merge` can leave a folded detail file outside `archive/` without saying so
+
+- **Files:** `plan_tool/detail.py:merge_steps`.
+- **Symptom:** read in code, not reproduced. With an unusable `archive/` and no body the merged step
+  could adopt, the merge succeeds and the member bodies stay in place with no message.
+- **Fix:** warn with the path when `_archive_existing_detail` returns `None` for a file that exists.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: an unusable `archive/` met in use.
 
 ## ROADMAP

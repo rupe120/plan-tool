@@ -7363,7 +7363,8 @@ class MergeBridgeResult:
         an invalid merge graph, or another step naming the merged step's detail
         path), or a merge that left the plan unwritten because a body could not
         be archived; the ``DetailError`` is mapped,
-        not raised, and its text is on ``apply_error``.
+        not raised, and its text is on ``apply_error``. So is a member body the
+        preview cannot read or whose format version is unsupported.
 
     Mints **no** ``review.Recommendation``: unlike
     :func:`plan_tool.launcher.escalate_to_split`, the bridge is called from an
@@ -7404,7 +7405,7 @@ def merge_bridge(
     :func:`plan_tool.reground.reground_bridge`). Keeps :func:`merge_steps` the
     only structural executor: this layer owns opt-in, confirmation, and outcome
     mapping so an automated walk gets a structured result — never a raised
-    :class:`DetailError` — for the applied / recommended / unsafe / invalid
+    :class:`DetailError` or preview read failure — for the applied / recommended / unsafe / invalid
     paths. Gate order (every path but ``"applied"`` mutates nothing and spends
     no Claude — the dry-run preview passes ``author_details=False``):
 

@@ -3273,9 +3273,8 @@ def escalate_to_split(
         plan_path, plan, new_steps, step, repo_root, downstream_above=step_id + shift,
     ))
     new_ids = list(range(step_id, step_id + len(replacements)))
-    if stop_requested and stop_requested():
-        _warn_intent_offer_skipped(new_steps, new_ids)
-    else:
+    stopped = bool(stop_requested and stop_requested())
+    if not stopped:
         new_steps = _offer_new_step_intents(
             plan, new_steps, new_ids, [step],
             repo_root=repo_root, invoker=invoker, yes=False, run_logger=run_logger,
@@ -3289,6 +3288,8 @@ def escalate_to_split(
         target_id=step_id,
         shift=shift,
     )
+    if stopped:  # only once the split is on disk
+        _warn_intent_offer_skipped(new_steps, new_ids)
     # Best-effort step-provenance telemetry (#238 plan-mass "audit-induced
     # growth") — same signal `detail.split_step` records, for this bridge's
     # own applied mutation. See `record_escalate_split`'s guard above for why
