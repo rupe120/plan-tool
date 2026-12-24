@@ -1494,6 +1494,23 @@ add a size heuristic, semantic minimality gate, extra model pass or proof ledger
 Prompt delivery and contract tests establish that the instruction reaches the
 model; they do not certify the semantic quality of a generated design.
 
+# Expect validation to cost more than development
+
+Testing and reviewing code takes far more effort than writing it, often by
+orders of magnitude, and that includes tokens. Code of even moderate
+complexity is expected to carry a substantial token spend on validation
+(owner decision, 2026-12-23).
+
+- **A high validation cost alone is not a problem to fix.** Do not shorten a
+  required audit or review, skip a confirming pass or a full test run, or
+  propose weakening a validation rule only because it used many tokens.
+- **What still counts as waste:** validating something that should not have
+  been built, resampling unchanged work to get a different answer, and running
+  checks on top of each other until load causes false failures.
+- **Budgets and stop rules still apply.** They bound scope and convergence:
+  validate what is in scope as thoroughly as the rules require, and do not
+  widen it to whatever the process turns up.
+
 # Defend every artifact
 
 Every artifact this tooling produces will be questioned by a reviewer or the
