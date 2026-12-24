@@ -16007,6 +16007,31 @@ class TestSplitAndMergeOfferIntents:
                 invoker=lambda _p: _GOOD_BODY,
             )
 
+    @pytest.mark.parametrize("allow_merge", [False, True])
+    def test_the_merge_bridge_refuses_an_unsupported_body_before_confirming(
+        self, tmp_path: Path, allow_merge: bool
+    ) -> None:
+        """A raise here would end a review walk; the outcome keeps it going."""
+        from plan_tool.detail import merge_bridge
+
+        plan_path = _build_merge_plan(tmp_path)
+        member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
+        member.parent.mkdir(parents=True)
+        member.write_text(
+            "# Step 2\n<!-- plan-tool:detail-format-version: 99 -->\n", encoding="utf-8"
+        )
+        plan = parse_plan(plan_path)
+        plan.steps[1].detail = "plan-details/merge/02-build-core.md"
+        write_plan(plan_path, plan)
+
+        outcome = merge_bridge(
+            plan_path, merge_ids=[2, 3], allow_merge=allow_merge, repo_root=tmp_path,
+            prompt_fn=lambda _m: pytest.fail("confirmed a merge that is refused"),
+        )
+
+        assert outcome.outcome == "invalid"
+        assert member.name in outcome.apply_error
+
     def test_the_review_walks_merge_bridge_passes_the_drafting_through(
         self, tmp_path: Path
     ) -> None:

@@ -6927,6 +6927,19 @@ def _unanimous_intent(member_steps: list[Step]) -> Optional[str]:
     return usable[0]
 
 
+def _refuse_unsupported_member_bodies(
+    member_steps: list[Step], repo_root: Path
+) -> None:
+    """Raise ``DetailFormatError`` for a member body a merge could not fold."""
+    for step in member_steps:
+        member_path = repo_root / step.detail if step.detail else None
+        if member_path is not None and member_path.is_file():
+            require_supported_detail_format_version(
+                member_path.read_text(encoding="utf-8", errors="replace"),
+                path=member_path,
+            )
+
+
 def merge_steps(
     plan_path: Path,
     *,
@@ -7104,6 +7117,9 @@ def merge_steps(
         carved_ids=members,
     )
 
+    # An unsupported member body refuses the preview too, not only the merge.
+    _refuse_unsupported_member_bodies(member_steps, repo_root)
+
     # Refuse before any preview or write: another step naming the survivor's
     # canonical path would read the merged body (or adopt it under ``--no-detail``).
     survivor_step = next(step for step in new_steps if step.id == merged_new_id)
@@ -7159,15 +7175,6 @@ def merge_steps(
     # gate before calling. Order: snapshot+read folded bodies → migrate
     # downstream → write plan, with the adoptable body retired first →
     # re-author merged → archive the remaining folded files.
-
-    # Refuse an unreadable member body before asking anything.
-    for step in member_steps:
-        member_path = repo_root / step.detail if step.detail else None
-        if member_path is not None and member_path.is_file():
-            require_supported_detail_format_version(
-                member_path.read_text(encoding="utf-8", errors="replace"),
-                path=member_path,
-            )
 
     _refuse_unusable_archives(_preview_archived_bodies(
         plan_path, plan, new_steps, survivor_step, repo_root,
@@ -7457,6 +7464,10 @@ def merge_bridge(
                     blocking_ids=blocking,
                 )
         return MergeBridgeResult(outcome="invalid", requested_ids=requested)
+    except DetailFormatError as exc:
+        return MergeBridgeResult(
+            outcome="invalid", requested_ids=requested, apply_error=str(exc)
+        )
 
     # 3. Opt-in gate — recommend the safe, valid preview without prompting.
     if not allow_merge:

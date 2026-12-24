@@ -140,6 +140,7 @@ from plan_tool.detail import (
     DetailBatchStop,
     DetailError,
     detail_regeneration_targets,
+    _refuse_unsupported_member_bodies,
     _confirm_merge,
     generate_detail,
     merge_steps,
@@ -2996,6 +2997,11 @@ def cmd_merge(args: argparse.Namespace) -> int:
             plan = parse_plan(path)
             members = set(ids)
             member_steps = [s for s in plan.steps if s.id in members]
+            try:
+                _refuse_unsupported_member_bodies(member_steps, ctx.repo_root)
+            except DetailFormatError as exc:
+                err_msg = str(exc)
+                raise
             preview_title = title or (
                 member_steps[0].title if member_steps else ""
             )
