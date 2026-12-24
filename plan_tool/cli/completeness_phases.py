@@ -3250,7 +3250,7 @@ def _render_completeness_json(
                 for r in audit_recs
             ],
             # Advisory smells carry their ``source`` tokens (``feature-ref`` /
-            # ``self-referential`` / ``claim-vs-delivery`` and the cross-step
+            # ``self-referential`` and the cross-step
             # ``granularity-split`` / ``granularity-merge`` advice), not a
             # correctness/completeness axis — so key on ``source``. Never an
             # input to ``has_blocking_findings``.
@@ -3672,8 +3672,7 @@ def _render_grouped_report(
             "_Advisory plan-structure heuristics (brittle feature refs, "
             "self-referential steps, cross-step granularity split/merge "
             "advice, per-step mixed refactor + feature (MIXED-STEP) split "
-            "findings, and claim-vs-delivery — a deliverable the acceptance "
-            "prose claims that no step delivers), plus unsigned concept "
+            "findings), plus unsigned concept "
             "deferral reminders. Reported for a human to act "
             "on; never auto-applied and never block the run._"
         )

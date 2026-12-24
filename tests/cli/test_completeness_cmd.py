@@ -596,19 +596,6 @@ class TestCompletenessHasBlockingFindings:
             )
         ) is False
 
-    def test_claim_vs_delivery_on_smell_recs_never_blocks(self) -> None:
-        # ``claim-vs-delivery`` is an ``info`` advisory that rides ``smell_recs``
-        # — a bucket ``_completeness_has_blocking_findings`` does not even accept
-        # as a parameter, so it can never gate. The all-clear baseline (smells
-        # unrepresented) stays non-blocking, and even were an ``info`` claim rec
-        # to leak onto the blocking bucket it stays below the medium+ threshold.
-        assert _completeness_has_blocking_findings(**self._clear()) is False
-        assert _completeness_has_blocking_findings(
-            **self._clear(
-                self_consistency_recs=[_rec("info", source="claim-vs-delivery")]
-            )
-        ) is False
-
     def test_self_consistency_rec_severity_match_is_case_insensitive(self) -> None:
         assert _completeness_has_blocking_findings(
             **self._clear(
@@ -1482,40 +1469,6 @@ class TestRunDeterministicChecks:
         # The orphaned rec must not inflate ``_det_total``.
         assert count_with == count_without
 
-    def test_claim_vs_delivery_lands_on_smell_recs(
-        self, tmp_repo, monkeypatch, capsys
-    ) -> None:
-        # The claim-vs-delivery detector's recs join the advisory ``smell_recs``
-        # bucket (not the blocking ``self_consistency_recs``), and stay out of
-        # the deterministic well-formedness count. Patched on the domain module
-        # so the body-local ``collect_smell_findings`` calls the stub.
-        import re
-
-        import plan_tool.review
-
-        claim = _rec("info", source="claim-vs-delivery")
-
-        def _run(returns):
-            monkeypatch.setattr(
-                plan_tool.review, "detect_claim_vs_delivery",
-                lambda *a, **k: returns,
-            )
-            plan, path = _write_and_parse(tmp_repo, _CLEAN_STEPS)
-            ctx = SimpleNamespace(repo_root=tmp_repo.root)
-            report = _run_deterministic_checks(
-                plan, path, ctx, plan_name="p", quiet=False
-            )
-            err = capsys.readouterr().err
-            m = re.search(r"(\d+) finding\(s\)", err)
-            assert m is not None, err
-            return report, int(m.group(1))
-
-        report, count_with = _run([claim])
-        assert claim in report.smell_recs
-        assert claim not in report.self_consistency_recs
-        _, count_without = _run([])
-        assert count_with == count_without
-
     def test_run_deterministic_checks_folds_granularity_into_smells(
         self, tmp_repo, monkeypatch
     ) -> None:
@@ -2353,7 +2306,6 @@ _CORPUS_BUCKET_COUNTS = {
     },
     "footprint": {
         "detail_body_issues": 6,
-        "smell_recs": 1,
         "self_consistency_recs": 3,
     },
     "missing-body": {
@@ -2373,7 +2325,7 @@ _CORPUS_DIGESTS = {
     "granularity-split": "fa5fd0fa57ce826e",
     "canonical-only-detail": "d6c8cda65007e22f",
     "input-contract": "c835daa372aebc71",
-    "footprint": "8b222e03aa09475c",
+    "footprint": "0bcfbd2529c656f4",
     "missing-body": "c0d06cc7d11ee753",
     "concept-coverage": "f3c626d7730d63c1",
 }
@@ -2411,10 +2363,10 @@ def test_deterministic_report_characterization(tmp_repo) -> None:
         )
 
 
-# Every detector the battery runs, in dispatch order. Nineteen entries: the
+# Every detector the battery runs, in dispatch order. Eighteen entries: the
 # ten plan-level well-formedness ones (``check_input_contract_references``
 # contributes two, its plan-body arm and its per-step arm), ``granularity`` and
-# ``data-contract-drift`` (owned by the phase module, not ``review``), the six
+# ``data-contract-drift`` (owned by the phase module, not ``review``), the five
 # inside ``collect_smell_findings``, and the one inside
 # ``_self_consistency_from_smells``.
 _REGISTRY_KEYS = (
@@ -2430,7 +2382,6 @@ _REGISTRY_KEYS = (
     "feature-refs",
     "suppression-shape",
     "self-referential-features",
-    "claim-vs-delivery",
     "concept-coverage",
     "intent-presence",
     "orphaned-deliverable",
@@ -2532,7 +2483,7 @@ class TestDeterministicDetectorRegistry:
     def test_registry_covers_the_battery(self) -> None:
         registry = deterministic_detector_registry()
         assert registry.keys == _REGISTRY_KEYS
-        assert len(registry) == 19
+        assert len(registry) == 18
 
     def test_battery_dispatches_exactly_the_registry(
         self, tmp_repo, monkeypatch

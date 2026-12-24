@@ -1547,7 +1547,8 @@ file name the detector fails to match, a negation or a run-time output. Missed
 gaps, including the fuzzy near-miss direction, were not measured.
 
 The rate is above the entry's limit of about 1 in 5, so no promotion or tuning
-follow-up is filed. The owner chose removal over keeping it advisory (#573).
+follow-up is filed. The owner chose removal over keeping it advisory, and the check is removed
+(#573).
 
 **Re-open when** a finding from this check is shown to have caught a real gap.
 
