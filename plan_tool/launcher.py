@@ -3114,8 +3114,9 @@ def escalate_to_split(
     convergence loops and the ``review_actions`` ``BLOCKED-STRUCTURAL``
     branch. It mirrors :func:`plan_tool.detail.generate_detail`'s inline
     Phase-B sequence call-for-call — re-parse from disk → safe-gate →
-    propose once → confirm → apply → migrate → write — re-deriving no
-    algorithm, only routing through the five existing split primitives. It
+    propose once → confirm → apply → refuse unsafe renames → offer intents →
+    migrate → write — re-deriving no algorithm, only routing through the
+    existing split primitives. It
     either **applies** the split or **recommends** it, never half-doing it.
 
     The deterministic safe-gate and the ``allow_split`` recommend-only

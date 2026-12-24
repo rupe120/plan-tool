@@ -6162,12 +6162,11 @@ def _migrate_and_write_split(
     downstream pointer dangles at a file that moved. ``write_plan`` can refuse
     for two ordinary reasons — its compare-and-swap on a concurrent edit, and
     its re-validation of the folded plan — and both callers reach it across a
-    long window (a Claude proposal plus an operator confirm). Journal +
+    long window (Claude calls plus operator prompts). Journal +
     rollback, mirroring ``scope_out.apply_narrow``.
     """
-    # Also checked here: the escalate bridge reaches this function without
-    # ``split_step``, and an interrupt inside ``write_plan`` after its atomic
-    # replace is not undone.
+    # Re-checked here: callers check before prompting, and an interrupt inside
+    # ``write_plan`` after its atomic replace is not undone.
     _refuse_renames_onto_named_files(
         new_steps, repo_root, downstream_above=target_id + shift, verb="split",
         high_first=True,

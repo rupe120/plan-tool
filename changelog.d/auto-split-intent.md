@@ -6,4 +6,3 @@
 ### Fixed
 
 - A missing-intent warning names each step by title as well as id.
-- An automatic split reports a missing step, instead of crashing, when the plan file was deleted during an apply.
