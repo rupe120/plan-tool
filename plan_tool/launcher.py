@@ -3143,7 +3143,9 @@ def escalate_to_split(
         _confirm_split,
         _migrate_and_write_split,
         _offer_new_step_intents,
+        _preview_archived_bodies,
         _refuse_renames_onto_named_files,
+        _refuse_unusable_archives,
         _warn_intent_offer_skipped,
     )
     from plan_tool.split_safety import split_is_safe
@@ -3267,6 +3269,9 @@ def escalate_to_split(
         new_steps, repo_root, downstream_above=step_id + shift, verb="split",
         high_first=True,
     )
+    _refuse_unusable_archives(_preview_archived_bodies(
+        plan_path, plan, new_steps, step, repo_root, downstream_above=step_id + shift,
+    ))
     new_ids = list(range(step_id, step_id + len(replacements)))
     if stop_requested and stop_requested():
         _warn_intent_offer_skipped(new_steps, new_ids)

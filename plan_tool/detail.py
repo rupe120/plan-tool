@@ -5951,6 +5951,18 @@ def _refuse_renames_onto_named_files(
                 )
 
 
+def _refuse_unusable_archives(bodies: "Iterable[Path]") -> None:
+    """Refuse, before an intent is asked for, when a body cannot be archived."""
+    for body in bodies:
+        archive = body.parent / "archive"
+        folder = archive if os.path.lexists(archive) else body.parent
+        if not (folder.is_dir() and os.access(folder, os.W_OK | os.X_OK)):
+            raise DetailError(
+                f"could not archive the detail body {body}; the plan is unchanged — "
+                f"check that {archive} is a writable folder"
+            )
+
+
 def _migrate_downstream_details_after_split(
     new_steps: "list[Step]",
     *,
@@ -6545,6 +6557,11 @@ def split_step(
             ),
             ref_scan_hits=ref_scan_hits,
         )
+
+    _refuse_unusable_archives(_preview_archived_bodies(
+        plan_path, plan, new_steps, target, repo_root,
+        downstream_above=target_id + shift,
+    ))
 
     if intent_invoker is not None:
         if not (batch_stop and batch_stop.observe()):
@@ -7151,6 +7168,11 @@ def merge_steps(
                 member_path.read_text(encoding="utf-8", errors="replace"),
                 path=member_path,
             )
+
+    _refuse_unusable_archives(_preview_archived_bodies(
+        plan_path, plan, new_steps, survivor_step, repo_root,
+        downstream_above=merged_new_id,
+    ))
 
     # Offered first: it can wait on the operator, and the bodies are read after.
     if intent_invoker is not None:

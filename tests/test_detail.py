@@ -15858,6 +15858,38 @@ class TestSplitAndMergeOfferIntents:
         warned = capsys.readouterr().err
         assert "stop requested: no intent drafted for step(s) 2" in warned
 
+    @pytest.mark.parametrize("action", ["split", "merge"])
+    def test_an_unusable_archive_folder_refuses_before_an_intent_is_drafted(
+        self, tmp_path: Path, action: str
+    ) -> None:
+        """Otherwise the operator reviews drafts and then loses the answers."""
+        plan_path = (
+            self._split_plan(tmp_path) if action == "split" else _build_merge_plan(tmp_path)
+        )
+        plan = parse_plan(plan_path)
+        target = plan.steps[0] if action == "split" else plan.steps[1]
+        body = derive_detail_path(plan_path, plan, target)
+        body.parent.mkdir(parents=True, exist_ok=True)
+        body.write_text("# Step\n", encoding="utf-8")
+        target.detail = body.relative_to(tmp_path).as_posix()
+        write_plan(plan_path, plan)
+        (body.parent / "archive").write_text("in the way\n", encoding="utf-8")
+        before = plan_path.read_bytes()
+
+        def refuse(_prompt: str) -> str:
+            raise AssertionError("drafted for a refused change")
+
+        with pytest.raises(DetailError, match="writable folder"):
+            if action == "split":
+                self._split(plan_path, intent_invoker=refuse)
+            else:
+                merge_steps(
+                    plan_path, merge_ids=[2, 3], repo_root=tmp_path, yes=True,
+                    author_details=False, intent_invoker=refuse,
+                )
+
+        assert plan_path.read_bytes() == before
+
     def test_the_draft_prompt_carries_the_project_profile(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
