@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from datetime import date
 from pathlib import Path
 
@@ -1639,6 +1640,63 @@ class TestSweepDuplicatePlans:
         assert "not archived:" in out and str(dup_plan.resolve()) in out
         assert "is not a folder" in err
         assert dup_plan.is_file()
+
+
+    @pytest.mark.parametrize(
+        ("duplicate_is_committed", "missing_entry", "subject"),
+        [
+            (True, False, "sweep: archive 1 duplicate plan file"),
+            (True, True, "sweep: archive 1 duplicate plan file"),
+            (False, True, "sweep: manifest hygiene"),
+        ],
+    )
+    def test_the_commit_subject_counts_only_duplicates_the_commit_holds(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        duplicate_is_committed: bool,
+        missing_entry: bool,
+        subject: str,
+    ) -> None:
+        """A duplicate in a parent repository moves but is not committed."""
+        outer, inner, manifest, dup_plan = self._seed_duplicate_layout(tmp_path)
+        (outer / ".git").rmdir()
+        (inner / ".git").rmdir()
+        work_tree = outer if duplicate_is_committed else inner
+        if not duplicate_is_committed:
+            (outer / ".git").mkdir()
+        else:
+            # A project below the repository top: its manifest marks the root.
+            (inner / ".plan-tool").mkdir()
+            manifest = manifest.rename(inner / ".plan-tool" / "plans.json")
+        if missing_entry:
+            _add_missing_entry(manifest, "plans/2-gone.md")
+
+        def git(*args: str) -> str:
+            return subprocess.run(
+                ["git", *args], cwd=work_tree, check=True,
+                capture_output=True, text=True,
+            ).stdout
+
+        git("init", "-q")
+        git("config", "user.email", "t@example.com")
+        git("config", "user.name", "Test")
+        (work_tree / ".gitignore").write_text(
+            "**/.plan-tool/*\n!**/.plan-tool/plans.json\n", encoding="utf-8"
+        )
+        git("add", "-A")
+        git("commit", "-q", "-m", "init")
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        monkeypatch.delenv("PLAN_TOOL_REPO_ROOT", raising=False)
+        monkeypatch.chdir(inner)
+
+        assert main([
+            "--manifest", str(manifest),
+            "sweep", "--archive-duplicates", "--commit", "-y",
+        ]) == 0
+
+        assert not dup_plan.exists()
+        assert git("log", "-1", "--format=%s").strip() == subject
 
 
 class TestArchiveOutcomeTouchedPaths:

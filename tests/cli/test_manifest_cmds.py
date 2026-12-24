@@ -418,6 +418,8 @@ class TestSweepCommitSubjects:
         assert _sweep_commit_subject(1) == "sweep: archive 1 completed plan"
         assert _sweep_commit_subject(2) == "sweep: archive 2 completed plans"
         assert _sweep_commit_subject(0) == "sweep: manifest hygiene"
+        assert _sweep_commit_subject(0, 2) == "sweep: archive 2 duplicate plan files"
+        assert _sweep_commit_subject(1, 2) == "sweep: archive 1 completed plan"
 
 
 # ---------------------------------------------------------------------------
