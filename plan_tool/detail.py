@@ -4369,6 +4369,8 @@ def _converge_run_grade_step_detail(
                                 invoker=invoker,
                                 allow_split=allow_split,
                                 prompt_fn=prompt_fn,
+                                run_logger=run_logger,
+                                stop_requested=None if batch_stop is None else batch_stop.observe,
                             )
                             if esc.outcome == "applied":
                                 # The split renumbered ids out from under
@@ -4741,6 +4743,8 @@ def _handle_phase_b_splits(
             invoker=context.invoker,
             allow_split=context.allow_split,
             prompt_fn=context.prompt_fn,
+            run_logger=context.run_logger,
+            stop_requested=None if batch_stop is None else batch_stop.observe,
         )
         if result.outcome == "unsafe":
             tool(

@@ -13,6 +13,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Optional
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -12273,6 +12274,47 @@ class TestEscalateToSplit:
         assert result.outcome == "applied"
         plan = parse_plan(plan_path)
         assert [plan.step_by_id(i).intent for i in (1, 2)] == expected
+
+    def test_a_stop_request_skips_the_intent_offer_but_applies_the_split(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        plan_path = self._write_plan(tmp_path)
+        prompts: list[str] = []
+
+        result = escalate_to_split(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda p: prompts.append(p) or _ESC_SPLIT_JSON,
+            allow_split=True,
+            prompt_fn=lambda _msg: "y",
+            stop_requested=lambda: True,
+        )
+
+        assert result.outcome == "applied"
+        assert len(prompts) == 1  # the proposal only
+
+    def test_both_split_calls_reach_the_run_log(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        replies = iter([_ESC_SPLIT_JSON, "[]"])
+        logger = MagicMock()
+
+        escalate_to_split(
+            self._write_plan(tmp_path),
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda _p: next(replies),
+            allow_split=True,
+            prompt_fn=lambda _msg: "y",
+            run_logger=logger,
+        )
+
+        assert [
+            c.kwargs["phase"] for c in logger.claude_call_start.call_args_list
+        ] == ["propose_step_split", "propose_intents"]
 
     def test_applied_records_step_provenance(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

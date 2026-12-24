@@ -133,7 +133,7 @@ The internal attribute and model dumps remain `plan_tool/schema.py:Step.title`. 
 
 | Verb / surface | Rule | Enforced by |
 |---|---|---|
-| split | never copy the target's intent onto either half; offer each a drafted one | `plan_tool/detail.py:split_step` |
+| split | never copy the target's intent onto either half; offer each a drafted one | `plan_tool/detail.py:split_step`, `plan_tool/launcher.py:escalate_to_split` |
 | merge | keep intent only when every member shares the same usable value (fence placeholders count as absent); else clear and offer a drafted one | `plan_tool/detail.py:merge_steps` |
 | scope-out / reground seeds | attach intent to its owner; source plan intent is not the new `## Outcome`; drop absent / blank / whitespace / fence placeholders and collapse newlines before embed | `plan_tool/scope_out.py:render_carved_seed` / `render_carved_region_seed`, `plan_tool/reground.py:render_rebaseline_seed` |
 | conceptual audit | dynamic `${intent_block}` only; empty (including fence placeholders) → same prompt as an intent-free plan | `plan_tool/review.py:render_plan_audit_prompt`, `plan_tool/prompts/plan-audit.md` |

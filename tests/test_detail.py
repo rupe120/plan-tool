@@ -17592,14 +17592,18 @@ def test_stop_after_split_publication_uses_saved_numbering(
             repo_root=repo_root, target_id=step_id, shift=1,
         )
         detail_batch_stop.request.path.touch()
+        # Both bridge callers hand over the live stop check and the run log.
+        assert kwargs["stop_requested"]()
+        assert kwargs["run_logger"] is run_logger
         return EscalateResult(outcome="applied", target_id=step_id)
 
     monkeypatch.setattr(detail, "escalate_to_split", publish)
+    run_logger = _make_run_logger(tmp_path)
     results = generate_detail(
         plan_path, repo_root=tmp_path, invoker=invoke, force=True,
         step_id=target if targeted else None,
         budget=_IterativeBudget(enabled=in_round), allow_split=True,
-        batch_stop=detail_batch_stop,
+        batch_stop=detail_batch_stop, run_logger=run_logger,
     )
     saved = parse_plan(plan_path)
     assert splits == [target]

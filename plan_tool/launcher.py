@@ -3105,6 +3105,8 @@ def escalate_to_split(
     invoker: Callable[[str], str],
     allow_split: bool,
     prompt_fn: Optional[Callable[[str], str]] = None,
+    run_logger: Optional[RunLogWriter] = None,
+    stop_requested: Optional[Callable[[], bool]] = None,
 ) -> EscalateResult:
     """Apply-or-recommend the refactor+feature split of one mixed step.
 
@@ -3126,7 +3128,9 @@ def escalate_to_split(
     ``Invoker`` run-step alias; pass it explicitly so a test's no-Claude
     paths are provable. ``prompt_fn`` defaults to the interactive
     :func:`input`; a non-TTY caller still recommends rather than blocks
-    because ``_confirm_split`` auto-declines off a TTY.
+    because ``_confirm_split`` auto-declines off a TTY. ``run_logger`` records
+    both calls. A true ``stop_requested`` skips the intent offer; the confirmed
+    split is still applied.
 
     The bridge does the structural edit only — both new halves are left
     ``detail is None`` for the caller's loop to re-author.
@@ -3220,7 +3224,9 @@ def escalate_to_split(
             )
         )
 
-    replacements = _propose_step_split(step, invoker, repo_root=repo_root)
+    replacements = _propose_step_split(
+        step, invoker, repo_root=repo_root, run_logger=run_logger,
+    )
     if not replacements:
         return _record_and_return(
             EscalateResult(outcome="proposal-unusable", target_id=step_id)
@@ -3246,11 +3252,12 @@ def escalate_to_split(
                 recommendation=_structural_split_rec(step),
             )
         )
-    new_steps = _offer_new_step_intents(
-        plan, new_steps, list(range(step_id, step_id + len(replacements))), [step],
-        repo_root=repo_root, invoker=invoker, yes=False, run_logger=None,
-        prompt_fn=prompt_fn,
-    )
+    if not (stop_requested and stop_requested()):
+        new_steps = _offer_new_step_intents(
+            plan, new_steps, list(range(step_id, step_id + len(replacements))), [step],
+            repo_root=repo_root, invoker=invoker, yes=False, run_logger=run_logger,
+            prompt_fn=prompt_fn,
+        )
     _migrate_and_write_split(
         plan_path,
         plan,
