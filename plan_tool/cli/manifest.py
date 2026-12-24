@@ -33,6 +33,7 @@ from plan_tool.cli.gitcommit import (
     head_commit,
     restore_branch,
     commit_all,
+    commits_move,
     create_and_checkout_branch,
     current_branch,
     list_branches,
@@ -42,6 +43,7 @@ from plan_tool.cli.gitcommit import (
 )
 from plan_tool.cli.parser import Handler, make_yes_parent
 from plan_tool.create import CreateError, append_to_manifest, remove_from_manifest
+from plan_tool.git_state import toplevel_or_none
 from plan_tool.locator import (
     PlanToolContext,
     default_manifest_path,
@@ -739,7 +741,10 @@ def cmd_sweep(args: argparse.Namespace) -> int:
         manifest_changed = pruned or any(o.deregistered for o in report.archived)
         committed = commit_all(
             ctx.repo_root,
-            _sweep_commit_subject(n_archived),
+            _sweep_commit_subject(
+                n_archived,
+                _committable(ctx.repo_root, duplicate_archive_results),
+            ),
             _sweep_commit_footprint(
                 manifest_path if manifest_changed else None,
                 report,
@@ -785,16 +790,27 @@ def _sweep_commit_footprint(
     return paths
 
 
-def _sweep_commit_subject(n_archived: int) -> str:
+def _committable(repo_root: Path, moves: list[tuple[Path, Path]]) -> int:
+    """How many moves the commit records."""
+    top = toplevel_or_none(repo_root)
+    if top is None:
+        return 0
+    return sum(1 for src, dest in moves if commits_move(top, src, dest))
+
+
+def _sweep_commit_subject(n_archived: int, n_duplicates: int = 0) -> str:
     """Commit subject for a ``sweep --commit`` run.
 
-    Leads with the archived-plan count (sweep's primary action); a run
-    that archived nothing but still mutated — a missing-entry prune — gets the
-    generic manifest-hygiene subject.
+    Leads with the archived-plan count (sweep's primary action), then the
+    duplicate files moved; a missing-entry prune alone gets the generic
+    manifest-hygiene subject.
     """
     if n_archived > 0:
         plural = "plan" if n_archived == 1 else "plans"
         return f"sweep: archive {n_archived} completed {plural}"
+    if n_duplicates > 0:
+        plural = "file" if n_duplicates == 1 else "files"
+        return f"sweep: archive {n_duplicates} duplicate plan {plural}"
     return "sweep: manifest hygiene"
 
 

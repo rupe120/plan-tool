@@ -231,6 +231,18 @@ def _in_head(repo_root: Path, rel: str) -> bool:
     )
 
 
+def commits_move(repo_root: Path, src: Path, dest: Path) -> bool:
+    """Whether a footprint commit records either side of a file move: the
+    delete of a tracked ``src``, or the add of a ``dest`` git does not ignore."""
+    src_rel = repo_relative(repo_root, src)
+    if src_rel is None:
+        return False
+    if _in_index(repo_root, src_rel):
+        return True
+    dest_rel = repo_relative(repo_root, dest)
+    return dest_rel is not None and not _matches_ignore_rules(repo_root, dest_rel)
+
+
 class CommitOutcome(NamedTuple):
     """``commit_all``'s result. ``committed`` says whether HEAD moved, so a
     caller never infers it from ``rc``: ``rc == 0`` can mean "nothing to

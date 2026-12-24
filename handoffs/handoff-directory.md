@@ -66,7 +66,7 @@ Route: docs hygiene only. No code, plan, or backlog-entry semantics change.
   either function is next touched.
 - **Owner items held in `tracking-and-jira.md` and `run-and-completeness.md`:** Bitbucket
   approval and merge-queue settings, remaining Jira configuration, architect review of the
-  `CLAUDE.md` and `DIRECTIVES.md` edits (A2/G1), #473 and #474, IPPT-16, and the reading of
+  `CLAUDE.md` and `DIRECTIVES.md` edits (A2/G1), IPPT-16, and the reading of
   `awaiting-human-action`. Each retires its section when decided.
 - **Local `stash@{0}`** holds an abandoned stack-propagation attempt; drop it in the clone
   that holds it.

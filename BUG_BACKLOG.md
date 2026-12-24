@@ -739,15 +739,16 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: a wrong preview met in use.
 
-### A duplicates-only `sweep --commit` is titled "manifest hygiene"
+### `withdraw` crashes after succeeding when `archive/` links outside the repository
 
-- **Files:** `plan_tool/cli/manifest.py:_sweep_commit_subject`.
-- **Symptom:** read in code, not reproduced. With only duplicate files moved, the commit holds the moves and no
-  manifest change, but the subject counts archived plans only.
-- **Fix:** give a duplicates-only run its own subject.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Files:** `plan_tool/cli/manifest.py:cmd_withdraw`.
+- **Symptom:** read in code, not reproduced. The plan moves and is deregistered, then `relative_to(repo_root)` on
+  the resolved destination raises, so the command reports an unexpected error.
+- **Fix:** print the absolute path when it is outside the root, as the sweep report does.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: a linked `archive/` met in use.
 
-### `withdraw` crashes after succeeding when `archive/` links outside the repository\n\n- **Files:** `plan_tool/cli/manifest.py:cmd_withdraw`.\n- **Symptom:** read in code, not reproduced. The plan moves and is deregistered, then `relative_to(repo_root)` on\n  the resolved destination raises, so the command reports an unexpected error.\n- **Fix:** print the absolute path when it is outside the root, as the sweep report does.\n- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.\n  Evidence gate: a linked `archive/` met in use.\n\n### Create replacement and source archives cross the publication lock boundary
+### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans
   in checkouts other than the one create holds. A replacement that cannot

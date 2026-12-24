@@ -115,11 +115,7 @@ Process note: the two `# sweep` misses in this review loop (a one-file caller sw
 
 ### Session handoff (2026-10-10)
 
-Next, in order:
-
-1. Push and open the PR for this branch (the owner approves the push). Three review rounds ran; the agreed stopping point is reached.
-2. **#481** (route: direct) — the narrow stale-tail wording gap.
-3. **Ready bugs from the earlier handoff:** `--refresh-seeds` / `--accept-seed` overwrite an unpublished seed's file (RISK); roadmap-derived plans cite stale `0N-*.md` copies; multi-line report bullets break the list; #474 (budget-limited audit's next step).
+Next: *(none)*. The items listed here shipped (checked 2026-12-24).
 
 Process notes:
 
@@ -208,17 +204,12 @@ Shipped this session besides #479:
 | #69 | Parked the direct "no plan-level gaps" fix; filed #479 and its seed |
 | #72 | TRACKING.md recipe runs the bare-plan audit before `detail` (#475) |
 
-Next, in order:
-
-1. **#480** (route: plan) — the pass-4 model gaps upstream of the readers.
-2. **Ready bugs:** `--refresh-seeds` / `--accept-seed` overwrite an unpublished seed's file (RISK); roadmap-derived plans cite stale `0N-*.md` copies; multi-line report bullets break the list; #474 (budget-limited audit's next step).
+Next: *(none)*. #480, #474 and the listed bugs shipped (checked 2026-12-24).
 
 Decisions waiting on the owner:
 
 - Whether roadmap seed drafts must carry `## Risks` — **decided 2026-10-10: they must.** The gate (`missing-draft-seed-risks`, presence only) shipped with `fix/roadmap-seed-risks-required`; the `BUG_BACKLOG.md` entry is removed. Existing drafts without `Risks` classify `malformed` until refreshed or hand-edited and accepted.
-- #473: the endorsed way to watch a run another session launched.
 - Whether TRACKING.md phase 2's "skip the detail-grounded audit when the source was already canonical" clause still stands.
-- Whether to delete the parked remote branch `fix/audit-next-steps-open-correctness` (superseded by #71).
 
 Process notes for the next session:
 

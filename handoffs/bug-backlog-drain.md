@@ -117,27 +117,8 @@ they resolve.
   `detail --split` renames and `evidence-gated` (`detail --force` never writes
   outside `plan-details/<slug>/`; none of 1,033 declared pointers is out of
   tree).
-- 2026-12-20 — A failed `run` gate's `status_note` drops the end of the gate
-  output (`BUG_BACKLOG.md`, after ROADMAP): `fixed 1827b6b97`. Review
-  converged on passes 2–3 against `4634e3731..aae359dda`. Ledger:
-  `handoffs/run-and-completeness.md` § "Gate `status_note` keeps the tail
-  end".
-- 2026-12-22 — drain on branch `fix/gate-interrupt-test`; each
-  removed by its fixing commit: gate interrupt test `fixed 71eba4699`; scope-out
-  interrupt rollback `fixed 7ecc8e16a..b378e5eb9`; escalated split over gapped
-  ids `fixed 1ea14db64`; `reconcile-code` subject `fixed 11894d177`; double
-  `run_end` `fixed c03ebf19f`; gate child pid race `fixed f441196ca` (the
-  timeout test keeps its 1s window: it cannot wait before its own kill);
-  `split`/`merge` archive journal `fixed f5f9a7316`, which also removed the pid
-  race entry.
-- 2026-12-23 — `split`/`merge` overwrite on a failed collision archive
-  `fixed 69d988bd9`; the step-reference report was simplified (owner decision) in
-  `26e4c18a9`; stale heading on a kept file name and after a rollback `fixed
-  9846ffbfa`. Review converged after two low-yield passes each.
-- 2026-12-23 — report lists extra lines: `declined` (owner decision;
-  `docs/history/backlog-decisions.md`). Escalated split prints no report:
-  `tracked`, `evidence-gated` in `BUG_BACKLOG.md`. `detail --force` overwrite:
-  fixed on this branch.
+- 2026-12-24 — A duplicates-only `sweep --commit` is titled "manifest
+  hygiene": `fixed cb73e7cf8..d3d998d68`.
 
 ## Deliberately not in this handoff
 
