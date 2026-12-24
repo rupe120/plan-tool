@@ -29,8 +29,8 @@ restate the work.
 
 1. **#180** — `plan`, `evidence-gated`. Rewrite the prose step references that
    `split` / `merge` / `scope-out` report.
-2. **#190** — `direct`, `ready`. `reconcile-plan` refuses steps an execution
-   already implemented.
+2. **#190** — `direct`, `decision-needed`. The refusal of an entirely `done`
+   scope is shipped; protecting `done` steps in a partly done plan is open.
 3. **#490** — `plan`, `evidence-gated`. Record a decision on an audit finding
    so the next audit does not re-raise it. The saved-audit pre-check found
    conceptual finding ID drift across invocations.
@@ -45,8 +45,8 @@ restate the work.
 ## Exit and handoff
 
 This tier is clear — proceed to
-[tier T3](backlog-arc-tier-t3.md) once #190 is resolved or
-explicitly deferred with a stated reason in `BACKLOG.md`. #180, #490 and #540 stay
+[tier T3](backlog-arc-tier-t3.md); #190 is deferred
+until its decision lands. #180, #490 and #540 stay
 until their gates clear; #71 stays until its `Unpark when:` line fires. A
 gated or parked item does not by itself hold the tier open.
 

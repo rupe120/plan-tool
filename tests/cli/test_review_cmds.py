@@ -4100,3 +4100,122 @@ class TestCopiedLegacyAuditWalk:
         assert rec.title in capsys.readouterr().out
         assert saved.annotations[rec.id].status == "skip"
         assert saved.audit_revision == load_review(original).audit_revision
+
+
+_EXECUTED_PLAN = """---
+title: Demo
+status: in-progress
+priority: low
+steps:
+  - id: 1
+    title: Built widget
+    status: {first}
+    files: [built.py]
+  - id: 2
+    title: Pending gadget
+    status: {second}
+    files: [pending.py]
+    depends_on: [1]
+---
+# Body
+"""
+
+
+class TestReconcilePlanRefusesImplementedScope:
+    """``reconcile-plan`` treats code as truth, so it must not rewrite a step
+    whose code exists because of the plan."""
+
+    @staticmethod
+    def _plan(tmp_repo, first: str = "done", second: str = "pending") -> Path:
+        path = tmp_repo.plans_dir / "1-demo.md"
+        path.write_text(
+            _EXECUTED_PLAN.format(first=first, second=second), encoding="utf-8"
+        )
+        tmp_repo.plans.append(path)
+        tmp_repo.write_manifest()
+        for name in ("built.py", "pending.py"):
+            (tmp_repo.root / name).write_text("x = 1\n", encoding="utf-8")
+        return path
+
+    @pytest.mark.parametrize(
+        ("second", "scope", "expected"),
+        [
+            ("pending", ["--step", "1"], "step 1 is already implemented"),
+            ("done", [], "every committed step is already implemented"),
+            ("pending", ["--step", "1", "--refresh"], "step 1 is already implemented"),
+            # Naming the parked step does not open a finished plan.
+            (
+                "pending\n    scope: deferred", ["--step", "2"],
+                "every committed step is already implemented",
+            ),
+            # --refresh ignores --step, so naming another step changes nothing.
+            (
+                "pending\n    scope: deferred", ["--refresh", "--step", "2"],
+                "every committed step is already implemented",
+            ),
+            # A parked step does not keep a finished plan open.
+            (
+                "pending\n    scope: deferred", [],
+                "every committed step is already implemented",
+            ),
+        ],
+    )
+    def test_a_scope_of_only_implemented_steps_is_refused_and_writes_nothing(
+        self, tmp_repo, monkeypatch, capsys, second, scope, expected
+    ) -> None:
+        import plan_tool.cli.review_cmd as review_cmd
+
+        path = self._plan(tmp_repo, second=second)
+        before = path.read_bytes()
+        monkeypatch.setattr(
+            review_cmd, "review_plan_full",
+            lambda *a, **k: pytest.fail("audited a refused scope"),
+        )
+        monkeypatch.setattr(
+            review_cmd, "refresh_plan",
+            lambda *a, **k: pytest.fail("refreshed a refused scope"),
+        )
+
+        for extra in ([], ["--refresh"]) if not scope else ([],):
+            assert main(tmp_repo.argv("reconcile-plan", "demo", *scope, *extra)) == 2
+            err = capsys.readouterr().err
+            assert expected in err
+            flag = "--all" if "every" in expected else " ".join(scope[:2])
+            assert f"reconcile-code demo {flag}" in err and "annotate" in err
+        assert path.read_bytes() == before
+
+    @pytest.mark.parametrize(
+        ("first", "scope"),
+        [
+            ("done", []),  # partly done: audited whole
+            ("done", ["--step", "2"]),
+            ("done", ["--step", "1", "--allow-implemented"]),
+            ("pending", ["--step", "1"]),
+            ("done", ["--step", "1", "--dry-run"]),
+            ("done", ["--step", "1", "--dry-run", "--refresh"]),
+            ("done", ["--step", "1", "--allow-implemented", "--refresh"]),
+        ],
+    )
+    def test_a_scope_with_unfinished_work_or_the_override_is_audited(
+        self, tmp_repo, monkeypatch, first, scope
+    ) -> None:
+        import plan_tool.cli.review_cmd as review_cmd
+
+        self._plan(tmp_repo, first=first)
+        audited: list[object] = []
+
+        def fake(*_a, **kwargs):
+            audited.append(kwargs["step_id"])
+            raise review_cmd.ReviewError("captured")
+
+        monkeypatch.setattr(review_cmd, "review_plan_full", fake)
+
+        def fake_refresh(*_a, **_k):
+            audited.append("refresh")
+            raise review_cmd.ParseError("captured")
+
+        monkeypatch.setattr(review_cmd, "refresh_plan", fake_refresh)
+
+        main(tmp_repo.argv("reconcile-plan", "demo", *scope))
+
+        assert len(audited) == 1

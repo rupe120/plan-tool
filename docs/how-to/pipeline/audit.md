@@ -1011,6 +1011,9 @@ not rebuild the audit policy or promote a saved finding into current evidence.
 
 ## `reconcile` — plan-vs-code fit (one claude call)
 
+A `--step` on a `done` step, and any run on a finished plan, is refused unless
+`--allow-implemented` is passed; `--dry-run` is exempt.
+
 `cmd_review` → `review_plan_full`:
 
 1. **Reuse check:** offers to reuse a previously saved reconcile's findings

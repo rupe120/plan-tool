@@ -9642,11 +9642,12 @@ class TestCompletenessAuditReuseEndToEnd:
 # every staleness/decline/opt-out path adds ≥1.
 
 
-def _seed_reconcile_plan(tmp_path: Path) -> Path:
+def _seed_reconcile_plan(tmp_path: Path, *, step_status: str = "done") -> Path:
     """Write a reuse-eligible plan whose step 1 declares ``foo.py`` (the
     code-fingerprint lever) plus the file itself, and the full nine-H2
-    body so a reconcile audit has both inputs. ``status: done`` on the
-    step keeps it audit-eligible. Returns the plans dir.
+    body so a reconcile audit has both inputs. ``status: done`` keeps the
+    step eligible for the code audits; ``reconcile-plan`` refuses a finished plan.
+    Returns the plans dir.
 
     Shared by all three reconcile-reuse classes; mirrors
     ``TestCompletenessAuditReuseEndToEnd._seed_plan`` but slugs to
@@ -9664,7 +9665,7 @@ def _seed_reconcile_plan(tmp_path: Path) -> Path:
         "    title: build the thing\n"
         "    files:\n"
         "      - foo.py\n"
-        "    status: done\n"
+        f"    status: {step_status}\n"
         "---\n"
         "\n"
         "## Overview\n\nReal overview.\n\n"
@@ -9780,7 +9781,7 @@ class TestReconcilePlanReuseEndToEnd:
         conceptual_calls: list[str],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        plans_dir = _seed_reconcile_plan(tmp_path)
+        plans_dir = _seed_reconcile_plan(tmp_path, step_status="pending")
         self._seed_sidecar(tmp_path, plans_dir, capsys)
 
         before = len(conceptual_calls)
@@ -9802,7 +9803,7 @@ class TestReconcilePlanReuseEndToEnd:
         conceptual_calls: list[str],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        plans_dir = _seed_reconcile_plan(tmp_path)
+        plans_dir = _seed_reconcile_plan(tmp_path, step_status="pending")
         self._seed_sidecar(tmp_path, plans_dir, capsys)
 
         plan_path = plans_dir / "1-reconcile-test.md"
@@ -9829,7 +9830,7 @@ class TestReconcilePlanReuseEndToEnd:
         conceptual_calls: list[str],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        plans_dir = _seed_reconcile_plan(tmp_path)
+        plans_dir = _seed_reconcile_plan(tmp_path, step_status="pending")
         self._seed_sidecar(tmp_path, plans_dir, capsys)
 
         (tmp_path / "foo.py").write_text(
@@ -9856,7 +9857,7 @@ class TestReconcilePlanReuseEndToEnd:
         conceptual_calls: list[str],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        plans_dir = _seed_reconcile_plan(tmp_path)
+        plans_dir = _seed_reconcile_plan(tmp_path, step_status="pending")
         self._seed_sidecar(tmp_path, plans_dir, capsys)
 
         (tmp_path / "foo.py").unlink()
@@ -9883,7 +9884,7 @@ class TestReconcilePlanReuseEndToEnd:
         conceptual_calls: list[str],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        plans_dir = _seed_reconcile_plan(tmp_path)
+        plans_dir = _seed_reconcile_plan(tmp_path, step_status="pending")
         self._seed_sidecar(tmp_path, plans_dir, capsys)
 
         before = len(conceptual_calls)
@@ -9904,7 +9905,7 @@ class TestReconcilePlanReuseEndToEnd:
         conceptual_calls: list[str],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        plans_dir = _seed_reconcile_plan(tmp_path)
+        plans_dir = _seed_reconcile_plan(tmp_path, step_status="pending")
         self._seed_sidecar(tmp_path, plans_dir, capsys)
 
         stem = next(_reconcile_reports_dir(tmp_path).glob("*.json")).stem
@@ -9925,7 +9926,7 @@ class TestReconcilePlanReuseEndToEnd:
         conceptual_calls: list[str],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        plans_dir = _seed_reconcile_plan(tmp_path)
+        plans_dir = _seed_reconcile_plan(tmp_path, step_status="pending")
         self._seed_sidecar(tmp_path, plans_dir, capsys)
 
         before = len(conceptual_calls)

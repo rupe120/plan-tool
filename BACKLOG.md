@@ -409,9 +409,9 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
   **#540** (`decision-needed` — the completeness audit honoring the plan's
   `risk_profile`; resolve its conflict with the `risk-profile-3` seed's
   audit fence first). **#488** is P1 and `ready` but routed by
-  `backlog-arc-roadmap.md`. **#71** is parked. **#190** is `direct`, `ready` (P3: `reconcile-plan` refuses
-  steps an execution already implemented, so the pre-execution direction is
-  mechanical rather than prose).
+  `backlog-arc-roadmap.md`. **#71** is parked. **#190** is `direct`, `decision-needed` (P3: the refusal of a `done` step or
+  finished plan is shipped; protecting `done` steps in a partly done plan is
+  open).
 - **T3 — deterministic verifiability & grounding (P2), larger:** **#66**
   (contract-trace audit mode) · **#539** (`decision-needed` — exit checks
   reported as unverified; setting `test_command` is the interim workaround) ·
@@ -1984,93 +1984,35 @@ working straight down the tiers.
 - **Status:** blocked on #142 executing first (per the operator-workflow
   arc's ordering); the seed needs reshaping before `create`.
 
-**#190 — Refuse `reconcile-plan` on steps an execution already implemented**
+**#190 — Protect `done` steps when `reconcile-plan` runs on a partly done plan**
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `keep-the-plan-true-to-code` — makes the pre-execution direction of the code-canonical verb mechanical
-- **What:** `reconcile-plan` is code-canonical — it treats the code on disk as
-  truth and mutates the plan/detail to match. That is correct **before**
-  execution (re-grounding a plan whose codebase moved on since authoring) and a
-  hazard **after** it. Add a preflight guard to `plan_tool/cli/review_cmd.py`
-  that refuses a `--step N` aimed at an implemented step, skips implemented
-  steps on the whole-plan default, and names the right verb instead:
-  `reconcile-code` for plan-canonical drift, `annotate` to judge an executed
-  plan and seed the next iteration.
-- **Why:** after a step runs, the code exists *because of* the plan. Point a
-  code-canonical audit at it and the implementation gains authority over the
-  intent that produced it — under-delivery reads as an over-promising plan, and
-  the proposed remedy is to edit the plan toward the code.
-  `plan_tool/prompts/detail-reconcile.md` already fences the worst of it (refuses scope-narrowing and
-  criterion-softening edits, routes a shortfall to a `status`/`status_note`
-  flip), but that is a guardrail on a verb pointed the wrong way, and the
-  `status`-flip escape does nothing for a step a green run already marked
-  `done`. Today the rule lives only in prose (`CLAUDE.md` § "`reconcile-plan` is
-  a *pre-execution* verb"); this makes it mechanical at the point of misuse.
-- **The design question to settle first — what counts as "implemented".**
-  `status: done` is the cheap proxy and is deliberately over-broad:
-  `reground.py:reground_bridge`'s `DISPOSITION_MARK_DONE` flips steps to `done`
-  *because the code was already built outside this plan*, and for those steps
-  code-canonical reconciliation is arguably the right direction. The precise
-  signal is run-log evidence that **this plan's** `run` advanced the step
-  (`.plan-tool/runs/<slug>/`). Recommendation: ship `status == done` plus the
-  explicit override below — it is total (works with no run-log and on legacy
-  plans) and the override covers the re-ground case — and treat the run-log
-  refinement as a possible follow-up, not a blocker.
-- **Shape:**
-  - `--step N` on an implemented step → refuse, mutate nothing, print the
-    alternative verbs. Non-zero rc is correct here and does **not** violate the
-    exit-code convention: this is failure-to-complete (the command cannot do
-    what was asked), not a findings/verdict rc.
-  - whole-plan default → skip implemented steps, audit the rest, report the
-    skipped count. A partially-executed plan legitimately needs its
-    *unexecuted* steps re-grounded — that is the common shape, not an edge case.
-  - every step implemented → refuse the invocation and name `annotate`.
-  - one explicit, single-purpose override (e.g. `--allow-implemented`),
-    matching the tool's "detection unconditional, mutation gated" rule.
-  - `--refresh` is the same verb's cheap form and inherits the same guard.
-- **Risks / fallout:** over-blocking is worse than the status quo, because it
-  removes a workflow that works today. The guard must leave the
-  partially-executed pre-execution case untouched — the concurrent
-  `remove-vendor-scraper-poc` session on 2026-07-29 was exactly that shape
-  (step 1 `current`, later steps pending) and must keep working unchanged.
-  Test churn is limited to `tests/cli/test_review_cmds.py` plus the `docs/cli/`
-  drift guard.
-- **Dependencies:** none.
-- **Effort:** small — one preflight, one flag, tests, and a `docs/cli/`
-  regeneration. No new schema. The done-vs-run-log question above is the only
-  non-mechanical part.
-- **Scope contract:**
-  - **Outcome:** `reconcile-plan` cannot mutate a plan step that an execution
-    already implemented, unless the operator passes the explicit override.
-  - **In scope:** `plan_tool/cli/review_cmd.py` (the `reconcile-plan` preflight
-    and its `--refresh` form), `plan_tool/cli/parser.py` for the override flag,
-    `tests/cli/test_review_cmds.py`, regenerated `docs/cli/`, and any
-    `RUNBOOK.md` recipe that currently points the verb the wrong way.
-  - **Out of scope / Non-goals:** `reconcile-code`'s direction and its own
-    preflight; `annotate`; `detail-reconcile.md`'s refusal list (the guard
-    makes the prompt fence redundant in this case, it does not replace it); any
-    new run-log field or schema; extending the guard to `verify-all` or
-    `run --mode <review>`.
-  - **Allowed behavior changes:** the refusal, the skip-and-report on the
-    whole-plan default, and the new override flag — nothing else.
-  - **Allowed reorganization:** none.
-  - **Verification:** `--step N` on a `done` step exits non-zero, names the
-    alternative verb, and leaves plan and detail byte-identical; the whole-plan
-    default on a mixed plan audits only the not-implemented steps and reports
-    the skipped count; the override restores today's behavior exactly; a
-    fully-implemented plan is refused with `annotate` named.
-  - **Stop / defer:** if the run-log-evidence refinement turns out to be needed
-    rather than optional, file it separately instead of widening this entry.
-- **Approach:** `direct` — a preflight and a flag inside one command's wiring,
-  too small to decompose usefully.
-- **Quality:** `gate-signal` — converts a directional rule that currently
-  survives only as prose into a refusal at the point of misuse, and stops a
-  class of silent plan-intent rewrites.
-- **Origin:** 2026-07-29. A session proposed and launched
-  `reconcile-plan --step 2` against the just-executed step 2 of
-  `jira-grade-01-detail-instrument`; the user caught the direction error. The
-  call was killed mid-flight, so nothing was saved or applied — but only
-  because someone was watching.
-- **Status:** not started.
+- **Labels:** Route `direct` · Readiness `decision-needed` (how far to protect `done` steps inside a partly done plan) · Tier `experienced` · Principle `keep-the-plan-true-to-code`
+- **What:** `reconcile-plan` is code-canonical, so it must not rewrite a step
+  whose code exists because of the plan. It refuses a `done` step and a
+  finished plan unless `--allow-implemented` is passed. A partly done plan is
+  still audited and applied whole, its `done` steps included.
+- **Decision needed:** whether that is acceptable, or the audit and every apply
+  must leave `done` steps alone.
+- **A full guard must cover** (built and cut on 2026-12-24, owner decision,
+  after two review rounds): a step that turns `done` mid-walk; an apply prompt
+  that does not name the protected steps, so a whole edit is rejected; a detail
+  file an apply creates for a `done` step; `--refresh` absorbing drift in files
+  only `done` steps declare; a saved review reused across
+  `--allow-implemented`; and `reconcile-plan-walk`.
+- **Also open:** `reconcile-plan-walk` applies a saved review to a finished
+  plan without the refusal.
+- **Outcome:** `reconcile-plan` and its walk change no `done` step unless the
+  operator passes `--allow-implemented`.
+- **In scope:** the reconcile-plan audit, apply, refresh and walk paths and
+  their tests.
+- **Out of scope:** `reconcile-code`'s direction and preflight; `annotate`.
+- **Allowed behavior changes:** rejecting an edit to a `done` step, and
+  skipping those steps in the audit. **Allowed reorganization:** none.
+- **Verification:** an apply that would change a `done` step or its detail file
+  leaves both byte-identical, and the other steps still apply.
+- **Stop / defer:** stop if a write path needs a second guard of its own.
+- **Effort:** medium. **Dependencies:** the decision above. **Risks:**
+  rejecting a whole edit that is mostly about unfinished steps.
 
 **#192 — Conceptual findings carry a machine-readable step id**
 
