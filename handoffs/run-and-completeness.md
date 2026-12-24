@@ -1060,6 +1060,7 @@ logic change, `d10a579a0`.
 | 3 | Rename-only moves unchecked; folded body kept silently | tracked, `BUG_BACKLOG.md` |
 | 3 | Warning printed before the write; stale docstrings | fixed `051c80a82` |
 | 3 | `cmd_merge` checks bodies before the other guards | declined: both refusals are correct |
-| 4 | Fold saved but unrecorded; refusal reason lost or a crash; apply-all on a refusal | tracked, `BUG_BACKLOG.md` |
+| 4 | Fold saved but unrecorded; refusal reason lost or a crash | tracked, `BUG_BACKLOG.md` |
+| 4 | Apply-all turned on by a refused finding | fixed `57616fc9f` |
 | 4 | Second interrupt drops the stop warning | declined: needs two interrupts, and `validate` reports the missing intent |
 

@@ -94,9 +94,10 @@ Notes:
 plan-tool reconcile-plan my-plan-slug -y < /dev/null
 ```
 
-`-y` at the per-recommendation prompt is the same as typing `aa`
-(apply-all) at the first one: every recommendation gets auto-applied,
-and every `apply-finding` "Keep these changes?" diff gets auto-kept.
+`-y` auto-applies every recommendation and auto-keeps every `apply-finding`
+"Keep these changes?" diff. Typing `aa` (apply-all) at the first prompt does
+the same once that first apply lands; if it does not, the walk keeps
+prompting.
 A standalone `reconcile-plan-walk` is different: with non-interactive stdin it
 is report-only (it prints the findings and exits 0 without applying), so `-y <
 /dev/null` does not auto-apply there. Re-run it on a terminal to apply.

@@ -1446,14 +1446,23 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: either refusal met in use.
 
-### Answering apply-all on a refused finding still turns apply-all on
+### Quitting a nested reconcile walk still counts the outer finding as applied
+
+- **Files:** `plan_tool/cli/review_actions.py`.
+- **Symptom:** read in code, not reproduced. The nested walk's quit, or every sub-apply refused, is
+  ignored: the outer finding records `applied`, and an `aa` answer turns apply-all on.
+- **Fix:** pass the nested result back and count the outer finding as not applied.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: a quit or fully refused nested walk met in use.
+
+### `aa` after `r` can report an applied finding as not applied
 
 - **Files:** `plan_tool/review_walk.py`.
-- **Symptom:** read in code, not reproduced. `yes_to_all` is set before `apply_skip` is checked, so
-  the remaining findings apply without a prompt.
-- **Fix:** enable apply-all only when the answered finding applied, at both places that set it.
-- **Verification:** a walk test where `aa` on a refused finding still prompts for the next one.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Symptom:** read in code, not reproduced. After `r` lands an edit, `aa` runs the action again;
+  a second run with nothing to change records `skip` and leaves apply-all off.
+- **Fix:** remember that `r` landed the edit and count the finding as applied.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: the sequence met in use.
 
 ## ROADMAP
 
