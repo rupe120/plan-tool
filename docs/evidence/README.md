@@ -11,6 +11,7 @@ These records support decisions; they do not replace the operating contracts.
 - [Roadmap run measurements](roadmap-run-measurements.md)
 - [Authored-artifact structure versioning](authored-artifact-structure-versioning.md) — the design and delivery record of the completed format-version plan; follow-ups are `BACKLOG.md` #362–#365
 - [Integration context budget, 2026-10-09](integration-context-budget-2026-10-09/) — the historical refusal and measurements with a separately hashed sanitized payload example behind the shipped 384 KiB candidate context ceiling (PR #58) and the model-aware prompt-budget warning (PR #60 and its review follow-up) and `BACKLOG.md` #471; [sizing](integration-context-budget-2026-10-09/sizing.md) records how the ceiling was chosen
+- [Gate measurements, 2026-12-24](gate-measurements-2026-12-24/README.md) — criteria, verdicts and scripts behind the backlog gates settled that day
 - [CLAUDE.md measured incidents](claude-md-measured-incidents.md) — the multi-paragraph dated measurements behind `CLAUDE.md`'s rules, moved verbatim so that file keeps each rule and a short verdict
 
 ## Saved reports

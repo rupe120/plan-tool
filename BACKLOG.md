@@ -448,8 +448,7 @@ the highest-leverage move (e.g. a `heuristic-tuning` unlock).
 
 - **Theoretical (decide/investigate first):** **#71** (refusal-token shape —
   the one theoretical item in a top tier),
-  **#111** (orphaned-deliverable identity model), **#110** (claim-vs-delivery
-  FP rate measurement), **#210** (keep/cut the purity pass — passive
+  **#111** (orphaned-deliverable identity model), **#210** (keep/cut the purity pass — passive
   observation only; do not schedule a dedicated audit), **#381** (lesson-confidence threshold measurement), plus **#499**
   and **#504** (each `decision-needed`) and **#385** (`evidence-gated`). One more carries a
   **spike-gated front** — theoretical before its concrete build: **#66**
@@ -1304,10 +1303,25 @@ working straight down the tiers.
     reads stderr: `shell`'s warning does not go through `warnings.warn`.
 - **Status:** not started.
 
+**#573 — Remove the `claim-vs-delivery` check: it has produced no true finding**
+
+- **Labels:** Route `direct`
+  · Readiness `ready`
+  · Tier `experienced`
+  · Principle `none` — removes advisory noise
+- **What:** remove `detect_claim_vs_delivery` (`plan_tool/review.py`) from the
+  smell findings, with its tests and documentation. All 112 findings judged on
+  2026-12-24 were false positives (`docs/history/backlog-decisions.md`).
+- **Do not tune it instead:** #110 ruled that out for a rate above about 1 in 5.
+- **Effort:** small.
+- **Verification:** `validate` and the completeness audit report no
+  `claim-vs-delivery` finding; the full suite passes.
+
 **#268 — Per-step contract asks in the step proposal (failure modes and criterion mapping)**
 
-- **Labels:** Route `plan` · Readiness `parked` · Tier `architect` · Principle `untriaged`
-- **Unpark when:** #110 resolves; then re-check the gap against
+- **Labels:** Route `plan` · Readiness `decision-needed` · Tier `architect` · Principle `untriaged`
+- **Unparked 2026-12-24:** the `claim-vs-delivery` measurement resolved
+  (`docs/history/backlog-decisions.md`). Re-check the gap against
   `DETAIL_FORMAT.md`'s seven-section run-grade contract before designing,
   since it may close with no action.
 - **What:** a proposed step today is title + classification + file list +
@@ -1317,14 +1331,12 @@ working straight down the tiers.
   (`batch-authoring-observability`, `roadmap-seed-materialization`) were
   dominated by exactly this mass: missing failure/atomicity contracts,
   unowned mechanisms, dangling criteria, `change_type` mislabels.
-- **Waits on #110.** The right carrier (prompt-only prose vs. new `Step`
-  fields) can't be decided yet — #110's measurement may conclude "keep
-  claim-vs-delivery advisory" rather than promote it, which changes how much
-  of this gap #110 already closes on its own. Wait for #110 to resolve, then
-  decide the carrier and write the full design.
+- **Carrier not decided:** prompt-only prose or new `Step` fields. The
+  detector that might have covered part of this gap produced no useful finding
+  in the measurement, so it closes none of it.
 - **Effort:** medium–large, design-first, once unblocked.
-- **Dependencies:** #110.
-- **Approach:** plan-tool (seed first), once unparked.
+- **Dependencies:** none.
+- **Approach:** plan-tool (seed first), if the re-check finds a gap.
 
 **#173 — Keep incremental completeness scans deferred**
 
@@ -3687,7 +3699,7 @@ working straight down the tiers.
 - **Scope note:** the detector is deliberately conservative ("when in doubt,
   don't flag"), so this is a **precision-hardening** decision, not a hair-on-fire
   bug — the shipped equilibrium is defensible. Distinct from the footprint
-  over-work reduction (shipped) and #110 (`claim-vs-delivery` FP rate), though all
+  over-work reduction (shipped) and the `claim-vs-delivery` check (#573), though all
   three touch the same self-consistency detectors.
 - **Effort:** small (the decision); the model that follows is a separate
   `plan-tool` item. **Approach (when unparked):** decision first (`direct` write-up), then
@@ -3698,71 +3710,6 @@ working straight down the tiers.
   of the tension and re-surfaced the other, converging only at "no CONFIRMED
   finding, accepted PLAUSIBLE tradeoffs" (the `stop-patching-file-a-backlog-entry`
   rule for a non-converging region).
-
-**#110 — Measure `claim-vs-delivery` false-positive rate (incl. fuzzy near-miss misses) and decide its status**
-
-- **Labels:** Route `direct` · Readiness `evidence-gated` (a measurement whose output may be "no action") · Tier `experienced` · Principle `untriaged`
-- **What:** `detect_claim_vs_delivery` (shipped in #100) is deliberately
-  **advisory** on `smell_recs` — it never flips rc — until its false-positive
-  rate is measured on real plans. This entry is the measurement and the
-  decision it supports, nothing more. It pins a concrete data point: the fuzzy
-  match `_claim_delivered` uses `SequenceMatcher.ratio()
-  >= _NEAR_MISS_RATIO` (0.85) over whole tokens, so a claim clearly delivered by
-  a related-but-differently-named symbol misses (`parse_plan` vs a declared
-  `parser` scores ~0.75) and is reported as undelivered — advisory noise today.
-- **Output of investigation:** run the detector across the repo's real plans
-  (no Claude), bucket the findings into true/false positives, and record the
-  rate. Apply `CLAUDE.md` § "Validating a semantic property you cannot observe"
-  rule 5 (a high false-positive rate means kill, not tune):
-  - **FP rate at or below about 1 in 5:** the detector stays advisory with the
-    measured rate recorded; promotion to a blocking bucket is a separate
-    follow-up (below), filed only on this result.
-  - **FP rate above about 1 in 5:** keep it advisory or remove it. Do **not**
-    tune `_NEAR_MISS_RATIO` or the token normalization to buy a lower rate.
-- **Follow-ups, filed only if the measurement supports promotion (not part of
-  this entry):** wiring the check into `create --iterate`'s own deterministic
-  loop and the completeness-audit smell layer (`create --iterate` does not run
-  it today, so a seam can surface rounds later in the audit), and the inverse
-  check (a step whose headline intent maps to no acceptance criterion), which
-  the current detector checks neither way. Each is its own entry.
-- **Risks / fallout:** the detector's advisory status is a **settled
-  decision, not an oversight** — `detect_claim_vs_delivery`'s docstring pins
-  "stays advisory" on fuzzy-matching false positives (this entry's own
-  `_NEAR_MISS_RATIO` data point above is exactly that risk). Any later
-  promotion must not adopt the raw fuzzy `SequenceMatcher` matcher wholesale —
-  measured precision or an exact-match-only subset first.
-- **Scope contract** (cut back to the measurement 2026-11-14; the
-  `create --iterate` wiring, the inverse check, and the severity/routing move
-  are follow-ups, do not re-widen without updating this fence):
-  - **Outcome:** a recorded true/false-positive count over the repo's real
-    plans and a stated decision: stay advisory with the rate, or keep advisory
-    or remove it because the rate is above about 1 in 5.
-  - **In scope:** a no-Claude run of `plan_tool/review.py`'s
-    `detect_claim_vs_delivery` over the repo's plans, the bucketed counts, and
-    the decision note.
-  - **Out of scope / Non-goals:** deliberately not tuning `_NEAR_MISS_RATIO`
-    or token normalization (rule 5: a high false-positive rate means kill, not
-    tune); deliberately not promoting the detector to `self_consistency_recs`
-    or changing `create`'s convergence severity mapping; deliberately not the
-    `create --iterate` wiring or the inverse (intent with no criterion) check
-    — each is a follow-up filed only if the result supports promotion; any
-    Claude-judged check on claim quality; the completeness-audit conceptual bar
-    (`is_blocking_finding`); step schema changes (#268's carrier decision);
-    exit-code conventions.
-  - **Allowed behavior changes:** none.
-  - **Allowed reorganization:** none.
-  - **Verification:** the measurement's bucketed true/false-positive counts and
-    the recorded decision.
-  - **Stop / defer:** newly noticed criterion patterns needing judgment (not
-    delivery tracing) go to the backlog, not into this check.
-- **Effort:** small — a no-Claude measurement and a decision note.
-  **Approach:** `direct`.
-- **Dependencies:** none — #100 shipped the detector. #268 waits on this
-  decision.
-- **Origin:** 2026-07-09 — #100's `## Deferred` ("Promoting `claim-vs-delivery`
-  to blocking … until its false-positive rate is measured") plus the high-effort
-  workflow review's fuzzy near-miss finding on `review.py:3788`
-  (`detect_claim_vs_delivery`); cut to the measurement 2026-11-14.
 
 **#87 — Hash test files before the call so the test-authoring gate does not depend on `--commit` discipline**
 
@@ -4359,50 +4306,6 @@ working straight down the tiers.
   Check that the advisory precedes authoring and that creation still proceeds.
 - **Stop / defer:** Drop any criterion whose replay mostly flags justified
   complexity. Leave that judgment with the existing manual checkpoint.
-
-**#569 — Nobody has checked which commands that call a backend still write no failure record, so the "remaining gaps" list may be incomplete**
-
-- **Labels:** Route `direct`
-  · Readiness `evidence-gated` (the list does not exist yet; building it is the work)
-  · Tier `experienced`
-  · Principle `none` — diagnostic coverage
-- **What:** `BUG_BACKLOG.md`'s "Model-backed commands do not ..." entry names the paths that still write no model-failure receipt. A 2026-12-21 audit reported that other paths which call a backend are missing from that list. The report was not checked against the code, so it is a lead, not a finding.
-- **Effort:** small to medium: one scan of every call site that invokes a backend, matched to the receipt calls beside it.
-- **Risks / fallout:** none to behavior; the output is a list. The risk is a scan that misses an indirect call, so each site is read, not only matched by name.
-- **Dependencies:** none.
-- **Outcome:** a checked list of every place a backend is invoked, each marked as writing a receipt, tracked as a gap by an existing entry, or an untracked gap; each untracked gap is filed as its own entry.
-- **In scope:** `plan_tool/` call sites that invoke a backend (`shell.py` invokers, `launcher.py`, `create.py`, `detail.py`, `review.py`, `annotate.py`, `roadmap*.py`); the `BUG_BACKLOG.md` uncovered-paths list.
-- **Out of scope / Non-goals:** adding any receipt; changing receipt reasons or sidecar rules; run-log append guards (shipped).
-- **Allowed behavior changes:** none.
-- **Allowed reorganization:** none.
-- **Verification:** the list names each call site with a file and line, and a reviewer can pick three at random and confirm them.
-- **Stop / defer:** file each gap separately instead of fixing it here.
-- **Approach:** `direct`.
-- **Quality:** `audit-coverage`.
-- **Origin:** 2026-12-21, receipt-logging documentation audit; one claim the audit reported and the session could not confirm.
-- **Status:** not started.
-
-**#570 — Unclear whether `reconcile-plan-walk` can apply a saved `reconcile-code` finding, although its help lists `reconcile-code` as a kind it walks**
-
-- **Labels:** Route `direct`
-  · Readiness `evidence-gated` (reproduce on a saved reconcile-code report first)
-  · Tier `experienced`
-  · Principle `none` — help text matching behavior
-- **What:** the walk's help says it applies the findings of "any kind: reconcile-plan / reconcile-code / detail --reconcile". The saved-reconcile reuse path replays only the `[REDIRECT]` blocks for a run-reconcile save, because its code edits already landed (`replay_redirects_only` in `cli/reconcile.py`). Whether the standalone walk does the same for a saved reconcile-code report was not checked, so the help may promise an apply that does not happen.
-- **Effort:** small: reproduce, then fix either the help or the behavior.
-- **Risks / fallout:** the help text is pinned by the golden snapshot and `docs/cli/`.
-- **Dependencies:** none.
-- **Outcome:** the walk's help and docs say exactly what happens to a saved reconcile-code finding on apply, and the behavior matches.
-- **In scope:** `cmd_review_walk` and the saved-reconcile reuse path in `plan_tool/cli/reconcile.py`; the help text; one test.
-- **Out of scope / Non-goals:** changing how reconcile-code applies edits.
-- **Allowed behavior changes:** help text; behavior only if the reproduction shows the help is right and the walk is wrong.
-- **Allowed reorganization:** none.
-- **Verification:** a test that walks a saved reconcile-code report and asserts what apply does.
-- **Stop / defer:** if the fix needs a new apply path, file it separately.
-- **Approach:** `direct`.
-- **Quality:** none — wording accuracy.
-- **Origin:** 2026-12-21, receipt-logging documentation audit.
-- **Status:** not started.
 
 ### D. Process / hygiene
 
@@ -6843,65 +6746,6 @@ working straight down the tiers.
   `roadmap-versioned-feedback-revision-chain`.
 - **Status:** not started.
 
-**#430 — Investigate whether the same-receipt re-entry return in the batch proposal path can ever fire**
-
-- **Labels:** Route `direct`
-  · Readiness `evidence-gated`
-  · Tier `experienced` — it needs a trace of the batch states, not a design decision
-  · Principle `untriaged`
-- **What:** `_run_batch_candidate_proposal` in
-  `plan_tool/roadmap_candidate_run.py` (line 1587) returns the stored active
-  candidate without a model call when
-  `active.evidence.batch_receipt == capsule.receipt`. While a candidate is
-  active, the new capsule is built with that candidate as its `source`
-  (`plan_tool/roadmap_candidate_context.py`, the batch receipt binds `source`),
-  and the stored candidate's receipt names that candidate's own source: the
-  accepted root for an initial candidate, the initial's source for an edit or
-  an answered replacement. The two receipts therefore appear never to compare
-  equal, so re-running `--propose-candidate` makes a fresh model call against a
-  different capsule instead of returning the stored candidate. Observed
-  2026-09-23: after a first batch was stored, re-running it made a second model
-  call (call count 1) and the reply was rejected because the admitted items had
-  changed. The only test of re-entry,
-  `test_reentry_returns_the_bound_candidate_without_another_backend_call` in
-  `tests/test_roadmap_candidate_run.py`, drives the selector-era path, not the
-  batch path. The branch has not changed since `30484873`. Found in code review
-  of `roadmap-structural-feedback-approval` and re-verified in a later pass.
-- **Why:** if the branch is dead, its line reads as a guarantee of idempotent
-  re-entry that the batch path does not give; if it can fire in a state nobody
-  has traced, deleting it would be wrong. The output may be "no action."
-- **Effort:** small — one investigation: build each batch state (no active
-  candidate, active initial, active edit-produced, active answered replacement,
-  after release, after promotion), compute both receipts in each, and record
-  whether they can be equal. Then one of: delete the branch and say so, keep it
-  and add the missing batch-path test, or leave it and record why.
-- **Risks / fallout:** none for the investigation. Deleting a branch that can
-  fire would change model-call counts.
-- **Dependencies:** none.
-- **Outcome:** a recorded verdict — "can fire in states X" or "cannot fire in
-  any batch state" — backed by an executed check over every state.
-- **In scope:** `plan_tool/roadmap_candidate_run.py`
-  (`_run_batch_candidate_proposal`), the receipt construction in
-  `plan_tool/roadmap_candidate_context.py`, a probe over the batch states, and
-  the single test or removal that follows from the verdict.
-- **Out of scope / Non-goals:** changing what a re-run does when the receipts
-  differ (it stays a fresh proposal), making `--propose-candidate` idempotent by
-  another mechanism, and the selector-era proposal path.
-- **Allowed behavior changes:** none, unless the verdict is "cannot fire": then
-  removing an unreachable branch changes no behavior.
-- **Allowed reorganization:** none.
-- **Verification:** a test or script that builds each state and asserts the
-  receipts differ (or names the state where they match); the full suite passes.
-- **Stop / defer:** if a state is found where the receipts match and the branch
-  fires, keep it, add the missing test, and stop; any wider question about
-  idempotent re-entry becomes its own entry.
-- **Approach:** `direct` — a bounded investigation that may end in "no action."
-- **Arc assignment:** `backlog-arc-roadmap`.
-- **Origin:** found 2026-09-23 in code review of
-  `roadmap-structural-feedback-approval`; filed 2026-09-24 at the owner's
-  direction. It sits outside that plan's range and breaks nothing.
-- **Status:** not started.
-
 **#433 — Print a periodic stderr heartbeat during ledger-batch candidate proposals**
 
 - **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `untriaged`
@@ -7012,7 +6856,7 @@ working straight down the tiers.
 **#438 — Widen the narrative check's removed-id source to a candidate's own `remove-row` operations**
 
 - **Labels:** Route `plan`
-  · Readiness `decision-needed` (own-removal case observed above; the false-positive measurement comes first)
+  · Readiness `ready`
   · Tier `architect` (widens a blocking policy source)
   · Principle `untriaged`
 - **What:** IPPT-19's narrative check finds live prose that names a removed row,
@@ -7042,6 +6886,14 @@ working straight down the tiers.
   `d063e01dd10e9336cc5d995640927e80babea2c4696b4cb09eb31b1494c625fa` returns
   no blocking findings and no evidence items (2026-10-05), so approval would
   pass both stale references unflagged.
+- **False-positive measurement, 2026-12-24 (accepted by the owner):** the
+  real narrative evidence, run over the 20 stored candidates of the Integration
+  MVP roadmap with and without each candidate's own `remove-row` ids, adds 13
+  blocking items on 8 candidates (5 distinct paragraphs, 3 removal requests),
+  all of them true positives by one reader. The sample is very small. Two of
+  the paragraphs are the removed rows' own descriptions, where `correct-prose`
+  may not be available; check that in the plan.
+  Evidence: `docs/evidence/gate-measurements-2026-12-24/README.md`.
 - **Effort:** small-to-medium. A second removed-id source (the candidate's own
   `remove-row` operations) in `check_removed_ids_in_live_prose` and
   `compute_candidate_narrative_evidence`, the contract section "Source of the
@@ -7137,58 +6989,6 @@ working straight down the tiers.
 - **Arc assignment:** `backlog-arc-roadmap`.
 - **Origin:** Integration Group 5 prose correction diagnosis, 2026-10-05; moved from
   `BUG_BACKLOG.md` after the stacked route was shown to work.
-
-**#440 — Measure whether listing uncorrected paragraphs that name changed rows would help a candidate reviewer**
-
-- **Labels:** Route `plan`
-  · Readiness `evidence-gated` (gate: the measured false-positive rate)
-  · Tier `experienced`
-  · Principle `untriaged`
-- **What:** after `plan-tool roadmap --propose-candidate`, show a non-blocking
-  list of the issued paragraphs that name a row the candidate added, replaced,
-  or removed but that the candidate did not correct. It is a fact about the
-  candidate (paragraph owners intersect changed rows, no `correct-prose` on
-  that paragraph), not a judgment that the paragraph is stale. Today the only
-  signal that a correction was dropped is free text in the model's response.
-- **Why:** on Integration Group 5 the first candidate dropped four corrections because
-  of `owning-set-interaction`. The model named each dropped span in its
-  responses, but the prompt does not ask it to, and a reviewer who misses those
-  sentences approves stale narrative. The stacked follow-up that fixes it
-  (`ROADMAP_FORMAT.md` § "Shared-narrative correction", Delivery route) depends
-  on the reviewer noticing.
-- **Evidence:** Integration candidate
-  `8a802c3cca9a73b7bf543e86b4abfa9173bc88f03b9ba65ff063ad1c800db95f`
-  (2026-10-05) changed eleven rows; its responses to
-  `fb-components-settled-prose`, `fb-plans-all-connectors`,
-  `fb-plans-three-step-workflow`, and `fb-plans-both-handoffs` each name an
-  omitted span. How many other issued paragraphs name a changed row and are
-  still accurate is not measured.
-- **Effort:** small to measure: one read-only script over the Integration candidate
-  stack. Medium to build: a display line in candidate disclosure and its tests.
-- **Risks / fallout:** a paragraph that names a changed row is often still
-  accurate, so the list can be mostly noise. At a high false-positive rate a
-  reviewer learns to skip it, which is the reason to measure first and kill
-  rather than tune (`CLAUDE.md` § "Validating a semantic property you cannot
-  observe").
-- **Dependencies:** none.
-- **Outcome:** a measured false-positive rate on real candidates, and a
-  build-or-drop decision recorded here.
-- **In scope:** the measurement on the Integration Group 5 candidates; if built, one
-  non-blocking disclosure line.
-- **Out of scope / Non-goals:** judging whether a paragraph is stale; any gate,
-  refusal, or exit-code change; validating feedback request text; the
-  response-basis field (#437) and model-judged narrative review (#435).
-- **Allowed behavior changes:** if built, one extra non-blocking line in
-  candidate disclosure. None from the measurement.
-- **Allowed reorganization:** none.
-- **Verification:** the measurement reports, for each Integration Group 5 candidate,
-  how many listed paragraphs were in fact stale; a built line lists the four
-  Group 5 spans on `8a802c3c…` and nothing on its stacked follow-up
-  `191f815687045215deeb2248f612a40ce20d14ca608481279602dc03d800f6e7`.
-- **Stop / defer:** if most listed paragraphs are accurate, record the rate and
-  drop the idea.
-- **Arc assignment:** `backlog-arc-roadmap`.
-- **Origin:** Integration Group 5 stacked-route trial, 2026-10-05.
 
 **#449 — Remove the code the retired escalation, impact-analysis, and structural-rewrite routes left callerless**
 

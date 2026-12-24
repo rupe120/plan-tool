@@ -1509,6 +1509,8 @@ calling it.
 
 ## The conceptual audit keeps three passes by default, 2026-12-24
 
+Evidence: [gate measurements](../evidence/gate-measurements-2026-12-24/README.md).
+
 Closes #495 with no change to `--audit-passes`. Run logs under `~/temp`,
 `~/bitbucket` and `~/github`, counting each log file name once so copied
 checkouts are not counted twice, held 334 audits run at cap 3. "Added" means the
@@ -1529,3 +1531,47 @@ backend or repository.
 **Re-open when** a split by backend or repository shows later passes adding
 little for a supported configuration, or the audit prompt or sampling changes
 enough to make these rates stale.
+
+## `claim-vs-delivery` measured: all judged findings false, 2026-12-24
+
+Evidence: [gate measurements](../evidence/gate-measurements-2026-12-24/README.md).
+
+Closes #110. `detect_claim_vs_delivery` produces 190 findings over the 32 of 37
+parseable plans that have any. A finding counted as true only when the
+acceptance criteria require the token as a deliverable and no step's declared
+files is where it would land; the definition was written before judging. One
+reader judged a fixed random sample of 60 of the 190 and 52 further findings
+from plans whose plan-time version is in history. All 112 were false: the token
+named existing code, a value or phase name, something inside a declared file, a
+file name the detector fails to match, a negation or a run-time output. Missed
+gaps, including the fuzzy near-miss direction, were not measured.
+
+The rate is above the entry's limit of about 1 in 5, so no promotion or tuning
+follow-up is filed. The owner chose removal over keeping it advisory (#573).
+
+**Re-open when** a finding from this check is shown to have caught a real gap.
+
+## Uncorrected-paragraph list dropped, 2026-12-24
+
+Evidence: [gate measurements](../evidence/gate-measurements-2026-12-24/README.md).
+
+Closes #440. On Integration candidate `8a802c3c…`, 5 of the 10 issued
+paragraphs that name a changed row and had no `correct-prose` were still
+accurate. One of the 5 stale ones was already wrong in the predecessor, so
+staleness caused by the candidate is 4 of 10, and most listed paragraphs are
+accurate. The owner dropped the list. One reader judged each paragraph.
+
+**Re-open when** a reviewer approves a stale paragraph that such a list would
+have shown.
+
+## Batch proposal re-entry return removed, 2026-12-24
+
+Evidence: [gate measurements](../evidence/gate-measurements-2026-12-24/README.md).
+
+Closes #430. No batch state gives equal receipts: the new capsule's source is
+the active candidate, while its stored receipt names an older version, and a
+version id hashes its predecessor. A probe built the batch states with a stub
+backend. States left by a crash during publication were not built.
+
+**Re-open when** a re-run of a batch proposal is meant to return the stored
+candidate. That is new behavior, not a restored branch.
