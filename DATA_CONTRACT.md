@@ -1398,7 +1398,7 @@ single-source command, or `annotate:<source-key>` for each batch row, where
 inside it, otherwise the resolved path; non-allowed characters replaced and
 trimmed to a `[A-Za-z0-9._-]` stem with an empty stem replaced by `source`,
 then `-` plus the first 12 hex characters of SHA-256 of the unsanitized path
-string — see `docs/implementation-plans/2-annotate-model-failure-receipts.md`
+string — see `docs/implementation-plans/archive/2-annotate-model-failure-receipts.md`
 Architecture for the full rule). Its `attempt` is always `1` (no retry loop).
 Its `reason` values are the closed set `invoke` (non-zero exit before a
 parseable reply), `parse` (exit 0 or stdout-only stub and
