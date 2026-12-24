@@ -1505,3 +1505,27 @@ known to reach the fallback, and step-scoped reconcile skips such a logger befor
 calling it.
 
 **Re-open when** a real caller passes a logger without them.
+
+
+## The conceptual audit keeps three passes by default, 2026-12-24
+
+Closes #495 with no change to `--audit-passes`. Run logs under `~/temp`,
+`~/bitbucket` and `~/github`, counting each log file name once so copied
+checkouts are not counted twice, held 334 audits run at cap 3. "Added" means the
+pass's `audit_pass_end` event reported `material_new_count` above zero. Tokens
+are non-cached input plus output of the `plan_audit` call with that attempt
+number; calls without both counts are left out.
+
+| Pass | Audits that ran it | Added a material finding | Median tokens | Mean tokens |
+|---|---|---|---|---|
+| 1 | 334 | 225 (67%) | 79,512 | 105,735 |
+| 2 | 249 | 104 (42%) | 76,604 | 109,655 |
+| 3 | 122 | 69 (57%) | 74,390 | 139,609 |
+
+Later passes add material findings often enough that lowering the cap would lose
+them. The logs include benchmark and throwaway repositories and are not split by
+backend or repository.
+
+**Re-open when** a split by backend or repository shows later passes adding
+little for a supported configuration, or the audit prompt or sampling changes
+enough to make these rates stale.

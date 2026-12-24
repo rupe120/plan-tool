@@ -189,5 +189,5 @@ calls). It changes three statements above:
   rescoped to the lessons block in `detail` and `create`.
 
 Experiments 2 and 3 were blocked on logging; that shipped in pull requests 101
-and 102. Current status: `BACKLOG.md` #495 (the `--audit-samples` decision and its resume trigger).
+and 102. The default pass count was decided on 2026-12-24: `docs/history/backlog-decisions.md`.
 Experiment 9 has no support in this data.
