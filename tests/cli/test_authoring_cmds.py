@@ -2693,6 +2693,33 @@ class TestMergeCmd:
         assert "aborted" in capsys.readouterr().err
         assert called["merge"] is False
 
+    def test_an_unsupported_member_body_refuses_before_the_confirmation(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        import plan_tool.cli.authoring as authoring
+        from plan_tool.parser import parse_plan, write_plan
+
+        _write_multi_step_plan(tmp_repo)
+        plan_path = tmp_repo.plans[-1]
+        member = tmp_repo.root / "member.md"
+        member.write_text(
+            "# Step 3\n<!-- plan-tool:detail-format-version: 99 -->\n", encoding="utf-8"
+        )
+        plan = parse_plan(plan_path)
+        plan.step_by_id(3).detail = "member.md"
+        write_plan(plan_path, plan)
+        monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+        monkeypatch.setattr(
+            authoring, "_confirm_merge",
+            lambda *a, **k: pytest.fail("confirmed a merge that is refused"),
+        )
+
+        rc = main(tmp_repo.argv("merge", "demo", "--steps", "3", "--steps", "4"))
+
+        assert rc != 0
+        assert "member.md" in capsys.readouterr().err
+
     def test_yes_bypasses_gate_and_proceeds(
         self, registered_plan, monkeypatch: pytest.MonkeyPatch
     ) -> None:
