@@ -3685,8 +3685,8 @@ working straight down the tiers.
 - **Scope note:** the detector is deliberately conservative ("when in doubt,
   don't flag"), so this is a **precision-hardening** decision, not a hair-on-fire
   bug — the shipped equilibrium is defensible. Distinct from the footprint
-  over-work reduction (shipped) and the retired `claim-vs-delivery` check, though all
-  three touch the same self-consistency detectors.
+  over-work reduction (shipped), though both touch the same self-consistency
+  detectors.
 - **Effort:** small (the decision); the model that follows is a separate
   `plan-tool` item. **Approach (when unparked):** decision first (`direct` write-up), then
   `plan-tool` if a model change is chosen.

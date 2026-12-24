@@ -1536,7 +1536,7 @@ enough to make these rates stale.
 
 Evidence: [gate measurements](../evidence/gate-measurements-2026-12-24/README.md).
 
-Closes #110. `detect_claim_vs_delivery` produces 190 findings over the 32 of 37
+Closes #110. `detect_claim_vs_delivery` produced 190 findings over the 32 of 37
 parseable plans that have any. A finding counted as true only when the
 acceptance criteria require the token as a deliverable and no step's declared
 files is where it would land; the definition was written before judging. One

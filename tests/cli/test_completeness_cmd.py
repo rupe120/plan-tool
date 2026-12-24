@@ -2119,8 +2119,8 @@ def _write_canonical_only_detail_plan(tmp_repo):
 
 def _write_footprint_plan(tmp_repo):
     """One step creating a deliverable nothing consumes (its detail defers the
-    wiring) under an acceptance criterion naming a path no step delivers —
-    exercises the plan-footprint detectors in both fan-outs at once."""
+    wiring) under an acceptance criterion that does not name it — exercises the
+    plan-footprint detector."""
     detail_rel = "details/01.md"
     detail_path = tmp_repo.root / detail_rel
     detail_path.parent.mkdir(parents=True, exist_ok=True)
