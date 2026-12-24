@@ -56,6 +56,7 @@ from plan_tool.locator import (
 from plan_tool.fingerprint import compute_code_fingerprint
 from plan_tool.parser import PlanNotUtf8Error, ParseError, ValidationError, parse_plan
 from plan_tool.refresh import refresh_plan
+from plan_tool.schema import StepStatus
 from plan_tool.review import (
     RESTATED_PROPERTY_LABEL,
     ReviewError,
@@ -694,6 +695,34 @@ def _run_logged_audit(
             )
 
 
+def _refuse_implemented_scope(args: argparse.Namespace, path: Path) -> Optional[str]:
+    """Why nothing in the requested scope may be reconciled, or ``None``.
+
+    Only a scope that is entirely ``done`` is refused: ``reconcile-plan``
+    treats code as truth, and that code exists because of the plan.
+    """
+    if getattr(args, "allow_implemented", False):
+        return None
+    try:
+        steps = parse_plan(path).steps
+    except (OSError, UnicodeDecodeError, ParseError, ValidationError):
+        return None  # the command fails on its own read
+    done = {s.id for s in steps if s.status is StepStatus.DONE}
+    if args.step is not None and args.step in done:
+        what, scope = f"step {args.step} is", f"--step {args.step}"
+    elif args.step is None and steps and len(done) == len(steps):
+        what, scope = "every step is", "--all"
+    else:
+        return None
+    return (
+        f"{what} already implemented (status: done); reconcile-plan would rewrite "
+        "the plan to match the code it produced. Use `plan-tool reconcile-code "
+        f"{args.name} {scope}` for drift from the plan, or `plan-tool annotate "
+        f"{path}` to judge it and seed the next iteration. --allow-implemented "
+        "overrides."
+    )
+
+
 def cmd_review(args: argparse.Namespace) -> int:
     """Plan-vs-codebase audit, claude + deterministic primitives (audit).
 
@@ -724,6 +753,11 @@ def cmd_review(args: argparse.Namespace) -> int:
     """
     ctx = _load_context(args)
     path = resolve_plan_for_context(ctx, args.name)
+
+    refusal = _refuse_implemented_scope(args, path)
+    if refusal is not None:
+        error(refusal)
+        return 2
 
     # ``--commit`` requires a clean tree up front: the commit stages the
     # plan's reconcile footprint, so a pre-existing edit inside it would fold
@@ -1721,6 +1755,17 @@ def register(subparsers) -> dict[str, Handler]:
             "so a re-run never masks the staleness). Contrast a plain audit (always "
             "spends a backend call) and 'create --reprocess' (fills placeholder text, "
             "no code involvement)."
+        ),
+    )
+    p_review.add_argument(
+        "--allow-implemented",
+        action="store_true",
+        dest="allow_implemented",
+        help=(
+            "run even when the requested scope is entirely steps marked done "
+            "(--step on a done step, or a plan whose steps are all done). Refused "
+            "by default, since this command rewrites the plan to match the code. "
+            "A partly done plan is audited whole either way."
         ),
     )
     p_review.add_argument(

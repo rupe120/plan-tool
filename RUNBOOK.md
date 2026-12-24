@@ -268,7 +268,7 @@ land on the plan / detail files; the codebase is read-only here.
 | --- | --- | --- |
 | `completeness-audit` | Read-only | **The primary authoring audit** — are the plan's concepts correct + complete? Sampled audit grounded in the detail bundle. Bare vs detail gates use different conceptual bars (correctness-focused at Gate 1). |
 | `data-contract-apply` | Mutating | Apply saved `DATA_CONTRACT.md` documentation drift payloads from the last completeness audit. |
-| `reconcile-plan` | Mutating | Plan-wide drift: edit the PLAN to match the code (aliases `reconcile`, `review`). Reach for it mainly on **older plans the code has drifted under**, or as a code-fit supplement to `completeness-audit`. |
+| `reconcile-plan` | Mutating | Plan-wide drift: edit the PLAN to match the code (aliases `reconcile`, `review`). `--step` on a `done` step, and a plan whose steps are all `done`, are refused unless `--allow-implemented`. Reach for it mainly on **older plans the code has drifted under**, or as a code-fit supplement to `completeness-audit`. |
 | `detail --reconcile` | Mutating | Per-step: edit a step's detail to match the code (`--all` sweeps not-yet-done steps). |
 | `reconcile-plan-walk` | Mutating | Replay a saved reconcile's findings interactively — no fresh audit; applying a finding spends Claude (`apply-finding`, or follow-on `detail-reconcile`/`detail` for those action shapes). A TTY walk also writes a run log on its first apply. |
 

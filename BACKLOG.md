@@ -409,7 +409,7 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
   **#540** (`decision-needed` — the completeness audit honoring the plan's
   `risk_profile`; resolve its conflict with the `risk-profile-3` seed's
   audit fence first). **#488** is P1 and `ready` but routed by
-  `backlog-arc-roadmap.md`. **#71** is parked. **#190** is `direct`, `ready` (P3: `reconcile-plan` refuses
+  `backlog-arc-roadmap.md`. **#71** is parked. **#190** is `direct`, `decision-needed` (its refusal is shipped; P3: `reconcile-plan` refuses
   steps an execution already implemented, so the pre-execution direction is
   mechanical rather than prose).
 - **T3 — deterministic verifiability & grounding (P2), larger:** **#66**
@@ -1986,7 +1986,7 @@ working straight down the tiers.
 
 **#190 — Refuse `reconcile-plan` on steps an execution already implemented**
 
-- **Labels:** Route `direct` · Readiness `ready` · Tier `experienced` · Principle `keep-the-plan-true-to-code` — makes the pre-execution direction of the code-canonical verb mechanical
+- **Labels:** Route `direct` · Readiness `decision-needed` (how far to protect `done` steps inside a partly done plan) · Tier `experienced` · Principle `keep-the-plan-true-to-code` — makes the pre-execution direction of the code-canonical verb mechanical
 - **What:** `reconcile-plan` is code-canonical — it treats the code on disk as
   truth and mutates the plan/detail to match. That is correct **before**
   execution (re-grounding a plan whose codebase moved on since authoring) and a
@@ -2070,7 +2070,15 @@ working straight down the tiers.
   `jira-grade-01-detail-instrument`; the user caught the direction error. The
   call was killed mid-flight, so nothing was saved or applied — but only
   because someone was watching.
-- **Status:** not started.
+- **Status:** the refusal of an entirely-`done` scope (`--step`, or every step
+  done) and `--allow-implemented` are shipped. **Remaining:** a partly done
+  plan is still audited and applied whole. A full guard was built and cut on
+  2026-12-24 (owner decision) after two review rounds. Any redesign must cover:
+  a step that turns `done` mid-walk; an apply prompt that does not name the
+  protected steps, so a whole edit is rejected; a detail file an apply creates
+  for a `done` step; `--refresh` absorbing drift in files only `done` steps
+  declare; a saved review reused across `--allow-implemented`; and
+  `reconcile-plan-walk`.
 
 **#192 — Conceptual findings carry a machine-readable step id**
 

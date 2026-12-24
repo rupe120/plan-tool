@@ -5,7 +5,7 @@
 ## Usage
 
 ```
-plan-tool reconcile-plan [-h] [-y] [--step STEP | --all] [--dry-run] [--refresh] [--no-heuristic] [--allow-missing-parent | --no-allow-missing-parent] [--no-save] [--no-walk] [--include-info] [--apply-structural] [--merge] [--reground] [--reground-rebaseline] [--lessons | --no-lessons] [--reuse | --no-reuse] [--reuse-id STEM] [--commit] name
+plan-tool reconcile-plan [-h] [-y] [--step STEP | --all] [--dry-run] [--refresh] [--allow-implemented] [--no-heuristic] [--allow-missing-parent | --no-allow-missing-parent] [--no-save] [--no-walk] [--include-info] [--apply-structural] [--merge] [--reground] [--reground-rebaseline] [--lessons | --no-lessons] [--reuse | --no-reuse] [--reuse-id STEM] [--commit] name
 ```
 
 ## Arguments
@@ -23,6 +23,7 @@ plan-tool reconcile-plan [-h] [-y] [--step STEP | --all] [--dry-run] [--refresh]
 | `--all` | off | reconcile every step in the plan (the explicit default scope) |
 | `--dry-run` | off | render the backend prompt and print it; do not invoke. With --refresh, report the drifted files and the steps a refresh would reconcile, and write nothing |
 | `--refresh` | off | re-ground the plan against the current code instead of running a full audit. Gates the plan's grounding fingerprint against the code with NO backend call; on no drift exits fast (nothing to do). On drift, runs a reconcile scoped to exactly the changed files and saves the findings for 'reconcile-plan-walk'; it re-stamps the grounding sidecar ONLY when that reconcile is clean (pending findings leave the drift gate open until you apply them, so a re-run never masks the staleness). Contrast a plain audit (always spends a backend call) and 'create --reprocess' (fills placeholder text, no code involvement). |
+| `--allow-implemented` | off | run even when the requested scope is entirely steps marked done (--step on a done step, or a plan whose steps are all done). Refused by default, since this command rewrites the plan to match the code. A partly done plan is audited whole either way. |
 | `--no-heuristic` | off | skip the symbol-token 'looks already done' heuristic. File-existence, dep, and path-style checks still run; Claude's semantic review still fires. Use for plans whose step titles share tokens with existing code structurally (e.g., refactor plans). |
 | `--allow-missing-parent`, `--no-allow-missing-parent` | on | treat declared files whose parent directory is missing under the repo root as expected creators (NEW) instead of MISSING_PARENT. Silences the per-step warning and the plan-wide path-style hint; NEW-on-DONE, deps, heuristic, and the Claude review still fire. Default ON for review -- pass --no-allow-missing-parent to flag steps whose parent directories don't exist yet. |
 | `--no-save` | off | skip persisting the reconcile under <plan-dir>/plan-details/<slug>/reports/. By default each run is saved so 'plan-tool reconcile-plan-walk' can step through recommendations later. Pass this for one-off runs that shouldn't clutter the history. |
