@@ -2790,6 +2790,8 @@ def cmd_split(args: argparse.Namespace) -> int:
                 path,
                 target_id=args.step,
                 new_titles=titles,
+                intent_invoker=shell_claude_invoker,
+                yes=args.yes,
                 repo_root=ctx.repo_root,
                 author_details=author_details,
                 dry_run=dry_run,
@@ -2986,7 +2988,8 @@ def cmd_merge(args: argparse.Namespace) -> int:
         # over the members' existing bodies, so the CLI owns the gate.
         # ``--yes`` / non-TTY bypass it (an assented merge runs headlessly,
         # mirroring split's no-gate posture); ``--dry-run`` mutates nothing so
-        # there is nothing to confirm. ``merge_steps`` itself never prompts.
+        # there is nothing to confirm. ``merge_steps`` itself prompts only to review
+        # drafted intents.
         if not dry_run and not (
             getattr(args, "yes", False) or not sys.stdin.isatty()
         ):
@@ -3009,6 +3012,8 @@ def cmd_merge(args: argparse.Namespace) -> int:
             result = merge_steps(
                 path,
                 merge_ids=ids,
+                intent_invoker=shell_claude_invoker,
+                yes=args.yes,
                 title=title,
                 repo_root=ctx.repo_root,
                 author_details=author_details,
@@ -3802,7 +3807,8 @@ def register(subparsers) -> dict[str, Handler]:
         dest="author_details",
         default=True,
         help=(
-            "split only: renumber the plan and rename downstream detail "
+            "split only: offer the new steps an intent (one backend call), "
+            "renumber the plan and rename downstream detail "
             "files, but don't author the new halves' detail bodies or run "
             "the completeness tail (author them later with "
             "`plan-tool detail <name>`)."
@@ -3889,7 +3895,8 @@ def register(subparsers) -> dict[str, Handler]:
         dest="author_details",
         default=True,
         help=(
-            "merge only: renumber + combine-and-archive detail files, but "
+            "merge only: offer an intent unless the members share one (one "
+            "backend call), renumber + combine-and-archive detail files, but "
             "don't re-author the merged step's body or run the completeness "
             "tail (author it later with `plan-tool detail <name>`)."
         ),

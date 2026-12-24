@@ -36,6 +36,13 @@ from pathlib import Path
 from string import Template
 from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, Optional, Sequence, TextIO
 
+from plan_tool.intent_proposal import (
+    IntentInvoker,
+    apply_intent_drafts,
+    propose_intents,
+    review_intent_drafts,
+)
+
 if TYPE_CHECKING:
     from plan_tool.review import Recommendation
 
@@ -209,6 +216,7 @@ from plan_tool.review import (
     heuristic_already_done,
     confidence_label,
     format_recommendation_for_apply,
+    is_usable_intent,
 )
 from plan_tool.run_log import RunLogWriter, hash_prompt
 from plan_tool.schema import (
@@ -6286,6 +6294,78 @@ class SplitResult:
     ref_scan_hits: list[RefSweepHit] = field(default_factory=list)
 
 
+@spawn_cwd_from_repo_root
+def _offer_new_step_intents(
+    plan: Plan,
+    new_steps: list[Step],
+    new_ids: list[int],
+    replaced: list[Step],
+    *,
+    repo_root: Path,
+    invoker: IntentInvoker,
+    yes: bool,
+    run_logger: Optional[RunLogWriter],
+    prompt_fn: Optional[Callable[[str], str]],
+) -> list[Step]:
+    """``new_steps`` with a drafted ``intent`` on each new step that lacks one.
+
+    Runs before anything is written. On a terminal the operator takes accept /
+    edit / decline, and ``yes`` accepts the drafts. A non-terminal without
+    ``yes`` drafts nothing, as ``create`` does, so no intent is written
+    unattended. No draft is never a failure: the step keeps no intent and
+    ``validate`` reports it.
+    """
+    wanted = [
+        s.id for s in new_steps if s.id in new_ids and not is_usable_intent(s.intent)
+    ]
+    if not wanted:
+        return new_steps
+    named = ", ".join(str(i) for i in wanted)
+    if not yes and not sys.stdin.isatty():
+        # The command carries on, so never suggest re-running it.
+        warn(f"no intent drafted for step(s) {named} without a terminal; add `intent:` to the plan by hand")
+        return new_steps
+    source = [f"Plan intent: {plan.intent}"] if is_usable_intent(plan.intent) else []
+    for step in replaced:
+        source.append(f"Replaced step: {step.title}")
+        if is_usable_intent(step.intent):
+            source.append(f"Its intent: {step.intent}")
+        body = repo_root / step.detail if step.detail else None
+        if body is not None and body.is_file():
+            # Grounding only; an unreadable body must not stop the split.
+            try:
+                source.append(body.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                pass
+    candidate = plan.model_copy(update={"steps": new_steps})
+    drafts = propose_intents(
+        candidate,
+        invoker=invoker,
+        plan_needs_intent=False,
+        step_ids=wanted,
+        source_text="\n".join(source),
+        project_context=project_profile_context(repo_root),
+        run_logger=run_logger,
+    ) or []
+    if drafts and not yes:
+        # The new plan is not on disk yet, so name what each id refers to.
+        for step in new_steps:
+            if step.id in wanted:
+                print(f"  new step {step.id}: {step.title}")
+        drafts = review_intent_drafts(drafts, input_fn=prompt_fn or input)
+    elif drafts:
+        for draft in drafts:
+            tool(f"accepted the proposed intent for step {draft.step_id}: {draft.text}", level="note")
+    missing = sorted(set(wanted) - {d.step_id for d in drafts})
+    if missing:
+        warn(
+            "no intent for step(s) "
+            + ", ".join(str(i) for i in missing)
+            + "; add `intent:` to the plan by hand"
+        )
+    return apply_intent_drafts(candidate, drafts).steps
+
+
 def split_step(
     plan_path: Path,
     *,
@@ -6300,6 +6380,8 @@ def split_step(
     prompt_fn: Optional[Callable[[str], str]] = None,
     budget: IterativeBudget = IterativeBudget(enabled=False),
     batch_stop: DetailBatchStop | None = None,
+    intent_invoker: Optional[IntentInvoker] = None,
+    yes: bool = False,
 ) -> SplitResult:
     """Split step ``target_id`` into ``new_titles`` sub-steps on demand.
 
@@ -6322,6 +6404,7 @@ def split_step(
     Halves inherit the target's ``change_type`` / ``complexity`` / ``concept_ids``
     but never its ``intent`` — the target's why described the whole step, and
     copying it onto both halves would make it authoritative and wrong on both.
+    With ``intent_invoker`` each half is offered its own drafted intent.
 
     Raises :class:`DetailError` when the step is missing, fewer than two
     distinct non-empty titles are given, the plan isn't canonically numbered
@@ -6440,6 +6523,12 @@ def split_step(
                 downstream_above=target_id + shift,
             ),
             ref_scan_hits=ref_scan_hits,
+        )
+
+    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
+        new_steps = _offer_new_step_intents(
+            plan, new_steps, new_ids, [target], repo_root=repo_root,
+            invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
         )
 
     if author_details and batch_stop is not None and batch_stop.observe():
@@ -6714,7 +6803,7 @@ def _confirm_merge(
     shouldn't happen without explicit assent; non-TTY callers auto-decline
     (the merge never runs unattended). Defined here beside ``_confirm_split``
     but invoked by step 3's ``cmd_merge`` (the CLI owns the TTY gate);
-    ``merge_steps`` itself never prompts.
+    ``merge_steps`` itself prompts only to review drafted intents.
     """
     if not sys.stdin.isatty():
         return False
@@ -6811,6 +6900,8 @@ def merge_steps(
     prompt_fn: Optional[Callable[[str], str]] = None,
     budget: IterativeBudget = IterativeBudget(enabled=False),
     batch_stop: DetailBatchStop | None = None,
+    intent_invoker: Optional[IntentInvoker] = None,
+    yes: bool = False,
 ) -> MergeResult:
     """Fold a contiguous not-yet-done run of steps into one re-authored step.
 
@@ -6828,12 +6919,12 @@ def merge_steps(
 
     The survivor keeps an ``intent`` only when every folded member states the
     same usable value (fence presence set; compare after whitespace collapse);
-    otherwise the field clears. Prefer absent over a half-true why. Does not
-    touch ``Plan.intent``.
+    otherwise the field clears, and with ``intent_invoker`` a new one is offered.
+    Prefer absent over a half-true why. Does not touch ``Plan.intent``.
 
     ``dry_run=True`` validates and computes the renumber / new-plan preview on
     the :class:`MergeResult` but performs no disk mutation. ``merge_steps``
-    never prompts — step 3's ``cmd_merge`` owns the TTY confirmation gate via
+    prompts only to review drafted intents — step 3's ``cmd_merge`` owns the TTY confirmation gate via
     :func:`_confirm_merge` before it calls here.
 
     Raises :class:`DetailError` (before any disk mutation) for fewer than two
@@ -7027,6 +7118,13 @@ def merge_steps(
     # gate before calling. Order: snapshot+read folded bodies → migrate
     # downstream → write plan, with the adoptable body retired first →
     # re-author merged → archive the remaining folded files.
+
+    # Offered first: it can wait on the operator, and the bodies are read after.
+    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
+        new_steps = _offer_new_step_intents(
+            plan, new_steps, [merged_new_id], member_steps, repo_root=repo_root,
+            invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
+        )
 
     # 1. Snapshot the folded members' detail paths and read their FULL bodies
     #    (the combine input). Tolerates undetailed members — a merge needs only
@@ -7232,6 +7330,7 @@ def merge_bridge(
     run_logger: Optional[RunLogWriter] = None,
     prompt_fn: Optional[Callable[[str], str]] = None,
     budget: IterativeBudget = IterativeBudget(enabled=False),
+    intent_invoker: Optional[IntentInvoker] = None,
 ) -> MergeBridgeResult:
     """Apply-or-recommend a merge remedy around :func:`merge_steps`.
 
@@ -7338,6 +7437,8 @@ def merge_bridge(
             merge_ids=merge_ids,
             title=title,
             repo_root=repo_root,
+            intent_invoker=intent_invoker,
+            yes=yes,
             invoker=invoker,
             reporter=reporter,
             run_logger=run_logger,

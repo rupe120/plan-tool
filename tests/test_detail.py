@@ -15727,6 +15727,230 @@ class TestConfirmMerge:
         )
 
 
+@pytest.mark.integration
+class TestSplitAndMergeOfferIntents:
+    """A step ``split`` or ``merge`` creates gets its own drafted ``intent``."""
+
+    @staticmethod
+    def _split_plan(tmp_path: Path) -> Path:
+        plan_path = tmp_path / "3-split.md"
+        plan_path.write_text(_SPLIT_PLAN_PENDING, encoding="utf-8")
+        (tmp_path / "renderer.py").write_text("X = 1\n", encoding="utf-8")
+        (tmp_path / "foo.py").write_text("Y = 1\n", encoding="utf-8")
+        return plan_path
+
+    @staticmethod
+    def _drafts(*ids: int) -> str:
+        return json.dumps([{"target": i, "intent": f"why {i}"} for i in ids])
+
+    def _split(self, plan_path: Path, **kwargs):
+        from plan_tool.detail import split_step
+
+        kwargs.setdefault("author_details", False)
+        kwargs.setdefault("yes", True)
+        return split_step(
+            plan_path, target_id=1, new_titles=["First half", "Second half"],
+            repo_root=plan_path.parent, **kwargs,
+        )
+
+    def test_each_half_gets_its_draft_in_the_one_plan_write(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = self._split_plan(tmp_path)
+        prompts: list[str] = []
+        on_disk_at_call: list[int] = []
+
+        def invoker(prompt: str) -> str:
+            prompts.append(prompt)
+            on_disk_at_call.append(len(parse_plan(plan_path).steps))
+            return self._drafts(1, 2)
+
+        before = len(parse_plan(plan_path).steps)
+        self._split(plan_path, intent_invoker=invoker)
+
+        plan = parse_plan(plan_path)
+        assert [plan.step_by_id(i).intent for i in (1, 2)] == ["why 1", "why 2"]
+        # Drafted before publication, so a slow or failed call changes nothing.
+        assert on_disk_at_call == [before]
+        assert "Replaced step: " in prompts[0]
+
+    def test_an_unusable_reply_still_splits_and_says_which_steps_lack_one(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        plan_path = self._split_plan(tmp_path)
+
+        self._split(plan_path, intent_invoker=lambda _p: "")
+
+        plan = parse_plan(plan_path)
+        assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
+        assert "no intent for step(s) 1, 2" in capsys.readouterr().err
+
+    def test_a_stop_requested_while_drafting_leaves_the_plan_unchanged(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = self._split_plan(tmp_path)
+        before = plan_path.read_bytes()
+        asked: list[str] = []
+
+        class Stop:
+            def observe(self) -> bool:
+                return bool(asked)
+
+        def invoker(prompt: str) -> str:
+            asked.append(prompt)
+            return self._drafts(1, 2)
+
+        result = self._split(
+            plan_path, intent_invoker=invoker, author_details=True, batch_stop=Stop(),
+        )
+
+        assert result.stopped_before_publication
+        assert plan_path.read_bytes() == before
+
+    def test_a_stop_already_requested_asks_for_nothing(self, tmp_path: Path) -> None:
+        class Stop:
+            def observe(self) -> bool:
+                return True
+
+        def refuse(_prompt: str) -> str:
+            raise AssertionError("a requested stop must not spend a call")
+
+        plan_path = self._split_plan(tmp_path)
+        result = self._split(
+            plan_path, intent_invoker=refuse, author_details=True, batch_stop=Stop(),
+        )
+
+        assert result.stopped_before_publication
+
+    def test_the_draft_prompt_carries_the_project_profile(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool import detail
+
+        monkeypatch.setattr(
+            detail, "project_profile_context", lambda _root: "Non-goal: no sync."
+        )
+        prompts: list[str] = []
+        self._split(
+            self._split_plan(tmp_path),
+            intent_invoker=lambda p: prompts.append(p) or "",
+        )
+
+        assert "Non-goal: no sync." in prompts[0]
+
+    def test_the_draft_call_runs_in_the_plans_repository(self, tmp_path: Path) -> None:
+        from plan_tool.backend import get_active_spawn_cwd
+
+        seen: list[Optional[Path]] = []
+        self._split(
+            self._split_plan(tmp_path),
+            intent_invoker=lambda _p: seen.append(get_active_spawn_cwd()) or "",
+        )
+
+        assert seen == [tmp_path]
+
+    def test_without_a_terminal_or_yes_no_intent_is_written_unattended(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        def refuse(_prompt: str) -> str:
+            raise AssertionError("nothing to draft for")
+
+        monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+        plan_path = self._split_plan(tmp_path)
+
+        self._split(plan_path, intent_invoker=refuse, yes=False)
+
+        plan = parse_plan(plan_path)
+        assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
+        warned = capsys.readouterr().err
+        assert "no intent drafted for step(s) 1, 2" in warned
+        # The split already happened; re-running it would split again.
+        assert "-y" not in warned
+
+    def test_a_dry_run_asks_for_nothing(self, tmp_path: Path) -> None:
+        def refuse(_prompt: str) -> str:
+            raise AssertionError("dry-run must not call the backend")
+
+        self._split(self._split_plan(tmp_path), intent_invoker=refuse, dry_run=True)
+
+    @pytest.mark.parametrize("yes", [False, True])
+    def test_a_terminal_operator_reviews_drafts_unless_yes(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, yes: bool
+    ) -> None:
+        plan_path = self._split_plan(tmp_path)
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        answers = iter(["d", "e", "my own why"])
+
+        self._split(
+            plan_path, intent_invoker=lambda _p: self._drafts(1, 2), yes=yes,
+            prompt_fn=lambda _q: next(answers),
+        )
+
+        plan = parse_plan(plan_path)
+        expected = ["why 1", "why 2"] if yes else [None, "my own why"]
+        assert [plan.step_by_id(i).intent for i in (1, 2)] == expected
+
+    def test_merge_reads_the_detail_bodies_after_the_intent_offer(
+        self, tmp_path: Path
+    ) -> None:
+        plan_path = _build_merge_plan(tmp_path)
+        member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
+        member.parent.mkdir(parents=True)
+        member.write_text(_GOOD_BODY, encoding="utf-8")
+        plan = parse_plan(plan_path)
+        plan.steps[1].detail = "plan-details/merge/02-build-core.md"
+        write_plan(plan_path, plan)
+        prompts: list[str] = []
+
+        def edit_while_drafting(_prompt: str) -> str:
+            member.write_text(
+                member.read_text(encoding="utf-8") + "EDITED WHILE WAITING\n",
+                encoding="utf-8",
+            )
+            return ""
+
+        merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path, yes=True,
+            intent_invoker=edit_while_drafting,
+            invoker=lambda p: prompts.append(p) or _GOOD_BODY,
+        )
+
+        assert "EDITED WHILE WAITING" in prompts[0]
+
+    def test_the_review_walks_merge_bridge_passes_the_drafting_through(
+        self, tmp_path: Path
+    ) -> None:
+        from plan_tool.detail import merge_bridge
+
+        plan_path = _build_merge_plan(tmp_path)
+
+        outcome = merge_bridge(
+            plan_path, merge_ids=[2, 3], allow_merge=True, yes=True,
+            repo_root=tmp_path, invoker=lambda _p: _GOOD_BODY,
+            intent_invoker=lambda _p: self._drafts(2),
+        )
+
+        assert outcome.outcome == "applied"
+        assert parse_plan(plan_path).step_by_id(2).intent == "why 2"
+
+    def test_merge_offers_one_when_the_members_disagree(self, tmp_path: Path) -> None:
+        plan_path = _build_merge_plan(tmp_path)
+        prompts: list[str] = []
+
+        def invoker(prompt: str) -> str:
+            prompts.append(prompt)
+            return self._drafts(2)
+
+        merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path,
+            author_details=False, intent_invoker=invoker, yes=True,
+        )
+
+        assert parse_plan(plan_path).step_by_id(2).intent == "why 2"
+        assert prompts[0].count("Replaced step: ") == 2
+
+
 class TestMergeSteps:
     """``merge_steps``: deterministic fold of a contiguous all-PENDING set."""
 

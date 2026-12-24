@@ -1378,6 +1378,8 @@ def _build_review_action_fn(
                 "completeness-audit) to regenerate it, then re-walk."
             )
 
+        from plan_tool.create import shell_claude_invoker
+
         result = merge_bridge(
             plan_path,
             merge_ids=merge_ids,
@@ -1385,6 +1387,7 @@ def _build_review_action_fn(
             yes=False,
             repo_root=ctx.repo_root,
             run_logger=run_logger,
+            intent_invoker=shell_claude_invoker,
         )
 
         if result.outcome == "applied":

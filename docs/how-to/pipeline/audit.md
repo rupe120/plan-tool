@@ -175,7 +175,8 @@ structural blockers surface ahead of coverage gaps.
   report's next-steps block names no apply verb for them — `apply_finding` is a
   prose editor and cannot write a frontmatter field. A missing intent's remedy
   is the one-line frontmatter edit `triage_reason` prints; the *drafting* help
-  lives at authoring time, in `plan-tool create`'s wizard (see
+  lives at authoring time, in `plan-tool create`'s wizard and, for the steps
+  they make, in `plan-tool split` and `merge` (see
   [`CREATE_FROM_EXISTING_FLOW.md`](create-from-existing.md#intent-risk-and-ordinary-authoring)).
 
 **Optional purity battery:** `--purity` adds a Claude-backed MIXED-STEP check
