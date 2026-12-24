@@ -4143,6 +4143,11 @@ class TestReconcilePlanRefusesImplementedScope:
             ("pending", ["--step", "1"], "step 1 is already implemented"),
             ("done", [], "every committed step is already implemented"),
             ("pending", ["--step", "1", "--refresh"], "step 1 is already implemented"),
+            # Naming the parked step does not open a finished plan.
+            (
+                "pending\n    scope: deferred", ["--step", "2"],
+                "every committed step is already implemented",
+            ),
             # --refresh ignores --step, so naming another step changes nothing.
             (
                 "pending\n    scope: deferred", ["--refresh", "--step", "2"],

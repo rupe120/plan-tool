@@ -50,7 +50,7 @@ plan-tool annotate <path-or-glob>... [--output-dir <dir>] [--report-dir <dir>] [
 # Audit — judge the plan's design/coverage, then reconcile drift (reconcile-plan is mainly for older/stale plans, or a supplement).
 plan-tool completeness-audit <name> [--json] [--iterate | --no-iterate] [--max-iterations N] [--iteration-budget SECONDS]
 plan-tool data-contract-apply <name> [--id STEM] [--anchor SLUG] [--rewalk] [--include-info]   # interactive walk for saved DATA_CONTRACT.md drift findings
-plan-tool reconcile-plan <name> [--step N | --all] [--dry-run] [--refresh] [--no-heuristic] [--no-allow-missing-parent]   # --all is the default; --refresh is cheap
+plan-tool reconcile-plan <name> [--step N | --all] [--dry-run] [--refresh] [--no-heuristic] [--no-allow-missing-parent] [--allow-implemented]   # --all is the default; --refresh is cheap; a done step or finished plan is refused without --allow-implemented
 
 # Execute — lock in built work with gates, then run steps.
 plan-tool suggest-gates <name> [-y] [--all-steps]   # propose gate: commands

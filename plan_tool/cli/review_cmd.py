@@ -710,8 +710,8 @@ def _refuse_implemented_scope(args: argparse.Namespace, path: Path) -> Optional[
     done = {s.id for s in plan.steps if s.status is StepStatus.DONE}
     if args.step is not None and args.step in done:
         what, scope = f"step {args.step} is", f"--step {args.step}"
-    elif plan.all_steps_done and (args.step is None or args.refresh):
-        # ``--refresh`` ignores ``--step`` and covers every drifted step.
+    elif plan.all_steps_done:
+        # Any other ``--step`` too: a finished plan has nothing left to re-ground.
         what, scope = "every committed step is", "--all"
     else:
         return None
@@ -1766,7 +1766,7 @@ def register(subparsers) -> dict[str, Handler]:
             "run even when the requested scope is entirely steps marked done "
             "(--step on a done step, or a plan whose committed steps are all done). Refused "
             "by default, since this command rewrites the plan to match the code. "
-            "A partly done plan is audited whole either way."
+            "A whole-plan run on a partly done plan audits every step."
         ),
     )
     p_review.add_argument(

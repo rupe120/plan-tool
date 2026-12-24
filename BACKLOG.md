@@ -2006,6 +2006,8 @@ working straight down the tiers.
 - **In scope:** the reconcile-plan audit, apply, refresh and walk paths and
   their tests.
 - **Out of scope:** `reconcile-code`'s direction and preflight; `annotate`.
+- **Allowed behavior changes:** rejecting an edit to a `done` step, and
+  skipping those steps in the audit. **Allowed reorganization:** none.
 - **Verification:** an apply that would change a `done` step or its detail file
   leaves both byte-identical, and the other steps still apply.
 - **Stop / defer:** stop if a write path needs a second guard of its own.
