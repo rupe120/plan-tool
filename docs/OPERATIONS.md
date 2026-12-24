@@ -280,6 +280,9 @@ past your terminal's scroll buffer.
   invocation. `claude_call_end` carries the wall-clock duration and,
   when `claude -p --output-format json` is supported, input/output
   tokens, cache-creation / cache-read tokens, request id, and cost.
+  For `claude` the token counts cover the whole call, subagents and helper
+  models included; events written before 2026-12-24 can carry only the last
+  segment of a long call.
   `claude_call_start` carries `prompt_bytes` and `prompt_sha256` (hex
   SHA-256 of the prompt, never its text; `null` when a caller supplied none).
   Events written before 2026-10-16 lack the `prompt_sha256` key.

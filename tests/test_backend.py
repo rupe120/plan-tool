@@ -209,6 +209,36 @@ def test_registered_binaries_contains_claude() -> None:
     assert bins == {"claude", "codex", "agent", "agy"}
 
 
+def test_claude_token_fields_are_the_whole_call_not_the_last_segment() -> None:
+    """``usage`` on a later result envelope drops the earlier segments' tokens."""
+    import json
+
+    def entry(n: int) -> dict[str, int]:
+        return {
+            "inputTokens": n,
+            "outputTokens": n * 10,
+            "cacheCreationInputTokens": n * 100,
+            "cacheReadInputTokens": n * 1000,
+        }
+
+    line = json.dumps({
+        "type": "result",
+        "usage": {
+            "input_tokens": 1,
+            "output_tokens": 1,
+            "cache_creation_input_tokens": 1,
+            "cache_read_input_tokens": 1,
+        },
+        "modelUsage": {"main-model": entry(5), "helper-model": entry(2)},
+    })
+    stats = CLAUDE_BACKEND.parse_stream_line(line, bytes_in=len(line)).stats
+
+    assert (
+        stats.tokens_input, stats.tokens_output,
+        stats.cache_creation_tokens, stats.cache_read_tokens,
+    ) == (7, 70, 700, 7000)
+
+
 def test_parse_stream_line_result_envelope_extracts_stats() -> None:
     import json
 

@@ -1575,3 +1575,20 @@ backend. States left by a crash during publication were not built.
 
 **Re-open when** a re-run of a batch proposal is meant to return the stored
 candidate. That is new behavior, not a restored branch.
+
+## `claude` call token fields read `modelUsage`, 2026-12-24
+
+Closes the cache-token and output-token undercount bugs on `claude_call_end`.
+On the 2026-12-17 Bedrock `create` run, the last `modelUsage` of its three
+calls sums to 4,487,972 cache-read and 189,134 cache-write tokens, exactly what
+Bedrock counted, and 16,042 output tokens against 16,043. `usage` gave 952,676,
+93,523 and 8,297. Across 1,259 saved streams with `modelUsage`, it was never
+below `usage` or the per-message sum by more than 1%, and `total_cost_usd`
+equalled the sum of its `costUSD`, so `cost_usd` is unchanged. Cost was not
+compared with a bill.
+
+Token figures recorded from older run logs, including the pass-cost table
+above, can be low for long calls.
+
+**Re-open when** a `claude` call's logged tokens differ materially from what
+the provider bills.

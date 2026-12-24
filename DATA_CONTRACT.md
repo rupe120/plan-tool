@@ -946,6 +946,13 @@ Both path lists are bounded (about 2 KB of UTF-8) so one event stays under the
 run log's line cap; when a list truncates, the flag says so, and `detail` also
 keeps the true count.
 
+**A `claude` call's token fields are call totals.** `tokens_input`,
+`tokens_output`, `cache_creation_tokens` and `cache_read_tokens` are the sums
+over the result envelope's `modelUsage` entries, falling back to `usage` for a
+field `modelUsage` does not report. One call can emit several result envelopes,
+and `usage` then covers only the latest segment while `modelUsage` is the
+running total. Events written before 2026-12-24 hold the `usage` figures.
+
 **`run_end.usage` totals the run's backend calls.** When a run recorded at least
 one `claude_call_end` event, `run_end` carries `usage`: `calls` (the count) and one
 total each for `tokens_input`, `tokens_output`, `cache_creation_tokens`,

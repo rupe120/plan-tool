@@ -308,6 +308,33 @@ def _summarize_tool_input(tool_name: str, inp: object) -> str:
     return _redact_secrets(preview)[:_TOOL_INPUT_SUMMARY_CAP]
 
 
+def _claude_call_usage(envelope: dict[str, object]) -> dict[str, object]:
+    """The call's token totals, keyed as ``usage`` is.
+
+    ``usage`` covers only the latest segment of a call that emits several result
+    envelopes; ``modelUsage`` is the running total per model. See DATA_CONTRACT.md.
+    """
+    raw = envelope.get("usage")
+    usage = dict(raw) if isinstance(raw, dict) else {}
+    model_usage = envelope.get("modelUsage")
+    if not isinstance(model_usage, dict):
+        return usage
+    for key, model_key in (
+        ("input_tokens", "inputTokens"),
+        ("output_tokens", "outputTokens"),
+        ("cache_creation_input_tokens", "cacheCreationInputTokens"),
+        ("cache_read_input_tokens", "cacheReadInputTokens"),
+    ):
+        counts = [
+            entry[model_key]
+            for entry in model_usage.values()
+            if isinstance(entry, dict) and isinstance(entry.get(model_key), int)
+        ]
+        if counts:
+            usage[key] = sum(counts)
+    return usage
+
+
 def _claude_parse_stream_line(
     line: str, *, bytes_in: int
 ) -> Optional[_StreamLineParse]:
@@ -338,8 +365,7 @@ def _claude_parse_stream_line(
     obj_type = obj.get("type")
 
     if obj_type == "result":
-        usage_raw = obj.get("usage")
-        usage = usage_raw if isinstance(usage_raw, dict) else {}
+        usage = _claude_call_usage(obj)
         final_text = obj.get("result")
         if isinstance(final_text, str) and final_text:
             text_chunks.append(final_text)
