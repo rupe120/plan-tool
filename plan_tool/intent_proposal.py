@@ -2,8 +2,8 @@
 that lack one, then take accept / edit / decline on each draft.
 
 The authoring-time remedy for ``review.py``'s ``intent-presence`` finding:
-``create`` offers a draft for an absent intent, and ``split`` / ``merge`` for
-each new step, so the blocking finding is not the operator's first encounter
+``create`` offers a draft for an absent intent, and ``split`` (including an
+automatic one) / ``merge`` for each new step, so the blocking finding is not the operator's first encounter
 with the gap. Elsewhere the remedy is a one-line frontmatter edit.
 
 Entirely **in-memory** — :func:`render_intent_prompt`,

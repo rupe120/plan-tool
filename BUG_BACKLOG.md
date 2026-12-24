@@ -1044,16 +1044,6 @@ Durable re-open conditions for retired items are recorded in
 
 ## MINOR
 
-### An automatic split leaves its new steps without an `intent`
-
-- **Files:** `plan_tool/launcher.py:escalate_to_split`,
-  `plan_tool/create.py:_propose_step_split`.
-- **Symptom:** read in code, not reproduced. `detail --split` and the review
-  walk's escalation take replacement steps whose prompt asks for no `intent`,
-  so `validate` reports `intent-presence`. `split` and `merge` offer one.
-- **Fix:** offer intents there through `intent_proposal`, as `split_step` does.
-- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
-
 ### Candidate consolidation: the lenient text-guard group and the inner "outside fenced spans" idiom (strict plan-body boundary shipped 2026-11-30)
 
 - **Files:** `plan_tool/launcher.py`, `detail.py`, `review.py`, `renderer.py`,
@@ -1387,6 +1377,19 @@ Durable re-open conditions for retired items are recorded in
   have expired during it.
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a second occurrence.
+
+### A graceful stop skips the intent offer for new steps without saying so
+
+- **Symptom:** when a stop is requested during a split that still publishes
+  (`split` without authoring, or an automatic split), the new steps are written
+  with no `intent` and no message says so. `validate` and the completeness
+  audit report it later.
+- **Fix:** warn with the new steps' ids and titles where the stop skips the
+  offer (`plan_tool/detail.py:split_step`, `merge_steps`,
+  `plan_tool/launcher.py:escalate_to_split`).
+- **Verification:** a test per site with a stop requested asserts the warning.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** code review of the automatic-split intent offer, 2026-12-23.
 
 ## ROADMAP
 

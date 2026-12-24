@@ -3105,6 +3105,8 @@ def escalate_to_split(
     invoker: Callable[[str], str],
     allow_split: bool,
     prompt_fn: Optional[Callable[[str], str]] = None,
+    run_logger: Optional[RunLogWriter] = None,
+    stop_requested: Optional[Callable[[], bool]] = None,
 ) -> EscalateResult:
     """Apply-or-recommend the refactor+feature split of one mixed step.
 
@@ -3112,8 +3114,9 @@ def escalate_to_split(
     convergence loops and the ``review_actions`` ``BLOCKED-STRUCTURAL``
     branch. It mirrors :func:`plan_tool.detail.generate_detail`'s inline
     Phase-B sequence call-for-call — re-parse from disk → safe-gate →
-    propose once → confirm → apply → migrate → write — re-deriving no
-    algorithm, only routing through the five existing split primitives. It
+    propose once → confirm → apply → refuse unsafe renames → offer intents →
+    migrate → write — re-deriving no algorithm, only routing through the
+    existing split primitives. It
     either **applies** the split or **recommends** it, never half-doing it.
 
     The deterministic safe-gate and the ``allow_split`` recommend-only
@@ -3121,11 +3124,14 @@ def escalate_to_split(
     a path that can never apply.
 
     ``invoker`` is the split-proposer seam (``Callable[[str], str]``,
-    returns raw text :func:`_propose_step_split` parses) — *not* the
+    returns raw text :func:`_propose_step_split` parses), and drafts the new
+    halves' intents after a confirmed split — *not* the
     ``Invoker`` run-step alias; pass it explicitly so a test's no-Claude
     paths are provable. ``prompt_fn`` defaults to the interactive
     :func:`input`; a non-TTY caller still recommends rather than blocks
-    because ``_confirm_split`` auto-declines off a TTY.
+    because ``_confirm_split`` auto-declines off a TTY. ``run_logger`` records
+    both calls. A true ``stop_requested`` skips the intent offer; the confirmed
+    split is still applied.
 
     The bridge does the structural edit only — both new halves are left
     ``detail is None`` for the caller's loop to re-author.
@@ -3136,12 +3142,17 @@ def escalate_to_split(
     from plan_tool.detail import (
         _confirm_split,
         _migrate_and_write_split,
+        _offer_new_step_intents,
+        _refuse_renames_onto_named_files,
     )
     from plan_tool.split_safety import split_is_safe
 
     confirm_fn = prompt_fn if prompt_fn is not None else input
 
-    plan = parse_plan(plan_path)
+    try:
+        plan = parse_plan(plan_path)
+    except FileNotFoundError:
+        plan = None  # deleted mid-apply: there is nothing left to split
 
     # Best-effort decision telemetry: one `escalate-split` line per completed
     # call, carrying the final outcome. Snapshot the plan fingerprint + slug at
@@ -3181,8 +3192,10 @@ def escalate_to_split(
         return result
 
     try:
-        step = plan.step_by_id(step_id)
+        step = None if plan is None else plan.step_by_id(step_id)
     except KeyError:
+        step = None
+    if step is None:
         return _record_and_return(
             EscalateResult(outcome="step-missing", target_id=step_id)
         )
@@ -3218,7 +3231,9 @@ def escalate_to_split(
             )
         )
 
-    replacements = _propose_step_split(step, invoker, repo_root=repo_root)
+    replacements = _propose_step_split(
+        step, invoker, repo_root=repo_root, run_logger=run_logger,
+    )
     if not replacements:
         return _record_and_return(
             EscalateResult(outcome="proposal-unusable", target_id=step_id)
@@ -3234,6 +3249,8 @@ def escalate_to_split(
         )
 
     shift = len(replacements) - 1
+    # The proposer may volunteer an intent; only the offer below may set one.
+    replacements = [r.model_copy(update={"intent": None}) for r in replacements]
     try:
         new_steps = _apply_step_split(plan.steps, step_id, replacements)
     except CreateError:
@@ -3243,6 +3260,17 @@ def escalate_to_split(
                 target_id=step_id,
                 recommendation=_structural_split_rec(step),
             )
+        )
+    # Refuse before asking anything, so no answer is lost.
+    _refuse_renames_onto_named_files(
+        new_steps, repo_root, downstream_above=step_id + shift, verb="split",
+        high_first=True,
+    )
+    if not (stop_requested and stop_requested()):
+        new_steps = _offer_new_step_intents(
+            plan, new_steps, list(range(step_id, step_id + len(replacements))), [step],
+            repo_root=repo_root, invoker=invoker, yes=False, run_logger=run_logger,
+            prompt_fn=prompt_fn,
         )
     _migrate_and_write_split(
         plan_path,

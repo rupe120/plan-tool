@@ -4369,6 +4369,8 @@ def _converge_run_grade_step_detail(
                                 invoker=invoker,
                                 allow_split=allow_split,
                                 prompt_fn=prompt_fn,
+                                run_logger=run_logger,
+                                stop_requested=None if batch_stop is None else batch_stop.observe,
                             )
                             if esc.outcome == "applied":
                                 # The split renumbered ids out from under
@@ -4741,6 +4743,8 @@ def _handle_phase_b_splits(
             invoker=context.invoker,
             allow_split=context.allow_split,
             prompt_fn=context.prompt_fn,
+            run_logger=context.run_logger,
+            stop_requested=None if batch_stop is None else batch_stop.observe,
         )
         if result.outcome == "unsafe":
             tool(
@@ -6158,12 +6162,11 @@ def _migrate_and_write_split(
     downstream pointer dangles at a file that moved. ``write_plan`` can refuse
     for two ordinary reasons — its compare-and-swap on a concurrent edit, and
     its re-validation of the folded plan — and both callers reach it across a
-    long window (a Claude proposal plus an operator confirm). Journal +
+    long window (Claude calls plus operator prompts). Journal +
     rollback, mirroring ``scope_out.apply_narrow``.
     """
-    # Also checked here: the escalate bridge reaches this function without
-    # ``split_step``, and an interrupt inside ``write_plan`` after its atomic
-    # replace is not undone.
+    # Re-checked here: callers check before prompting, and an interrupt inside
+    # ``write_plan`` after its atomic replace is not undone.
     _refuse_renames_onto_named_files(
         new_steps, repo_root, downstream_above=target_id + shift, verb="split",
         high_first=True,
@@ -6321,9 +6324,12 @@ def _offer_new_step_intents(
     if not wanted:
         return new_steps
     named = ", ".join(str(i) for i in wanted)
+    # A later split renumbers ids, so warnings carry titles too.
+    titles = {s.id: s.title for s in new_steps}
     if not yes and not sys.stdin.isatty():
         # The command carries on, so never suggest re-running it.
-        warn(f"no intent drafted for step(s) {named} without a terminal; add `intent:` to the plan by hand")
+        called = "; ".join(titles[i] for i in wanted)
+        warn(f"no intent drafted for step(s) {named} ({called}) without a terminal; add `intent:` to the plan by hand")
         return new_steps
     source = [f"Plan intent: {plan.intent}"] if is_usable_intent(plan.intent) else []
     for step in replaced:
@@ -6361,6 +6367,7 @@ def _offer_new_step_intents(
         warn(
             "no intent for step(s) "
             + ", ".join(str(i) for i in missing)
+            + f" ({'; '.join(titles[i] for i in missing)})"
             + "; add `intent:` to the plan by hand"
         )
     return apply_intent_drafts(candidate, drafts).steps

@@ -1039,6 +1039,7 @@ def _build_review_action_fn(
             invoker=shell_claude_invoker,
             allow_split=structural_apply_allowed(allow_split, state),
             prompt_fn=None,
+            run_logger=run_logger,
         )
 
         if result.outcome == "applied":

@@ -1739,14 +1739,6 @@ working straight down the tiers.
   hardening follow-up, not a hair-on-fire regression. A per-step uuid touches the
   schema, `create` authoring, and the data contract, so it is deliberate
   structural work, not an in-line patch.
-- **Related robustness (minor):** the `BLOCKED-STRUCTURAL` split-escalation
-  caller runs no staleness guard (it's a live verdict, not a saved directive), so
-  a plan deleted mid-live-apply would reach `escalate_to_split`'s own `parse_plan`,
-  which is wrapped only for `KeyError` (step lookup), not `FileNotFoundError`.
-  Far-fetched (the apply just read/wrote the plan), but `escalate_to_split` could
-  degrade to recommend-only on a gone plan instead of raising. Fold the
-  `FileNotFoundError` handling into whatever change next touches the bridge,
-  independent of unparking this entry.
 - **Quality:** `audit-coverage` — sharpens how precisely the walk reasons about
   which step a saved directive still targets. Sibling of #93 (shipped) and its
   remaining test-authoring cross-link (#87).

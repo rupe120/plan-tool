@@ -13,6 +13,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Optional
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -20,6 +21,7 @@ from datetime import datetime, timezone
 
 from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES, STRICT_MISSES_LENIENT_CATCHES
 from plan_tool import claude_errors, parse_plan
+from plan_tool.detail import DetailError
 from plan_tool.parser import parse_plan_text
 from plan_tool.backend import ClaudeRunStats
 from plan_tool.run_log import RunLogWriter, read_run_events
@@ -12245,6 +12247,135 @@ class TestEscalateToSplit:
         # The bridge writes the structural edit only — halves stay unauthored.
         assert plan.step_by_id(1).detail is None
         assert plan.step_by_id(2).detail is None
+
+    @pytest.mark.parametrize(
+        ("answer", "expected"), [("", ["why 1", "why 2"]), ("d", [None, None])]
+    )
+    def test_an_applied_split_offers_each_half_an_intent(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        answer: str, expected: list,
+    ) -> None:
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        plan_path = self._write_plan(tmp_path)
+        drafts = _json_for_escalate.dumps(
+            [{"target": i, "intent": f"why {i}"} for i in (1, 2)]
+        )
+        replies = iter([_ESC_SPLIT_JSON, drafts])
+        answers = iter(["y", answer, answer])
+
+        result = escalate_to_split(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda _p: next(replies),
+            allow_split=True,
+            prompt_fn=lambda _msg: next(answers),
+        )
+
+        assert result.outcome == "applied"
+        plan = parse_plan(plan_path)
+        assert [plan.step_by_id(i).intent for i in (1, 2)] == expected
+
+    def test_an_intent_the_proposer_volunteers_is_not_written_unconfirmed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        plan_path = self._write_plan(tmp_path)
+        halves = _json_for_escalate.loads(_ESC_SPLIT_JSON)
+        for half in halves:
+            half["intent"] = "never shown"
+        replies = iter([_json_for_escalate.dumps(halves), "[]"])
+
+        escalate_to_split(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda _p: next(replies),
+            allow_split=True,
+            prompt_fn=lambda _msg: "y",
+        )
+
+        plan = parse_plan(plan_path)
+        assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
+
+    def test_a_deleted_plan_reports_a_missing_step_instead_of_raising(
+        self, tmp_path: Path
+    ) -> None:
+        result = escalate_to_split(
+            tmp_path / "gone.md",
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda _p: pytest.fail("no call for a missing plan"),
+            allow_split=True,
+        )
+
+        assert result.outcome == "step-missing"
+
+    def test_a_refused_split_asks_for_no_intent(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def refuse(*_args, **_kwargs):
+            raise DetailError("refused")
+
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+
+        monkeypatch.setattr(
+            "plan_tool.detail._refuse_renames_onto_named_files", refuse
+        )
+        prompts: list[str] = []
+
+        with pytest.raises(DetailError, match="refused"):
+            escalate_to_split(
+                self._write_plan(tmp_path),
+                step_id=1,
+                repo_root=tmp_path,
+                invoker=lambda p: prompts.append(p) or _ESC_SPLIT_JSON,
+                allow_split=True,
+                prompt_fn=lambda _msg: "y",
+            )
+
+        assert len(prompts) == 1  # the proposal only
+
+    def test_a_stop_request_skips_the_intent_offer_but_applies_the_split(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        plan_path = self._write_plan(tmp_path)
+        prompts: list[str] = []
+
+        result = escalate_to_split(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda p: prompts.append(p) or _ESC_SPLIT_JSON,
+            allow_split=True,
+            prompt_fn=lambda _msg: "y",
+            stop_requested=lambda: True,
+        )
+
+        assert result.outcome == "applied"
+        assert len(prompts) == 1  # the proposal only
+
+    def test_both_split_calls_reach_the_run_log(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        replies = iter([_ESC_SPLIT_JSON, "[]"])
+        logger = MagicMock()
+
+        escalate_to_split(
+            self._write_plan(tmp_path),
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda _p: next(replies),
+            allow_split=True,
+            prompt_fn=lambda _msg: "y",
+            run_logger=logger,
+        )
+
+        assert [
+            c.kwargs["phase"] for c in logger.claude_call_start.call_args_list
+        ] == ["propose_step_split", "propose_intents"]
 
     def test_applied_records_step_provenance(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

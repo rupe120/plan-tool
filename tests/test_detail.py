@@ -15783,7 +15783,10 @@ class TestSplitAndMergeOfferIntents:
 
         plan = parse_plan(plan_path)
         assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
-        assert "no intent for step(s) 1, 2" in capsys.readouterr().err
+        warned = capsys.readouterr().err
+        assert "no intent for step(s) 1, 2" in warned
+        # By title too: a later split in the same run renumbers the ids.
+        assert all(s.title in warned for s in plan.steps[:2])
 
     def test_a_stop_requested_while_drafting_leaves_the_plan_unchanged(
         self, tmp_path: Path
@@ -15865,6 +15868,7 @@ class TestSplitAndMergeOfferIntents:
         assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
         warned = capsys.readouterr().err
         assert "no intent drafted for step(s) 1, 2" in warned
+        assert all(s.title in warned for s in plan.steps[:2])
         # The split already happened; re-running it would split again.
         assert "-y" not in warned
 
@@ -17592,14 +17596,18 @@ def test_stop_after_split_publication_uses_saved_numbering(
             repo_root=repo_root, target_id=step_id, shift=1,
         )
         detail_batch_stop.request.path.touch()
+        # Both bridge callers hand over the live stop check and the run log.
+        assert kwargs["stop_requested"]()
+        assert kwargs["run_logger"] is run_logger
         return EscalateResult(outcome="applied", target_id=step_id)
 
     monkeypatch.setattr(detail, "escalate_to_split", publish)
+    run_logger = _make_run_logger(tmp_path)
     results = generate_detail(
         plan_path, repo_root=tmp_path, invoker=invoke, force=True,
         step_id=target if targeted else None,
         budget=_IterativeBudget(enabled=in_round), allow_split=True,
-        batch_stop=detail_batch_stop,
+        batch_stop=detail_batch_stop, run_logger=run_logger,
     )
     saved = parse_plan(plan_path)
     assert splits == [target]
