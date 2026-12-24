@@ -121,8 +121,18 @@ def _publish_remote_answers(
 
 
 class TestWalkRecommendationsHappyPath:
-    def test_apply_all_on_a_refused_finding_still_prompts_for_the_next(
-        self, tmp_path: Path
+    @pytest.mark.parametrize(
+        ("outcome", "applied_count"),
+        [
+            ({"apply_skip": True}, 1),
+            ({"apply_failed": True}, 1),
+            # A drift skip halts the walk, so only the message differs.
+            ({"halt_requested": True}, 1),
+            ({}, 2),
+        ],
+    )
+    def test_apply_all_turns_on_only_when_the_first_finding_applied(
+        self, tmp_path: Path, outcome: dict[str, bool], applied_count: int
     ) -> None:
         """A refusal would otherwise apply every remaining finding unasked."""
         saved = _make_saved_review(tmp_path, _rec(), _rec("step2-deps-def67890"))
@@ -132,8 +142,9 @@ class TestWalkRecommendationsHappyPath:
 
         def action(rec: Recommendation) -> str:
             applied.append(rec.id)
-            state.apply_skip = True
-            return "refused"
+            for name, value in outcome.items():
+                setattr(state, name, value)
+            return ""
 
         walk_recommendations(
             saved, input_fn=_queue_input(["aa", "s"]), output_fn=out_fn,
@@ -141,8 +152,8 @@ class TestWalkRecommendationsHappyPath:
             extra_apply_sources=frozenset({"deps"}),
         )
 
-        assert applied == ["step1-deps-abc12345"]
-        assert not state.yes_to_all
+        assert len(applied) == applied_count
+        assert state.yes_to_all is (not outcome)
 
     def test_marks_done(self, tmp_path: Path) -> None:
         saved = _make_saved_review(tmp_path, _rec())

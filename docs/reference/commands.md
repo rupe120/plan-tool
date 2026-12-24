@@ -276,7 +276,7 @@ These apply during an interactive walk — `reconcile-plan`,
 
 - `aa` (or `apply-all` / `all`) at the per-recommendation prompt: apply
   this rec and auto-apply every remaining rec in the walk without
-  re-prompting. Also silences the apply-finding "keep these changes?"
+  re-prompting. It stays off if this rec is refused, fails or is skipped. Also silences the apply-finding "keep these changes?"
   confirmation for the rest of the session. Equivalent to retroactively
   enabling `--yes` mid-walk.
 - `a` (or `all`) at the apply-finding "Keep these changes? [Y/n/a=all]"

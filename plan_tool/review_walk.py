@@ -573,7 +573,7 @@ HELP_TEXT = (
     "              in this walk without prompting. Also silences the\n"
     "              apply-finding 'keep these changes?' confirmation for\n"
     "              the rest of the session. Equivalent to retroactively\n"
-    "              passing --yes.\n"
+    "              passing --yes. Stays off if this rec is not applied.\n"
     "  s / skip  — mark as skip (won't re-prompt unless --rewalk)\n"
     "  f / feedback — type guidance for how to apply this rec; it's both\n"
     "              recorded as a note AND fed into the next apply so Claude\n"
@@ -1068,13 +1068,20 @@ def _prompt_for_annotation(
                     continue
                 if msg:
                     output_fn(f"  {msg}")
-                # A refused or failed first apply leaves apply-all off.
-                if enable_apply_all and not (state.apply_failed or state.apply_skip):
-                    state.yes_to_all = True
-                    output_fn(
-                        "  (apply-all) enabled — remaining recs will be "
-                        "auto-applied"
-                    )
+                if enable_apply_all:
+                    # Only a first apply that landed turns it on.
+                    if state.apply_failed or state.apply_skip or (
+                        state.halt_requested and not state.halt_apply_landed
+                    ):
+                        output_fn(
+                            "  (apply-all) not enabled: this finding was not applied"
+                        )
+                    else:
+                        state.yes_to_all = True
+                        output_fn(
+                            "  (apply-all) enabled — remaining recs will be "
+                            "auto-applied"
+                        )
                 # User-entered note (via 'n' before applying) wins over
                 # the action's return message — preserves intent when
                 # the user has already captured context.

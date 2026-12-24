@@ -1446,6 +1446,15 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: either refusal met in use.
 
+### Quitting a nested reconcile walk still counts the outer finding as applied
+
+- **Files:** `plan_tool/cli/review_actions.py`.
+- **Symptom:** read in code, not reproduced. The nested walk's quit, or every sub-apply refused, is
+  ignored: the outer finding records `applied`, and an `aa` answer turns apply-all on.
+- **Fix:** pass the nested result back and count the outer finding as not applied.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: a quit or fully refused nested walk met in use.
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the
