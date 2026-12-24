@@ -88,6 +88,7 @@ from plan_tool.concept_bootstrap import (
 # ``plan_tool.detail`` import path keeps returning the same objects.
 from plan_tool.detail_artifacts import (
     DetailFormatError,
+    refused_detail_recovery_command,
     _DETAIL_FORMAT_VERSION_MARKER_RE,
     _MAX_SLUG_LEN,
     _SLUG_FALLBACK,
@@ -6935,11 +6936,10 @@ def _refuse_unsupported_member_bodies(
     for step in member_steps:
         member_path = repo_root / step.detail if step.detail else None
         if member_path is not None and member_path.is_file():
-            try:
-                text = member_path.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue  # the real run's own read reports it
-            require_supported_detail_format_version(text, path=member_path)
+            require_supported_detail_format_version(
+                member_path.read_text(encoding="utf-8", errors="replace"),
+                path=member_path,
+            )
 
 
 def merge_steps(
@@ -7464,6 +7464,12 @@ def merge_bridge(
                 )
         return MergeBridgeResult(outcome="invalid", requested_ids=requested)
     except DetailFormatError as exc:
+        repair = refused_detail_recovery_command(_plan_slug(plan_path))
+        return MergeBridgeResult(
+            outcome="invalid", requested_ids=requested,
+            apply_error=f"{exc}; replace it with `{repair}`",
+        )
+    except OSError as exc:  # an unreadable member body
         return MergeBridgeResult(
             outcome="invalid", requested_ids=requested, apply_error=str(exc)
         )

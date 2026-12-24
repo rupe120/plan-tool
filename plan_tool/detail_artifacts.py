@@ -267,6 +267,14 @@ def _location_suffix(path: Optional[Path]) -> str:
     return f" ({path})" if path is not None else ""
 
 
+def refused_detail_recovery_command(plan: str) -> str:
+    """The command that replaces a detail whose declared version is refused."""
+    return (
+        f"plan-tool detail {plan} --step N --force "
+        "--recover-refused --commit --no-completeness"
+    )
+
+
 def require_supported_detail_format_version(
     text: str, *, path: Optional[Path] = None
 ) -> None:
