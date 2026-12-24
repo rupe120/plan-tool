@@ -370,7 +370,8 @@ it is given.
   status fails closed.
 - **Plan-tool's own files follow `.gitignore`:** every footprint includes
   `.plan-tool/`, so the repo's ignore rules decide which of its files are
-  committed. Before its clean-tree check, a `--commit` verb on an otherwise
+  committed. The exception is `sweep`, whose footprint is its moves, plus the
+  manifest when it changed it. Before its clean-tree check, a `--commit` verb on an otherwise
   clean tree with no `.plan-tool/.gitignore` fills the gaps in the repo's rules
   for plan-tool's runtime state (`runs/`, `run-prefs.json`, `telemetry/`,
   `reviews/`, `checkpoints/`, the mutation lock, impact analyses, …): it writes

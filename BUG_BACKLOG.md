@@ -729,14 +729,23 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: an unwritable manifest met in use.
 
-### `sweep --dry-run` does not test whether the archive folder can be written
+### `sweep --dry-run` can promise an archive the real run refuses
 
 - **Files:** `plan_tool/sweep.py:_archive_destination`.
 - **Symptom:** read in code, not reproduced. With a read-only plans folder or a dangling `archive` link, the
-  preview promises a move the real run then refuses and reports.
-- **Fix:** refuse those cases in the preview, or say it does not test writability.
+  preview promises a move the real run then refuses and reports. The same happens for an unreadable or non-UTF-8
+  plan-details file, which the preview never reads.
+- **Fix:** refuse those cases in the preview, or say it does not test them.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: a wrong preview met in use.
+
+### A duplicates-only `sweep --commit` is titled "manifest hygiene"
+
+- **Files:** `plan_tool/cli/manifest.py:_sweep_commit_subject`.
+- **Symptom:** read in code, not reproduced. With only duplicate files moved, the commit holds the moves and no
+  manifest change, but the subject counts archived plans only.
+- **Fix:** give a duplicates-only run its own subject.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 
 ### Create replacement and source archives cross the publication lock boundary
 
