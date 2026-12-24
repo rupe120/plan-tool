@@ -739,14 +739,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: a wrong preview met in use.
 
-### A duplicates-only `sweep --commit` is titled "manifest hygiene"
-
-- **Files:** `plan_tool/cli/manifest.py:_sweep_commit_subject`.
-- **Symptom:** read in code, not reproduced. With only duplicate files moved, the commit holds the moves and no
-  manifest change, but the subject counts archived plans only.
-- **Fix:** give a duplicates-only run its own subject.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-
 ### `withdraw` crashes after succeeding when `archive/` links outside the repository
 
 - **Files:** `plan_tool/cli/manifest.py:cmd_withdraw`.

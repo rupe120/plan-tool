@@ -117,6 +117,8 @@ they resolve.
   `detail --split` renames and `evidence-gated` (`detail --force` never writes
   outside `plan-details/<slug>/`; none of 1,033 declared pointers is out of
   tree).
+- 2026-12-24 — A duplicates-only `sweep --commit` is titled "manifest
+  hygiene": `fixed cb73e7cf8`.
 
 ## Deliberately not in this handoff
 
