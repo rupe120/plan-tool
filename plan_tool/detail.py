@@ -88,6 +88,7 @@ from plan_tool.concept_bootstrap import (
 # ``plan_tool.detail`` import path keeps returning the same objects.
 from plan_tool.detail_artifacts import (
     DetailFormatError,
+    refused_detail_recovery_command,
     _DETAIL_FORMAT_VERSION_MARKER_RE,
     _MAX_SLUG_LEN,
     _SLUG_FALLBACK,
@@ -5900,7 +5901,10 @@ def _preview_archived_bodies(
         if step.id <= downstream_above or not step.detail:
             continue
         rename = _detail_rename(step, repo_root)
-        if rename is not None and rename[0] != rename[1] and unnamed(rename[1]):
+        if (
+            rename is not None and rename[0] != rename[1]
+            and rename[0].exists() and unnamed(rename[1])
+        ):
             bodies.append(rename[1])
     bodies.extend(path for path in member_bodies if unnamed(path))
     unique: list[Path] = []
@@ -5949,6 +5953,19 @@ def _refuse_renames_onto_named_files(
                     f"{step.id}'s detail file would be moved; give one of them a "
                     "distinct detail path — the plan is unchanged"
                 )
+
+
+def _refuse_unusable_archives(bodies: "Iterable[Path]") -> None:
+    """Refuse, before an intent is asked for, when a body cannot be archived."""
+    for body in bodies:
+        archive = body.parent / "archive"
+        # A move writes to both folders; a missing archive/ is made in the first.
+        folders = [body.parent, *([archive] if os.path.lexists(archive) else [])]
+        if not all(f.is_dir() and os.access(f, os.W_OK | os.X_OK) for f in folders):
+            raise DetailError(
+                f"could not archive the detail body {body}; the plan is unchanged — "
+                f"check that {body.parent} and {archive} are writable folders"
+            )
 
 
 def _migrate_downstream_details_after_split(
@@ -6373,6 +6390,20 @@ def _offer_new_step_intents(
     return apply_intent_drafts(candidate, drafts).steps
 
 
+def _warn_intent_offer_skipped(new_steps: list[Step], new_ids: list[int]) -> None:
+    """Say which new steps a graceful stop left without an ``intent``."""
+    missing = [
+        s for s in new_steps if s.id in new_ids and not is_usable_intent(s.intent)
+    ]
+    if missing:
+        warn(
+            "stop requested: no intent drafted for step(s) "
+            + ", ".join(str(s.id) for s in missing)
+            + f" ({'; '.join(s.title for s in missing)})"
+            + "; add `intent:` to the plan by hand"
+        )
+
+
 def split_step(
     plan_path: Path,
     *,
@@ -6531,6 +6562,11 @@ def split_step(
             ),
             ref_scan_hits=ref_scan_hits,
         )
+
+    _refuse_unusable_archives(_preview_archived_bodies(
+        plan_path, plan, new_steps, target, repo_root,
+        downstream_above=target_id + shift,
+    ))
 
     if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
         new_steps = _offer_new_step_intents(
@@ -6893,6 +6929,19 @@ def _unanimous_intent(member_steps: list[Step]) -> Optional[str]:
     return usable[0]
 
 
+def _refuse_unsupported_member_bodies(
+    member_steps: list[Step], repo_root: Path
+) -> None:
+    """Raise ``DetailFormatError`` for a member body a merge could not fold."""
+    for step in member_steps:
+        member_path = repo_root / step.detail if step.detail else None
+        if member_path is not None and member_path.is_file():
+            require_supported_detail_format_version(
+                member_path.read_text(encoding="utf-8", errors="replace"),
+                path=member_path,
+            )
+
+
 def merge_steps(
     plan_path: Path,
     *,
@@ -7070,6 +7119,9 @@ def merge_steps(
         carved_ids=members,
     )
 
+    # An unsupported member body refuses the preview too, not only the merge.
+    _refuse_unsupported_member_bodies(member_steps, repo_root)
+
     # Refuse before any preview or write: another step naming the survivor's
     # canonical path would read the merged body (or adopt it under ``--no-detail``).
     survivor_step = next(step for step in new_steps if step.id == merged_new_id)
@@ -7126,14 +7178,10 @@ def merge_steps(
     # downstream → write plan, with the adoptable body retired first →
     # re-author merged → archive the remaining folded files.
 
-    # Refuse an unreadable member body before asking anything.
-    for step in member_steps:
-        member_path = repo_root / step.detail if step.detail else None
-        if member_path is not None and member_path.is_file():
-            require_supported_detail_format_version(
-                member_path.read_text(encoding="utf-8", errors="replace"),
-                path=member_path,
-            )
+    _refuse_unusable_archives(_preview_archived_bodies(
+        plan_path, plan, new_steps, survivor_step, repo_root,
+        downstream_above=merged_new_id,
+    ))
 
     # Offered first: it can wait on the operator, and the bodies are read after.
     if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
@@ -7315,7 +7363,8 @@ class MergeBridgeResult:
         an invalid merge graph, or another step naming the merged step's detail
         path), or a merge that left the plan unwritten because a body could not
         be archived; the ``DetailError`` is mapped,
-        not raised, and its text is on ``apply_error``.
+        not raised, and its text is on ``apply_error``. So is a member body the
+        preview cannot read or whose format version is unsupported.
 
     Mints **no** ``review.Recommendation``: unlike
     :func:`plan_tool.launcher.escalate_to_split`, the bridge is called from an
@@ -7356,8 +7405,8 @@ def merge_bridge(
     :func:`plan_tool.reground.reground_bridge`). Keeps :func:`merge_steps` the
     only structural executor: this layer owns opt-in, confirmation, and outcome
     mapping so an automated walk gets a structured result — never a raised
-    :class:`DetailError` — for the applied / recommended / unsafe / invalid
-    paths. Gate order (every path but ``"applied"`` mutates nothing and spends
+    :class:`DetailError` or preview read failure — for the applied /
+    recommended / unsafe / invalid paths. Gate order (every path but ``"applied"`` mutates nothing and spends
     no Claude — the dry-run preview passes ``author_details=False``):
 
       1. Re-parse the plan from disk — never trust an in-memory ``Plan``.
@@ -7415,6 +7464,16 @@ def merge_bridge(
                     blocking_ids=blocking,
                 )
         return MergeBridgeResult(outcome="invalid", requested_ids=requested)
+    except DetailFormatError as exc:
+        repair = refused_detail_recovery_command(_plan_slug(plan_path))
+        return MergeBridgeResult(
+            outcome="invalid", requested_ids=requested,
+            apply_error=f"{exc}; replace it with `{repair}`",
+        )
+    except OSError as exc:  # an unreadable member body
+        return MergeBridgeResult(
+            outcome="invalid", requested_ids=requested, apply_error=str(exc)
+        )
 
     # 3. Opt-in gate — recommend the safe, valid preview without prompting.
     if not allow_merge:

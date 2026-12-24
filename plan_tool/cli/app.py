@@ -64,7 +64,10 @@ from plan_tool.create import (
     shell_claude_invoker,
 )
 from plan_tool.detail import DetailError, generate_detail
-from plan_tool.detail_artifacts import DetailFormatError
+from plan_tool.detail_artifacts import (
+    DetailFormatError,
+    refused_detail_recovery_command,
+)
 from plan_tool.human_io import HumanInputError
 from plan_tool.launcher import (
     LauncherError,
@@ -921,8 +924,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             "Try:",
             [
                 (
-                    f"plan-tool detail {plan_arg or '<plan>'} --step N --force "
-                    "--recover-refused --commit --no-completeness",
+                    refused_detail_recovery_command(plan_arg or "<plan>"),
                     "replace the refused detail without the automatic "
                     "completeness re-audit reading a still-refused sibling",
                 ),

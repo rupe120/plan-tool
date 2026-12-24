@@ -1407,44 +1407,53 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a second occurrence.
 
-### A graceful stop skips the intent offer for new steps without saying so
+### `merge` confirms, and `--dry-run` previews, a change an unusable `archive/` then refuses
 
-- **Files:** `plan_tool/detail.py`, `plan_tool/launcher.py`
-- **Symptom:** when a stop is requested during a split that still publishes
-  (`split` without authoring, or an automatic split), the new steps are written
-  with no `intent` and no message says so. `validate` and the completeness
-  audit report it later.
-- **Fix:** warn with the new steps' ids and titles where the stop skips the
-  offer (`plan_tool/detail.py:split_step`, `merge_steps`,
-  `plan_tool/launcher.py:escalate_to_split`).
-- **Verification:** a test per site with a stop requested asserts the warning.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** code review of the automatic-split intent offer, 2026-12-23.
+- **Files:** `plan_tool/detail.py:split_step`, `merge_steps`; `plan_tool/cli/authoring.py:cmd_merge`.
+- **Symptom:** read in code, not reproduced. The archive folder check runs only on the real run, so
+  `merge` and the review walk ask for confirmation first, and both `--dry-run` previews succeed.
+  The check also covers only bodies to be archived, so a read-only detail folder whose only moves
+  are downstream renames is still refused after the intent offer.
+- **Fix:** run the check before the dry-run return, and in `cmd_merge` before it confirms; include
+  the folders of rename sources.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: an unusable `archive/` met in use.
 
-### A split or merge can ask about an intent and then refuse
+### `merge` can leave a folded detail file outside `archive/` without saying so
 
-- **Files:** `plan_tool/detail.py`, `plan_tool/launcher.py`
-- **Symptom:** an archive folder that cannot be used refuses the change after
-  the operator has reviewed the drafted intents, so the answers are lost.
-- **Fix:** check the archive folders before the offer in
-  `plan_tool/detail.py:split_step` and `merge_steps`, and in
-  `plan_tool/launcher.py:escalate_to_split`.
-- **Verification:** a test per site that no intent is drafted.
+- **Files:** `plan_tool/detail.py:merge_steps`.
+- **Symptom:** read in code, not reproduced. With an unusable `archive/` and no body the merged step
+  could adopt, the merge succeeds and the member bodies stay in place with no message.
+- **Fix:** warn with the path when `_archive_existing_detail` returns `None` for a file that exists.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: an unusable `archive/` met in use.
+
+### A review-walk merge can fold the plan and then end in an error without recording it
+
+- **Files:** `plan_tool/detail.py:merge_bridge`.
+- **Symptom:** read in code, not reproduced. The apply branch catches `DetailError` and `OSError`;
+  re-authoring can raise `DetailFormatError` for another step's detail file after the fold is saved.
+- **Fix:** catch it there and report `applied` with `apply_error` when the fold persisted.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: an unsupported detail file met during a walk merge.
+
+### A refused merge can lose its reason, or crash, in the review walk and `merge`
+
+- **Files:** `plan_tool/detail.py:merge_bridge`, `plan_tool/cli/authoring.py:cmd_merge`.
+- **Symptom:** read in code, not reproduced. The walk shows a generic guess for a `DetailError`
+  refusal such as a path clash; `merge` reports an unreadable member body as an unexpected error.
+- **Fix:** set `apply_error` on the `DetailError` outcome; handle `OSError` in `cmd_merge`.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: either refusal met in use.
+
+### Answering apply-all on a refused finding still turns apply-all on
+
+- **Files:** `plan_tool/review_walk.py`.
+- **Symptom:** read in code, not reproduced. `yes_to_all` is set before `apply_skip` is checked, so
+  the remaining findings apply without a prompt.
+- **Fix:** enable apply-all only when the answered finding applied, at both places that set it.
+- **Verification:** a walk test where `aa` on a refused finding still prompts for the next one.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
-### `merge` previews and confirms a merge it then refuses for a detail file
-
-- **Files:** `plan_tool/detail.py`
-- **Symptom:** the preview does not read the member detail files, so an
-  unsupported detail-format version refuses the merge after the operator has
-  confirmed it, and ends a review walk that would have applied it.
-- **Fix:** check the member bodies in the preview, and have `merge_bridge`
-  return that refusal with its message (`plan_tool/detail.py`).
-- **Verification:** a test per route that the refusal names the file and the
-  walk goes on to its next finding.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
 
 ## ROADMAP
 

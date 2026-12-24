@@ -18,6 +18,7 @@
 | [Gate-child zombie liveness — review ledger](#gate-child-zombie-liveness--review-ledger) | 2026-12-20 |
 | [Gate `status_note` keeps the tail end — review ledger](#gate-status_note-keeps-the-tail-end--review-ledger) | 2026-12-20 |
 | [Stale step references after a renumber — review ledger](#stale-step-references-after-a-renumber--review-ledger) | 2026-12-21 |
+| [Split and merge intent bugs — review ledger](#split-and-merge-intent-bugs--review-ledger) | 2026-12-24 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -1032,3 +1033,33 @@ Pass 8 (`eab329a05`), low-yield:
 
 Closed 2026-12-21: **converged**. Passes 7 and 8 were consecutive low-yield passes on the last
 logic change, `d10a579a0`.
+
+## Split and merge intent bugs — review ledger
+
+*Opened 2026-12-24. Converged: passes 3 and 4 were low-yield.*
+
+| Field | Value |
+| --- | --- |
+| Opened | 2026-12-24 |
+| Change | The three `direct` + `ready` split/merge entries; owner decision to keep the intent offer |
+| Range | `docs/backlog-drain-refresh..67d3dae99` |
+| Checks | full suite green on `67d3dae99` |
+| Reviewer | `/code-review high`, four forked report-only passes |
+| Disposition | converged |
+
+| Pass | Finding | Disposition |
+| --- | --- | --- |
+| 1 | Archive check ignored the folder a body is moved out of | fixed `bfb233a93` |
+| 1 | Stop warning unreachable from `split` and `merge` | fixed `bfb233a93` (removed) |
+| 1 | Preview listed a rename with no source file | fixed `bfb233a93` |
+| 1 | Unreadable member body failed a preview | fixed `a3a05a3b1` |
+| 1 | Dry run and confirmation skip the archive check | tracked, `BUG_BACKLOG.md` |
+| 2 | Unreadable body drafted an intent, then failed | fixed `a3a05a3b1` |
+| 2 | `chmod` tests cannot fail a root test runner | fixed `a3a05a3b1` |
+| 2 | Review walk lost the repair command | fixed `a3a05a3b1` |
+| 3 | Rename-only moves unchecked; folded body kept silently | tracked, `BUG_BACKLOG.md` |
+| 3 | Warning printed before the write; stale docstrings | fixed `051c80a82` |
+| 3 | `cmd_merge` checks bodies before the other guards | declined: both refusals are correct |
+| 4 | Fold saved but unrecorded; refusal reason lost or a crash; apply-all on a refusal | tracked, `BUG_BACKLOG.md` |
+| 4 | Second interrupt drops the stop warning | declined: needs two interrupts, and `validate` reports the missing intent |
+

@@ -3143,7 +3143,10 @@ def escalate_to_split(
         _confirm_split,
         _migrate_and_write_split,
         _offer_new_step_intents,
+        _preview_archived_bodies,
         _refuse_renames_onto_named_files,
+        _refuse_unusable_archives,
+        _warn_intent_offer_skipped,
     )
     from plan_tool.split_safety import split_is_safe
 
@@ -3266,9 +3269,14 @@ def escalate_to_split(
         new_steps, repo_root, downstream_above=step_id + shift, verb="split",
         high_first=True,
     )
-    if not (stop_requested and stop_requested()):
+    _refuse_unusable_archives(_preview_archived_bodies(
+        plan_path, plan, new_steps, step, repo_root, downstream_above=step_id + shift,
+    ))
+    new_ids = list(range(step_id, step_id + len(replacements)))
+    stopped = bool(stop_requested and stop_requested())
+    if not stopped:
         new_steps = _offer_new_step_intents(
-            plan, new_steps, list(range(step_id, step_id + len(replacements))), [step],
+            plan, new_steps, new_ids, [step],
             repo_root=repo_root, invoker=invoker, yes=False, run_logger=run_logger,
             prompt_fn=prompt_fn,
         )
@@ -3280,6 +3288,8 @@ def escalate_to_split(
         target_id=step_id,
         shift=shift,
     )
+    if stopped:  # only once the split is on disk
+        _warn_intent_offer_skipped(new_steps, new_ids)
     # Best-effort step-provenance telemetry (#238 plan-mass "audit-induced
     # growth") — same signal `detail.split_step` records, for this bridge's
     # own applied mutation. See `record_escalate_split`'s guard above for why

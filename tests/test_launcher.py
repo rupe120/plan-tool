@@ -12337,7 +12337,8 @@ class TestEscalateToSplit:
         assert len(prompts) == 1  # the proposal only
 
     def test_a_stop_request_skips_the_intent_offer_but_applies_the_split(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
         monkeypatch.setattr("sys.stdin.isatty", lambda: True)
         plan_path = self._write_plan(tmp_path)
@@ -12354,6 +12355,30 @@ class TestEscalateToSplit:
         )
 
         assert result.outcome == "applied"
+        assert len(prompts) == 1  # the proposal only
+        assert "stop requested: no intent drafted" in capsys.readouterr().err
+
+    def test_an_unusable_archive_folder_refuses_before_an_intent_is_drafted(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.detail import DetailError, derive_detail_path
+
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        plan_path = self._write_plan(tmp_path)
+        plan = parse_plan(plan_path)
+        body = derive_detail_path(plan_path, plan, plan.steps[0])
+        body.parent.mkdir(parents=True, exist_ok=True)
+        body.write_text("# Step\n", encoding="utf-8")
+        (body.parent / "archive").write_text("in the way\n", encoding="utf-8")
+        prompts: list[str] = []
+
+        with pytest.raises(DetailError, match="writable folder"):
+            escalate_to_split(
+                plan_path, step_id=1, repo_root=tmp_path,
+                invoker=lambda p: prompts.append(p) or _ESC_SPLIT_JSON,
+                allow_split=True, prompt_fn=lambda _msg: "y",
+            )
+
         assert len(prompts) == 1  # the proposal only
 
     def test_both_split_calls_reach_the_run_log(

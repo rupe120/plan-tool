@@ -6,6 +6,7 @@ orchestrator and CLI tests live alongside in later steps.
 
 from __future__ import annotations
 
+import os
 import contextlib
 import inspect
 import json
@@ -15825,6 +15826,49 @@ class TestSplitAndMergeOfferIntents:
 
         assert result.stopped_before_publication
 
+    @pytest.mark.parametrize("action", ["split", "merge"])
+    @pytest.mark.parametrize("blocked", ["archive", "detail folder"])
+    def test_an_unusable_archive_folder_refuses_before_an_intent_is_drafted(
+        self, tmp_path: Path, action: str, blocked: str,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Otherwise the operator reviews drafts and then loses the answers."""
+        plan_path = (
+            self._split_plan(tmp_path) if action == "split" else _build_merge_plan(tmp_path)
+        )
+        plan = parse_plan(plan_path)
+        target = plan.steps[0] if action == "split" else plan.steps[1]
+        body = derive_detail_path(plan_path, plan, target)
+        body.parent.mkdir(parents=True, exist_ok=True)
+        body.write_text("# Step\n", encoding="utf-8")
+        target.detail = body.relative_to(tmp_path).as_posix()
+        write_plan(plan_path, plan)
+        if blocked == "archive":
+            (body.parent / "archive").write_text("in the way\n", encoding="utf-8")
+        else:
+            (body.parent / "archive").mkdir()
+            # Stubbed rather than chmod, which the root user CI runs as ignores.
+            real_access = os.access
+            monkeypatch.setattr(
+                "os.access",
+                lambda path, mode: Path(path) != body.parent and real_access(path, mode),
+            )
+        before = plan_path.read_bytes()
+
+        def refuse(_prompt: str) -> str:
+            raise AssertionError("drafted for a refused change")
+
+        with pytest.raises(DetailError, match="writable folder"):
+            if action == "split":
+                self._split(plan_path, intent_invoker=refuse)
+            else:
+                merge_steps(
+                    plan_path, merge_ids=[2, 3], repo_root=tmp_path, yes=True,
+                    author_details=False, intent_invoker=refuse,
+                )
+
+        assert plan_path.read_bytes() == before
+
     def test_the_draft_prompt_carries_the_project_profile(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -15941,6 +15985,85 @@ class TestSplitAndMergeOfferIntents:
                 intent_invoker=lambda _p: pytest.fail("drafted for a refused merge"),
                 invoker=lambda _p: _GOOD_BODY,
             )
+
+    @pytest.mark.parametrize("allow_merge", [False, True])
+    def test_the_merge_bridge_refuses_an_unsupported_body_before_confirming(
+        self, tmp_path: Path, allow_merge: bool
+    ) -> None:
+        """A raise here would end a review walk; the outcome keeps it going."""
+        from plan_tool.detail import merge_bridge
+
+        plan_path = _build_merge_plan(tmp_path)
+        member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
+        member.parent.mkdir(parents=True)
+        member.write_text(
+            "# Step 2\n<!-- plan-tool:detail-format-version: 99 -->\n", encoding="utf-8"
+        )
+        plan = parse_plan(plan_path)
+        plan.steps[1].detail = "plan-details/merge/02-build-core.md"
+        write_plan(plan_path, plan)
+
+        outcome = merge_bridge(
+            plan_path, merge_ids=[2, 3], allow_merge=allow_merge, repo_root=tmp_path,
+            prompt_fn=lambda _m: pytest.fail("confirmed a merge that is refused"),
+        )
+
+        assert outcome.outcome == "invalid"
+        assert member.name in outcome.apply_error
+
+    def test_an_unreadable_member_body_asks_for_no_intent_and_keeps_a_walk_going(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from plan_tool.detail import merge_bridge
+
+        plan_path = _build_merge_plan(tmp_path)
+        member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
+        member.parent.mkdir(parents=True)
+        member.write_text("# Step 2\n", encoding="utf-8")
+        plan = parse_plan(plan_path)
+        plan.steps[1].detail = "plan-details/merge/02-build-core.md"
+        write_plan(plan_path, plan)
+        real_read = Path.read_text
+
+        # Stubbed rather than chmod, which the root user CI runs as ignores.
+        def read_text(path: Path, *args, **kwargs):
+            if path.name == member.name:
+                raise PermissionError(f"cannot read {path.name}")
+            return real_read(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read_text)
+
+        with pytest.raises(PermissionError):
+            merge_steps(
+                plan_path, merge_ids=[2, 3], repo_root=tmp_path, yes=True,
+                intent_invoker=lambda _p: pytest.fail("drafted for a refused merge"),
+                invoker=lambda _p: _GOOD_BODY,
+            )
+        outcome = merge_bridge(
+            plan_path, merge_ids=[2, 3], allow_merge=True, yes=True,
+            repo_root=tmp_path,
+        )
+
+        assert outcome.outcome == "invalid"
+        assert member.name in outcome.apply_error
+
+    def test_a_rename_with_no_source_file_lists_nothing_to_archive(
+        self, tmp_path: Path
+    ) -> None:
+        """Listing it would refuse a split over a file the run never moves."""
+        from plan_tool.detail import _preview_archived_bodies
+
+        plan_path = _build_merge_plan(tmp_path)
+        plan = parse_plan(plan_path)
+        step = plan.steps[-1]
+        step.detail = "plan-details/merge/09-gone.md"
+        stray = tmp_path / "plan-details" / "merge" / f"{step.id:02d}-gone.md"
+        stray.parent.mkdir(parents=True)
+        stray.write_text("stray\n", encoding="utf-8")
+
+        assert _preview_archived_bodies(
+            plan_path, plan, plan.steps, None, tmp_path, downstream_above=0
+        ) == []
 
     def test_the_review_walks_merge_bridge_passes_the_drafting_through(
         self, tmp_path: Path
