@@ -57,7 +57,7 @@ home first.
    that is cited elsewhere, not worked twice.
 3. **Hold the scope contract.** Outcome, In scope, Out of scope, Allowed
    behavior changes and Stop / defer bound the change. A finding outside them
-   becomes a new entry, not part of this one.
+   is not part of this entry (§ Stop conditions says which ones are filed).
 4. **Name the class and enumerate its sites** by identifier and by vocabulary
    before editing any of them; apply at every site, or say per site why it
    stays.
@@ -88,6 +88,10 @@ home first.
   not widen the contract on your own.
 - A scope or design decision appears, or the entry's premise looks false:
   surface it to the user rather than self-adjudicating.
+- A review finding outside the entry gets a backlog entry only when data or a
+  saved edit could be lost (owner decision, 2026-12-24). Record any other as
+  `declined` with its reason in the change's review ledger. Entries already
+  filed stay.
 
 ## Session log
 

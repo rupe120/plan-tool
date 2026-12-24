@@ -77,8 +77,11 @@ one review; each still gets its own commit and its own removal.
 - The same finding resurfaces across review rounds, or a fix needs structural
   rework that cannot land inline: stop and surface it to the user, or file it
   in `BUG_BACKLOG.md` / `BACKLOG.md`.
-- A fix would touch an unrelated concern: file a backlog entry instead of
-  folding it in.
+- A fix would touch an unrelated concern: do not fold it in.
+- A review finding outside the entry gets a backlog entry only when data or a
+  saved edit could be lost (owner decision, 2026-12-24). Record any other as
+  `declined` with its reason in the change's review ledger. Entries already
+  filed stay.
 - A scope or design decision appears: surface it to the user rather than
   self-adjudicating.
 
@@ -117,12 +120,6 @@ they resolve.
   `detail --split` renames and `evidence-gated` (`detail --force` never writes
   outside `plan-details/<slug>/`; none of 1,033 declared pointers is out of
   tree).
-- 2026-12-24 — A duplicates-only `sweep --commit` is titled "manifest
-  hygiene": `fixed cb73e7cf8..d3d998d68`.
-- 2026-12-24 — split/merge entries, owner decision to keep the intent offer:
-  graceful stop skips it silently (automatic split only; `refuted` for
-  `split`/`merge`, which have no stop controller without authoring) `fixed 3c15e0654`; asks then refuses
-  `fixed f6be6dee0`; `merge` confirms then refuses `fixed 3a5331011`.
 
 ## Deliberately not in this handoff
 

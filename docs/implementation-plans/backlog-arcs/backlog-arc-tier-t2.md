@@ -29,8 +29,9 @@ restate the work.
 
 1. **#180** — `plan`, `evidence-gated`. Rewrite the prose step references that
    `split` / `merge` / `scope-out` report.
-2. **#190** — `direct`, `decision-needed`. The refusal of an entirely `done`
-   scope is shipped; protecting `done` steps in a partly done plan is open.
+2. **#190** — `direct`, `decision-needed`. The refusal of a `done` step or a
+   finished plan is shipped; protecting `done` steps in a partly done plan is
+   open.
 3. **#490** — `plan`, `evidence-gated`. Record a decision on an audit finding
    so the next audit does not re-raise it. The saved-audit pre-check found
    conceptual finding ID drift across invocations.
