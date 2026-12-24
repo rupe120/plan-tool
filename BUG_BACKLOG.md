@@ -1407,45 +1407,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a second occurrence.
 
-### A graceful stop skips the intent offer for new steps without saying so
-
-- **Files:** `plan_tool/detail.py`, `plan_tool/launcher.py`
-- **Symptom:** when a stop is requested during a split that still publishes
-  (`split` without authoring, or an automatic split), the new steps are written
-  with no `intent` and no message says so. `validate` and the completeness
-  audit report it later.
-- **Fix:** warn with the new steps' ids and titles where the stop skips the
-  offer (`plan_tool/detail.py:split_step`, `merge_steps`,
-  `plan_tool/launcher.py:escalate_to_split`).
-- **Verification:** a test per site with a stop requested asserts the warning.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** code review of the automatic-split intent offer, 2026-12-23.
-
-### A split or merge can ask about an intent and then refuse
-
-- **Files:** `plan_tool/detail.py`, `plan_tool/launcher.py`
-- **Symptom:** an archive folder that cannot be used refuses the change after
-  the operator has reviewed the drafted intents, so the answers are lost.
-- **Fix:** check the archive folders before the offer in
-  `plan_tool/detail.py:split_step` and `merge_steps`, and in
-  `plan_tool/launcher.py:escalate_to_split`.
-- **Verification:** a test per site that no intent is drafted.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
-### `merge` previews and confirms a merge it then refuses for a detail file
-
-- **Files:** `plan_tool/detail.py`
-- **Symptom:** the preview does not read the member detail files, so an
-  unsupported detail-format version refuses the merge after the operator has
-  confirmed it, and ends a review walk that would have applied it.
-- **Fix:** check the member bodies in the preview, and have `merge_bridge`
-  return that refusal with its message (`plan_tool/detail.py`).
-- **Verification:** a test per route that the refusal names the file and the
-  walk goes on to its next finding.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the

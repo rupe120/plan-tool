@@ -119,6 +119,9 @@ they resolve.
   tree).
 - 2026-12-24 — A duplicates-only `sweep --commit` is titled "manifest
   hygiene": `fixed cb73e7cf8..d3d998d68`.
+- 2026-12-24 — split/merge entries, owner decision to keep the intent offer:
+  graceful stop skips it silently `fixed 3c15e0654`; asks then refuses
+  `fixed f6be6dee0`; `merge` confirms then refuses `fixed 3a5331011`.
 
 ## Deliberately not in this handoff
 
