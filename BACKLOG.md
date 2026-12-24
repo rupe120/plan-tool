@@ -3577,7 +3577,8 @@ working straight down the tiers.
   passes. A small or one-plan sample can make later passes look useless or
   essential; report the number of audits and plans behind the figure.
 - **Dependencies:** about 20 audits recorded after 2026-10-16 (count with
-  `grep -l '"event": "audit_pass_end"' .plan-tool/runs/*/*.jsonl`). Cost per
+  `grep -l '"event":"audit_pass_end"' .plan-tool/runs/*/*.jsonl`, in every
+  clone and consuming repository: run logs are per checkout). Cost per
   pass uses `claude_call_end` events with phase `plan_audit` and the pass
   number as the attempt; non-cached input is `input - cache_read` when
   `input_includes_cached` is true and `input + cache_creation` when false.
@@ -3597,6 +3598,12 @@ working straight down the tiers.
     another reader.
   - **Stop / defer:** if pass 2 or 3 adds material findings in a non-trivial
     share of audits, the default stays and this entry closes with that table.
+- **Measured 2026-12-24 (the dependency above is met; no decision taken):**
+  run logs under `~/temp`, `~/bitbucket` and `~/github`, one per file name so
+  copied checkouts count once, hold 334 audits run at cap 3. A material finding
+  was added by pass 1 in 225, by pass 2 in 104 (of 249 that ran it) and by pass
+  3 in 69 (of 122). Benchmark and throwaway repositories are included, and
+  token cost per pass is not tabulated.
 - **Origin:** 2026-10-16 token-ledger analysis; logging shipped in Bitbucket pull
   requests 101 and 102 (not backlog ids).
 
@@ -3704,6 +3711,8 @@ working straight down the tiers.
 
 - **Labels:** Route `direct` · Readiness `parked` · Tier `experienced` · Principle `untriaged`
 - **Unpark when:** the detector misfires (a false positive or false negative) on a real plan.
+- **Possible misfire to judge:** #490's 2026-11-17 evidence records an
+  `orphaned-deliverable` finding on a backlog file, declined in three rounds.
 - **What:** `detect_orphaned_deliverable` (`plan_tool/review.py`) keys its four
   conditions on a deliverable's path-derived identity symbols. A five-round
   review of the shipped detector showed no single identity breadth satisfies all
