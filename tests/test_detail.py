@@ -15783,7 +15783,10 @@ class TestSplitAndMergeOfferIntents:
 
         plan = parse_plan(plan_path)
         assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
-        assert "no intent for step(s) 1, 2" in capsys.readouterr().err
+        warned = capsys.readouterr().err
+        assert "no intent for step(s) 1, 2" in warned
+        # By title too: a later split in the same run renumbers the ids.
+        assert all(s.title in warned for s in plan.steps[:2])
 
     def test_a_stop_requested_while_drafting_leaves_the_plan_unchanged(
         self, tmp_path: Path
@@ -15865,6 +15868,7 @@ class TestSplitAndMergeOfferIntents:
         assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
         warned = capsys.readouterr().err
         assert "no intent drafted for step(s) 1, 2" in warned
+        assert all(s.title in warned for s in plan.steps[:2])
         # The split already happened; re-running it would split again.
         assert "-y" not in warned
 

@@ -12298,6 +12298,19 @@ class TestEscalateToSplit:
         plan = parse_plan(plan_path)
         assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
 
+    def test_a_deleted_plan_reports_a_missing_step_instead_of_raising(
+        self, tmp_path: Path
+    ) -> None:
+        result = escalate_to_split(
+            tmp_path / "gone.md",
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda _p: pytest.fail("no call for a missing plan"),
+            allow_split=True,
+        )
+
+        assert result.outcome == "step-missing"
+
     def test_a_refused_split_asks_for_no_intent(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -6325,9 +6325,12 @@ def _offer_new_step_intents(
     if not wanted:
         return new_steps
     named = ", ".join(str(i) for i in wanted)
+    # A later split renumbers ids, so warnings carry titles too.
+    titles = {s.id: s.title for s in new_steps}
     if not yes and not sys.stdin.isatty():
         # The command carries on, so never suggest re-running it.
-        warn(f"no intent drafted for step(s) {named} without a terminal; add `intent:` to the plan by hand")
+        called = "; ".join(titles[i] for i in wanted)
+        warn(f"no intent drafted for step(s) {named} ({called}) without a terminal; add `intent:` to the plan by hand")
         return new_steps
     source = [f"Plan intent: {plan.intent}"] if is_usable_intent(plan.intent) else []
     for step in replaced:
@@ -6365,6 +6368,7 @@ def _offer_new_step_intents(
         warn(
             "no intent for step(s) "
             + ", ".join(str(i) for i in missing)
+            + f" ({'; '.join(titles[i] for i in missing)})"
             + "; add `intent:` to the plan by hand"
         )
     return apply_intent_drafts(candidate, drafts).steps

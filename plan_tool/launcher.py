@@ -3148,7 +3148,10 @@ def escalate_to_split(
 
     confirm_fn = prompt_fn if prompt_fn is not None else input
 
-    plan = parse_plan(plan_path)
+    try:
+        plan = parse_plan(plan_path)
+    except FileNotFoundError:
+        plan = None  # deleted mid-apply: there is nothing left to split
 
     # Best-effort decision telemetry: one `escalate-split` line per completed
     # call, carrying the final outcome. Snapshot the plan fingerprint + slug at
@@ -3188,8 +3191,10 @@ def escalate_to_split(
         return result
 
     try:
-        step = plan.step_by_id(step_id)
+        step = None if plan is None else plan.step_by_id(step_id)
     except KeyError:
+        step = None
+    if step is None:
         return _record_and_return(
             EscalateResult(outcome="step-missing", target_id=step_id)
         )

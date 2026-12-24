@@ -1378,6 +1378,19 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a second occurrence.
 
+### A graceful stop skips the intent offer for new steps without saying so
+
+- **Symptom:** when a stop is requested during a split that still publishes
+  (`split` without authoring, or an automatic split), the new steps are written
+  with no `intent` and no message says so. `validate` and the completeness
+  audit report it later.
+- **Fix:** warn with the new steps' ids and titles where the stop skips the
+  offer (`plan_tool/detail.py:split_step`, `merge_steps`,
+  `plan_tool/launcher.py:escalate_to_split`).
+- **Verification:** a test per site with a stop requested asserts the warning.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** code review of the automatic-split intent offer, 2026-12-23.
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the
