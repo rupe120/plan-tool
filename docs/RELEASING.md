@@ -114,6 +114,9 @@ label.
    success. A failed push retains the local tag so the same command can retry.
    Use `--remote NAME` to select a configured remote (default `origin`). One
    push destination is required; publish and verify each host separately.
+   Run `git fetch NAME main` first on a newly added GitHub remote: the pre-push
+   hook skips history its tracking refs show as published, and without them it
+   rescans all of it and blocks on old test fixtures.
    The target is current main: run publication immediately after the release
    merge, before subsequent changes. The script does not identify the release
    PR from Git history. This verifies repository artifacts, not Jira coverage
