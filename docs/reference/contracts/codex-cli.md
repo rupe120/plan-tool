@@ -245,10 +245,10 @@ The exact field paths codex emits. **Mark every field codex does NOT report as
 
 | `ClaudeRunStats` field | claude source (in `result` envelope) | codex source |
 |---|---|---|
-| `tokens_input` | `usage.input_tokens` | `turn.completed` → `usage.input_tokens` |
-| `tokens_output` | `usage.output_tokens` | `turn.completed` → `usage.output_tokens` (note: `usage.reasoning_output_tokens` reported separately; record raw, do not sum) |
-| `cache_creation_tokens` | `usage.cache_creation_input_tokens` | **None** (not reported) |
-| `cache_read_tokens` | `usage.cache_read_input_tokens` | `turn.completed` → `usage.cached_input_tokens` |
+| `tokens_input` | sum of `modelUsage.*.inputTokens`, else `usage.input_tokens` | `turn.completed` → `usage.input_tokens` |
+| `tokens_output` | sum of `modelUsage.*.outputTokens`, else `usage.output_tokens` | `turn.completed` → `usage.output_tokens` (note: `usage.reasoning_output_tokens` reported separately; record raw, do not sum) |
+| `cache_creation_tokens` | sum of `modelUsage.*.cacheCreationInputTokens`, else `usage.cache_creation_input_tokens` | **None** (not reported) |
+| `cache_read_tokens` | sum of `modelUsage.*.cacheReadInputTokens`, else `usage.cache_read_input_tokens` | `turn.completed` → `usage.cached_input_tokens` |
 | `cost_usd` | `total_cost_usd` (falls back to `cost_usd`) | **None** (not reported) |
 | `request_id` | `request_id` on `assistant` events | `thread.started` → `thread_id` (session-id analog; nearest stable correlator) |
 | `final_text` | `result` (string) | `item.text` of the last `item.completed` with `item.type == "agent_message"` |
@@ -351,10 +351,10 @@ right column awaits the probe. Covers every `ClaudeRunStats` field and every
 | `tool_use` | `content[].type == "tool_use"` (`name`, `input`) | `item.started` / `item.type` ∈ {`command_execution`, `file_change`} → `item.command` / `item.changes[]` | |
 | `tool_result` | `content[].type == "tool_result"` | `item.completed` of the same item types → `item.aggregated_output` / `item.exit_code` / `item.status` | |
 | `result` (terminal) | `type == "result"` | `type == "turn.completed"` (or `turn.failed` on error) | sets stats |
-| `tokens_input` | `usage.input_tokens` | `usage.input_tokens` | |
-| `tokens_output` | `usage.output_tokens` | `usage.output_tokens` | `reasoning_output_tokens` separate |
-| `cache_creation_tokens` | `usage.cache_creation_input_tokens` | **None** | not reported |
-| `cache_read_tokens` | `usage.cache_read_input_tokens` | `usage.cached_input_tokens` | |
+| `tokens_input` | sum of `modelUsage.*.inputTokens`, else `usage.input_tokens` | `usage.input_tokens` | |
+| `tokens_output` | sum of `modelUsage.*.outputTokens`, else `usage.output_tokens` | `usage.output_tokens` | `reasoning_output_tokens` separate |
+| `cache_creation_tokens` | sum of `modelUsage.*.cacheCreationInputTokens`, else `usage.cache_creation_input_tokens` | **None** | not reported |
+| `cache_read_tokens` | sum of `modelUsage.*.cacheReadInputTokens`, else `usage.cache_read_input_tokens` | `usage.cached_input_tokens` | |
 | `cost_usd` | `total_cost_usd` / `cost_usd` | **None** | not reported |
 | `request_id` | `assistant` event `request_id` | `thread.started` → `thread_id` | session-id analog |
 | `final_text` | `result` string | last `agent_message` item `text` | `-o FILE` equivalent |

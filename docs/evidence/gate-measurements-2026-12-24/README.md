@@ -55,6 +55,13 @@ out of the stale set, a reading made after seeing the data.
 `~/temp`, `~/bitbucket` and `~/github`. `cache_read_totals.py` reads the stream
 logs there.
 
+## `modelUsage` against `usage` and the per-message sum
+
+`model_usage_totals.py` reads the same stream logs. Of 1,533 result envelopes,
+1,259 carry `modelUsage`. Among those it was never more than 1% below `usage` or
+the per-message sum in any of input, cache-read or cache-write tokens, and the
+sum of its `costUSD` equalled `total_cost_usd` in all 1,259.
+
 ## Batch re-entry probe (#430)
 
 `probe_430.py` ran from a scratch directory with `tests/` on the import path. It
