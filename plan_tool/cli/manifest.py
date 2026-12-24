@@ -21,7 +21,7 @@ import sys
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Sequence
 
 from plan_tool.branch_binding import BranchBindingError, clear_binding, set_binding
 from plan_tool.branch_ownership import OWNER_AD_HOC, OWNER_CONVENTION, branch_owner
@@ -56,7 +56,7 @@ from plan_tool.project_config import (
 from plan_tool.parser import ParseError, ValidationError, parse_plan
 from plan_tool.style import error, info, success, warn
 from plan_tool.sweep import (
-    _dedupe_archive_path,
+    _archive_destination,
     OrphanPlan,
     SweepClassification,
     SweepReport,
@@ -700,8 +700,9 @@ def cmd_sweep(args: argparse.Namespace) -> int:
     )
 
     duplicate_archive_results: list[tuple[Path, Path]] = []
+    duplicate_failures: list[tuple[Path, str]] = []
     if ctx.duplicate_paths and getattr(args, "archive_duplicates", False):
-        duplicate_archive_results = _archive_duplicate_plans(
+        duplicate_archive_results, duplicate_failures = _archive_duplicate_plans(
             ctx.duplicate_paths, dry_run=args.dry_run
         )
 
@@ -711,14 +712,16 @@ def cmd_sweep(args: argparse.Namespace) -> int:
         manifest_path=manifest_path,
         report_only=args.report_only,
         duplicate_archive_results=duplicate_archive_results,
+        duplicate_failures=duplicate_failures,
         duplicates_archived=getattr(args, "archive_duplicates", False),
         orphans=orphans,
     )
 
+    pruned = False
     # Missing entries remain sweep-owned housekeeping. Unregistered plans
     # above are report-only and must go through the explicit ``register`` verb.
     if name is None and not args.report_only:
-        _prompt_remove_missing(
+        pruned = _prompt_remove_missing(
             ctx.missing_paths,
             manifest_path=manifest_path,
             repo_root=ctx.repo_root,
@@ -733,11 +736,14 @@ def cmd_sweep(args: argparse.Namespace) -> int:
     # moved nothing, which is not a failure.
     if getattr(args, "commit", False):
         n_archived = sum(1 for o in report.archived if o.archived_to is not None)
+        manifest_changed = pruned or any(o.deregistered for o in report.archived)
         committed = commit_all(
             ctx.repo_root,
             _sweep_commit_subject(n_archived),
             _sweep_commit_footprint(
-                ctx.repo_root, manifest_path, report, duplicate_archive_results
+                manifest_path if manifest_changed else None,
+                report,
+                duplicate_archive_results,
             ),
         )
         if committed.rc != 0:
@@ -757,21 +763,21 @@ def cmd_sweep(args: argparse.Namespace) -> int:
 
 
 def _sweep_commit_footprint(
-    repo_root: Path,
-    manifest_path: Path,
+    manifest_path: Optional[Path],
     report: SweepReport,
     duplicate_archive_results: list[tuple[Path, Path]],
 ) -> list[Path]:
-    """Paths a sweep wrote: manifest, plan-tool's state directory, and both
-    sides of every move.
+    """Paths a sweep wrote: the manifest (``None`` when the run left it
+    alone) and both sides of every move. Nothing else under ``.plan-tool/``
+    is listed: the default manifest lives there.
 
     Both sides matter: the source is a delete and the destination an add, so
     staging them together lets git record a rename. Missing-entry prunes only
-    edit the manifest, which is already listed.
+    edit the manifest.
     """
-    from plan_tool.cli.commit_footprint import plan_tool_state_dir
-
-    paths: list[Path] = [manifest_path, plan_tool_state_dir(repo_root)]
+    paths: list[Path] = []
+    if manifest_path is not None:
+        paths.append(manifest_path)
     for outcome in report.archived:
         paths.extend(outcome.touched_paths())
     for src, dest in duplicate_archive_results:
@@ -794,29 +800,29 @@ def _sweep_commit_subject(n_archived: int) -> str:
 
 def _archive_duplicate_plans(
     duplicates: list[Path], *, dry_run: bool
-) -> list[tuple[Path, Path]]:
+) -> tuple[list[tuple[Path, Path]], list[tuple[Path, str]]]:
     """Move each duplicate to ``archive/`` beside its parent directory.
 
-    Returns ``(source, destination)`` pairs. Best-effort: a duplicate
-    that fails to move (e.g. permission denied) is silently skipped so
-    one bad path doesn't abort the rest. When ``dry_run`` is True, no
-    filesystem changes happen but the planned destinations are still
-    returned for reporting.
+    Returns ``(source, destination)`` pairs and ``(source, reason)`` pairs for
+    the duplicates that could not move, so one bad path does not abort the
+    rest. When ``dry_run`` is True, no filesystem changes happen but the
+    planned destinations are still returned for reporting.
     """
-    results: list[tuple[Path, Path]] = []
+    moved: list[tuple[Path, Path]] = []
+    failed: list[tuple[Path, str]] = []
     for src in duplicates:
-        dest_dir = src.parent / "archive"
         try:
-            # ``rename`` replaces an existing file, so never aim at an earlier
-            # archive. The lookup can raise too, on an unsearchable folder.
-            dest, _ = _dedupe_archive_path(dest_dir, src.stem, src.suffix)
+            # ``rename`` replaces an existing file, so the destination is free.
+            dest, _ = _archive_destination(
+                src.parent / "archive", src.stem, src.suffix, dry_run=dry_run
+            )
             if not dry_run:
-                dest_dir.mkdir(parents=True, exist_ok=True)
                 src.rename(dest)
-        except OSError:
+        except OSError as exc:
+            failed.append((src, str(exc)))
             continue
-        results.append((src, dest))
-    return results
+        moved.append((src, dest))
+    return moved, failed
 
 
 def _prompt_remove_missing(
@@ -826,7 +832,7 @@ def _prompt_remove_missing(
     repo_root: Path,
     dry_run: bool,
     yes: bool,
-) -> None:
+) -> bool:
     """Offer to deregister manifest entries whose files no longer exist.
 
     Called after the sweep report has already listed the missing paths,
@@ -841,17 +847,17 @@ def _prompt_remove_missing(
       keep — deregistration is one-way (re-adding needs ``register``).
 
     Best-effort per entry: a manifest-write failure on one path is
-    reported and the rest still proceed.
+    reported and the rest still proceed. Returns whether the manifest changed.
     """
     if not missing:
-        return
+        return False
     n = len(missing)
     noun = "entry" if n == 1 else "entries"
 
     if dry_run:
         print()
         print(f"would remove {n} missing {noun} from the manifest (--dry-run)")
-        return
+        return False
 
     if not yes:
         if not sys.stdin.isatty():
@@ -861,7 +867,7 @@ def _prompt_remove_missing(
                 "(or `plan-tool deregister <slug>`) to prune.",
                 file=sys.stderr,
             )
-            return
+            return False
         import builtins
 
         print()
@@ -875,10 +881,10 @@ def _prompt_remove_missing(
             )
         except (EOFError, KeyboardInterrupt):
             print("\n  cancelled — manifest left unchanged.", file=sys.stderr)
-            return
+            return False
         if answer not in ("y", "yes"):
             print("  kept — manifest left unchanged.", file=sys.stderr)
-            return
+            return False
 
     removed: list[Path] = []
     for p in missing:
@@ -899,6 +905,7 @@ def _prompt_remove_missing(
         except ValueError:
             display = str(p)
         print(f"  - {display}")
+    return bool(removed)
 
 
 def _print_sweep_report(
@@ -909,6 +916,7 @@ def _print_sweep_report(
     report_only: bool,
     duplicate_archive_results: Optional[list[tuple[Path, Path]]] = None,
     duplicates_archived: bool = False,
+    duplicate_failures: Sequence[tuple[Path, str]] = (),
     orphans: Optional[list[OrphanPlan]] = None,
 ) -> None:
     """Render :func:`cmd_sweep`'s output to stdout.
@@ -933,6 +941,7 @@ def _print_sweep_report(
     else:
         prefix = "sweep: "
         archive_verb = "archived"
+    if not report_only:
         completed_n = sum(o.archived_to is not None for o in report.archived)
 
     parts = [f"{completed_n} {archive_verb}"]
@@ -1029,7 +1038,13 @@ def _print_sweep_report(
             print(f"{verb}:")
             for src, dest in duplicate_archive_results:
                 print(f"  - {src} → {dest}")
-        elif not duplicates_archived:
+        if duplicate_failures:
+            print()
+            print("not archived:")
+            for src, reason in duplicate_failures:
+                print(f"  - {src}")
+                print(f"      ! {reason}", file=sys.stderr)
+        if not duplicates_archived:
             print(
                 "  hint: pass --archive-duplicates to move these into "
                 "an `archive/` subdirectory beside each duplicate"

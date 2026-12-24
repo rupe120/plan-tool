@@ -122,7 +122,7 @@ class TestArchiveDuplicatePlans:
     def test_dry_run_returns_planned_dest_without_moving(self, tmp_path) -> None:
         src = tmp_path / "1-dup.md"
         src.write_text("body", encoding="utf-8")
-        results = _archive_duplicate_plans([src], dry_run=True)
+        results, _ = _archive_duplicate_plans([src], dry_run=True)
         assert results == [(src, src.parent / "archive" / src.name)]
         assert src.is_file()  # untouched
         assert not (src.parent / "archive").exists()
@@ -130,7 +130,7 @@ class TestArchiveDuplicatePlans:
     def test_move_relocates_into_archive_subdir(self, tmp_path) -> None:
         src = tmp_path / "1-dup.md"
         src.write_text("body", encoding="utf-8")
-        results = _archive_duplicate_plans([src], dry_run=False)
+        results, _ = _archive_duplicate_plans([src], dry_run=False)
         dest = src.parent / "archive" / src.name
         assert results == [(src, dest)]
         assert not src.exists()
@@ -143,7 +143,7 @@ class TestArchiveDuplicatePlans:
         earlier.parent.mkdir()
         earlier.write_text("old", encoding="utf-8")
 
-        results = _archive_duplicate_plans([src], dry_run=False)
+        results, _ = _archive_duplicate_plans([src], dry_run=False)
 
         assert results == [(src, earlier.parent / "1-dup.2.md")]
         assert earlier.read_text(encoding="utf-8") == "old"
@@ -155,19 +155,44 @@ class TestArchiveDuplicatePlans:
         """``Path.exists`` raises on this on 3.13, though not on 3.14."""
         from plan_tool.cli import manifest as manifest_mod
 
-        def refuse(*_args):
+        def refuse(*_args, **_kwargs):
             raise PermissionError("no search bit")
 
-        monkeypatch.setattr(manifest_mod, "_dedupe_archive_path", refuse)
+        monkeypatch.setattr(manifest_mod, "_archive_destination", refuse)
         src = tmp_path / "1-dup.md"
         src.write_text("body", encoding="utf-8")
 
-        assert _archive_duplicate_plans([src], dry_run=False) == []
+        assert _archive_duplicate_plans([src], dry_run=False) == (
+            [], [(src, "no search bit")]
+        )
         assert src.is_file()
 
     def test_unmovable_source_is_skipped(self, tmp_path) -> None:
         missing = tmp_path / "1-gone.md"  # never created → rename raises OSError
-        assert _archive_duplicate_plans([missing], dry_run=False) == []
+        moved, failed = _archive_duplicate_plans([missing], dry_run=False)
+        assert moved == []
+        assert [src for src, _reason in failed] == [missing]
+
+
+class TestPrintDuplicateFailures:
+    def test_a_duplicate_that_could_not_move_is_reported(
+        self, tmp_repo, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Silence would read as there having been nothing to archive."""
+        ctx = _ctx(tmp_repo)
+        src = tmp_repo.plans_dir / "1-dup.md"
+        ctx.duplicate_paths.append(src)
+
+        _print_sweep_report(
+            SweepReport(classifications=[]), ctx=ctx,
+            manifest_path=tmp_repo.manifest_path, report_only=False,
+            duplicates_archived=True, duplicate_failures=[(src, "no search bit")],
+        )
+
+        out, err = capsys.readouterr()
+        assert "not archived:" in out and str(src) in out
+        assert "no search bit" in err
+        assert "pass --archive-duplicates" not in out
 
 
 class TestPromptRemoveMissing:
@@ -1094,6 +1119,19 @@ class TestSweepCommit:
         assert rc == 2
         assert "clean working tree" in capsys.readouterr().err
 
+    def test_dry_run_headline_leaves_out_a_plan_it_would_skip(
+        self, tmp_repo, capsys
+    ) -> None:
+        from plan_tool.cli import main
+
+        _add_completed_plan(tmp_repo)
+        tmp_repo.write_manifest()
+        (tmp_repo.plans_dir / "archive").write_text("", encoding="utf-8")
+
+        assert main(tmp_repo.argv("sweep", "--dry-run", "-y")) == 0
+
+        assert "sweep (dry-run): 0 would archive" in capsys.readouterr().out
+
     def test_commit_rejects_dry_run(self, tmp_repo, capsys) -> None:
         from plan_tool.cli import main
 
@@ -1191,6 +1229,41 @@ class TestSweepCommit:
         out = capsys.readouterr().out
         assert "not archived:" in out
         assert "\narchived:" not in out
+
+    @pytest.mark.parametrize("location", ["structured_plans.json", ".plan-tool/plans.json"])
+    def test_commit_leaves_a_manifest_the_sweep_did_not_change(
+        self, tmp_repo, monkeypatch, location
+    ) -> None:
+        """An edit made while the sweep ran is the operator's, including in the
+        default manifest, which lives in plan-tool's state directory."""
+        from plan_tool.cli import main
+
+        _real_git_repo(tmp_repo)
+        tmp_repo.manifest_path = tmp_repo.root / location
+        tmp_repo.manifest_path.parent.mkdir(exist_ok=True)
+        plan = _add_completed_plan(tmp_repo)
+        tmp_repo.write_manifest()
+        detail = tmp_repo.plans_dir / "plan-details" / "done" / "01-step.md"
+        detail.parent.mkdir(parents=True)
+        detail.write_bytes(b"caf\xe9\n")
+        _git_commit_all(tmp_repo.root, "init")
+        edited = tmp_repo.manifest_path.read_text(encoding="utf-8") + "\n"
+        from plan_tool.cli import manifest as manifest_mod
+
+        real = manifest_mod.sweep_plans
+
+        def _sweep_then_edit(*a, **kw):
+            report = real(*a, **kw)
+            tmp_repo.manifest_path.write_text(edited, encoding="utf-8")
+            return report
+
+        monkeypatch.setattr(manifest_mod, "sweep_plans", _sweep_then_edit)
+
+        assert main(tmp_repo.argv("sweep", "--commit", "-y")) == 0
+
+        assert plan.is_file()
+        assert not any(s.startswith("sweep") for s in _git_log_subjects(tmp_repo.root))
+        assert tmp_repo.manifest_path.read_text(encoding="utf-8") == edited
 
     def test_commit_leaves_unrelated_dirty_file_uncommitted(
         self, tmp_repo, monkeypatch

@@ -719,7 +719,35 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: a stray archived copy met in use.
 
-### Create replacement and source archives cross the publication lock boundary
+### `sweep` and `withdraw` end in a traceback when the manifest cannot be written
+
+- **Files:** `plan_tool/sweep.py:archive_completed_plan`, `plan_tool/sweep.py:withdraw_plan`,
+  `plan_tool/cli/manifest.py:_prompt_remove_missing`.
+- **Symptom:** read in code, not reproduced. `remove_from_manifest` can raise `OSError`, and these callers catch
+  only `CreateError`. The plan has already moved, so no report or commit follows and the entry dangles.
+- **Fix:** catch `OSError` at those calls and report it as skipped.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: an unwritable manifest met in use.
+
+### `sweep --dry-run` can promise an archive the real run refuses
+
+- **Files:** `plan_tool/sweep.py:_archive_destination`.
+- **Symptom:** read in code, not reproduced. With a read-only plans folder or a dangling `archive` link, the
+  preview promises a move the real run then refuses and reports. The same happens for an unreadable or non-UTF-8
+  plan-details file, which the preview never reads.
+- **Fix:** refuse those cases in the preview, or say it does not test them.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: a wrong preview met in use.
+
+### A duplicates-only `sweep --commit` is titled "manifest hygiene"
+
+- **Files:** `plan_tool/cli/manifest.py:_sweep_commit_subject`.
+- **Symptom:** read in code, not reproduced. With only duplicate files moved, the commit holds the moves and no
+  manifest change, but the subject counts archived plans only.
+- **Fix:** give a duplicates-only run its own subject.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+
+### `withdraw` crashes after succeeding when `archive/` links outside the repository\n\n- **Files:** `plan_tool/cli/manifest.py:cmd_withdraw`.\n- **Symptom:** read in code, not reproduced. The plan moves and is deregistered, then `relative_to(repo_root)` on\n  the resolved destination raises, so the command reports an unexpected error.\n- **Fix:** print the absolute path when it is outside the root, as the sweep report does.\n- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.\n  Evidence gate: a linked `archive/` met in use.\n\n### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans
   in checkouts other than the one create holds. A replacement that cannot
@@ -1392,18 +1420,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review of the automatic-split intent offer, 2026-12-23.
 
-### `sweep` can name an archive path that does not exist, or not the one it writes
-
-- **Files:** `plan_tool/sweep.py`
-- **Symptom:** `sweep --dry-run` prints `archive/<name>` even when that file
-  exists and the real run writes `<stem>.2`. The details collision note says
-  `plan-details/<slug>` already exists when only the preferred `<slug>.N` does.
-- **Fix:** preview through `_dedupe_archive_path`, and name the first folder
-  tried in the note (`plan_tool/sweep.py`).
-- **Verification:** a test per case with the colliding file or folder present.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
 ### A split or merge can ask about an intent and then refuse
 
 - **Files:** `plan_tool/detail.py`, `plan_tool/launcher.py`
@@ -1414,31 +1430,6 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/launcher.py:escalate_to_split`.
 - **Verification:** a test per site that no intent is drafted.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
-### An unusable `archive` path crashes `sweep` and `withdraw`
-
-- **Files:** `plan_tool/sweep.py`
-- **Symptom:** when `archive/` cannot be created (a file sits there, or the
-  folder is read-only), the command ends in a traceback; plans already archived
-  in that run get no report and no `--commit`.
-- **Fix:** record the `OSError` on the outcome's `skipped` list
-  (`plan_tool/sweep.py:archive_completed_plan`, `withdraw_plan`).
-- **Verification:** a test per mover with `archive` as a regular file.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
-### `sweep --commit` commits manifest edits it did not make
-
-- **Files:** `plan_tool/cli/manifest.py`
-- **Symptom:** the commit footprint always lists the manifest, so a hand edit
-  made while the sweep runs (a dirty tree at the start is refused) is committed
-  as "sweep: manifest hygiene" when nothing was archived or pruned.
-- **Fix:** list the manifest only when the run changed it
-  (`plan_tool/cli/manifest.py:_sweep_commit_footprint`).
-- **Verification:** a test that edits the manifest during a sweep whose plan
-  cannot move.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review before the 1.13.0 release, 2026-12-23.
 
 ### `merge` previews and confirms a merge it then refuses for a detail file
@@ -1452,17 +1443,6 @@ Durable re-open conditions for retired items are recorded in
 - **Verification:** a test per route that the refusal names the file and the
   walk goes on to its next finding.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
-### `sweep --archive-duplicates` says nothing about a duplicate it cannot move
-
-- **Files:** `plan_tool/cli/manifest.py`
-- **Symptom:** a failed move is skipped silently and the command exits 0, so it
-  looks like there was nothing to do.
-- **Fix:** return the failures with their reason and print them under "not
-  archived:" (`plan_tool/cli/manifest.py:_archive_duplicate_plans`).
-- **Verification:** a test with a duplicate whose `archive/` is a regular file.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review before the 1.13.0 release, 2026-12-23.
 
 ## ROADMAP
