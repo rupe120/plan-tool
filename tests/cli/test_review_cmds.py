@@ -4142,6 +4142,11 @@ class TestReconcilePlanRefusesImplementedScope:
         [
             ("pending", ["--step", "1"], "step 1 is already implemented"),
             ("done", [], "every committed step is already implemented"),
+            # --refresh ignores --step, so naming another step changes nothing.
+            (
+                "pending\n    scope: deferred", ["--refresh", "--step", "2"],
+                "every committed step is already implemented",
+            ),
             # A parked step does not keep a finished plan open.
             (
                 "pending\n    scope: deferred", [],
@@ -4169,7 +4174,7 @@ class TestReconcilePlanRefusesImplementedScope:
             assert main(tmp_repo.argv("reconcile-plan", "demo", *scope, *extra)) == 2
             err = capsys.readouterr().err
             assert expected in err
-            flag = " ".join(scope) if scope else "--all"
+            flag = "--all" if "every" in expected else " ".join(scope)
             assert f"reconcile-code demo {flag}" in err and "annotate" in err
         assert path.read_bytes() == before
 

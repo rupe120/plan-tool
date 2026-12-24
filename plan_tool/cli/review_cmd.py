@@ -710,14 +710,15 @@ def _refuse_implemented_scope(args: argparse.Namespace, path: Path) -> Optional[
     done = {s.id for s in plan.steps if s.status is StepStatus.DONE}
     if args.step is not None and args.step in done:
         what, scope = f"step {args.step} is", f"--step {args.step}"
-    elif args.step is None and plan.all_steps_done:
+    elif plan.all_steps_done and (args.step is None or args.refresh):
+        # ``--refresh`` ignores ``--step`` and covers every drifted step.
         what, scope = "every committed step is", "--all"
     else:
         return None
     return (
         f"{what} already implemented (status: done); reconcile-plan would rewrite "
         "the plan to match the code it produced. Use `plan-tool reconcile-code "
-        f"{args.name} {scope}` for drift from the plan (it needs detail files), or `plan-tool annotate "
+        f"{args.name} {scope}` for drift from the plan (it needs detail files, and --all includes parked steps), or `plan-tool annotate "
         f"{path}` to judge it and seed the next iteration. --allow-implemented "
         "overrides."
     )
