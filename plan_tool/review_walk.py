@@ -1068,7 +1068,8 @@ def _prompt_for_annotation(
                     continue
                 if msg:
                     output_fn(f"  {msg}")
-                if enable_apply_all:
+                # A refused or failed first apply leaves apply-all off.
+                if enable_apply_all and not (state.apply_failed or state.apply_skip):
                     state.yes_to_all = True
                     output_fn(
                         "  (apply-all) enabled — remaining recs will be "

@@ -121,6 +121,29 @@ def _publish_remote_answers(
 
 
 class TestWalkRecommendationsHappyPath:
+    def test_apply_all_on_a_refused_finding_still_prompts_for_the_next(
+        self, tmp_path: Path
+    ) -> None:
+        """A refusal would otherwise apply every remaining finding unasked."""
+        saved = _make_saved_review(tmp_path, _rec(), _rec("step2-deps-def67890"))
+        out_fn, output = _capture_output()
+        state = WalkState()
+        applied: list[str] = []
+
+        def action(rec: Recommendation) -> str:
+            applied.append(rec.id)
+            state.apply_skip = True
+            return "refused"
+
+        walk_recommendations(
+            saved, input_fn=_queue_input(["aa", "s"]), output_fn=out_fn,
+            action_fn=action, state=state,
+            extra_apply_sources=frozenset({"deps"}),
+        )
+
+        assert applied == ["step1-deps-abc12345"]
+        assert not state.yes_to_all
+
     def test_marks_done(self, tmp_path: Path) -> None:
         saved = _make_saved_review(tmp_path, _rec())
         out_fn, output = _capture_output()
