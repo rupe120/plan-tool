@@ -19,6 +19,7 @@ from typing import Callable, Optional
 import pytest
 
 from plan_tool import create as create_module
+from plan_tool.run_log import RunLogWriter
 from tests.seed_fixtures import NONE_GUARDRAILS
 from plan_tool.create import (
     CreateError,
@@ -459,6 +460,31 @@ class TestProposeDistilledSeed:
     def test_refusal_on_double_failure(self) -> None:
         outcome = propose_distilled_seed_from_claude("seed", lambda _p: "garbage")
         assert outcome.is_refused and outcome.reason
+
+    def test_each_rejected_reply_is_retained_and_logged(self, tmp_path: Path) -> None:
+        """A refused distillation must be diagnosable after the console is gone."""
+        repo, out_dir, _ = _repo(tmp_path)
+        logger = RunLogWriter.start(
+            repo_root=repo, slug="demo", command="create", argv=[]
+        )
+        outcome = propose_distilled_seed_from_claude(
+            "seed", lambda _p: "garbage",
+            slug="demo", output_dir=out_dir, repo_root=repo, run_logger=logger,
+        )
+        logger.run_end(outcome="refused", rc=2)
+
+        assert outcome.is_refused
+        events = [
+            json.loads(line)
+            for path in (repo / ".plan-tool" / "runs" / "demo").glob("*.jsonl")
+            for line in path.read_text(encoding="utf-8").splitlines()
+        ]
+        for name in ("model_failure_receipt", "parse_failure"):
+            rows = [e for e in events if e["event"] == name]
+            assert [e["attempt"] for e in rows] == [1, 2], name
+        assert all("one JSON object" in e["detail"] for e in rows)
+        replies = [repo / e["failure_path"] for e in rows]
+        assert [p.read_text(encoding="utf-8") for p in replies] == ["garbage"] * 2
 
     def test_checkpoint_save_then_hit(self, tmp_path: Path) -> None:
         repo, out_dir, _ = _repo(tmp_path)

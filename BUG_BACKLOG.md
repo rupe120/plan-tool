@@ -490,9 +490,10 @@ Durable re-open conditions for retired items are recorded in
   merged with the raw seed by design, and the right merge rule is a product
   decision.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
-  Reopen condition: a crash on plan-tool 1.x with the retained
-  `.plan-tool/checkpoints/<slug>/create-distill-seed.json` and the crash log,
-  so the distilled body that repeats a title can be replayed.
+  Reopen condition: this failure on plan-tool 1.x with the retained
+  `.plan-tool/checkpoints/<slug>/create-distill-seed.json`, so the distilled
+  body that repeats a title can be replayed. It is now a handled refusal that
+  writes no crash log; the refusal text is in the run log's `run_end.error`.
 - **Origin:** the discord-cfg repository (`rupe120/discord-config`), writing a
   seed for its milestone 3 plan, 2026-10-17. Not checked against the existing
   tests for `create`, so a test that pins the current joining behavior may
@@ -917,6 +918,11 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: whether the closing `result` also undercounts when Claude Code runs against the Anthropic API
   rather than Bedrock. The measurement above is Bedrock only.
+  **Answered 2026-12-24, so the gate is met:** it does. In saved stream logs,
+  `result.usage` cache reads differ by more than 1% from the per-message sum in
+  9 of 767 multi-turn calls with non-Bedrock message ids and no subagent (the
+  widest gap seen across all calls, 12,142,305 tokens). Far rarer than on the
+  Bedrock run above. `plan-tool runs clear` deletes these streams.
 - **Origin:** 2026-12-17 reconciliation of a `create` run against Bedrock's token counts.
 
 ### `claude_call_end` output tokens are about half of what Bedrock bills for the same call
@@ -963,7 +969,9 @@ Durable re-open conditions for retired items are recorded in
   level.
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a few runs per supported Claude model on one seed, recording
-  where each puts the keys.
+  where each puts the keys. A rejected reply is kept under
+  `.plan-tool/parse-failures/<slug>/propose_distilled_seed-*` and named by a
+  `parse_failure` run-log event.
 
 ### A long prompt still travels as one argument to `cursor` and `agy`
 
@@ -973,6 +981,9 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** check that each CLI reads a prompt from stdin, then route long prompts through `_argv_or_stdin`.
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a long prompt on either backend, or the CLI's documented stdin form.
+  **Seen 2026-12-24:** run logs hold `cursor` `backend_spawn` events with
+  `prompt_bytes` over 131,072 (largest 166,105), on macOS, so the gate is
+  met. No spawn failure on Linux is recorded.
 
 ### `create --from-existing` crashes on a source that is not UTF-8
 
@@ -997,6 +1008,7 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** publish them through `parser.publish_plan_bytes`, or record why a
   first write does not need it.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: a truncated plan file seen after an interrupt.
 
 ### A failed `split` can leave the split step's own detail body in `archive/` when a downstream file takes its name
 
@@ -1009,6 +1021,7 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** journal that archive too, as the merge path does, or show the target
   can never own the destination.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: a detail body found only in `archive/` after a failed `split`.
 
 ### A repository Git refuses to open gets no retry guard, so a failed backend call can be re-run over its own edits
 
@@ -1024,6 +1037,7 @@ Durable re-open conditions for retired items are recorded in
 - **Fix:** none chosen. It needs a way to ask Git "is there a repository here"
   that does not fail for the same reason the status read did.
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: a retried backend call in a repository Git refuses to open.
 
 ### A `create --iterate` re-proposal that reuses a done or current step's id for a different step drops the executed step from the plan, and a reworded title resets a finished step
 

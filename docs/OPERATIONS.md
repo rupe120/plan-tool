@@ -318,7 +318,7 @@ past your terminal's scroll buffer.
   still gets its cause on record.
 - `model_failure_receipt` — redacted evidence for a rejected reply from
   roadmap fresh-stage authoring, `create` (`propose_steps`,
-  `propose_references`), `detail` (`detail-step-NN`, `reason: parse`),
+  `propose_references`, `propose_distilled_seed`), `detail` (`detail-step-NN`, `reason: parse`),
   candidate proposal and review (`roadmap-candidate-*` phases), the
   conceptual-audit call of logged standalone `completeness-audit --iterate` and
   of nested completeness tails on default `detail`, `split`, or `merge`

@@ -1107,8 +1107,11 @@ A step that declares no files is exempt from `no-edits-applied`.
 
 **`create` emits this receipt** where it captures a rejected reply, beside the
 unchanged `parse_failure` row: `phase: "propose_steps"` (first rejection and
-discarded repair, `attempt` 1 or 2) and `phase: "propose_references"`
-(`attempt: 2`, `reason: "unparseable_references_json"`). A rejection with no
+discarded repair, `attempt` 1 or 2), `phase: "propose_references"`
+(`attempt: 2`, `reason: "unparseable_references_json"`) and
+`phase: "propose_distilled_seed"` (each reply that fails to parse or validate,
+`attempt` 1 or 2, `reason: "invalid_distill_response"`; its `parse_failure` row
+names the failed rule in `detail`). A rejection with no
 classified reason uses `reason: "unclassified_rejection"`. The sidecar lives under
 `.plan-tool/parse-failures/<plan-slug>/<phase>-iter<N>-attempt<K>-<timestamp>.txt`.
 A receipt is emitted only where a run logger is attached.

@@ -3006,7 +3006,7 @@ working straight down the tiers.
 - **Evidence:** an integration consumer's `local-execution-mode` plan, 2026-11-17: thirteen detail-grounded rounds, with planned tests at 91 when the owner asked "are we over engineered?". A hand-written "Scope calibration" section cut them to 43, after which rounds converged. The consumer then added audit levels to its own audit contract to express the same idea. Not recorded: whether that plan declared a `risk_profile`, and at which tier.
 - **Counter-evidence to reconcile first:** `2-risk-profile-1.md` (§ "Why a seed convention cannot substitute for a persisted field") measured that a proportionality paragraph pasted into a plan body after detail moved the audit only 18 → 17 findings and raised HIGH 3 → 5, because the new findings contradicted ceremony already written into the bundle. The consumer's "Scope calibration" section converged instead. The entry needs the difference stated (for example, whether that section also cut detail-bundle tests rather than only adding prose) before the design treats plan-body calibration as sufficient.
 - **Conflict to resolve first:** the unjudged seed `plan-seeds/risk-profile-3-advisory-effectiveness.md` keeps authoring context "isolated from completeness-audit behavior and cache reuse" and rules out "audit suppression" without evidence that a smaller boundary cannot hold the invariant. That fence repeats #182's scope choice; no decision record makes it do-not-reopen. The readiness decision either reopens it with this entry's evidence or folds this entry into that seed's decision.
-- **Look-alikes not merged:** #181 / #182 (the shipped tier and its detail-time consumer; this entry extends that tier to the audit rather than adding a second plan-wide field), #404 (what the audit may question about intent, not how much rigor applies), #495 (how many passes run), #490 (a decision on one finding, not a plan-wide level).
+- **Look-alikes not merged:** #181 / #182 (the shipped tier and its detail-time consumer; this entry extends that tier to the audit rather than adding a second plan-wide field), #404 (what the audit may question about intent, not how much rigor applies), `--audit-passes` (how many passes run; decided 2026-12-24, `docs/history/backlog-decisions.md`), #490 (a decision on one finding, not a plan-wide level).
 - **Effort:** medium: the audit prompt, severity classification and report rendering; a schema change only if the decision adds levels.
 - **Risks / fallout:** a tier used to wave away real defects; a tier therefore demotes only robustness findings beyond it, never correctness findings or contract contradictions.
 - **Dependencies:** #181 and #182 (shipped).
@@ -3550,56 +3550,6 @@ working straight down the tiers.
     has another cause, record that and close.
 - **Origin:** 2026-10-19, Integration `construction-batch-driver` Gate 2 rounds 3 to 8.
 
-**#495 — Decide the default number of conceptual-audit passes from measured per-pass yield**
-
-- **Labels:** Route `direct`
-  · Readiness `evidence-gated` (needs the audits above)
-  · Tier `experienced`
-  · Principle `none` — token cost of the conceptual audit; no grounding principle is served directly
-- **What:** once enough audits carry `audit_pass_end` run-log events, compute
-  how often audit passes 2 and 3 add a material finding that pass 1 did not,
-  and decide whether the default `--audit-passes` (3 passes) can drop. The
-  conceptual audit (`plan_audit`) was 47% of the tokens in a 1,480-call
-  run-log ledger (193M of 406.8M non-cached input plus output tokens), and
-  24.8% of saved audits (218 of 879) ended budget-limited at the 3-pass cap.
-  Until now nothing recorded what each pass found, so the value of later
-  passes could not be measured.
-- **Why:** `plan_tool/review.py:audit_plan_until_stable` writes one
-  `audit_pass_end` event per pass since 2026-10-16: pass number, outcome, the
-  finding ids first seen that pass, the material subset, exact counts, and the
-  running unique total. Saved completeness reports keep only the final union.
-  Runs before 2026-10-16 have no such events and cannot be back-filled.
-- **Effort:** small; a read-only analysis of `.plan-tool/runs/*/*.jsonl` with no
-  model calls. Any change to the default is a separate, small edit.
-- **Risks:** the id lists in the event are capped at 40, so compare the exact
-  `new_count` and `material_new_count`, not list lengths. Audits that end early
-  (plan quota, errored passes) are neutral and must not be counted as dry
-  passes. A small or one-plan sample can make later passes look useless or
-  essential; report the number of audits and plans behind the figure.
-- **Dependencies:** about 20 audits recorded after 2026-10-16 (count with
-  `grep -l '"event": "audit_pass_end"' .plan-tool/runs/*/*.jsonl`). Cost per
-  pass uses `claude_call_end` events with phase `plan_audit` and the pass
-  number as the attempt; non-cached input is `input - cache_read` when
-  `input_includes_cached` is true and `input + cache_creation` when false.
-- **Scope contract:**
-  - **Outcome:** a recorded decision (keep, lower, or change the cap) with the
-    measured yield table: per pass number, audits observed, share adding at
-    least one material finding, and the tokens that pass cost.
-  - **In scope:** reading run logs; the table; the decision.
-  - **Out of scope / Non-goals:** changing audit convergence, blocking
-    predicates, qualification, or exit codes; persisting per-pass ids in saved
-    reports; any prompt change; lessons injection (a separate, shelved
-    experiment).
-  - **Allowed behavior changes:** none in this entry. If the decision is to
-    lower the default, that edit is filed as its own entry.
-  - **Allowed reorganization:** none.
-  - **Verification:** the table can be recomputed from the same logs by
-    another reader.
-  - **Stop / defer:** if pass 2 or 3 adds material findings in a non-trivial
-    share of audits, the default stays and this entry closes with that table.
-- **Origin:** 2026-10-16 token-ledger analysis; logging shipped in Bitbucket pull
-  requests 101 and 102 (not backlog ids).
-
 **#381 — Measure whether lesson-equivalence confidence supports its drop threshold**
 
 - **Labels:** Route `direct` · Readiness `parked` · Tier `experienced` · Principle `untriaged`
@@ -3704,6 +3654,8 @@ working straight down the tiers.
 
 - **Labels:** Route `direct` · Readiness `parked` · Tier `experienced` · Principle `untriaged`
 - **Unpark when:** the detector misfires (a false positive or false negative) on a real plan.
+- **Possible misfire to judge:** #490's 2026-11-17 evidence records an
+  `orphaned-deliverable` finding on a backlog file, declined in three rounds.
 - **What:** `detect_orphaned_deliverable` (`plan_tool/review.py`) keys its four
   conditions on a deliverable's path-derived identity symbols. A five-round
   review of the shipped detector showed no single identity breadth satisfies all

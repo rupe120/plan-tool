@@ -16,8 +16,7 @@ closed reason token) shipped 2026-11-16 and left it too.
 
 Adjacent items that stay routed elsewhere and are not owned here: #504 (plan
 level dependencies; routed by `backlog-arc-roadmap`), #385 (a roadmap status
-projection; routed by `backlog-arc-roadmap`), #495 (default audit pass count;
-it reads the same per-call events that `run_end.usage` totals), and the `BUG_BACKLOG.md` entries
+projection; routed by `backlog-arc-roadmap`), and the `BUG_BACKLOG.md` entries
 on `source_seed` after archiving, on the unbuilt-sibling plan shape, and on a
 path a sibling roadmap plan creates.
 
