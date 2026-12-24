@@ -1391,6 +1391,27 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review of the automatic-split intent offer, 2026-12-23.
 
+### `sweep` can name an archive path that does not exist, or not the one it writes
+
+- **Symptom:** `sweep --dry-run` prints `archive/<name>` even when that file
+  exists and the real run writes `<stem>.2`. The details collision note says
+  `plan-details/<slug>` already exists when only the preferred `<slug>.N` does.
+- **Fix:** preview through `_dedupe_archive_path`, and name the first folder
+  tried in the note (`plan_tool/sweep.py`).
+- **Verification:** a test per case with the colliding file or folder present.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** code review before the 1.13.0 release, 2026-12-23.
+
+### `merge` can ask about an intent and then refuse the merge
+
+- **Symptom:** an archive folder that cannot be used, or a rename onto a file
+  another step names, refuses the merge after the operator has reviewed the
+  drafted intent, so the answer is lost.
+- **Fix:** run both refusals before the offer in `plan_tool/detail.py:merge_steps`.
+- **Verification:** a test per refusal that no intent is drafted.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Origin:** code review before the 1.13.0 release, 2026-12-23.
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the
