@@ -1392,18 +1392,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review of the automatic-split intent offer, 2026-12-23.
 
-### `sweep` can name an archive path that does not exist, or not the one it writes
-
-- **Files:** `plan_tool/sweep.py`
-- **Symptom:** `sweep --dry-run` prints `archive/<name>` even when that file
-  exists and the real run writes `<stem>.2`. The details collision note says
-  `plan-details/<slug>` already exists when only the preferred `<slug>.N` does.
-- **Fix:** preview through `_dedupe_archive_path`, and name the first folder
-  tried in the note (`plan_tool/sweep.py`).
-- **Verification:** a test per case with the colliding file or folder present.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
 ### A split or merge can ask about an intent and then refuse
 
 - **Files:** `plan_tool/detail.py`, `plan_tool/launcher.py`
@@ -1414,18 +1402,6 @@ Durable re-open conditions for retired items are recorded in
   `plan_tool/launcher.py:escalate_to_split`.
 - **Verification:** a test per site that no intent is drafted.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
-### An unusable `archive` path crashes `sweep` and `withdraw`
-
-- **Files:** `plan_tool/sweep.py`
-- **Symptom:** when `archive/` cannot be created (a file sits there, or the
-  folder is read-only), the command ends in a traceback; plans already archived
-  in that run get no report and no `--commit`.
-- **Fix:** record the `OSError` on the outcome's `skipped` list
-  (`plan_tool/sweep.py:archive_completed_plan`, `withdraw_plan`).
-- **Verification:** a test per mover with `archive` as a regular file.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review before the 1.13.0 release, 2026-12-23.
 
 ### `sweep --commit` commits manifest edits it did not make
@@ -1452,17 +1428,6 @@ Durable re-open conditions for retired items are recorded in
 - **Verification:** a test per route that the refusal names the file and the
   walk goes on to its next finding.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
-### `sweep --archive-duplicates` says nothing about a duplicate it cannot move
-
-- **Files:** `plan_tool/cli/manifest.py`
-- **Symptom:** a failed move is skipped silently and the command exits 0, so it
-  looks like there was nothing to do.
-- **Fix:** return the failures with their reason and print them under "not
-  archived:" (`plan_tool/cli/manifest.py:_archive_duplicate_plans`).
-- **Verification:** a test with a duplicate whose `archive/` is a regular file.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review before the 1.13.0 release, 2026-12-23.
 
 ## ROADMAP

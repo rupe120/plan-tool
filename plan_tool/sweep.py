@@ -292,6 +292,21 @@ def _dedupe_archive_path(
         n += 1
 
 
+def _archive_destination(
+    archive_dir: Path, stem: str, suffix: str, *, dry_run: bool = False
+) -> tuple[Path, Optional[int]]:
+    """Where a plan file is archived, for every mover and the dry run.
+
+    Makes ``archive_dir`` unless ``dry_run``. Raises ``OSError`` when it cannot
+    be used, which each caller reports for that file and carries on.
+    """
+    if archive_dir.exists() and not archive_dir.is_dir():
+        raise NotADirectoryError(f"{archive_dir} is not a folder")
+    if not dry_run:
+        archive_dir.mkdir(exist_ok=True)
+    return _dedupe_archive_path(archive_dir, stem, suffix)
+
+
 def archive_completed_plan(
     classification: SweepClassification,
     *,
@@ -324,11 +339,13 @@ def archive_completed_plan(
         return outcome
 
     archive_dir = plan_path.parent / archive_dirname
-    archive_dir.mkdir(exist_ok=True)
-
-    archived_path, collision_suffix = _dedupe_archive_path(
-        archive_dir, plan_path.stem, plan_path.suffix
-    )
+    try:
+        archived_path, collision_suffix = _archive_destination(
+            archive_dir, plan_path.stem, plan_path.suffix
+        )
+    except OSError as exc:
+        outcome.skipped.append(f"could not archive {plan_path}: {exc}")
+        return outcome
     # A prior archive of a same-named plan may already sit there. Don't skip —
     # that would leave the manifest entry to dangle once the source is removed.
     # The de-duped target preserves the older archive; its suffix is forwarded
@@ -409,12 +426,14 @@ def withdraw_plan(
         return outcome
 
     archive_dir = plan_path.parent / archive_dirname
-    archive_dir.mkdir(exist_ok=True)
-
     withdrawn_stem = f"{plan_path.stem}.withdrawn"
-    archived_path, collision_suffix = _dedupe_archive_path(
-        archive_dir, withdrawn_stem, plan_path.suffix
-    )
+    try:
+        archived_path, collision_suffix = _archive_destination(
+            archive_dir, withdrawn_stem, plan_path.suffix
+        )
+    except OSError as exc:
+        outcome.skipped.append(f"could not archive {plan_path}: {exc}")
+        return outcome
     notice = _withdrawal_notice(reason, today)
     if not _move_plan_and_details(
         plan_path,
@@ -543,12 +562,13 @@ def _stage_plan_details(
         # Even the preferred/bare target is taken — pick the next free
         # numeric suffix so the details always land somewhere rather
         # than being stranded live.
+        taken = details_dst
         n = 2 if preferred_suffix is None else preferred_suffix + 1
         while details_dst.exists():
             details_dst = details_base / f"{slug}.{n}"
             n += 1
         collision = (
-            f"plan-details archive target {details_base / slug} already "
+            f"plan-details archive target {taken} already "
             f"exists; archived to {details_dst.name} instead"
         )
 
@@ -640,16 +660,17 @@ def sweep_plans(
         if not c.completed:
             continue
         if dry_run:
-            report.archived.append(
-                ArchiveOutcome(
-                    plan_path=c.entry.path,
-                    slug=c.entry.slug,
-                    archived_to=c.entry.path.parent
-                    / ARCHIVE_DIRNAME
-                    / c.entry.path.name,
-                    deregistered=False,
+            preview = ArchiveOutcome(plan_path=c.entry.path, slug=c.entry.slug)
+            try:
+                preview.archived_to, _ = _archive_destination(
+                    c.entry.path.parent / ARCHIVE_DIRNAME,
+                    c.entry.path.stem,
+                    c.entry.path.suffix,
+                    dry_run=True,
                 )
-            )
+            except OSError as exc:
+                preview.skipped.append(f"could not archive {c.entry.path}: {exc}")
+            report.archived.append(preview)
         else:
             outcome = archive_completed_plan(
                 c,

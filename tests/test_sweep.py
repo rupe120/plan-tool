@@ -1660,6 +1660,54 @@ def test_no_collision_note_for_a_plan_that_stayed(tmp_path: Path, mover: str) ->
     assert not any("archived to" in reason for reason in skipped)
 
 
+@pytest.mark.parametrize("mover", ["sweep", "withdraw", "dry-run"])
+def test_an_archive_path_that_is_not_a_folder_leaves_the_plan_and_says_why(
+    tmp_path: Path, mover: str
+) -> None:
+    repo, plans_dir, manifest, _detail = _completed_plan_with_detail(tmp_path)
+    plan = plans_dir / "1-foo.md"
+    (plans_dir / "archive").write_text("in the way\n", encoding="utf-8")
+
+    if mover == "dry-run":
+        [outcome] = sweep_plans(
+            collect_plan_entries([plan]), manifest_path=manifest,
+            repo_root=repo, dry_run=True,
+        ).archived
+    else:
+        outcome = _archive(mover, repo, plan, manifest)
+
+    assert outcome.archived_to is None
+    assert any("is not a folder" in reason for reason in outcome.skipped)
+    assert plan.is_file()
+
+
+def test_a_dry_run_names_the_file_the_real_run_will_write(tmp_path: Path) -> None:
+    repo, plans_dir, manifest, _detail = _completed_plan_with_detail(tmp_path)
+    plan = plans_dir / "1-foo.md"
+    (plans_dir / "archive").mkdir()
+    (plans_dir / "archive" / "1-foo.md").write_text("old\n", encoding="utf-8")
+
+    [preview] = sweep_plans(
+        collect_plan_entries([plan]), manifest_path=manifest,
+        repo_root=repo, dry_run=True,
+    ).archived
+
+    assert preview.archived_to == _archive("sweep", repo, plan, manifest).archived_to
+
+
+def test_the_details_collision_note_names_the_folder_that_was_taken(
+    tmp_path: Path,
+) -> None:
+    repo, plans_dir, manifest, _detail = _completed_plan_with_detail(tmp_path)
+    archive = plans_dir / "archive"
+    (archive / "plan-details" / "foo.2").mkdir(parents=True)
+    (archive / "1-foo.md").write_text("old\n", encoding="utf-8")
+
+    skipped = _archive("sweep", repo, plans_dir / "1-foo.md", manifest).skipped
+
+    assert any(f"{archive / 'plan-details' / 'foo.2'} already" in r for r in skipped)
+
+
 # ---------- a file that is not UTF-8 ----------
 
 

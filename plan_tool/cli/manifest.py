@@ -21,7 +21,7 @@ import sys
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Sequence
 
 from plan_tool.branch_binding import BranchBindingError, clear_binding, set_binding
 from plan_tool.branch_ownership import OWNER_AD_HOC, OWNER_CONVENTION, branch_owner
@@ -56,7 +56,7 @@ from plan_tool.project_config import (
 from plan_tool.parser import ParseError, ValidationError, parse_plan
 from plan_tool.style import error, info, success, warn
 from plan_tool.sweep import (
-    _dedupe_archive_path,
+    _archive_destination,
     OrphanPlan,
     SweepClassification,
     SweepReport,
@@ -700,8 +700,9 @@ def cmd_sweep(args: argparse.Namespace) -> int:
     )
 
     duplicate_archive_results: list[tuple[Path, Path]] = []
+    duplicate_failures: list[tuple[Path, str]] = []
     if ctx.duplicate_paths and getattr(args, "archive_duplicates", False):
-        duplicate_archive_results = _archive_duplicate_plans(
+        duplicate_archive_results, duplicate_failures = _archive_duplicate_plans(
             ctx.duplicate_paths, dry_run=args.dry_run
         )
 
@@ -711,6 +712,7 @@ def cmd_sweep(args: argparse.Namespace) -> int:
         manifest_path=manifest_path,
         report_only=args.report_only,
         duplicate_archive_results=duplicate_archive_results,
+        duplicate_failures=duplicate_failures,
         duplicates_archived=getattr(args, "archive_duplicates", False),
         orphans=orphans,
     )
@@ -794,29 +796,29 @@ def _sweep_commit_subject(n_archived: int) -> str:
 
 def _archive_duplicate_plans(
     duplicates: list[Path], *, dry_run: bool
-) -> list[tuple[Path, Path]]:
+) -> tuple[list[tuple[Path, Path]], list[tuple[Path, str]]]:
     """Move each duplicate to ``archive/`` beside its parent directory.
 
-    Returns ``(source, destination)`` pairs. Best-effort: a duplicate
-    that fails to move (e.g. permission denied) is silently skipped so
-    one bad path doesn't abort the rest. When ``dry_run`` is True, no
-    filesystem changes happen but the planned destinations are still
-    returned for reporting.
+    Returns ``(source, destination)`` pairs and ``(source, reason)`` pairs for
+    the duplicates that could not move, so one bad path does not abort the
+    rest. When ``dry_run`` is True, no filesystem changes happen but the
+    planned destinations are still returned for reporting.
     """
-    results: list[tuple[Path, Path]] = []
+    moved: list[tuple[Path, Path]] = []
+    failed: list[tuple[Path, str]] = []
     for src in duplicates:
-        dest_dir = src.parent / "archive"
         try:
-            # ``rename`` replaces an existing file, so never aim at an earlier
-            # archive. The lookup can raise too, on an unsearchable folder.
-            dest, _ = _dedupe_archive_path(dest_dir, src.stem, src.suffix)
+            # ``rename`` replaces an existing file, so the destination is free.
+            dest, _ = _archive_destination(
+                src.parent / "archive", src.stem, src.suffix, dry_run=dry_run
+            )
             if not dry_run:
-                dest_dir.mkdir(parents=True, exist_ok=True)
                 src.rename(dest)
-        except OSError:
+        except OSError as exc:
+            failed.append((src, str(exc)))
             continue
-        results.append((src, dest))
-    return results
+        moved.append((src, dest))
+    return moved, failed
 
 
 def _prompt_remove_missing(
@@ -909,6 +911,7 @@ def _print_sweep_report(
     report_only: bool,
     duplicate_archive_results: Optional[list[tuple[Path, Path]]] = None,
     duplicates_archived: bool = False,
+    duplicate_failures: Sequence[tuple[Path, str]] = (),
     orphans: Optional[list[OrphanPlan]] = None,
 ) -> None:
     """Render :func:`cmd_sweep`'s output to stdout.
@@ -1029,7 +1032,13 @@ def _print_sweep_report(
             print(f"{verb}:")
             for src, dest in duplicate_archive_results:
                 print(f"  - {src} → {dest}")
-        elif not duplicates_archived:
+        if duplicate_failures:
+            print()
+            print("not archived:")
+            for src, reason in duplicate_failures:
+                print(f"  - {src}")
+                print(f"      ! {reason}", file=sys.stderr)
+        if not duplicates_archived:
             print(
                 "  hint: pass --archive-duplicates to move these into "
                 "an `archive/` subdirectory beside each duplicate"

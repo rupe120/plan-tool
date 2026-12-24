@@ -122,7 +122,7 @@ class TestArchiveDuplicatePlans:
     def test_dry_run_returns_planned_dest_without_moving(self, tmp_path) -> None:
         src = tmp_path / "1-dup.md"
         src.write_text("body", encoding="utf-8")
-        results = _archive_duplicate_plans([src], dry_run=True)
+        results, _ = _archive_duplicate_plans([src], dry_run=True)
         assert results == [(src, src.parent / "archive" / src.name)]
         assert src.is_file()  # untouched
         assert not (src.parent / "archive").exists()
@@ -130,7 +130,7 @@ class TestArchiveDuplicatePlans:
     def test_move_relocates_into_archive_subdir(self, tmp_path) -> None:
         src = tmp_path / "1-dup.md"
         src.write_text("body", encoding="utf-8")
-        results = _archive_duplicate_plans([src], dry_run=False)
+        results, _ = _archive_duplicate_plans([src], dry_run=False)
         dest = src.parent / "archive" / src.name
         assert results == [(src, dest)]
         assert not src.exists()
@@ -143,7 +143,7 @@ class TestArchiveDuplicatePlans:
         earlier.parent.mkdir()
         earlier.write_text("old", encoding="utf-8")
 
-        results = _archive_duplicate_plans([src], dry_run=False)
+        results, _ = _archive_duplicate_plans([src], dry_run=False)
 
         assert results == [(src, earlier.parent / "1-dup.2.md")]
         assert earlier.read_text(encoding="utf-8") == "old"
@@ -155,19 +155,44 @@ class TestArchiveDuplicatePlans:
         """``Path.exists`` raises on this on 3.13, though not on 3.14."""
         from plan_tool.cli import manifest as manifest_mod
 
-        def refuse(*_args):
+        def refuse(*_args, **_kwargs):
             raise PermissionError("no search bit")
 
-        monkeypatch.setattr(manifest_mod, "_dedupe_archive_path", refuse)
+        monkeypatch.setattr(manifest_mod, "_archive_destination", refuse)
         src = tmp_path / "1-dup.md"
         src.write_text("body", encoding="utf-8")
 
-        assert _archive_duplicate_plans([src], dry_run=False) == []
+        assert _archive_duplicate_plans([src], dry_run=False) == (
+            [], [(src, "no search bit")]
+        )
         assert src.is_file()
 
     def test_unmovable_source_is_skipped(self, tmp_path) -> None:
         missing = tmp_path / "1-gone.md"  # never created → rename raises OSError
-        assert _archive_duplicate_plans([missing], dry_run=False) == []
+        moved, failed = _archive_duplicate_plans([missing], dry_run=False)
+        assert moved == []
+        assert [src for src, _reason in failed] == [missing]
+
+
+class TestPrintDuplicateFailures:
+    def test_a_duplicate_that_could_not_move_is_reported(
+        self, tmp_repo, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Silence would read as there having been nothing to archive."""
+        ctx = _ctx(tmp_repo)
+        src = tmp_repo.plans_dir / "1-dup.md"
+        ctx.duplicate_paths.append(src)
+
+        _print_sweep_report(
+            SweepReport(classifications=[]), ctx=ctx,
+            manifest_path=tmp_repo.manifest_path, report_only=False,
+            duplicates_archived=True, duplicate_failures=[(src, "no search bit")],
+        )
+
+        out, err = capsys.readouterr()
+        assert "not archived:" in out and str(src) in out
+        assert "no search bit" in err
+        assert "pass --archive-duplicates" not in out
 
 
 class TestPromptRemoveMissing:
