@@ -1428,6 +1428,33 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: an unusable `archive/` met in use.
 
+### A review-walk merge can fold the plan and then end in an error without recording it
+
+- **Files:** `plan_tool/detail.py:merge_bridge`.
+- **Symptom:** read in code, not reproduced. The apply branch catches `DetailError` and `OSError`;
+  re-authoring can raise `DetailFormatError` for another step's detail file after the fold is saved.
+- **Fix:** catch it there and report `applied` with `apply_error` when the fold persisted.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: an unsupported detail file met during a walk merge.
+
+### A refused merge can lose its reason, or crash, in the review walk and `merge`
+
+- **Files:** `plan_tool/detail.py:merge_bridge`, `plan_tool/cli/authoring.py:cmd_merge`.
+- **Symptom:** read in code, not reproduced. The walk shows a generic guess for a `DetailError`
+  refusal such as a path clash; `merge` reports an unreadable member body as an unexpected error.
+- **Fix:** set `apply_error` on the `DetailError` outcome; handle `OSError` in `cmd_merge`.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: either refusal met in use.
+
+### Answering apply-all on a refused finding still turns apply-all on
+
+- **Files:** `plan_tool/review_walk.py`.
+- **Symptom:** read in code, not reproduced. `yes_to_all` is set before `apply_skip` is checked, so
+  the remaining findings apply without a prompt.
+- **Fix:** enable apply-all only when the answered finding applied, at both places that set it.
+- **Verification:** a walk test where `aa` on a refused finding still prompts for the next one.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the
