@@ -2108,6 +2108,7 @@ def _record_distill_rejection(
     slug: Optional[str],
     attempt: int,
     raw: str,
+    error: Optional[str],
     run_logger: Optional[RunLoggerLike],
 ) -> None:
     """Keep a rejected seed-distillation reply: sidecar plus run-log rows."""
@@ -2137,6 +2138,7 @@ def _record_distill_rejection(
             attempt=attempt,
             failure_path=str(sidecar.path.relative_to(repo_root)),
             reason="invalid_distill_response",
+            detail=error,
         )
 
 
@@ -5890,7 +5892,8 @@ def propose_distilled_seed_from_claude(
                 run_logger.checkpoint_discard(_DISTILL_SEED_CHECKPOINT_NAME, "invalid")
             cached = None
         _record_distill_rejection(
-            repo_root=repo_root, slug=slug, attempt=1, raw=raw, run_logger=run_logger
+            repo_root=repo_root, slug=slug, attempt=1, raw=raw,
+            error=error, run_logger=run_logger,
         )
         tool(f"seed distillation: first attempt failed ({error}); retrying once")
         repair_prompt = _render_distill_prompt(
@@ -5938,7 +5941,8 @@ def propose_distilled_seed_from_claude(
 
     if outcome is None:
         _record_distill_rejection(
-            repo_root=repo_root, slug=slug, attempt=2, raw=raw, run_logger=run_logger
+            repo_root=repo_root, slug=slug, attempt=2, raw=raw,
+            error=error, run_logger=run_logger,
         )
         handle.fail(
             elapsed,

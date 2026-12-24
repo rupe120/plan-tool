@@ -385,6 +385,10 @@ class TestCmdCreateFileBackedRoutes:
         ]
         assert len(route_records) == 1
         assert route_records[0]["route"] == route.value
+        (ended,) = [record for record in records if record["event"] == "run_end"]
+        assert ("unsupported source evidence" in ended.get("error", "")) is (
+            route is FileBackedSourceRoute.REFUSED
+        )
         if route is FileBackedSourceRoute.REFUSED:
             assert route_records[0]["refusal_reason"] == "unsupported source evidence"
         else:

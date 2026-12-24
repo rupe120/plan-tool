@@ -982,8 +982,8 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a long prompt on either backend, or the CLI's documented stdin form.
   **Seen 2026-12-24:** run logs hold `cursor` `backend_spawn` events with
-  `prompt_bytes` over 131,072 (largest 166,105), on macOS, so the first half of
-  the gate is met. No spawn failure on Linux is recorded.
+  `prompt_bytes` over 131,072 (largest 166,105), on macOS, so the gate is
+  met. No spawn failure on Linux is recorded.
 
 ### `create --from-existing` crashes on a source that is not UTF-8
 

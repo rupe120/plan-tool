@@ -482,6 +482,7 @@ class TestProposeDistilledSeed:
         for name in ("model_failure_receipt", "parse_failure"):
             rows = [e for e in events if e["event"] == name]
             assert [e["attempt"] for e in rows] == [1, 2], name
+        assert all("one JSON object" in e["detail"] for e in rows)
         replies = [repo / e["failure_path"] for e in rows]
         assert [p.read_text(encoding="utf-8") for p in replies] == ["garbage"] * 2
 
