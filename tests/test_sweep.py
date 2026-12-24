@@ -1616,6 +1616,31 @@ class TestSweepDuplicatePlans:
         assert archived.is_file()
 
 
+    def test_a_duplicate_that_cannot_move_is_reported_by_the_command(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        outer, inner, manifest, dup_plan = self._seed_duplicate_layout(
+            tmp_path
+        )
+        (dup_plan.parent / "archive").write_text("", encoding="utf-8")
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        monkeypatch.delenv("PLAN_TOOL_REPO_ROOT", raising=False)
+        monkeypatch.chdir(inner)
+
+        assert main([
+            "--manifest", str(manifest),
+            "sweep", "--archive-duplicates", "-y",
+        ]) == 0
+
+        out, err = capsys.readouterr()
+        assert "not archived:" in out and str(dup_plan.resolve()) in out
+        assert "is not a folder" in err
+        assert dup_plan.is_file()
+
+
 class TestArchiveOutcomeTouchedPaths:
     def test_details_directories_are_listed_whole_when_known(self, tmp_path: Path) -> None:
         """The source details directory is removed whole, so an entry no per-file
