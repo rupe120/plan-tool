@@ -4142,6 +4142,7 @@ class TestReconcilePlanRefusesImplementedScope:
         [
             ("pending", ["--step", "1"], "step 1 is already implemented"),
             ("done", [], "every committed step is already implemented"),
+            ("pending", ["--step", "1", "--refresh"], "step 1 is already implemented"),
             # --refresh ignores --step, so naming another step changes nothing.
             (
                 "pending\n    scope: deferred", ["--refresh", "--step", "2"],
@@ -4186,6 +4187,8 @@ class TestReconcilePlanRefusesImplementedScope:
             ("done", ["--step", "1", "--allow-implemented"]),
             ("pending", ["--step", "1"]),
             ("done", ["--step", "1", "--dry-run"]),
+            ("done", ["--step", "1", "--dry-run", "--refresh"]),
+            ("done", ["--step", "1", "--allow-implemented", "--refresh"]),
         ],
     )
     def test_a_scope_with_unfinished_work_or_the_override_is_audited(
@@ -4201,6 +4204,12 @@ class TestReconcilePlanRefusesImplementedScope:
             raise review_cmd.ReviewError("captured")
 
         monkeypatch.setattr(review_cmd, "review_plan_full", fake)
+
+        def fake_refresh(*_a, **_k):
+            audited.append("refresh")
+            raise review_cmd.ParseError("captured")
+
+        monkeypatch.setattr(review_cmd, "refresh_plan", fake_refresh)
 
         main(tmp_repo.argv("reconcile-plan", "demo", *scope))
 

@@ -1764,7 +1764,7 @@ def register(subparsers) -> dict[str, Handler]:
         dest="allow_implemented",
         help=(
             "run even when the requested scope is entirely steps marked done "
-            "(--step on a done step, or a plan whose steps are all done). Refused "
+            "(--step on a done step, or a plan whose committed steps are all done). Refused "
             "by default, since this command rewrites the plan to match the code. "
             "A partly done plan is audited whole either way."
         ),
