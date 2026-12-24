@@ -1380,6 +1380,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### A graceful stop skips the intent offer for new steps without saying so
 
+- **Files:** `plan_tool/detail.py`, `plan_tool/launcher.py`
 - **Symptom:** when a stop is requested during a split that still publishes
   (`split` without authoring, or an automatic split), the new steps are written
   with no `intent` and no message says so. `validate` and the completeness
@@ -1393,6 +1394,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### `sweep` can name an archive path that does not exist, or not the one it writes
 
+- **Files:** `plan_tool/sweep.py`
 - **Symptom:** `sweep --dry-run` prints `archive/<name>` even when that file
   exists and the real run writes `<stem>.2`. The details collision note says
   `plan-details/<slug>` already exists when only the preferred `<slug>.N` does.
@@ -1404,6 +1406,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### A split or merge can ask about an intent and then refuse
 
+- **Files:** `plan_tool/detail.py`, `plan_tool/launcher.py`
 - **Symptom:** an archive folder that cannot be used refuses the change after
   the operator has reviewed the drafted intents, so the answers are lost.
 - **Fix:** check the archive folders before the offer in
@@ -1415,6 +1418,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### An unusable `archive` path crashes `sweep` and `withdraw`
 
+- **Files:** `plan_tool/sweep.py`
 - **Symptom:** when `archive/` cannot be created (a file sits there, or the
   folder is read-only), the command ends in a traceback; plans already archived
   in that run get no report and no `--commit`.
@@ -1426,6 +1430,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### `sweep --commit` commits manifest edits it did not make
 
+- **Files:** `plan_tool/cli/manifest.py`
 - **Symptom:** the commit footprint always lists the manifest, so a hand edit
   made while the sweep runs (a dirty tree at the start is refused) is committed
   as "sweep: manifest hygiene" when nothing was archived or pruned.
@@ -1438,6 +1443,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### `merge` previews and confirms a merge it then refuses for a detail file
 
+- **Files:** `plan_tool/detail.py`
 - **Symptom:** the preview does not read the member detail files, so an
   unsupported detail-format version refuses the merge after the operator has
   confirmed it, and ends a review walk that would have applied it.
@@ -1450,6 +1456,7 @@ Durable re-open conditions for retired items are recorded in
 
 ### `sweep --archive-duplicates` says nothing about a duplicate it cannot move
 
+- **Files:** `plan_tool/cli/manifest.py`
 - **Symptom:** a failed move is skipped silently and the command exits 0, so it
   looks like there was nothing to do.
 - **Fix:** return the failures with their reason and print them under "not
