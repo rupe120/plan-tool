@@ -7126,6 +7126,15 @@ def merge_steps(
     # downstream → write plan, with the adoptable body retired first →
     # re-author merged → archive the remaining folded files.
 
+    # Refuse an unreadable member body before asking anything.
+    for step in member_steps:
+        member_path = repo_root / step.detail if step.detail else None
+        if member_path is not None and member_path.is_file():
+            require_supported_detail_format_version(
+                member_path.read_text(encoding="utf-8", errors="replace"),
+                path=member_path,
+            )
+
     # Offered first: it can wait on the operator, and the bodies are read after.
     if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
         new_steps = _offer_new_step_intents(
