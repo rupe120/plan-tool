@@ -7,6 +7,7 @@ Work tracking, the Jira board and tickets, backlog guards, branch hygiene and th
 | [Team handoff: tracking-model decisions and remaining work](#team-handoff-tracking-model-decisions-and-remaining-work) | 2026-09-17 |
 | [Unpushed `main` code review](#unpushed-main-code-review) | 2026-09-21 |
 | [first Jira tickets, the short ticket format, and the `run` merge guard](#first-jira-tickets-the-short-ticket-format-and-the-run-merge-guard) | 2026-09-24 |
+| [Evidence-gated entry review](#evidence-gated-entry-review) | 2026-12-24 |
 
 ## Team handoff: tracking-model decisions and remaining work
 
@@ -55,3 +56,45 @@ The ticket format, tier rules and promotion procedure live in `docs/TRACKING.md`
 5. **Board check by eye:** columns read To Do, In Progress, In Review, Done, with `IPPT-1`, `2`, `4`, `5`, `8` where the lead wants them. No `twg` read exposes column order. Do it or drop it.
 6. **Saved-filter queries on multi-label tickets:** `labels not in (...)` (`docs/TRACKING.md`) and `labels != no-changelog` (`docs/RELEASING.md`) are untested against tickets with several labels (`IPPT-9`, `IPPT-10` carry several). Record the result under "Completion condition" in the Jira handoff, or drop.
 7. **Two review findings without a closed-set disposition:** the `origin/main` then `origin/master` fallback when `origin/HEAD` is unset (documented in `docs/how-to/pipeline/run.md`; proposed `declined <documented>`), and a third near-copy of a config-block reader in `plan_tool/project_config.py` (`_read_run_block`, `_read_smell_block`, a third unverified; needs AST evidence before filing per `CLAUDE.md`). Owner sets `declined`, or files with machine-verified evidence.
+
+## Evidence-gated entry review
+
+*Opened 2026-12-24.* Every evidence-gated entry was checked for whether its
+deciding data is recorded. Shipped in PRs #508 to #511. Decisions and numbers
+are in `docs/history/backlog-decisions.md` (the 2026-12-24 sections) and
+`docs/evidence/gate-measurements-2026-12-24/`.
+
+### Review ledger
+
+Each pass was one `/code-review medium` on the branch; no pass found a
+correctness bug.
+
+| PR | Finding | Disposition |
+| --- | --- | --- |
+| #508 | Gate-met entries kept their `evidence-gated` label | left for the owner, below |
+| #508 | Operator docs, contract wording, rejection `detail`, refused-route test | fixed `f11019ad4` |
+| #508 | The drain handoffs' filing rule differs from `CLAUDE.md`'s out-of-scope rule | pending, below |
+| #509 | None reviewed by `/code-review`; the judged counts are one reader's | declined: stated in the decision records |
+| #510 | Fallback untested, decisions not indexed, measurement not committed | fixed `ada5a08a9` |
+| #511 | Six stale references, including prompt-loaded lessons | fixed `ce886a780` |
+
+### Open owner items
+
+- **The false `applied` mark** (`BUG_BACKLOG.md`): hide apply for a finding the
+  walk cannot act on, or record it under another status.
+- **Gates that may already be met, as reported and not re-checked:** #457 and
+  #462, depending on how each gate is read.
+- **#111:** #490's evidence records a finding that may be a detector misfire.
+- **Long prompts to `cursor` / `agy`** (`BUG_BACKLOG.md`): the gate is met;
+  relabel `ready` or say what is still missing.
+- **Gates with no threshold**, for example #173, #490 and #551: more data will
+  not settle them until a result that would count is named.
+- **Filing rule:** the two drain handoffs file an out-of-scope review finding
+  only for data or saved-edit loss; `CLAUDE.md` says to file them all. Record
+  the rule in one place.
+
+### Local state
+
+Clone `plan-tool-1` holds a stash, "doc prose cleanup" from
+`fix/backlog-entry-id-uniqueness`. It predates this work and is not on any
+remote.

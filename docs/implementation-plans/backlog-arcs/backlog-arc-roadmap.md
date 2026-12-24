@@ -311,6 +311,11 @@ detail.
    `--decide-candidate`. Plan-tool records the claim and does not verify it;
    approval policy stays with the caller.
 
+14. **#438 is `ready` (`plan` route).** Its false-positive measurement is done
+    and accepted. It widens a blocking check to a candidate's own `remove-row`
+    ids; the plan has to check that a removed row's own description paragraph
+    still has a `correct-prose` exit.
+
 ### Roadmap-to-plan subroute
 
 Choose this subroute when the next question is what shared application evidence
