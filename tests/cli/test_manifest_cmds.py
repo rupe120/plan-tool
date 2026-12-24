@@ -1217,6 +1217,37 @@ class TestSweepCommit:
         assert "not archived:" in out
         assert "\narchived:" not in out
 
+    def test_commit_leaves_a_manifest_the_sweep_did_not_change(
+        self, tmp_repo, monkeypatch
+    ) -> None:
+        """An edit made while the sweep ran is the operator's."""
+        from plan_tool.cli import main
+
+        _real_git_repo(tmp_repo)
+        plan = _add_completed_plan(tmp_repo)
+        tmp_repo.write_manifest()
+        detail = tmp_repo.plans_dir / "plan-details" / "done" / "01-step.md"
+        detail.parent.mkdir(parents=True)
+        detail.write_bytes(b"caf\xe9\n")
+        _git_commit_all(tmp_repo.root, "init")
+        edited = tmp_repo.manifest_path.read_text(encoding="utf-8") + "\n"
+        from plan_tool.cli import manifest as manifest_mod
+
+        real = manifest_mod.sweep_plans
+
+        def _sweep_then_edit(*a, **kw):
+            report = real(*a, **kw)
+            tmp_repo.manifest_path.write_text(edited, encoding="utf-8")
+            return report
+
+        monkeypatch.setattr(manifest_mod, "sweep_plans", _sweep_then_edit)
+
+        assert main(tmp_repo.argv("sweep", "--commit", "-y")) == 0
+
+        assert plan.is_file()
+        assert not any(s.startswith("sweep") for s in _git_log_subjects(tmp_repo.root))
+        assert tmp_repo.manifest_path.read_text(encoding="utf-8") == edited
+
     def test_commit_leaves_unrelated_dirty_file_uncommitted(
         self, tmp_repo, monkeypatch
     ) -> None:

@@ -1404,19 +1404,6 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
 - **Origin:** code review before the 1.13.0 release, 2026-12-23.
 
-### `sweep --commit` commits manifest edits it did not make
-
-- **Files:** `plan_tool/cli/manifest.py`
-- **Symptom:** the commit footprint always lists the manifest, so a hand edit
-  made while the sweep runs (a dirty tree at the start is refused) is committed
-  as "sweep: manifest hygiene" when nothing was archived or pruned.
-- **Fix:** list the manifest only when the run changed it
-  (`plan_tool/cli/manifest.py:_sweep_commit_footprint`).
-- **Verification:** a test that edits the manifest during a sweep whose plan
-  cannot move.
-- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
-- **Origin:** code review before the 1.13.0 release, 2026-12-23.
-
 ### `merge` previews and confirms a merge it then refuses for a detail file
 
 - **Files:** `plan_tool/detail.py`
