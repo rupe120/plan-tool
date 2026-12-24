@@ -149,6 +149,22 @@ class TestArchiveDuplicatePlans:
         assert earlier.read_text(encoding="utf-8") == "old"
         assert results[0][1].read_text(encoding="utf-8") == "new"
 
+    def test_an_unsearchable_archive_skips_the_duplicate(
+        self, tmp_path, monkeypatch
+    ) -> None:
+        """``Path.exists`` raises on this on 3.13, though not on 3.14."""
+        from plan_tool.cli import manifest as manifest_mod
+
+        def refuse(*_args):
+            raise PermissionError("no search bit")
+
+        monkeypatch.setattr(manifest_mod, "_dedupe_archive_path", refuse)
+        src = tmp_path / "1-dup.md"
+        src.write_text("body", encoding="utf-8")
+
+        assert _archive_duplicate_plans([src], dry_run=False) == []
+        assert src.is_file()
+
     def test_unmovable_source_is_skipped(self, tmp_path) -> None:
         missing = tmp_path / "1-gone.md"  # never created → rename raises OSError
         assert _archive_duplicate_plans([missing], dry_run=False) == []

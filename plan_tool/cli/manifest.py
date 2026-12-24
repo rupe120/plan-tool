@@ -806,14 +806,15 @@ def _archive_duplicate_plans(
     results: list[tuple[Path, Path]] = []
     for src in duplicates:
         dest_dir = src.parent / "archive"
-        # ``rename`` replaces an existing file, so never aim at an earlier archive.
-        dest, _ = _dedupe_archive_path(dest_dir, src.stem, src.suffix)
-        if not dry_run:
-            try:
+        try:
+            # ``rename`` replaces an existing file, so never aim at an earlier
+            # archive. The lookup can raise too, on an unsearchable folder.
+            dest, _ = _dedupe_archive_path(dest_dir, src.stem, src.suffix)
+            if not dry_run:
                 dest_dir.mkdir(parents=True, exist_ok=True)
                 src.rename(dest)
-            except OSError:
-                continue
+        except OSError:
+            continue
         results.append((src, dest))
     return results
 

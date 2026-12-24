@@ -7394,7 +7394,8 @@ def merge_bridge(
             author_details=False,
             dry_run=True,
         )
-    except DetailError:
+    except (DetailError, DetailFormatError):
+        # A review walk carries on past a merge it cannot make.
         # Parse the plan only on the refusal path — the common recommend-only
         # path below never needs it (``merge_steps`` already parsed the file),
         # so the up-front parse would be pure duplicate I/O per finding.
