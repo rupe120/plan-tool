@@ -7405,8 +7405,8 @@ def merge_bridge(
     :func:`plan_tool.reground.reground_bridge`). Keeps :func:`merge_steps` the
     only structural executor: this layer owns opt-in, confirmation, and outcome
     mapping so an automated walk gets a structured result — never a raised
-    :class:`DetailError` or preview read failure — for the applied / recommended / unsafe / invalid
-    paths. Gate order (every path but ``"applied"`` mutates nothing and spends
+    :class:`DetailError` or preview read failure — for the applied /
+    recommended / unsafe / invalid paths. Gate order (every path but ``"applied"`` mutates nothing and spends
     no Claude — the dry-run preview passes ``author_details=False``):
 
       1. Re-parse the plan from disk — never trust an in-memory ``Plan``.
