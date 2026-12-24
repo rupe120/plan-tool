@@ -56,6 +56,7 @@ from plan_tool.project_config import (
 from plan_tool.parser import ParseError, ValidationError, parse_plan
 from plan_tool.style import error, info, success, warn
 from plan_tool.sweep import (
+    _dedupe_archive_path,
     OrphanPlan,
     SweepClassification,
     SweepReport,
@@ -805,7 +806,8 @@ def _archive_duplicate_plans(
     results: list[tuple[Path, Path]] = []
     for src in duplicates:
         dest_dir = src.parent / "archive"
-        dest = dest_dir / src.name
+        # ``rename`` replaces an existing file, so never aim at an earlier archive.
+        dest, _ = _dedupe_archive_path(dest_dir, src.stem, src.suffix)
         if not dry_run:
             try:
                 dest_dir.mkdir(parents=True, exist_ok=True)

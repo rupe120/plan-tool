@@ -7094,6 +7094,15 @@ def merge_steps(
         high_first=False,
     )
 
+    # Refuse an unreadable member body before previewing or asking anything.
+    for step in member_steps:
+        member_path = repo_root / step.detail if step.detail else None
+        if member_path is not None and member_path.is_file():
+            require_supported_detail_format_version(
+                member_path.read_text(encoding="utf-8", errors="replace"),
+                path=member_path,
+            )
+
     if dry_run:
         # Preview only: restate ``_apply_step_merge``'s renumber arithmetic on
         # a canonical plan. No write, no rename, no authoring.
@@ -7125,15 +7134,6 @@ def merge_steps(
     # gate before calling. Order: snapshot+read folded bodies → migrate
     # downstream → write plan, with the adoptable body retired first →
     # re-author merged → archive the remaining folded files.
-
-    # Refuse an unreadable member body before asking anything.
-    for step in member_steps:
-        member_path = repo_root / step.detail if step.detail else None
-        if member_path is not None and member_path.is_file():
-            require_supported_detail_format_version(
-                member_path.read_text(encoding="utf-8", errors="replace"),
-                path=member_path,
-            )
 
     # Offered first: it can wait on the operator, and the bodies are read after.
     if intent_invoker is not None and not (batch_stop and batch_stop.observe()):

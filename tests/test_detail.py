@@ -15922,8 +15922,9 @@ class TestSplitAndMergeOfferIntents:
 
         assert "EDITED WHILE WAITING" in prompts[0]
 
+    @pytest.mark.parametrize("dry_run", [False, True])
     def test_a_merge_refused_for_a_member_body_asks_for_no_intent(
-        self, tmp_path: Path
+        self, tmp_path: Path, dry_run: bool
     ) -> None:
         plan_path = _build_merge_plan(tmp_path)
         member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
@@ -15938,6 +15939,7 @@ class TestSplitAndMergeOfferIntents:
         with pytest.raises(DetailFormatError):
             merge_steps(
                 plan_path, merge_ids=[2, 3], repo_root=tmp_path, yes=True,
+                dry_run=dry_run,
                 intent_invoker=lambda _p: pytest.fail("drafted for a refused merge"),
                 invoker=lambda _p: _GOOD_BODY,
             )

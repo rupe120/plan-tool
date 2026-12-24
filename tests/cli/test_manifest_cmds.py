@@ -136,6 +136,19 @@ class TestArchiveDuplicatePlans:
         assert not src.exists()
         assert dest.read_text(encoding="utf-8") == "body"
 
+    def test_an_earlier_archive_of_the_same_name_is_kept(self, tmp_path) -> None:
+        src = tmp_path / "1-dup.md"
+        src.write_text("new", encoding="utf-8")
+        earlier = tmp_path / "archive" / src.name
+        earlier.parent.mkdir()
+        earlier.write_text("old", encoding="utf-8")
+
+        results = _archive_duplicate_plans([src], dry_run=False)
+
+        assert results == [(src, earlier.parent / "1-dup.2.md")]
+        assert earlier.read_text(encoding="utf-8") == "old"
+        assert results[0][1].read_text(encoding="utf-8") == "new"
+
     def test_unmovable_source_is_skipped(self, tmp_path) -> None:
         missing = tmp_path / "1-gone.md"  # never created → rename raises OSError
         assert _archive_duplicate_plans([missing], dry_run=False) == []

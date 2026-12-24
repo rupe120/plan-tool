@@ -1402,14 +1402,36 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review before the 1.13.0 release, 2026-12-23.
 
-### `merge` can ask about an intent and then refuse the merge
+### A split or merge can ask about an intent and then refuse
 
-- **Symptom:** an archive folder that cannot be used, or a rename onto a file
-  another step names, refuses the merge after the operator has reviewed the
-  drafted intent, so the answer is lost.
-- **Fix:** run both refusals before the offer in `plan_tool/detail.py:merge_steps`.
-- **Verification:** a test per refusal that no intent is drafted.
+- **Symptom:** an archive folder that cannot be used refuses the change after
+  the operator has reviewed the drafted intents, so the answers are lost.
+- **Fix:** check the archive folders before the offer in
+  `plan_tool/detail.py:split_step` and `merge_steps`, and in
+  `plan_tool/launcher.py:escalate_to_split`.
+- **Verification:** a test per site that no intent is drafted.
 - **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Origin:** code review before the 1.13.0 release, 2026-12-23.
+
+### An unusable `archive` path crashes `sweep` and `withdraw`
+
+- **Symptom:** when `archive/` cannot be created (a file sits there, or the
+  folder is read-only), the command ends in a traceback; plans already archived
+  in that run get no report and no `--commit`.
+- **Fix:** record the `OSError` on the outcome's `skipped` list
+  (`plan_tool/sweep.py:archive_completed_plan`, `withdraw_plan`).
+- **Verification:** a test per mover with `archive` as a regular file.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** code review before the 1.13.0 release, 2026-12-23.
+
+### `sweep --commit` commits manifest edits it did not make
+
+- **Symptom:** the commit footprint always lists the manifest, so a hand edit is
+  committed as "sweep: manifest hygiene" when nothing was archived or pruned.
+- **Fix:** list the manifest only when the run changed it
+  (`plan_tool/cli/manifest.py:_sweep_commit_footprint`).
+- **Verification:** a test with a dirty manifest and a plan that cannot move.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review before the 1.13.0 release, 2026-12-23.
 
 ## ROADMAP
