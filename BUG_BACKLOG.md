@@ -719,6 +719,25 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: a stray archived copy met in use.
 
+### `sweep` and `withdraw` end in a traceback when the manifest cannot be written
+
+- **Files:** `plan_tool/sweep.py:archive_completed_plan`, `plan_tool/sweep.py:withdraw_plan`,
+  `plan_tool/cli/manifest.py:_prompt_remove_missing`.
+- **Symptom:** read in code, not reproduced. `remove_from_manifest` can raise `OSError`, and these callers catch
+  only `CreateError`. The plan has already moved, so no report or commit follows and the entry dangles.
+- **Fix:** catch `OSError` at those calls and report it as skipped.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: an unwritable manifest met in use.
+
+### `sweep --dry-run` does not test whether the archive folder can be written
+
+- **Files:** `plan_tool/sweep.py:_archive_destination`.
+- **Symptom:** read in code, not reproduced. With a read-only plans folder or a dangling `archive` link, the
+  preview promises a move the real run then refuses and reports.
+- **Fix:** refuse those cases in the preview, or say it does not test writability.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
+  Evidence gate: a wrong preview met in use.
+
 ### Create replacement and source archives cross the publication lock boundary
 
 - **Symptom:** collision replacement and source-chain archival can move plans

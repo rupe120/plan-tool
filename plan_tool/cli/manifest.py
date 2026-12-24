@@ -741,7 +741,6 @@ def cmd_sweep(args: argparse.Namespace) -> int:
             ctx.repo_root,
             _sweep_commit_subject(n_archived),
             _sweep_commit_footprint(
-                ctx.repo_root,
                 manifest_path if manifest_changed else None,
                 report,
                 duplicate_archive_results,
@@ -764,21 +763,19 @@ def cmd_sweep(args: argparse.Namespace) -> int:
 
 
 def _sweep_commit_footprint(
-    repo_root: Path,
     manifest_path: Optional[Path],
     report: SweepReport,
     duplicate_archive_results: list[tuple[Path, Path]],
 ) -> list[Path]:
     """Paths a sweep wrote: the manifest (``None`` when the run left it
-    alone), plan-tool's state directory, and both sides of every move.
+    alone) and both sides of every move. Nothing else under ``.plan-tool/``
+    is listed: the default manifest lives there.
 
     Both sides matter: the source is a delete and the destination an add, so
     staging them together lets git record a rename. Missing-entry prunes only
     edit the manifest.
     """
-    from plan_tool.cli.commit_footprint import plan_tool_state_dir
-
-    paths: list[Path] = [plan_tool_state_dir(repo_root)]
+    paths: list[Path] = []
     if manifest_path is not None:
         paths.append(manifest_path)
     for outcome in report.archived:
@@ -944,6 +941,7 @@ def _print_sweep_report(
     else:
         prefix = "sweep: "
         archive_verb = "archived"
+    if not report_only:
         completed_n = sum(o.archived_to is not None for o in report.archived)
 
     parts = [f"{completed_n} {archive_verb}"]

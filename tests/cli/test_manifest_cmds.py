@@ -1119,6 +1119,19 @@ class TestSweepCommit:
         assert rc == 2
         assert "clean working tree" in capsys.readouterr().err
 
+    def test_dry_run_headline_leaves_out_a_plan_it_would_skip(
+        self, tmp_repo, capsys
+    ) -> None:
+        from plan_tool.cli import main
+
+        _add_completed_plan(tmp_repo)
+        tmp_repo.write_manifest()
+        (tmp_repo.plans_dir / "archive").write_text("", encoding="utf-8")
+
+        assert main(tmp_repo.argv("sweep", "--dry-run", "-y")) == 0
+
+        assert "sweep (dry-run): 0 would archive" in capsys.readouterr().out
+
     def test_commit_rejects_dry_run(self, tmp_repo, capsys) -> None:
         from plan_tool.cli import main
 
@@ -1217,13 +1230,17 @@ class TestSweepCommit:
         assert "not archived:" in out
         assert "\narchived:" not in out
 
+    @pytest.mark.parametrize("location", ["structured_plans.json", ".plan-tool/plans.json"])
     def test_commit_leaves_a_manifest_the_sweep_did_not_change(
-        self, tmp_repo, monkeypatch
+        self, tmp_repo, monkeypatch, location
     ) -> None:
-        """An edit made while the sweep ran is the operator's."""
+        """An edit made while the sweep ran is the operator's, including in the
+        default manifest, which lives in plan-tool's state directory."""
         from plan_tool.cli import main
 
         _real_git_repo(tmp_repo)
+        tmp_repo.manifest_path = tmp_repo.root / location
+        tmp_repo.manifest_path.parent.mkdir(exist_ok=True)
         plan = _add_completed_plan(tmp_repo)
         tmp_repo.write_manifest()
         detail = tmp_repo.plans_dir / "plan-details" / "done" / "01-step.md"
