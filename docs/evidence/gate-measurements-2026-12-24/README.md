@@ -13,7 +13,8 @@ roadmap candidates belong to the Integration application.
 
 - [Definition](claim-vs-delivery-definition.md), written before judging.
 - [Verdict and cause for each of the 112 findings](claim-vs-delivery-adjudication.tsv).
-- Run from the repository root, passing an output directory to each script:
+- Run from the root of a checkout of commit `03c662f5b`, which still has the
+  detector, passing an output directory to each script:
   `claim_vs_delivery_replay.py`, `_replay_ext.py`, `_sample.py`, `_verdicts.py`.
   The verdicts script keys on finding positions, so a changed tree needs a new
   judgment pass.

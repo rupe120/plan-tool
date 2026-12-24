@@ -1303,20 +1303,6 @@ working straight down the tiers.
     reads stderr: `shell`'s warning does not go through `warnings.warn`.
 - **Status:** not started.
 
-**#573 — Remove the `claim-vs-delivery` check: it has produced no true finding**
-
-- **Labels:** Route `direct`
-  · Readiness `ready`
-  · Tier `experienced`
-  · Principle `none` — removes advisory noise
-- **What:** remove `detect_claim_vs_delivery` (`plan_tool/review.py`) from the
-  smell findings, with its tests and documentation. All 112 findings judged on
-  2026-12-24 were false positives (`docs/history/backlog-decisions.md`).
-- **Do not tune it instead:** #110 ruled that out for a rate above about 1 in 5.
-- **Effort:** small.
-- **Verification:** `validate` and the completeness audit report no
-  `claim-vs-delivery` finding; the full suite passes.
-
 **#268 — Per-step contract asks in the step proposal (failure modes and criterion mapping)**
 
 - **Labels:** Route `plan` · Readiness `decision-needed` · Tier `architect` · Principle `untriaged`
@@ -3699,8 +3685,8 @@ working straight down the tiers.
 - **Scope note:** the detector is deliberately conservative ("when in doubt,
   don't flag"), so this is a **precision-hardening** decision, not a hair-on-fire
   bug — the shipped equilibrium is defensible. Distinct from the footprint
-  over-work reduction (shipped) and the `claim-vs-delivery` check (#573), though all
-  three touch the same self-consistency detectors.
+  over-work reduction (shipped), though both touch the same self-consistency
+  detectors.
 - **Effort:** small (the decision); the model that follows is a separate
   `plan-tool` item. **Approach (when unparked):** decision first (`direct` write-up), then
   `plan-tool` if a model change is chosen.

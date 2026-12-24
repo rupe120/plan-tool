@@ -1988,7 +1988,7 @@ def extract_plan_references(plan_path: Path) -> str:
 # — un-backticked path mentions in prose produce too many false
 # positives. The extension list mirrors what the heuristic touches plus
 # common docs extensions so a YAML config or buildspec citation lands. The
-# list is closed: every consumer of the extractors (coherence, claim-vs-delivery,
+# list is closed: every consumer of the extractors (coherence, orphaned-deliverable,
 # finding-domain and deferred-path checks) sees a new extension, so add one with
 # a test and a check of those consumers.
 _PATH_EXT_ALT = (

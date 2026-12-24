@@ -1963,8 +1963,8 @@ class PlanFootprint:
     named in claim prose (``## Acceptance criteria`` / ``## Overview``, from both
     the plan body and each detail body). Per-step maps let a detector ask "is
     deliverable X referenced *outside* its declaring step?" without re-walking
-    the plan; ``claim_paths`` / ``claim_symbols`` isolate the claim-prose tokens
-    for a claim-vs-delivery check.
+    the plan; ``claim_paths`` /
+    ``claim_symbols`` isolate the claim-prose tokens.
 
     Opens only plan and detail markdown (plan artifacts) — never a ``.py``/``.ts``
     source file — the same boundary :func:`check_files_coherence` respects.
@@ -1993,8 +1993,7 @@ def _declared_footprint(
 ) -> tuple[dict[int, frozenset[str]], dict[int, frozenset[str]]]:
     """Per-step declared paths and path-derived symbols. **Zero file I/O** —
     derives only from each step's ``all_files``. The declared side of
-    :class:`PlanFootprint`, single-sourced so the full :func:`build_plan_footprint`
-    and the declared-only ``claim-vs-delivery`` consumer can't drift.
+    :class:`PlanFootprint`.
 
     Returns ``(declared_paths_by_step, declared_symbols_by_step)``; callers union
     as needed (the by-step map is only consumed by the orphan check).
@@ -2033,8 +2032,7 @@ def build_plan_footprint(
     """Gather the plan's declared deliverables and everything it references.
 
     One pass over the plan producing both sides of the consistency question so
-    a detector (:func:`detect_orphaned_deliverable` here, ``claim-vs-delivery``
-    in a later step) can key on declared paths/symbols rather than free English
+    a detector (:func:`detect_orphaned_deliverable`) can key on declared paths/symbols rather than free English
     prose. See :class:`PlanFootprint` for the field contract.
 
     Reads only plan and detail **markdown** — never a source file. The
@@ -2046,7 +2044,7 @@ def build_plan_footprint(
     from plan_tool.detail import extract_path_mentions, parse_detail_file_sections
 
     detail_claim_keys = _DETAIL_CLAIM_SECTION_KEYS
-    # Declared side (zero I/O) — single-sourced with the claim-vs-delivery consumer.
+    # Declared side (zero I/O).
     declared_paths_by_step, declared_symbols_by_step = _declared_footprint(plan)
     referenced_paths_by_step: dict[int, frozenset[str]] = {}
     referenced_symbols_by_step: dict[int, frozenset[str]] = {}
@@ -3304,10 +3302,6 @@ def detect_suppression_shape(
 # the completeness-side wiring key on one symbol.
 ORPHANED_DELIVERABLE_SOURCE = "orphaned-deliverable"
 
-# Single-source the claim-vs-delivery source token (advisory: rides
-# ``smell_recs``, never the blocking ``self_consistency_recs`` bucket).
-CLAIM_VS_DELIVERY_SOURCE = "claim-vs-delivery"
-
 # Signed-off concept commitments are complete only through exact persisted
 # identifiers.  Coverage is blocking; an unsigned parked decision is merely a
 # reminder that the proposed deferral still needs review.
@@ -3648,8 +3642,7 @@ def detect_orphaned_deliverable(
 
     Conservative by construction: it keys only on declared paths, path-derived
     symbols, and step-ids (exact-string after normalization) — never a bare
-    English noun (the free-text-similarity alternative is rejected; fuzzy
-    near-matching is the later ``claim-vs-delivery`` detector's concern). A
+    English noun (the free-text-similarity alternative is rejected). A
     later step that consumes the deliverable satisfies condition 2 and the
     finding never fires — a false negative is preferred over nagging. (The
     per-condition identity breadth is an accepted precision tradeoff — see
@@ -3774,117 +3767,6 @@ def _referenced_outside_step(
         ):
             return True
     return False
-
-
-def _claim_prose_symbols(text: str) -> set[str]:
-    """Backtick-quoted, code-shaped identifier tokens from claim prose.
-
-    Pulls each backtick span and keeps only single-token, non-path mentions
-    that look like code (:func:`plan_tool.create._looks_like_code` — snake_case,
-    CamelCase, dotted, digit-bearing, or ``@$``-punctuated). A phrase in
-    backticks, a path (handled by :func:`plan_tool.detail.extract_path_mentions`),
-    and a plain English word are all dropped: prose must be code-shaped to count
-    as a deliverable claim, which is the whole false-positive guard.
-    """
-    from plan_tool.create import _looks_like_code
-
-    out: set[str] = set()
-    for m in re.finditer(r"`([^`]+)`", text):
-        raw = m.group(1).strip()
-        if not raw or any(ch.isspace() for ch in raw) or "/" in raw:
-            continue
-        if _looks_like_code(raw):
-            out.add(raw.lower())
-    return out
-
-
-def _claim_delivered(token: str, declared: Iterable[str]) -> bool:
-    """True when ``token`` matches a declared path/symbol — exact or near-miss.
-
-    Exact after lowercase, else a :class:`difflib.SequenceMatcher` ratio at or
-    above :data:`_NEAR_MISS_RATIO` (the fuzzy convention
-    :func:`check_files_coherence` uses). The fuzzy step tolerates minor naming
-    variance (``foo_widgets`` vs a declared ``foo_widget``).
-    """
-    for d in declared:
-        if token == d:
-            return True
-        if SequenceMatcher(None, token, d).ratio() >= _NEAR_MISS_RATIO:
-            return True
-    return False
-
-
-def detect_claim_vs_delivery(
-    plan: Plan,
-    repo_root: Path,
-    *,
-    plan_name: str,
-    plan_path: Optional[Path] = None,
-    max_bytes: int = _MAX_DETAIL_PARSE_BYTES,
-) -> list[Recommendation]:
-    """Flag a deliverable the plan's ``## Acceptance criteria`` prose claims that
-    no step's declared footprint delivers.
-
-    The inverse of :func:`detect_orphaned_deliverable` ("does anything consume
-    this deliverable?"): this asks "does any step *deliver* this claim?".
-    ``## Acceptance criteria`` is the sole deliverable-pinning section —
-    ``## Overview`` routinely names pre-existing/context symbols the plan builds
-    on, so a token appearing only there is never flagged. Reuses step 3's
-    :func:`build_plan_footprint` declared side as the delivered set and matches
-    each artifact-shaped claim token against it (exact or fuzzy).
-    """
-    from plan_tool.detail import extract_path_mentions
-
-    acceptance = _excise_fenced_code(
-        _plan_body_sections(plan_path).get("acceptance criteria", "")
-    )
-    if not acceptance:
-        return []
-    claim_paths = sorted(_normalize_paths(extract_path_mentions(acceptance)))
-    claim_symbols = sorted(_claim_prose_symbols(acceptance))
-    if not claim_paths and not claim_symbols:
-        return []
-
-    # Only the *declared* side is consumed here, and it derives from
-    # ``step.all_files`` with zero file I/O — so use the declared-only helper
-    # rather than the full footprint (whose detail-body reads would be discarded).
-    declared_paths_by_step, declared_symbols_by_step = _declared_footprint(plan)
-    declared_paths = {
-        p.lower() for s in declared_paths_by_step.values() for p in s
-    }
-    declared_symbols = {
-        s for step in declared_symbols_by_step.values() for s in step
-    }  # already lowercased
-
-    recs: list[Recommendation] = []
-    for token, declared in (
-        *((p, declared_paths) for p in claim_paths),
-        *((s, declared_symbols) for s in claim_symbols),
-    ):
-        if _claim_delivered(token.lower(), declared):
-            continue
-        recs.append(
-            Recommendation(
-                id=_make_rec_id(
-                    None, CLAIM_VS_DELIVERY_SOURCE, f"claim:{token}"
-                ),
-                source=CLAIM_VS_DELIVERY_SOURCE,
-                severity="info",
-                step_id=None,
-                title=(
-                    f"Plan claims `{token}` but no step delivers it"
-                ),
-                body=(
-                    f"The plan's `## Acceptance criteria` names `{token}`, but "
-                    "no step's declared footprint (`creates:` / `files:`, or a "
-                    "path-derived symbol) delivers it — even by fuzzy match. "
-                    "Confirm a step delivers it, or drop the claim. Advisory: "
-                    "fuzzy prose matching can false-positive, so this never "
-                    "blocks."
-                ),
-            )
-        )
-    return recs
 
 
 def detect_self_referential_features(
@@ -4121,16 +4003,6 @@ SMELL_DETECTORS = DetectorRegistry(
             finding_sources=("self-referential",),
         ),
         DetectorEntry(
-            "claim-vs-delivery",
-            lambda ctx, results: detect_claim_vs_delivery(
-                ctx.plan,
-                ctx.repo_root,
-                plan_name=ctx.plan_name,
-                plan_path=ctx.plan_path,
-            ),
-            finding_sources=(CLAIM_VS_DELIVERY_SOURCE,),
-        ),
-        DetectorEntry(
             "concept-coverage",
             lambda ctx, results: check_concept_coverage(
                 ctx.plan, ctx.plan_path, plan_name=ctx.plan_name
@@ -4188,10 +4060,8 @@ def collect_smell_findings(
 ) -> list[Recommendation]:
     """Dispatch :data:`SMELL_DETECTORS` into one flat list.
 
-    Feature-ref validation, suppression shape, self-referential features, the
-    advisory ``claim-vs-delivery`` check (a deliverable the plan's ``##
-    Acceptance criteria`` claims that no step delivers), concept coverage, and
-    ``intent`` presence. Not all of them are advisory: the entries minting a
+    Feature-ref validation, suppression shape, self-referential features,
+    concept coverage, and ``intent`` presence. Not all of them are advisory: the entries minting a
     :data:`SELF_CONSISTENCY_SOURCES` finding (suppression shape, concept
     coverage, ``intent`` presence) are partitioned onto the blocking bucket by
     the completeness battery — this fan-out is *where they are computed*, not a
@@ -4202,8 +4072,7 @@ def collect_smell_findings(
     cannot fix a brittle structural shape.
 
     ``plan_path`` is optional so a caller holding only a parsed :class:`Plan`
-    still works: without it the claim-vs-delivery check has no plan body to
-    read and yields nothing, but the other detectors run unchanged.
+    still works: a detector that reads the plan body yields nothing without it.
     """
     ctx = DetectorContext(
         plan=plan,

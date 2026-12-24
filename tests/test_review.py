@@ -15080,7 +15080,6 @@ from plan_tool.review import (
     check_intent_presence,
     collect_self_consistency_findings,
     collect_smell_findings,
-    detect_claim_vs_delivery,
     detect_orphaned_deliverable,
     detect_self_referential_features,
     detect_suppression_shape,
@@ -16257,8 +16256,7 @@ def _fanout_corpus(tmp_path: Path) -> list[tuple[str, "Plan", Path, Path]]:
     )
     corpus.append(("smells", parse_plan(smell_path), smell_path, smell_root))
 
-    # orphaned-deliverable (deferred, unconsumed ``creates:``) alongside
-    # claim-vs-delivery (an acceptance criterion no step delivers).
+    # orphaned-deliverable (deferred, unconsumed ``creates:``).
     orphan_root = tmp_path / "orphan"
     orphan_root.mkdir()
     plan, plan_path = _write_orphan_plan(
@@ -16360,13 +16358,6 @@ class TestDeterministicFanoutCharacterization:
             *_INTENT_RECS,
         ],
         "orphan": [
-            [
-                "claim-vs-delivery",
-                "info",
-                None,
-                "plan-claim-vs-delivery-50fee5a1",
-                "Plan claims `pkg/never_built.py` but no step delivers it",
-            ],
             *_INTENT_RECS,
         ],
         "concepts": [
@@ -16993,192 +16984,6 @@ class TestConceptCoverage:
             ("concept-coverage", "medium")
         ]
         assert recs[0].anchor == f"concept-{stable_id}"
-
-
-def _acceptance_body(text: str) -> str:
-    """A plan-body ``## Acceptance criteria`` section for the claim tests."""
-    return f"\n## Acceptance criteria\n\n{text}\n"
-
-
-class TestClaimVsDelivery:
-    def test_claim_vs_delivery_trips_on_claimed_undelivered_symbol(
-        self, tmp_path: Path
-    ) -> None:
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Ship", "creates": ["pkg/widget.py"]}],
-            plan_body=_acceptance_body(
-                "The `nonexistent_mechanism` gates the run end to end."
-            ),
-        )
-        recs = detect_claim_vs_delivery(
-            plan, tmp_path, plan_name="p", plan_path=plan_path
-        )
-        assert len(recs) == 1
-        assert recs[0].source == "claim-vs-delivery"
-        assert recs[0].severity == "info"
-        assert recs[0].step_id is None
-        assert "nonexistent_mechanism" in recs[0].title
-
-    def test_claim_vs_delivery_trips_on_a_claimed_undeclared_dockerfile_path(
-        self, tmp_path: Path
-    ) -> None:
-        """Class-wide effect of recognizing ``Dockerfile``: acceptance prose
-        that names an image path no step delivers is the same advisory gap as
-        any other claimed file."""
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Ship", "creates": ["pkg/widget.py"]}],
-            plan_body=_acceptance_body("The worker image is `deploy/Dockerfile`."),
-        )
-        recs = detect_claim_vs_delivery(
-            plan, tmp_path, plan_name="p", plan_path=plan_path
-        )
-        assert [(r.source, r.severity) for r in recs] == [("claim-vs-delivery", "info")]
-        assert "deploy/Dockerfile" in recs[0].title
-
-    def test_claim_vs_delivery_no_trip_when_a_step_declares_the_dockerfile(
-        self, tmp_path: Path
-    ) -> None:
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Ship", "creates": ["deploy/Dockerfile"]}],
-            plan_body=_acceptance_body("The worker image is `deploy/Dockerfile`."),
-        )
-        assert (
-            detect_claim_vs_delivery(
-                plan, tmp_path, plan_name="p", plan_path=plan_path
-            )
-            == []
-        )
-
-    def test_claim_vs_delivery_no_trip_when_step_declares_it(
-        self, tmp_path: Path
-    ) -> None:
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Ship", "creates": ["pkg/widget.py"]}],
-            plan_body=_acceptance_body(
-                "The plan ships `pkg/widget.py` and delivers `widget`."
-            ),
-        )
-        assert (
-            detect_claim_vs_delivery(
-                plan, tmp_path, plan_name="p", plan_path=plan_path
-            )
-            == []
-        )
-
-    def test_claim_vs_delivery_fuzzy_match_tolerates_minor_variance(
-        self, tmp_path: Path
-    ) -> None:
-        # Claim names ``foo_widgets``; the declared symbol is ``foo_widget``
-        # (from ``pkg/foo_widget.py``). Small edit distance -> delivered.
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Ship", "creates": ["pkg/foo_widget.py"]}],
-            plan_body=_acceptance_body("The `foo_widgets` primitive is built."),
-        )
-        assert (
-            detect_claim_vs_delivery(
-                plan, tmp_path, plan_name="p", plan_path=plan_path
-            )
-            == []
-        )
-
-    def test_claim_vs_delivery_ignores_bare_prose_nouns(
-        self, tmp_path: Path
-    ) -> None:
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Ship", "creates": ["pkg/widget.py"]}],
-            plan_body=_acceptance_body("The workflow runs end to end."),
-        )
-        assert (
-            detect_claim_vs_delivery(
-                plan, tmp_path, plan_name="p", plan_path=plan_path
-            )
-            == []
-        )
-
-    def test_claim_vs_delivery_overview_alone_does_not_trip(
-        self, tmp_path: Path
-    ) -> None:
-        # ``orphan_widget`` appears only in ``## Overview`` (corroboration
-        # only); the acceptance prose names no code token, so nothing trips.
-        body = (
-            "\n## Overview\n\nBuilds on `orphan_widget` from an earlier plan.\n"
-            + _acceptance_body("The feature works end to end.")
-        )
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Ship", "creates": ["pkg/widget.py"]}],
-            plan_body=body,
-        )
-        assert (
-            detect_claim_vs_delivery(
-                plan, tmp_path, plan_name="p", plan_path=plan_path
-            )
-            == []
-        )
-
-    def test_claim_vs_delivery_opens_no_source_files(
-        self, tmp_path: Path, monkeypatch
-    ) -> None:
-        import pathlib
-
-        (tmp_path / "pkg").mkdir()
-        (tmp_path / "pkg" / "widget.py").write_text(
-            "SECRET = 1\n", encoding="utf-8"
-        )
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Ship", "creates": ["pkg/widget.py"]}],
-            plan_body=_acceptance_body("The `nonexistent_mechanism` gates it."),
-        )
-        read_paths: list[str] = []
-        orig = pathlib.Path.read_text
-
-        def spy(self, *a, **k):
-            read_paths.append(str(self))
-            return orig(self, *a, **k)
-
-        monkeypatch.setattr(pathlib.Path, "read_text", spy)
-        recs = detect_claim_vs_delivery(
-            plan, tmp_path, plan_name="p", plan_path=plan_path
-        )
-        assert len(recs) == 1  # ran the full match, still read no source
-        assert not any(p.endswith(".py") for p in read_paths)
-
-    def test_claim_vs_delivery_is_info_severity(self, tmp_path: Path) -> None:
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Ship", "creates": ["pkg/widget.py"]}],
-            plan_body=_acceptance_body("The `undelivered_symbol` is exercised."),
-        )
-        recs = detect_claim_vs_delivery(
-            plan, tmp_path, plan_name="p", plan_path=plan_path
-        )
-        assert [r.severity for r in recs] == ["info"]
-
-    def test_claim_vs_delivery_reproduces_prompt_budget_shape(
-        self, tmp_path: Path
-    ) -> None:
-        # #95-shaped: the acceptance prose claims a mechanism no step delivers.
-        plan, plan_path = _write_orphan_plan(
-            tmp_path,
-            [{"id": 1, "title": "Add an unrelated primitive",
-              "creates": ["pkg/other.py"]}],
-            plan_body=_acceptance_body(
-                "The `prompt_budget_advisory` mechanism caps the run's spend."
-            ),
-        )
-        recs = detect_claim_vs_delivery(
-            plan, tmp_path, plan_name="p", plan_path=plan_path
-        )
-        assert len(recs) == 1
-        assert recs[0].source == "claim-vs-delivery"
-        assert "prompt_budget_advisory" in recs[0].title
 
 
 def _write_machinery_config(tmp_path: Path, paths: list[str]) -> None:
@@ -19601,9 +19406,6 @@ def test_review_claim_matching_ignores_fenced_claims_and_suppression_text(
     assert "fenced_detail_claim" not in footprint.claim_symbols
     assert "pkg/fenced_claim.py" not in footprint.claim_paths
     assert "fenced_claim" not in footprint.claim_symbols
-    assert detect_claim_vs_delivery(
-        plan, tmp_path, plan_name="p", plan_path=plan_path
-    ) == []
     assert detect_suppression_shape(
         plan, tmp_path, plan_name="p", plan_path=plan_path
     ) == []

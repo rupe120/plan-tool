@@ -1536,7 +1536,7 @@ enough to make these rates stale.
 
 Evidence: [gate measurements](../evidence/gate-measurements-2026-12-24/README.md).
 
-Closes #110. `detect_claim_vs_delivery` produces 190 findings over the 32 of 37
+Closes #110. `detect_claim_vs_delivery` produced 190 findings over the 32 of 37
 parseable plans that have any. A finding counted as true only when the
 acceptance criteria require the token as a deliverable and no step's declared
 files is where it would land; the definition was written before judging. One
@@ -1547,7 +1547,8 @@ file name the detector fails to match, a negation or a run-time output. Missed
 gaps, including the fuzzy near-miss direction, were not measured.
 
 The rate is above the entry's limit of about 1 in 5, so no promotion or tuning
-follow-up is filed. The owner chose removal over keeping it advisory (#573).
+follow-up is filed. The owner chose removal over keeping it advisory, and the check is removed
+(#573).
 
 **Re-open when** a finding from this check is shown to have caught a real gap.
 

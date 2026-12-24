@@ -904,7 +904,7 @@ before detail/execution.
   always wrong (fix what trips the gate, not the gate). Treat
   `suppression-shape` as a stop sign, not a footnote.
 - This whole failure class is deterministically detectable at plan
-  altitude — see **BACKLOG #100** (claim-vs-delivery / dead-deliverable /
+  altitude — see **BACKLOG #100** (dead-deliverable /
   elevate-suppression-shape gate), the intent-consistency complement to
   #66.
 
@@ -938,4 +938,4 @@ before detail/execution.
 | `reconcile` review opining on plan structure | Lesson 23 / BUG_BACKLOG: `reconcile` is code-centric (plan-vs-code currency); plan-internal structure is `completeness`'s lane. The shared structural-decomposition check (re-seed/merge/split) belongs in both, grounded differently — code-grounded reconcile version is BACKLOG #67. |
 | `--iterate` is opt-in by default | User wants this flipped to opt-out — biggest remaining UX change. |
 | "Five copies — obviously DRY it up" | Lesson 24: run the consolidation pass first. Grep the in-code threshold markers, cross-check this ledger (Lesson 12/16 may bless the copy), classify incidental-vs-leaf-cost, prefer a new lower leaf or descriptor over a cross-layer import or a parameterized super-function, land behind the drift guards. |
-| Ship a primitive now, defer its wiring, and call it mitigated | Lesson 25: dead-on-arrival + a claim no step delivers. Verify the deferred fix is *implementable as scoped*; if not, **cut it to a backlog item** rather than ship a dead primitive. Never state a Risk mitigation a step doesn't deliver — an accepted residual is fine, say so and point at the backlog. `suppression-shape` is a stop sign. Deterministic gate proposed as BACKLOG #100. |
+| Ship a primitive now, defer its wiring, and call it mitigated | Lesson 25: dead-on-arrival + a claim no step delivers. Verify the deferred fix is *implementable as scoped*; if not, **cut it to a backlog item** rather than ship a dead primitive. Never state a Risk mitigation a step doesn't deliver — an accepted residual is fine, say so and point at the backlog. `suppression-shape` is a stop sign. Deterministic checks came from BACKLOG #100. |
