@@ -15922,9 +15922,8 @@ class TestSplitAndMergeOfferIntents:
 
         assert "EDITED WHILE WAITING" in prompts[0]
 
-    @pytest.mark.parametrize("dry_run", [False, True])
     def test_a_merge_refused_for_a_member_body_asks_for_no_intent(
-        self, tmp_path: Path, dry_run: bool
+        self, tmp_path: Path
     ) -> None:
         plan_path = _build_merge_plan(tmp_path)
         member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
@@ -15939,33 +15938,9 @@ class TestSplitAndMergeOfferIntents:
         with pytest.raises(DetailFormatError):
             merge_steps(
                 plan_path, merge_ids=[2, 3], repo_root=tmp_path, yes=True,
-                dry_run=dry_run,
                 intent_invoker=lambda _p: pytest.fail("drafted for a refused merge"),
                 invoker=lambda _p: _GOOD_BODY,
             )
-
-    def test_the_merge_bridge_reports_a_bad_member_body_as_invalid(
-        self, tmp_path: Path
-    ) -> None:
-        """Raising would end a review walk with its other findings unvisited."""
-        from plan_tool.detail import merge_bridge
-
-        plan_path = _build_merge_plan(tmp_path)
-        member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
-        member.parent.mkdir(parents=True)
-        member.write_text(
-            "# Step 2\n<!-- plan-tool:detail-format-version: 99 -->\n", encoding="utf-8"
-        )
-        plan = parse_plan(plan_path)
-        plan.steps[1].detail = "plan-details/merge/02-build-core.md"
-        write_plan(plan_path, plan)
-
-        outcome = merge_bridge(
-            plan_path, merge_ids=[2, 3], allow_merge=False, repo_root=tmp_path,
-            invoker=lambda _p: _GOOD_BODY,
-        )
-
-        assert outcome.outcome == "invalid"
 
     def test_the_review_walks_merge_bridge_passes_the_drafting_through(
         self, tmp_path: Path

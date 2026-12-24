@@ -1426,11 +1426,35 @@ Durable re-open conditions for retired items are recorded in
 
 ### `sweep --commit` commits manifest edits it did not make
 
-- **Symptom:** the commit footprint always lists the manifest, so a hand edit is
-  committed as "sweep: manifest hygiene" when nothing was archived or pruned.
+- **Symptom:** the commit footprint always lists the manifest, so a hand edit
+  made while the sweep runs (a dirty tree at the start is refused) is committed
+  as "sweep: manifest hygiene" when nothing was archived or pruned.
 - **Fix:** list the manifest only when the run changed it
   (`plan_tool/cli/manifest.py:_sweep_commit_footprint`).
-- **Verification:** a test with a dirty manifest and a plan that cannot move.
+- **Verification:** a test that edits the manifest during a sweep whose plan
+  cannot move.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+- **Origin:** code review before the 1.13.0 release, 2026-12-23.
+
+### `merge` previews and confirms a merge it then refuses for a detail file
+
+- **Symptom:** the preview does not read the member detail files, so an
+  unsupported detail-format version refuses the merge after the operator has
+  confirmed it, and ends a review walk that would have applied it.
+- **Fix:** check the member bodies in the preview, and have `merge_bridge`
+  return that refusal with its message (`plan_tool/detail.py`).
+- **Verification:** a test per route that the refusal names the file and the
+  walk goes on to its next finding.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+- **Origin:** code review before the 1.13.0 release, 2026-12-23.
+
+### `sweep --archive-duplicates` says nothing about a duplicate it cannot move
+
+- **Symptom:** a failed move is skipped silently and the command exits 0, so it
+  looks like there was nothing to do.
+- **Fix:** return the failures with their reason and print them under "not
+  archived:" (`plan_tool/cli/manifest.py:_archive_duplicate_plans`).
+- **Verification:** a test with a duplicate whose `archive/` is a regular file.
 - **Route:** direct · **Readiness:** ready · **Tier:** beginner.
 - **Origin:** code review before the 1.13.0 release, 2026-12-23.
 
