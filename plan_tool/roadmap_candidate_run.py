@@ -1541,7 +1541,7 @@ def _run_batch_candidate_proposal(
     *, slug: str, plans_dir: Path, writer_token: object, invoke: CandidateProposalInvoker,
     logger: RunLogWriter, diagnostics: _ProposalAttempt,
 ) -> CandidateProposalResult:
-    """Run one fresh ledger batch; only its exact receipt qualifies for reentry."""
+    """Run one fresh ledger batch; a re-run is a fresh proposal, never a stored one."""
     ledger_path = roadmap_feedback_ledger_path(plans_dir, slug)
     try:
         ledger = load_ledger(ledger_path)
@@ -1591,8 +1591,6 @@ def _run_batch_candidate_proposal(
     if context.refusal is not None or not isinstance(context.capsule, CandidateContextBatchCapsule):
         return _result("refused", context.refusal.detail if context.refusal else "candidate batch refused", 0)
     capsule = context.capsule
-    if active is not None and active.evidence.batch_receipt == capsule.receipt:
-        return CandidateProposalResult("stored", candidate=active, call_count=0)
     correction_reason: str | None = None
     for attempt in (1, 2):
         diagnostics.call_count = attempt

@@ -407,6 +407,37 @@ class TestDirectWalkSavedReviewSelection:
         assert captured == {"path": final_path, "kind": "detail-reconcile"}
 
 
+def test_walking_a_reconcile_code_save_records_apply_but_edits_nothing(
+    registered_plan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The help says so. The recorded ``applied`` mark is filed in BUG_BACKLOG."""
+    from plan_tool.review_persistence import load_review
+
+    plan_path = registered_plan.plans[0]
+    rec = Recommendation(
+        id="code-1", severity="medium", step_id=1, title="missing guard",
+        body="add the guard", source="run-reconcile",
+        suggested_action="edit the module",
+    )
+    saved = save_review(
+        plan_slug="demo",
+        plan_path=str(plan_path.relative_to(registered_plan.root)),
+        repo_root=registered_plan.root,
+        report_md="# Saved review",
+        recommendations=[rec],
+        kind="run-reconcile",
+    )
+    before = plan_path.read_text(encoding="utf-8")
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    _bind_walk_recommendations_input_fn(monkeypatch, ["a"])
+
+    assert main(registered_plan.argv("reconcile-plan-walk", "demo")) == 0
+
+    assert plan_path.read_text(encoding="utf-8") == before
+    (note,) = load_review(saved).annotations.values()
+    assert note.status == "applied"
+
+
 class TestVerifyAllAuditOnlyGate:
     """``verify-all`` is audit-only: the mutating ``run`` mode isn't offered."""
 

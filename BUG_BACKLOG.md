@@ -46,6 +46,20 @@ Durable re-open conditions for retired items are recorded in
 
 ## BUG
 
+### `reconcile-plan-walk` records a `reconcile-code` finding as `applied` when nothing was done
+
+- **Files:** `plan_tool/review_walk.py` (`_APPLY_AS_FINDING_SOURCES`,
+  `should_apply_as_finding`), `plan_tool/cli/review_cmd.py:cmd_review_walk`.
+- **Symptom:** reproduced 2026-12-24. Choosing apply on a finding from a saved
+  `reconcile-code` report makes no backend call, changes no file and prints no
+  message, and the saved annotation becomes `applied`. A `[REDIRECT]` block is
+  not replayed either. The command's help says it edits nothing.
+  `test_walking_a_reconcile_code_save_records_apply_but_edits_nothing` pins it.
+- **Fix:** do not offer apply for a finding the walk cannot dispatch, or record
+  it under another status. Other non-dispatchable sources share the walker rule.
+- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
+
+
 ### `completeness-audit` reports a file as missing when a detail file cites it by bare name, or cites it to say it does not exist
 
 - **Files:** `plan_tool/data_contract.py:_code_anchor_resolves`,
@@ -281,6 +295,17 @@ Durable re-open conditions for retired items are recorded in
   (`detail._cached_purity_findings`); `launcher.apply_finding`; and standalone
   `completeness-audit` without `--iterate`, which opens no run log and emits no
   `plan_audit` receipt.
+- **Further uncovered calls, scanned 2026-12-24** (read, not run; the scan
+  matched call names, so an oddly named indirect call could be missing). No
+  receipt is written for: slug suggestion, risk classification, roadmap
+  references, direct source-split assessment, body sections and the step-split
+  proposal (all `create.py`); the foundational-logic sweep
+  (`foundational_logic.py`); intent proposal (`intent_proposal.py`);
+  `suggest-gates` (`gates.py`); `jira` export (`jira.py`, which opens no run
+  log); lessons equivalence (`lessons.py`); and detail lesson distillation
+  (`detail.py`). Inside covered sites, a raised invoker writes no receipt in
+  `run` mode (`launcher.py`), in `create`'s calls (`create.py:_invoke_or_fail`,
+  which writes only `attempt_failed`) or on a candidate route's first attempt.
 - **Not this effort:** exception classification, CLI return-code policy,
   terminal status vocabulary, template-read normalization, and interrupt
   lifecycle behavior. Interrupt lifecycle behavior is not tracked (the discarded #339, see `docs/history/backlog-decisions.md`).

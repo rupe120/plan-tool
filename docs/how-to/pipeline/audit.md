@@ -1053,7 +1053,8 @@ A `--step` on a `done` step, and any run on a finished plan, is refused unless
 
 `plan-tool reconcile-plan-walk <name>` replays a saved ordinary-final review
 later (`cmd_review_walk`) — same per-finding apply/skip loop, no fresh audit
-(applying a finding may still spend Claude). Its persisted-role reader boundary above describes its kind-agnostic
+(applying a finding may still spend Claude). Applying a `reconcile-code` finding
+edits nothing: the walk records it as `applied` and dispatches no action. Its persisted-role reader boundary above describes its kind-agnostic
 default and exact `--id` selection rules.
 
 ## When to reach past `reconcile`
