@@ -1999,7 +1999,18 @@ working straight down the tiers.
   file an apply creates for a `done` step; `--refresh` absorbing drift in files
   only `done` steps declare; a saved review reused across
   `--allow-implemented`; and `reconcile-plan-walk`.
+- **Also open:** `reconcile-plan-walk` applies a saved review to a finished
+  plan without the refusal.
+- **Outcome:** `reconcile-plan` and its walk change no `done` step unless the
+  operator passes `--allow-implemented`.
+- **In scope:** the reconcile-plan audit, apply, refresh and walk paths and
+  their tests.
 - **Out of scope:** `reconcile-code`'s direction and preflight; `annotate`.
+- **Verification:** an apply that would change a `done` step or its detail file
+  leaves both byte-identical, and the other steps still apply.
+- **Stop / defer:** stop if a write path needs a second guard of its own.
+- **Effort:** medium. **Dependencies:** the decision above. **Risks:**
+  rejecting a whole edit that is mostly about unfinished steps.
 
 **#192 — Conceptual findings carry a machine-readable step id**
 

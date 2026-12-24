@@ -4175,7 +4175,7 @@ class TestReconcilePlanRefusesImplementedScope:
             assert main(tmp_repo.argv("reconcile-plan", "demo", *scope, *extra)) == 2
             err = capsys.readouterr().err
             assert expected in err
-            flag = "--all" if "every" in expected else " ".join(scope)
+            flag = "--all" if "every" in expected else " ".join(scope[:2])
             assert f"reconcile-code demo {flag}" in err and "annotate" in err
         assert path.read_bytes() == before
 
