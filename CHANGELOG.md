@@ -6,6 +6,53 @@ Release notes for plan-tool. Unreleased changes wait as fragments in
 
 <!-- scriv-insert-here -->
 
+<a id='changelog-1.13.0'></a>
+## 1.13.0 — 2026-12-23
+
+### Added
+
+- A split applied from a finding (`detail --split`, the convergence loop or the review walk) offers each new step an
+  `intent` after you confirm it, the same way `split` does.
+
+- `split` and `merge` draft an `intent` for each new step that lacks one. At a terminal you accept, edit or decline
+  each draft; with `-y` the drafts are accepted and printed; without a terminal or `-y` nothing is drafted and the
+  steps are named so you can fill them in. A merged step keeps the intent its
+  members share. This makes one backend call, including under `--no-detail`. The review walk's merge does the same.
+
+### Changed
+
+- The shared assistant directives state that validating code is expected to cost far more than writing it, and that
+  a high token cost alone is no reason to shorten a required review or test run.
+
+### Fixed
+
+- A step detail file that is not UTF-8 no longer crashes plan archiving, and the skip reason names it. Replacing a
+  plan stops before writing.
+
+- Replacing a plan, `create` now stops without writing when it cannot archive the old one. It overwrote the old plan
+  and dropped its manifest entry.
+- A failure part way through removing an archived plan's detail folder keeps the archived copy and names it. That
+  copy was deleted as well.
+- A failed `create` clears a plan's branch link only when that run set it.
+
+- `create --from-existing` pointed at the new plan's own path no longer moves the new plan to `archive/`. It reported
+  success and left the manifest naming a missing file.
+- `create` no longer warns that a source "no longer exists" when replacing a same-named plan already archived it, and
+  it goes on to archive that source's original seed.
+
+- A registered plan file that is not UTF-8 no longer crashes `plan-tool`. Commands on that plan name the file, and `list`,
+  `validate` and `sweep` report it as malformed. Before this fix, one such file stopped commands on other plans too.
+
+- `sweep`, `withdraw` and `run --archive` leave a plan in place and registered when a detail file cannot be
+  read or written, so you can fix the file and run `plan-tool sweep` or `withdraw` again. They archived the plan and left the whole `plan-details/` folder behind.
+- A detail folder that cannot be removed after it was copied is reported, and the plan is still deregistered. The
+  command crashed.
+
+- `sweep --commit` leaves out a plan it could not archive, so edits you make to it while the sweep runs stay
+  uncommitted, and the report lists it under "not archived:".
+- `sweep --archive-duplicates` no longer overwrites an earlier archived plan of the same name; the duplicate is
+  archived as `<name>.2.md`.
+
 <a id='changelog-1.12.0'></a>
 ## 1.12.0 — 2026-12-23
 
