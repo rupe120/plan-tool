@@ -12246,6 +12246,34 @@ class TestEscalateToSplit:
         assert plan.step_by_id(1).detail is None
         assert plan.step_by_id(2).detail is None
 
+    @pytest.mark.parametrize(
+        ("answer", "expected"), [("", ["why 1", "why 2"]), ("d", [None, None])]
+    )
+    def test_an_applied_split_offers_each_half_an_intent(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        answer: str, expected: list,
+    ) -> None:
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        plan_path = self._write_plan(tmp_path)
+        drafts = _json_for_escalate.dumps(
+            [{"target": i, "intent": f"why {i}"} for i in (1, 2)]
+        )
+        replies = iter([_ESC_SPLIT_JSON, drafts])
+        answers = iter(["y", answer, answer])
+
+        result = escalate_to_split(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda _p: next(replies),
+            allow_split=True,
+            prompt_fn=lambda _msg: next(answers),
+        )
+
+        assert result.outcome == "applied"
+        plan = parse_plan(plan_path)
+        assert [plan.step_by_id(i).intent for i in (1, 2)] == expected
+
     def test_applied_records_step_provenance(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

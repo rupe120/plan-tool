@@ -3121,7 +3121,8 @@ def escalate_to_split(
     a path that can never apply.
 
     ``invoker`` is the split-proposer seam (``Callable[[str], str]``,
-    returns raw text :func:`_propose_step_split` parses) — *not* the
+    returns raw text :func:`_propose_step_split` parses), and drafts the new
+    halves' intents after a confirmed split — *not* the
     ``Invoker`` run-step alias; pass it explicitly so a test's no-Claude
     paths are provable. ``prompt_fn`` defaults to the interactive
     :func:`input`; a non-TTY caller still recommends rather than blocks
@@ -3136,6 +3137,7 @@ def escalate_to_split(
     from plan_tool.detail import (
         _confirm_split,
         _migrate_and_write_split,
+        _offer_new_step_intents,
     )
     from plan_tool.split_safety import split_is_safe
 
@@ -3244,6 +3246,11 @@ def escalate_to_split(
                 recommendation=_structural_split_rec(step),
             )
         )
+    new_steps = _offer_new_step_intents(
+        plan, new_steps, list(range(step_id, step_id + len(replacements))), [step],
+        repo_root=repo_root, invoker=invoker, yes=False, run_logger=None,
+        prompt_fn=prompt_fn,
+    )
     _migrate_and_write_split(
         plan_path,
         plan,
