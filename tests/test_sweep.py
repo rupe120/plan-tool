@@ -1643,27 +1643,32 @@ class TestSweepDuplicatePlans:
 
 
     @pytest.mark.parametrize(
-        ("duplicate_is_committed", "missing_entry", "subject"),
+        ("duplicate_is_in_work_tree", "ignore", "missing_entry", "subject"),
         [
-            (True, False, "sweep: archive 1 duplicate plan file"),
-            (True, True, "sweep: archive 1 duplicate plan file"),
-            (False, True, "sweep: manifest hygiene"),
+            (True, "", False, "sweep: archive 1 duplicate plan file"),
+            (True, "", True, "sweep: archive 1 duplicate plan file"),
+            (False, "", True, "sweep: manifest hygiene"),
+            # Untracked and ignored: neither side of the move is committed.
+            (True, "/plans/\n", True, "sweep: manifest hygiene"),
+            # Untracked only: the archived copy is added.
+            (True, "/plans/1-alpha.md\n", False, "sweep: archive 1 duplicate plan file"),
         ],
     )
     def test_the_commit_subject_counts_only_duplicates_the_commit_holds(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
-        duplicate_is_committed: bool,
+        duplicate_is_in_work_tree: bool,
+        ignore: str,
         missing_entry: bool,
         subject: str,
     ) -> None:
-        """A duplicate in a parent repository moves but is not committed."""
+        """A duplicate can move without the commit recording it."""
         outer, inner, manifest, dup_plan = self._seed_duplicate_layout(tmp_path)
         (outer / ".git").rmdir()
         (inner / ".git").rmdir()
-        work_tree = outer if duplicate_is_committed else inner
-        if not duplicate_is_committed:
+        work_tree = outer if duplicate_is_in_work_tree else inner
+        if not duplicate_is_in_work_tree:
             (outer / ".git").mkdir()
         else:
             # A project below the repository top: its manifest marks the root.
@@ -1682,7 +1687,8 @@ class TestSweepDuplicatePlans:
         git("config", "user.email", "t@example.com")
         git("config", "user.name", "Test")
         (work_tree / ".gitignore").write_text(
-            "**/.plan-tool/*\n!**/.plan-tool/plans.json\n", encoding="utf-8"
+            "**/.plan-tool/*\n!**/.plan-tool/plans.json\n" + ignore,
+            encoding="utf-8",
         )
         git("add", "-A")
         git("commit", "-q", "-m", "init")

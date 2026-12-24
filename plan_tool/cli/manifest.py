@@ -33,11 +33,11 @@ from plan_tool.cli.gitcommit import (
     head_commit,
     restore_branch,
     commit_all,
+    commits_move,
     create_and_checkout_branch,
     current_branch,
     list_branches,
     remote_collisions,
-    repo_relative,
     warn_recommended_paths_ignored,
     working_tree_dirty,
 )
@@ -791,11 +791,11 @@ def _sweep_commit_footprint(
 
 
 def _committable(repo_root: Path, moves: list[tuple[Path, Path]]) -> int:
-    """How many moves start inside the git work tree the commit is made in."""
+    """How many moves the commit records."""
     top = toplevel_or_none(repo_root)
     if top is None:
         return 0
-    return sum(1 for src, _ in moves if repo_relative(top, src) is not None)
+    return sum(1 for src, dest in moves if commits_move(top, src, dest))
 
 
 def _sweep_commit_subject(n_archived: int, n_duplicates: int = 0) -> str:
