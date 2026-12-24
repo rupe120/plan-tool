@@ -169,8 +169,10 @@ step gets this check at no extra token cost; under `--iterate` the
 A flagged step is **surfaced as a `mixed-step detected` warning**, and — with
 `--split` (default on) on an interactive run — offered as a split in a pass
 after the per-step loop: `_propose_step_split` → confirm `y/N` →
-`_apply_step_split` renumbers the plan into a refactor-then-feature pair and
-both halves are re-authored. The split is **skipped when any step at or after
+`_apply_step_split` renumbers the plan into a refactor-then-feature pair. After
+the confirm, and before anything is written, a second call drafts an `intent`
+for each half and you accept, edit, or decline it (a graceful stop skips the
+offer and still applies the split). Both halves are then re-authored. The split is **skipped when any step at or after
 the target is `done`** (only a `DONE` step's id-keyed run state — its `step N
 green` commit subject — can't survive a renumber; a `CURRENT` step is "next
 runnable", not mid-execution, and renumbers cleanly); downstream detail files

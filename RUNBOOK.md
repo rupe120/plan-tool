@@ -1135,6 +1135,10 @@ yes**. Any other path — unattended, unsafe, off a TTY, or a declined
 confirm — recommends only, mutating nothing; on the default
 (non-`--split`) path no Claude is spent reaching that decision.
 
+After the confirm, and before anything is written, the bridge drafts an
+`intent` for each half for you to accept, edit, or decline. A graceful stop
+skips that offer and still applies the confirmed split.
+
 **The two `detail` triggers.** Map output back to its cause:
 
 - **Trigger 1 — granularity purity check.** Before the apply loop, the

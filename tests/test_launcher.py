@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 
 from tests.fence_fixtures import LENIENT_MISSES_STRICT_CATCHES, STRICT_MISSES_LENIENT_CATCHES
 from plan_tool import claude_errors, parse_plan
+from plan_tool.detail import DetailError
 from plan_tool.parser import parse_plan_text
 from plan_tool.backend import ClaudeRunStats
 from plan_tool.run_log import RunLogWriter, read_run_events
@@ -12274,6 +12275,53 @@ class TestEscalateToSplit:
         assert result.outcome == "applied"
         plan = parse_plan(plan_path)
         assert [plan.step_by_id(i).intent for i in (1, 2)] == expected
+
+    def test_an_intent_the_proposer_volunteers_is_not_written_unconfirmed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        plan_path = self._write_plan(tmp_path)
+        halves = _json_for_escalate.loads(_ESC_SPLIT_JSON)
+        for half in halves:
+            half["intent"] = "never shown"
+        replies = iter([_json_for_escalate.dumps(halves), "[]"])
+
+        escalate_to_split(
+            plan_path,
+            step_id=1,
+            repo_root=tmp_path,
+            invoker=lambda _p: next(replies),
+            allow_split=True,
+            prompt_fn=lambda _msg: "y",
+        )
+
+        plan = parse_plan(plan_path)
+        assert [plan.step_by_id(i).intent for i in (1, 2)] == [None, None]
+
+    def test_a_refused_split_asks_for_no_intent(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def refuse(*_args, **_kwargs):
+            raise DetailError("refused")
+
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+
+        monkeypatch.setattr(
+            "plan_tool.detail._refuse_renames_onto_named_files", refuse
+        )
+        prompts: list[str] = []
+
+        with pytest.raises(DetailError, match="refused"):
+            escalate_to_split(
+                self._write_plan(tmp_path),
+                step_id=1,
+                repo_root=tmp_path,
+                invoker=lambda p: prompts.append(p) or _ESC_SPLIT_JSON,
+                allow_split=True,
+                prompt_fn=lambda _msg: "y",
+            )
+
+        assert len(prompts) == 1  # the proposal only
 
     def test_a_stop_request_skips_the_intent_offer_but_applies_the_split(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

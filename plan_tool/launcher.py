@@ -3142,6 +3142,7 @@ def escalate_to_split(
         _confirm_split,
         _migrate_and_write_split,
         _offer_new_step_intents,
+        _refuse_renames_onto_named_files,
     )
     from plan_tool.split_safety import split_is_safe
 
@@ -3242,6 +3243,8 @@ def escalate_to_split(
         )
 
     shift = len(replacements) - 1
+    # The proposer may volunteer an intent; only the offer below may set one.
+    replacements = [r.model_copy(update={"intent": None}) for r in replacements]
     try:
         new_steps = _apply_step_split(plan.steps, step_id, replacements)
     except CreateError:
@@ -3252,6 +3255,11 @@ def escalate_to_split(
                 recommendation=_structural_split_rec(step),
             )
         )
+    # Refuse before asking anything, so no answer is lost.
+    _refuse_renames_onto_named_files(
+        new_steps, repo_root, downstream_above=step_id + shift, verb="split",
+        high_first=True,
+    )
     if not (stop_requested and stop_requested()):
         new_steps = _offer_new_step_intents(
             plan, new_steps, list(range(step_id, step_id + len(replacements))), [step],

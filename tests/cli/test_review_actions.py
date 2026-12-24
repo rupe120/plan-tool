@@ -706,9 +706,13 @@ class TestSplitEscalationDispatch:
         calls = _stub_escalate(
             monkeypatch, _escalate_result("applied", target_id=4)
         )
-        action = self._build(tmp_path, monkeypatch, allow_split=True)
+        run_logger = object()
+        action = self._build(
+            tmp_path, monkeypatch, allow_split=True, run_logger=run_logger,
+        )
         action(_split_finding_rec(step_id=4))
         assert len(calls) == 1
+        assert calls[0]["run_logger"] is run_logger
         assert calls[0]["step_id"] == 4
         assert calls[0]["allow_split"] is True
         assert calls[0]["prompt_fn"] is None
