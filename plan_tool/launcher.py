@@ -3144,6 +3144,7 @@ def escalate_to_split(
         _migrate_and_write_split,
         _offer_new_step_intents,
         _refuse_renames_onto_named_files,
+        _warn_intent_offer_skipped,
     )
     from plan_tool.split_safety import split_is_safe
 
@@ -3266,9 +3267,12 @@ def escalate_to_split(
         new_steps, repo_root, downstream_above=step_id + shift, verb="split",
         high_first=True,
     )
-    if not (stop_requested and stop_requested()):
+    new_ids = list(range(step_id, step_id + len(replacements)))
+    if stop_requested and stop_requested():
+        _warn_intent_offer_skipped(new_steps, new_ids)
+    else:
         new_steps = _offer_new_step_intents(
-            plan, new_steps, list(range(step_id, step_id + len(replacements))), [step],
+            plan, new_steps, new_ids, [step],
             repo_root=repo_root, invoker=invoker, yes=False, run_logger=run_logger,
             prompt_fn=prompt_fn,
         )

@@ -15825,6 +15825,39 @@ class TestSplitAndMergeOfferIntents:
 
         assert result.stopped_before_publication
 
+    def test_a_stop_that_still_publishes_names_the_steps_left_without_an_intent(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        class Stop:
+            def observe(self) -> bool:
+                return True
+
+        plan_path = self._split_plan(tmp_path)
+        self._split(
+            plan_path, intent_invoker=lambda _p: pytest.fail("a stop spends no call"),
+            batch_stop=Stop(),
+        )
+
+        warned = capsys.readouterr().err
+        assert "stop requested: no intent drafted for step(s) 1, 2" in warned
+
+    def test_a_merge_stopped_before_drafting_names_the_step_left_without_one(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        class Stop:
+            def observe(self) -> bool:
+                return True
+
+        plan_path = _build_merge_plan(tmp_path)
+        merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False,
+            intent_invoker=lambda _p: pytest.fail("a stop spends no call"),
+            batch_stop=Stop(),
+        )
+
+        warned = capsys.readouterr().err
+        assert "stop requested: no intent drafted for step(s) 2" in warned
+
     def test_the_draft_prompt_carries_the_project_profile(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

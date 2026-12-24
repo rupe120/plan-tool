@@ -6373,6 +6373,20 @@ def _offer_new_step_intents(
     return apply_intent_drafts(candidate, drafts).steps
 
 
+def _warn_intent_offer_skipped(new_steps: list[Step], new_ids: list[int]) -> None:
+    """Say which new steps a graceful stop left without an ``intent``."""
+    missing = [
+        s for s in new_steps if s.id in new_ids and not is_usable_intent(s.intent)
+    ]
+    if missing:
+        warn(
+            "stop requested: no intent drafted for step(s) "
+            + ", ".join(str(s.id) for s in missing)
+            + f" ({'; '.join(s.title for s in missing)})"
+            + "; add `intent:` to the plan by hand"
+        )
+
+
 def split_step(
     plan_path: Path,
     *,
@@ -6532,11 +6546,14 @@ def split_step(
             ref_scan_hits=ref_scan_hits,
         )
 
-    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
-        new_steps = _offer_new_step_intents(
-            plan, new_steps, new_ids, [target], repo_root=repo_root,
-            invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
-        )
+    if intent_invoker is not None:
+        if not (batch_stop and batch_stop.observe()):
+            new_steps = _offer_new_step_intents(
+                plan, new_steps, new_ids, [target], repo_root=repo_root,
+                invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
+            )
+        elif not author_details:  # authoring returns unpublished below
+            _warn_intent_offer_skipped(new_steps, new_ids)
 
     if author_details and batch_stop is not None and batch_stop.observe():
         return SplitResult(
@@ -7136,11 +7153,14 @@ def merge_steps(
             )
 
     # Offered first: it can wait on the operator, and the bodies are read after.
-    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
-        new_steps = _offer_new_step_intents(
-            plan, new_steps, [merged_new_id], member_steps, repo_root=repo_root,
-            invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
-        )
+    if intent_invoker is not None:
+        if not (batch_stop and batch_stop.observe()):
+            new_steps = _offer_new_step_intents(
+                plan, new_steps, [merged_new_id], member_steps, repo_root=repo_root,
+                invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
+            )
+        elif not author_details:  # authoring returns unpublished below
+            _warn_intent_offer_skipped(new_steps, [merged_new_id])
 
     # 1. Snapshot the folded members' detail paths and read their FULL bodies
     #    (the combine input). Tolerates undetailed members — a merge needs only

@@ -12337,7 +12337,8 @@ class TestEscalateToSplit:
         assert len(prompts) == 1  # the proposal only
 
     def test_a_stop_request_skips_the_intent_offer_but_applies_the_split(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
         monkeypatch.setattr("sys.stdin.isatty", lambda: True)
         plan_path = self._write_plan(tmp_path)
@@ -12355,6 +12356,7 @@ class TestEscalateToSplit:
 
         assert result.outcome == "applied"
         assert len(prompts) == 1  # the proposal only
+        assert "stop requested: no intent drafted" in capsys.readouterr().err
 
     def test_both_split_calls_reach_the_run_log(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
