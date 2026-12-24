@@ -239,6 +239,21 @@ def test_claude_token_fields_are_the_whole_call_not_the_last_segment() -> None:
     ) == (7, 70, 700, 7000)
 
 
+def test_a_field_model_usage_omits_keeps_the_usage_figure() -> None:
+    """Summing nothing would log 0 for a count the envelope did report."""
+    import json
+
+    line = json.dumps({
+        "type": "result",
+        "usage": {"cache_read_input_tokens": 4},
+        "modelUsage": {"main-model": {"contextWindow": 200_000}},
+    })
+    stats = CLAUDE_BACKEND.parse_stream_line(line, bytes_in=len(line)).stats
+
+    assert stats.cache_read_tokens == 4
+    assert stats.tokens_input is None
+
+
 def test_parse_stream_line_result_envelope_extracts_stats() -> None:
     import json
 

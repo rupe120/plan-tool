@@ -1578,6 +1578,8 @@ candidate. That is new behavior, not a restored branch.
 
 ## `claude` call token fields read `modelUsage`, 2026-12-24
 
+Evidence: [gate measurements](../evidence/gate-measurements-2026-12-24/README.md).
+
 Closes the cache-token and output-token undercount bugs on `claude_call_end`.
 On the 2026-12-17 Bedrock `create` run, the last `modelUsage` of its three
 calls sums to 4,487,972 cache-read and 189,134 cache-write tokens, exactly what
