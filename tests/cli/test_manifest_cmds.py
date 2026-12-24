@@ -1141,6 +1141,28 @@ class TestSweepCommit:
         assert "A\tplans/archive/plan-details/done/step-1.md" in lines, status
         assert not details.exists()
 
+    def test_commit_leaves_the_edits_of_a_plan_it_could_not_archive(
+        self, tmp_repo, monkeypatch, capsys
+    ) -> None:
+        from plan_tool.cli import main
+
+        _real_git_repo(tmp_repo)
+        plan = _add_completed_plan(tmp_repo)
+        tmp_repo.write_manifest()
+        detail = tmp_repo.plans_dir / "plan-details" / "done" / "01-step.md"
+        detail.parent.mkdir(parents=True)
+        detail.write_bytes(b"caf\xe9\n")
+        _git_commit_all(tmp_repo.root, "init")
+        self._dirty_during_sweep(monkeypatch, plan)
+
+        assert main(tmp_repo.argv("sweep", "--commit", "-y")) == 0
+
+        assert not any(s.startswith("sweep") for s in _git_log_subjects(tmp_repo.root))
+        assert plan.name in self._git(tmp_repo.root, "status", "--porcelain")
+        out = capsys.readouterr().out
+        assert "not archived:" in out
+        assert "\narchived:" not in out
+
     def test_commit_leaves_unrelated_dirty_file_uncommitted(
         self, tmp_repo, monkeypatch
     ) -> None:

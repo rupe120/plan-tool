@@ -943,19 +943,29 @@ def _print_sweep_report(
     print(prefix + ", ".join(parts))
     print(f"  manifest: {manifest_path}")
 
-    if report.archived:
+    # A skipped plan has no target; a dry-run preview always has one.
+    moved = [o for o in report.archived if o.archived_to is not None]
+    left = [o for o in report.archived if o.archived_to is None]
+    if left:
+        print()
+        print("not archived:")
+        for outcome in left:
+            print(f"  - {outcome.slug}")
+            for skipped in outcome.skipped:
+                print(f"      ! {skipped}", file=sys.stderr)
+    if moved:
         print()
         print(
             "archived:" if not report.dry_run else "would archive:"
         )
-        for outcome in report.archived:
+        for outcome in moved:
             target = (
                 outcome.archived_to.relative_to(ctx.repo_root)
                 if outcome.archived_to
                 and _is_within(outcome.archived_to, ctx.repo_root)
                 else outcome.archived_to
             )
-            print(f"  - {outcome.slug} → {target or 'not archived'}")
+            print(f"  - {outcome.slug} → {target}")
             for skipped in outcome.skipped:
                 print(f"      ! {skipped}", file=sys.stderr)
 
