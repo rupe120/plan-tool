@@ -409,9 +409,9 @@ triaged (`docs/TRACKING.md` § "Labels every entry carries").
   **#540** (`decision-needed` — the completeness audit honoring the plan's
   `risk_profile`; resolve its conflict with the `risk-profile-3` seed's
   audit fence first). **#488** is P1 and `ready` but routed by
-  `backlog-arc-roadmap.md`. **#71** is parked. **#190** is `direct`, `decision-needed` (its refusal is shipped; P3: `reconcile-plan` refuses
-  steps an execution already implemented, so the pre-execution direction is
-  mechanical rather than prose).
+  `backlog-arc-roadmap.md`. **#71** is parked. **#190** is `direct`, `decision-needed` (P3: the refusal of a `done` step or
+  finished plan is shipped; protecting `done` steps in a partly done plan is
+  open).
 - **T3 — deterministic verifiability & grounding (P2), larger:** **#66**
   (contract-trace audit mode) · **#539** (`decision-needed` — exit checks
   reported as unverified; setting `test_command` is the interim workaround) ·

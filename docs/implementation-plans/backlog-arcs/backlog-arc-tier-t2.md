@@ -45,7 +45,7 @@ restate the work.
 ## Exit and handoff
 
 This tier is clear — proceed to
-[tier T3](backlog-arc-tier-t3.md) ; #190 is deferred
+[tier T3](backlog-arc-tier-t3.md); #190 is deferred
 until its decision lands. #180, #490 and #540 stay
 until their gates clear; #71 stays until its `Unpark when:` line fires. A
 gated or parked item does not by itself hold the tier open.

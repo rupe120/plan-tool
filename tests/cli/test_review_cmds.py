@@ -4141,7 +4141,12 @@ class TestReconcilePlanRefusesImplementedScope:
         ("second", "scope", "expected"),
         [
             ("pending", ["--step", "1"], "step 1 is already implemented"),
-            ("done", [], "every step is already implemented"),
+            ("done", [], "every committed step is already implemented"),
+            # A parked step does not keep a finished plan open.
+            (
+                "pending\n    scope: deferred", [],
+                "every committed step is already implemented",
+            ),
         ],
     )
     def test_a_scope_of_only_implemented_steps_is_refused_and_writes_nothing(
@@ -4175,6 +4180,7 @@ class TestReconcilePlanRefusesImplementedScope:
             ("done", ["--step", "2"]),
             ("done", ["--step", "1", "--allow-implemented"]),
             ("pending", ["--step", "1"]),
+            ("done", ["--step", "1", "--dry-run"]),
         ],
     )
     def test_a_scope_with_unfinished_work_or_the_override_is_audited(

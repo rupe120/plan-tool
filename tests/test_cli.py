@@ -9646,7 +9646,7 @@ def _seed_reconcile_plan(tmp_path: Path, *, step_status: str = "done") -> Path:
     """Write a reuse-eligible plan whose step 1 declares ``foo.py`` (the
     code-fingerprint lever) plus the file itself, and the full nine-H2
     body so a reconcile audit has both inputs. ``status: done`` keeps the
-    step eligible for the code audits; ``reconcile-plan`` skips done steps.
+    step eligible for the code audits; ``reconcile-plan`` refuses a finished plan.
     Returns the plans dir.
 
     Shared by all three reconcile-reuse classes; mirrors

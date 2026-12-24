@@ -698,26 +698,26 @@ def _run_logged_audit(
 def _refuse_implemented_scope(args: argparse.Namespace, path: Path) -> Optional[str]:
     """Why nothing in the requested scope may be reconciled, or ``None``.
 
-    Only a scope that is entirely ``done`` is refused: ``reconcile-plan``
+    Only a ``done`` step, or a complete plan (parked steps aside), is refused: ``reconcile-plan``
     treats code as truth, and that code exists because of the plan.
     """
-    if getattr(args, "allow_implemented", False):
-        return None
+    if getattr(args, "allow_implemented", False) or args.dry_run:
+        return None  # a dry run writes nothing
     try:
-        steps = parse_plan(path).steps
+        plan = parse_plan(path)
     except (OSError, UnicodeDecodeError, ParseError, ValidationError):
         return None  # the command fails on its own read
-    done = {s.id for s in steps if s.status is StepStatus.DONE}
+    done = {s.id for s in plan.steps if s.status is StepStatus.DONE}
     if args.step is not None and args.step in done:
         what, scope = f"step {args.step} is", f"--step {args.step}"
-    elif args.step is None and steps and len(done) == len(steps):
-        what, scope = "every step is", "--all"
+    elif args.step is None and plan.all_steps_done:
+        what, scope = "every committed step is", "--all"
     else:
         return None
     return (
         f"{what} already implemented (status: done); reconcile-plan would rewrite "
         "the plan to match the code it produced. Use `plan-tool reconcile-code "
-        f"{args.name} {scope}` for drift from the plan, or `plan-tool annotate "
+        f"{args.name} {scope}` for drift from the plan (it needs detail files), or `plan-tool annotate "
         f"{path}` to judge it and seed the next iteration. --allow-implemented "
         "overrides."
     )
