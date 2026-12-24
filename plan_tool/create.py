@@ -2102,6 +2102,44 @@ def _note_discarded_repair(
     )
 
 
+def _record_distill_rejection(
+    *,
+    repo_root: Optional[Path],
+    slug: Optional[str],
+    attempt: int,
+    raw: str,
+    run_logger: Optional[RunLoggerLike],
+) -> None:
+    """Keep a rejected seed-distillation reply: sidecar plus run-log rows."""
+    if repo_root is None or slug is None:
+        return
+    sidecar = store_model_response_sidecar(
+        repo_root=repo_root,
+        producer_slug=slug,
+        receipt_identity=_create_receipt_identity(
+            phase="propose_distilled_seed", iteration=0, attempt=attempt
+        ),
+        raw_response=raw,
+    )
+    if run_logger is None:
+        return
+    run_logger.model_failure_receipt(
+        phase="propose_distilled_seed",
+        attempt=attempt,
+        reason="invalid_distill_response",
+        response_bytes=sidecar.response_bytes,
+        response_sha256=sidecar.digest,
+        sidecar_result=sidecar,
+    )
+    if sidecar.outcome is ModelResponseSidecarOutcome.WRITTEN:
+        run_logger.parse_failure(
+            phase="propose_distilled_seed",
+            attempt=attempt,
+            failure_path=str(sidecar.path.relative_to(repo_root)),
+            reason="invalid_distill_response",
+        )
+
+
 # Receipt reason when a rejection carries no classified reason.
 _UNSPECIFIED_REJECTION_REASON = "unclassified_rejection"
 
@@ -5851,6 +5889,9 @@ def propose_distilled_seed_from_claude(
             if run_logger is not None:
                 run_logger.checkpoint_discard(_DISTILL_SEED_CHECKPOINT_NAME, "invalid")
             cached = None
+        _record_distill_rejection(
+            repo_root=repo_root, slug=slug, attempt=1, raw=raw, run_logger=run_logger
+        )
         tool(f"seed distillation: first attempt failed ({error}); retrying once")
         repair_prompt = _render_distill_prompt(
             source_text, file_backed=file_backed, repair_error=error, prior_response=raw
@@ -5896,6 +5937,9 @@ def propose_distilled_seed_from_claude(
         )
 
     if outcome is None:
+        _record_distill_rejection(
+            repo_root=repo_root, slug=slug, attempt=2, raw=raw, run_logger=run_logger
+        )
         handle.fail(
             elapsed,
             f"seed distillation failed after one repair retry: {error}",

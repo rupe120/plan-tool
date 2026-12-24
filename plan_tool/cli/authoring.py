@@ -994,6 +994,7 @@ def cmd_create(args: argparse.Namespace) -> int:
     )
     rc = 1
     outcome = "error"
+    failure: Optional[str] = None  # ``run_end.error``
     # Explicit empties: a run that writes nothing (split, refusal, error)
     # records "nothing written" rather than omitting the fields.
     end_result: dict[str, Any] = {
@@ -1016,7 +1017,10 @@ def cmd_create(args: argparse.Namespace) -> int:
         error(str(exc))
         _rollback_branch_collision(args, repo_root)
         logger.run_end(
-            outcome="error", rc=1, result=_create_end_result(end_result)
+            outcome="error",
+            rc=1,
+            error=str(exc),
+            result=_create_end_result(end_result),
         )
         return 1
     # A/B prompt mode: ``split`` wires the lifted-out foundational-logic call
@@ -1067,11 +1071,13 @@ def cmd_create(args: argparse.Namespace) -> int:
                 lock_repo_root=getattr(args, "_lock_repo_root", None),
             )
         except FileExistsError as exc:
-            error(str(exc))
+            failure = str(exc)
+            error(failure)
             _rollback_branch_collision(args, repo_root)
             return 1
         except CreateError as exc:
-            error(str(exc))
+            failure = str(exc)
+            error(failure)
             _record_retained_artifact(exc)
             end_result["archived_paths"].extend(
                 _archive_targets(exc.replaced_archives, repo_root)
@@ -1101,10 +1107,11 @@ def cmd_create(args: argparse.Namespace) -> int:
             # A post-preflight refusal selected an explicit no-plan route.
             # Restore any collision-created binding before reporting it.
             _rollback_branch_collision(args, repo_root)
-            error(
+            failure = (
                 "route: refused — file-backed source: "
                 f"{result.refusal_reason or 'preparation refused'}"
             )
+            error(failure)
             rc = 2
             outcome = "refused"
             return 2
@@ -1122,7 +1129,8 @@ def cmd_create(args: argparse.Namespace) -> int:
         # its worksheet/output branch, then exit 0 so the operator can carve.
         if selected_split_route or inline_split_compatibility:
             if result.split_proposal is None:
-                error("file-backed split route returned without a proposal")
+                failure = "file-backed split route returned without a proposal"
+                error(failure)
                 _rollback_branch_collision(args, repo_root)
                 return 1
             _rollback_branch_collision(args, repo_root)
@@ -1143,7 +1151,8 @@ def cmd_create(args: argparse.Namespace) -> int:
             return 0
 
         if result.plan_path is None:
-            error("create returned no plan without a selected file-backed route")
+            failure = "create returned no plan without a selected file-backed route"
+            error(failure)
             _rollback_branch_collision(args, repo_root)
             return 1
 
@@ -1329,6 +1338,7 @@ def cmd_create(args: argparse.Namespace) -> int:
         # The ``finally`` records the interrupt before this exits 130.
         rc = 130
         outcome = "interrupted"
+        failure = "interrupted"
         _record_retained_artifact(exc)
         artifact = getattr(exc, "artifact", None)
         if artifact is None:
@@ -1345,6 +1355,7 @@ def cmd_create(args: argparse.Namespace) -> int:
             # app.main exits 2 for a busy marker; the run log agrees.
             rc = 2
             outcome = "refused"
+        failure = f"{type(exc).__name__}: {exc}"
         _record_retained_artifact(exc)
         artifact = getattr(exc, "artifact", None)
         if artifact is None:
@@ -1355,7 +1366,12 @@ def cmd_create(args: argparse.Namespace) -> int:
     finally:
         # ``run_end`` computes duration from the writer's own monotonic
         # start time; we don't have to track ``started`` here.
-        logger.run_end(outcome=outcome, rc=rc, result=_create_end_result(end_result))
+        logger.run_end(
+            outcome=outcome,
+            rc=rc,
+            error=failure,
+            result=_create_end_result(end_result),
+        )
 
 
 def _archive_targets(pairs: Iterable[tuple[Path, Path]], repo_root: Path) -> list[str]:

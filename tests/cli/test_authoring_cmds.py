@@ -567,6 +567,27 @@ class TestCmdCreateRouteArtifacts:
         assert ended[-1]["archived_paths"] == ["archive/1-demo.replaced.md"]
         assert ended[-1]["manifest_updated"] is True
 
+    def test_a_refused_create_leaves_its_reason_in_the_run_log(
+        self, tmp_repo, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without it a handled refusal survives only on the console."""
+        import plan_tool.cli.authoring as authoring
+
+        from plan_tool.create import CreateError
+
+        def refuse(_slug, **_kwargs):
+            raise CreateError("body repeats a guardrail heading")
+
+        ended = []
+        monkeypatch.setattr(authoring, "create_plan", refuse)
+        monkeypatch.setattr(
+            authoring.RunLogWriter, "run_end",
+            lambda _self, **kwargs: ended.append(kwargs),
+        )
+
+        assert main(tmp_repo.argv("create", "demo", "--from", "idea", "--yes")) == 1
+        assert ended[-1]["error"] == "body repeats a guardrail heading"
+
     def test_cmd_create_direct_archives_raw_source_only_after_clean_completion(
         self, tmp_repo, monkeypatch: pytest.MonkeyPatch
     ) -> None:
