@@ -118,7 +118,7 @@ they resolve.
   outside `plan-details/<slug>/`; none of 1,033 declared pointers is out of
   tree).
 - 2026-12-24 — A duplicates-only `sweep --commit` is titled "manifest
-  hygiene": `fixed cb73e7cf8`.
+  hygiene": `fixed cb73e7cf8..d3d998d68`.
 
 ## Deliberately not in this handoff
 
