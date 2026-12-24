@@ -5900,7 +5900,10 @@ def _preview_archived_bodies(
         if step.id <= downstream_above or not step.detail:
             continue
         rename = _detail_rename(step, repo_root)
-        if rename is not None and rename[0] != rename[1] and unnamed(rename[1]):
+        if (
+            rename is not None and rename[0] != rename[1]
+            and rename[0].exists() and unnamed(rename[1])
+        ):
             bodies.append(rename[1])
     bodies.extend(path for path in member_bodies if unnamed(path))
     unique: list[Path] = []
@@ -5955,11 +5958,12 @@ def _refuse_unusable_archives(bodies: "Iterable[Path]") -> None:
     """Refuse, before an intent is asked for, when a body cannot be archived."""
     for body in bodies:
         archive = body.parent / "archive"
-        folder = archive if os.path.lexists(archive) else body.parent
-        if not (folder.is_dir() and os.access(folder, os.W_OK | os.X_OK)):
+        # A move writes to both folders; a missing archive/ is made in the first.
+        folders = [body.parent, *([archive] if os.path.lexists(archive) else [])]
+        if not all(f.is_dir() and os.access(f, os.W_OK | os.X_OK) for f in folders):
             raise DetailError(
                 f"could not archive the detail body {body}; the plan is unchanged — "
-                f"check that {archive} is a writable folder"
+                f"check that {body.parent} and {archive} are writable folders"
             )
 
 
@@ -6563,14 +6567,11 @@ def split_step(
         downstream_above=target_id + shift,
     ))
 
-    if intent_invoker is not None:
-        if not (batch_stop and batch_stop.observe()):
-            new_steps = _offer_new_step_intents(
-                plan, new_steps, new_ids, [target], repo_root=repo_root,
-                invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
-            )
-        elif not author_details:  # authoring returns unpublished below
-            _warn_intent_offer_skipped(new_steps, new_ids)
+    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
+        new_steps = _offer_new_step_intents(
+            plan, new_steps, new_ids, [target], repo_root=repo_root,
+            invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
+        )
 
     if author_details and batch_stop is not None and batch_stop.observe():
         return SplitResult(
@@ -6934,10 +6935,11 @@ def _refuse_unsupported_member_bodies(
     for step in member_steps:
         member_path = repo_root / step.detail if step.detail else None
         if member_path is not None and member_path.is_file():
-            require_supported_detail_format_version(
-                member_path.read_text(encoding="utf-8", errors="replace"),
-                path=member_path,
-            )
+            try:
+                text = member_path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue  # the real run's own read reports it
+            require_supported_detail_format_version(text, path=member_path)
 
 
 def merge_steps(
@@ -7182,14 +7184,11 @@ def merge_steps(
     ))
 
     # Offered first: it can wait on the operator, and the bodies are read after.
-    if intent_invoker is not None:
-        if not (batch_stop and batch_stop.observe()):
-            new_steps = _offer_new_step_intents(
-                plan, new_steps, [merged_new_id], member_steps, repo_root=repo_root,
-                invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
-            )
-        elif not author_details:  # authoring returns unpublished below
-            _warn_intent_offer_skipped(new_steps, [merged_new_id])
+    if intent_invoker is not None and not (batch_stop and batch_stop.observe()):
+        new_steps = _offer_new_step_intents(
+            plan, new_steps, [merged_new_id], member_steps, repo_root=repo_root,
+            invoker=intent_invoker, yes=yes, run_logger=run_logger, prompt_fn=prompt_fn,
+        )
 
     # 1. Snapshot the folded members' detail paths and read their FULL bodies
     #    (the combine input). Tolerates undetailed members — a merge needs only

@@ -1407,6 +1407,15 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
   Evidence gate: a second occurrence.
 
+### `merge` confirms, and `--dry-run` previews, a change an unusable `archive/` then refuses
+
+- **Files:** `plan_tool/detail.py:split_step`, `merge_steps`; `plan_tool/cli/authoring.py:cmd_merge`.
+- **Symptom:** read in code, not reproduced. The archive folder check runs only on the real run, so
+  `merge` and the review walk ask for confirmation first, and both `--dry-run` previews succeed.
+- **Fix:** run the check before the dry-run return, and in `cmd_merge` before it confirms.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: an unusable `archive/` met in use.
+
 ## ROADMAP
 
 Owner-tracked. The `roadmap` verb is experimental work the

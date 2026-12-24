@@ -15825,42 +15825,11 @@ class TestSplitAndMergeOfferIntents:
 
         assert result.stopped_before_publication
 
-    def test_a_stop_that_still_publishes_names_the_steps_left_without_an_intent(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        class Stop:
-            def observe(self) -> bool:
-                return True
-
-        plan_path = self._split_plan(tmp_path)
-        self._split(
-            plan_path, intent_invoker=lambda _p: pytest.fail("a stop spends no call"),
-            batch_stop=Stop(),
-        )
-
-        warned = capsys.readouterr().err
-        assert "stop requested: no intent drafted for step(s) 1, 2" in warned
-
-    def test_a_merge_stopped_before_drafting_names_the_step_left_without_one(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        class Stop:
-            def observe(self) -> bool:
-                return True
-
-        plan_path = _build_merge_plan(tmp_path)
-        merge_steps(
-            plan_path, merge_ids=[2, 3], repo_root=tmp_path, author_details=False,
-            intent_invoker=lambda _p: pytest.fail("a stop spends no call"),
-            batch_stop=Stop(),
-        )
-
-        warned = capsys.readouterr().err
-        assert "stop requested: no intent drafted for step(s) 2" in warned
-
     @pytest.mark.parametrize("action", ["split", "merge"])
+    @pytest.mark.parametrize("blocked", ["archive", "detail folder"])
     def test_an_unusable_archive_folder_refuses_before_an_intent_is_drafted(
-        self, tmp_path: Path, action: str
+        self, tmp_path: Path, action: str, blocked: str,
+        request: pytest.FixtureRequest,
     ) -> None:
         """Otherwise the operator reviews drafts and then loses the answers."""
         plan_path = (
@@ -15873,7 +15842,12 @@ class TestSplitAndMergeOfferIntents:
         body.write_text("# Step\n", encoding="utf-8")
         target.detail = body.relative_to(tmp_path).as_posix()
         write_plan(plan_path, plan)
-        (body.parent / "archive").write_text("in the way\n", encoding="utf-8")
+        if blocked == "archive":
+            (body.parent / "archive").write_text("in the way\n", encoding="utf-8")
+        else:
+            (body.parent / "archive").mkdir()
+            body.parent.chmod(0o555)
+            request.addfinalizer(lambda: body.parent.chmod(0o755))
         before = plan_path.read_bytes()
 
         def refuse(_prompt: str) -> str:
@@ -16031,6 +16005,43 @@ class TestSplitAndMergeOfferIntents:
 
         assert outcome.outcome == "invalid"
         assert member.name in outcome.apply_error
+
+    def test_an_unreadable_member_body_does_not_fail_the_preview(
+        self, tmp_path: Path, request: pytest.FixtureRequest
+    ) -> None:
+        plan_path = _build_merge_plan(tmp_path)
+        member = tmp_path / "plan-details" / "merge" / "02-build-core.md"
+        member.parent.mkdir(parents=True)
+        member.write_text("# Step 2\n", encoding="utf-8")
+        plan = parse_plan(plan_path)
+        plan.steps[1].detail = "plan-details/merge/02-build-core.md"
+        write_plan(plan_path, plan)
+        member.chmod(0o000)
+        request.addfinalizer(lambda: member.chmod(0o644))
+
+        result = merge_steps(
+            plan_path, merge_ids=[2, 3], repo_root=tmp_path, dry_run=True
+        )
+
+        assert result.dry_run
+
+    def test_a_rename_with_no_source_file_lists_nothing_to_archive(
+        self, tmp_path: Path
+    ) -> None:
+        """Listing it would refuse a split over a file the run never moves."""
+        from plan_tool.detail import _preview_archived_bodies
+
+        plan_path = _build_merge_plan(tmp_path)
+        plan = parse_plan(plan_path)
+        step = plan.steps[-1]
+        step.detail = "plan-details/merge/09-gone.md"
+        stray = tmp_path / "plan-details" / "merge" / f"{step.id:02d}-gone.md"
+        stray.parent.mkdir(parents=True)
+        stray.write_text("stray\n", encoding="utf-8")
+
+        assert _preview_archived_bodies(
+            plan_path, plan, plan.steps, None, tmp_path, downstream_above=0
+        ) == []
 
     def test_the_review_walks_merge_bridge_passes_the_drafting_through(
         self, tmp_path: Path
