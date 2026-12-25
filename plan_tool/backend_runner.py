@@ -461,6 +461,19 @@ def run_streaming_once(
     call_start_monotonic = time.monotonic()
 
     prompt_transport = transport(prompt)
+    if prompt_transport.refusal is not None:
+        # Nothing is spawned: the same record a failed spawn leaves.
+        _note_termination_reason(
+            reason_cell, reason_lock, TerminationReason.SPAWN_FAILURE
+        )
+        _safe_observer_call(
+            run_logger, "backend_termination",
+            phase=phase, attempt=attempt, backend=get_active_backend().name,
+            reason=TerminationReason.SPAWN_FAILURE.value,
+            duration_ms=int((time.monotonic() - call_start_monotonic) * 1000),
+        )
+        print(f"plan-tool: {prompt_transport.refusal}", file=sys.stderr)
+        return 1, "", prompt_transport.refusal, ClaudeRunStats()
     # CPython's `Popen.__init__` sets `self.pid` before its own blocking
     # read of the child's error-relay pipe, and never kills/reaps it on
     # failure — a `KeyboardInterrupt` there would orphan a live child that

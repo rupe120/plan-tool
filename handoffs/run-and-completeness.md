@@ -23,6 +23,7 @@
 | [`reconcile-plan` refusal of implemented work — review ledger](#reconcile-plan-refusal-of-implemented-work--review-ledger) | 2026-12-24 |
 | [Walk `applied` mark on a `reconcile-code` finding — review ledger](#walk-applied-mark-on-a-reconcile-code-finding--review-ledger) | 2026-12-24 |
 | [Long prompts to `cursor` on stdin — review ledger](#long-prompts-to-cursor-on-stdin--review-ledger) | 2026-12-24 |
+| [`agy` long prompts and size refusal — review ledger](#agy-long-prompts-and-size-refusal--review-ledger) | 2026-12-24 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -1129,9 +1130,35 @@ Converged: passes 4 and 5 were low-yield.
 
 *Opened 2026-12-24.*
 
-Settled decision: `agy` is unchanged here; its two items are in `BUG_BACKLOG.md`.
+Settled decision (2026-12-24): `agy` was left out of this change; § "`agy` long prompts and size
+refusal" covers it.
 
 | Pass | Finding | Disposition |
 | --- | --- | --- |
 | 1 | The recorded check could not see a cut in the middle of a prompt | fixed, this branch: four spread code words, contract updated |
 | 2 | None | converged: passes 1 and 2 were low-yield |
+
+## `agy` long prompts and size refusal — review ledger
+
+*Opened 2026-12-24.*
+
+Settled decisions (owner, 2026-12-24): refuse over 170,000 bytes without measuring the exact
+cut-off; send over 100,000 bytes on stdin.
+
+| Pass | Finding | Disposition |
+| --- | --- | --- |
+| 1 | The manifest-loaded backend never ran the new transport | fixed `b7b66235f` |
+| 1 | A refused call left no `backend_termination` | fixed `b7b66235f` |
+| 1 | Contract's opening section contradicted the long-prompt form | fixed `b7b66235f` |
+| 2 | A refused batch call prints the reason twice | declined: cosmetic, both lines give the real reason |
+| 2 | No stated `agy` version for the stdin form | fixed, this branch |
+| 2 | `cursor` ledger pointed at removed backlog items | fixed, this branch |
+| 3 | Non-ASCII stdin depended on the locale encoding | fixed for `agy`, this branch; `claude`, `codex` and `cursor` stdin share it, declined: needs a non-UTF-8 locale set deliberately |
+| 3 | Refusal also reported as a context-window overflow | fixed, this branch |
+| 3 | Two descriptions missed the stdin form | fixed, this branch |
+| 4 | `spawn_failure` also means a refusal, undocumented | fixed, this branch |
+| 4 | `parser: agy` also selects the long-prompt handling, undocumented | fixed, this branch |
+| 4 | `roadmap` retries a refusal | declined: nothing is spawned and no tokens are spent |
+| 5 | ASCII stdin line unpinned; contract flag row and field comment stale | fixed, this branch |
+
+Converged: passes 4 and 5 were low-yield.

@@ -40,7 +40,8 @@ Conversation ids in the success fixtures are replaced with stable placeholders.
 
 ## Batch invocation
 
-Headless batch and streaming use the same argv. The prompt is bound to
+Headless batch and streaming use the same argv. A prompt of 100,000 bytes or
+less (longer ones: § "Long prompts" below) is bound to
 `--print` as the last element. A separate trailing prompt makes `--print`
 consume the next flag (the failure names `--model`) and exits 2.
 
@@ -55,11 +56,20 @@ agy --output-format stream-json --print-timeout 0s --mode accept-edits --dangero
 | `--print-timeout 0s` | Accepted. On 1.5.32 this is the help default: wait until the turn completes |
 | `--mode accept-edits` | With the flag omitted, print mode uses `agentMode` from `~/.gemini/antigravity-cli/settings.json`. `plan` is read-only |
 | `--dangerously-skip-permissions` | Auto-approve tool calls. The tool fixture ran `echo hello` with `permission_mode` `always-proceed` |
-| `--model <id>` | Optional model override (plan-tool splices via `model_flag` immediately before `--print=`) |
+| `--model <id>` | Optional model override (plan-tool splices via `model_flag` immediately before `--print=`; a long prompt has no `--print=`, so it goes at the tail) |
 
 `--sandbox` stays off. The run has to write the workspace and execute commands.
 
-**Stdin:** pass `stdin=subprocess.DEVNULL` — inherited stdin can block or
+**Long prompts** (verified 2026-12-24 on `agy` 1.6.2). Over 100,000 bytes the
+prompt goes on stdin with `--input-format stream-json` in place of `--print=`,
+as one line: `{"event":"user","message":{"role":"user","content":"..."}}`.
+`agy` shortens a very large prompt (a `<truncated N bytes>` marker reaches the
+model) and still reports `SUCCESS`, in both forms: 172,315 bytes arrived whole,
+462,208 did not. plan-tool refuses a prompt over 170,000 bytes.
+In a manifest, `"parser": "agy"` with `prompt_binding` selects this long-prompt
+handling; `long_prompt_argv` is not read.
+
+**Stdin:** otherwise pass `stdin=subprocess.DEVNULL` — inherited stdin can block or
 contaminate the prompt.
 
 **Batch output:** `batch_output="json"`. The terminal `result.response` string

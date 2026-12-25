@@ -29,6 +29,8 @@ parsing, and its failure classification — all in one place.
   normalization pulls the terminal `result.result` string out the same way.
 - **Antigravity** — streaming and batch calls both use
   `agy --output-format stream-json --print-timeout 0s --mode accept-edits --dangerously-skip-permissions --print=<prompt>`.
+  A prompt over 100,000 bytes goes on stdin instead, and one over 170,000 bytes
+  is refused: `agy` cuts a longer prompt and still reports success.
   The answer is the terminal `result.response` string.
 
 Not sure which backend to reach for on a given kind of work — proposal,
@@ -246,6 +248,8 @@ restating drift-prone flag spellings here.
 
 - The `agy` executable installed and on `PATH`.
 - Authentication via `agy login`.
+- A prompt over 100,000 bytes needs `--input-format stream-json`, verified on
+  `agy` 1.6.2; older versions are untested.
 
 `gemini-*` selects this backend. Explicit `--backend gemini` stays the
 provisional descriptor whose binary is `gemini`. The version-pinned flags

@@ -1496,7 +1496,7 @@ Emitted once a backend child process ends, however it ended. Closes the window
 | `phase` | the phase whose child ended |
 | `attempt` | 1-based attempt number within that phase |
 | `backend` | the active backend's name |
-| `reason` | open string, producer-owned — follows `AttemptFailed.failure_kind`'s convention rather than importing a closed vocabulary. Both lanes share `backend_runner.TerminationReason`'s full seven-value vocabulary: `"completed"`, `"configured_timeout"`, `"silence_timeout"`, `"operator_interrupt"`, `"spawn_failure"`, `"backend_nonzero"`, `"unknown"` |
+| `reason` | open string, producer-owned — follows `AttemptFailed.failure_kind`'s convention rather than importing a closed vocabulary. Both lanes share `backend_runner.TerminationReason`'s full seven-value vocabulary: `"completed"`, `"configured_timeout"`, `"silence_timeout"`, `"operator_interrupt"`, `"spawn_failure"`, `"backend_nonzero"`, `"unknown"`. `"spawn_failure"` also covers a prompt refused before the spawn (`agy` size limit); no `backend_spawn` precedes it |
 | `duration_ms` | wall-clock duration of the child's run, reused from the caller's own timing rather than measured again |
 | `signal_or_timeout` | which kill mechanism fired, when one did |
 | `silent_ms` | how long the child had been silent at termination |
