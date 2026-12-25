@@ -1496,7 +1496,9 @@ body, and suggested action, then prompts:
      surface the re-ground finding — visibility and apply are independent gates).
      See the walk-dispatch wiring (`plan_tool/cli/review_actions.py`).
   5. **Anything else** (deps, files drift, body-completeness, etc.) —
-     the rec is recorded `applied` for you to address manually.
+     the rec is recorded `applied` for you to address manually. A
+     `reconcile-code` finding with no recognized action is instead recorded
+     `skip` / `not-applied`.
 
   **This is the Enter default** — blank input applies because the walk
   assumes you'll address each rec it surfaces.

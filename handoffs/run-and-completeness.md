@@ -1117,3 +1117,4 @@ other sources keep the documented `applied` meaning.
 | 2 | Suggested audit not said to edit code; two stale docstrings | fixed, this branch |
 | 3 | Advised `--all` also audits and edits steps not yet run | fixed, this branch: the walk prints no command (owner decision) |
 | 3 | Command text: `--all` wording, dropped invocation flags, `--step` needs a detail file | fixed, this branch: same change |
+| 4 | Edit caveat, fresh-audit wording, RUNBOOK item, tests pinning prose (all minor) | fixed, this branch |

@@ -349,8 +349,9 @@ def _cannot_apply_message(rec: Recommendation) -> str:
             f"the code ({rec.redirect.reason or 'no reason given'})"
         )
     return (
-        "  not applied: this walk cannot act on a reconcile-code finding; "
-        "re-run `reconcile-code` to act on it"
+        "  not applied: this walk cannot act on a reconcile-code finding. The "
+        "audit may already have edited the code; to act on it, run a fresh "
+        "`reconcile-code` audit (`--no-reuse`), which can edit code"
     )
 
 
