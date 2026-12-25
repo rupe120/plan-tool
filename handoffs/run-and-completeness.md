@@ -1159,3 +1159,6 @@ cut-off; send over 100,000 bytes on stdin.
 | 4 | `spawn_failure` also means a refusal, undocumented | fixed, this branch |
 | 4 | `parser: agy` also selects the long-prompt handling, undocumented | fixed, this branch |
 | 4 | `roadmap` retries a refusal | declined: nothing is spawned and no tokens are spent |
+| 5 | ASCII stdin line unpinned; contract flag row and field comment stale | fixed, this branch |
+
+Converged: passes 4 and 5 were low-yield.

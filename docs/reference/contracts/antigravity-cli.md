@@ -56,7 +56,7 @@ agy --output-format stream-json --print-timeout 0s --mode accept-edits --dangero
 | `--print-timeout 0s` | Accepted. On 1.5.32 this is the help default: wait until the turn completes |
 | `--mode accept-edits` | With the flag omitted, print mode uses `agentMode` from `~/.gemini/antigravity-cli/settings.json`. `plan` is read-only |
 | `--dangerously-skip-permissions` | Auto-approve tool calls. The tool fixture ran `echo hello` with `permission_mode` `always-proceed` |
-| `--model <id>` | Optional model override (plan-tool splices via `model_flag` immediately before `--print=`) |
+| `--model <id>` | Optional model override (plan-tool splices via `model_flag` immediately before `--print=`; a long prompt has no `--print=`, so it goes at the tail) |
 
 `--sandbox` stays off. The run has to write the workspace and execute commands.
 

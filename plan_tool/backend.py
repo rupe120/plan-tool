@@ -630,7 +630,8 @@ class CliBackend:
     resolved_model: Optional[str] = field(default=None, compare=False)
     batch_output: str = "stdout"
     # What replaces the prompt argument when a long prompt goes on stdin;
-    # ``None`` when the CLI cannot read it there.
+    # ``None`` when the CLI cannot read it there, or (``agy``) the backend's own
+    # transport handles long prompts.
     long_prompt_argv: Optional[tuple[str, ...]] = None
     batch_prompt_transport: Optional[Callable[[str], PromptTransport]] = field(
         compare=False, default=None

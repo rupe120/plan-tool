@@ -2391,6 +2391,7 @@ def test_agy_sends_a_long_prompt_as_one_stdin_message(lane, agy) -> None:
 
     assert transport.refusal is None
     assert transport.stdin_text.count("\n") == 1
+    assert transport.stdin_text.isascii()  # the pipe's locale cannot alter it
     assert json.loads(transport.stdin_text)["message"]["content"] == prompt
     assert not any(a.startswith("--print=") for a in transport.argv)
     assert "stream-json" == transport.argv[transport.argv.index("--input-format") + 1]
