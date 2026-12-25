@@ -343,10 +343,11 @@ backlog entries below **and the authored plans** in
 mission-aligned one is the cheapest path to shipped value, but *authored ≠
 priority*; the mission decides.
 
-**Current queue facts (checked 2026-12-24):**
+**Current queue facts (checked 2026-12-25):**
 
-1. **`BUG_BACKLOG.md` has no `direct` + `ready` entry outside the
-   owner-tracked `ROADMAP` section.** One `plan` + `ready`
+1. **`BUG_BACKLOG.md` has one `direct` + `ready` entry outside the
+   owner-tracked `ROADMAP` section:** `sweep --report-only
+   --archive-duplicates` moving files. One `plan` + `ready`
    `BUG` entry is also open: the shared model-failure receipt entry, which
    carries its own shipped-slice and remaining-slice list. The `create`
    publication-lock entries are `evidence-gated`. The JSON-stdout collision
@@ -369,7 +370,7 @@ competes for the next session?"
 
 | Lane | Item | Why |
 |---|---|---|
-| **Now — drain candidates (unpicked)** | *(none)* | Not on this lane, deliberately: the `create` publication-lock entries (`evidence-gated`), the remaining model-failure receipt slices (`plan` route), the JSON-stdout collision prompt (`decision-needed`), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
+| **Now — drain candidates (unpicked)** | `sweep --report-only --archive-duplicates` moves duplicate plan files (`BUG_BACKLOG.md`, BUG) | Not on this lane, deliberately: the `create` publication-lock entries (`evidence-gated`), the remaining model-failure receipt slices (`plan` route), the JSON-stdout collision prompt (`decision-needed`), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
 | **Roadmap — Integration** *(owner-tracked; not re-checked 2026-11-16)* | Replay the prose-only follow-up on candidate c886d0f | The 384 KiB candidate context ceiling shipped (PR #58): the follow-up's 211,712-byte context should now be admitted once this build is installed. The model-aware budget warning shipped (PR #60 and its review follow-up); #472 (a Claude window before the first call) is the next item; #468 (targeted retry) stays parked. Existing ROADMAP bug entries remain tracked. |
 | **Next (idle plans)** | *(none)* | The authored plans below each have a recorded disposition. |
 | **Ready seeds** *(listed seeds judged 2026-09-16; twelve on-disk seeds are not judged ready or blocked: `connectivity-pause-and-poll`, `convergence-handoff-guide`, `convergence-policy-channel-ownership`, `create-detail-phase-decomposition`, `disable-jira-grade-detail-authoring`, `immutable-lifecycle-journal-recovery`, `reconcile-plan-unattended-apply`, `reconcile-recommended-scoring`, `reseed-advisor`, `risk-profile-3-advisory-effectiveness`, `seed-extraction-alias-prefill`, `verify-plan-doc-links`)* | `premise-ledger` · `audit-shape-saturation-and-provenance` · `audit-shape-advisory-generic-walk` · `walk-advisory-chat-mode` · `completeness-output-quality` · `audit-finding-staleness-classification` · `feature-health-2-attribution-and-ledger` · `lessons-store-restructure` | Keep; `create` only when that lane is the pick. Two more seeds sit on disk but are **blocked**, not ready — `jira-sweep-verify-code-truth` and `deferred-findings-digest`, each on the plan it cites |
