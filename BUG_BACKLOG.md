@@ -951,6 +951,26 @@ Durable re-open conditions for retired items are recorded in
 - **Route:** direct · **Readiness:** evidence-gated · **Tier:** beginner.
   Evidence gate: such a file met in use.
 
+### `create` logs a failed distillation call as an unusable reply
+
+- **Files:** `plan_tool/create.py` (the seed distillation loop).
+- **Symptom:** read in review, not reproduced. When the backend call itself fails
+  (a refused prompt, auth error or rate-limit stop), the empty reply is saved as
+  `invalid_distill_response` and `run_end.error` says seed preparation stayed
+  invalid. The real cause reaches only stderr.
+- **Fix:** check the call's failure before treating an empty reply as rejected.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: such a run log met in use.
+
+### `sweep --report-only --archive-duplicates` moves duplicate plan files
+
+- **Files:** `plan_tool/cli/manifest.py` (`cmd_sweep`).
+- **Symptom:** read in review, not reproduced. The duplicate move checks
+  `--dry-run` and not `--report-only`, so a report run renames files into
+  `archive/`.
+- **Fix:** skip the move under `--report-only`, or refuse the flag pair.
+- **Route:** direct · **Readiness:** ready · **Tier:** beginner.
+
 ## RISK
 
 ### A `detail` command quoted in a `reconcile-code` finding's fix text is run by the walk
