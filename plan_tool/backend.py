@@ -1746,6 +1746,7 @@ CURSOR_BACKEND = CliBackend(
     binary="agent",
     batch_argv=_cursor_batch_argv,
     streaming_argv=_cursor_streaming_argv,
+    long_prompt_argv=(),  # no positional prompt: ``agent -p`` reads stdin
     parse_stream_line=_cursor_parse_stream_line,
     rate_limit_pattern=_CLAUDE_RATE_LIMIT_PATTERN,
     provider_limit_pattern=_CLAUDE_PROVIDER_LIMIT_PATTERN,

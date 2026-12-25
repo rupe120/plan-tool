@@ -17,6 +17,7 @@
     "transient": "(timed out|timeout|ECONNRESET|EAI_AGAIN|network error|temporarily unavailable|connection reset|connection was closed|socket hang ?up|\\b429\\b|overloaded|internal server error|bad gateway|service unavailable|\\b5(0[023]|29)\\b|response above may be incomplete)"
   },
   "default_model": null,
+  "long_prompt_argv": [],
   "model_flag": "--model",
   "name": "cursor",
   "parser": "cursor",

@@ -46,7 +46,10 @@ agent -p --output-format stream-json --force --trust <prompt>
 | `--model <id>` | Optional model override (plan-tool splices via `model_flag`) |
 
 **Stdin:** pass `stdin=subprocess.DEVNULL` — inherited stdin can block or
-contaminate the prompt.
+contaminate the prompt. The exception is a prompt over 100,000 bytes: it is
+written to stdin and no positional prompt is given (Linux caps one argument at
+128 KiB). Verified 2026-12-24 on `agent` 2026.12.15-99da7c2: a 451,145-byte
+prompt with a code word on its last line was answered with that word.
 
 **Batch output:** `batch_output="json"`. `shell._normalize_batch_stdout`
 parses the JSONL and returns the terminal `result.result` string (same contract
