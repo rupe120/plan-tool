@@ -2374,12 +2374,17 @@ def test_the_bundled_manifest_backend_also_sends_long_prompts_on_stdin(name) -> 
     assert loaded.streaming_transport("x" * 200_000).stdin_text is not None
 
 
+# The installed tool runs the manifest backend, which replaces the in-code seed.
+_AGY_DEFINITIONS = [AGY_BACKEND, backend.resolve_backend("agy")]
+
+
+@pytest.mark.parametrize("agy", _AGY_DEFINITIONS, ids=["seed", "registered"])
 @pytest.mark.parametrize("lane", ["batch_transport", "streaming_transport"])
-def test_agy_sends_a_long_prompt_as_one_stdin_message(lane) -> None:
+def test_agy_sends_a_long_prompt_as_one_stdin_message(lane, agy) -> None:
     # Prevents E2BIG on Linux without changing the prompt agy receives.
     prompt = "é\n" * 50_001
     effective = build_effective_backend(
-        AGY_BACKEND, model="m", extra_batch_argv=[], extra_streaming_argv=[]
+        agy, model="m", extra_batch_argv=[], extra_streaming_argv=[]
     )
 
     transport = getattr(effective, lane)(prompt)
@@ -2394,13 +2399,14 @@ def test_agy_sends_a_long_prompt_as_one_stdin_message(lane) -> None:
     assert getattr(effective, lane)("P").stdin_text is None
 
 
+@pytest.mark.parametrize("agy", _AGY_DEFINITIONS, ids=["seed", "registered"])
 @pytest.mark.parametrize("model", [None, "m"])
 def test_agy_refuses_a_prompt_it_would_cut_without_spawning(
-    model, monkeypatch, _restore_backend_state
+    model, agy, monkeypatch, _restore_backend_state
 ) -> None:
     # agy answers a shortened prompt with SUCCESS, so the call must not happen.
     effective = build_effective_backend(
-        AGY_BACKEND, model=model, extra_batch_argv=[], extra_streaming_argv=[]
+        agy, model=model, extra_batch_argv=[], extra_streaming_argv=[]
     )
     limit = backend.AGY_MAX_PROMPT_BYTES
     assert effective.batch_transport("x" * limit).refusal is None
@@ -2408,9 +2414,16 @@ def test_agy_refuses_a_prompt_it_would_cut_without_spawning(
         backend_runner.subprocess, "Popen", lambda *a, **k: pytest.fail("spawned")
     )
 
+    ended = []
+
+    class Observer:
+        def backend_termination(self, **event) -> None:
+            ended.append(event["reason"])
+
     rc, stdout, stderr, _ = backend_runner.run_streaming_once(
-        "x" * (limit + 1), effective.streaming_transport
+        "x" * (limit + 1), effective.streaming_transport, run_logger=Observer()
     )
 
     assert (rc, stdout) == (1, "")
     assert effective.context_overflow_pattern.search(stderr)
+    assert ended == ["spawn_failure"]

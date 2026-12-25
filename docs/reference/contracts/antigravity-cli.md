@@ -40,7 +40,8 @@ Conversation ids in the success fixtures are replaced with stable placeholders.
 
 ## Batch invocation
 
-Headless batch and streaming use the same argv. The prompt is bound to
+Headless batch and streaming use the same argv. A prompt of 100,000 bytes or
+less (longer ones: § "Long prompts" below) is bound to
 `--print` as the last element. A separate trailing prompt makes `--print`
 consume the next flag (the failure names `--model`) and exits 2.
 

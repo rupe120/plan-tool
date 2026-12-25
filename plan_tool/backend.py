@@ -1796,14 +1796,18 @@ _AGY_PROMPT_BINDING = "--print"
 AGY_MAX_PROMPT_BYTES = 170_000
 
 
-def _agy_transport(prompt: str) -> PromptTransport:
+def _agy_transport(
+    prompt: str,
+    head: Sequence[str] = ("agy", *_AGY_COMMON_FLAGS),
+    binding: str = _AGY_PROMPT_BINDING,
+) -> PromptTransport:
     """Argv for ``agy`` with the prompt bound to ``--print``; a long prompt goes
     on stdin, and one over :data:`AGY_MAX_PROMPT_BYTES` is refused."""
     size = len(prompt.encode("utf-8", "surrogatepass"))
     if size > MAX_ARGV_PROMPT_BYTES:
         message = {"event": "user", "message": {"role": "user", "content": prompt}}
         return PromptTransport(
-            ["agy", *_AGY_COMMON_FLAGS, "--input-format", "stream-json"],
+            [*head, "--input-format", "stream-json"],
             stdin_text=json.dumps(message, ensure_ascii=False) + "\n",
             prompt_text=prompt,
             refusal=(
@@ -1815,7 +1819,7 @@ def _agy_transport(prompt: str) -> PromptTransport:
             else None,
         )
     return PromptTransport(
-        ["agy", *_AGY_COMMON_FLAGS, f"{_AGY_PROMPT_BINDING}={prompt}"],
+        [*head, f"{binding}={prompt}"],
         prompt_text=prompt,
     )
 
@@ -2062,7 +2066,7 @@ def _argv_closure(binary: str, flags: list[str]) -> Callable[[str], list[str]]:
 
 
 def _bound_prompt_builders(
-    binary: str, flags: list[str], binding: str
+    binary: str, flags: list[str], binding: str, parser: str
 ) -> tuple[Callable[[str], list[str]], Callable[[str], PromptTransport]]:
     """Argv and transport for a prompt bound as ``binding=<prompt>``.
 
@@ -2073,6 +2077,8 @@ def _bound_prompt_builders(
     head = [binary, *flags]
 
     def transport(prompt: str) -> PromptTransport:
+        if parser == "agy":  # long-prompt stdin form and size refusal
+            return _agy_transport(prompt, head, binding)
         return PromptTransport(
             [*head, f"{binding}={prompt}"],
             prompt_text=prompt,
@@ -2158,10 +2164,10 @@ def load_backend_from_dir(path: Path) -> CliBackend:
                 f"such as '--print', got {binding!r}"
             )
         batch_argv, batch_transport = _bound_prompt_builders(
-            data["binary"], data["batch_argv"], binding
+            data["binary"], data["batch_argv"], binding, data["parser"]
         )
         streaming_argv, streaming_transport = _bound_prompt_builders(
-            data["binary"], data["streaming_argv"], binding
+            data["binary"], data["streaming_argv"], binding, data["parser"]
         )
 
     def _compile(value: str) -> "re.Pattern[str]":
