@@ -1134,3 +1134,4 @@ Settled decision: `agy` is unchanged here; its two items are in `BUG_BACKLOG.md`
 | Pass | Finding | Disposition |
 | --- | --- | --- |
 | 1 | The recorded check could not see a cut in the middle of a prompt | fixed, this branch: four spread code words, contract updated |
+| 2 | None | converged: passes 1 and 2 were low-yield |
