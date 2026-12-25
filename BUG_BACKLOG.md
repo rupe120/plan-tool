@@ -965,6 +965,18 @@ Durable re-open conditions for retired items are recorded in
 
 ## RISK
 
+### A `detail` command quoted in a `reconcile-code` finding's fix text is run by the walk
+
+- **Files:** `plan_tool/review_walk.py` (`recognized_action`).
+- **Symptom:** read in code, not reproduced. A `run-reconcile` finding whose fix
+  text mentions `plan-tool detail <plan> --step N --force` counts as
+  dispatchable: apply in `reconcile-plan-walk` rewrites that step's detail file
+  and records `applied`, while the code gap stays open. The command's help says
+  such an apply edits nothing.
+- **Fix:** do not dispatch commands parsed from `run-reconcile` fix text.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: a saved `reconcile-code` finding with such fix text met in use.
+
 ### `create`, `reprocess` and the apply revert write plan files in place
 
 - **Severity:** RISK
