@@ -1118,3 +1118,8 @@ other sources keep the documented `applied` meaning.
 | 3 | Advised `--all` also audits and edits steps not yet run | fixed, this branch: the walk prints no command (owner decision) |
 | 3 | Command text: `--all` wording, dropped invocation flags, `--step` needs a detail file | fixed, this branch: same change |
 | 4 | Edit caveat, fresh-audit wording, RUNBOOK item, tests pinning prose (all minor) | fixed, this branch |
+| 5 | Redirect test did not pin the absence of the code-audit advice | fixed, this branch |
+| 5 | Apply-all prints "auto-applying" before "not applied" | declined: every apply-all finding prints that line first |
+| 5 | New backlog entry has no `Approach:` line | refuted: the Route line replaces that tag (`docs/TRACKING.md`) |
+
+Converged: passes 4 and 5 were low-yield.

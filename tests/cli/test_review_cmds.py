@@ -475,7 +475,9 @@ def test_apply_all_never_marks_an_unactionable_code_finding_applied(
 
     (note,) = load_review(path).annotations.values()
     assert (note.status, note.halt_reason) == ("skip", "not-applied")
-    assert "criterion names a removed flag" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "criterion names a removed flag" in out
+    assert "--no-reuse" not in out
 
 
 class TestVerifyAllAuditOnlyGate:
