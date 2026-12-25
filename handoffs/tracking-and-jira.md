@@ -83,8 +83,6 @@ correctness bug.
 - **Gates that may already be met, as reported and not re-checked:** #457 and
   #462, depending on how each gate is read.
 - **#111:** #490's evidence records a finding that may be a detector misfire.
-- **Long prompts to `cursor` / `agy`** (`BUG_BACKLOG.md`): the gate is met;
-  relabel `ready` or say what is still missing.
 - **Gates with no threshold**, for example #173, #490 and #551: more data will
   not settle them until a result that would count is named.
 - **Filing rule:** the two drain handoffs file an out-of-scope review finding

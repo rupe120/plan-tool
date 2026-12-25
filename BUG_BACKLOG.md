@@ -941,17 +941,28 @@ Durable re-open conditions for retired items are recorded in
   `.plan-tool/parse-failures/<slug>/propose_distilled_seed-*` and named by a
   `parse_failure` run-log event.
 
-### A long prompt still travels as one argument to `cursor` and `agy`
+### `agy` cuts off a very large prompt and reports success
 
-- **Files:** `plan_tool/backend.py` (`_cursor_batch_argv`, `_cursor_streaming_argv`, `_agy_transport`).
-- **Symptom:** Linux caps one argument at 128 KiB, so a longer prompt fails to spawn with "Argument list too
-  long". `claude` and `codex` send such a prompt on stdin. Not observed on these two backends.
-- **Fix:** check that each CLI reads a prompt from stdin, then route long prompts through `_argv_or_stdin`.
-- **Route:** `direct` · **Readiness:** `evidence-gated` · **Tier:** `experienced`.
-  Evidence gate: a long prompt on either backend, or the CLI's documented stdin form.
-  **Seen 2026-12-24:** run logs hold `cursor` `backend_spawn` events with
-  `prompt_bytes` over 131,072 (largest 166,105), on macOS, so the gate is
-  met. No spawn failure on Linux is recorded.
+- **Files:** `plan_tool/backend.py` (`_agy_transport`).
+- **Symptom:** reproduced 2026-12-24 on `agy` 1.6.2. Of a 462,208-byte prompt the
+  model saw a shortened copy (`<truncated 259563 bytes>`), answered from it, and
+  the result status was `SUCCESS`, so plan-tool cannot tell. The argument form
+  and stdin behave the same. A 172,315-byte prompt arrived whole.
+- **Fix:** refuse an `agy` prompt above a measured limit, before the call.
+- **Route:** direct · **Readiness:** decision-needed · **Tier:** experienced.
+  Open: the limit, and whether to refuse or warn.
+
+### A long prompt still travels as one argument to `agy`
+
+- **Files:** `plan_tool/backend.py` (`_agy_transport`).
+- **Symptom:** Linux caps one argument at 128 KiB, so a longer prompt fails to
+  spawn with "Argument list too long". No such failure is recorded.
+- **Fix:** `--input-format stream-json`, writing one
+  `{"event":"user","message":{"role":"user","content":...}}` line to stdin
+  (verified 2026-12-24 on `agy` 1.6.2 at 172,315 bytes).
+- **Route:** `direct` · **Readiness:** `decision-needed` · **Tier:** `experienced`.
+  Decide with the truncation entry above: without a limit, a very large prompt
+  would be cut silently where it now fails to start.
 
 ### `create --from-existing` crashes on a source that is not UTF-8
 
