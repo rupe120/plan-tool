@@ -248,6 +248,8 @@ restating drift-prone flag spellings here.
 
 - The `agy` executable installed and on `PATH`.
 - Authentication via `agy login`.
+- A prompt over 100,000 bytes needs `--input-format stream-json`, verified on
+  `agy` 1.6.2; older versions are untested.
 
 `gemini-*` selects this backend. Explicit `--backend gemini` stays the
 provisional descriptor whose binary is `gemini`. The version-pinned flags

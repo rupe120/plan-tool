@@ -1130,7 +1130,8 @@ Converged: passes 4 and 5 were low-yield.
 
 *Opened 2026-12-24.*
 
-Settled decision: `agy` is unchanged here; its two items are in `BUG_BACKLOG.md`.
+Settled decision (2026-12-24): `agy` was left out of this change; § "`agy` long prompts and size
+refusal" covers it.
 
 | Pass | Finding | Disposition |
 | --- | --- | --- |
@@ -1149,3 +1150,6 @@ cut-off; send over 100,000 bytes on stdin.
 | 1 | The manifest-loaded backend never ran the new transport | fixed `b7b66235f` |
 | 1 | A refused call left no `backend_termination` | fixed `b7b66235f` |
 | 1 | Contract's opening section contradicted the long-prompt form | fixed `b7b66235f` |
+| 2 | A refused batch call prints the reason twice | declined: cosmetic, both lines give the real reason |
+| 2 | No stated `agy` version for the stdin form | fixed, this branch |
+| 2 | `cursor` ledger pointed at removed backlog items | fixed, this branch |
