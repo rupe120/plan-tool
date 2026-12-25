@@ -137,8 +137,9 @@ positional arguments:
                         (any kind: reconcile-plan / reconcile-code / detail
                         --reconcile), no fresh audit (applying a finding may
                         spend a backend call; applying a reconcile-code
-                        finding only records it, and edits nothing); loads the
-                        newest eligible final save for <name> by default
+                        finding edits nothing and records it as not applied);
+                        loads the newest eligible final save for <name> by
+                        default
     verify-all (reconcile-all, review-all, verify)
                         audit every done step (read-only): --mode sweeps a
                         review mode and dumps reports; --rollup prints a per-

@@ -330,6 +330,31 @@ def should_apply_as_finding(
     return rec.source in _APPLY_AS_FINDING_SOURCES or rec.source in extra_sources
 
 
+def _is_unactionable_code_finding(
+    rec: Recommendation, *, extra_apply_sources: frozenset[str]
+) -> bool:
+    """A ``reconcile-code`` finding with no dispatch route: applying it does
+    nothing, so it must not be recorded as ``applied``."""
+    return rec.source == "run-reconcile" and not is_dispatchable(
+        rec, extra_apply_sources=extra_apply_sources
+    )
+
+
+def _cannot_apply_message(rec: Recommendation) -> str:
+    """Why nothing was applied. No command line: which one runs depends on step
+    state the walk does not read. A redirect faults the plan, not the code."""
+    if rec.redirect is not None:
+        return (
+            "  not applied: the audit traced this to the plan or detail, not "
+            f"the code ({rec.redirect.reason or 'no reason given'})"
+        )
+    return (
+        "  not applied: this walk cannot act on a reconcile-code finding. The "
+        "audit may already have edited the code; to act on it, run a fresh "
+        "`reconcile-code` audit (`--no-reuse`), which can edit code"
+    )
+
+
 def file_check_create_target(rec: Recommendation) -> Optional[str]:
     """Repo-relative path a MISSING_PARENT file-check finding can resolve
     by moving from the step's ``files:`` into ``creates:`` on apply.
@@ -566,7 +591,8 @@ HELP_TEXT = (
     "  a / apply — apply this recommendation. When the suggested action is\n"
     "              recognized (reconcile or detail) the walk runs it now;\n"
     "              otherwise the rec is recorded as 'applied' for you to\n"
-    "              address manually.\n"
+    "              address manually. A reconcile-code finding with no\n"
+    "              recognized action is recorded as not applied instead.\n"
     "  <Enter>  — same as apply — the default assumes you'll address each\n"
     "              rec the walk surfaces. Use 's' to skip explicitly.\n"
     "  aa / apply-all — apply this rec and auto-apply every remaining rec\n"
@@ -644,7 +670,8 @@ def walk_recommendations(
       :func:`is_dispatchable` is True (recognized command shapes, base
       apply-as-finding sources, caller-supplied extra apply sources, and
       deterministic structural/file fixes), then marks the rec applied.
-      For unrecognized shapes, apply records the annotation only.
+      For unrecognized shapes, apply records the annotation only, except
+      that a ``reconcile-code`` finding is recorded as not applied.
 
     When ``action_fn`` is ``None``, ``r`` surfaces a "no action handler
     registered" notice and apply always falls back to annotation-only.
@@ -828,6 +855,9 @@ def _auto_apply(
     # must not decide this one's mark.
     state.apply_skip = False
     state.apply_failed = False
+    if _is_unactionable_code_finding(rec, extra_apply_sources=extra_apply_sources):
+        output_fn(_cannot_apply_message(rec))
+        return Annotation(status="skip", halt_reason=HALT_REASON_NOT_APPLIED)
     if action_fn is not None and is_dispatchable(
         rec, extra_apply_sources=extra_apply_sources
     ):
@@ -1005,7 +1035,8 @@ def _prompt_for_annotation(
     action's return message as the note. When the action raises, the
     error surfaces and the walk re-prompts so the user can pick a
     different status. For recs without a recognized action, apply
-    records the annotation only.
+    records the annotation only, except that a ``reconcile-code`` finding
+    is recorded as not applied.
 
     The ``run`` flow invokes ``action_fn(rec)`` and then re-prompts for
     status — useful when the user wants to inspect the action's outcome
@@ -1050,6 +1081,19 @@ def _prompt_for_annotation(
         if enable_apply_all:
             raw = "a"  # fall through to the apply path for this rec
         if raw in ("", "a", "apply", "d", "done"):
+            if _is_unactionable_code_finding(
+                rec, extra_apply_sources=extra_apply_sources
+            ):
+                output_fn(_cannot_apply_message(rec))
+                if enable_apply_all:
+                    output_fn(
+                        "  (apply-all) not enabled: this finding was not applied"
+                    )
+                return Annotation(
+                    status="skip",
+                    note=pending_note,
+                    halt_reason=HALT_REASON_NOT_APPLIED,
+                )
             # Accept ``d`` / ``done`` for backward compatibility with
             # walk muscle-memory; the canonical key is ``a``.
             if action_fn is not None and is_dispatchable(

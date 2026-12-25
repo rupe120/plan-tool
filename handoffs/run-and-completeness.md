@@ -21,6 +21,7 @@
 | [Split and merge intent bugs — review ledger](#split-and-merge-intent-bugs--review-ledger) | 2026-12-24 |
 | [Apply-all on a refused finding — review ledger](#apply-all-on-a-refused-finding--review-ledger) | 2026-12-24 |
 | [`reconcile-plan` refusal of implemented work — review ledger](#reconcile-plan-refusal-of-implemented-work--review-ledger) | 2026-12-24 |
+| [Walk `applied` mark on a `reconcile-code` finding — review ledger](#walk-applied-mark-on-a-reconcile-code-finding--review-ledger) | 2026-12-24 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -1096,3 +1097,29 @@ lists what it has to cover. Its code is on the unpushed local branch `wip/190-fu
 | Refusal | `reconcile-plan-walk` applies a saved review to a finished plan | tracked, BACKLOG #190 |
 | Refusal | Drift hints still suggest `reconcile-plan` for a finished plan | declined: the hint is advisory and the refusal explains the next command |
 | Refusal | Suggested commands are not shell-quoted and drop `--plans-dir` / `--manifest` | declined: nothing is lost, the operator re-adds the flag |
+
+## Walk `applied` mark on a `reconcile-code` finding — review ledger
+
+*Opened 2026-12-24.*
+
+Settled decision (owner, 2026-12-24): record an unactionable finding as `skip` / `not-applied`;
+other sources keep the documented `applied` meaning.
+
+| Pass | Finding | Disposition |
+| --- | --- | --- |
+| 1 | Redirect finding sent back to the code audit | fixed `cf3289aa6` |
+| 1 | Suggested command incomplete and would reuse the save | fixed `cf3289aa6` |
+| 1 | "Not applied" silent on an edit the audit may have made | fixed `cf3289aa6` |
+| 1 | Apply-all guard untested | fixed `cf3289aa6` |
+| 1 | A `detail` command quoted in fix text is dispatched | tracked, `BUG_BACKLOG.md` |
+| 1 | Other non-dispatchable sources still record `applied` | declined: the walk help says the operator handles them |
+| 2 | `--step` is refused for a step not yet done | fixed, this branch |
+| 2 | Suggested audit not said to edit code; two stale docstrings | fixed, this branch |
+| 3 | Advised `--all` also audits and edits steps not yet run | fixed, this branch: the walk prints no command (owner decision) |
+| 3 | Command text: `--all` wording, dropped invocation flags, `--step` needs a detail file | fixed, this branch: same change |
+| 4 | Edit caveat, fresh-audit wording, RUNBOOK item, tests pinning prose (all minor) | fixed, this branch |
+| 5 | Redirect test did not pin the absence of the code-audit advice | fixed, this branch |
+| 5 | Apply-all prints "auto-applying" before "not applied" | declined: every apply-all finding prints that line first |
+| 5 | New backlog entry has no `Approach:` line | refuted: the Route line replaces that tag (`docs/TRACKING.md`) |
+
+Converged: passes 4 and 5 were low-yield.

@@ -46,20 +46,6 @@ Durable re-open conditions for retired items are recorded in
 
 ## BUG
 
-### `reconcile-plan-walk` records a `reconcile-code` finding as `applied` when nothing was done
-
-- **Files:** `plan_tool/review_walk.py` (`_APPLY_AS_FINDING_SOURCES`,
-  `should_apply_as_finding`), `plan_tool/cli/review_cmd.py:cmd_review_walk`.
-- **Symptom:** reproduced 2026-12-24. Choosing apply on a finding from a saved
-  `reconcile-code` report makes no backend call, changes no file and prints no
-  message, and the saved annotation becomes `applied`. A `[REDIRECT]` block is
-  not replayed either. The command's help says it edits nothing.
-  `test_walking_a_reconcile_code_save_records_apply_but_edits_nothing` pins it.
-- **Fix:** do not offer apply for a finding the walk cannot dispatch, or record
-  it under another status. Other non-dispatchable sources share the walker rule.
-- **Route:** direct · **Readiness:** ready · **Tier:** experienced.
-
-
 ### `completeness-audit` reports a file as missing when a detail file cites it by bare name, or cites it to say it does not exist
 
 - **Files:** `plan_tool/data_contract.py:_code_anchor_resolves`,
@@ -978,6 +964,18 @@ Durable re-open conditions for retired items are recorded in
   Evidence gate: such a file met in use.
 
 ## RISK
+
+### A `detail` command quoted in a `reconcile-code` finding's fix text is run by the walk
+
+- **Files:** `plan_tool/review_walk.py` (`recognized_action`).
+- **Symptom:** read in code, not reproduced. A `run-reconcile` finding whose fix
+  text mentions `plan-tool detail <plan> --step N --force` counts as
+  dispatchable: apply in `reconcile-plan-walk` rewrites that step's detail file
+  and records `applied`, while the code gap stays open. The command's help says
+  such an apply edits nothing.
+- **Fix:** do not dispatch commands parsed from `run-reconcile` fix text.
+- **Route:** direct · **Readiness:** evidence-gated · **Tier:** experienced.
+  Evidence gate: a saved `reconcile-code` finding with such fix text met in use.
 
 ### `create`, `reprocess` and the apply revert write plan files in place
 

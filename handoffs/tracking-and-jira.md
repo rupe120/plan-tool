@@ -80,8 +80,6 @@ correctness bug.
 
 ### Open owner items
 
-- **The false `applied` mark** (`BUG_BACKLOG.md`): hide apply for a finding the
-  walk cannot act on, or record it under another status.
 - **Gates that may already be met, as reported and not re-checked:** #457 and
   #462, depending on how each gate is read.
 - **#111:** #490's evidence records a finding that may be a detector misfire.

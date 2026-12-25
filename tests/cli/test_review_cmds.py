@@ -41,6 +41,7 @@ read helpers and ordering patterns see ``tests/test_launcher.py`` and
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -407,10 +408,11 @@ class TestDirectWalkSavedReviewSelection:
         assert captured == {"path": final_path, "kind": "detail-reconcile"}
 
 
-def test_walking_a_reconcile_code_save_records_apply_but_edits_nothing(
-    registered_plan, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("answer", ["a", "aa"])
+def test_a_reconcile_code_finding_the_walk_cannot_apply_is_never_marked_applied(
+    registered_plan, monkeypatch: pytest.MonkeyPatch, answer
 ) -> None:
-    """The help says so. The recorded ``applied`` mark is filed in BUG_BACKLOG."""
+    """The walk edits nothing, so ``applied`` would hide a possibly open gap."""
     from plan_tool.review_persistence import load_review
 
     plan_path = registered_plan.plans[0]
@@ -424,18 +426,58 @@ def test_walking_a_reconcile_code_save_records_apply_but_edits_nothing(
         plan_path=str(plan_path.relative_to(registered_plan.root)),
         repo_root=registered_plan.root,
         report_md="# Saved review",
-        recommendations=[rec],
+        recommendations=[rec, replace(rec, id="code-2", title="second gap")],
         kind="run-reconcile",
     )
     before = plan_path.read_text(encoding="utf-8")
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    _bind_walk_recommendations_input_fn(monkeypatch, ["a"])
+    # A second prompt is expected even after "aa": apply-all must stay off.
+    _bind_walk_recommendations_input_fn(monkeypatch, [answer, "s"])
 
     assert main(registered_plan.argv("reconcile-plan-walk", "demo")) == 0
 
     assert plan_path.read_text(encoding="utf-8") == before
-    (note,) = load_review(saved).annotations.values()
-    assert note.status == "applied"
+    annotations = load_review(saved).annotations
+    assert (annotations["code-1"].status, annotations["code-1"].halt_reason) == (
+        "skip", "not-applied",
+    )
+    assert annotations["code-2"].halt_reason == ""
+
+
+def test_apply_all_never_marks_an_unactionable_code_finding_applied(
+    registered_plan, capsys
+) -> None:
+    """The auto-apply path is separate from the prompt; a redirect finding is
+    reported with its reason, not sent back to the code audit."""
+    from plan_tool.review import Redirect
+    from plan_tool.review_persistence import load_review
+    from plan_tool.review_walk import WalkState, walk_recommendations
+
+    rec = Recommendation(
+        id="code-1", severity="medium", step_id=1, title="stale criterion",
+        body="the plan is wrong", source="run-reconcile",
+        redirect=Redirect(reason="criterion names a removed flag"),
+    )
+    path = save_review(
+        plan_slug="demo",
+        plan_path=str(registered_plan.plans[0].relative_to(registered_plan.root)),
+        repo_root=registered_plan.root,
+        report_md="# Saved review",
+        recommendations=[rec],
+        kind="run-reconcile",
+    )
+
+    walk_recommendations(
+        load_review(path),
+        action_fn=lambda _rec: pytest.fail("must not dispatch"),
+        state=WalkState(yes_to_all=True),
+    )
+
+    (note,) = load_review(path).annotations.values()
+    assert (note.status, note.halt_reason) == ("skip", "not-applied")
+    out = capsys.readouterr().out
+    assert "criterion names a removed flag" in out
+    assert "--no-reuse" not in out
 
 
 class TestVerifyAllAuditOnlyGate:
