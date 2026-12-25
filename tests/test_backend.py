@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from plan_tool import backend
+from plan_tool import backend, backend_runner
 from plan_tool.backend import (
     AGY_BACKEND,
     CLAUDE_BACKEND,
@@ -2372,3 +2372,45 @@ def test_the_bundled_manifest_backend_also_sends_long_prompts_on_stdin(name) -> 
     loaded = load_backend_from_dir(Path(__file__).resolve().parents[1] / "integrations" / name)
 
     assert loaded.streaming_transport("x" * 200_000).stdin_text is not None
+
+
+@pytest.mark.parametrize("lane", ["batch_transport", "streaming_transport"])
+def test_agy_sends_a_long_prompt_as_one_stdin_message(lane) -> None:
+    # Prevents E2BIG on Linux without changing the prompt agy receives.
+    prompt = "é\n" * 50_001
+    effective = build_effective_backend(
+        AGY_BACKEND, model="m", extra_batch_argv=[], extra_streaming_argv=[]
+    )
+
+    transport = getattr(effective, lane)(prompt)
+
+    assert transport.refusal is None
+    assert transport.stdin_text.count("\n") == 1
+    assert json.loads(transport.stdin_text)["message"]["content"] == prompt
+    assert not any(a.startswith("--print=") for a in transport.argv)
+    assert "stream-json" == transport.argv[transport.argv.index("--input-format") + 1]
+    assert "m" in transport.argv
+    assert transport.prompt_bytes == len(prompt.encode("utf-8"))
+    assert getattr(effective, lane)("P").stdin_text is None
+
+
+@pytest.mark.parametrize("model", [None, "m"])
+def test_agy_refuses_a_prompt_it_would_cut_without_spawning(
+    model, monkeypatch, _restore_backend_state
+) -> None:
+    # agy answers a shortened prompt with SUCCESS, so the call must not happen.
+    effective = build_effective_backend(
+        AGY_BACKEND, model=model, extra_batch_argv=[], extra_streaming_argv=[]
+    )
+    limit = backend.AGY_MAX_PROMPT_BYTES
+    assert effective.batch_transport("x" * limit).refusal is None
+    monkeypatch.setattr(
+        backend_runner.subprocess, "Popen", lambda *a, **k: pytest.fail("spawned")
+    )
+
+    rc, stdout, stderr, _ = backend_runner.run_streaming_once(
+        "x" * (limit + 1), effective.streaming_transport
+    )
+
+    assert (rc, stdout) == (1, "")
+    assert effective.context_overflow_pattern.search(stderr)

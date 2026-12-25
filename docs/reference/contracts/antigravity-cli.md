@@ -59,7 +59,14 @@ agy --output-format stream-json --print-timeout 0s --mode accept-edits --dangero
 
 `--sandbox` stays off. The run has to write the workspace and execute commands.
 
-**Stdin:** pass `stdin=subprocess.DEVNULL` — inherited stdin can block or
+**Long prompts** (verified 2026-12-24 on `agy` 1.6.2). Over 100,000 bytes the
+prompt goes on stdin with `--input-format stream-json` in place of `--print=`,
+as one line: `{"event":"user","message":{"role":"user","content":"..."}}`.
+`agy` shortens a very large prompt (a `<truncated N bytes>` marker reaches the
+model) and still reports `SUCCESS`, in both forms: 172,315 bytes arrived whole,
+462,208 did not. plan-tool refuses a prompt over 170,000 bytes.
+
+**Stdin:** otherwise pass `stdin=subprocess.DEVNULL` — inherited stdin can block or
 contaminate the prompt.
 
 **Batch output:** `batch_output="json"`. The terminal `result.response` string

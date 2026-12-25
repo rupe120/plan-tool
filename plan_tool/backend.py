@@ -236,6 +236,8 @@ class PromptTransport:
     # Raw prompt when ``argv[-1]`` is a bound flag such as ``--print=<prompt>``.
     # ``len("--print=")`` would otherwise inflate the logged size.
     prompt_text: Optional[str] = None
+    # Why this prompt must not be sent; the runner fails the call unspawned.
+    refusal: Optional[str] = None
 
     @property
     def prompt_bytes(self) -> int:
@@ -260,7 +262,10 @@ class PromptTransport:
             return self
         if self.stdin_text is not None:
             return PromptTransport(
-                [*self.argv, *args], self.stdin_text, self.prompt_text
+                [*self.argv, *args],
+                self.stdin_text,
+                self.prompt_text,
+                self.refusal,
             )
         return PromptTransport(
             [*self.argv[:-1], *args, self.argv[-1]],
@@ -1786,8 +1791,29 @@ _AGY_COMMON_FLAGS = [
 _AGY_PROMPT_BINDING = "--print"
 
 
+# ``agy`` shortens a very large prompt and still reports success. 172,315 bytes
+# arrived whole and 462,208 did not (docs/reference/contracts/antigravity-cli.md).
+AGY_MAX_PROMPT_BYTES = 170_000
+
+
 def _agy_transport(prompt: str) -> PromptTransport:
-    """Argv for ``agy`` with the prompt bound to ``--print``."""
+    """Argv for ``agy`` with the prompt bound to ``--print``; a long prompt goes
+    on stdin, and one over :data:`AGY_MAX_PROMPT_BYTES` is refused."""
+    size = len(prompt.encode("utf-8", "surrogatepass"))
+    if size > MAX_ARGV_PROMPT_BYTES:
+        message = {"event": "user", "message": {"role": "user", "content": prompt}}
+        return PromptTransport(
+            ["agy", *_AGY_COMMON_FLAGS, "--input-format", "stream-json"],
+            stdin_text=json.dumps(message, ensure_ascii=False) + "\n",
+            prompt_text=prompt,
+            refusal=(
+                f"prompt is too long for agy: {size} bytes, limit "
+                f"{AGY_MAX_PROMPT_BYTES}. agy cuts a longer prompt and still "
+                "reports success; shorten the input or use another backend."
+            )
+            if size > AGY_MAX_PROMPT_BYTES
+            else None,
+        )
     return PromptTransport(
         ["agy", *_AGY_COMMON_FLAGS, f"{_AGY_PROMPT_BINDING}={prompt}"],
         prompt_text=prompt,
