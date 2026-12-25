@@ -1055,8 +1055,8 @@ A `--step` on a `done` step, and any run on a finished plan, is refused unless
 later (`cmd_review_walk`) — same per-finding apply/skip loop, no fresh audit
 (applying a finding may still spend Claude). Applying a `reconcile-code` finding
 edits nothing: unless the finding names a recognized action, the walk records
-it as `skip` / `not-applied` and names the next command (a fresh
-`reconcile-code` audit, or `detail --reconcile` for a redirect). Its persisted-role reader boundary above describes its kind-agnostic
+it as `skip` / `not-applied` and says to re-run `reconcile-code` (for a
+redirect, it prints the audit's reason instead). Its persisted-role reader boundary above describes its kind-agnostic
 default and exact `--id` selection rules.
 
 ## When to reach past `reconcile`

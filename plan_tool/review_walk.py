@@ -340,21 +340,17 @@ def _is_unactionable_code_finding(
     )
 
 
-def _cannot_apply_message(rec: Recommendation, plan_slug: str) -> str:
-    """The next command for a finding :func:`_is_unactionable_code_finding`
-    rejects. A redirect faults the plan or detail, not the code; otherwise the
-    audit may already have edited the code, and only a fresh audit can tell."""
+def _cannot_apply_message(rec: Recommendation) -> str:
+    """Why nothing was applied. No command line: which one runs depends on step
+    state the walk does not read. A redirect faults the plan, not the code."""
     if rec.redirect is not None:
         return (
-            f"  not applied: the audit traced this to the plan or detail "
-            f"({rec.redirect.reason or 'unspecified'}); run `plan-tool detail "
-            f"{plan_slug} --reconcile --step {rec.step_id}`"
+            "  not applied: the audit traced this to the plan or detail, not "
+            f"the code ({rec.redirect.reason or 'no reason given'})"
         )
     return (
-        "  not applied: this walk changes nothing. The audit may already have "
-        "edited the code. To audit again (this can edit code), run `plan-tool "
-        f"reconcile-code {plan_slug} --step {rec.step_id} --no-reuse`; a step "
-        "not yet done needs `--all` in place of `--step`"
+        "  not applied: this walk cannot act on a reconcile-code finding; "
+        "re-run `reconcile-code` to act on it"
     )
 
 
@@ -784,7 +780,6 @@ def walk_recommendations(
             annotation = _auto_apply(
                 rec, action_fn=action_fn, output_fn=output_fn, state=state,
                 extra_apply_sources=extra_apply_sources,
-                plan_slug=saved.plan_slug,
             )
             if annotation is None:
                 # Auto-apply path declined (action failed → state.yes_to_all
@@ -798,7 +793,6 @@ def walk_recommendations(
                     state=state,
                     extra_apply_sources=extra_apply_sources,
                     response_policy=response_policy,
-                    plan_slug=saved.plan_slug,
                 )
                 if annotation is None:
                     output_fn("Quit. Previously-marked items keep their state.")
@@ -812,7 +806,6 @@ def walk_recommendations(
                 state=state,
                 extra_apply_sources=extra_apply_sources,
                 response_policy=response_policy,
-                plan_slug=saved.plan_slug,
             )
             if annotation is None:
                 output_fn("Quit. Previously-marked items keep their state.")
@@ -844,7 +837,6 @@ def _auto_apply(
     output_fn: OutputFn,
     state: WalkState,
     extra_apply_sources: frozenset[str] = frozenset(),
-    plan_slug: str = "",
 ) -> Optional[Annotation]:
     """Apply ``rec`` without prompting (used by the ``apply-all`` mode).
 
@@ -863,7 +855,7 @@ def _auto_apply(
     state.apply_skip = False
     state.apply_failed = False
     if _is_unactionable_code_finding(rec, extra_apply_sources=extra_apply_sources):
-        output_fn(_cannot_apply_message(rec, plan_slug))
+        output_fn(_cannot_apply_message(rec))
         return Annotation(status="skip", halt_reason=HALT_REASON_NOT_APPLIED)
     if action_fn is not None and is_dispatchable(
         rec, extra_apply_sources=extra_apply_sources
@@ -1027,7 +1019,6 @@ def _prompt_for_annotation(
     state: Optional[WalkState] = None,
     extra_apply_sources: frozenset[str] = frozenset(),
     response_policy: WalkResponsePolicy = WalkResponsePolicy.FULL,
-    plan_slug: str = "",
 ) -> Optional[Annotation]:
     """Prompt the user for a status; loop on invalid input.
 
@@ -1092,7 +1083,7 @@ def _prompt_for_annotation(
             if _is_unactionable_code_finding(
                 rec, extra_apply_sources=extra_apply_sources
             ):
-                output_fn(_cannot_apply_message(rec, plan_slug))
+                output_fn(_cannot_apply_message(rec))
                 if enable_apply_all:
                     output_fn(
                         "  (apply-all) not enabled: this finding was not applied"

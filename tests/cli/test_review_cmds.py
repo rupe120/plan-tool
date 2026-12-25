@@ -437,10 +437,7 @@ def test_a_reconcile_code_finding_the_walk_cannot_apply_is_never_marked_applied(
     assert main(registered_plan.argv("reconcile-plan-walk", "demo")) == 0
 
     assert plan_path.read_text(encoding="utf-8") == before
-    assert (
-        "`plan-tool reconcile-code demo --step 1 --no-reuse`"
-        in capsys.readouterr().out
-    )
+    assert "re-run `reconcile-code` to act on it" in capsys.readouterr().out
     annotations = load_review(saved).annotations
     assert (annotations["code-1"].status, annotations["code-1"].halt_reason) == (
         "skip", "not-applied",
@@ -452,7 +449,7 @@ def test_apply_all_never_marks_an_unactionable_code_finding_applied(
     registered_plan, capsys
 ) -> None:
     """The auto-apply path is separate from the prompt; a redirect finding is
-    sent to the plan side, not back to the code audit."""
+    reported with its reason, not sent back to the code audit."""
     from plan_tool.review import Redirect
     from plan_tool.review_persistence import load_review
     from plan_tool.review_walk import WalkState, walk_recommendations
@@ -479,7 +476,9 @@ def test_apply_all_never_marks_an_unactionable_code_finding_applied(
 
     (note,) = load_review(path).annotations.values()
     assert (note.status, note.halt_reason) == ("skip", "not-applied")
-    assert "`plan-tool detail demo --reconcile --step 1`" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "criterion names a removed flag" in out
+    assert "re-run `reconcile-code`" not in out
 
 
 class TestVerifyAllAuditOnlyGate:
