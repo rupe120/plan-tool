@@ -23,6 +23,7 @@
 | [`reconcile-plan` refusal of implemented work — review ledger](#reconcile-plan-refusal-of-implemented-work--review-ledger) | 2026-12-24 |
 | [Walk `applied` mark on a `reconcile-code` finding — review ledger](#walk-applied-mark-on-a-reconcile-code-finding--review-ledger) | 2026-12-24 |
 | [Long prompts to `cursor` on stdin — review ledger](#long-prompts-to-cursor-on-stdin--review-ledger) | 2026-12-24 |
+| [`agy` long prompts and size refusal — review ledger](#agy-long-prompts-and-size-refusal--review-ledger) | 2026-12-24 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -1135,3 +1136,16 @@ Settled decision: `agy` is unchanged here; its two items are in `BUG_BACKLOG.md`
 | --- | --- | --- |
 | 1 | The recorded check could not see a cut in the middle of a prompt | fixed, this branch: four spread code words, contract updated |
 | 2 | None | converged: passes 1 and 2 were low-yield |
+
+## `agy` long prompts and size refusal — review ledger
+
+*Opened 2026-12-24.*
+
+Settled decisions (owner, 2026-12-24): refuse over 170,000 bytes without measuring the exact
+cut-off; send over 100,000 bytes on stdin.
+
+| Pass | Finding | Disposition |
+| --- | --- | --- |
+| 1 | The manifest-loaded backend never ran the new transport | fixed `b7b66235f` |
+| 1 | A refused call left no `backend_termination` | fixed `b7b66235f` |
+| 1 | Contract's opening section contradicted the long-prompt form | fixed `b7b66235f` |
