@@ -412,7 +412,7 @@ class TestDirectWalkSavedReviewSelection:
 def test_a_reconcile_code_finding_the_walk_cannot_apply_is_never_marked_applied(
     registered_plan, monkeypatch: pytest.MonkeyPatch, capsys, answer
 ) -> None:
-    """Nothing was edited, so ``applied`` would hide an open code gap."""
+    """The walk edits nothing, so ``applied`` would hide a possibly open gap."""
     from plan_tool.review_persistence import load_review
 
     plan_path = registered_plan.plans[0]
@@ -437,12 +437,49 @@ def test_a_reconcile_code_finding_the_walk_cannot_apply_is_never_marked_applied(
     assert main(registered_plan.argv("reconcile-plan-walk", "demo")) == 0
 
     assert plan_path.read_text(encoding="utf-8") == before
-    assert "re-run `plan-tool reconcile-code` for step 1" in capsys.readouterr().out
+    assert (
+        "`plan-tool reconcile-code demo --step 1 --no-reuse`"
+        in capsys.readouterr().out
+    )
     annotations = load_review(saved).annotations
     assert (annotations["code-1"].status, annotations["code-1"].halt_reason) == (
         "skip", "not-applied",
     )
     assert annotations["code-2"].halt_reason == ""
+
+
+def test_apply_all_never_marks_an_unactionable_code_finding_applied(
+    registered_plan, capsys
+) -> None:
+    """The auto-apply path is separate from the prompt; a redirect finding is
+    sent to the plan side, not back to the code audit."""
+    from plan_tool.review import Redirect
+    from plan_tool.review_persistence import load_review
+    from plan_tool.review_walk import WalkState, walk_recommendations
+
+    rec = Recommendation(
+        id="code-1", severity="medium", step_id=1, title="stale criterion",
+        body="the plan is wrong", source="run-reconcile",
+        redirect=Redirect(reason="criterion names a removed flag"),
+    )
+    path = save_review(
+        plan_slug="demo",
+        plan_path=str(registered_plan.plans[0].relative_to(registered_plan.root)),
+        repo_root=registered_plan.root,
+        report_md="# Saved review",
+        recommendations=[rec],
+        kind="run-reconcile",
+    )
+
+    walk_recommendations(
+        load_review(path),
+        action_fn=lambda _rec: pytest.fail("must not dispatch"),
+        state=WalkState(yes_to_all=True),
+    )
+
+    (note,) = load_review(path).annotations.values()
+    assert (note.status, note.halt_reason) == ("skip", "not-applied")
+    assert "`plan-tool detail demo --reconcile --step 1`" in capsys.readouterr().out
 
 
 class TestVerifyAllAuditOnlyGate:
