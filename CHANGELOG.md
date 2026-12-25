@@ -13,6 +13,9 @@ Release notes for plan-tool. Unreleased changes wait as fragments in
 
 - A prompt over 170,000 bytes is refused for `agy`. `agy` cuts a longer prompt and still reports success. Shorten the input or use another backend. Large `roadmap` prompts can exceed this limit, so run them on another backend.
 
+- An `agy` prompt over 100,000 bytes is sent with `--input-format stream-json`. This is verified on `agy` 1.6.2;
+  older versions are untested.
+
 - `reconcile-plan` (including `--refresh`) refuses `--step` on a step marked `done`, and a plan whose committed
   steps are all `done`. Pass `--allow-implemented` to run it anyway. `--dry-run` and a whole-plan run on a
   partly done plan work as before.
