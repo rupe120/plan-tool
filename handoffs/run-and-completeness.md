@@ -1153,3 +1153,6 @@ cut-off; send over 100,000 bytes on stdin.
 | 2 | A refused batch call prints the reason twice | declined: cosmetic, both lines give the real reason |
 | 2 | No stated `agy` version for the stdin form | fixed, this branch |
 | 2 | `cursor` ledger pointed at removed backlog items | fixed, this branch |
+| 3 | Non-ASCII stdin depended on the locale encoding | fixed for `agy`, this branch; `claude`, `codex` and `cursor` stdin share it, declined: needs a non-UTF-8 locale set deliberately |
+| 3 | Refusal also reported as a context-window overflow | fixed, this branch |
+| 3 | Two descriptions missed the stdin form | fixed, this branch |

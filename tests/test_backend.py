@@ -2425,5 +2425,7 @@ def test_agy_refuses_a_prompt_it_would_cut_without_spawning(
     )
 
     assert (rc, stdout) == (1, "")
-    assert effective.context_overflow_pattern.search(stderr)
+    # Not the model's window: no overflow hint, and nothing that retries.
+    with backend.scoped_active_backend(effective):
+        assert classify(rc, stdout, stderr).kind is ClaudeFailureKind.UNKNOWN_NONZERO
     assert ended == ["spawn_failure"]

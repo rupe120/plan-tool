@@ -233,8 +233,8 @@ class PromptTransport:
 
     argv: list[str]
     stdin_text: Optional[str] = None
-    # Raw prompt when ``argv[-1]`` is a bound flag such as ``--print=<prompt>``.
-    # ``len("--print=")`` would otherwise inflate the logged size.
+    # Raw prompt when the carried form wraps it: a bound ``--print=<prompt>``
+    # flag, or agy's JSON line on stdin. Keeps the logged size the prompt's.
     prompt_text: Optional[str] = None
     # Why this prompt must not be sent; the runner fails the call unspawned.
     refusal: Optional[str] = None
@@ -1808,10 +1808,11 @@ def _agy_transport(
         message = {"event": "user", "message": {"role": "user", "content": prompt}}
         return PromptTransport(
             [*head, "--input-format", "stream-json"],
-            stdin_text=json.dumps(message, ensure_ascii=False) + "\n",
+            # ASCII-escaped, so the pipe's locale encoding cannot alter it.
+            stdin_text=json.dumps(message) + "\n",
             prompt_text=prompt,
             refusal=(
-                f"prompt is too long for agy: {size} bytes, limit "
+                f"prompt refused for agy: {size} bytes is over "
                 f"{AGY_MAX_PROMPT_BYTES}. agy cuts a longer prompt and still "
                 "reports success; shorten the input or use another backend."
             )

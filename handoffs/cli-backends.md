@@ -21,7 +21,7 @@ Additional execution backends beyond `claude`, `codex`, and `cursor`. Each secti
 
 ### What ships
 
-`agy` is a registered backend. Headless argv ends in `--print=<prompt>`. `PromptTransport.prompt_text` keeps the logged prompt size equal to the prompt. The manifest field is `prompt_binding`. Discovery loads that binding; a trailing bare prompt is the exit-2 failure this avoids.
+`agy` is a registered backend. Headless argv ends in `--print=<prompt>` (a prompt over 100,000 bytes goes on stdin). `PromptTransport.prompt_text` keeps the logged prompt size equal to the prompt. The manifest field is `prompt_binding`. Discovery loads that binding; a trailing bare prompt is the exit-2 failure this avoids.
 
 The parser keys on `event`. `final_text` is `result.response`. `text_delta` stays out of it. `status` other than `SUCCESS` sets `is_error` and surfaces `result.error`. `default_model` is empty. The four `gemini-4-hydrogen-*` slugs are this account's list, not the manifest.
 
