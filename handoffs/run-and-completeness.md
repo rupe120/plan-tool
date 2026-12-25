@@ -22,6 +22,7 @@
 | [Apply-all on a refused finding — review ledger](#apply-all-on-a-refused-finding--review-ledger) | 2026-12-24 |
 | [`reconcile-plan` refusal of implemented work — review ledger](#reconcile-plan-refusal-of-implemented-work--review-ledger) | 2026-12-24 |
 | [Walk `applied` mark on a `reconcile-code` finding — review ledger](#walk-applied-mark-on-a-reconcile-code-finding--review-ledger) | 2026-12-24 |
+| [Long prompts to `cursor` on stdin — review ledger](#long-prompts-to-cursor-on-stdin--review-ledger) | 2026-12-24 |
 
 ## Completeness next-step verdict finish — review ledger and session handoff
 
@@ -1123,3 +1124,13 @@ other sources keep the documented `applied` meaning.
 | 5 | New backlog entry has no `Approach:` line | refuted: the Route line replaces that tag (`docs/TRACKING.md`) |
 
 Converged: passes 4 and 5 were low-yield.
+
+## Long prompts to `cursor` on stdin — review ledger
+
+*Opened 2026-12-24.*
+
+Settled decision: `agy` is unchanged here; its two items are in `BUG_BACKLOG.md`.
+
+| Pass | Finding | Disposition |
+| --- | --- | --- |
+| 1 | The recorded check could not see a cut in the middle of a prompt | fixed, this branch: four spread code words, contract updated |
