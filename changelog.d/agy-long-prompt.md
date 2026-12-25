@@ -1,6 +1,6 @@
 ### Changed
 
-- A prompt over 170,000 bytes is refused for `agy`. `agy` cuts a longer prompt and still reports success. Shorten the input or use another backend.
+- A prompt over 170,000 bytes is refused for `agy`. `agy` cuts a longer prompt and still reports success. Shorten the input or use another backend. Large `roadmap` prompts can exceed this limit, so run them on another backend.
 
 ### Fixed
 
