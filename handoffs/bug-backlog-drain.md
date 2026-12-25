@@ -97,6 +97,8 @@ Drop a `fixed` line once its change has merged to `main`, and a `refuted`,
 `BACKLOG.md`, or `docs/history/backlog-decisions.md`; keep `pending` lines until
 they resolve.
 
+- 2026-12-24 — `reconcile-plan-walk` records a `reconcile-code` finding as `applied`:
+  `fixed c4d350de2` (owner chose to record it as not applied).
 - 2026-11-13 — `create --from-existing` records `source_seed` as the seed it
   then archives (`BUG_BACKLOG.md`, BUG section): `pending`, narrowed to the
   roadmap-published case and `evidence-gated`. A one-step throwaway run at
