@@ -330,6 +330,22 @@ def should_apply_as_finding(
     return rec.source in _APPLY_AS_FINDING_SOURCES or rec.source in extra_sources
 
 
+_WALK_CANNOT_APPLY = (
+    "  not applied: this walk cannot act on a reconcile-code finding; "
+    "re-run `plan-tool reconcile-code` for step {step_id}"
+)
+
+
+def _is_unactionable_code_finding(
+    rec: Recommendation, *, extra_apply_sources: frozenset[str]
+) -> bool:
+    """A ``reconcile-code`` finding with no dispatch route: applying it does
+    nothing, so it must not be recorded as ``applied``."""
+    return rec.source == "run-reconcile" and not is_dispatchable(
+        rec, extra_apply_sources=extra_apply_sources
+    )
+
+
 def file_check_create_target(rec: Recommendation) -> Optional[str]:
     """Repo-relative path a MISSING_PARENT file-check finding can resolve
     by moving from the step's ``files:`` into ``creates:`` on apply.
@@ -566,7 +582,8 @@ HELP_TEXT = (
     "  a / apply — apply this recommendation. When the suggested action is\n"
     "              recognized (reconcile or detail) the walk runs it now;\n"
     "              otherwise the rec is recorded as 'applied' for you to\n"
-    "              address manually.\n"
+    "              address manually. A reconcile-code finding with no\n"
+    "              recognized action is recorded as not applied instead.\n"
     "  <Enter>  — same as apply — the default assumes you'll address each\n"
     "              rec the walk surfaces. Use 's' to skip explicitly.\n"
     "  aa / apply-all — apply this rec and auto-apply every remaining rec\n"
@@ -828,6 +845,9 @@ def _auto_apply(
     # must not decide this one's mark.
     state.apply_skip = False
     state.apply_failed = False
+    if _is_unactionable_code_finding(rec, extra_apply_sources=extra_apply_sources):
+        output_fn(_WALK_CANNOT_APPLY.format(step_id=rec.step_id))
+        return Annotation(status="skip", halt_reason=HALT_REASON_NOT_APPLIED)
     if action_fn is not None and is_dispatchable(
         rec, extra_apply_sources=extra_apply_sources
     ):
@@ -1050,6 +1070,19 @@ def _prompt_for_annotation(
         if enable_apply_all:
             raw = "a"  # fall through to the apply path for this rec
         if raw in ("", "a", "apply", "d", "done"):
+            if _is_unactionable_code_finding(
+                rec, extra_apply_sources=extra_apply_sources
+            ):
+                output_fn(_WALK_CANNOT_APPLY.format(step_id=rec.step_id))
+                if enable_apply_all:
+                    output_fn(
+                        "  (apply-all) not enabled: this finding was not applied"
+                    )
+                return Annotation(
+                    status="skip",
+                    note=pending_note,
+                    halt_reason=HALT_REASON_NOT_APPLIED,
+                )
             # Accept ``d`` / ``done`` for backward compatibility with
             # walk muscle-memory; the canonical key is ``a``.
             if action_fn is not None and is_dispatchable(

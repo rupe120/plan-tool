@@ -2049,7 +2049,7 @@ def register(subparsers) -> dict[str, Handler]:
             "walk and apply the findings from a saved reconcile (any kind: "
             "reconcile-plan / reconcile-code / detail --reconcile), no fresh "
             "audit (applying a finding may spend a backend call; applying a "
-            "reconcile-code finding only records it, and edits nothing); loads the newest "
+            "reconcile-code finding edits nothing and records it as not applied); loads the newest "
             "eligible final save for <name> by default"
         ),
         parents=[yes_parent],

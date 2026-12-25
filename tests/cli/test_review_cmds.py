@@ -41,6 +41,7 @@ read helpers and ordering patterns see ``tests/test_launcher.py`` and
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -407,10 +408,11 @@ class TestDirectWalkSavedReviewSelection:
         assert captured == {"path": final_path, "kind": "detail-reconcile"}
 
 
-def test_walking_a_reconcile_code_save_records_apply_but_edits_nothing(
-    registered_plan, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("answer", ["a", "aa"])
+def test_a_reconcile_code_finding_the_walk_cannot_apply_is_never_marked_applied(
+    registered_plan, monkeypatch: pytest.MonkeyPatch, capsys, answer
 ) -> None:
-    """The help says so. The recorded ``applied`` mark is filed in BUG_BACKLOG."""
+    """Nothing was edited, so ``applied`` would hide an open code gap."""
     from plan_tool.review_persistence import load_review
 
     plan_path = registered_plan.plans[0]
@@ -424,18 +426,23 @@ def test_walking_a_reconcile_code_save_records_apply_but_edits_nothing(
         plan_path=str(plan_path.relative_to(registered_plan.root)),
         repo_root=registered_plan.root,
         report_md="# Saved review",
-        recommendations=[rec],
+        recommendations=[rec, replace(rec, id="code-2", title="second gap")],
         kind="run-reconcile",
     )
     before = plan_path.read_text(encoding="utf-8")
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    _bind_walk_recommendations_input_fn(monkeypatch, ["a"])
+    # A second prompt is expected even after "aa": apply-all must stay off.
+    _bind_walk_recommendations_input_fn(monkeypatch, [answer, "s"])
 
     assert main(registered_plan.argv("reconcile-plan-walk", "demo")) == 0
 
     assert plan_path.read_text(encoding="utf-8") == before
-    (note,) = load_review(saved).annotations.values()
-    assert note.status == "applied"
+    assert "re-run `plan-tool reconcile-code` for step 1" in capsys.readouterr().out
+    annotations = load_review(saved).annotations
+    assert (annotations["code-1"].status, annotations["code-1"].halt_reason) == (
+        "skip", "not-applied",
+    )
+    assert annotations["code-2"].halt_reason == ""
 
 
 class TestVerifyAllAuditOnlyGate:
