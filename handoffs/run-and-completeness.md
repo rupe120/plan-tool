@@ -1113,3 +1113,5 @@ other sources keep the documented `applied` meaning.
 | 1 | Apply-all guard untested | fixed `cf3289aa6` |
 | 1 | A `detail` command quoted in fix text is dispatched | tracked, `BUG_BACKLOG.md` |
 | 1 | Other non-dispatchable sources still record `applied` | declined: the walk help says the operator handles them |
+| 2 | `--step` is refused for a step not yet done | fixed, this branch |
+| 2 | Suggested audit not said to edit code; two stale docstrings | fixed, this branch |

@@ -352,8 +352,9 @@ def _cannot_apply_message(rec: Recommendation, plan_slug: str) -> str:
         )
     return (
         "  not applied: this walk changes nothing. The audit may already have "
-        "edited the code; to check, run `plan-tool reconcile-code "
-        f"{plan_slug} --step {rec.step_id} --no-reuse`"
+        "edited the code. To audit again (this can edit code), run `plan-tool "
+        f"reconcile-code {plan_slug} --step {rec.step_id} --no-reuse`; a step "
+        "not yet done needs `--all` in place of `--step`"
     )
 
 
@@ -672,7 +673,8 @@ def walk_recommendations(
       :func:`is_dispatchable` is True (recognized command shapes, base
       apply-as-finding sources, caller-supplied extra apply sources, and
       deterministic structural/file fixes), then marks the rec applied.
-      For unrecognized shapes, apply records the annotation only.
+      For unrecognized shapes, apply records the annotation only, except
+      that a ``reconcile-code`` finding is recorded as not applied.
 
     When ``action_fn`` is ``None``, ``r`` surfaces a "no action handler
     registered" notice and apply always falls back to annotation-only.
@@ -1041,7 +1043,8 @@ def _prompt_for_annotation(
     action's return message as the note. When the action raises, the
     error surfaces and the walk re-prompts so the user can pick a
     different status. For recs without a recognized action, apply
-    records the annotation only.
+    records the annotation only, except that a ``reconcile-code`` finding
+    is recorded as not applied.
 
     The ``run`` flow invokes ``action_fn(rec)`` and then re-prompts for
     status — useful when the user wants to inspect the action's outcome
