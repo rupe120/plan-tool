@@ -6,6 +6,56 @@ Release notes for plan-tool. Unreleased changes wait as fragments in
 
 <!-- scriv-insert-here -->
 
+<a id='changelog-1.14.0'></a>
+## 1.14.0 — 2026-12-25
+
+### Changed
+
+- A prompt over 170,000 bytes is refused for `agy`. `agy` cuts a longer prompt and still reports success. Shorten the input or use another backend. Large `roadmap` prompts can exceed this limit, so run them on another backend.
+
+- `reconcile-plan` (including `--refresh`) refuses `--step` on a step marked `done`, and a plan whose committed
+  steps are all `done`. Pass `--allow-implemented` to run it anyway. `--dry-run` and a whole-plan run on a
+  partly done plan work as before.
+
+### Removed
+
+- The advisory `claim-vs-delivery` finding from `validate` and the completeness audit. Every one of 112 findings
+  judged was a false positive.
+
+### Fixed
+
+- A prompt over 100,000 bytes is sent to `agy` on stdin, so it no longer fails to start on Linux with "Argument list too long".
+
+- Answering apply-all on a review finding that is refused or fails no longer turns apply-all on.
+
+- Token counts in run logs for `claude` calls now cover the whole call. Long calls, and calls with subagents,
+  previously reported only their last segment, sometimes a small fraction of the real total. Runs logged
+  before this keep the lower figures.
+
+- A `create` run that is refused, fails or is interrupted now records the reason in its run log. A seed
+  distillation reply that fails to parse or validate is now saved, with the rule it failed.
+
+- A prompt over 100,000 bytes is sent to `cursor` on stdin, so it no longer fails to start on Linux with "Argument list too long".
+
+- `reconcile-plan-walk` no longer marks a `reconcile-code` finding it cannot act on as `applied`. Apply now says so and records the finding as skipped, not applied; earlier `applied` marks stay until revisited with `--rewalk`.
+
+- `split` and `merge` check the archive folders before drafting intents, so your answers are not lost to a refusal.
+
+- `merge` and the review walk refuse an unsupported member detail file before asking you to confirm.
+
+- A graceful stop during `detail` that applies an automatic split now names the new steps left without an
+  `intent`.
+
+- An `archive` path that cannot be used no longer crashes `sweep` or `withdraw`; the plan stays where it is and the
+  report says why.
+- `sweep --archive-duplicates` reports a duplicate it could not move instead of saying nothing.
+- `sweep --dry-run` names the file the real run will write, and a plan-details collision note names the folder that
+  was taken.
+- `sweep --commit` includes the manifest only when the sweep changed it.
+
+- `plan-tool sweep --archive-duplicates --commit` now says in the commit title how many duplicate plan files it archived, when
+  it archived no completed plan. It used to say "manifest hygiene".
+
 <a id='changelog-1.13.0'></a>
 ## 1.13.0 — 2026-12-23
 
