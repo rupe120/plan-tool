@@ -1156,3 +1156,6 @@ cut-off; send over 100,000 bytes on stdin.
 | 3 | Non-ASCII stdin depended on the locale encoding | fixed for `agy`, this branch; `claude`, `codex` and `cursor` stdin share it, declined: needs a non-UTF-8 locale set deliberately |
 | 3 | Refusal also reported as a context-window overflow | fixed, this branch |
 | 3 | Two descriptions missed the stdin form | fixed, this branch |
+| 4 | `spawn_failure` also means a refusal, undocumented | fixed, this branch |
+| 4 | `parser: agy` also selects the long-prompt handling, undocumented | fixed, this branch |
+| 4 | `roadmap` retries a refusal | declined: nothing is spawned and no tokens are spent |

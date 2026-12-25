@@ -66,6 +66,8 @@ as one line: `{"event":"user","message":{"role":"user","content":"..."}}`.
 `agy` shortens a very large prompt (a `<truncated N bytes>` marker reaches the
 model) and still reports `SUCCESS`, in both forms: 172,315 bytes arrived whole,
 462,208 did not. plan-tool refuses a prompt over 170,000 bytes.
+In a manifest, `"parser": "agy"` with `prompt_binding` selects this long-prompt
+handling; `long_prompt_argv` is not read.
 
 **Stdin:** otherwise pass `stdin=subprocess.DEVNULL` — inherited stdin can block or
 contaminate the prompt.
