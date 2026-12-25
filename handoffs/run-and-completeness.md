@@ -1115,3 +1115,7 @@ other sources keep the documented `applied` meaning.
 | 1 | Other non-dispatchable sources still record `applied` | declined: the walk help says the operator handles them |
 | 2 | `--step` is refused for a step not yet done | fixed, this branch |
 | 2 | Suggested audit not said to edit code; two stale docstrings | fixed, this branch |
+| 3 | Advised `--all` also audits and edits steps not yet run | pending: owner decision on the message |
+| 3 | Command text: `--all` wording, dropped invocation flags, `--step` needs a detail file | pending: same decision |
+
+Stopped before a third fix of the printed command. The branch is not to be merged while the `--all` advice stands.
