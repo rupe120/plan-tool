@@ -345,8 +345,9 @@ priority*; the mission decides.
 
 **Current queue facts (checked 2026-12-24):**
 
-1. **`BUG_BACKLOG.md` has no `direct` + `ready` entry outside the
-   owner-tracked `ROADMAP` section.** One `plan` + `ready`
+1. **`BUG_BACKLOG.md` has one `direct` + `ready` entry outside the
+   owner-tracked `ROADMAP` section:** `reconcile-plan-walk` recording a
+   `reconcile-code` finding as `applied` when nothing was done. One `plan` + `ready`
    `BUG` entry is also open: the shared model-failure receipt entry, which
    carries its own shipped-slice and remaining-slice list. The `create`
    publication-lock entries are `evidence-gated`. The JSON-stdout collision
@@ -369,12 +370,12 @@ competes for the next session?"
 
 | Lane | Item | Why |
 |---|---|---|
-| **Now — drain candidates (unpicked)** | *(none)* | Not on this lane, deliberately: the `create` publication-lock entries (`evidence-gated`), the remaining model-failure receipt slices (`plan` route), the JSON-stdout collision prompt (`decision-needed`), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
+| **Now — drain candidates (unpicked)** | `reconcile-plan-walk` records a `reconcile-code` finding as `applied` (`BUG_BACKLOG.md`, BUG) | Not on this lane, deliberately: the `create` publication-lock entries (`evidence-gated`), the remaining model-failure receipt slices (`plan` route), the JSON-stdout collision prompt (`decision-needed`), and #552 (`evidence-gated`, reopen condition unmet). The earlier `direct` + `ready` P1/P2 matches stay routed by an arc (#66 and #488) or are experiments (#534). |
 | **Roadmap — Integration** *(owner-tracked; not re-checked 2026-11-16)* | Replay the prose-only follow-up on candidate c886d0f | The 384 KiB candidate context ceiling shipped (PR #58): the follow-up's 211,712-byte context should now be admitted once this build is installed. The model-aware budget warning shipped (PR #60 and its review follow-up); #472 (a Claude window before the first call) is the next item; #468 (targeted retry) stays parked. Existing ROADMAP bug entries remain tracked. |
 | **Next (idle plans)** | *(none)* | The authored plans below each have a recorded disposition. |
 | **Ready seeds** *(listed seeds judged 2026-09-16; twelve on-disk seeds are not judged ready or blocked: `connectivity-pause-and-poll`, `convergence-handoff-guide`, `convergence-policy-channel-ownership`, `create-detail-phase-decomposition`, `disable-jira-grade-detail-authoring`, `immutable-lifecycle-journal-recovery`, `reconcile-plan-unattended-apply`, `reconcile-recommended-scoring`, `reseed-advisor`, `risk-profile-3-advisory-effectiveness`, `seed-extraction-alias-prefill`, `verify-plan-doc-links`)* | `premise-ledger` · `audit-shape-saturation-and-provenance` · `audit-shape-advisory-generic-walk` · `walk-advisory-chat-mode` · `completeness-output-quality` · `audit-finding-staleness-classification` · `feature-health-2-attribution-and-ledger` · `lessons-store-restructure` | Keep; `create` only when that lane is the pick. Two more seeds sit on disk but are **blocked**, not ready — `jira-sweep-verify-code-truth` and `deferred-findings-digest`, each on the plan it cites |
 | **Blocked / evidence-gated** | `detail-verbosity-compact-summary` on a run-grade re-baseline · `deferred-scan-digest` on evidence of a missed handoff · `deferred-select-promote` and `deferred-findings-digest` on `deferred-scan-digest` · `jira-sweep-verify-code-truth` on `jira-sweep-deterministic` | See the plan dispositions below. |
-| **Parked / defer** | Every entry labelled Readiness `parked` carries an `Unpark when:` line; list them with `grep -n 'Unpark when:' BACKLOG.md`. By area — roadmap: #208 (`roadmap-05`, unauthored until a named framework need), #242, #294, #329, #338, #349, #353, #362, #383, #409, #417, #437, #439, #462, #468, #489, #528 · run, audit and convergence machinery: #71, #81, #98, #105, #111, #119, #163, #173, #210, #264, #267, #268, #278, #301, #302, #313, #322, #336, #355, #386, #457, #504 · lessons: #193, #194, #381 · other: #107, #114, #185, #216 (`quality-bench-01`; one disposable observation, only when a named A/B question needs it), #391, #523, #524 · Parked plans: `arm-clustering-cross-round-consensus` (#264), `jira-sweep-deterministic` (#142), `lessons-reuse-instrumentation` (9 steps; see the disposition below) and `security-check-command` (10 steps, open design issues in-plan) · Deferred without the label: the Bucket D consolidation #79–#80. | A parked entry is not ready work; its `Unpark when:` line is the only thing that moves it. #353 waits for the narrow normalized-artifact collision correction to stabilize and for explicit selection; #79's claims need re-verification before any merge |
+| **Parked / defer** | Every entry labelled Readiness `parked` carries an `Unpark when:` line; list them with `grep -n 'Unpark when:' BACKLOG.md`. By area — roadmap: #208 (`roadmap-05`, unauthored until a named framework need), #242, #294, #329, #338, #349, #353, #362, #383, #409, #417, #437, #439, #462, #468, #489, #528 · run, audit and convergence machinery: #71, #81, #98, #105, #111, #119, #163, #173, #210, #264, #267, #278, #301, #302, #313, #322, #336, #355, #386, #457, #504 · lessons: #193, #194, #381 · other: #107, #114, #185, #216 (`quality-bench-01`; one disposable observation, only when a named A/B question needs it), #391, #523, #524 · Parked plans: `arm-clustering-cross-round-consensus` (#264), `jira-sweep-deterministic` (#142), `lessons-reuse-instrumentation` (9 steps; see the disposition below) and `security-check-command` (10 steps, open design issues in-plan) · Deferred without the label: the Bucket D consolidation #79–#80. | A parked entry is not ready work; its `Unpark when:` line is the only thing that moves it. #353 waits for the narrow normalized-artifact collision correction to stabilize and for explicit selection; #79's claims need re-verification before any merge |
 
 **Authored plans** (manifest; every plan below is `status: planning`; the manifest's two roadmap-owned planning plans, `roadmap-source-baseline-recovery` and `roadmap-candidate-vocabulary-retry`, are not listed. Completed plans are archived out of the manifest by `plan-tool sweep`; none remain in it):
 
@@ -450,7 +451,7 @@ the highest-leverage move (e.g. a `heuristic-tuning` unlock).
   the one theoretical item in a top tier),
   **#111** (orphaned-deliverable identity model), **#210** (keep/cut the purity pass — passive
   observation only; do not schedule a dedicated audit), **#381** (lesson-confidence threshold measurement), plus **#499**
-  and **#504** (each `decision-needed`) and **#385** (`evidence-gated`). One more carries a
+  **#504** and **#268** (each `decision-needed`) and **#385** (`evidence-gated`). One more carries a
   **spike-gated front** — theoretical before its concrete build: **#66**
   (validate contract extraction from plan prose). The
   archived `review.py` decision is the worked example of this lens paying off:

@@ -110,7 +110,8 @@ Do not push automatically; push only when the user explicitly requests it.
     and `direct-jira` were removed and conceptual findings are applied by
     judged edits in the driving session. The remaining `apply_finding` authority
     inventory (#369) is discarded; no decision consumes it.
-11. **#490 is `ready`.** Record an operator's decision on an audit finding
+11. **#490 is `evidence-gated`:** conceptual finding ids drift between audits,
+    and its entry names no survival rate that would count. Record an operator's decision on an audit finding
     (`declined`, `accepted-risk`, `reopened`, each with a reason) and show it
     to the next audit, so a settled finding is not re-reported as new while
     its cited text is unchanged. A disposition is evidence of a human call, not
